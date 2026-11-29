@@ -76,6 +76,16 @@ namespace Mediana.Codecs.H264
             int x, int y, int mode, int pattern, int qp)
             where TReader : IH264ResidualReader
         {
+            if (mode == 0 && pattern <= 1 && target.HasPackedResiduals)
+            {
+                Span<int> dc = pattern == 0 ? [] : stackalloc int[8];
+                if (pattern == 1)
+                {
+                    H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, dc);
+                }
+                target.WriteIntraChromaDc(x, y, picture.ConstrainedIntraPrediction, dc);
+                return;
+            }
             int planeBytes = target.ChromaMacroblockBytes;
             Span<byte> prediction = stackalloc byte[2 * planeBytes];
             target.PredictChromaMacroblock(x, y, mode, prediction, picture.ConstrainedIntraPrediction);
