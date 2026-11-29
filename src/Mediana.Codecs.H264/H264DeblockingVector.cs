@@ -10,6 +10,22 @@ namespace Mediana.Codecs.H264
 {
     internal static partial class H264DeblockingVector
     {
+        internal static void Chroma8(Span<byte> pixels, int position, int stride, bool vertical, uint groups,
+            in H264DeblockingThresholds thresholds)
+        {
+            Vector128<byte> packedStrengths = Vector128.CreateScalar(groups).AsByte();
+            Vector128<byte> strengths = Sse2.UnpackLow(packedStrengths, packedStrengths);
+
+            uint packedClipping = (uint)thresholds.First << 8 | (uint)thresholds.Second << 16 | (uint)thresholds.Third << 24;
+            Vector128<byte> clipping = Ssse3.Shuffle(Vector128.CreateScalar(packedClipping).AsByte(), strengths);
+            H264DeblockingSamples samples = Read(pixels, position, stride, vertical);
+            if (Filter(ref samples, Vector128.WidenLower(strengths).AsInt16(),
+                Vector128.WidenLower(clipping).AsInt16(), thresholds, chroma: true))
+            {
+                Write(pixels, position, stride, vertical, samples);
+            }
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Filter(ref H264DeblockingSamples samples, Vector128<short> strengths,
             Vector128<short> clipping, in H264DeblockingThresholds thresholds, bool chroma)
