@@ -36,17 +36,13 @@ namespace Mediana.Codecs.H264
         {
             foreach (H264SliceRegion slice in slices)
             {
-                H264SequenceParameterSet sequence = slice.Header.Sequence;
-                bool progressive420 = sequence.FrameMbsOnly && sequence.ChromaFormat == 1 &&
-                    sequence.LumaBitDepth == 8 && sequence.ChromaBitDepth == 8;
-                ApplyRange(picture, slice.Header, slice.EndMacroblock, cancellationToken, null, null,
-                    progressive420: progressive420);
+                ApplyRange(picture, slice.Header, slice.EndMacroblock, cancellationToken, null, null);
             }
         }
 
         private static void ApplyRange(H264Picture picture, H264SliceHeader header, int endMacroblock, CancellationToken cancellationToken,
             IReadOnlyList<H264ReferencePicture?>? references, IReadOnlyList<H264ReferencePicture?>? referencesL1,
-            H264PictureIdentity? singleReference = null, bool progressive420 = false)
+            H264PictureIdentity? singleReference = null)
         {
             if (!header.DeblockingEnabled)
             {
@@ -66,7 +62,9 @@ namespace Mediana.Codecs.H264
                 H264AdaptiveDeblocking.Apply(picture, header, endMacroblock, ref context, cancellationToken);
                 return;
             }
-            if (progressive420)
+            H264SequenceParameterSet sequence = header.Sequence;
+            if (sequence.FrameMbsOnly && sequence.ChromaFormat == 1 &&
+                sequence.LumaBitDepth == 8 && sequence.ChromaBitDepth == 8)
             {
                 ApplyProgressive420(picture, header, endMacroblock, firstFilterable, ref context, cancellationToken);
                 return;
