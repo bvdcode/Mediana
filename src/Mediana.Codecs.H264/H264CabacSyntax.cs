@@ -119,22 +119,16 @@ namespace Mediana.Codecs.H264
 
         public void WritePattern(int address, int pattern)
         {
-            int written = 0;
-            for (int block = 0; block < 4; block++)
-            {
-                int context = 73 + state.LumaPatternCondition(address, block, true, written) +
-                    2 * state.LumaPatternCondition(address, block, false, written);
-                bool value = (pattern & (1 << block)) != 0;
-                WriteBin(value, context);
-                if (value) { written |= 1 << block; }
-            }
+            (int left, int top) = state.PatternNeighbours(address);
+            WriteBin((pattern & 1) != 0, H264CabacPatternContexts.TopLeftLuma(left, top));
+            WriteBin((pattern & 2) != 0, H264CabacPatternContexts.TopRightLuma(top, pattern));
+            WriteBin((pattern & 4) != 0, H264CabacPatternContexts.BottomLeftLuma(left, pattern));
+            WriteBin((pattern & 8) != 0, H264CabacPatternContexts.BottomRightLuma(pattern));
             int chroma = pattern >> 4;
-            WriteBin(chroma != 0, 77 + state.ChromaPatternCondition(state.Left(address), 0) +
-                2 * state.ChromaPatternCondition(state.Top(address), 0));
+            WriteBin(chroma != 0, H264CabacPatternContexts.ChromaPresent(left, top));
             if (chroma != 0)
             {
-                WriteBin(chroma == 2, 81 + state.ChromaPatternCondition(state.Left(address), 1) +
-                    2 * state.ChromaPatternCondition(state.Top(address), 1));
+                WriteBin(chroma == 2, H264CabacPatternContexts.ChromaAc(left, top));
             }
             state.Patterns[address] = (byte)pattern;
             if (pattern == 0) { PreviousDelta = 0; }

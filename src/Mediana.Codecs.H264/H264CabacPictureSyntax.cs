@@ -93,35 +93,53 @@ namespace Mediana.Codecs.H264
 
         public int ReadPattern(ref H264BitReader bits, int address, int type)
         {
-            int pattern = 0;
+            int pattern;
             if (type != 0)
             {
                 pattern = ((type - 1) / 12 * 15) + (((type - 1) / 4 % 3) << 4);
             }
             else
             {
-                for (int block = 0; block < 4; block++)
-                {
-                    int context = 73 + state.LumaPatternCondition(address, block, true, pattern) +
-                        2 * state.LumaPatternCondition(address, block, false, pattern);
-                    if (reader.Read(ref bits, context))
-                    {
-                        pattern |= 1 << block;
-                    }
-                }
-                if (!target.FullResolutionChroma)
-                {
-                    int contextChroma = 77 + state.ChromaPatternCondition(state.Left(address), 0) +
-                        2 * state.ChromaPatternCondition(state.Top(address), 0);
-                    if (reader.Read(ref bits, contextChroma))
-                    {
-                        int secondContext = 81 + state.ChromaPatternCondition(state.Left(address), 1) +
-                            2 * state.ChromaPatternCondition(state.Top(address), 1);
-                        pattern |= reader.Read(ref bits, secondContext) ? 32 : 16;
-                    }
-                }
+                pattern = ReadVariablePattern(ref bits, address);
             }
             state.Patterns[address] = (byte)pattern;
+            return pattern;
+        }
+
+        private int ReadVariablePattern(ref H264BitReader bits, int address)
+        {
+            (int left, int top) = state.PatternNeighbours(address);
+            int pattern = target.Layout.MacroblockAdaptiveFrameField
+                ? ReadMappedLumaPattern(ref bits, address)
+                : ReadRasterLumaPattern(ref bits, left, top);
+            if (!target.FullResolutionChroma && reader.Read(ref bits, H264CabacPatternContexts.ChromaPresent(left, top)))
+            {
+                pattern |= reader.Read(ref bits, H264CabacPatternContexts.ChromaAc(left, top)) ? 32 : 16;
+            }
+            return pattern;
+        }
+
+        private int ReadRasterLumaPattern(ref H264BitReader bits, int left, int top)
+        {
+            int pattern = reader.Read(ref bits, H264CabacPatternContexts.TopLeftLuma(left, top)) ? 1 : 0;
+            pattern |= reader.Read(ref bits, H264CabacPatternContexts.TopRightLuma(top, pattern)) ? 2 : 0;
+            pattern |= reader.Read(ref bits, H264CabacPatternContexts.BottomLeftLuma(left, pattern)) ? 4 : 0;
+            pattern |= reader.Read(ref bits, H264CabacPatternContexts.BottomRightLuma(pattern)) ? 8 : 0;
+            return pattern;
+        }
+
+        private int ReadMappedLumaPattern(ref H264BitReader bits, int address)
+        {
+            int pattern = 0;
+            for (int block = 0; block < 4; block++)
+            {
+                int context = 73 + state.MappedLumaPatternCondition(address, block, true, pattern) +
+                    2 * state.MappedLumaPatternCondition(address, block, false, pattern);
+                if (reader.Read(ref bits, context))
+                {
+                    pattern |= 1 << block;
+                }
+            }
             return pattern;
         }
 
