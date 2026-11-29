@@ -8,6 +8,18 @@ namespace Mediana.Documents.OpenXml
     /// <summary>Open XML integer and universal measurements expressed in typographic points.</summary>
     public static class OpenXmlMeasurement
     {
+        /// <summary>Reads DrawingML percentages as ratios. Implicit units are thousandths of a percent.</summary>
+        public static double ToRatio(string value)
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            ReadOnlySpan<char> number = value.AsSpan().Trim();
+            bool explicitPercent = number.EndsWith("%");
+            if (explicitPercent) { number = number[..^1]; }
+            if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) || !double.IsFinite(parsed))
+            { throw new InvalidDataException("Invalid DrawingML percentage."); }
+            return parsed / (explicitPercent ? 100 : 100000);
+        }
+
         /// <summary>Parses a finite measurement. Fractional implicit units require an explicit recovery policy.
         /// Universal units (mm, cm, in, pt, pc and pi) allow decimal values.</summary>
         public static double ToPoints(string value, OpenXmlNumericUnit implicitUnit, bool allowFractional = false,

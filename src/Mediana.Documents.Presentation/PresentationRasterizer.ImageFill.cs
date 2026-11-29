@@ -3,6 +3,7 @@
 
 using Mediana.Codecs;
 using Mediana.Core.Video;
+using Mediana.Documents.OpenXml;
 using Mediana.Drawing;
 using Mediana.Imaging;
 using System.Numerics;
@@ -24,17 +25,11 @@ namespace Mediana.Documents.Presentation
             if (stretch is not null && tile is not null) { throw new InvalidDataException("Presentation image fill cannot be both stretched and tiled."); }
             if (!PresentationXml.Boolean(fill, "rotWithShape", true) && (transform.M12 != 0 || transform.M21 != 0))
             { throw new NotSupportedException("Unrotated picture fills inside rotated shapes are not supported."); }
-            XElement? crop = fill.Element(a + "srcRect");
-            double left = PresentationXml.Percent(crop, "l"), right = PresentationXml.Percent(crop, "r");
-            double top = PresentationXml.Percent(crop, "t"), bottom = PresentationXml.Percent(crop, "b");
-            double sourceWidth = 1 - left - right, sourceHeight = 1 - top - bottom;
-            if (sourceWidth <= 0 || sourceHeight <= 0) { throw new InvalidDataException("Invalid presentation image source rectangle."); }
-            XElement? target = stretch?.Element(a + "fillRect");
-            double dl = PresentationXml.Percent(target, "l"), dr = PresentationXml.Percent(target, "r");
-            double dt = PresentationXml.Percent(target, "t"), db = PresentationXml.Percent(target, "b");
-            if (1 - dl - dr <= 0 || 1 - dt - db <= 0) { throw new InvalidDataException("Invalid presentation image fill rectangle."); }
-            double targetX = x + width * dl, targetY = y + height * dt;
-            double targetWidth = width * (1 - dl - dr), targetHeight = height * (1 - dt - db);
+            OpenXmlRelativeRectangle crop = OpenXmlRelativeRectangle.Read(fill.Element(a + "srcRect"));
+            double left = crop.Left, top = crop.Top, sourceWidth = crop.Width, sourceHeight = crop.Height;
+            OpenXmlRelativeRectangle target = OpenXmlRelativeRectangle.Read(stretch?.Element(a + "fillRect"));
+            double targetX = x + width * target.Left, targetY = y + height * target.Top;
+            double targetWidth = width * target.Width, targetHeight = height * target.Height;
             float opacity = 1;
             foreach (XElement alpha in blip.Elements(a + "alphaModFix"))
             {

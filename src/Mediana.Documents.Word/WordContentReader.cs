@@ -99,10 +99,7 @@ namespace Mediana.Documents.Word
             XElement extent = inline.Elements().Single(element => element.Name.LocalName == "extent");
             XElement blip = inline.Descendants().Single(element => element.Name.LocalName == "blip");
             string id = (string?)blip.Attribute(context.R + "embed") ?? throw new NotSupportedException("Linked Word pictures are not opened.");
-            if (inline.Descendants().Any(element => element.Name.LocalName == "srcRect" && element.Attributes().Any(attribute => attribute.Value != "0")))
-            {
-                throw new NotSupportedException("Cropped Word pictures are not supported.");
-            }
+            OpenXmlRelativeRectangle crop = OpenXmlRelativeRectangle.Read(blip.Parent?.Element(blip.Name.Namespace + "srcRect"));
             foreach (XElement transform in inline.Descendants().Where(element => element.Name.LocalName == "xfrm"))
             {
                 if (transform.Attributes().Any(attribute => attribute.Name.LocalName is "rot" or "flipH" or "flipV" && attribute.Value is not ("0" or "false")))
@@ -113,7 +110,7 @@ namespace Mediana.Documents.Word
             string name = context.RelationshipPart(part, id);
             double width = WordFormatReader.Positive(context.Length((string?)extent.Attribute("cx") ?? "0", OpenXmlNumericUnit.EnglishMetricUnit));
             double height = WordFormatReader.Positive(context.Length((string?)extent.Attribute("cy") ?? "0", OpenXmlNumericUnit.EnglishMetricUnit));
-            return new(name, context.Image(name), width, height, format);
+            return new(name, context.Image(name), width, height, format, crop);
         }
     }
 }
