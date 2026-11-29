@@ -67,13 +67,11 @@ namespace Mediana.Documents.Word
                         case WordTable table:
                             for (int row = 0; row < table.Rows.Count; row++)
                             {
-                                int column = 0;
                                 foreach (WordTableCell cell in table.Rows[row].Cells)
                                 {
                                     DocumentTextPathSegment[] nested = [..parent, new(DocumentTextNodeKind.Table, i),
-                                        new(DocumentTextNodeKind.Row, row), new(DocumentTextNodeKind.Cell, column)];
+                                        new(DocumentTextNodeKind.Row, row), new(DocumentTextNodeKind.Cell, cell.Column)];
                                     foreach (DocumentTextBlock child in Blocks(cell.Blocks, section, nested, partName)) { yield return child; }
-                                    column += cell.Span;
                                 }
                             }
                             break;

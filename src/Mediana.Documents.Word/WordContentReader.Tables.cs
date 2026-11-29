@@ -16,19 +16,25 @@ namespace Mediana.Documents.Word
                 ?? throw new NotSupportedException("Word tables require an explicit column grid.");
             if (columns.Length == 0) { throw new InvalidDataException("Empty Word table grid."); }
             List<WordTableRow> rows = [];
+            Dictionary<int, (int Row, List<WordTableCell> Cells, int Index)> merges = [];
             XElement[] sourceRows = table.Elements(W + "tr").ToArray();
             for (int rowIndex = 0; rowIndex < sourceRows.Length; rowIndex++)
             {
                 XElement row = sourceRows[rowIndex];
                 XElement? rowProperties = row.Element(W + "trPr"), height = rowProperties?.Element(W + "trHeight");
                 List<WordTableCell> cells = [];
-                int column = 0;
+                int firstColumn = WordReadContext.Integer(context.Value(rowProperties?.Element(W + "gridBefore")) ?? "0");
+                int trailingColumns = WordReadContext.Integer(context.Value(rowProperties?.Element(W + "gridAfter")) ?? "0");
+                if (firstColumn < 0 || trailingColumns < 0 || firstColumn >= columns.Length - trailingColumns)
+                { throw new InvalidDataException("Invalid omitted columns in Word table row."); }
+                int endColumn = columns.Length - trailingColumns;
+                int column = firstColumn;
                 foreach (XElement cell in row.Elements(W + "tc"))
                 {
                     XElement? cellProperties = cell.Element(W + "tcPr");
-                    if (cellProperties?.Element(W + "vMerge") is not null) { throw new NotSupportedException("Vertically merged Word cells are not supported."); }
+                    XElement? merge = cellProperties?.Element(W + "vMerge");
                     int span = WordReadContext.Integer(context.Value(cellProperties?.Element(W + "gridSpan")) ?? "1");
-                    if (span < 1 || span > columns.Length - column) { throw new InvalidDataException("Invalid Word cell grid span."); }
+                    if (span < 1 || span > endColumn - column) { throw new InvalidDataException("Invalid Word cell grid span."); }
                     XElement formatting = style.Cell(rowIndex, sourceRows.Length, column, span, columns.Length);
                     XElement? tableProperties = formatting.Element(W + "tblPr");
                     XElement effectiveCell = new(W + "tcPr");
@@ -41,11 +47,34 @@ namespace Mediana.Documents.Word
                     XElement borders = new(W + "tcBorders");
                     CopyBorder("top", rowIndex == 0 ? "top" : "insideH");
                     CopyBorder("bottom", rowIndex == sourceRows.Length - 1 ? "bottom" : "insideH");
-                    CopyBorder("left", column == 0 ? "left" : "insideV");
-                    CopyBorder("right", column + span == columns.Length ? "right" : "insideV");
+                    CopyBorder("left", column == firstColumn ? "left" : "insideV");
+                    CopyBorder("right", column + span == endColumn ? "right" : "insideV");
                     WordStyles.Merge(borders, effectiveCell.Element(W + "tcBorders"));
-                    cells.Add(new(Blocks(cell, part, formatting), span, Margin("left", 5.4), Margin("right", 5.4), Margin("top", 0), Margin("bottom", 0),
-                        _formats.Shading(effectiveCell.Element(W + "shd") ?? tableProperties?.Element(W + "shd")), _formats.Borders(borders)));
+                    WordBorders resolvedBorders = _formats.Borders(borders);
+                    if (merge is not null && (context.Value(merge) is null or "continue"))
+                    {
+                        if (!merges.TryGetValue(column, out (int Row, List<WordTableCell> Cells, int Index) start))
+                        { throw new InvalidDataException("A Word vertical cell merge has no starting cell."); }
+                        WordTableCell origin = start.Cells[start.Index];
+                        if (origin.Span != span || start.Row + origin.RowSpan != rowIndex)
+                        { throw new InvalidDataException("A Word vertical cell merge does not continue over the same grid columns."); }
+                        start.Cells[start.Index] = origin with
+                        {
+                            RowSpan = origin.RowSpan + 1,
+                            Borders = origin.Borders with { Bottom = resolvedBorders.Bottom }
+                        };
+                    }
+                    else
+                    {
+                        if (merge is not null)
+                        {
+                            if (context.Value(merge) != "restart") { throw new InvalidDataException("Invalid Word vertical cell merge value."); }
+                            merges[column] = (rowIndex, cells, cells.Count);
+                        }
+                        cells.Add(new(Blocks(cell, part, formatting), column, span,
+                            Margin("left", 5.4), Margin("right", 5.4), Margin("top", 0), Margin("bottom", 0),
+                            _formats.Shading(effectiveCell.Element(W + "shd") ?? tableProperties?.Element(W + "shd")), resolvedBorders));
+                    }
                     column += span;
 
                     double Margin(string name, double defaultValue) => context.Length(margins.Element(W + name), "w", defaultValue);
@@ -54,7 +83,7 @@ namespace Mediana.Documents.Word
                         if (tableBorders?.Element(W + source) is XElement border) { borders.Add(new XElement(W + target, border.Attributes())); }
                     }
                 }
-                if (column != columns.Length) { throw new NotSupportedException("Word table rows with omitted grid cells are not supported."); }
+                if (column != endColumn) { throw new InvalidDataException("Word table cells do not cover their declared row grid."); }
                 rows.Add(new(cells.AsReadOnly(), context.Length(height, "val"), context.Attribute(height, "hRule") == "exact",
                     WordReadContext.On(rowProperties?.Element(W + "cantSplit"))));
             }

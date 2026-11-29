@@ -35,10 +35,7 @@ namespace Mediana.Documents.Word
                         }
                         break;
                     case WordImagePaint image:
-                        VideoFrame pixels = await ImageAsync(image.Picture, transform);
-                        Matrix3x2 imageTransform = Matrix3x2.CreateScale((float)(image.Picture.Width / pixels.Format.Width), (float)(image.Picture.Height / pixels.Format.Height))
-                            * Matrix3x2.CreateTranslation((float)image.X, (float)image.Y) * transform;
-                        canvas.DrawImage(pixels, imageTransform, cancellationToken: token);
+                        await DrawPictureAsync(image, transform);
                         break;
                     case WordInlineGraphicPaint graphic:
                         graphic.Graphic.Draw(canvas, Matrix3x2.CreateScale((float)graphic.Size)
@@ -67,11 +64,36 @@ namespace Mediana.Documents.Word
             }
         }
 
-        private async ValueTask<VideoFrame> ImageAsync(WordPicture picture, Matrix3x2 transform)
+        private async ValueTask DrawPictureAsync(WordImagePaint image, Matrix3x2 transform)
+        {
+            WordPicture picture = image.Picture;
+            double width = picture.Width / picture.Crop.Width, height = picture.Height / picture.Crop.Height;
+            double x = image.X - width * picture.Crop.Left, y = image.Y - height * picture.Crop.Top;
+            if (!float.IsFinite((float)width) || !float.IsFinite((float)height) || !float.IsFinite((float)x) || !float.IsFinite((float)y))
+            { throw new InvalidDataException("Invalid Word picture crop geometry."); }
+            VideoFrame pixels = await ImageAsync(picture, width, height, transform);
+            Matrix3x2 imageTransform = Matrix3x2.CreateScale((float)(width / pixels.Format.Width), (float)(height / pixels.Format.Height))
+                * Matrix3x2.CreateTranslation((float)x, (float)y) * transform;
+            if (picture.Crop == default)
+            {
+                canvas.DrawImage(pixels, imageTransform, cancellationToken: token);
+                return;
+            }
+            canvas.Save();
+            try
+            {
+                VectorPath clip = new VectorPath().Rectangle((float)image.X, (float)image.Y, (float)picture.Width, (float)picture.Height);
+                canvas.ClipPath(clip, transform, cancellationToken: token);
+                canvas.DrawImage(pixels, imageTransform, cancellationToken: token);
+            }
+            finally { canvas.Restore(); }
+        }
+
+        private async ValueTask<VideoFrame> ImageAsync(WordPicture picture, double sourceWidth, double sourceHeight, Matrix3x2 transform)
         {
             double scale = Math.Sqrt(transform.M11 * transform.M11 + transform.M12 * transform.M12);
-            int width = (int)Math.Clamp(Math.Ceiling(picture.Width * scale), 1, int.MaxValue);
-            int height = (int)Math.Clamp(Math.Ceiling(picture.Height * scale), 1, int.MaxValue);
+            int width = (int)Math.Clamp(Math.Ceiling(sourceWidth * scale), 1, int.MaxValue);
+            int height = (int)Math.Clamp(Math.Ceiling(sourceHeight * scale), 1, int.MaxValue);
             if (_images.TryGetValue((picture.PartName, width, height), out VideoFrame? existing)) { return existing; }
             ImageDecodeRequest request = new()
             {
