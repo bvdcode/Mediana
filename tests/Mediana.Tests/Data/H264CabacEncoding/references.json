@@ -59,8 +59,8 @@
     "stderr": "",
     "bytes": 187680,
     "completePixelsEqual": true,
-    "transport_sha256": "fcd111dd9818251dd1e72f19f5ed2770f2b22151f3e9358bc91487a3c050ff98",
-    "pixels_sha256": "214b404efab9fa06370668d930fd989b867032a7f3ceb6946a12919834875112"
+    "transport_sha256": "869d126902e3308f331a119ce81d87d00468aad7d774a49acbdc84dc2d6e3d5b",
+    "pixels_sha256": "4db6ef0a89f048b1ca8ae1dce60fe5bc843ae9148fd1b4a36ca43e0c2548f035"
   },
   {
     "case": "cabac-1-qp38",

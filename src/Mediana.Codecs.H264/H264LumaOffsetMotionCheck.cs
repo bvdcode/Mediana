@@ -11,7 +11,16 @@ namespace Mediana.Codecs.H264
         private const int PatchSize = 4;
         private const int MotionRadius = 2;
 
-        public static bool ImprovesPrediction(VideoFrame input, H264Picture reference, int offset, CancellationToken token)
+        public static bool ImprovesPrediction(VideoFrame input, H264Picture reference, int offset, CancellationToken token,
+            bool alternateGrid = false)
+        {
+            (int unweighted, int weighted, int count) = Measure(input, reference, offset, token, alternateGrid);
+            int improvement = unweighted - weighted;
+            return improvement * 20 > unweighted && improvement * 4 >= count;
+        }
+
+        public static (int Unweighted, int Weighted, int Count) Measure(
+            VideoFrame input, H264Picture reference, int offset, CancellationToken token, bool alternateGrid = false)
         {
             int width = input.Format.Width;
             int height = input.Format.Height;
@@ -24,13 +33,15 @@ namespace Mediana.Codecs.H264
             Span<byte> samples = stackalloc byte[PatchSize * PatchSize];
             int unweighted = 0;
             int weighted = 0;
+            int gridUnit = alternateGrid ? 3 : 2;
+            int verticalPhase = alternateGrid ? 2 : 1;
             for (int row = 0; row < rows; row++)
             {
                 token.ThrowIfCancellationRequested();
-                int y = (2 * row + 1) * (height - patchHeight) / (2 * rows);
+                int y = (gridUnit * row + verticalPhase) * (height - patchHeight) / (gridUnit * rows);
                 for (int column = 0; column < columns; column++)
                 {
-                    int x = (2 * column + 1) * (width - patchWidth) / (2 * columns);
+                    int x = (gridUnit * column + 1) * (width - patchWidth) / (gridUnit * columns);
                     for (int line = 0; line < patchHeight; line++)
                     {
                         input.GetRow(0, y + line).Slice(x, patchWidth).CopyTo(samples[(line * patchWidth)..]);
@@ -41,9 +52,8 @@ namespace Mediana.Codecs.H264
                     weighted += shiftedError;
                 }
             }
-            int improvement = unweighted - weighted;
             int count = rows * columns * patchWidth * patchHeight;
-            return improvement * 20 > unweighted && improvement * 4 >= count;
+            return (unweighted, weighted, count);
         }
 
         private static (int Unweighted, int Weighted) MinimumErrors(ReadOnlySpan<byte> samples, int patchWidth, int patchHeight,
