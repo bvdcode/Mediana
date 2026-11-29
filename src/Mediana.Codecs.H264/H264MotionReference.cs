@@ -42,6 +42,8 @@ namespace Mediana.Codecs.H264
         private Span<byte> QuarterPlane => storage.Span[^(tileCount + quarterBytes)..^tileCount];
         public ReadOnlySpan<byte> QuarterLuma => QuarterPlane;
         public bool HasQuarterLuma => quarterBytes != 0;
+        internal bool RequireIntegerGain { get; set; }
+
         public int Range { get; }
         public int SampleStride { get; }
         public int HalfStride { get; }

@@ -8,8 +8,8 @@
   {
     "case": "Cabac-Fast-1-qp26-a0-b0",
     "decodedBytes": 187680,
-    "transportSha256": "230893a6ecccebd391f49a5af101828eb41bb31643ff21ea7b26eb8158ab740c",
-    "decodedSha256": "003d154994c510c567af3dadfd0f186cdc10aecf331f9f87b4d9832156990f01"
+    "transportSha256": "16cc282b1611ea1fba2e1f7a0a019d01f33ceafd0983f077b7b81338a8c75d98",
+    "decodedSha256": "372df4dda2217e828e88b4f728bcdb12a8f5a495571744ede118d507fa092d3b"
   },
   {
     "case": "Cabac-RateDistortion-1-qp26-a0-b0",

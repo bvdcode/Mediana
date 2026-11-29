@@ -139,7 +139,7 @@ namespace Mediana.Codecs.H264
                 return (search.motionX, search.motionY, search.best);
             }
             (int integerX, int integerY) = (search.motionX, search.motionY);
-            search.Refine<TAnalysis>(range, token, interpolation);
+            bool quietInteger = search.Refine<TAnalysis>(range, token, interpolation, lumaFirst);
             if (lumaFirstRefinement)
             {
                 search.Evaluate(integerX, integerY);
@@ -151,7 +151,7 @@ namespace Mediana.Codecs.H264
             }
             else
             {
-                search.WritePrediction();
+                search.WritePrediction(quietInteger);
             }
             estimatedVectorBits = search.bestVectorBits;
             return (search.motionX, search.motionY, search.best);
@@ -211,31 +211,6 @@ namespace Mediana.Codecs.H264
                 bestCost = best + motionBitWeight * bestVectorBits;
                 deferChroma = false;
             }
-        }
-
-        private void Refine<TAnalysis>(int range, CancellationToken token, H264MotionReference? interpolation)
-            where TAnalysis : struct, IH264MacroblockAnalysisStrategy
-        {
-            if (range == 0 || (best == 0 && motionX == predicted.X && motionY == predicted.Y))
-            {
-                IncludeChroma();
-                return;
-            }
-            int originX = motionX;
-            int originY = motionY;
-            if (interpolation is null)
-            {
-                RefineUncached<TAnalysis>(range, originX, originY, token);
-            }
-            else
-            {
-                H264LumaNeighborhood neighborhood = new(interpolation,
-                    position.X + (originX >> 2), position.Y + (originY >> 2));
-                RefineNeighborhood<TAnalysis>(neighborhood, range, originX, originY, token);
-            }
-            IncludeChroma();
-            int limit = range * 4;
-            Evaluate(Math.Clamp(predicted.X, -limit, limit), Math.Clamp(predicted.Y, -limit, limit));
         }
 
         private void RefineUncached<TAnalysis>(int range, int originX, int originY, CancellationToken token)
@@ -387,15 +362,24 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private void WritePrediction()
+        private void WritePrediction(bool quietInteger)
         {
             if (interpolation is null)
             {
                 Predict(reference, position.X, position.Y, motionX, motionY, prediction);
                 return;
             }
-            H264LumaNeighborhood neighborhood = new(interpolation, position.X + (motionX >> 2), position.Y + (motionY >> 2));
-            neighborhood.Select(motionX & 3, motionY & 3).Write(prediction[..256]);
+            int x = position.X + (motionX >> 2);
+            int y = position.Y + (motionY >> 2);
+            if (quietInteger && ((motionX | motionY) & 3) == 0)
+            {
+                H264BlockRows.Copy(IntegerLuma(interpolation, x, y), interpolation.SampleStride, prediction[..256], 16, 16, 16);
+            }
+            else
+            {
+                H264LumaNeighborhood neighborhood = new(interpolation, x, y);
+                neighborhood.Select(motionX & 3, motionY & 3).Write(prediction[..256]);
+            }
             H264PredictionBlock.Read(reference, 1, position.X, position.Y, 16, 16, motionX, motionY, prediction.Slice(256, 64));
             H264PredictionBlock.Read(reference, 2, position.X, position.Y, 16, 16, motionX, motionY, prediction.Slice(320, 64));
         }

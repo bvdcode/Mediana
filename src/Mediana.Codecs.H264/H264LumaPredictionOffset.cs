@@ -11,7 +11,6 @@ namespace Mediana.Codecs.H264
     {
         private const int MaximumCorrection = 32;
         private const int SamplesAcrossShortAxis = 64;
-
         public static bool IsEnabled(H264EncoderOptions options) =>
             options.EntropyCoding == H264EntropyCoding.Cabac &&
             options.MacroblockAnalysis == H264MacroblockAnalysis.Fast &&
@@ -58,9 +57,49 @@ namespace Mediana.Codecs.H264
             }
             const int MinimumRelativeReductionDivisor = 20;
             const int MinimumSampleReductionDivisor = 4;
-            return reduction * MinimumRelativeReductionDivisor > originalError && reduction * MinimumSampleReductionDivisor >= samples
-                && H264LumaOffsetMotionCheck.ImprovesPrediction(input, reference, offset, token)
-                ? offset : 0;
+            if (reduction * MinimumRelativeReductionDivisor <= originalError)
+            {
+                return 0;
+            }
+
+            long deficit = samples - (long)reduction * MinimumSampleReductionDivisor;
+            if (Math.Abs(offset) != 1)
+            {
+                return deficit <= 0 && H264LumaOffsetMotionCheck.ImprovesPrediction(input, reference, offset, token)
+                    ? offset : 0;
+            }
+
+            int samplesPerGain = MinimumSampleReductionDivisor;
+            if (deficit > 0 && deficit * deficit > 4L * samplesPerGain * samplesPerGain * samples)
+            {
+                return 0;
+            }
+            return ConfirmOffset(input, reference, offset, deficit > 0, token) ? offset : 0;
+        }
+
+        private static bool ConfirmOffset(VideoFrame input, H264Picture reference, int offset, bool near, CancellationToken token)
+        {
+            (int original, int corrected, int count) = H264LumaOffsetMotionCheck.Measure(input, reference, offset, token);
+            int gain = original - corrected;
+            int deficit = count - 4 * gain;
+            if (gain * 20 <= original)
+            {
+                return false;
+            }
+            if (!near && deficit <= 0)
+            {
+                return true;
+            }
+            if (deficit > 0 && (long)deficit * deficit > 64L * count)
+            {
+                return false;
+            }
+
+            (int otherOriginal, int otherCorrected, int otherCount) =
+                H264LumaOffsetMotionCheck.Measure(input, reference, offset, token, alternateGrid: true);
+            int otherGain = otherOriginal - otherCorrected;
+            return otherGain > 0 && (gain + otherGain) * 4 >= count + otherCount &&
+                (gain + otherGain) * 20 > original + otherOriginal;
         }
 
         public static void WriteTable(H264BitWriter bits, int offset)

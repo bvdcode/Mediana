@@ -30,6 +30,7 @@ namespace Mediana.Codecs.H264
         private H264Picture? workspace;
         private H264MotionReference? motionReference;
         private H264StationaryHistory? stationary;
+        private H264SourceLumaTrend? sourceTrend;
         private int frameNumber;
         private bool completed;
         private bool disposed;
@@ -99,10 +100,17 @@ namespace Mediana.Codecs.H264
                 }
                 H264FrameRateBudget requested = rateController?.Prepare(timestamp, durationTicks, keyFrame) ?? new(options.MaximumPacketBytes, options.Quantizer);
                 H264FrameRateBudget budget = new(Math.Min(requested.MaximumBytes, levelBytes), requested.Quantizer);
+                bool requireIntegerGain = false;
+                if (options.MotionSearchRange != 0 && H264LumaPredictionOffset.IsEnabled(options))
+                {
+                    sourceTrend ??= new();
+                    requireIntegerGain = sourceTrend.Observe(input, keyFrame, cancellationToken);
+                }
                 if (!keyFrame && options.MotionSearchRange != 0)
                 {
                     motionReference ??= new(reference!, options.MotionSearchRange, allocator);
                     motionReference.Prepare(reference!, cancellationToken);
+                    motionReference.RequireIntegerGain = requireIntegerGain;
                 }
                 if (!keyFrame && options.EntropyCoding == H264EntropyCoding.Cabac &&
                     options.MacroblockAnalysis == H264MacroblockAnalysis.Fast && options.Deblocking is null && rateController is null)
@@ -189,6 +197,7 @@ namespace Mediana.Codecs.H264
                 previousTimestamp = null;
                 previousEnd = null;
                 lastKeyFrame = null;
+                sourceTrend = null;
                 frameNumber = 0;
                 idrId = 0;
                 levelBudget.Reset();
