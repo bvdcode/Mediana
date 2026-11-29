@@ -60,8 +60,8 @@ namespace Mediana.Codecs.H264
                 int lumaX = x + match * 16;
                 int chromaX = lumaX / 2;
                 if (!bounds.MatchesLuma(pixels[(lumaRow + lumaX)..], luma.Stride, referenceLuma[lumaX..], referenceLumaStride) ||
-                    !bounds.MatchesChroma(pixels[(blueRow + chromaX)..], blue.Stride, referenceBlue[chromaX..], referenceChromaStride) ||
-                    !bounds.MatchesChroma(pixels[(redRow + chromaX)..], red.Stride, referenceRed[chromaX..], referenceChromaStride))
+                    !bounds.MatchesChroma(pixels[(blueRow + chromaX)..], blue.Stride, pixels[(redRow + chromaX)..], red.Stride,
+                        referenceBlue[chromaX..], referenceRed[chromaX..], referenceChromaStride))
                 {
                     break;
                 }

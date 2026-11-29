@@ -246,8 +246,9 @@ namespace Mediana.Codecs.H264
             for (int row = 0; row < height; row += 4)
             {
                 ReadOnlySpan<TSample> beside = left.IsEmpty ? [] : left.Slice(row, 4);
-                TSample a = TSample.CreateTruncating(Dc(row != 0 && !beside.IsEmpty ? [] : topLeft, beside, maximum));
-                TSample b = TSample.CreateTruncating(Dc(topRight, row == 0 && !topRight.IsEmpty ? [] : beside, maximum));
+                (int first, int second) = ChromaDcBand(topLeft, topRight, beside, row == 0, maximum);
+                TSample a = TSample.CreateTruncating(first);
+                TSample b = TSample.CreateTruncating(second);
                 Span<TSample> band = output.Slice(row * 8, 32);
                 for (int offset = 0; offset < band.Length; offset += 8)
                 {
@@ -256,6 +257,11 @@ namespace Mediana.Codecs.H264
                 }
             }
         }
+
+        internal static (int Left, int Right) ChromaDcBand(ReadOnlySpan<TSample> topLeft, ReadOnlySpan<TSample> topRight,
+            ReadOnlySpan<TSample> beside, bool firstBand, int maximum) =>
+            (Dc(!firstBand && !beside.IsEmpty ? [] : topLeft, beside, maximum),
+                Dc(topRight, firstBand && !topRight.IsEmpty ? [] : beside, maximum));
 
         private static int Diagonal(int x, int y, ReadOnlySpan<TSample> top, ReadOnlySpan<TSample> left, TSample corner)
         {

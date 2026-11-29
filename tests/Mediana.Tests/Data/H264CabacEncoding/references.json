@@ -113,8 +113,8 @@
     "stderr": "",
     "bytes": 204000,
     "completePixelsEqual": true,
-    "transport_sha256": "75dc8c5a839894778c3ebc4250cb45963672c136c0e9f1d56194ab1fd28e59bb",
-    "pixels_sha256": "7c94cc425574ef0437612037f8acd9d829577529d81377bf43cb9c511fa110d8"
+    "transport_sha256": "ea81e0f150df39cc918c73e7d29fe93dcd3c57771fe93cae706e200ff034a29f",
+    "pixels_sha256": "0319a5404d9cb998a459326ef05d8cef476c62683b7829bf74d18db3f0f6623c"
   },
   {
     "case": "cabac-3-qp51-40000",
