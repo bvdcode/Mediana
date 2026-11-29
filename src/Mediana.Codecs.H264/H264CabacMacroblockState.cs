@@ -10,6 +10,8 @@ namespace Mediana.Codecs.H264
         public const byte Inter = 26;
         public const byte Skipped = 27;
         public const byte Direct = 28;
+        private const int UnavailablePattern = 15;
+        private const int PcmPattern = 47;
         private readonly WritableMediaBuffer storage;
         private Memory<byte> syntax;
         private readonly int count;
@@ -81,59 +83,22 @@ namespace Mediana.Codecs.H264
         public int ChromaModeCondition(int neighbour) =>
             neighbour >= 0 && Types[neighbour] != 25 && ChromaModes[neighbour] != 0 ? 1 : 0;
 
-        public int ChromaPatternCondition(int neighbour, int bin)
+        public (int Left, int Top) PatternNeighbours(int address)
+        {
+            Span<byte> bytes = Syntax;
+            return (PatternNeighbour(bytes, Left(address)), PatternNeighbour(bytes, Top(address)));
+        }
+
+        private int PatternNeighbour(ReadOnlySpan<byte> bytes, int neighbour)
         {
             if (neighbour < 0)
             {
-                return 0;
+                return UnavailablePattern;
             }
-            if (Types[neighbour] == 25)
-            {
-                return 1;
-            }
-            int chroma = Patterns[neighbour] >> 4;
-            return bin == 0 ? (chroma != 0 ? 1 : 0) : (chroma == 2 ? 1 : 0);
+            return bytes[neighbour] == 25 ? PcmPattern : bytes[count + neighbour];
         }
 
-        public int LumaPatternCondition(int address, int block, bool left, int currentPattern)
-        {
-            if (picture.Layout.MacroblockAdaptiveFrameField)
-            {
-                return MappedLumaPatternCondition(address, block, left, currentPattern);
-            }
-            int column = block % 2;
-            int row = block / 2;
-            int neighbour = address;
-            if (left)
-            {
-                if (column == 0)
-                {
-                    neighbour = Left(address);
-                    column = 1;
-                }
-                else
-                {
-                    column--;
-                }
-            }
-            else if (row == 0)
-            {
-                neighbour = Top(address);
-                row = 1;
-            }
-            else
-            {
-                row--;
-            }
-            if (neighbour < 0 || Types[neighbour] == 25)
-            {
-                return 0;
-            }
-            int pattern = neighbour == address ? currentPattern : Patterns[neighbour];
-            return (pattern & (1 << (row * 2 + column))) == 0 ? 1 : 0;
-        }
-
-        private int MappedLumaPatternCondition(int address, int block, bool left, int currentPattern)
+        public int MappedLumaPatternCondition(int address, int block, bool left, int currentPattern)
         {
             int x = block % 2 * 8 - (left ? 1 : 0);
             int y = block / 2 * 8 - (left ? 0 : 1);
