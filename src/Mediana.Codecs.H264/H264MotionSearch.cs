@@ -71,6 +71,17 @@ namespace Mediana.Codecs.H264
             bool lumaFirst = false)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
+            H264FastIntraProbe probe = default;
+            return SelectWithDifference<TAnalysis>(input, reference, target, x, y, range, prediction, token, interpolation,
+                quantizer, out estimatedVectorBits, lumaFirst, ref probe);
+        }
+
+        internal static (int X, int Y, int Difference) SelectWithDifference<TAnalysis>(H264SourceMacroblock input,
+            H264Picture reference, H264Picture target, int x, int y, int range, Span<byte> prediction,
+            CancellationToken token, H264MotionReference? interpolation, int quantizer, out int estimatedVectorBits,
+            bool lumaFirst, scoped ref H264FastIntraProbe probe)
+            where TAnalysis : struct, IH264MacroblockAnalysisStrategy
+        {
             token.ThrowIfCancellationRequested();
             (int predictedX, int predictedY) = H264MotionPrediction.Predict(target, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
             H264MotionReference? wideReference = range > H264MotionReference.LocalSearchRange && interpolation is { HasQuarterLuma: true }
@@ -121,7 +132,12 @@ namespace Mediana.Codecs.H264
                 (int coarseX, int coarseY) = coarse.Find(range);
                 search.Evaluate(coarseX, coarseY);
             }
-            search.Scan(range, token);
+            search.Scan(range, token, target, quantizer, ref probe);
+            if (probe.Selected)
+            {
+                estimatedVectorBits = search.bestVectorBits;
+                return (search.motionX, search.motionY, search.best);
+            }
             (int integerX, int integerY) = (search.motionX, search.motionY);
             search.Refine<TAnalysis>(range, token, interpolation);
             if (lumaFirstRefinement)
@@ -141,7 +157,8 @@ namespace Mediana.Codecs.H264
             return (search.motionX, search.motionY, search.best);
         }
 
-        private void Scan(int range, CancellationToken token)
+        private void Scan(int range, CancellationToken token, H264Picture target, int quantizer,
+            scoped ref H264FastIntraProbe probe)
         {
             int limit = range * 4;
             ReadOnlySpan<int> stepsX = [-4, 4, 0, 0];
@@ -157,6 +174,7 @@ namespace Mediana.Codecs.H264
                 }
                 int centerX = motionX;
                 int centerY = motionY;
+                int originalDifference = best;
                 for (int direction = 0; direction < 4; direction++)
                 {
                     int nextX = centerX + stepsX[direction];
@@ -166,7 +184,17 @@ namespace Mediana.Codecs.H264
                         Evaluate(nextX, nextY);
                     }
                 }
-                if (centerX == motionX && centerY == motionY)
+                bool converged = centerX == motionX && centerY == motionY;
+                if (iteration == 0 && !probe.Prediction.IsEmpty &&
+                    (converged || best >= originalDifference - originalDifference / 8))
+                {
+                    ProbeSpatial(target, quantizer, limit, ref probe);
+                    if (probe.Selected)
+                    {
+                        return;
+                    }
+                }
+                if (converged)
                 {
                     break;
                 }

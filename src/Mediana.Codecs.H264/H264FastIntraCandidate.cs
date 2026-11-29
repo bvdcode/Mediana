@@ -8,8 +8,9 @@ namespace Mediana.Codecs.H264
         private const int IntraExtraSignalingBits = 6;
         private const int ZeroMotionDifferenceBits = 2;
 
-        public static bool TryWrite(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
-            int address, int x, int y, int qp, int temporalDifference, int estimatedVectorBits, Span<int> coefficients)
+        internal static bool TryWrite(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
+            int address, int x, int y, int qp, int temporalDifference, int estimatedVectorBits,
+            Span<byte> intra, H264FastIntraScore? knownScore, H264FastIntraLumaScore? knownLuma, Span<int> coefficients)
         {
             int intraBudget = temporalDifference - SignalingDifference(qp, estimatedVectorBits);
             if (intraBudget <= 0)
@@ -17,29 +18,48 @@ namespace Mediana.Codecs.H264
                 return false;
             }
 
-            Span<byte> intra = stackalloc byte[H264SourceMacroblock.ByteCount];
-            int mode = H264Intra16ModeSearch.Select(source, target, x, y, intra[..256], out int luma);
-            if (luma >= intraBudget)
+            H264FastIntraScore? candidate = knownScore ?? Score(source, target, x, y, intraBudget, intra, knownLuma);
+            if (candidate is not H264FastIntraScore score || score.Difference >= intraBudget)
             {
                 return false;
             }
-            int chromaMode = H264ChromaModeSearch.Select(target, x, y, source.Chroma, intra[256..], out int chroma);
-            if (luma + chroma >= intraBudget)
-            {
-                return false;
-            }
-            bool lumaMatchesPrediction = luma == 0;
-            if (!lumaMatchesPrediction)
-            {
-                target.PredictMacroblock(0, x, y, mode, intra[..256]);
-            }
-            syntax.WriteSkip(address, false);
-            H264Intra16Encoder.WriteCabac(syntax, source, target, address, x, y, qp, mode, chromaMode, intra,
-                coefficients, lumaMatchesPrediction);
+            Write(syntax, source, target, address, x, y, qp, score, intra, coefficients);
             return true;
         }
 
-        private static int SignalingDifference(int qp, int estimatedVectorBits)
+        internal static H264FastIntraScore? Score(H264SourceMacroblock source, H264Picture target,
+            int x, int y, int budget, Span<byte> intra, H264FastIntraLumaScore? knownLuma)
+        {
+            H264FastIntraLumaScore selected = knownLuma ?? ScoreLuma(source, target, x, y, intra);
+            if (selected.Difference >= budget)
+            {
+                return null;
+            }
+            int chromaMode = H264ChromaModeSearch.Select(target, x, y, source.Chroma, intra[256..], out int chroma);
+            return new(selected.Mode, chromaMode, selected.Difference, chroma);
+        }
+
+        internal static H264FastIntraLumaScore ScoreLuma(H264SourceMacroblock source, H264Picture target,
+            int x, int y, Span<byte> intra)
+        {
+            int mode = H264Intra16ModeSearch.Select(source, target, x, y, intra[..256], out int luma);
+            return new(mode, luma);
+        }
+
+        internal static void Write(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
+            int address, int x, int y, int qp, H264FastIntraScore score, Span<byte> intra, Span<int> coefficients)
+        {
+            bool lumaMatchesPrediction = score.Luma == 0;
+            if (!lumaMatchesPrediction)
+            {
+                target.PredictMacroblock(0, x, y, score.Mode, intra[..256]);
+            }
+            syntax.WriteSkip(address, false);
+            H264Intra16Encoder.WriteCabac(syntax, source, target, address, x, y, qp, score.Mode, score.ChromaMode, intra,
+                coefficients, lumaMatchesPrediction);
+        }
+
+        internal static int SignalingDifference(int qp, int estimatedVectorBits)
         {
             int vectorOverhead = estimatedVectorBits - ZeroMotionDifferenceBits;
             int sadPerBit = 1 << Math.Max((qp - 12) / 6, 0);

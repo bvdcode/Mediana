@@ -86,7 +86,8 @@ namespace Mediana.Codecs.H264
         {
             H264SourcePicture sourcePicture = new(input);
             Span<byte> samples = stackalloc byte[H264SourceMacroblock.ByteCount];
-            Span<byte> prediction = stackalloc byte[384];
+            Span<byte> prediction = stackalloc byte[H264SourceMacroblock.ByteCount];
+            Span<byte> intraPrediction = !keyFrame && !TAnalysis.Enabled ? stackalloc byte[H264SourceMacroblock.ByteCount] : [];
             Span<int> coefficients = stackalloc int[256 + H264ChromaEncoder.CoefficientCount];
             H264SkipResidualBounds bounds = H264ForwardTransform.GetSkipBounds(quantizer);
             ReadOnlySpan<H264MacroblockFlags> referenceFlags = coalesceReferenceRuns ? reference!.MacroblockFlags : [];
@@ -117,7 +118,8 @@ namespace Mediana.Codecs.H264
                     else
                     {
                         WriteInter<TAnalysis>(syntax, source, target, reference!, motion!, address, x, y, quantizer,
-                            searchRange, prediction, coefficients, token, interpolation, analysis, bounds, stationary, lumaFirst, lumaOffset);
+                            searchRange, prediction, intraPrediction, coefficients, token, interpolation, analysis, bounds, stationary,
+                            lumaFirst, lumaOffset);
                     }
                     target.Quantizers[address] = (byte)quantizer;
                     arithmetic.WriteTermination(address == target.Quantizers.Length - 1);
@@ -173,7 +175,8 @@ namespace Mediana.Codecs.H264
 
         private static void WriteInter<TAnalysis>(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
             H264Picture reference, H264CabacPredictionWindow motion, int address, int x, int y, int quantizer,
-            int searchRange, Span<byte> prediction, Span<int> coefficients, CancellationToken token, H264MotionReference? interpolation,
+            int searchRange, Span<byte> prediction, Span<byte> intraPrediction, Span<int> coefficients,
+            CancellationToken token, H264MotionReference? interpolation,
             H264RateDistortionAnalysis? analysis, H264SkipResidualBounds bounds, H264StationaryHistory? stationary, bool lumaFirst,
             int lumaOffset)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
@@ -188,6 +191,9 @@ namespace Mediana.Codecs.H264
             bool skip = lumaOffset == 0 && (TAnalysis.Enabled
                 ? analysis!.TrySkip(source, reference, address, x, y, skipX, skipY, searchRange, prediction, interpolation)
                 : skipX == 0 && skipY == 0 && bounds.AllowsStationarySkip(source, reference, x, y));
+            bool probeIntra = !intraPrediction.IsEmpty && lumaFirst && !skip &&
+                lumaOffset == 0 && syntax.HasIntraNeighbour(address);
+            H264FastIntraProbe probe = new(probeIntra ? intraPrediction : []);
             if (skip)
             {
                 motionX = skipX;
@@ -197,7 +203,13 @@ namespace Mediana.Codecs.H264
             else if (lumaOffset == 0)
             {
                 (motionX, motionY, temporalDifference) = H264MotionSearch.SelectWithDifference<TAnalysis>(source, reference, target, x, y,
-                    searchRange, prediction, token, interpolation, quantizer, out estimatedVectorBits, lumaFirst);
+                    searchRange, prediction, token, interpolation, quantizer, out estimatedVectorBits, lumaFirst, ref probe);
+                if (probe.Selected && probe.Score is H264FastIntraScore score)
+                {
+                    H264FastIntraCandidate.Write(syntax, source, target, address, x, y, quantizer, score, intraPrediction, coefficients);
+                    stationary?.Record(address, source.Samples, false);
+                    return;
+                }
             }
             else
             {
@@ -208,7 +220,7 @@ namespace Mediana.Codecs.H264
             if (temporalDifference != 0)
             {
                 if (!TAnalysis.Enabled && H264FastIntraCandidate.TryWrite(syntax, source, target, address, x, y,
-                    quantizer, temporalDifference, estimatedVectorBits, coefficients))
+                    quantizer, temporalDifference, estimatedVectorBits, intraPrediction, probe.Score, probe.LumaScore, coefficients))
                 {
                     stationary?.Record(address, source.Samples, false);
                     return;
