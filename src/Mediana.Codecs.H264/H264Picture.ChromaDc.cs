@@ -7,8 +7,7 @@ namespace Mediana.Codecs.H264
     {
         internal void WriteIntraChromaDc(int x, int y, bool constrained, ReadOnlySpan<int> dc)
         {
-            bool hasTop = IsAvailable(x * 2, y * 2 - 1, constrained);
-            bool hasLeft = IsAvailable(x * 2 - 1, y * 2, constrained);
+            (bool hasTop, bool hasLeft) = ChromaDcNeighbours(x, y, constrained);
             Span<byte> left = hasLeft ? stackalloc byte[8] : [];
             int stride = Stride(1);
             int start = y * stride + x;
@@ -27,6 +26,9 @@ namespace Mediana.Codecs.H264
                     pixels[start..], stride);
             }
         }
+
+        internal (bool HasTop, bool HasLeft) ChromaDcNeighbours(int x, int y, bool constrained) =>
+            (IsAvailable(x * 2, y * 2 - 1, constrained), IsAvailable(x * 2 - 1, y * 2, constrained));
 
         internal void WritePairedChromaDc(int x, int y, ReadOnlySpan<byte> prediction, ReadOnlySpan<int> dc)
         {

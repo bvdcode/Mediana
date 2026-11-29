@@ -76,6 +76,8 @@ namespace Mediana.Codecs.H264
             }
         }
 
+        internal static uint PackConstant(int predictor, int scaledDc) => Repeat(predictor + Round(scaledDc));
+
         private static int Round(int scaledDc) => (int)(((long)scaledDc + 32) >> 6);
         private static uint Repeat(int sample) => (uint)Math.Clamp(sample, 0, byte.MaxValue) * 0x01010101u;
     }

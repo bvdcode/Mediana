@@ -76,6 +76,11 @@ namespace Mediana.Codecs.H264
             int x, int y, int mode, int pattern, int qp)
             where TReader : IH264ResidualReader
         {
+            if (mode == 0 && pattern == 2 && target.HasPackedResiduals)
+            {
+                H264IntraChromaAcReconstruction.Read(ref bits, reader, target, picture, x, y, qp);
+                return;
+            }
             if (mode == 0 && pattern <= 1 && target.HasPackedResiduals)
             {
                 Span<int> dc = pattern == 0 ? [] : stackalloc int[8];
