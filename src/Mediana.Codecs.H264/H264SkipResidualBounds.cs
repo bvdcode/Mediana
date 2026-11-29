@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -17,8 +18,8 @@ namespace Mediana.Codecs.H264
             }
             int chromaStride = lumaStride / 2;
             int chromaStart = y / 2 * chromaStride + x / 2;
-            return MatchesChroma(source.Chroma[..64], 8, reference.ReadPlane(1)[chromaStart..], chromaStride) &&
-                MatchesChroma(source.Chroma[64..], 8, reference.ReadPlane(2)[chromaStart..], chromaStride);
+            return MatchesChroma(source.Chroma[..64], 8, source.Chroma[64..], 8,
+                reference.ReadPlane(1)[chromaStart..], reference.ReadPlane(2)[chromaStart..], chromaStride);
         }
 
         internal bool MatchesLuma(ReadOnlySpan<byte> source, int sourceStride, ReadOnlySpan<byte> reference, int referenceStride)
@@ -42,7 +43,40 @@ namespace Mediana.Codecs.H264
             return Vector128.Sum(Vector128.WidenLower(energy) + Vector128.WidenUpper(energy)) <= 16 * 16;
         }
 
-        internal bool MatchesChroma(ReadOnlySpan<byte> source, int sourceStride, ReadOnlySpan<byte> reference, int referenceStride)
+        internal bool MatchesChroma(ReadOnlySpan<byte> blue, int blueStride, ReadOnlySpan<byte> red, int redStride,
+            ReadOnlySpan<byte> referenceBlue, ReadOnlySpan<byte> referenceRed, int referenceStride)
+        {
+            if (Chroma <= 1)
+            {
+                return MatchesLowChroma(blue, blueStride, red, redStride, referenceBlue, referenceRed, referenceStride);
+            }
+            return MatchesChromaPlane(blue, blueStride, referenceBlue, referenceStride) &&
+                MatchesChromaPlane(red, redStride, referenceRed, referenceStride);
+        }
+
+        private bool MatchesLowChroma(ReadOnlySpan<byte> blue, int blueStride, ReadOnlySpan<byte> red, int redStride,
+            ReadOnlySpan<byte> referenceBlue, ReadOnlySpan<byte> referenceRed, int referenceStride)
+        {
+            Vector128<byte> differenceBits = Vector128<byte>.Zero;
+            for (int row = 0; row < 8; row++)
+            {
+                Vector128<byte> original = ReadPair(blue, row * blueStride, red, row * redStride);
+                Vector128<byte> previous = ReadPair(referenceBlue, row * referenceStride, referenceRed, row * referenceStride);
+                differenceBits |= Vector128.Max(original, previous) - Vector128.Min(original, previous);
+            }
+            return (differenceBits & Vector128.Create((byte)(byte.MaxValue ^ Chroma))) == Vector128<byte>.Zero;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<byte> ReadPair(ReadOnlySpan<byte> blue, int blueStart, ReadOnlySpan<byte> red, int redStart)
+        {
+            ulong first = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref MemoryMarshal.GetReference(blue), blueStart));
+            ulong second = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref MemoryMarshal.GetReference(red), redStart));
+            return Vector128.Create(first, second).AsByte();
+        }
+
+        private bool MatchesChromaPlane(ReadOnlySpan<byte> source, int sourceStride,
+            ReadOnlySpan<byte> reference, int referenceStride)
         {
             Vector64<byte> bound = Vector64.Create(Math.Min(Chroma, (byte)8));
             Vector128<ushort> energy = Vector128<ushort>.Zero;
