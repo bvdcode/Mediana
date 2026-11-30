@@ -117,7 +117,7 @@ and Matrix are mapped to the annotation rectangle; state dictionaries use the
 declared AS selection. Hidden/NoView entries, empty rectangles and borderless
 links without appearances do not prevent page rendering.
 
-Known gaps include inline images, LZW/CCITT filters, encrypted documents,
+Known gaps include inline images, LZW and CCITT Group 3 filters, encrypted documents,
 embedded Type 1 and CID-keyed CFF programs, general CMaps, multi-character
 outline mappings and full glyph-name coverage, mesh shading and patterns, ICC
 color transforms, grayscale groups with non-normal blending, knockout page
@@ -222,6 +222,13 @@ through PdfReaderOptions.ImageAllocator. Retained image frames keep their origin
 budget charge until their final lease is disposed. Coverage/clip arrays, font data and command objects
 have separate structural or dimension bounds rather than allocator accounting.
 
+## CCITT images
+
+Image streams and stencils accept unaligned CCITT Group 4 (`K < 0`) with
+MSB-first input, declared dimensions and `BlackIs1` polarity. The image
+height bounds decoded rows. The end-of-block marker is required when
+`EndOfBlock` is true.
+
 ## JPEG image interpretation
 
 PDF `DCTDecode` uses the shared [JPEG component decoder](jpeg.md), with the
@@ -232,6 +239,8 @@ count and eight-bit depth must agree with the encoded image. DeviceGray ignores
 with one as the default. JPEG application presentation metadata does not change
 PDF image placement or color interpretation. These rules follow clause 7.4.8
 and Table 13 of [ISO 32000-1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf).
+A DCT stream may carry up to two zero padding bytes after EOI. The decoder
+reports padding in the page warnings.
 
 Color-key ranges apply to reconstructed eight-bit color samples before `Decode`.
 An `SMask` overrides `Mask`, including a color-key array. Indirect color-key

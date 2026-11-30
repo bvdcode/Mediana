@@ -17,6 +17,13 @@ namespace Mediana.Codecs.Compression
             return value & 1;
         }
         internal void Align() => position = (position + 7) & ~7L;
+        internal void Group4EndOfBlock()
+        {
+            const int endOfBlock = 0x001001;
+            int code = 0;
+            for (int i = 0; i < 24; i++) { code = (code << 1) | Bit(); }
+            if (code != endOfBlock) { throw new InvalidDataException("Missing CCITT Group 4 end-of-block marker."); }
+        }
         internal void EndOfLine()
         {
             int zeros = 0;

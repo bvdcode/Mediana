@@ -25,7 +25,7 @@ namespace Mediana.Codecs.Compression
             return result;
         }
         internal static void Decode(ReadOnlySpan<byte> encoded, Span<byte> output, int width, int height,
-            int compression, uint options, bool lowBitFirst, Span<int> changes, CancellationToken token)
+            int compression, uint options, bool lowBitFirst, Span<int> changes, CancellationToken token, bool requireGroup4EndOfBlock = false)
         {
             if ((compression == 3 && (options & ~5u) != 0) || (compression == 4 && options != 0))
             { throw new NotSupportedException("CCITT uncompressed extension mode is not supported."); }
@@ -92,6 +92,7 @@ namespace Mediana.Codecs.Compression
                 current[count++] = width; current[count++] = width;
                 Span<int> swap = reference; reference = current; current = swap; referenceCount = count;
             }
+            if (requireGroup4EndOfBlock) { input.Group4EndOfBlock(); }
         }
         private static void Paint(Span<byte> row, int start, int end)
         {
