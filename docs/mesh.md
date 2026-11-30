@@ -105,6 +105,47 @@ source textures/material colors, textured PBR, general 3D scenes, perspective
 cameras, animation, glTF/FBX/PLY, CAD, point clouds and model writing remain
 separate tasks. The renderer uses the caller's uniform surface material.
 
+## CAD preview coverage
+
+STEP Part 21 (`.step`, `.stp`) is a text exchange format. The
+`ISO-10303-21;` marker identifies the physical file format. The
+`FILE_SCHEMA` header identifies the schema, and the representation entities
+determine how geometry can be rendered. The CLI currently rejects tested AP203,
+AP214 and AP242 inputs, including tessellated AP242. Only one of the 17 AP242
+files in the NIST sample ZIP contains a tessellated shell. The u-blox AP214
+assembly uses B-rep faces and component instances.
+[NIST sample files](https://www.nist.gov/services-resources/software/step-file-analyzer-and-viewer)
+· [u-blox AP214 example](https://github.com/u-blox/3D-Step-Models-Library/blob/master/POS/SAM_AP214.STEP)
+
+A STEP preview reader can feed the existing triangle renderer. Its first
+coverage target is a single part, with embedded AP242 triangles and B-rep
+tessellation treated as separate paths. A useful B-rep subset needs oriented
+face loops, including holes, units and analytic surfaces. Assembly occurrences
+require their own placement and instancing support.
+[Tessellated geometry practices](https://www.mbx-if.org/home/wp-content/uploads/2024/05/rec_prac_3dtess_geo_v11.pdf)
+
+| Format | Content observed in public samples | Preview scope |
+| --- | --- | --- |
+| KOMPAS-3D `.m3d` | Two v24 parts use ZIP with `FileInfo` declaring `Kompas.m3d`, and separate `Contents` and `Preview` entries. | Embedded preview first. Use STEP export when geometry is needed. |
+| KOMPAS-3D `.a3d` | The v24 assembly uses the same ZIP layout and declares `Kompas.a3d`. | Embedded preview works on a single file. Geometry needs assembly placement and resolution of referenced parts. |
+| KOMPAS-3D `.cdw` | The v24 drawing declares `Kompas.cdw` and includes an embedded preview. | Thumbnail extraction or preview from a PDF export. Drawing fidelity belongs to a 2D renderer. |
+| SOLIDWORKS `.sldprt` | The 2011 part is a Compound File Binary container. The 2022 part uses a different, proprietary container with named DEFLATE streams. Both have `PreviewPNG`. | Embedded PNG is viable for the observed variants. Use STEP export for geometry. |
+
+The TIFF previews extracted from the four KOMPAS-3D samples and the PNG
+previews extracted from the two SOLIDWORKS samples decode through Mediana.
+The source CAD documents have no registered decoder. The KOMPAS-3D ZIPs
+currently reach the general OPC probe and fail package validation.
+[KOMPAS-3D examples](https://github.com/turovnikoff/kompas-3d-viewer/tree/ba6cbc74ebbf50db6c469baeac4154b95d56d47c/examples)
+· [KOMPAS-3D export](https://help.ascon.ru/KOMPAS/23/ru-RU/990_glava123_obmen_informaciej_.html)
+· [SOLIDWORKS test parts](https://github.com/blussyya/sldprt-format-research/tree/93b49335cfcd8b47e93878a0d9935c376a86169d/samples)
+
+3MF package validation runs before geometry parsing. A missing ZIP
+end-of-central-directory record raises `InvalidDataException` (CLI exit 4).
+A valid package declaring a required geometry extension such as Beam Lattice
+raises `NotSupportedException` (CLI exit 3).
+[3MF Core specification](https://github.com/3MFConsortium/spec_core)
+· [Beam Lattice conformance case](https://github.com/3MFConsortium/test_suites/blob/master/suite7_beam/positive_test_cases/P_BXX_2003_02.3mf)
+
 ## Ownership, limits and scheduling
 
 Prepared positions, corner/face normals, smoothing adjacency, projected vertices,

@@ -40,6 +40,31 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task ThreeMfDistinguishesIncompleteZipFromUnsupportedGeometry()
+        {
+            const int EmptyCommentEndRecordLength = 22;
+            byte[] supported = MeshTestInput.Package();
+            Assert.True(supported.AsSpan(supported.Length - EmptyCommentEndRecordLength).StartsWith("PK\x05\x06"u8));
+            ReadOnlyMemory<byte> incomplete = supported.AsMemory(0, supported.Length - EmptyCommentEndRecordLength);
+            byte[] beamLattice = MeshTestInput.Package(MeshTestInput.Model.Replace("<model ",
+                "<model xmlns:b=\"http://schemas.microsoft.com/3dmanufacturing/beamlattice/2017/02\" requiredextensions=\"b\" ",
+                StringComparison.Ordinal));
+
+            ThreeMfPageDecoder page = new(renderOptions: new() { Width = 32, Height = 32, ShadowMapSize = 64 });
+            MediaEngine engine = new MediaEngineBuilder().AddImageDecoder(new OpenXmlImageDecoder([page])).Build();
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using (Mediana.Core.Video.VideoFrame frame = await engine.DecodeImageAsync(supported, allocator))
+            {
+                Assert.Equal(32, frame.Format.Width);
+            }
+
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await engine.DecodeImageAsync(incomplete, allocator));
+            NotSupportedException exception = await Assert.ThrowsAsync<NotSupportedException>(async () => await engine.DecodeImageAsync(beamLattice, allocator));
+            Assert.Equal("3MF requires unsupported extension 'b'.", exception.Message);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task ModelLimitsRejectBeforePreviewAndPackageReadersPreserveTheirOwner()
         {
             byte[] data = MeshTestInput.Package();
