@@ -28,7 +28,7 @@ namespace Mediana.Models.Mesh
                 token.ThrowIfCancellationRequested();
                 if (!ClipEar(points, remaining, triangles, sign))
                 {
-                    throw new InvalidDataException("OBJ polygon cannot be triangulated as a simple planar polygon.");
+                    throw new InvalidDataException("The polygon cannot be triangulated as a simple planar polygon.");
                 }
             }
 
@@ -67,7 +67,7 @@ namespace Mediana.Models.Mesh
 
             if (scale == 0)
             {
-                throw new InvalidDataException("OBJ polygon has no area.");
+                throw new InvalidDataException("The polygon has no area.");
             }
 
             Vector2[] points = new Vector2[vertices.Length];
@@ -115,7 +115,7 @@ namespace Mediana.Models.Mesh
 
             if (Math.Abs(area) < 1e-12)
             {
-                throw new InvalidDataException("OBJ polygon is degenerate or self-intersecting.");
+                throw new InvalidDataException("The polygon is degenerate or self-intersecting.");
             }
 
             return Math.Sign(area);

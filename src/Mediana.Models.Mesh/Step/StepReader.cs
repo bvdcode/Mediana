@@ -29,7 +29,17 @@ namespace Mediana.Models.Mesh
             StepDocument part = StepDocument.Read(input, options.MaxEntityCount, cancellationToken);
             StepShape shape = StepShape.Find(part, cancellationToken);
             StepMeshBuilder mesh = new(options, StepUnits.Millimetres(part, shape.Context));
-            new StepTessellation(part, mesh, options, cancellationToken).Read(shape.Items);
+            switch (shape.Kind)
+            {
+                case StepShapeKind.Tessellated:
+                    new StepTessellation(part, mesh, options, cancellationToken).Read(shape.Items);
+                    break;
+                case StepShapeKind.AdvancedBoundary:
+                    new StepBoundary(part, mesh, cancellationToken).Read(shape.Items);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(input));
+            }
             return mesh.Build();
         }
     }
