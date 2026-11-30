@@ -7,6 +7,8 @@ namespace Mediana.Documents.Pdf
     {
         DeviceGray,
         DeviceRgb,
-        DeviceCmyk
+        DeviceCmyk,
+        Alternate,
+        Pattern
     }
 }

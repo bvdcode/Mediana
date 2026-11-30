@@ -13,6 +13,9 @@ namespace Mediana.Documents.Pdf
         internal bool UncoloredGlyph { get; init; }
         internal PdfColorSpace FillSpace { get; init; }
         internal PdfColorSpace StrokeSpace { get; init; }
+        internal PdfAlternateColorSpace? FillAlternate { get; init; }
+        internal PdfAlternateColorSpace? StrokeAlternate { get; init; }
+        internal PdfTilingPattern? FillPattern { get; init; }
         internal float FillAlpha { get; init; } = 1;
         internal float StrokeAlpha { get; init; } = 1;
         internal ColorBlendMode Blend { get; init; }
