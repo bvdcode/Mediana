@@ -11,7 +11,7 @@ Render.NET does not mark a Mediana operation as implemented.
 
 | Render.NET area | Mediana implementation | Remaining distinction |
 | --- | --- | --- |
-| Mesh | `Mediana.Models.Mesh`: STL/OBJ/3MF readers, explicit assembly selection and CPU previews | Geometry ownership and render scratch use Mediana contracts; see [Mesh API](mesh.md). |
+| Mesh | `Mediana.Models.Mesh`: STL, OBJ, 3MF and STEP readers, 3MF assembly selection and CPU previews | Geometry ownership and render scratch use Mediana contracts; see [Mesh API](mesh.md). |
 | Drawing, paths and compositing | `Mediana.Drawing`: paths, clipping, shared scenes, effects, fonts and owned RGBA surfaces | Reuse the common drawing layer; another drawing core would duplicate storage and contracts. |
 | SVG | `Mediana.Images.Svg`: static SVG, text, masks, filters and embedded PNG | Compare individual rendering changes and tests against the existing implementation. |
 | TGS / Lottie | `Mediana.Images.Tgs`: scene parsing, keyframes, effects and timed rendering | Expression execution is separate from stored-value rendering; see below. |
@@ -43,18 +43,19 @@ package or native graphics dependency. The source is MIT-licensed.
 | STL | Binary and ASCII triangle meshes, including multiple ASCII solids; generated normals | No STL writer or scene/material model. Binary detection must check structure, not only a `solid` prefix. |
 | OBJ | Polygon triangulation, positive/negative indices, source normals, smoothing groups, line continuations and combined objects/groups | Texture-coordinate syntax and indices are checked, but UV coordinates are not retained. No MTL loading, texture rendering or object/group selection API. |
 | 3MF | Core mesh resources, root build, nested components, transforms, unit conversion to millimetres and Production Extension model-part references | Materials/textures are not rendered; preview uses the caller's surface color. This is not complete coverage of all 3MF extensions. |
+| STEP | AP242 tessellated parts and straight-edged planar B-rep parts in AP203, AP214 and AP242 | CAD assemblies, curved B-rep and STEP export remain separate. |
 | 3MF selection | Whole build, one build instance or one object resource; cycle and expansion limits | Preserve explicit selection and transforms instead of choosing an arbitrary first object. |
 | Embedded 3MF thumbnail | Original PNG/JPEG bytes can be extracted separately from geometry | Thumbnail extraction and geometry rendering are distinct operations. |
 | Geometry | Indexed triangles, optional per-corner normals, model rotation, normalization and smooth/generated normals | No general scene graph, UV/tangent streams, skinning or animation. |
 | Rendering | Orthographic camera, automatic framing, depth testing, studio lighting, roughness/metallic controls, filtered shadows, ambient occlusion, tone mapping and supersampling | CPU rendering of opaque mesh surfaces; no textured PBR renderer, perspective scene camera or GPU backend. |
 | Output | Straight-alpha sRGB RGBA with transparent background support | Mediana's existing frame and PNG output contracts should own publication and encoding. |
 
-STL, OBJ, 3MF Core and Production reference read/render operations are marked as
-implemented subsets in the catalog. Their exact scope, resource contracts and
+STL, OBJ, 3MF Core, 3MF Production references and STEP read/render operations are
+marked as implemented subsets in the catalog. Their exact scope, resource contracts and
 public examples are documented in [Mesh loading and previews](mesh.md). Model
 writing remains a separate task; the module supplies readers and a preview renderer.
 
-glTF/GLB, FBX, PLY, CAD/BIM, point clouds and volume rendering are not supplied by
+glTF/GLB, FBX, PLY, other CAD/BIM formats, point clouds and volume rendering are not supplied by
 this Mesh module. PDF mesh shadings interpolate colors on a PDF page; they are
 not a 3D model importer.
 
@@ -127,7 +128,7 @@ accepted fix with the affected output and memory/CPU measurements.
 
 ## Adaptable order
 
-STL/OBJ/3MF geometry-to-PNG rendering is implemented, including reader and renderer
+STL, OBJ, 3MF and STEP geometry-to-PNG rendering is implemented, including reader and renderer
 regression cases. PDF shading/pattern support and transparency/appearance handling
 are independent next increments on the existing PDF API. Update operation marks only when
 those increments work through Mediana's public contracts. Encoding, model export,

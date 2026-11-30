@@ -1,9 +1,9 @@
 # Mesh loading and previews
 
-`Mediana.Models.Mesh` reads STL, OBJ and 3MF geometry and renders managed CPU
+`Mediana.Models.Mesh` reads STL, OBJ, 3MF and STEP geometry and renders managed CPU
 previews. It uses Mediana's shared drawing, OPC package and frame contracts. It
 has no Render.NET package dependency, native graphics dependency, GPU requirement
-or external renderer process. The source originates from the MIT-licensed
+or external renderer process. The mesh renderer originates from the MIT-licensed
 Render.NET Mesh module.
 
 ## CLI
@@ -12,6 +12,7 @@ Render.NET Mesh module.
 mediana -i model.stl preview.png
 mediana -i model.obj preview.png
 mediana -i assembly.3mf preview.png
+mediana -i part.step preview.png
 mediana probe model.stl
 ```
 
@@ -83,7 +84,7 @@ without a root build transform remains distinct. Empty builds require explicit
 object selection. `ReadThumbnailAsync` extracts an embedded PNG/JPEG separately;
 a package thumbnail is never substituted for a geometry render.
 
-For registered previews, add `MeshImageDecoder` for STL/OBJ and
+For registered previews, add `MeshImageDecoder` for STL, OBJ and STEP and
 `OpenXmlImageDecoder([new ThreeMfPageDecoder()])` for 3MF. Include `WordPageDecoder`
 in the same OPC decoder when accepting DOCX. Registering two independent ZIP
 signature decoders would be ambiguous. Library callers can configure each
@@ -96,33 +97,52 @@ reader and the `MeshRenderOptions` used by its preview adapter.
 | STL | Binary and ASCII triangles, UTF-8 BOM, multiple solids, finite coordinates, count/length checks and reconstructed normals |
 | OBJ | Indexed polygon geometry, negative indices, planar concave polygon triangulation, continuations, source normals and smoothing groups; all objects/groups combined |
 | 3MF | Core resources, build instances, nested components, unit conversion to millimetres, mirrored winding and Production Extension model-part references |
+| STEP | Single-part AP242 tessellated geometry and planar, straight-edged manifold B-rep parts in AP203, AP214 and AP242 |
 | Camera and geometry | Orthographic framing, padding, model rotation, source/generated normals and crease smoothing |
 | Lighting | Configurable surface color, roughness, metallic fraction and exposure; studio lights, filtered shadows, ambient occlusion and tone mapping |
 | Output | Supersampled straight-alpha sRGB RGBA, transparent or configured background, owned frames and PNG through the existing codec |
 
 OBJ texture-coordinate syntax is checked but UVs are not retained. MTL files,
 source textures/material colors, textured PBR, general 3D scenes, perspective
-cameras, animation, glTF/FBX/PLY, CAD, point clouds and model writing remain
+cameras, animation, glTF/FBX/PLY, broader CAD and BIM, point clouds and model writing remain
 separate tasks. The renderer uses the caller's uniform surface material.
 
 ## CAD preview coverage
 
 STEP Part 21 (`.step`, `.stp`) is a text exchange format. The
 `ISO-10303-21;` marker identifies the physical file format. The
-`FILE_SCHEMA` header identifies the schema, and the representation entities
-determine how geometry can be rendered. The CLI currently rejects tested AP203,
-AP214 and AP242 inputs, including tessellated AP242. Only one of the 17 AP242
-files in the NIST sample ZIP contains a tessellated shell. The u-blox AP214
-assembly uses B-rep faces and component instances.
-[NIST sample files](https://www.nist.gov/services-resources/software/step-file-analyzer-and-viewer)
-· [u-blox AP214 example](https://github.com/u-blox/3D-Step-Models-Library/blob/master/POS/SAM_AP214.STEP)
+`FILE_SCHEMA` header identifies the application protocol. `StepReader` indexes
+entity records in a bounded, inline DATA section and returns triangles in
+millimetres. `StepReaderOptions` bounds encoded bytes, entity count, positions
+and triangles. Length units can be SI metres with a supported prefix or a
+length measure referring directly to one of those SI units.
+`StepReader.ReadAsync` leaves the input stream open.
 
-A STEP preview reader can feed the existing triangle renderer. Its first
-coverage target is a single part, with embedded AP242 triangles and B-rep
-tessellation treated as separate paths. A useful B-rep subset needs oriented
-face loops, including holes, units and analytic surfaces. Assembly occurrences
-require their own placement and instancing support.
-[Tessellated geometry practices](https://www.mbx-if.org/home/wp-content/uploads/2024/05/rec_prac_3dtess_geo_v11.pdf)
+- AP242 tessellated shape representations accept triangle lists, strips and
+  fans, with optional point maps and shared or per-point normals. The reader
+  uses the part's supported tessellated representation when both kinds are
+  present. Annotation geometry is outside the preview.
+- AP203, AP214 and AP242 advanced B-rep shape representations accept manifold
+  solids with planar faces and straight edge loops, including polygonal holes.
+  Direct lines and straight 3D curves wrapped in `SURFACE_CURVE` or
+  `INTERSECTION_CURVE` are accepted. Closed shells check opposite edge uses,
+  and each planar face supports up to 256 edges.
+- Assembly placement, curved faces and edges, general faceted/surface
+  representations, external files and STEP writing
+  remain outside this subset. Unsupported geometry fails before rendering.
+
+Verified geometry includes the STEP Tools AP203 block and Open CASCADE AP214
+cube (12 triangles each), the NIST FTC-08 AP242 tessellated part (3,368
+triangles) and a planar solid with a square through hole. The three public
+parts produce byte-identical PNG files in managed and Linux x64 Native AOT
+CLI builds. The NIST AP242 curved B-rep and u-blox AP214 assembly exercise
+unsupported paths.
+[STEP Part 21](https://www.steptools.com/stds/step/IS_final_p21e3.html)
+· [Tessellated geometry practices](https://www.mbx-if.org/home/wp-content/uploads/2024/05/rec_prac_3dtess_geo_v11.pdf)
+· [AP203 block](https://www.steptools.com/docs/stpfiles/ap203/index.html)
+· [AP214 cube](https://github.com/jeromerobert/jCAE/blob/master/occjava/test/input/cube.stp)
+· [NIST STEP examples](https://www.nist.gov/services-resources/software/step-file-analyzer-and-viewer)
+· [u-blox AP214 assembly](https://github.com/u-blox/3D-Step-Models-Library/blob/master/POS/SAM_AP214.STEP)
 
 | Format | Content observed in public samples | Preview scope |
 | --- | --- | --- |
@@ -133,7 +153,7 @@ require their own placement and instancing support.
 
 The TIFF previews extracted from the four KOMPAS-3D samples and the PNG
 previews extracted from the two SOLIDWORKS samples decode through Mediana.
-The source CAD documents have no registered decoder. The KOMPAS-3D ZIPs
+The KOMPAS-3D and SOLIDWORKS source documents have no registered decoder. The KOMPAS-3D ZIPs
 currently reach the general OPC probe and fail package validation.
 [KOMPAS-3D examples](https://github.com/turovnikoff/kompas-3d-viewer/tree/ba6cbc74ebbf50db6c469baeac4154b95d56d47c/examples)
 · [KOMPAS-3D export](https://help.ascon.ru/KOMPAS/23/ru-RU/990_glava123_obmen_informaciej_.html)

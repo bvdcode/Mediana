@@ -32,7 +32,7 @@ a lazy Unicode text API with structural paths and cancellation.
 See [document reading, rendering and text APIs](docs/documents.md).
 Word previews include [Fluent color emoji](docs/emoji.md); library callers can
 enable the optional resource module through the same public API.
-STL, OBJ and 3MF models can be loaded and rendered to PNG with configurable
+STL, OBJ, 3MF and supported STEP parts can be rendered to PNG with configurable
 camera, material, shadows and ambient occlusion. See [Mesh APIs and previews](docs/mesh.md).
 Experimental fixed-QP H.264 I/P encoding and YUV downscaling are available.
 H.264 encoding offers [Baseline CAVLC and Main CABAC entropy modes](docs/h264-cabac-encoding.md).
@@ -48,7 +48,7 @@ playback, out-of-order requests, two-minute audio synchronization and bounded co
 
 | Project | Current responsibility |
 | --- | --- |
-| `Mediana.Models.Mesh` | STL/OBJ/3MF geometry, assembly selection and managed 3D previews ([API](docs/mesh.md)) |
+| `Mediana.Models.Mesh` | STL, OBJ, 3MF and STEP geometry, 3MF assembly selection and managed 3D previews ([API](docs/mesh.md)) |
 | `Mediana.Documents.OpenXml` | Bounded OPC packages, relationships and content-type document/model preview routing |
 | `Mediana.Documents` | Lazy Unicode text blocks, structural paths, part selection and output budgets |
 | `Mediana.Documents.Spreadsheets` | Typed sheets, rows, cells, date systems and cached formula contracts |

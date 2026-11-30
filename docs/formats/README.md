@@ -5,7 +5,7 @@ not a claim that every listed format is currently supported. Priorities and scop
 
 **471 variants · 1070 operations · 19 groups.**
 
-**Existing implementations: 153 variants · 189 operations.** These counts include implemented subsets; exact scope is recorded below.
+**Existing implementations: 156 variants · 195 operations.** These counts include implemented subsets; exact scope is recorded below.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -40,7 +40,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | [Metadata, color and ancillary records](#metadata-color-and-ancillary-records) | 5 | 12 | 5 | 24 |
 | [3D meshes and manufacturing interchange](#3d-meshes-and-manufacturing-interchange) | 5 | 14 | 10 | 41 |
 | [3D scenes, materials and animation](#3d-scenes-materials-and-animation) | 0 | 20 | 0 | 60 |
-| [CAD, BIM and engineering geometry](#cad-bim-and-engineering-geometry) | 0 | 18 | 0 | 54 |
+| [CAD, BIM and engineering geometry](#cad-bim-and-engineering-geometry) | 3 | 18 | 6 | 54 |
 | [Point clouds, geometry compression and volumes](#point-clouds-geometry-compression-and-volumes) | 0 | 17 | 0 | 47 |
 
 ## Containers and packaging
@@ -568,9 +568,9 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| `step-ap203` | STEP — AP203 product/assembly data | .step .stp | R □ · V □ · W □ | C | Exact geometry, topology, assemblies and tessellation are distinct tasks. [cad](sources.md#cad) | — |
-| `step-ap214` | STEP — AP214 product data | .step .stp | R □ · V □ · W □ | C | [cad](sources.md#cad) | — |
-| `step-ap242` | STEP — AP242 managed model-based engineering | .step .stp | R □ · V □ · W □ | B | [cad](sources.md#cad) | — |
+| `step-ap203` | STEP — AP203 product/assembly data | .step .stp | R ◐ · V ◐ · W □ | C | Exact geometry, topology, assemblies and tessellation are distinct tasks. [cad](sources.md#cad) | — |
+| `step-ap214` | STEP — AP214 product data | .step .stp | R ◐ · V ◐ · W □ | C | [cad](sources.md#cad) | — |
+| `step-ap242` | STEP — AP242 managed model-based engineering | .step .stp | R ◐ · V ◐ · W □ | B | [cad](sources.md#cad) | — |
 | `step-xml` | STEP — Part 28 XML representation | .stpx .xml | R □ · V □ · W □ | C | [cad](sources.md#cad) | — |
 | `iges` | IGES — Curves, surfaces and solids | .iges .igs | R □ · V □ · W □ | C | [cad](sources.md#cad) | — |
 | `ifc2x3` | IFC — IFC2x3 building models | .ifc | R □ · V □ · W □ | C | [ifc](sources.md#ifc) | — |
