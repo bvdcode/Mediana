@@ -16,9 +16,9 @@ namespace Mediana.Images.Svg
         {
             var result = parent.Where(p => Inherited.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value);
             Presentation(e, parent, result);
-            foreach ((string Selector, int Specificity, Dictionary<string, string> Values) rule in _rules.OrderBy(r => r.Specificity))
+            foreach ((SvgCssSelector Selector, Dictionary<string, string> Values) rule in _rules)
             {
-                if (Matches(e, rule.Selector))
+                if (rule.Selector.Matches(e))
                 {
                     foreach (KeyValuePair<string, string> p in rule.Values)
                     {
@@ -58,6 +58,8 @@ namespace Mediana.Images.Svg
 
         private void Set(Dictionary<string, string> target, Dictionary<string, string> parent, string key, string value)
         {
+            if (key == "enable-background") { return; }
+
             if (key == "font")
             {
                 SetFont(target, value);
@@ -155,17 +157,12 @@ namespace Mediana.Images.Svg
                     break;
                 }
 
-                foreach (string raw in text[pos..start].Split(','))
+                Dictionary<string, string> declarations = Declarations(text[(start + 1)..end]);
+                foreach (string textSelector in SvgCssSelector.SplitList(text[pos..start]))
                 {
-                    string selector = raw.Trim();
-                    if (!ValidSelector(selector))
-                    {
-                        Warn("SVG CSS selector: " + selector);
-                        continue;
-                    }
-
-                    int specificity = (selector.Count(c => c == '#') * 100) + (selector.Count(c => c == '.') * 10) + (char.IsAsciiLetter(selector[0]) ? 1 : 0);
-                    _rules.Add((selector, specificity, Declarations(text[(start + 1)..end])));
+                    SvgCssSelector? selector = SvgCssSelector.Parse(textSelector);
+                    if (selector is null) { Warn("SVG CSS selector: " + textSelector); }
+                    else { _rules.Add((selector, declarations)); }
                 }
 
                 pos = end + 1;
@@ -189,35 +186,6 @@ namespace Mediana.Images.Svg
             return text;
         }
 
-        private static bool ValidSelector(string selector) => selector.Length != 0 && selector.All(c => char.IsAsciiLetterOrDigit(c) || ".#-_*".Contains(c));
-        private static bool Matches(XElement e, string selector)
-        {
-            int position = 0;
-            while (position < selector.Length)
-            {
-                char prefix = selector[position];
-                int start = prefix is '.' or '#' ? ++position : position;
-                while (position < selector.Length && selector[position] is not '.' and not '#')
-                {
-                    position++;
-                }
-
-                string name = selector[start..position];
-                if (!SelectorPartMatches(e, prefix, name))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static bool SelectorPartMatches(XElement e, char prefix, string name) => prefix switch
-        {
-            '.' => ((string?)e.Attribute("class") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains(name),
-            '#' => (string?)e.Attribute("id") == name,
-            _ => name == "*" || e.Name.LocalName == name
-        };
         private StrokeStyle Pen(Dictionary<string, string> style)
         {
             float[] dash = Value(style, "stroke-dasharray", "none") is string d && d != "none" ? SvgNumbers.List(d) : Array.Empty<float>();

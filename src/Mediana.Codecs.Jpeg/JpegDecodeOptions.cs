@@ -18,6 +18,10 @@ namespace Mediana.Codecs.Jpeg
         /// Bounds, tag types, counts and values remain validated. Decoding reports a warning through ImageDecodeRequest.</summary>
         public bool AllowUnalignedExifOffsets { get; init; }
 
+        /// <summary>Accepts a complete, single JFIF header with a nonstandard version, density units,
+        /// zero density or inconsistent optional thumbnail dimensions. No embedded thumbnail is used.</summary>
+        public bool AllowNonstandardJfif { get; init; }
+
         internal void Validate()
         {
             if (ContainerColorSpace is not (null or JpegColorSpace.Rgb or JpegColorSpace.YCbCr)) { throw new ArgumentOutOfRangeException(nameof(ContainerColorSpace)); }

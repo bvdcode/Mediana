@@ -32,6 +32,14 @@ change after a progressive component's first scan. A DC-only or partially refine
 progression reconstructs its transmitted coefficients; unseen AC values remain
 zero.
 
+In TIFF-based camera RAW previews, a complete JFIF APP0 header may carry a
+nonstandard major version, density unit, zero density or inconsistent thumbnail
+size. The preview uses the JFIF color declaration, uses the density ratio only
+when both densities are nonzero and preserves Exif or container orientation.
+A truncated or duplicate JFIF header remains an error. Standalone callers can
+enable the same header policy with `JpegDecodeOptions.AllowNonstandardJfif`.
+The decoder reports a warning through `ImageDecodeRequest.WarningHandler`.
+
 Marker lengths, component uniqueness, table references, canonical Huffman code
 space, coefficient categories/runs, restart boundaries, one-bit padding, complete
 component coverage and final EOI are validated. Truncated entropy data is rejected

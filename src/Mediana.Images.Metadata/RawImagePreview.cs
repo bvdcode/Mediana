@@ -13,11 +13,13 @@ namespace Mediana.Images.Metadata
     {
         private readonly JpegColorSpace? colorSpace;
         private readonly int requestedSize;
+        private readonly bool allowNonstandardJfif;
 
-        internal RawImagePreview(byte[] encoded, int containerExifOrientation, JpegColorSpace? colorSpace, int requestedSize)
+        internal RawImagePreview(byte[] encoded, int containerExifOrientation, JpegColorSpace? colorSpace, int requestedSize, bool allowNonstandardJfif = false)
         {
             this.colorSpace = colorSpace;
             this.requestedSize = requestedSize;
+            this.allowNonstandardJfif = allowNonstandardJfif;
             Encoded = encoded;
             ContainerExifOrientation = containerExifOrientation;
         }
@@ -33,7 +35,7 @@ namespace Mediana.Images.Metadata
         /// <summary>Decodes directly into display orientation. An explicit JPEG orientation takes precedence.</summary>
         public VideoFrame Decode(MediaBufferAllocator allocator, ImageDecodeRequest? request = null, CancellationToken cancellationToken = default)
         {
-            JpegImageDecoder decoder = RawJpegPreviews.CreateDecoder(ContainerExifOrientation, colorSpace);
+            JpegImageDecoder decoder = RawJpegPreviews.CreateDecoder(ContainerExifOrientation, colorSpace, allowNonstandardJfif);
             return decoder.Decode(Encoded, request ?? new(), allocator, cancellationToken);
         }
     }

@@ -11,6 +11,7 @@ namespace Mediana.Images.Metadata
     internal class RawJpegPreviews(CancellationToken token, bool tiffCandidates = false, bool previewOnly = false)
     {
         private static readonly JpegImageDecoder Jpeg = CreateDecoder(1);
+        private static readonly JpegImageDecoder TiffJpeg = CreateDecoder(1, allowNonstandardJfif: true);
         private readonly List<EncodedImagePreview> images = [];
         private readonly HashSet<ReadOnlyMemory<byte>> slices = [];
         private ExceptionDispatchInfo? firstFailure;
@@ -30,12 +31,14 @@ namespace Mediana.Images.Metadata
             { firstFailure ??= ExceptionDispatchInfo.Capture(exception); }
         }
 
-        internal static JpegImageDecoder CreateDecoder(int orientation, JpegColorSpace? colorSpace = null) => new(CreateOptions(orientation, colorSpace));
+        internal static JpegImageDecoder CreateDecoder(int orientation, JpegColorSpace? colorSpace = null, bool allowNonstandardJfif = false) =>
+            new(CreateOptions(orientation, colorSpace, allowNonstandardJfif));
 
-        internal static JpegDecodeOptions CreateOptions(int orientation, JpegColorSpace? colorSpace = null) => new()
+        internal static JpegDecodeOptions CreateOptions(int orientation, JpegColorSpace? colorSpace = null, bool allowNonstandardJfif = false) => new()
         {
             ContainerColorSpace = colorSpace,
             ContainerExifOrientation = orientation,
+            AllowNonstandardJfif = allowNonstandardJfif,
             MaximumEncodedBytes = Array.MaxLength,
             MaximumPixels = Array.MaxLength / 4
         };
@@ -49,12 +52,13 @@ namespace Mediana.Images.Metadata
             if (slices.Contains(jpeg)) { return; }
             int length = jpeg.Length;
             JpegColorSpace? convention = null;
+            JpegImageDecoder decoder = tiffCandidates ? TiffJpeg : Jpeg;
             Core.Metadata.ImageInfo info = embeddedField || tiffCandidates
-                ? Jpeg.ReadEmbeddedInfo(jpeg, out length, out convention, !previewOnly, token) : Jpeg.ReadInfo(jpeg, token);
+                ? decoder.ReadEmbeddedInfo(jpeg, out length, out convention, !previewOnly, token) : Jpeg.ReadInfo(jpeg, token);
             jpeg = jpeg[..length];
             ValidateDimensions(info, width, height);
             if (!slices.Add(jpeg)) { return; }
-            images.Add(new RawJpegCandidate(info, jpeg, directoryOrientation, colorSpace ?? (tiffCandidates ? convention : null)));
+            images.Add(new RawJpegCandidate(info, jpeg, directoryOrientation, colorSpace ?? (tiffCandidates ? convention : null), tiffCandidates));
         }
 
         internal static void InspectJpeg(ReadOnlyMemory<byte> jpeg, int width, int height, CancellationToken token) =>

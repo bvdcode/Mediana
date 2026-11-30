@@ -79,6 +79,10 @@ namespace Mediana.Codecs.Jpeg
                             AddWarning("JPEG JFIF and Exif chroma positions conflict; using centered JFIF chroma positioning.");
                         }
                     }
+                    if (metadata.HasNonstandardJfif)
+                    {
+                        AddWarning("JPEG JFIF fields are nonstandard; using the declared color convention and the available density ratio.");
+                    }
                     if (metadata.HasUnalignedExifOffsets)
                     {
                         AddWarning("JPEG Exif contains unaligned offsets; reading values at their declared byte positions.");
@@ -124,7 +128,7 @@ namespace Mediana.Codecs.Jpeg
                     case >= 224 and <= 239:
                         if (!componentSamples || marker == 238)
                         {
-                            metadata.Read(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), options.AllowUnalignedExifOffsets, token);
+                            metadata.Read(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), options, token);
                             if (allocator is null && inspectMetadata)
                             {
                                 metadata.Inspect(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), token);

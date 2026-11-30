@@ -624,8 +624,8 @@ dotlottie,write,planned,planned,planned,planned,planned,planned,
 wmf,read,planned,planned,planned,planned,planned,planned,
 wmf,render,planned,planned,planned,planned,planned,planned,
 wmf,write,planned,planned,planned,planned,planned,planned,
-emf,read,planned,planned,planned,planned,planned,planned,
-emf,render,planned,planned,planned,planned,planned,planned,
+emf,read,partial,partial,partial,planned,partial,planned,../emf.md;../../tests/Mediana.Tests/EmfImageDecoderTests.cs
+emf,render,partial,partial,partial,planned,partial,planned,../emf.md;../../tests/Mediana.Tests/EmfImageDecoderTests.cs
 emf,write,planned,planned,planned,planned,planned,planned,
 emf-plus,read,planned,planned,planned,planned,planned,planned,
 emf-plus,render,planned,planned,planned,planned,planned,planned,

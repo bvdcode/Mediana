@@ -77,6 +77,7 @@ namespace Mediana.Cli
             .AddImageDecoder(new PnmImageDecoder())
             .AddImageDecoder(new QoiImageDecoder())
             .AddImageDecoder(new BmpImageDecoder())
+            .AddImageDecoder(new EmfImageDecoder())
             .AddImageDecoder(new IcoImageDecoder())
             .AddImageDecoder(new AniImageDecoder())
             .AddImageDecoder(new GifImageDecoder())

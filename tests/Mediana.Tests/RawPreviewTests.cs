@@ -260,6 +260,35 @@ namespace Mediana.Tests
             else { Assert.Null(preview); }
         }
 
+        [Theory]
+        [InlineData(5, 2)]
+        [InlineData(7, 3)]
+        [InlineData(9, 0)]
+        [InlineData(12, 1)]
+        public async Task DngPreviewKeepsColorsAndOrientationWithNonstandardJfif(int field, byte value)
+        {
+            byte[] jpeg = await File.ReadAllBytesAsync(Data("Jpeg/rgb-s0-35x19.jpg"));
+            byte[] nonstandard = jpeg.ToArray();
+            int jfif = JpegTestData.Find(nonstandard, 224) + 4;
+            nonstandard[jfif + field] = value;
+            if (field == 12) { nonstandard[jfif + 13] = 1; }
+            JpegImageDecoder strict = new(new() { ContainerExifOrientation = 6 });
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await strict.ReadInfoAsync(nonstandard));
+            byte[] dng = await CameraFile(nonstandard);
+            WriteEntry(dng.AsSpan(10 + 5 * 12), 50706, 1);
+            using MemoryStream source = new(dng);
+            RawImagePreview? preview = await RawPreviewReader.ExtractAsync(source, 35);
+            Assert.NotNull(preview);
+            Assert.Equal(nonstandard, preview.Encoded.ToArray());
+            using VideoFrame actual = preview.DecodeForPreview(new(16384));
+            using VideoFrame expected = await strict.DecodeAsync(jpeg, new(), new(16384));
+            Assert.Equal((19, 35), (actual.Format.Width, actual.Format.Height));
+            Assert.True(expected.Data.Span.SequenceEqual(actual.Data.Span));
+            List<string> warnings = [];
+            using VideoFrame withWarning = preview.Decode(new(16384), new() { WarningHandler = warnings.Add, MaximumPixels = 1000 });
+            Assert.Contains("JPEG JFIF fields are nonstandard", Assert.Single(warnings));
+        }
+
         private static async Task<byte[]> CameraFile(byte[] secondJpeg, ushort? photometric = null)
         {
             byte[] source = await File.ReadAllBytesAsync(Data("Raster/metadata-sensor-pef-le.pef"));

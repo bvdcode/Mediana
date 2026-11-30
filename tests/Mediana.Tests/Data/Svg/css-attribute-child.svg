@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20" enable-background="new">
+  <style>
+    g[data-state="1"] > #shape { fill: #00ff00; }
+    #shape { fill: #ff0000; }
+    [data-value="a,b"] > rect.mark, [data-highlight] > rect { fill: #0000ff; }
+  </style>
+  <g data-state="1" style="enable-background: new"><rect id="shape" width="20" height="20"/></g>
+  <g data-value="a,b"><rect class="mark" x="20" width="20" height="20"/><g><rect fill="yellow" class="mark" x="40" width="20" height="20"/></g></g>
+  <g data-highlight=""><rect x="60" width="20" height="20"/></g>
+</svg>
