@@ -30,8 +30,10 @@ namespace Mediana.Documents.Word
                 {
                     double start = columns[cell.Column];
                     double width = columns[cell.Column + cell.Span] - start;
-                    if (width <= cell.Left + cell.Right) { throw new InvalidDataException("Word cell margins leave no content width."); }
-                    (IReadOnlyList<WordPaint> paint, double height) = WordFlowBuilder.Stack(flow.Build(cell.Blocks, width - cell.Left - cell.Right, depth));
+                    double innerWidth = width - cell.Left - cell.Right;
+                    if (innerWidth <= 0 && cell.Blocks.Any(block => block is not WordParagraph { Content.Count: 0 }))
+                    { throw new InvalidDataException("Word cell margins leave no content width."); }
+                    (IReadOnlyList<WordPaint> paint, double height) = WordFlowBuilder.Stack(flow.Build(cell.Blocks, Math.Max(0, innerWidth), depth));
                     WordLaidOutTableCell placed = new(cell, rowIndex, indent + start, width, height, paint);
                     if (!row.ExactHeight && cell.RowSpan == 1) { heights[rowIndex] = Math.Max(heights[rowIndex], placed.RequiredHeight); }
                     cells.Add(placed);
@@ -92,7 +94,7 @@ namespace Mediana.Documents.Word
             {
                 double start = Math.Max(cell.Top, offset);
                 double end = Math.Min(fullHeight - cell.Bottom, offset + height);
-                if (end > start && start < cell.Top + placed.ContentHeight)
+                if (contentWidth > 0 && end > start && start < cell.Top + placed.ContentHeight)
                 {
                     WordPaint content = new WordGroupPaint(placed.Paint, 0, cell.Top - start);
                     paint.Add(new WordGroupPaint(Array.AsReadOnly(new[] { content }), x + cell.Left, start - offset, contentWidth, end - start));
