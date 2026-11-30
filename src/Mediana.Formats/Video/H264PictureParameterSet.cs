@@ -6,5 +6,8 @@ namespace Mediana.Formats.Video
     internal record H264PictureParameterSet(int Id, int SequenceId, bool Cabac,
         bool BottomFieldPictureOrderPresent, int InitialQp, int ChromaQpOffset, int SecondChromaQpOffset,
         bool DeblockingControlPresent, bool ConstrainedIntraPrediction, bool RedundantPictureCountPresent,
-        bool Transform8x8, int DefaultReferencesL0, int DefaultReferencesL1, bool WeightedPrediction, int WeightedBiPrediction);
+        bool Transform8x8, int DefaultReferencesL0, int DefaultReferencesL1, bool WeightedPrediction, int WeightedBiPrediction)
+    {
+        public H264ScalingLists? ScalingLists { get; init; }
+    }
 }

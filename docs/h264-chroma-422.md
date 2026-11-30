@@ -1,7 +1,7 @@
 # Progressive H.264 4:2:2 decoding
 
 `H264DecoderFactory` decodes progressive 8-bit planar 4:2:2 I/P/B pictures using
-CAVLC or CABAC and flat scaling lists. Returned frames use
+CAVLC or CABAC and SPS/PPS scaling lists. Returned frames use
 `VideoPixelFormat.Yuv422P8`: separate Y, Cb and Cr byte planes, half-width chroma
 and full-height chroma. Cropping, timestamps and retained frame ownership use the
 same public decoding and seeking APIs as 4:2:0.
@@ -27,6 +27,7 @@ Reproduction commands and reference hashes are in the
 [MP4 fixture documentation](../tests/Mediana.Tests/Data/Mp4/README.md#progressive-high-422-sequences).
 The shared sequence checks run from managed tests and the Native AOT test runner.
 
-[High10 and 10-bit 4:2:2](h264-high10.md) extend the same pipeline. Interlaced
-reconstruction, custom scaling matrices and transform bypass remain separate decoder work. The encoder continues to accept
+[High10 and 10-bit 4:2:2](h264-high10.md) extend the same pipeline.
+[Interlaced reconstruction](h264-interlaced.md) and custom SPS/PPS scaling lists
+use the same decoder. Transform bypass remains open decoder work. The encoder continues to accept
 8-bit 4:2:0. This change does not establish a decoding performance comparison.

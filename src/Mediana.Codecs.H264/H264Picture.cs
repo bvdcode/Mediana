@@ -23,6 +23,7 @@ namespace Mediana.Codecs.H264
         private readonly bool packedResiduals;
         private Memory<byte> metadata;
         private Memory<byte> lumaModes;
+        private H264ScalingLists? pictureScaling;
 
         public H264Picture(H264SequenceParameterSet sequence, MediaBufferAllocator allocator, H264SliceKind kind,
             H264PictureStructure structure = H264PictureStructure.Frame)
@@ -108,6 +109,14 @@ namespace Mediana.Codecs.H264
         }
 
         public H264SequenceParameterSet Sequence { get; }
+        internal void SetScaling(H264PictureParameterSet parameters) => pictureScaling = parameters.ScalingLists;
+
+        internal ReadOnlySpan<byte> Scaling4x4(int plane, bool intra) =>
+            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 0 : 3) + plane);
+
+        internal ReadOnlySpan<byte> Scaling8x8(int plane, bool intra) =>
+            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 6 : 7) + 2 * plane);
+
         public H264PictureStructure Structure { get; }
         public H264PictureLayout Layout { get; }
         public H264MacroblockGrid Grid { get; }
@@ -231,9 +240,9 @@ namespace Mediana.Codecs.H264
             WriteBlock(plane, x, y, prediction, 4, residual, 4);
 
         public void Reconstruct4x4(int plane, int x, int y, ReadOnlySpan<byte> prediction, int predictionStride,
-            ReadOnlySpan<int> levels, int qp, int? scaledDc = null, bool field = false)
+            ReadOnlySpan<int> levels, int qp, int? scaledDc = null, bool field = false, ReadOnlySpan<byte> scaling = default)
         {
-            if (Vector128.IsHardwareAccelerated && SampleBytes == 1 && !field)
+            if (scaling.IsEmpty && Vector128.IsHardwareAccelerated && SampleBytes == 1 && !field)
             {
                 (int offset, int stride) = SampleLocation(plane, x, y);
                 if (H264InverseTransform.TryReconstructFrame4x4(levels, qp, scaledDc, prediction, predictionStride,
@@ -248,20 +257,21 @@ namespace Mediana.Codecs.H264
             }
             Span<int> residual = stackalloc int[16];
             H264InverseTransform.Residual4x4(levels, qp, residual, scaledDc,
-                plane == 0 ? Sequence.LumaBitDepth : Sequence.ChromaBitDepth, field);
+                plane == 0 ? Sequence.LumaBitDepth : Sequence.ChromaBitDepth, field, scaling);
             WriteBlock(plane, x, y, prediction, predictionStride, residual, 4);
         }
 
         internal void ReconstructLuma8x8(int plane, int x, int y, ReadOnlySpan<byte> prediction,
-            int predictionStride, ReadOnlySpan<int> coefficients, int qp, bool field)
+            int predictionStride, ReadOnlySpan<int> coefficients, int qp, bool field, ReadOnlySpan<byte> scaling)
         {
-            if (!field && TryWriteInverse8x8(plane, x, y, prediction, predictionStride, coefficients, qp))
+            if (scaling.IsEmpty && !field && TryWriteInverse8x8(plane, x, y, prediction, predictionStride, coefficients, qp))
             {
                 return;
             }
 
             Span<int> residual = stackalloc int[64];
-            H264InverseTransform8x8.Residual(coefficients, qp, residual, Sequence.LumaBitDepth, field: field);
+            H264InverseTransform8x8.Residual(coefficients, qp, residual,
+                plane == 0 ? Sequence.LumaBitDepth : Sequence.ChromaBitDepth, field, scaling);
             WriteLuma8x8(x, y, prediction, predictionStride, residual, plane);
         }
 

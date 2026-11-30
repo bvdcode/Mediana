@@ -43,6 +43,7 @@ namespace Mediana.Codecs.H264
                 return;
             }
             bool field = target.IsFieldMacroblock(x, y);
+            ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: true);
             Span<int> coefficients = stackalloc int[16];
             Span<byte> prediction = stackalloc byte[16 * target.SampleBytes];
             Span<byte> counts = target.HasPackedResiduals ? [] : target.Counts(plane);
@@ -68,7 +69,7 @@ namespace Mediana.Codecs.H264
                     target.WriteZeroResidualBlock(plane, column, row, 4, prediction, 4);
                     continue;
                 }
-                target.Reconstruct4x4(plane, column, row, prediction, 4, coefficients, qp, field: field);
+                target.Reconstruct4x4(plane, column, row, prediction, 4, coefficients, qp, field: field, scaling: scaling);
             }
         }
 
@@ -86,7 +87,7 @@ namespace Mediana.Codecs.H264
                 Span<int> dc = pattern == 0 ? [] : stackalloc int[8];
                 if (pattern == 1)
                 {
-                    H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, dc);
+                    H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra: true, dc);
                 }
                 target.WriteIntraChromaDc(x, y, picture.ConstrainedIntraPrediction, dc);
                 return;
@@ -94,7 +95,7 @@ namespace Mediana.Codecs.H264
             int planeBytes = target.ChromaMacroblockBytes;
             Span<byte> prediction = stackalloc byte[2 * planeBytes];
             target.PredictChromaMacroblock(x, y, mode, prediction, picture.ConstrainedIntraPrediction);
-            H264Residuals.ReadChroma(ref bits, reader, target, picture, x, y, pattern, qp, prediction);
+            H264Residuals.ReadChroma(ref bits, reader, target, picture, x, y, pattern, qp, prediction, intra: true);
         }
 
     }

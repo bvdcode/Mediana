@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-namespace Mediana.Codecs.H264
+namespace Mediana.Formats.Video
 {
     /// <summary>Inverse coefficient scan positions from H.264 Tables 8-13 and 8-14.</summary>
     internal static class H264CoefficientScans

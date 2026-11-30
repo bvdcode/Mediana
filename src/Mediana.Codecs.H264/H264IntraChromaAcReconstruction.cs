@@ -15,7 +15,7 @@ namespace Mediana.Codecs.H264
             Span<int> coefficients = stackalloc int[15];
             Span<byte> prediction = stackalloc byte[16];
             Span<byte> left = stackalloc byte[8];
-            H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, dc);
+            H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra: true, dc);
             (bool topAvailable, bool leftAvailable) =
                 target.ChromaDcNeighbours(x, y, picture.ConstrainedIntraPrediction);
             int stride = target.Stride(1);
@@ -34,6 +34,7 @@ namespace Mediana.Codecs.H264
                 ReadOnlySpan<byte> topRight = topAvailable ? pixels.Slice(origin - stride + 4, 4) : [];
                 int offset = plane == 1 ? picture.ChromaQpOffset : picture.SecondChromaQpOffset;
                 int chromaQp = target.ChromaQuantizer.ChromaValue(qp - target.LumaQuantizer.Offset, offset);
+                ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: true);
                 for (int band = 0; band < 2; band++)
                 {
                     int row = band * 4;
@@ -41,21 +42,22 @@ namespace Mediana.Codecs.H264
                     (int first, int second) = H264IntraPrediction<byte>.ChromaDcBand(topLeft, topRight, beside, band == 0, 255);
                     ReadBand(ref bits, reader, target, plane, x, y + row, first, second,
                         dc.Slice((plane - 1) * 4 + band * 2, 2), chromaQp, pixels[(origin + row * stride)..],
-                        stride, coefficients, prediction);
+                        stride, coefficients, prediction, scaling);
                 }
             }
         }
 
         private static void ReadBand<TReader>(ref H264BitReader bits, TReader reader, H264Picture target,
             int plane, int x, int y, int first, int second, scoped ReadOnlySpan<int> dc, int qp,
-            Span<byte> output, int stride, scoped Span<int> coefficients, scoped Span<byte> prediction)
+            Span<byte> output, int stride, scoped Span<int> coefficients, scoped Span<byte> prediction,
+            scoped ReadOnlySpan<byte> scaling)
             where TReader : IH264ResidualReader
         {
             int leftCount = reader.Read(ref bits, H264ResidualCategory.ChromaAc, plane, x, y, coefficients);
             if (leftCount != 0)
             {
                 prediction.Fill((byte)first);
-                target.Reconstruct4x4(plane, x, y, prediction, 4, coefficients, qp, dc[0]);
+                target.Reconstruct4x4(plane, x, y, prediction, 4, coefficients, qp, dc[0], scaling: scaling);
             }
             int rightCount = reader.Read(ref bits, H264ResidualCategory.ChromaAc, plane, x + 4, y, coefficients);
             if (leftCount == 0 && rightCount == 0)
@@ -78,7 +80,7 @@ namespace Mediana.Codecs.H264
                 return;
             }
             prediction.Fill((byte)second);
-            target.Reconstruct4x4(plane, x + 4, y, prediction, 4, coefficients, qp, dc[1]);
+            target.Reconstruct4x4(plane, x + 4, y, prediction, 4, coefficients, qp, dc[1], scaling: scaling);
         }
 
         private static void WriteConstant(Span<byte> output, int stride, uint row)
