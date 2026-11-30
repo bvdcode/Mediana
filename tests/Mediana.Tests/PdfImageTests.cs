@@ -49,6 +49,26 @@ namespace Mediana.Tests
             }
         }
         [Fact]
+        public async Task SoftMaskMatteRecoversStraightRgbBeforeApplyingAlpha()
+        {
+            byte[] image = PdfTestDocument.Stream([128, 64, 0], "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceRGB /SMask 6 0 R");
+            byte[] mask = PdfTestDocument.Stream([128], "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Matte [0 0 0]");
+            using PdfDocument document = await Read(image, mask);
+            Assert.Equal(new byte[] { 255, 128, 0, 128 }, document.GetPage(1).Images.Single(x => x.Name == "I").Pixels.ToArray());
+        }
+
+        [Fact]
+        public async Task SoftMaskCanContainMoreDetailThanItsImage()
+        {
+            byte[] image = PdfTestDocument.Stream([21, 19, 20], "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceRGB /SMask 6 0 R");
+            byte[] mask = PdfTestDocument.Stream([0b10100000], "/Type /XObject /Subtype /Image /Width 4 /Height 1 /BitsPerComponent 1 /ColorSpace /DeviceGray");
+            using PdfDocument document = await Read(image, mask);
+            PdfImage result = document.GetPage(1).Images.Single(x => x.Name == "I");
+            Assert.Equal(4, result.Width);
+            Assert.Equal(new byte[] { 21, 19, 20, 255, 21, 19, 20, 0, 21, 19, 20, 255, 21, 19, 20, 0 }, result.Pixels.ToArray());
+        }
+
+        [Fact]
         public async Task Jp2ImageUsesDeclaredColorAndPreservesIndependentRgbReference()
         {
             string root = Path.Combine(AppContext.BaseDirectory, "Data", "Jpeg2000");

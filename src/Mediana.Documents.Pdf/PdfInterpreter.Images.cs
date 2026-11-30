@@ -16,7 +16,13 @@ namespace Mediana.Documents.Pdf
             PdfValue terminal = filters.Kind == PdfValueKind.Array ? Resolve(filters.Items[^1]) : filters;
             string codec = terminal.Kind == PdfValueKind.Null ? string.Empty : terminal.Name();
             int reduction = ImageReduction(obj, codec, width, height, depth);
-            if (Get(obj.Value, "ImageMask").Number == 0 && _decodedImages.TryGetValue((obj, reduction), out PdfImage? existing)) { return existing; }
+            PdfValue soft = obj.Value.Get("SMask"), mask = obj.Value.Get("Mask");
+            PdfValue maskReference = soft.Kind != PdfValueKind.Null ? soft
+                : mask.Kind == PdfValueKind.Reference && Resolve(mask).Kind != PdfValueKind.Array ? mask : PdfValue.Null;
+            (int targetWidth, int targetHeight) = samplesPerPoint is double scale && depth == 0 && maskReference.Kind != PdfValueKind.Null
+                ? ImageTarget(scale) : (int.MaxValue, int.MaxValue);
+            (PdfObject, int, int, int) key = (obj, reduction, targetWidth, targetHeight);
+            if (Get(obj.Value, "ImageMask").Number == 0 && _decodedImages.TryGetValue(key, out PdfImage? existing)) { return existing; }
             if (depth >= storage.Budget.Options.MaximumDepth || !_activeImages.Add(obj)) { throw new InvalidDataException("Cyclic or excessive PDF image mask."); }
             PixelBuffer? pending = null;
             try
@@ -56,33 +62,69 @@ namespace Mediana.Documents.Pdf
                     pixels = Samples(data.Span, width, height, bits, colorSpace, Get(obj.Value, "Decode"), ColorKey(obj), stencil);
                 }
                 pending = pixels;
-                PdfValue soft = obj.Value.Get("SMask");
-                PdfValue mask = obj.Value.Get("Mask");
-                PdfValue maskReference = PdfValue.Null;
-                if (soft.Kind != PdfValueKind.Null) { maskReference = soft; }
-                else if (mask.Kind == PdfValueKind.Reference && Resolve(mask).Kind != PdfValueKind.Array) { maskReference = mask; }
                 if (maskReference.Kind != PdfValueKind.Null)
                 {
                     PdfObject maskObject = storage.Object(maskReference, token);
-                    if (soft.Kind != PdfValueKind.Null && maskObject.Value.Get("Matte").Kind != PdfValueKind.Null) { throw new NotSupportedException("Preblended PDF soft masks are not supported yet."); }
                     PdfImage alpha = Image(maskObject, name + "/mask", depth + 1);
-                    for (int y = 0; y < height; y++)
+                    PdfValue matteValue = soft.Kind == PdfValueKind.Null ? PdfValue.Null : Get(maskObject.Value, "Matte");
+                    double[] matte = matteValue.Kind == PdfValueKind.Null ? [] : colorSpace.Text switch
                     {
-                        token.ThrowIfCancellationRequested();
-                        for (int x = 0; x < width; x++)
-                        {
-                            int offset = (y * width + x) * 4;
-                            int source = ((y * alpha.Height / height) * alpha.Width + x * alpha.Width / width) * 4;
-                            byte opacity = soft.Kind != PdfValueKind.Null ? alpha.Pixels.Span[source] : alpha.Pixels.Span[source + 3];
-                            pixels.Pixels.Span[offset + 3] = (byte)((pixels.Pixels.Span[offset + 3] * opacity + 127) / 255);
-                        }
+                        "DeviceGray" or "G" => Numbers(matteValue, 1),
+                        "DeviceRGB" or "RGB" => Numbers(matteValue, 3),
+                        _ => throw new NotSupportedException("Preblended PDF masks require DeviceGray or DeviceRGB.")
+                    };
+                    int maskedWidth = Math.Max(pixels.Width, Math.Min(alpha.Width, targetWidth));
+                    int maskedHeight = Math.Max(pixels.Height, Math.Min(alpha.Height, targetHeight));
+                    if (maskedWidth != pixels.Width || maskedHeight != pixels.Height)
+                    {
+                        long count = (long)maskedWidth * maskedHeight;
+                        _imageBytes = checked(_imageBytes + 4 * (count - (long)pixels.Width * pixels.Height));
+                        if (count > storage.Budget.Options.MaximumImagePixels || _imageBytes > storage.Budget.Options.MaximumImageBytes)
+                        { throw new InvalidDataException("PDF masked image exceeds its allocation limits."); }
+                        using PixelBuffer basePixels = pixels;
+                        pixels = new(maskedWidth, maskedHeight, _imageAllocator);
+                        pending = pixels;
+                        ApplyImageMask(basePixels, pixels, alpha, soft.Kind != PdfValueKind.Null, matte);
                     }
+                    else { ApplyImageMask(pixels, pixels, alpha, soft.Kind != PdfValueKind.Null, matte); }
                 }
                 PdfImage result = new(name, pixels);
-                if (!stencil) { _decodedImages.Add((obj, reduction), result); }
+                if (!stencil) { _decodedImages.Add(key, result); }
                 _images.Add(result); pending = null; return result;
             }
             finally { pending?.Dispose(); _activeImages.Remove(obj); }
+        }
+
+        private void ApplyImageMask(PixelBuffer image, PixelBuffer result, PdfImage alpha, bool soft, ReadOnlySpan<double> matte)
+        {
+            ReadOnlySpan<byte> imagePixels = image.Pixels.Span, maskPixels = alpha.Pixels.Span;
+            Span<byte> output = result.Pixels.Span;
+            bool imageSameWidth = image.Width == result.Width, maskSameWidth = alpha.Width == result.Width;
+            for (int y = 0; y < result.Height; y++)
+            {
+                token.ThrowIfCancellationRequested();
+                int imageRow = SampleAt(y, image.Height, result.Height) * image.Width;
+                int maskRow = SampleAt(y, alpha.Height, result.Height) * alpha.Width;
+                for (int x = 0; x < result.Width; x++)
+                {
+                    int offset = (y * result.Width + x) * 4;
+                    int source = (imageRow + (imageSameWidth ? x : SampleAt(x, image.Width, result.Width))) * 4;
+                    int mask = (maskRow + (maskSameWidth ? x : SampleAt(x, alpha.Width, result.Width))) * 4;
+                    byte opacity = maskPixels[mask + (soft ? 0 : 3)];
+                    imagePixels.Slice(source, 3).CopyTo(output[offset..]);
+                    if (!matte.IsEmpty && opacity is > 0 and < 255)
+                    {
+                        for (int c = 0; c < 3; c++)
+                        {
+                            double background = matte[matte.Length == 1 ? 0 : c];
+                            output[offset + c] = Channel(background + (imagePixels[source + c] - 255 * background) / opacity);
+                        }
+                    }
+                    output[offset + 3] = (byte)((imagePixels[source + 3] * opacity + 127) / 255);
+                }
+            }
+
+            static int SampleAt(int pixel, int count, int outputCount) => (int)(((2L * pixel + 1) * count) / (2L * outputCount));
         }
 
         private PdfValue ColorKey(PdfObject obj)

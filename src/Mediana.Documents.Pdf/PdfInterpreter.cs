@@ -15,7 +15,7 @@ namespace Mediana.Documents.Pdf
         private readonly HashSet<string> _warnings = new(StringComparer.Ordinal);
         private readonly List<PdfImage> _images = [];
         private readonly HashSet<PdfObject> _forms = [];
-        private readonly Dictionary<(PdfObject Object, int Reduction), PdfImage> _decodedImages = [];
+        private readonly Dictionary<(PdfObject Object, int Reduction, int TargetWidth, int TargetHeight), PdfImage> _decodedImages = [];
         private PdfGraphicsState _state = new();
         private VectorPath _path = new();
         private Vector2 _current;
