@@ -11,6 +11,8 @@ namespace Mediana.Documents.Presentation
 {
     internal partial class PresentationRasterizer
     {
+        private HashSet<Guid>? _tableStyleIds;
+
         private async ValueTask PictureAsync(XElement picture, double width, double height, Matrix3x2 transform)
         {
             XElement fill = picture.Elements().FirstOrDefault(item => item.Name.LocalName == "blipFill") ?? throw new InvalidDataException("Presentation picture has no image fill.");
@@ -25,8 +27,8 @@ namespace Mediana.Documents.Presentation
             XNamespace a = PresentationXml.Drawing(frame);
             XElement data = frame.Element(a + "graphic")?.Element(a + "graphicData") ?? throw new InvalidDataException("Empty presentation graphic frame.");
             XElement table = data.Element(a + "tbl") ?? throw new NotSupportedException("Only tables are supported in presentation graphic frames.");
-            if (table.Element(a + "tblPr")?.Element(a + "tableStyleId") is not null)
-            { throw new NotSupportedException("Presentation table theme styles require a table style definition."); }
+            if (table.Element(a + "tblPr")?.Element(a + "tableStyleId") is XElement style)
+            { CheckTableStyle(style.Value, a); }
             double[] columns = (table.Element(a + "tblGrid")?.Elements(a + "gridCol") ?? []).Select(item => PresentationXml.Points(item, "w")).ToArray();
             double y = 0;
             foreach (XElement row in table.Elements(a + "tr"))
@@ -47,6 +49,17 @@ namespace Mediana.Documents.Presentation
                 }
                 y += rowHeight;
             }
+        }
+
+        private void CheckTableStyle(string value, XNamespace a)
+        {
+            if (!Guid.TryParse(value, out Guid id)) { throw new InvalidDataException("Invalid presentation table style identifier."); }
+            _tableStyleIds ??= (document.ReadTableStyles(token)?.Elements(a + "tblStyle") ?? [])
+                .Select(item => Guid.TryParse((string?)item.Attribute("styleId"), out Guid styleId)
+                    ? styleId : throw new InvalidDataException("Invalid presentation table style definition identifier."))
+                .ToHashSet();
+            if (_tableStyleIds.Contains(id)) { throw new NotSupportedException("Rendering defined presentation table styles is not supported."); }
+            options.WarningHandler?.Invoke($"Presentation table style {id:B} is undefined. The table uses its explicit formatting.");
         }
     }
 }
