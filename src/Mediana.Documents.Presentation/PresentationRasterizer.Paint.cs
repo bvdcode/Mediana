@@ -10,6 +10,18 @@ namespace Mediana.Documents.Presentation
     internal partial class PresentationRasterizer
     {
         private static XElement? Fill(XElement? properties) => properties?.Elements().FirstOrDefault(item => item.Name.LocalName is "noFill" or "solidFill" or "gradFill" or "blipFill" or "pattFill" or "grpFill");
+        private static XElement? GroupFill(XElement shape)
+        {
+            foreach (XElement group in shape.Ancestors().Where(item => item.Name.LocalName == "grpSp"))
+            {
+                XElement? fill = Fill(group.Element(group.Name.Namespace + "grpSpPr"));
+                if (fill?.Name.LocalName is null or "grpFill") { continue; }
+                if (fill.Name.LocalName is not ("solidFill" or "noFill"))
+                { throw new NotSupportedException("Unsupported presentation group fill: " + fill.Name.LocalName); }
+                return fill;
+            }
+            return null;
+        }
         private async ValueTask PaintAsync(VectorPath path, XElement? fill, Matrix3x2 transform, XElement? reference = null)
         {
             Rgba32? placeholder = null;

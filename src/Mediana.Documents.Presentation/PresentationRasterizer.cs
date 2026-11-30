@@ -68,7 +68,10 @@ namespace Mediana.Documents.Presentation
                         VectorPath path = PresentationGeometry.Path(geometry, width, height, element.Name.LocalName == "cxnSp");
                         XElement? style = element.Element(p + "style");
                         XElement? fill = chain.Select(PresentationXml.Properties).Select(Fill).FirstOrDefault(item => item is not null);
-                        await PaintAsync(path, fill, transform, style?.Elements().FirstOrDefault(item => item.Name.LocalName == "fillRef")).ConfigureAwait(false);
+                        if (fill?.Name.LocalName == "grpFill")
+                        { await PaintAsync(path, GroupFill(fill), transform).ConfigureAwait(false); }
+                        else
+                        { await PaintAsync(path, fill, transform, style?.Elements().FirstOrDefault(item => item.Name.LocalName == "fillRef")).ConfigureAwait(false); }
                         Stroke(path, properties, style, transform);
                         XElement? body = element.Element(p + "txBody");
                         if (body is not null) { DrawText(body, chain, width, height, transform); }

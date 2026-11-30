@@ -17,8 +17,6 @@ namespace Mediana.Documents.Presentation
         {
             XNamespace a = fill.Elements().FirstOrDefault()?.Name.Namespace ?? fill.Name.Namespace;
             XElement blip = fill.Element(a + "blip") ?? throw new InvalidDataException("Presentation picture fill has no image relationship.");
-            PresentationPart part = scene.SourceOf(fill);
-            string imagePart = part.Relationship(PresentationXml.RelationId(blip, "embed"), "image");
             (float x, float y, float width, float height) = path.GetBounds(token);
             if (width <= 0 || height <= 0) { return; }
             XElement? stretch = fill.Element(a + "stretch"), tile = fill.Element(a + "tile");
@@ -38,6 +36,14 @@ namespace Mediana.Documents.Presentation
                 opacity *= (float)amount;
             }
             if (opacity == 0) { return; }
+            PresentationPart part = scene.SourceOf(fill);
+            OpenXmlRelationship relationship = part.FindRelationship(PresentationXml.RelationId(blip, "embed"), "image");
+            string imagePart = OpenXmlPackage.Resolve(part.Name, relationship);
+            if (part == scene.Layout && relationship.Target == "NULL" && !document.Package.ContainsPart(imagePart))
+            {
+                options.WarningHandler?.Invoke($"Presentation layout image {relationship.Id} has an empty target (NULL).");
+                return;
+            }
             double sx = Math.Sqrt(transform.M11 * transform.M11 + transform.M12 * transform.M12);
             double sy = Math.Sqrt(transform.M21 * transform.M21 + transform.M22 * transform.M22);
             int preferredWidth = stretch is null ? 0 : (int)Math.Clamp(Math.Ceiling(targetWidth * sx / sourceWidth), 1, int.MaxValue);
