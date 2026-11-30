@@ -63,7 +63,8 @@ namespace Mediana.Documents.Word
             XNamespace a = geometry.Name.Namespace;
             bool rounded = (string?)geometry.Attribute("prst") switch
             {
-                "rect" => false, "roundRect" when geometry.Element(a + "avLst")?.HasElements != true => true,
+                "rect" => false,
+                "roundRect" when geometry.Element(a + "avLst")?.HasElements != true => true,
                 _ => throw new NotSupportedException("Unsupported Word shape geometry.")
             };
             XElement? transform = properties.Element(a + "xfrm");
