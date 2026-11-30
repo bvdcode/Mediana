@@ -35,6 +35,11 @@ and duration, conformance cropping, color labels and sample aspect ratio.
 `HevcRandomAccessInspector` validates slice headers independently of container
 key-frame flags.
 
+Application-specific NAL units 48–63 leave HEVC reconstruction unchanged.
+Dolby Vision Profile 8.4 sources can therefore decode as their HLG base layer.
+QuickTime `mebx` tracks alongside the video retain their sample description and
+native packets as indexed data streams.
+
 Eight-bit output uses `VideoPixelFormat.Yuv420P8`. Ten-bit output uses
 `VideoPixelFormat.Yuv420P10`: planar Y/Cb/Cr, 4:2:0, low ten bits of native-endian
 unsigned 16-bit words. `GetRow` returns bytes; use `MemoryMarshal.Cast<byte, ushort>`
@@ -75,6 +80,12 @@ and several transform/reference configurations. Repeated forward/reverse seeks,
 end-of-input, cancellation/reset, backpressure, timestamps and retained frame ownership are
 also checked. Independent HM-18.0 references cover 129,888 arithmetic bins, 1,280
 fractional predictions, 2,592 weighted predictions and 768 complete motion blocks.
+
+The `hevc-aac-mebx.mov` fixture combines a 64×64 Main10 `testsrc2` encode
+at 4 fps with a 44.1 kHz AAC stereo sine wave. Three indexed `mebx` tracks
+carry one boxed sample each. The first video packet contains an unspecified
+NAL unit. The public visual API returns the FFmpeg reference frame after a
+0.5-second seek, and the public audio API returns all 45 AAC frames.
 
 Syntax and reconstruction follow [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265).
 Independent reference software is [HEVC HM](https://hevc.hhi.fraunhofer.de/).

@@ -4,12 +4,15 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Mediana.Codecs.Aac;
 using Mediana.Containers;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
 using Mediana.Formats;
 using Mediana.Formats.Video;
 using Mediana.IO;
@@ -18,6 +21,63 @@ namespace Mediana.Codecs.Hevc.Tests
 {
     public class HevcContainerTests
     {
+        [Fact]
+        public async Task QuickTimeMetadataTracksPreserveHevcSeekAndAacDecoding()
+        {
+            string file = Path.Combine(AppContext.BaseDirectory, "Data", "hevc-aac-mebx.mov");
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(file));
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            Mp4ReadOptions options = new() { TimestampMode = Mp4TimestampMode.LinearMovie };
+            await using (Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, options))
+            {
+                Assert.Equal(["mebx", "hevc", "mebx", "aac", "mebx"], reader.Streams.Select(stream => stream.CodecId));
+                int value = 0;
+                foreach (EncodedStreamInfo stream in reader.Streams.Where(stream => stream.Kind == MediaKind.Data))
+                {
+                    Assert.Equal(StreamFormats.QuickTimeBoxedMetadata, stream.Format);
+                    Assert.Equal(1, reader.GetPacketCount(stream.StreamIndex));
+                    using MediaPacket packet = await reader.ReadPacketAtAsync(stream.StreamIndex, 0);
+                    Assert.Equal(new byte[] { 0, 0, 0, 9, 0, 0, 0, 1, (byte)++value }, packet.Data.ToArray());
+                }
+                Assert.Equal(3, value);
+            }
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory(options))
+                .AddVideoDecoder(new HevcDecoderFactory()).AddAudioDecoder(new AacDecoderFactory()).Build();
+            MediaTimestamp time = new(1, new TimeBase(1, 2));
+            await using (VisualSession session = await engine.OpenVisualAsync(source, allocator, new() { Request = new() { Time = time } }))
+            {
+                using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAsync());
+                Assert.Equal(64, frame.Format.Width);
+                Assert.Equal(64, frame.Format.Height);
+                Assert.Equal(VideoPixelFormat.Yuv420P10, frame.Format.PixelFormat);
+                Assert.Equal(new MediaTimestamp(8573, new TimeBase(1, 16384)), frame.Timestamp);
+                using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                for (int plane = 0; plane < frame.Planes.Count; plane++)
+                {
+                    for (int row = 0; row < frame.Planes[plane].Height; row++)
+                    {
+                        hash.AppendData(frame.GetRow(plane, row));
+                    }
+                }
+                Assert.Equal("f2f879b99dfd2ffb9055e53b7db289e7deb53d3280b4c30f787fbcef1793264f", Convert.ToHexStringLower(hash.GetHashAndReset()));
+            }
+            await using (AudioSession session = await engine.OpenAudioAsync(source, allocator, new(), streamIndex: null))
+            {
+                int samples = 0;
+                while (await session.ReadFrameAsync() is AudioFrame audio)
+                {
+                    using (audio)
+                    {
+                        Assert.Equal(44100, audio.Format.SampleRate);
+                        Assert.Equal(2, audio.Format.Channels.Count);
+                        samples += audio.SamplesPerChannel;
+                    }
+                }
+                Assert.Equal(46080, samples);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData("main8.mp4", 8)]
         [InlineData("main10.mp4", 10)]

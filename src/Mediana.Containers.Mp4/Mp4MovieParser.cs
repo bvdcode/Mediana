@@ -57,7 +57,7 @@ namespace Mediana.Containers.Mp4
                 {
                     "vide" => MediaKind.Video,
                     "soun" => MediaKind.Audio,
-                    "tmcd" => MediaKind.Data,
+                    "tmcd" or "meta" => MediaKind.Data,
                     _ => throw new NotSupportedException($"MP4 track handler '{handlerType}' is not supported.")
                 };
                 Mp4BoxCollection mediaInfo = new(media.Required("minf").Payload, budget);

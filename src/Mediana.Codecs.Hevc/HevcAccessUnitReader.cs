@@ -31,6 +31,8 @@ namespace Mediana.Codecs.Hevc
                         else { endStream = true; }
                         break;
                     case 32 or 35 or 38 or 39 or 40: break;
+                    // H.265 §7.4.2.2 excludes application-specific NAL units from HEVC decoding.
+                    case >= 48 and <= 63: break;
                     default: throw new UnsupportedHevcFeatureException("HEVC NAL unit type " + nal.Type);
                 }
             }
