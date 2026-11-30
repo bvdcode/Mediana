@@ -49,6 +49,13 @@ retain their storage; transformations allocate a separate converted frame.
 Missing labels require an explicit `ImageColorResolver`, such as
 `SdrPreviewColorPolicy.Resolve`; CLI previews select this policy and report
 substitutions. PNG decoding covers standard color/depth combinations and Adam7.
+Static CSS selectors include element, class, ID, attribute presence and exact
+attribute values, and the direct-child combinator (`>`). The cascade compares
+specificity by ID count, class/attribute count and element count, then source
+order. The deprecated `enable-background` declaration has no effect. Filters
+that explicitly request `BackgroundImage` or `BackgroundAlpha` can access the
+current backdrop, so these legacy filters can differ from Chromium.
+
 Unsupported SVG features are reported by
 `UnsupportedFeatures`; strict rendering rejects them. SVG animation, patterns,
 markers, complex CSS selectors, WOFF2 and complex-script shaping are outside

@@ -55,6 +55,31 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task AttributeAndChildSelectorsMatchDirectParentsAndUseCssSpecificity()
+        {
+            byte[] input = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data/Svg/css-attribute-child.svg"));
+            SvgImageDecoder decoder = new(renderOptions: new() { Supersampling = 1 });
+            List<string> warnings = [];
+            using VideoFrame frame = await decoder.DecodeAsync(input, new() { WarningHandler = warnings.Add }, new(128 * 1024));
+            Assert.Empty(warnings);
+            Assert.Equal((80, 20), (frame.Format.Width, frame.Format.Height));
+            for (int y = 0; y < 20; y++)
+            {
+                for (int x = 0; x < 80; x++)
+                {
+                    ReadOnlySpan<byte> expected = x switch
+                    {
+                        < 20 => [0, 255, 0, 255],
+                        < 40 => [0, 0, 255, 255],
+                        < 60 => [255, 255, 0, 255],
+                        _ => [0, 0, 255, 255]
+                    };
+                    Assert.True(frame.Data.Span.Slice((y * 80 + x) * 4, 4).SequenceEqual(expected));
+                }
+            }
+        }
+
+        [Fact]
         public async Task RenderingFailureReleasesTheReservedOutputAndInsufficientBudgetStopsBeforeEffects()
         {
             byte[] input = "<svg width='4' height='4'><g opacity='.5'><rect width='4' height='4'/></g></svg>"u8.ToArray();

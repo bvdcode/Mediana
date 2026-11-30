@@ -25,7 +25,7 @@ namespace Mediana.Images.Svg
         private readonly HashSet<XElement> _active = new();
         private readonly Dictionary<XElement, SceneGradient?> _gradients = new();
         private readonly HashSet<string> _warnings = new(StringComparer.Ordinal);
-        private readonly List<(string Selector, int Specificity, Dictionary<string, string> Values)> _rules = new();
+        private List<(SvgCssSelector Selector, Dictionary<string, string> Values)> _rules = [];
         private float _width;
         private float _height;
         private int _elements;
@@ -65,6 +65,7 @@ namespace Mediana.Images.Svg
             try
             {
                 Index(_root, 0);
+                _rules = _rules.OrderBy(rule => rule.Selector.Specificity).ToList();
                 SvgDocument document = await BuildViewportAsync().ConfigureAwait(false);
                 completed = true;
                 return document;
