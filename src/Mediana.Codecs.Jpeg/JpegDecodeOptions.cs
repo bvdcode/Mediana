@@ -22,6 +22,9 @@ namespace Mediana.Codecs.Jpeg
         /// zero density or inconsistent optional thumbnail dimensions. No embedded thumbnail is used.</summary>
         public bool AllowNonstandardJfif { get; init; }
 
+        /// <summary>Accepts up to two zero bytes after the final EOI marker, as used by some embedding formats.</summary>
+        public bool AllowTrailingZeroPadding { get; init; }
+
         internal void Validate()
         {
             if (ContainerColorSpace is not (null or JpegColorSpace.Rgb or JpegColorSpace.YCbCr)) { throw new ArgumentOutOfRangeException(nameof(ContainerColorSpace)); }

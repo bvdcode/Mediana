@@ -1,10 +1,56 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Jpeg;
+using Mediana.Core.Video;
+using Mediana.Documents.Pdf;
+using Mediana.Drawing;
+
 namespace Mediana.Tests
 {
     public class PdfJpegTests
     {
+        [Theory]
+        [InlineData(0, 0, true)]
+        [InlineData(1, 0, true)]
+        [InlineData(2, 0, true)]
+        [InlineData(3, 0, false)]
+        [InlineData(2, 1, false)]
+        public async Task PdfJpegAcceptsOnlyBoundedZeroPaddingAfterEoi(int padding, byte lastByte, bool accepted)
+        {
+            byte[] jpeg = [.. JpegTestData.Image(), .. new byte[padding]];
+            if (padding > 0)
+            {
+                jpeg[^1] = lastByte;
+                await Assert.ThrowsAsync<InvalidDataException>(async () =>
+                    await new JpegImageDecoder().DecodeAsync(jpeg, new(), new(4096)));
+            }
+
+            byte[] xobject = PdfTestDocument.Stream(jpeg,
+                "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode");
+            byte[] pdf = PdfTestDocument.Create("200 0 0 100 0 0 cm /I Do", resources: "/XObject << /I 5 0 R >>", extraObjects: xobject);
+            using MemoryStream source = new(pdf);
+            using PdfDocument document = await PdfReader.ReadAsync(source);
+            if (!accepted)
+            {
+                Assert.Throws<InvalidDataException>(() => document.GetPage(1));
+                return;
+            }
+
+            PdfPage page = document.GetPage(1);
+            Assert.Equal(new byte[] { 128, 128, 128, 255 }, Assert.Single(page.Images).Pixels.ToArray());
+            if (padding == 0) { Assert.Empty(page.Warnings); }
+            else { Assert.Equal("Ignored zero padding after JPEG EOI.", Assert.Single(page.Warnings)); }
+
+            using PixelBuffer pixels = PdfRenderer.Render(page, new() { Dpi = 72, Supersampling = 1 });
+            Assert.Equal(new byte[] { 128, 128, 128, 255 }, pixels.Pixels.Span[..4].ToArray());
+            List<string> warnings = [];
+            JpegImageDecoder decoder = new(new() { AllowTrailingZeroPadding = true });
+            using VideoFrame decoded = await decoder.DecodeAsync(jpeg, new() { MaximumPixels = 1, WarningHandler = warnings.Add }, new(4096));
+            Assert.Equal(page.Images[0].Pixels.ToArray(), decoded.Data.ToArray());
+            Assert.Equal(page.Warnings, warnings);
+        }
+
         [Fact]
         public Task OriginalImageAndDetachedPagePixelsMatchIndependentDecoders() => PdfJpegTestInput.VerifyCorpusAsync(Path.Combine(AppContext.BaseDirectory, "Data", "PdfJpeg"));
         [Fact]

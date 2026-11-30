@@ -43,7 +43,10 @@ The decoder reports a warning through `ImageDecodeRequest.WarningHandler`.
 Marker lengths, component uniqueness, table references, canonical Huffman code
 space, coefficient categories/runs, restart boundaries, one-bit padding, complete
 component coverage and final EOI are validated. Truncated entropy data is rejected
-without inventing missing coefficients or pixels. Bytes after EOI are rejected.
+without inventing missing coefficients or pixels. By default the decoder requires
+EOI at the end of the input. Callers that enable `AllowTrailingZeroPadding`
+can accept up to two zero bytes after EOI. PDF DCT stream decoding enables
+this option and records a page warning when padding is present.
 Unknown application segments and comments are skipped; recognized unsupported
 presentation formats are reported explicitly.
 

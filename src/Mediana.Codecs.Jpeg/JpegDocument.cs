@@ -47,6 +47,17 @@ namespace Mediana.Codecs.Jpeg
             }
         }
 
+        private void ValidateEndOfImage()
+        {
+            ReadOnlySpan<byte> tail = encoded.Span[reader.Position..];
+            if (tail.IsEmpty) { return; }
+            if (!options.AllowTrailingZeroPadding || tail.Length > 2 || tail.ContainsAnyExcept((byte)0))
+            {
+                throw new InvalidDataException("JPEG contains bytes after EOI.");
+            }
+            AddWarning("Ignored zero padding after JPEG EOI.");
+        }
+
         internal void Read(MediaBufferAllocator? allocator, bool componentSamples = false, bool embedded = false, ImageDecodeRequest? resolution = null, bool inspectMetadata = true)
         {
             token.ThrowIfCancellationRequested();
@@ -67,10 +78,7 @@ namespace Mediana.Codecs.Jpeg
                     {
                         throw new InvalidDataException("JPEG ends before every component has been scanned.");
                     }
-                    if (!embedded && reader.Position != encoded.Length)
-                    {
-                        throw new InvalidDataException("JPEG contains bytes after EOI.");
-                    }
+                    if (!embedded) { ValidateEndOfImage(); }
                     if (!componentSamples)
                     {
                         metadata.Validate(components, sourceColorSpace, sampleAspectRatio, allocator is not null, options.ChromaConflictPolicy);

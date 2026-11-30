@@ -61,7 +61,7 @@ namespace Mediana.Tests
             {
                 await RejectAsync<InvalidDataException>(jpeg, entries);
             }
-            await RejectAsync<NotSupportedException>(jpeg, "/Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceCMYK");
+            await RejectAsync<InvalidDataException>(jpeg, "/Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceCMYK");
             for (int length = 0; length < jpeg.Length; length++)
             {
                 await RejectAsync<InvalidDataException>(jpeg[..length]);
