@@ -102,7 +102,7 @@ namespace Mediana.Documents.Word
                 ?? _context.Value(Level(id, level).Element(W + "start")) ?? "1");
         }
 
-        private static string Format(int value, string format) => format switch
+        internal static string Format(int value, string format) => format switch
         {
             "decimal" => value.ToString(CultureInfo.InvariantCulture),
             "decimalZero" => value.ToString("D2", CultureInfo.InvariantCulture),
