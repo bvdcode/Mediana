@@ -56,7 +56,8 @@ namespace Mediana.Documents.Xlsx
                     Dictionary<int, string> formats = [];
                     foreach (XElement item in root.Element(_ns + "numFmts")?.Elements(_ns + "numFmt") ?? [])
                     {
-                        if (formats.Count >= _options.MaximumStyles || !formats.TryAdd(Integer(Required(item, "numFmtId"), 0, 65535), Required(item, "formatCode")))
+                        string code = (string?)item.Attribute("formatCode") ?? throw new InvalidDataException("Missing XLSX attribute: formatCode");
+                        if (formats.Count >= _options.MaximumStyles || !formats.TryAdd(Integer(Required(item, "numFmtId"), 0, 65535), code))
                         { throw new InvalidDataException("Duplicate or excessive XLSX number formats."); }
                     }
                     List<bool> styles = [];

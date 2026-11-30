@@ -13,6 +13,17 @@ namespace Mediana.Documents.Tests
 {
     public class ExcelReaderTests
     {
+        [Fact]
+        public void UnusedEmptyNumberFormatPreservesDateAndNumberTypes()
+        {
+            byte[] input = XlsxWorkbookTestData.Create(numberFormats: "<numFmts count='1'><numFmt numFmtId='164' formatCode=''/></numFmts>");
+            using MemoryStream stream = new(input);
+            using SpreadsheetWorkbook workbook = ExcelReader.Open(stream);
+            SpreadsheetRow row = workbook.ReadRows(workbook.Sheets[0].Index).First();
+            Assert.Equal(SpreadsheetValueKind.DateTime, row.Cells[3].Value.Kind);
+            Assert.Equal(4, row.Cells[4].Value.Number);
+        }
+
         [Theory]
         [InlineData(false, false)]
         [InlineData(false, true)]
