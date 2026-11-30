@@ -11,7 +11,8 @@ namespace Mediana.Documents.Word
         {
             WordParagraphFormat format = paragraph.Format;
             WordAtom mark = fonts.Mark(paragraph.MarkFormat);
-            List<WordAtom> atoms = new WordTextAtoms(fonts, token).Build(paragraph.Content, mark);
+            WordAnchorLayout anchors = new(new WordFlowBuilder(this, token));
+            List<WordAtom> atoms = new WordTextAtoms(fonts, token, anchors).Build(paragraph.Content, mark);
             List<WordLine> lines = [];
             int cursor = 0;
             bool emptyAfterBreak = false;
@@ -21,8 +22,12 @@ namespace Mediana.Documents.Word
                 emptyAfterBreak = false;
                 double left = format.Left + (lines.Count == 0 ? format.FirstLine : 0);
                 double available = width - format.Right - left;
-                if (!double.IsFinite(available) || available <= 0 && atoms.Count > 0)
-                { throw new InvalidDataException("Word paragraph indentation leaves no line width."); }
+                if (!double.IsFinite(available)) { throw new InvalidDataException("Invalid Word paragraph width."); }
+                if (available <= 0 && lines.Count == 0 && format.FirstLine > 0 && width - format.Right > format.Left)
+                {
+                    left = format.Left;
+                    available = width - format.Right - left;
+                }
                 available = Math.Max(0, available);
                 int start = cursor, end = cursor, lastBreak = -1;
                 double advance = 0;
@@ -38,7 +43,7 @@ namespace Mediana.Documents.Word
                         break;
                     }
                     double current = atom.Tab ? TabAdvance(atoms, end, left + advance, format.Left, format.Tabs) : atom.Advance;
-                    if (advance + current > available && end > start && !atom.ClusterContinuation)
+                    if (current > 0 && advance + current > available && end > start && !atom.ClusterContinuation)
                     {
                         if (lastBreak >= start) { end = lastBreak + 1; }
                         break;
@@ -101,6 +106,9 @@ namespace Mediana.Documents.Word
             {
                 WordAtom atom = atoms[i];
                 double current = atom.Tab ? TabAdvance(atoms, i, x, format.Left, format.Tabs) : atom.Advance + (atom.Space ? spaceExtra : 0);
+                if (atom.Footnote is WordFootnote footnote) { foreground.Add(new WordFootnotePaint(footnote)); }
+                if (atom.Anchor is WordAnchorPaint anchor) { foreground.Add(anchor); }
+                if (atom.InlinePaint is { Count: > 0 } paint) { foreground.Add(new WordGroupPaint(paint, x, baseline)); }
                 if (atom.Format.Shading is Rgba32 fill) { background.Add(new WordRectanglePaint(x, 0, current, height, fill)); }
                 if (atom.Path is { CommandCount: > 0 } path)
                 {
@@ -125,8 +133,7 @@ namespace Mediana.Documents.Word
 
             void Border(WordBorder? border, double bx, double by, bool vertical)
             {
-                if (border is null || border.Width == 0) { return; }
-                foreground.Add(new WordRectanglePaint(bx, by, vertical ? border.Width : width, vertical ? height : border.Width, border.Color));
+                border?.Paint(foreground, bx, by, vertical ? height : width, vertical);
             }
         }
 

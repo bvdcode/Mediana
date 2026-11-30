@@ -28,18 +28,8 @@ namespace Mediana.Formats.Video
                 int lumaDepth = bits.ReadUe(6, "bit_depth_luma_minus8") + 8;
                 int chromaDepth = bits.ReadUe(6, "bit_depth_chroma_minus8") + 8;
                 bool bypass = bits.ReadFlag();
-                bool scaling = bits.ReadFlag();
-                if (scaling)
-                {
-                    int count = chromaFormat == 3 ? 12 : 8;
-                    for (int index = 0; index < count; index++)
-                    {
-                        if (bits.ReadFlag())
-                        {
-                            ReadScalingList(ref bits, index < 6 ? 16 : 64);
-                        }
-                    }
-                }
+                H264ScalingLists? scaling = bits.ReadFlag()
+                    ? H264ScalingLists.Read(ref bits, chromaFormat, transform8x8: true) : null;
                 sequence = sequence with
                 {
                     ChromaFormat = chromaFormat,
@@ -47,7 +37,8 @@ namespace Mediana.Formats.Video
                     LumaBitDepth = lumaDepth,
                     ChromaBitDepth = chromaDepth,
                     TransformBypass = bypass,
-                    ScalingMatrix = scaling
+                    ScalingMatrix = scaling is not null,
+                    ScalingLists = scaling
                 };
             }
             int frameBits = bits.ReadUe(12, "log2_max_frame_num_minus4") + 4;
@@ -150,21 +141,5 @@ namespace Mediana.Formats.Video
         private static bool HasExtendedSyntax(int profile) =>
             profile is 100 or 110 or 122 or 244 or 44 or 83 or 86 or 118 or 128 or 138 or 139 or 134 or 135;
 
-        private static void ReadScalingList(ref H264BitReader bits, int size)
-        {
-            int last = 8;
-            int next = 8;
-            for (int index = 0; index < size; index++)
-            {
-                if (next != 0)
-                {
-                    next = (last + bits.ReadSe(-128, 127) + 256) % 256;
-                }
-                if (next != 0)
-                {
-                    last = next;
-                }
-            }
-        }
     }
 }

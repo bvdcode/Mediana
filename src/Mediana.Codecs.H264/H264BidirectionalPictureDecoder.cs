@@ -47,6 +47,7 @@ namespace Mediana.Codecs.H264
             H264BidirectionalReferences references, H264PictureOrder order, H264Picture result, int endMacroblock,
             CancellationToken cancellationToken = default)
         {
+            result.SetScaling(header.Picture);
             int qp = header.Qp;
             H264AdaptiveReferences? adaptive = header.Layout.MacroblockAdaptiveFrameField ? new(references) : null;
             H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock);

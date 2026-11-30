@@ -15,8 +15,9 @@ namespace Mediana.Codecs.H264
         {
             Span<int> levels = stackalloc int[16];
             Span<int> dc = stackalloc int[16];
-            int bitDepth = target.Sequence.LumaBitDepth;
+            int bitDepth = plane == 0 ? target.Sequence.LumaBitDepth : target.Sequence.ChromaBitDepth;
             bool field = target.IsFieldMacroblock(x, y);
+            ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: true);
             int dcCount = reader.Read(ref bits, H264ResidualCategory.Intra16LumaDc, plane, x, y, levels);
             if (dcCount == 0)
             {
@@ -24,7 +25,7 @@ namespace Mediana.Codecs.H264
             }
             else
             {
-                H264InverseTransform.LumaDc(levels, qp, dc, bitDepth, field);
+                H264InverseTransform.LumaDc(levels, qp, dc, bitDepth, field, scaling);
             }
             Span<byte> pixels = target.PredictIntra16InPlace(plane, x, y, mode, constrained, out int stride);
             if (pattern == 0)
@@ -36,14 +37,14 @@ namespace Mediana.Codecs.H264
             }
             else
             {
-                ReadBlocks(ref bits, reader, target, plane, x, y, pattern, qp, bitDepth, field, pixels, stride, levels[..15], dc);
+                ReadBlocks(ref bits, reader, target, plane, x, y, pattern, qp, bitDepth, field, pixels, stride, levels[..15], dc, scaling);
             }
             target.FinishIntra16(plane, x, y, pattern == 0);
         }
 
         private static void ReadBlocks<TReader>(ref H264BitReader bits, TReader reader, H264Picture target,
             int plane, int x, int y, int pattern, int qp, int bitDepth, bool field, scoped Span<byte> pixels,
-            int stride, scoped Span<int> levels, scoped ReadOnlySpan<int> dc)
+            int stride, scoped Span<int> levels, scoped ReadOnlySpan<int> dc, scoped ReadOnlySpan<byte> scaling)
             where TReader : IH264ResidualReader
         {
             Span<byte> counts = target.HasPackedResiduals ? [] : target.Counts(plane);
@@ -74,12 +75,12 @@ namespace Mediana.Codecs.H264
                     continue;
                 }
                 Span<byte> block = pixels[((blockY * stride + blockX) * sampleBytes)..];
-                if (sampleBytes == 1 && Vector128.IsHardwareAccelerated && !field &&
+                if (scaling.IsEmpty && sampleBytes == 1 && Vector128.IsHardwareAccelerated && !field &&
                     H264InverseTransform.TryReconstructFrame4x4(levels, qp, scaledDc, block, stride, block, stride))
                 {
                     continue;
                 }
-                H264InverseTransform.Residual4x4(levels, qp, residual, scaledDc, bitDepth, field);
+                H264InverseTransform.Residual4x4(levels, qp, residual, scaledDc, bitDepth, field, scaling);
                 if (sampleBytes == 1)
                 {
                     H264SampleReconstruction.Write(block, stride, residual, 4, block, stride);

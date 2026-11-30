@@ -10,10 +10,19 @@ namespace Mediana.Tests
         [Fact]
         public Task HiddenEmptyAndBorderlessLinkAnnotationsDoNotRequireAppearances() => PdfNonPaintingAnnotationTestInput.VerifyAsync();
 
+        [Fact]
+        public async Task EmptyTextWidgetDoesNotNeedAnAppearance()
+        {
+            using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(PdfNonPaintingAnnotationTestInput.Create(
+                "/Subtype /Widget /Rect [0 0 10 10] /FT /Tx /V () /MK << >>")));
+            Assert.Empty(document.GetPage(1).UnsupportedFeatures);
+        }
+
         [Theory]
         [InlineData("/Subtype /Link /Rect [0 0 10 10]")]
         [InlineData("/Subtype /Link /Rect [0 0 10 10] /Border [0 0 0] /BS << /W 1 >>")]
         [InlineData("/Subtype /Square /Rect [0 0 10 10] /F 1")]
+        [InlineData("/Subtype /Widget /Rect [0 0 10 10] /FT /Tx /V (Hello)")]
         public async Task VisibleAnnotationSemanticsRemainExplicit(string entries)
         {
             using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(PdfNonPaintingAnnotationTestInput.Create(entries)));

@@ -7,7 +7,7 @@ namespace Mediana.Codecs.H264
 {
     internal static class H264Support
     {
-        public static string? GetUnsupportedReason(H264SequenceParameterSet sequence, H264PictureParameterSet picture)
+        private static string? GetUnsupportedReason(H264SequenceParameterSet sequence)
         {
             string? reason = H264SliceHeaderReader.GetUnsupportedReason(sequence);
             if (reason is not null)
@@ -18,16 +18,12 @@ namespace Mediana.Codecs.H264
             {
                 return "H.264 transform bypass (qpprime_y_zero_transform_bypass_flag) is not supported.";
             }
-            if (sequence.ScalingMatrix)
-            {
-                return "H.264 sequence scaling matrices (seq_scaling_matrix_present_flag) are not supported.";
-            }
             return null;
         }
 
         public static string? GetUnsupportedReason(H264SliceHeader header)
         {
-            string? reason = GetUnsupportedReason(header.Sequence, header.Picture);
+            string? reason = GetUnsupportedReason(header.Sequence);
             if (reason is not null)
             {
                 return reason;
@@ -45,7 +41,7 @@ namespace Mediana.Codecs.H264
             foreach (H264PictureParameterSet picture in configuration.Pictures.Values)
             {
                 H264SequenceParameterSet sequence = configuration.Sequences[picture.SequenceId];
-                string? reason = GetUnsupportedReason(sequence, picture);
+                string? reason = GetUnsupportedReason(sequence);
                 if (reason is not null)
                 {
                     return reason;

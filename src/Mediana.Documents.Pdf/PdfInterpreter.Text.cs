@@ -33,6 +33,8 @@ namespace Mediana.Documents.Pdf
                 dictionary = Resolve(descendants.Items[0]); type = Get(dictionary, "Subtype").Name();
             }
             PdfValue descriptor = Get(dictionary, "FontDescriptor");
+            if (type is "Type1" or "CIDFontType0" && CreateCffFont(dictionary, descriptor, composite) is PdfFont cff)
+            { return cff; }
             if (type is "TrueType" or "CIDFontType2" or "Type1"
                 && descriptor.Get("FontFile").Kind == PdfValueKind.Null && descriptor.Get("FontFile2").Kind == PdfValueKind.Null
                 && descriptor.Get("FontFile3").Kind == PdfValueKind.Null)
@@ -43,7 +45,11 @@ namespace Mediana.Documents.Pdf
             if (type is not ("TrueType" or "CIDFontType2")) { return null; }
             PdfValue file = descriptor.Get("FontFile2");
             TrueTypeFont? face = null;
-            if (file.Kind != PdfValueKind.Null) { face = new(storage.Decode(storage.Object(file, token), token)); }
+            if (file.Kind != PdfValueKind.Null)
+            {
+                ReadOnlyMemory<byte> program = storage.Decode(storage.Object(file, token), token);
+                face = composite ? new(FontProgram.ReadGlyphIndexed(program)) : new(program);
+            }
             Dictionary<int, int> glyphs = [];
             Dictionary<int, double> widths = [];
             double defaultWidth;
@@ -54,10 +60,25 @@ namespace Mediana.Documents.Pdf
                 {
                     PdfValue map = Get(dictionary, "CIDToGIDMap");
                     if (map.Kind == PdfValueKind.Name && map.Text != "Identity") { throw new NotSupportedException("Unknown PDF CIDToGIDMap."); }
-                    ReadOnlyMemory<byte> mapping = dictionary.Get("CIDToGIDMap").Kind == PdfValueKind.Reference ? storage.Decode(storage.Object(dictionary.Get("CIDToGIDMap"), token), token) : ReadOnlyMemory<byte>.Empty;
+                    ReadOnlyMemory<byte> mapping = map.Kind switch
+                    {
+                        PdfValueKind.Dictionary => storage.Decode(storage.Object(dictionary.Get("CIDToGIDMap"), token), token),
+                        PdfValueKind.Name or PdfValueKind.Null => ReadOnlyMemory<byte>.Empty,
+                        _ => throw new InvalidDataException("Invalid PDF CIDToGIDMap.")
+                    };
                     if (mapping.Length % 2 != 0 || mapping.Length > 131072) { throw new InvalidDataException("Invalid PDF glyph map."); }
-                    ChargeOperations(65536);
-                    for (int code = 0; code < 65536; code++) { glyphs[code] = mapping.Length == 0 ? code : code < mapping.Length / 2 ? BinaryPrimitives.ReadUInt16BigEndian(mapping.Span.Slice(code * 2)) : 0; }
+                    TrueTypeFont embedded = face;
+                    return new PdfOutlineFont(embedded, glyphs, widths, defaultWidth, true)
+                    {
+                        GlyphResolver = code =>
+                        {
+                            int glyph = map.Kind != PdfValueKind.Dictionary ? code
+                                : code < mapping.Length / 2 ? BinaryPrimitives.ReadUInt16BigEndian(mapping.Span.Slice(code * 2)) : 0;
+                            if (glyph >= embedded.SharedProgram.GlyphCount)
+                            { throw new InvalidDataException("PDF CID maps outside its embedded font."); }
+                            return (embedded, glyph);
+                        }
+                    };
                 }
 
             }
@@ -133,6 +154,9 @@ namespace Mediana.Documents.Pdf
                     case PdfOutlineFont outline:
                         if (_contentVisible && _state.TextMode != 3) { ShowOutline(outline, code); }
                         break;
+                    case PdfCffFont cff:
+                        if (_contentVisible && _state.TextMode != 3) { PaintOutline(cff.Outline(code), PdfCffFont.Units); }
+                        break;
                     case PdfMetricsFont:
                         if (_contentVisible && _state.TextMode != 3) { _unsupported.Add("Visible text without an embedded outline font"); }
                         break;
@@ -150,13 +174,17 @@ namespace Mediana.Documents.Pdf
             (TrueTypeFont face, int glyph) = font.GlyphResolver?.Invoke(code)
                 ?? (font.GlyphFaces?.GetValueOrDefault(code) ?? font.Face, font.Glyphs.GetValueOrDefault(code, -1));
             if (glyph < 0) { _unsupported.Add("Unmapped PDF glyph encoding"); glyph = 0; }
-            Matrix3x2 scale = Matrix3x2.CreateScale(_state.FontSize * _state.HorizontalScale / face.Units, _state.FontSize / face.Units);
+            PaintOutline(_textResources.BorrowOutline(face, glyph), face.Units);
+        }
+
+        private void PaintOutline(VectorPath source, float units)
+        {
+            Matrix3x2 scale = Matrix3x2.CreateScale(_state.FontSize * _state.HorizontalScale / units, _state.FontSize / units);
             Matrix3x2 placement = scale * Matrix3x2.CreateTranslation(0, _state.Rise) * _text * _state.Transform;
-            VectorPath source = _textResources.BorrowOutline(face, glyph);
             _operations = checked(_operations + source.CommandCount + 1);
             if (_operations > storage.Budget.Options.MaximumOperations) { throw new InvalidDataException("PDF glyph geometry exceeds the page operation limit."); }
             VectorPath outline = source.Transform(placement);
-            if (_state.TextMode is 0 or 2 or 4 or 6) { AddPaint(new FillCommand(outline, _state.Fill with { A = Channel(_state.FillAlpha) }, FillRule.NonZero, _state.Blend)); }
+            if (_state.TextMode is 0 or 2 or 4 or 6) { PaintFill(outline, FillRule.NonZero); }
             if (_state.TextMode is 1 or 2 or 5 or 6) { AddPaint(new StrokeCommand(outline, _state.Stroke with { A = Channel(_state.StrokeAlpha) }, _state.Pen, _state.Transform, _state.Blend)); }
             if (_state.TextMode >= 4) { _textClip.Append(outline); _hasTextClip = true; }
         }

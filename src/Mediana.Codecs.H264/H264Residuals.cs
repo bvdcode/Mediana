@@ -51,6 +51,7 @@ namespace Mediana.Codecs.H264
                 return;
             }
             bool field = target.IsFieldMacroblock(x, y);
+            ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: false);
             Span<int> coefficients = stackalloc int[16];
             for (int group = 0; group < 4; group++)
             {
@@ -75,7 +76,8 @@ namespace Mediana.Codecs.H264
                     }
                     target.StoreCount(plane, x + blockX, y + blockY, count);
                     target.Reconstruct4x4(plane, x + blockX, y + blockY,
-                        macroPrediction[((blockY * 16 + blockX) * target.SampleBytes)..], 16, coefficients, qp, field: field);
+                        macroPrediction[((blockY * 16 + blockX) * target.SampleBytes)..], 16, coefficients, qp, field: field,
+                        scaling: scaling);
                 }
             }
         }
@@ -85,14 +87,14 @@ namespace Mediana.Codecs.H264
             ReadChroma(ref bits, new H264CavlcResidualReader(target), target, picture, x, y, pattern, qp, macroPrediction);
 
         public static void ReadChroma<TReader>(ref H264BitReader bits, TReader reader, H264Picture target, H264PictureParameterSet picture,
-            int x, int y, int pattern, int qp, scoped ReadOnlySpan<byte> macroPrediction)
+            int x, int y, int pattern, int qp, scoped ReadOnlySpan<byte> macroPrediction, bool intra = false)
             where TReader : IH264ResidualReader
         {
             H264InverseTransform.ValidateQp(qp, target.Sequence.LumaBitDepth);
             if (pattern == 1 && target.HasPackedResiduals)
             {
                 Span<int> dcPair = stackalloc int[8];
-                ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, dcPair);
+                ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra, dcPair);
                 target.WritePairedChromaDc(x, y, macroPrediction, dcPair);
                 return;
             }
@@ -124,7 +126,9 @@ namespace Mediana.Codecs.H264
             {
                 int offset = plane == 1 ? picture.ChromaQpOffset : picture.SecondChromaQpOffset;
                 int chromaQp = target.ChromaQuantizer.ChromaValue(qp - target.LumaQuantizer.Offset, offset);
-                H264InverseTransform.ChromaDc(dcCoefficients.Slice((plane - 1) * blocks, blocks), chromaQp, dc, target.Sequence.ChromaBitDepth);
+                ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra);
+                H264InverseTransform.ChromaDc(dcCoefficients.Slice((plane - 1) * blocks, blocks), chromaQp, dc,
+                    target.Sequence.ChromaBitDepth, scaling);
                 for (int index = 0; index < blocks; index++)
                 {
                     int blockX = (index % 2) * 4;
@@ -140,13 +144,13 @@ namespace Mediana.Codecs.H264
                     target.StoreCount(plane, x + blockX, y + blockY, count);
                     target.Reconstruct4x4(plane, x + blockX, y + blockY,
                         macroPrediction[((plane - 1) * planeBytes + (blockY * 8 + blockX) * target.SampleBytes)..],
-                        8, coefficients, chromaQp, dc[index], field);
+                        8, coefficients, chromaQp, dc[index], field, scaling);
                 }
             }
         }
 
         internal static void ReadChromaDc420<TReader>(ref H264BitReader bits, TReader reader, H264Picture target,
-            H264PictureParameterSet picture, int x, int y, int qp, scoped Span<int> dc)
+            H264PictureParameterSet picture, int x, int y, int qp, bool intra, scoped Span<int> dc)
             where TReader : IH264ResidualReader
         {
             Span<int> coefficients = stackalloc int[4];
@@ -161,7 +165,8 @@ namespace Mediana.Codecs.H264
                 }
                 int offset = plane == 1 ? picture.ChromaQpOffset : picture.SecondChromaQpOffset;
                 int chromaQp = target.ChromaQuantizer.ChromaValue(qp - target.LumaQuantizer.Offset, offset);
-                H264InverseTransform.ChromaDc(coefficients, chromaQp, output, target.Sequence.ChromaBitDepth);
+                H264InverseTransform.ChromaDc(coefficients, chromaQp, output, target.Sequence.ChromaBitDepth,
+                    target.Scaling4x4(plane, intra));
             }
         }
 

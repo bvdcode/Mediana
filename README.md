@@ -125,7 +125,7 @@ decoding, rendering, encoding and writing. Its operation checklist separately tr
 samples, correctness, CPU, memory and Native AOT.
 
 The H.264 decoder reconstructs progressive 8-bit 4:2:0 CAVLC I/P/B
-and CABAC I/P/B pictures with default scaling, including motion compensation, reference
+and CABAC I/P/B pictures with flat, default or custom SPS/PPS scaling lists, including motion compensation, reference
 picture management, intra prediction, inverse transforms, PCM blocks and deblocking.
 Each packet contains a complete picture, with one or more slices in increasing
 macroblock order. Three further CAVLC/CABAC multislice sequences match all 54
@@ -1177,7 +1177,7 @@ parameter sets carried within that packet, without retaining state between calls
 
 The decoder accepts AVC length-prefixed packets with one complete
 picture and an initial avcC configuration. Supported pictures are progressive
-8-bit YUV 4:2:0 CAVLC or CABAC I/P/B with default scaling, including 4x4/8x8
+8-bit YUV 4:2:0 CAVLC or CABAC I/P/B with SPS/PPS scaling lists, including 4x4/8x8
 prediction and transforms.
 Decoding begins with an IDR; sequence changes through in-band SPS/PPS also
 require an IDR. Each output carries
@@ -1211,7 +1211,7 @@ boundaries are validated; payload semantics are not interpreted. Slices have ind
 prediction and entropy state; deblocking follows complete picture reconstruction,
 honouring each slice's controls and reference identities. Missing or overlapping
 macroblock ranges and conflicting picture identities or reference marking fail explicitly.
-Arbitrary slice order, slice groups, redundant slices, interlacing, custom scaling,
+Arbitrary slice order, slice groups, redundant slices,
 higher bit depths and inferred references for frame-number gaps are unsupported.
 H264DecoderOptions bounds picture
 pixels, configuration bytes, parameter-set bytes, NAL count and reference operations.

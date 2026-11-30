@@ -3,7 +3,7 @@
 `H264DecoderFactory` decodes 8-bit and 10-bit 4:4:4 I/P/B pictures through the
 same video-session API as 4:2:0 and 4:2:2. CABAC, CAVLC, intra 4×4/8×8/16×16,
 inter 4×4/8×8 transforms, cropped dimensions, multiple slices and MBAFF use the
-shared reconstruction pipeline with flat scaling lists.
+shared reconstruction pipeline with SPS/PPS scaling lists.
 
 Y/Cb/Cr output uses `VideoPixelFormat.Yuv444P8` or `Yuv444P10`. Matrix coefficient
 zero selects RGB sample interpretation and G/B/R plane order (`GbrP8` or
@@ -34,7 +34,7 @@ absence of chroma-siting metadata on RGB planes.
 
 The fixture construction and reference hashes are recorded in
 [the fixture notes](../tests/Mediana.Tests/Data/Mp4/chroma-444.md).
-Separate color planes, custom scaling lists and transform bypass are separate
+Separate color planes and transform bypass are separate
 reconstruction features and remain unsupported.
 
 ## Existing 4:2:0 decoding cost

@@ -57,6 +57,9 @@ namespace Mediana.Formats
         public static EncodedStreamFormat WaveMicrosoftAdpcm { get; } = new("wave.format", "adpcm.ms.wave.blocks", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat AiffPcm { get; } = new("aiff.common", "pcm.samples", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat AiffIma4 { get; } = new("aiff.common", "adpcm.ima.apple.blocks", EncodedPacketBoundary.SampleBlock);
+        /// <summary>Timed QuickTime metadata with its sample description and native boxed sample payloads.</summary>
+        public static EncodedStreamFormat QuickTimeBoxedMetadata { get; } =
+            new("quicktime.metadata-description", "quicktime.metadata.boxes", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat QuickTimeTimecode32 { get; } = new("quicktime.timecode-description", "quicktime.timecode32-be", EncodedPacketBoundary.SampleBlock);
     }
 }

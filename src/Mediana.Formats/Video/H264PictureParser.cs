@@ -36,7 +36,8 @@ namespace Mediana.Formats.Video
             {
                 throw new InvalidDataException("The H.264 weighted biprediction mode is invalid.");
             }
-            H264Quantizer quantizer = new(sequences[sequenceId].LumaBitDepth);
+            H264SequenceParameterSet sequence = sequences[sequenceId];
+            H264Quantizer quantizer = new(sequence.LumaBitDepth);
             int initialQp = bits.ReadSe(-26 - quantizer.Offset, 25) + 26;
             bits.ReadSe(-26, 25);
             int chromaOffset = bits.ReadSe(-12, 12);
@@ -45,19 +46,23 @@ namespace Mediana.Formats.Video
             bool redundant = bits.ReadFlag();
             bool transform8 = false;
             int secondOffset = chromaOffset;
+            H264ScalingLists? scaling = null;
             if (bits.MoreRbspData())
             {
                 transform8 = bits.ReadFlag();
                 if (bits.ReadFlag())
                 {
-                    throw new NotSupportedException("H.264 picture scaling matrices (pic_scaling_matrix_present_flag) are not supported.");
+                    scaling = H264ScalingLists.Read(ref bits, sequence.ChromaFormat, transform8);
                 }
                 secondOffset = bits.ReadSe(-12, 12);
             }
             bits.ReadTrailingBits();
             return new H264PictureParameterSet(id, sequenceId, cabac, bottomOrder, initialQp,
                 chromaOffset, secondOffset, deblocking, constrained, redundant, transform8,
-                referencesL0, referencesL1, weighted, biWeighted);
+                referencesL0, referencesL1, weighted, biWeighted)
+            {
+                ScalingLists = scaling
+            };
         }
     }
 }

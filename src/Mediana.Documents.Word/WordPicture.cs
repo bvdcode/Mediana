@@ -5,6 +5,6 @@ using Mediana.Documents.OpenXml;
 
 namespace Mediana.Documents.Word
 {
-    internal record WordPicture(string PartName, ReadOnlyMemory<byte> Encoded, double Width, double Height,
+    internal record WordPicture(string PartName, ReadOnlyMemory<byte>? Encoded, double Width, double Height,
         WordRunFormat Style, OpenXmlRelativeRectangle Crop) : WordInline(Style);
 }

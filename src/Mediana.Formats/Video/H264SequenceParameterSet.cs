@@ -15,6 +15,7 @@ namespace Mediana.Formats.Video
         public int ChromaBitDepth { get; init; } = 8;
         public bool TransformBypass { get; init; }
         public bool ScalingMatrix { get; init; }
+        internal H264ScalingLists? ScalingLists { get; init; }
         public int FrameNumberBits { get; init; }
         public int PictureOrderType { get; init; }
         public int PictureOrderBits { get; init; }

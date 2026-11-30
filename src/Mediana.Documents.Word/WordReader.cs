@@ -25,7 +25,8 @@ namespace Mediana.Documents.Word
             WordNumbering numbering = new(context, main);
             XElement? settings = context.RelatedXml(main, "settings");
             WordEndnotes endnotes = new(context, main, settings?.Element(context.W + "endnotePr"));
-            WordContentReader reader = new(context, styles, numbering, endnotes);
+            WordFootnotes footnotes = new(context, main, settings?.Element(context.W + "footnotePr"));
+            WordContentReader reader = new(context, styles, numbering, endnotes, footnotes, main);
             bool even = WordReadContext.On(settings?.Element(context.W + "evenAndOddHeaders"));
             List<WordSection> sections = [];
             IReadOnlyList<WordSectionSource> sources = SectionSources(context, body);
@@ -33,6 +34,7 @@ namespace Mediana.Documents.Word
             {
                 WordSectionSource source = sources[index];
                 endnotes.BeginSection(source.Properties);
+                footnotes.BeginSection(source.Properties);
                 sections.Add(ReadSection(context, source, reader, main, sections.LastOrDefault(), even,
                     endnotes, index == sources.Count - 1));
             }

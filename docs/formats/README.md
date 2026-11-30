@@ -259,10 +259,10 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `avc-baseline` | H.264 / AVC — Baseline | .h264 .264 | D ◐ · E □ | A | Includes tools beyond the constrained profile; do not inherit its completion. [h264](sources.md#h264) | — |
 | `avc-main` | H.264 / AVC — Main | .h264 .264 | D ◐ · E □ | A | Current progressive 8-bit 4:2:0 CABAC/CAVLC subset includes I/P/B pictures. [h264](sources.md#h264) | [avc-decode-30m](../performance/README.md#avc-decode-30m) |
 | `avc-extended` | H.264 / AVC — Extended | .h264 .264 | D □ · E □ | B | [h264](sources.md#h264) | — |
-| `avc-high` | H.264 / AVC — High | .h264 .264 | D ◐ · E □ | A | Current progressive 8-bit 4:2:0 reconstruction uses default scaling matrices. [h264](sources.md#h264) | — |
-| `avc-high10` | H.264 / AVC — High 10 / High 10 Intra | .h264 .264 | D ◐ · E □ | B | Progressive 10-bit 4:2:0 CABAC/CAVLC I/P/B decoding with flat scaling; interlaced reconstruction and custom scaling remain open. [h264](sources.md#h264) | — |
-| `avc-high422` | H.264 / AVC — High 4:2:2 / High 4:2:2 Intra | .h264 .264 | D ◐ · E □ | B | Progressive 8-bit and 10-bit CABAC/CAVLC I/P/B decoding with flat scaling; interlaced reconstruction and custom scaling remain open. [h264](sources.md#h264) | — |
-| `avc-high444` | H.264 / AVC — High 4:4:4 Predictive / Intra | .h264 .264 | D ◐ · E □ | B | 8/10-bit YUV and RGB CABAC/CAVLC I/P/B and MBAFF decoding with flat scaling; separate planes and transform bypass remain open. [API](../h264-chroma-444.md). [h264](sources.md#h264) | — |
+| `avc-high` | H.264 / AVC — High | .h264 .264 | D ◐ · E □ | A | Progressive 8-bit 4:2:0 reconstruction supports flat defaults and custom SPS/PPS scaling lists. [h264](sources.md#h264) | — |
+| `avc-high10` | H.264 / AVC — High 10 / High 10 Intra | .h264 .264 | D ◐ · E □ | B | 10-bit 4:2:0 CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-high10.md). [h264](sources.md#h264) | — |
+| `avc-high422` | H.264 / AVC — High 4:2:2 / High 4:2:2 Intra | .h264 .264 | D ◐ · E □ | B | 8-bit and 10-bit CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-chroma-422.md). [h264](sources.md#h264) | — |
+| `avc-high444` | H.264 / AVC — High 4:4:4 Predictive / Intra | .h264 .264 | D ◐ · E □ | B | 8/10-bit YUV and RGB CABAC/CAVLC I/P/B and MBAFF decoding with SPS/PPS scaling lists. Separate planes and transform bypass remain open. [API](../h264-chroma-444.md). [h264](sources.md#h264) | — |
 | `avc-cavlc444` | H.264 / AVC — CAVLC 4:4:4 Intra | .h264 .264 | D □ · E □ | C | [h264](sources.md#h264) | — |
 | `avc-interlaced` | H.264 / AVC — Field pictures / PAFF / MBAFF | .h264 .264 | D □ · E □ | B | Tool-specific coverage across applicable profiles. [h264](sources.md#h264) | — |
 | `avc-svc` | H.264 / AVC — Scalable extension profiles | .h264 | D □ · E □ | C | [h264](sources.md#h264) | — |

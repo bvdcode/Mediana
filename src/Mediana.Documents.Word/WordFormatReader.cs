@@ -125,11 +125,13 @@ namespace Mediana.Documents.Word
 
         private WordBorder? Border(XElement? item)
         {
-            if (item is null || context.Value(item) is "nil" or "none") { return null; }
-            if (context.Value(item) != "single") { throw new NotSupportedException("Unsupported Word border style: " + context.Value(item)); }
+            if (item is null) { return null; }
+            string? style = context.Value(item);
+            if (style is "nil" or "none") { return null; }
+            if (style is not ("single" or "double")) { throw new NotSupportedException("Unsupported Word border style: " + style); }
             double width = context.Attribute(item, "sz") is string size ? WordReadContext.Integer(size) / 8.0 : .5;
             if (width < 0) { throw new InvalidDataException("Invalid Word border width."); }
-            return new(width, Color(context.Attribute(item, "color")) ?? new Rgba32(0, 0, 0));
+            return new(width, Color(context.Attribute(item, "color")) ?? new Rgba32(0, 0, 0), style == "double");
         }
 
         internal Rgba32? Shading(XElement? item)

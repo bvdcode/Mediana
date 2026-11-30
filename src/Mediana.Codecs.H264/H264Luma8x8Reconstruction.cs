@@ -11,7 +11,8 @@ namespace Mediana.Codecs.H264
         {
             H264InverseTransform.ValidateQp(qp, target.Sequence.LumaBitDepth);
             bool field = target.IsFieldMacroblock(x, y);
-            bool usePrepared = !field && plane == 0 && H264VectorInverse8x8.SupportsPrepared(qp);
+            ReadOnlySpan<byte> scaling = target.Scaling8x8(plane, intra);
+            bool usePrepared = scaling.IsEmpty && !field && plane == 0 && H264VectorInverse8x8.SupportsPrepared(qp);
             Span<int> coefficients = stackalloc int[64];
             Span<byte> prediction = intra ? stackalloc byte[64 * target.SampleBytes] : [];
             for (int index = 0; index < 4; index++)
@@ -36,7 +37,7 @@ namespace Mediana.Codecs.H264
                     int mode = target.Modes[target.BlockIndex(0, blockX, blockY)] & 127;
                     if (mode <= 2 && (!coded || dcLevel != 0))
                     {
-                        int correction = coded ? H264InverseTransform8x8.DcResidual(dcLevel, qp) : 0;
+                        int correction = coded ? H264InverseTransform8x8.DcResidual(dcLevel, qp, scaling) : 0;
                         target.ReconstructSimpleIntra8x8(plane, blockX, blockY, mode, constrained, correction, !coded);
                         continue;
                     }
@@ -56,7 +57,7 @@ namespace Mediana.Codecs.H264
                 }
                 if (dcLevel != 0)
                 {
-                    int delta = H264InverseTransform8x8.DcResidual(dcLevel, qp);
+                    int delta = H264InverseTransform8x8.DcResidual(dcLevel, qp, scaling);
                     target.WriteConstant8x8(plane, blockX, blockY, predicted, predictionStride, delta);
                     continue;
                 }
@@ -66,7 +67,7 @@ namespace Mediana.Codecs.H264
                 }
                 else
                 {
-                    target.ReconstructLuma8x8(plane, blockX, blockY, predicted, predictionStride, coefficients, qp, field);
+                    target.ReconstructLuma8x8(plane, blockX, blockY, predicted, predictionStride, coefficients, qp, field, scaling);
                 }
             }
         }

@@ -109,8 +109,7 @@ namespace Mediana.Documents.Word
 
             void Border(WordBorder? border, double bx, double by, bool vertical)
             {
-                if (border is null || border.Width == 0) { return; }
-                paint.Add(new WordRectanglePaint(bx, by, vertical ? border.Width : width, vertical ? height : border.Width, border.Color));
+                border?.Paint(paint, bx, by, vertical ? height : width, vertical);
             }
         }
 

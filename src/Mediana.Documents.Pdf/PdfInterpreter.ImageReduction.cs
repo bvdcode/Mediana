@@ -13,10 +13,7 @@ namespace Mediana.Documents.Pdf
             {
                 return 1;
             }
-            double targetWidth = Math.Max(1, Math.Sqrt((double)_state.Transform.M11 * _state.Transform.M11
-                + (double)_state.Transform.M12 * _state.Transform.M12) * scale);
-            double targetHeight = Math.Max(1, Math.Sqrt((double)_state.Transform.M21 * _state.Transform.M21
-                + (double)_state.Transform.M22 * _state.Transform.M22) * scale);
+            (int targetWidth, int targetHeight) = ImageTarget(scale);
             int reduction = 1;
             while (reduction < 8 && (width - 1) / (reduction * 2) + 1 >= targetWidth
                 && (height - 1) / (reduction * 2) + 1 >= targetHeight)
@@ -25,5 +22,11 @@ namespace Mediana.Documents.Pdf
             }
             return reduction;
         }
+
+        private (int Width, int Height) ImageTarget(double scale) =>
+            (Target(_state.Transform.M11, _state.Transform.M12, scale), Target(_state.Transform.M21, _state.Transform.M22, scale));
+
+        private int Target(float x, float y, double scale) =>
+            (int)Math.Clamp(Math.Ceiling(Math.Sqrt((double)x * x + (double)y * y) * scale), 1, int.MaxValue);
     }
 }

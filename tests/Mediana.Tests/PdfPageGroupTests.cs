@@ -12,11 +12,21 @@ namespace Mediana.Tests
 
         [Theory]
         [InlineData("/Group << /S /Transparency /K true >>")]
-        [InlineData("/Group << /S /Transparency /CS /DeviceCMYK >>")]
+        [InlineData("/Group << /S /Transparency /CS [/CalRGB << >>] >>")]
         public async Task UnsupportedGroupSemanticsRemainExplicit(string group)
         {
             using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(PdfPageGroupTestInput.Create(group)));
             Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(document, 1));
+        }
+
+        [Fact]
+        public async Task CmykTransparencyReportsItsRgbPreviewComposition()
+        {
+            using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(PdfPageGroupTestInput.Create(
+                "/Group << /S /Transparency /CS /DeviceCMYK >>")));
+            List<string> warnings = [];
+            using Mediana.Drawing.PixelBuffer image = PdfRenderer.Render(document, 1, new() { WarningHandler = warnings.Add });
+            Assert.Contains(warnings, message => message.Contains("CMYK transparency", StringComparison.Ordinal));
         }
     }
 }

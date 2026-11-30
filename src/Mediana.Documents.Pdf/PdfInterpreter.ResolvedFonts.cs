@@ -38,12 +38,14 @@ namespace Mediana.Documents.Pdf
                 PdfValue encoding = Get(dictionary, "Encoding");
                 string baseName = encoding.Kind == PdfValueKind.Name ? encoding.Name() : Get(encoding, "BaseEncoding").Text;
                 if (baseName is not ("" or "StandardEncoding" or "WinAnsiEncoding")) { return null; }
+                bool dingbats = name == "ZapfDingbats" && baseName.Length == 0;
                 for (int code = 0; code < 256; code++)
                 {
                     int scalar = characters is not null && characters.TryGetScalar(code, out int mapped) ? mapped
+                        : dingbats ? PdfDingbatEncoding.Scalars[code]
                         : baseName == "WinAnsiEncoding" ? WinAnsi(code)
                         : code switch { 39 => 0x2019, 96 => 0x2018, >= 32 and <= 126 => code, _ => -1 };
-                    glyphs[code] = ResolveGlyph(code, scalar);
+                    glyphs[code] = scalar == 0 ? -1 : ResolveGlyph(code, scalar);
                 }
                 int current = -1;
                 foreach (PdfValue difference in Get(encoding, "Differences").Items)
@@ -131,6 +133,6 @@ namespace Mediana.Documents.Pdf
 
         private static bool StandardFont(string name) => name is "Helvetica" or "Helvetica-Bold" or "Helvetica-Oblique"
             or "Helvetica-BoldOblique" or "Times-Roman" or "Times-Bold" or "Times-Italic" or "Times-BoldItalic"
-            or "Courier" or "Courier-Bold" or "Courier-Oblique" or "Courier-BoldOblique";
+            or "Courier" or "Courier-Bold" or "Courier-Oblique" or "Courier-BoldOblique" or "ZapfDingbats";
     }
 }

@@ -5,21 +5,27 @@ namespace Mediana.Codecs.H264
 {
     internal static class H264InverseTransform8x8
     {
-        // Rec. ITU-T H.264, clause 8.5.9 (flat scaling lists).
+        // Rec. ITU-T H.264, clause 8.5.9.
         internal static ReadOnlySpan<byte> Scales =>
             [20, 18, 32, 19, 25, 24, 22, 19, 35, 21, 28, 26,
                 26, 23, 42, 24, 33, 31, 28, 25, 45, 26, 35, 33,
                 32, 28, 51, 30, 40, 38, 36, 32, 58, 34, 46, 43];
 
-        public static int DcResidual(int level, int qp)
+        public static int DcResidual(int level, int qp, ReadOnlySpan<byte> scaling = default)
         {
             int shift = qp / 6 - 2;
             long scaled = (long)level * Scales[(qp % 6) * 6];
-            scaled = shift >= 0 ? scaled << shift : (scaled + (1 << (-shift - 1))) >> -shift;
+            if (!scaling.IsEmpty)
+            {
+                scaled *= scaling[0];
+                shift -= 4;
+            }
+            scaled = H264InverseTransform.ScaleWithRounding(scaled, shift);
             return checked((int)((scaled + 32) >> 6));
         }
 
-        public static void Residual(ReadOnlySpan<int> scanned, int qp, Span<int> residual, int bitDepth = 8, bool field = false)
+        public static void Residual(ReadOnlySpan<int> scanned, int qp, Span<int> residual, int bitDepth = 8, bool field = false,
+            ReadOnlySpan<byte> scaling = default)
         {
             H264InverseTransform.ValidateQp(qp, bitDepth);
             if (scanned.Length != 64 || residual.Length != 64)
@@ -27,7 +33,8 @@ namespace Mediana.Codecs.H264
                 throw new ArgumentException("The H.264 residual transform requires a complete 8x8 block.");
             }
             Span<long> values = stackalloc long[64];
-            int quotient = qp / 6;
+            int shift = qp / 6 - (scaling.IsEmpty ? 2 : 6);
+            ReadOnlySpan<byte> scales = Scales.Slice(qp % 6 * 6, 6);
             ReadOnlySpan<int> scan = H264CoefficientScans.EightByEight(field);
             for (int index = 0; index < 64; index++)
             {
@@ -44,9 +51,8 @@ namespace Mediana.Codecs.H264
                     (2, 1 or 3) or (1 or 3, 2) => 5,
                     _ => throw new InvalidOperationException("Invalid H.264 8x8 scaling position.")
                 };
-                long value = (long)scanned[index] * Scales[qp % 6 * 6 + category];
-                values[position] = quotient >= 2 ? value << (quotient - 2)
-                    : (value + (1 << (1 - quotient))) >> (2 - quotient);
+                long value = (long)scanned[index] * scales[category];
+                values[position] = H264InverseTransform.ScaleWithRounding(scaling.IsEmpty ? value : value * scaling[position], shift);
             }
             for (int row = 0; row < 8; row++)
             {

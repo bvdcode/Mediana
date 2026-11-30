@@ -13,6 +13,7 @@ namespace Mediana.Documents.Pdf
         private readonly Dictionary<PdfObject, ReadOnlyMemory<byte>> _streams = [];
         private readonly HashSet<int> _active = [];
         private readonly HashSet<int> _sections = [];
+        private readonly PdfStandardEncryption? _encryption;
         internal PdfBudget Budget { get; }
         internal PdfValue Trailer { get; }
         internal PdfStorage(ReadOnlyMemory<byte> data, PdfReaderOptions options, CancellationToken token)
@@ -25,7 +26,10 @@ namespace Mediana.Documents.Pdf
             PdfSyntax end = Syntax(marker + 9, token);
             int offset = end.Read().Integer();
             Trailer = ReadSection(offset, token);
-            if (Trailer.Get("Encrypt").Kind != PdfValueKind.Null) { throw new NotSupportedException("Encrypted PDF documents are not supported."); }
+            if (Trailer.Get("Encrypt").Kind != PdfValueKind.Null)
+            {
+                _encryption = PdfStandardEncryption.Open(Resolve(Trailer.Get("Encrypt"), token), Resolve(Trailer.Get("ID"), token));
+            }
         }
         private PdfSyntax Syntax(int position, CancellationToken token)
         {
@@ -165,6 +169,10 @@ namespace Mediana.Documents.Pdf
             if (number <= 0 || generation is < 0 or > 65535) { throw new InvalidDataException("Invalid PDF indirect object identity."); }
             if (expected is not null && (number != expected.ObjectNumber || generation != expected.Generation)) { throw new InvalidDataException("PDF indirect object identity mismatch."); }
             PdfValue value = syntax.Read();
+            if (expected is not null && _encryption is not null)
+            {
+                _encryption.DecryptStrings(value, number, generation, token);
+            }
             syntax.Skip();
             string next = syntax.Word();
             if (next == "endobj") { return new(value, default); }
@@ -178,7 +186,7 @@ namespace Mediana.Documents.Pdf
             ReadOnlyMemory<byte> stream = _data.Slice(position, length);
             syntax.Position = position + length;
             syntax.Expect("endstream"); syntax.Expect("endobj");
-            return new(value, stream, true);
+            return new(value, stream, true, number, generation);
         }
         /// <summary>Returns read-only stream data retained by this storage. Consumers must not modify its backing memory.</summary>
         internal ReadOnlyMemory<byte> Decode(PdfObject obj, CancellationToken token, bool image = false)
@@ -188,7 +196,8 @@ namespace Mediana.Documents.Pdf
             PdfValue filters = Resolve(obj.Value.Get("Filter"), token), parameters = Resolve(obj.Value.Get("DecodeParms"), token);
             PdfValue[] list = filters.Kind == PdfValueKind.Null ? [] : filters.Kind == PdfValueKind.Array ? filters.Items : [filters];
             if (parameters.Kind == PdfValueKind.Array && parameters.Items.Length != list.Length) { throw new InvalidDataException("PDF filter parameters do not match the filter chain."); }
-            ReadOnlyMemory<byte> data = obj.Stream;
+            ReadOnlyMemory<byte> data = _encryption is not null && obj.Number != 0 && obj.Value.Get("Type").Text != "XRef"
+                ? _encryption.DecryptStream(obj, token) : obj.Stream;
             for (int i = 0; i < list.Length; i++)
             {
                 string filter = Resolve(list[i], token).Name();

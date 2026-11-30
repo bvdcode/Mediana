@@ -10,7 +10,11 @@ namespace Mediana.Documents.Pdf
             if (group.Kind == PdfValueKind.Null) { return; }
             if (!TransparencyGroup(group)) { return; }
             PdfValue colorSpace = Get(group, "CS");
-            if (colorSpace.Kind != PdfValueKind.Null && (colorSpace.Kind != PdfValueKind.Name || colorSpace.Text != "DeviceRGB"))
+            if (colorSpace.Kind == PdfValueKind.Name && colorSpace.Text == "DeviceCMYK")
+            {
+                RecordCmykPreview();
+            }
+            else if (colorSpace.Kind != PdfValueKind.Null && (colorSpace.Kind != PdfValueKind.Name || colorSpace.Text != "DeviceRGB"))
             {
                 _unsupported.Add("Page group blending color space");
             }
@@ -55,10 +59,17 @@ namespace Mediana.Documents.Pdf
                 {
                     "DeviceRGB" => false,
                     "DeviceGray" => true,
+                    "DeviceCMYK" => RecordCmykPreview(),
                     _ => throw new NotSupportedException("Unsupported PDF group blending color space: " + space.Text)
                 },
                 _ => throw new NotSupportedException("Unsupported PDF group blending color space.")
             };
+        }
+
+        private bool RecordCmykPreview()
+        {
+            _warnings.Add("PDF CMYK transparency is composited in the RGB preview color space. Print overprint and separations are not simulated.");
+            return false;
         }
 
         private bool TransparencyGroup(PdfValue group)

@@ -11,6 +11,24 @@ namespace Mediana.Tests
     public class PdfJpegTests
     {
         [Theory]
+        [InlineData("", 0, 17, 36)]
+        [InlineData("/Decode [1 0 1 0 1 0 1 0]", 138, 118, 96)]
+        public async Task CmykAdobeMarkerDoesNotReplaceThePdfDecodeArray(string decode, byte red, byte green, byte blue)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Raster", "cmyk-adobe.jpg");
+            byte[] jpeg = await File.ReadAllBytesAsync(path);
+            byte[] image = PdfTestDocument.Stream(jpeg,
+                "/Type /XObject /Subtype /Image /Width 37 /Height 29 /BitsPerComponent 8 /ColorSpace /DeviceCMYK /Filter /DCTDecode " + decode);
+            using PdfDocument document = PdfReader.Open(PdfTestDocument.Create("/I Do", resources: "/XObject << /I 5 0 R >>", extraObjects: image));
+            using PdfPage page = document.GetPage(1);
+            byte[] pixel = Assert.Single(page.Images).Pixels[..4].ToArray();
+            Assert.InRange(pixel[0], red - 1, red + 1);
+            Assert.InRange(pixel[1], green - 1, green + 1);
+            Assert.InRange(pixel[2], blue - 1, blue + 1);
+            Assert.Equal(255, pixel[3]);
+        }
+
+        [Theory]
         [InlineData(0, 0, true)]
         [InlineData(1, 0, true)]
         [InlineData(2, 0, true)]

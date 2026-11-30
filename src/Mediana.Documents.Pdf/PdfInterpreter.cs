@@ -15,7 +15,7 @@ namespace Mediana.Documents.Pdf
         private readonly HashSet<string> _warnings = new(StringComparer.Ordinal);
         private readonly List<PdfImage> _images = [];
         private readonly HashSet<PdfObject> _forms = [];
-        private readonly Dictionary<(PdfObject Object, int Reduction), PdfImage> _decodedImages = [];
+        private readonly Dictionary<(PdfObject Object, int Reduction, int TargetWidth, int TargetHeight), PdfImage> _decodedImages = [];
         private PdfGraphicsState _state = new();
         private VectorPath _path = new();
         private Vector2 _current;
@@ -77,6 +77,7 @@ namespace Mediana.Documents.Pdf
         {
             if (depth >= storage.Budget.Options.MaximumDepth) { throw new InvalidDataException("Excessive PDF Form nesting."); }
             PdfSyntax syntax = new(bytes, storage.Budget, token);
+            Matrix3x2 patternSpace = _state.Transform;
             List<PdfValue> operands = [];
             Stack<PdfGraphicsState> saved = [];
             int compatibility = 0;
@@ -140,7 +141,7 @@ namespace Mediana.Documents.Pdf
                     case "M": Count(1); if (F(0) < 1) { throw new InvalidDataException("Invalid PDF miter limit."); } _state = _state with { Pen = _state.Pen with { MiterLimit = F(0) } }; break;
                     case "d": Count(2); float[] dash = Resolve(operands[0]).Items.Select(x => Float(x.Numeric())).ToArray(); if (dash.Any(x => x < 0) || dash.Length > 0 && dash.All(x => x == 0)) { throw new InvalidDataException("Invalid PDF dash array."); } _state = _state with { Pen = _state.Pen with { Dashes = dash, DashOffset = F(1) } }; break;
                     case "CS": case "cs": Count(1); SelectColorSpace(Name(0), resources, value.Text == "CS"); break;
-                    case "SC": case "sc": case "SCN": case "scn": SetColor(operands, value.Text is "SC" or "SCN"); break;
+                    case "SC": case "sc": case "SCN": case "scn": SetColor(operands, value.Text is "SC" or "SCN", resources, patternSpace, depth); break;
                     case "rg": case "RG": Count(3); Color(new(Channel(N(0)), Channel(N(1)), Channel(N(2))), value.Text == "RG", PdfColorSpace.DeviceRgb); break;
                     case "g": case "G": Count(1); Color(new(Channel(N(0)), Channel(N(0)), Channel(N(0))), value.Text == "G", PdfColorSpace.DeviceGray); break;
                     case "k": case "K": Count(4); Color(new(Channel(1 - Math.Min(1, N(0) + N(3))), Channel(1 - Math.Min(1, N(1) + N(3))), Channel(1 - Math.Min(1, N(2) + N(3)))), value.Text == "K", PdfColorSpace.DeviceCmyk); break;
@@ -188,17 +189,26 @@ namespace Mediana.Documents.Pdf
         private void Curve(Vector2 a, Vector2 b, Vector2 end) { _path.CubicTo(a.X, a.Y, b.X, b.Y, end.X, end.Y); _current = end; }
         private void Finish(bool fill, bool stroke, FillRule rule)
         {
-            if (fill) { AddPaint(new FillCommand(_path, _state.Fill with { A = Channel(_state.FillAlpha) }, rule, _state.Blend)); }
+            if (fill) { PaintFill(_path, rule); }
             if (stroke) { AddPaint(new StrokeCommand(_path, _state.Stroke with { A = Channel(_state.StrokeAlpha) }, _state.Pen, _state.Transform, _state.Blend)); }
             if (_pendingClip is FillRule clip) { _commands.Add(new ClipCommand(_path, clip)); }
             _path = new(); _hasPoint = false; _pendingClip = null;
+        }
+        private void PaintFill(VectorPath path, FillRule rule)
+        {
+            if (_state.FillSpace == PdfColorSpace.Pattern)
+            {
+                PdfTilingPattern pattern = _state.FillPattern ?? throw new InvalidDataException("PDF fill pattern is missing.");
+                AddPaint(new TilingFillCommand(path, rule, pattern, _state.FillAlpha, _state.Blend));
+            }
+            else { AddPaint(new FillCommand(path, _state.Fill with { A = Channel(_state.FillAlpha) }, rule, _state.Blend)); }
         }
         private void Color(Rgba32 value, bool stroke, PdfColorSpace? space = null)
         {
             if (!_state.UncoloredGlyph)
             {
-                _state = stroke ? _state with { Stroke = value, StrokeSpace = space ?? _state.StrokeSpace }
-                    : _state with { Fill = value, FillSpace = space ?? _state.FillSpace };
+                _state = stroke ? _state with { Stroke = value, StrokeSpace = space ?? _state.StrokeSpace, StrokeAlternate = space is null ? _state.StrokeAlternate : null }
+                    : _state with { Fill = value, FillSpace = space ?? _state.FillSpace, FillAlternate = space is null ? _state.FillAlternate : null, FillPattern = null };
             }
         }
         private static byte Channel(double value) => (byte)Math.Clamp(Math.Round(value * 255), 0, 255);
@@ -211,6 +221,20 @@ namespace Mediana.Documents.Pdf
                 switch (key)
                 {
                     case "Type": break;
+                    case "AIS":
+                    case "TK":
+                    case "OP":
+                    case "op":
+                    case "SA":
+                        if (value.Kind != PdfValueKind.Boolean) { throw new InvalidDataException("Invalid PDF graphics-state flag: " + key); }
+                        if ((key == "AIS" && value.Number != 0) || (key == "TK" && value.Number == 0))
+                        { _unsupported.Add("Extended graphics state: " + key); }
+                        if (key is "OP" or "op" && value.Number != 0)
+                        { _warnings.Add("PDF overprint is omitted in the RGB preview."); }
+                        break;
+                    case "OPM":
+                        if (value.Integer() is not (0 or 1)) { throw new InvalidDataException("Invalid PDF overprint mode."); }
+                        break;
                     case "ca": _state = _state with { FillAlpha = Math.Clamp(Float(value.Numeric()), 0, 1) }; break;
                     case "CA": _state = _state with { StrokeAlpha = Math.Clamp(Float(value.Numeric()), 0, 1) }; break;
                     case "BM":

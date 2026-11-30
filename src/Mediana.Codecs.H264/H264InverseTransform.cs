@@ -17,7 +17,7 @@ namespace Mediana.Codecs.H264
         }
 
         public static void Residual4x4(ReadOnlySpan<int> scanned, int qp, Span<int> residual, int? scaledDc = null,
-            int bitDepth = 8, bool field = false)
+            int bitDepth = 8, bool field = false, ReadOnlySpan<byte> scaling = default)
         {
             ValidateQp(qp, bitDepth);
             if (scanned.Length != (scaledDc is null ? 16 : 15) || residual.Length != 16)
@@ -27,7 +27,7 @@ namespace Mediana.Codecs.H264
             ReadOnlySpan<int> ac = scaledDc is null ? scanned[1..] : scanned;
             if (!ac.ContainsAnyExcept(0))
             {
-                long dc = scaledDc is int value ? value : ((long)scanned[0] * ScaleEven[qp % 6]) << (qp / 6);
+                long dc = scaledDc ?? ScaleDc(scanned[0], qp, scaling);
                 residual.Fill(checked((int)((dc + 32) >> 6)));
                 return;
             }
@@ -40,13 +40,26 @@ namespace Mediana.Codecs.H264
             ReadOnlySpan<int> scan = H264CoefficientScans.FourByFour(field);
             int scaleIndex = qp % 6;
             int shift = qp / 6;
-            int mixed = ScaleMixed[scaleIndex] << shift;
-            ReadOnlySpan<int> scales = [ScaleEven[scaleIndex] << shift, mixed, mixed, ScaleOdd[scaleIndex] << shift];
-            for (int index = 0; index < scanned.Length; index++)
+            if (scaling.IsEmpty)
             {
-                int position = scan[index + scanOffset];
-                int parity = (position & 1) | ((position >> 1) & 2);
-                values[position] = (long)scanned[index] * scales[parity];
+                int mixed = ScaleMixed[scaleIndex] << shift;
+                ReadOnlySpan<int> scales = [ScaleEven[scaleIndex] << shift, mixed, mixed, ScaleOdd[scaleIndex] << shift];
+                for (int index = 0; index < scanned.Length; index++)
+                {
+                    int position = scan[index + scanOffset];
+                    int parity = (position & 1) | ((position >> 1) & 2);
+                    values[position] = (long)scanned[index] * scales[parity];
+                }
+            }
+            else
+            {
+                ReadOnlySpan<int> scales = [ScaleEven[scaleIndex], ScaleMixed[scaleIndex], ScaleMixed[scaleIndex], ScaleOdd[scaleIndex]];
+                for (int index = 0; index < scanned.Length; index++)
+                {
+                    int position = scan[index + scanOffset];
+                    int parity = (position & 1) | ((position >> 1) & 2);
+                    values[position] = ScaleWithRounding((long)scanned[index] * scales[parity] * scaling[position], shift - 4);
+                }
             }
             for (int row = 0; row < 4; row++)
             {
@@ -62,7 +75,8 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        public static void LumaDc(ReadOnlySpan<int> scanned, int qp, Span<int> rasterDc, int bitDepth = 8, bool field = false)
+        public static void LumaDc(ReadOnlySpan<int> scanned, int qp, Span<int> rasterDc, int bitDepth = 8, bool field = false,
+            ReadOnlySpan<byte> scaling = default)
         {
             ValidateQp(qp, bitDepth);
             if (scanned.Length != 16 || rasterDc.Length != 16)
@@ -83,22 +97,16 @@ namespace Mediana.Codecs.H264
             {
                 HadamardLine(values, column, 4);
             }
-            int quotient = qp / 6;
-            for (int index = 0; index < 16; index++)
-            {
-                long value = values[index] * ScaleEven[qp % 6];
-                long scaled = quotient >= 2 ? value << (quotient - 2)
-                    : (value + (1 << (1 - quotient))) >> (2 - quotient);
-                rasterDc[index] = checked((int)scaled);
-            }
+            ScaleDcBlock(values, qp, rasterDc, scaling);
         }
 
-        public static void ChromaDc(ReadOnlySpan<int> scanned, int qp, Span<int> rasterDc, int bitDepth = 8)
+        public static void ChromaDc(ReadOnlySpan<int> scanned, int qp, Span<int> rasterDc, int bitDepth = 8,
+            ReadOnlySpan<byte> scaling = default)
         {
             ValidateQp(qp, bitDepth);
             if (scanned.Length == 8 && rasterDc.Length == 8)
             {
-                ChromaDc422(scanned, qp, rasterDc);
+                ChromaDc422(scanned, qp, rasterDc, scaling);
                 return;
             }
             if (scanned.Length != 4 || rasterDc.Length != 4)
@@ -110,13 +118,20 @@ namespace Mediana.Codecs.H264
             long c = (long)scanned[2] + scanned[3];
             long d = (long)scanned[2] - scanned[3];
             Span<long> values = stackalloc long[] { a + c, b + d, a - c, b - d };
+            int factor = ScaleEven[qp % 6];
+            int divisorShift = 1;
+            if (!scaling.IsEmpty)
+            {
+                factor *= scaling[0];
+                divisorShift += 4;
+            }
             for (int index = 0; index < 4; index++)
             {
-                rasterDc[index] = checked((int)(((values[index] * ScaleEven[qp % 6]) << (qp / 6)) >> 1));
+                rasterDc[index] = checked((int)(((values[index] * factor) << (qp / 6)) >> divisorShift));
             }
         }
 
-        private static void ChromaDc422(ReadOnlySpan<int> scanned, int qp, Span<int> rasterDc)
+        private static void ChromaDc422(ReadOnlySpan<int> scanned, int qp, Span<int> rasterDc, ReadOnlySpan<byte> scaling)
         {
             ReadOnlySpan<int> scan = [0, 2, 1, 4, 6, 3, 5, 7];
             Span<long> values = stackalloc long[8];
@@ -133,16 +148,33 @@ namespace Mediana.Codecs.H264
             }
             HadamardLine(values, 0, 2);
             HadamardLine(values, 1, 2);
-            int dcQp = qp + 3;
-            int quotient = dcQp / 6;
+            ScaleDcBlock(values, qp + 3, rasterDc, scaling);
+        }
+
+        private static void ScaleDcBlock(ReadOnlySpan<long> values, int qp, Span<int> rasterDc, ReadOnlySpan<byte> scaling)
+        {
+            int factor = ScaleEven[qp % 6];
+            int shift = qp / 6 - 2;
+            if (!scaling.IsEmpty)
+            {
+                factor *= scaling[0];
+                shift -= 4;
+            }
             for (int index = 0; index < values.Length; index++)
             {
-                long value = values[index] * ScaleEven[dcQp % 6];
-                long scaled = quotient >= 2 ? value << (quotient - 2)
-                    : (value + (1 << (1 - quotient))) >> (2 - quotient);
-                rasterDc[index] = checked((int)scaled);
+                rasterDc[index] = checked((int)ScaleWithRounding(values[index] * factor, shift));
             }
         }
+
+        private static long ScaleDc(int level, int qp, ReadOnlySpan<byte> scaling)
+        {
+            long value = (long)level * ScaleEven[qp % 6];
+            int shift = qp / 6;
+            return scaling.IsEmpty ? value << shift : ScaleWithRounding(value * scaling[0], shift - 4);
+        }
+
+        internal static long ScaleWithRounding(long value, int shift) =>
+            shift >= 0 ? value << shift : (value + (1L << (-shift - 1))) >> -shift;
 
         private static void TransformLine(Span<long> values, int offset, int stride)
         {
