@@ -55,8 +55,8 @@ namespace Mediana.Codecs.Jpeg2000
         {
             foreach (CodeBlock block in band.Blocks)
             {
-                BlockDecoder? decoder = new BlockDecoder(block, band.Orientation, component.Coding.BlockStyle, budget);
-                double[] values = decoder.Decode(band.Planes, band.Step, component.Coding.Reversible, component.RoiShift);
+                double[]? values = BlockDecoder.Decode(block, band, component, budget);
+                if (values is null) { continue; }
                 int stride = lowest ? 1 : 2;
                 int x0 = ((stride * block.X0) + (band.Orientation & 1)) - resolution.X0;
                 int y0 = ((stride * block.Y0) + ((band.Orientation >> 1) & 1)) - resolution.Y0;

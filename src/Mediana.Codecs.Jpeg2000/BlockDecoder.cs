@@ -20,7 +20,7 @@ namespace Mediana.Codecs.Jpeg2000
         private MqDecoder? _mq;
         private RawBits? _raw;
         private int _plane;
-        internal BlockDecoder(CodeBlock block, int orientation, int style, DecodeBudget budget)
+        private BlockDecoder(CodeBlock block, int orientation, int style, DecodeBudget budget)
         {
             _block = block;
             _orientation = orientation;
@@ -34,19 +34,26 @@ namespace Mediana.Codecs.Jpeg2000
             MqDecoder.Reset(_states);
         }
 
-        internal double[] Decode(int planes, double step, bool reversible, int roi)
+        internal static double[]? Decode(CodeBlock block, Subband band, TileComponent component, DecodeBudget budget)
         {
-            int first = (planes + roi) - _block.ZeroPlanes - 1;
+            int first = band.Planes + component.RoiShift - block.ZeroPlanes - 1;
             if (first > 29)
             {
                 throw new NotSupportedException("JPEG 2000 coefficient precision above 30 bits.");
             }
 
-            if (_block.Passes > Math.Max(0, (3 * first) + 1))
+            if (block.Passes > Math.Max(0, (3 * first) + 1))
             {
                 throw new InvalidDataException("Too many JPEG 2000 coding passes.");
             }
 
+            if (block.Passes == 0) { return null; }
+            BlockDecoder decoder = new(block, band.Orientation, component.Coding.BlockStyle, budget);
+            return decoder.Decode(first, band.Step, component.Coding.Reversible, component.RoiShift);
+        }
+
+        private double[] Decode(int first, double step, bool reversible, int roi)
+        {
             foreach (CodewordSegment segment in _block.Segments)
             {
                 byte[] data = segment.Join(_budget);
