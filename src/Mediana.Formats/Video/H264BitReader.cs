@@ -92,7 +92,10 @@ namespace Mediana.Formats.Video
 
         public bool ReadFlag() => ReadBit() != 0;
 
-        public int ReadUe(int maximum = int.MaxValue)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public int ReadUe(int maximum = int.MaxValue) => ReadUe(maximum, null);
+
+        internal int ReadUe(int maximum, string? field)
         {
             int leading = 0;
             while (ReadBit() == 0)
@@ -105,7 +108,9 @@ namespace Mediana.Formats.Video
             uint value = ((1u << leading) - 1) + ReadBits(leading);
             if (value > maximum)
             {
-                throw new InvalidDataException("An H.264 syntax value exceeds its permitted range.");
+                throw new InvalidDataException(field is null
+                    ? "An H.264 syntax value exceeds its permitted range."
+                    : $"H.264 {field} value {value} exceeds the permitted range 0..{maximum}.");
             }
             return (int)value;
         }
@@ -211,7 +216,7 @@ namespace Mediana.Formats.Video
                     if (offset == data.Length || data[offset] > 3)
                     {
                         available = 0;
-                        throw new InvalidDataException("The H.264 emulation prevention byte is invalid.");
+                        throw new InvalidDataException($"Invalid H.264 emulation prevention byte at EBSP offset {offset - 1}.");
                     }
                     value = data[offset++];
                     preventionBytes++;
@@ -220,7 +225,7 @@ namespace Mediana.Formats.Video
                 else if (value < 3)
                 {
                     available = 0;
-                    throw new InvalidDataException("An H.264 emulation prevention byte is missing.");
+                    throw new InvalidDataException($"Missing H.264 emulation prevention byte at EBSP offset {offset - 1}.");
                 }
             }
             zeros = value == 0 ? zeros + 1 : 0;

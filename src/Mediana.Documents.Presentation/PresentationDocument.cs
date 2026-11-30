@@ -13,6 +13,8 @@ namespace Mediana.Documents.Presentation
         private readonly Dictionary<string, PresentationPart> _sharedParts = new(StringComparer.Ordinal);
         private readonly Dictionary<string, PresentationPart> _themes = new(StringComparer.Ordinal);
         private readonly XElement? _slideSize;
+        private readonly string _mainPart;
+        private readonly OpenXmlRelationship? _tableStyles;
         private (double Width, double Height)? _dimensions;
         internal PresentationReaderOptions Options { get; }
         internal XElement Defaults { get; }
@@ -28,6 +30,7 @@ namespace Mediana.Documents.Presentation
         {
             if (options.MaximumSlides <= 0 || options.MaximumShapes <= 0 || options.MaximumGlyphs <= 0) { throw new ArgumentOutOfRangeException(nameof(options)); }
             _package = package; _ownsPackage = ownsPackage; Options = options;
+            _mainPart = main;
             if (package.ContentType(main) != PresentationReader.DocumentContentType) { throw new NotSupportedException("The OPC main part is not a PPTX presentation."); }
             XElement root = package.ReadXml(main, token).Root ?? throw new InvalidDataException("Empty presentation.");
             XNamespace p = root.Name.Namespace;
@@ -36,6 +39,7 @@ namespace Mediana.Documents.Presentation
             _slideSize = root.Element(p + "sldSz") is XElement size ? new XElement(size) : null;
             Defaults = root.Element(p + "defaultTextStyle") ?? new XElement(p + "defaultTextStyle");
             Dictionary<string, OpenXmlRelationship> relationships = package.ReadRelationships(main, token).ToDictionary(item => item.Id, StringComparer.Ordinal);
+            _tableStyles = relationships.Values.FirstOrDefault(item => OpenXmlNamespaces.IsOfficeRelationship(item.Type, "tableStyles"));
             HashSet<string> ids = new(StringComparer.Ordinal);
             List<PresentationSlideInfo> slides = [];
             foreach (XElement entry in root.Element(p + "sldIdLst")?.Elements(p + "sldId") ?? [])
@@ -48,6 +52,13 @@ namespace Mediana.Documents.Presentation
                 slides.Add(new(slides.Count, package.CanonicalPart(OpenXmlPackage.Resolve(main, relation))));
             }
             Slides = slides.AsReadOnly();
+        }
+
+        internal XElement? ReadTableStyles(CancellationToken token)
+        {
+            if (_tableStyles is null) { return null; }
+            string part = OpenXmlPackage.Resolve(_mainPart, _tableStyles);
+            return Package.ContainsPart(part) ? Package.ReadXml(part, token).Root : null;
         }
         private (double Width, double Height) Dimensions
         {

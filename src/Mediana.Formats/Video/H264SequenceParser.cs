@@ -19,14 +19,14 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("Reserved H.264 constraint bits are nonzero.");
             }
             int level = (int)bits.ReadBits(8);
-            int id = bits.ReadUe(31);
+            int id = bits.ReadUe(31, "seq_parameter_set_id");
             H264SequenceParameterSet sequence = new() { Id = id, Profile = profile, Constraints = constraints, Level = level };
             if (HasExtendedSyntax(profile))
             {
-                int chromaFormat = bits.ReadUe(3);
+                int chromaFormat = bits.ReadUe(3, "chroma_format_idc");
                 bool separateColourPlane = chromaFormat == 3 && bits.ReadFlag();
-                int lumaDepth = bits.ReadUe(6) + 8;
-                int chromaDepth = bits.ReadUe(6) + 8;
+                int lumaDepth = bits.ReadUe(6, "bit_depth_luma_minus8") + 8;
+                int chromaDepth = bits.ReadUe(6, "bit_depth_chroma_minus8") + 8;
                 bool bypass = bits.ReadFlag();
                 bool scaling = bits.ReadFlag();
                 if (scaling)
@@ -50,8 +50,8 @@ namespace Mediana.Formats.Video
                     ScalingMatrix = scaling
                 };
             }
-            int frameBits = bits.ReadUe(12) + 4;
-            int orderType = bits.ReadUe(2);
+            int frameBits = bits.ReadUe(12, "log2_max_frame_num_minus4") + 4;
+            int orderType = bits.ReadUe(2, "pic_order_cnt_type");
             int orderBits = 0;
             bool deltaAlwaysZero = false;
             int nonReferenceOffset = 0;
@@ -59,14 +59,14 @@ namespace Mediana.Formats.Video
             H264PictureOrderCycle orderCycle = H264PictureOrderCycle.Empty;
             if (orderType == 0)
             {
-                orderBits = bits.ReadUe(12) + 4;
+                orderBits = bits.ReadUe(12, "log2_max_pic_order_cnt_lsb_minus4") + 4;
             }
             else if (orderType == 1)
             {
                 deltaAlwaysZero = bits.ReadFlag();
                 nonReferenceOffset = bits.ReadSe();
                 topToBottomOffset = bits.ReadSe();
-                int cycle = bits.ReadUe(255);
+                int cycle = bits.ReadUe(255, "num_ref_frames_in_pic_order_cnt_cycle");
                 Span<int> offsets = stackalloc int[cycle];
                 for (int index = 0; index < cycle; index++)
                 {
@@ -74,10 +74,10 @@ namespace Mediana.Formats.Video
                 }
                 orderCycle = new H264PictureOrderCycle(offsets);
             }
-            int references = bits.ReadUe(16);
+            int references = bits.ReadUe(16, "max_num_ref_frames");
             bool gapsAllowed = bits.ReadFlag();
-            int widthMbs = checked(bits.ReadUe(65535) + 1);
-            int heightMapUnits = checked(bits.ReadUe(65535) + 1);
+            int widthMbs = checked(bits.ReadUe(65535, "pic_width_in_mbs_minus1") + 1);
+            int heightMapUnits = checked(bits.ReadUe(65535, "pic_height_in_map_units_minus1") + 1);
             bool frameOnly = bits.ReadFlag();
             bool mbAdaptive = !frameOnly && bits.ReadFlag();
             bool direct8x8Inference = bits.ReadFlag();

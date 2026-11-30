@@ -8,8 +8,8 @@ namespace Mediana.Formats.Video
         public static (int Id, int SequenceId) ReadIdentity(ref H264BitReader bits,
             IReadOnlyDictionary<int, H264SequenceParameterSet> sequences)
         {
-            int id = bits.ReadUe(255);
-            int sequenceId = bits.ReadUe(31);
+            int id = bits.ReadUe(255, "pic_parameter_set_id");
+            int sequenceId = bits.ReadUe(31, "seq_parameter_set_id");
             if (!sequences.ContainsKey(sequenceId))
             {
                 throw new InvalidDataException("The H.264 picture parameter set references a missing sequence.");
@@ -24,12 +24,12 @@ namespace Mediana.Formats.Video
             (int id, int sequenceId) = ReadIdentity(ref bits, sequences);
             bool cabac = bits.ReadFlag();
             bool bottomOrder = bits.ReadFlag();
-            if (bits.ReadUe(7) != 0)
+            if (bits.ReadUe(7, "num_slice_groups_minus1") != 0)
             {
                 throw new NotSupportedException("H.264 slice groups are not supported.");
             }
-            int referencesL0 = bits.ReadUe(31) + 1;
-            int referencesL1 = bits.ReadUe(31) + 1;
+            int referencesL0 = bits.ReadUe(31, "num_ref_idx_l0_default_active_minus1") + 1;
+            int referencesL1 = bits.ReadUe(31, "num_ref_idx_l1_default_active_minus1") + 1;
             bool weighted = bits.ReadFlag();
             int biWeighted = (int)bits.ReadBits(2);
             if (biWeighted == 3)
@@ -50,7 +50,7 @@ namespace Mediana.Formats.Video
                 transform8 = bits.ReadFlag();
                 if (bits.ReadFlag())
                 {
-                    throw new NotSupportedException("H.264 picture scaling matrices are not supported.");
+                    throw new NotSupportedException("H.264 picture scaling matrices (pic_scaling_matrix_present_flag) are not supported.");
                 }
                 secondOffset = bits.ReadSe(-12, 12);
             }

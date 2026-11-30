@@ -27,17 +27,17 @@ namespace Mediana.Documents.Presentation
                     token.ThrowIfCancellationRequested();
                     int start = cursor, end = cursor, lastBreak = -1;
                     double x = left + paragraph.MarginLeft + (lineIndex == 0 ? paragraph.Indent : 0);
-                    double available = width - right - paragraph.MarginRight - x, advance = 0;
-                    if (available <= 0) { throw new InvalidDataException("Presentation paragraph has no available line width."); }
+                    double available = Math.Max(0, width - right - paragraph.MarginRight - x), advance = 0;
                     bool hardBreak = false;
                     while (end < atoms.Count)
                     {
                         PresentationTextAtom atom = atoms[end];
                         if (atom.Break) { hardBreak = true; break; }
-                        if (wrap && advance + atom.Advance * scale > available && end > start)
+                        double current = atom.Tab ? TabAdvance(paragraph, end, x + advance, left, scale) : atom.Advance * scale;
+                        if (wrap && advance + current > available && end > start)
                         { if (lastBreak >= start) { end = lastBreak + 1; } break; }
-                        advance += atom.Advance * scale;
-                        if (atom.Space) { lastBreak = end; }
+                        advance += current;
+                        if (atom.Space || atom.Tab) { lastBreak = end; }
                         end++;
                     }
                     cursor = end + (hardBreak ? 1 : 0);
@@ -50,7 +50,7 @@ namespace Mediana.Documents.Presentation
                     {
                         PresentationTextAtom atom = atoms[i];
                         ascent = Math.Max(ascent, atom.Ascent * scale); descent = Math.Max(descent, atom.Descent * scale);
-                        lineWidth += atom.Advance * scale;
+                        lineWidth += atom.Tab ? TabAdvance(paragraph, i, x + lineWidth, left, scale) : atom.Advance * scale;
                         if (atom.Space) { spaces++; }
                     }
                     fitsWidth &= lineWidth <= available;
@@ -68,7 +68,14 @@ namespace Mediana.Documents.Presentation
                         };
                         double extra = paragraph.Alignment == "just" && cursor < atoms.Count && !hardBreak && spaces > 0 ? Math.Max(0, available - lineWidth) / spaces : 0;
                         PresentationTextAtom[] content = new PresentationTextAtom[visible - start];
-                        for (int i = 0; i < content.Length; i++) { content[i] = atoms[start + i]; }
+                        double position = x;
+                        for (int i = 0; i < content.Length; i++)
+                        {
+                            PresentationTextAtom atom = atoms[start + i];
+                            double current = atom.Tab ? TabAdvance(paragraph, start + i, position, left, scale) : atom.Advance * scale;
+                            content[i] = atom.Tab ? atom with { Advance = current / scale } : atom;
+                            position += current;
+                        }
                         lines.Add(new(content, x + offset, y, ascent + (lineHeight - natural) / 2, lineHeight, extra));
                     }
                     y += lineHeight; lineIndex++; empty = false;

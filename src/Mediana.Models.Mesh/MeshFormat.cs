@@ -8,6 +8,7 @@ namespace Mediana.Models.Mesh
         Unknown,
         Stl,
         Obj,
-        ThreeMf
+        ThreeMf,
+        Step
     }
 }

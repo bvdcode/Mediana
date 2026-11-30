@@ -21,7 +21,9 @@ namespace Mediana.Documents.Word
                 emptyAfterBreak = false;
                 double left = format.Left + (lines.Count == 0 ? format.FirstLine : 0);
                 double available = width - format.Right - left;
-                if (available <= 0 || !double.IsFinite(available)) { throw new InvalidDataException("Word paragraph indentation leaves no line width."); }
+                if (!double.IsFinite(available) || available <= 0 && atoms.Count > 0)
+                { throw new InvalidDataException("Word paragraph indentation leaves no line width."); }
+                available = Math.Max(0, available);
                 int start = cursor, end = cursor, lastBreak = -1;
                 double advance = 0;
                 bool explicitBreak = false, page = false;

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.IO.Compression;
+using System.Text;
 using Mediana.Documents.Excel;
 using Mediana.Documents.Spreadsheets;
 using Mediana.Documents.Xlsx;
@@ -78,6 +79,32 @@ namespace Mediana.Documents.Tests
             using CountingSourceStream exact = new(new MemoryStream(xlsx), seekable);
             using SpreadsheetWorkbook book = ExcelReader.Open(exact, xlsxOptions: new() { MaximumInputBytes = xlsx.Length });
             Assert.True(book.ReadRows(0).First().Cells[1].Value.Boolean);
+        }
+
+        [Fact]
+        public void DistinguishesAnEncryptedOfficeEnvelopeFromAMissingWorkbookStream()
+        {
+            byte[] cfb = XlsWorkbookTestData.Create();
+            const int FirstEntry = 1024 + 128, SecondEntry = FirstEntry + 128;
+            Rename(FirstEntry, "EncryptionInfo");
+            using (MemoryStream incomplete = new(cfb))
+            {
+                InvalidDataException error = Assert.Throws<InvalidDataException>(() => ExcelReader.Open(incomplete));
+                Assert.Contains("Incomplete encrypted Office Open XML envelope", error.Message, StringComparison.Ordinal);
+            }
+            cfb.AsSpan(FirstEntry, 128).CopyTo(cfb.AsSpan(SecondEntry, 128));
+            Rename(SecondEntry, "EncryptedPackage");
+            XlsWorkbookTestData.U32(cfb, FirstEntry + 72, 2);
+            using MemoryStream encrypted = new(cfb);
+            NotSupportedException unsupported = Assert.Throws<NotSupportedException>(() => ExcelReader.Open(encrypted));
+            Assert.Contains("encrypted Office Open XML package", unsupported.Message, StringComparison.Ordinal);
+
+            void Rename(int offset, string name)
+            {
+                cfb.AsSpan(offset, 64).Clear();
+                int length = Encoding.Unicode.GetBytes(name, cfb.AsSpan(offset, 64));
+                XlsWorkbookTestData.U16(cfb, offset + 64, length + 2);
+            }
         }
 
         [Fact]

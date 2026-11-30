@@ -80,8 +80,9 @@ units use `H264AnnexBDecoderFactory`. Length-prefixed access units use
 either representation through the same media engine.
 
 Opening reads the AVC configuration and the first slice header of each indexed
-video chunk to establish presentation order. One frame picture per chunk is
-supported. The AVI sample clock supplies display intervals, while H.264 picture
+video chunk to establish presentation order. Nearby headers share a bounded
+read-ahead window. Distant headers are read without fetching the intervening
+compressed payload. One frame picture per chunk is supported. The AVI sample clock supplies display intervals, while H.264 picture
 order assigns those intervals to individual pictures. AVI packet clocks remain
 available in decode order. Keyframe selection uses IDR pictures validated
 against opening SPS/PPS and parameter sets carried by the restart packet.

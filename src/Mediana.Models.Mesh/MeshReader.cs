@@ -34,11 +34,13 @@ namespace Mediana.Models.Mesh
                     return StlReader.Read(encoded, cancellationToken: cancellationToken);
                 case MeshFormat.Obj:
                     return await ObjReader.ReadAsync(encoded, cancellationToken: cancellationToken).ConfigureAwait(false);
+                case MeshFormat.Step:
+                    return StepReader.Read(encoded, cancellationToken: cancellationToken);
                 case MeshFormat.ThreeMf:
                     ThreeMfDocument document = await ThreeMfReader.ReadAsync(encoded, cancellationToken: cancellationToken).ConfigureAwait(false);
                     return document.CreateBuildMesh(cancellationToken);
                 case MeshFormat.Unknown:
-                    throw new NotSupportedException("No supported STL, OBJ or 3MF geometry recognizes the input.");
+                    throw new NotSupportedException("No supported STL, OBJ, 3MF or STEP geometry recognizes the input.");
                 default:
                     throw new ArgumentOutOfRangeException(nameof(format));
             }

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Audio;
+using Mediana.Core.Timing;
 
 namespace Mediana.Processing.Audio
 {
@@ -9,6 +10,8 @@ namespace Mediana.Processing.Audio
     {
         public AudioSampleFormat SampleFormat { get; init; } = AudioSampleFormat.Float64;
         public AudioResampleOptions Resampling { get; init; } = new();
+        /// <summary>Optional half-open presentation window on the same clock as the PCM timestamps.</summary>
+        public MediaTimeRange? PresentationRange { get; init; }
 
         internal void Validate()
         {

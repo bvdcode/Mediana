@@ -171,7 +171,7 @@ namespace Mediana.Processing.Audio
                 }
                 MediaTimestamp? timestamp = outputOrigin is null ? inputClock.AtOutput(start) : outputClock!.AtOutput(outputSamples);
                 long nextOutputSamples = checked(outputSamples + count);
-                AudioFrame result = Select(input, offset, count, timestamp, cancellationToken);
+                AudioFrame result = Select(input, offset, count, timestamp, allocator, cancellationToken);
                 outputSamples = nextOutputSamples;
                 if (remaining is long value)
                 {
@@ -181,7 +181,8 @@ namespace Mediana.Processing.Audio
             }
         }
 
-        private AudioFrame Select(AudioFrame input, int offset, int count, MediaTimestamp? timestamp, CancellationToken token)
+        internal static AudioFrame Select(AudioFrame input, int offset, int count, MediaTimestamp? timestamp,
+            MediaBufferAllocator allocator, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             if (offset == 0 && count == input.SamplesPerChannel)

@@ -8,7 +8,7 @@ namespace Mediana.Tests
     {
         private const string P = "http://schemas.openxmlformats.org/presentationml/2006/main";
         private const string A = "http://schemas.openxmlformats.org/drawingml/2006/main";
-        internal static byte[] Create(bool picture = false, bool badSecond = false, bool strict = false, string shapeColor = "FF0000", string? colorTransform = null, string? titleText = null, string? titleBodyProperties = null)
+        internal static byte[] Create(bool picture = false, bool badSecond = false, bool strict = false, string shapeColor = "FF0000", string? colorTransform = null, string? titleText = null, string? titleBodyProperties = null, string? titleParagraphs = null)
         {
             string header = "xmlns:p='" + P + "' xmlns:a='" + A + "' xmlns:r='" + DocumentPackageTestData.Office.TrimEnd('/') + "'";
             Dictionary<string, string> parts = new()
@@ -16,7 +16,7 @@ namespace Mediana.Tests
                 ["ppt/main.xml"] = "<p:presentation " + header + "><p:sldIdLst><p:sldId id='256' r:id='one'/><p:sldId id='257' r:id='two'/></p:sldIdLst><p:sldSz cx='1828800' cy='1371600'/><p:defaultTextStyle><a:lvl1pPr><a:defRPr sz='1200'><a:latin typeface='+mn-lt'/></a:defRPr></a:lvl1pPr></p:defaultTextStyle></p:presentation>",
                 ["ppt/_rels/main.xml.rels"] = DocumentPackageTestData.Relations(("one", "slide", "slides/one.xml"), ("two", "slide", "slides/two.xml")),
                 ["ppt/slides/one.xml"] = "<p:sld " + header + "><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/>" + Rectangle(0, 0, 12, 12, shapeColor, colorTransform)
-                    + "<p:sp><p:nvSpPr><p:cNvPr id='2' name='Title'/><p:cNvSpPr/><p:nvPr><p:ph type='title' idx='4'/></p:nvPr></p:nvSpPr><p:spPr><a:noFill/></p:spPr><p:txBody><a:bodyPr lIns='0' rIns='0' tIns='0' bIns='0'" + (titleBodyProperties ?? "/") + "><a:lstStyle/><a:p><a:r><a:t>" + (titleText ?? "Привет ● ▪") + "</a:t></a:r></a:p></p:txBody></p:sp>"
+                    + "<p:sp><p:nvSpPr><p:cNvPr id='2' name='Title'/><p:cNvSpPr/><p:nvPr><p:ph type='title' idx='4'/></p:nvPr></p:nvSpPr><p:spPr><a:noFill/></p:spPr><p:txBody><a:bodyPr lIns='0' rIns='0' tIns='0' bIns='0'" + (titleBodyProperties ?? "/") + "><a:lstStyle/>" + (titleParagraphs ?? "<a:p><a:r><a:t>" + (titleText ?? "Привет ● ▪") + "</a:t></a:r></a:p>") + "</p:txBody></p:sp>"
                     + (picture ? "<p:pic><p:nvPicPr><p:cNvPr id='3' name='Picture'/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed='image'/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>" + Transform(120, 60, 10, 10) + "<a:prstGeom prst='rect'/></p:spPr></p:pic>" : "") + "</p:spTree></p:cSld></p:sld>",
                 ["ppt/slides/two.xml"] = badSecond ? "<broken" : "<p:sld " + header + "><p:cSld><p:spTree>" + Rectangle(0, 0, 144, 108, "0000FF") + "</p:spTree></p:cSld></p:sld>",
                 ["ppt/slides/_rels/one.xml.rels"] = DocumentPackageTestData.Relations(("layout", "slideLayout", "../layouts/main.xml"), ("image", "image", "../media/image.bin")),

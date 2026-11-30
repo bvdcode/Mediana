@@ -16,7 +16,7 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("Invalid H.264 slice NAL header.");
             }
             int firstMacroblock = bits.ReadUe();
-            int sliceType = bits.ReadUe(9);
+            int sliceType = bits.ReadUe(9, "slice_type");
             H264SliceKind kind = (sliceType % 5) switch
             {
                 0 => H264SliceKind.P,
@@ -29,7 +29,7 @@ namespace Mediana.Formats.Video
             {
                 throw new InvalidDataException("An H.264 IDR slice must be an I slice.");
             }
-            int pictureId = bits.ReadUe(255);
+            int pictureId = bits.ReadUe(255, "pic_parameter_set_id");
             if (!configuration.Pictures.TryGetValue(pictureId, out H264PictureParameterSet? picture))
             {
                 throw new InvalidDataException("The H.264 slice references an unknown picture parameter set.");
@@ -48,7 +48,7 @@ namespace Mediana.Formats.Video
             {
                 throw new InvalidDataException("An H.264 IDR picture must have frame_num equal to zero.");
             }
-            int? idrPictureId = idr ? bits.ReadUe(65535) : null;
+            int? idrPictureId = idr ? bits.ReadUe(65535, "idr_pic_id") : null;
             (int orderLsb, int deltaBottom, int delta0, int delta1) = ReadPictureOrder(ref bits, sequence, picture, layout.IsField);
             if (picture.RedundantPictureCountPresent && bits.ReadUe(127) != 0)
             {

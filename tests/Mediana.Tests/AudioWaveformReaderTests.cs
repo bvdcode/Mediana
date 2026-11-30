@@ -114,6 +114,54 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task RoundingTheOriginAndSubsequentTimestampsDoesNotInsertSilence()
+        {
+            MediaBufferAllocator allocator = new(256 * 1024);
+            TimeBase input = new(1, 48000);
+            TimeBase milliseconds = new(1, 1000);
+            AudioSignalSource source = new(allocator, 48000, 4800, (_, _) => 0.5, [1024])
+            {
+                Timestamp = index => new MediaTimestamp(index + 24, input).Rescale(milliseconds, TimestampRounding.NearestEven)
+            };
+            await using AudioWaveformReader reader = new(source.ReadAsync, [1], new AudioWaveformOptions(400, 1)
+            {
+                Resampling = new AudioResampleOptions { BoundaryMode = AudioBoundaryMode.Reflect }
+            }, allocator);
+            int sample = 0;
+            while (await reader.ReadLevelAsync() is AudioLevel level)
+            {
+                Assert.Equal(new MediaTimestamp(sample, new(1, 400)), level.Timestamp);
+                Assert.InRange(Math.Abs(level.Peak - 0.5), 0, 2e-12);
+                sample++;
+            }
+            Assert.Equal(40, sample);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task PresentationWindowCanEndInsideAGapWithoutRetainingTheNextFrame()
+        {
+            MediaBufferAllocator allocator = new(65536);
+            TimeBase clock = new(1, 400);
+            AudioSignalSource source = new(allocator, 400, 8, (_, _) => 0.5, [4])
+            {
+                Timestamp = index => new MediaTimestamp(index == 0 ? 0 : index + 4, clock)
+            };
+            await using AudioWaveformReader reader = new(source.ReadAsync, [1], new AudioWaveformOptions(400, 2)
+            {
+                PresentationRange = new(new(2, clock), new(6, clock))
+            }, allocator);
+            AudioLevel audible = (await reader.ReadLevelAsync())!.Value;
+            Assert.Equal(new MediaTimestamp(2, clock), audible.Timestamp);
+            Assert.Equal(0.5, audible.Peak);
+            AudioLevel gap = (await reader.ReadLevelAsync())!.Value;
+            Assert.Equal(new MediaTimestamp(4, clock), gap.Timestamp);
+            Assert.Equal(0, gap.Peak);
+            Assert.Null(await reader.ReadLevelAsync());
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task CancellationAfterAWindowReleasesLookaheadAndMakesTheReaderTerminal()
         {
             MediaBufferAllocator allocator = new(256 * 1024);

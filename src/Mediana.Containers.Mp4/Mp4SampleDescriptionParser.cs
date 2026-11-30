@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Formats;
 using Mediana.Formats.Video;
 using Mediana.Formats.Audio;
@@ -33,6 +34,7 @@ namespace Mediana.Containers.Mp4
                 (MediaKind.Video, "avc1" or "avc3" or "hvc1" or "hev1" or "av01" or "mp4v" or "apco" or "apcs" or "apcn" or "apch" or "ap4h" or "ap4x") => ParseVideo(entry, budget, quickTime),
                 (MediaKind.Audio, "alac") => ParseAlac(entry, budget),
                 (MediaKind.Audio, "mp4a") => ParseAudio(entry, budget),
+                (MediaKind.Audio, "sowt") => ParseSowt(entry, budget),
                 (MediaKind.Audio, "ac-3" or "ec-3") => ParseAc3(entry, budget),
                 (MediaKind.Data, "tmcd") => ParseTimecode(entry),
                 _ => throw new NotSupportedException($"MP4 sample entry '{entry.Type}' is not supported.")
@@ -126,6 +128,32 @@ namespace Mediana.Containers.Mp4
             AlacConfiguration parsed = AlacConfiguration.Read(configuration.Span);
             return new(entry.Type, AlacConfiguration.CodecId, StreamFormats.Alac, configuration,
                 AudioChannels: parsed.ChannelCount, AudioSampleRate: parsed.SampleRate);
+        }
+
+        private static Mp4SampleDescription ParseSowt(Mp4Box entry, Mp4ParseBudget budget)
+        {
+            (ushort version, int headerLength, int channels, int rate) = Mp4SoundDescriptionHeader.Read(entry.Payload.Span, linearPcm: true);
+            ReadOnlySpan<byte> data = entry.Payload.Span;
+            if (Mp4Binary.UInt16(data, 18) != 16 || rate == 0 || channels > 32)
+            {
+                throw new NotSupportedException("QuickTime sowt requires 16-bit PCM with a supported channel count and a positive sample rate.");
+            }
+            if (version == 1 && (Mp4Binary.UInt32(data, 28) != 1 || Mp4Binary.UInt32(data, 32) != sizeof(short) ||
+                Mp4Binary.UInt32(data, 36) != channels * sizeof(short) || Mp4Binary.UInt32(data, 40) != sizeof(short)))
+            {
+                throw new InvalidDataException("QuickTime sowt version 1 declares inconsistent PCM sample sizes.");
+            }
+            Mp4BoxCollection children = new(entry.Payload[headerLength..], budget, allowTerminator: true);
+            RejectEncryption(children);
+            string[] layout = channels switch
+            {
+                1 => ["mono"],
+                2 => ["front-left", "front-right"],
+                _ => Enumerable.Range(0, channels).Select(index => $"discrete-{index}").ToArray()
+            };
+            AudioFormat format = new(rate, AudioSampleFormat.Signed16, AudioStorageLayout.Interleaved, layout);
+            return new(entry.Type, PcmConfiguration.CodecId, StreamFormats.WavePcm, PcmConfiguration.WriteWaveFormat(format),
+                AudioChannels: channels, AudioSampleRate: rate);
         }
 
         private static Mp4SampleDescription ParseAc3(Mp4Box entry, Mp4ParseBudget budget)

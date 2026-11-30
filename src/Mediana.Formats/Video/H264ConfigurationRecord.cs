@@ -22,14 +22,20 @@ namespace Mediana.Formats.Video
             {
                 throw new NotSupportedException("The AVC configuration exceeds the configured byte limit.");
             }
-            if (data.Length < 7 || data[0] != 1 || (data[4] & 0xFC) != 0xFC || (data[5] & 0xE0) != 0xE0)
+            if (data.Length < 7)
             {
-                throw new InvalidDataException("The AVC configuration record is invalid.");
+                throw new InvalidDataException("The AVC configuration record is truncated.");
             }
+            if (data[0] != 1)
+            {
+                throw new InvalidDataException($"Unsupported avcC configurationVersion {data[0]}.");
+            }
+            RequireReservedBits(data[4], 0xFC, "lengthSizeMinusOne");
+            RequireReservedBits(data[5], 0xE0, "numOfSequenceParameterSets");
             LengthSize = (data[4] & 3) + 1;
             if (LengthSize == 3)
             {
-                throw new InvalidDataException("The AVC NAL length size is reserved.");
+                throw new InvalidDataException("The avcC lengthSizeMinusOne value 2 is reserved.");
             }
             SequenceCount = data[5] & 31;
             this.data = data;
@@ -67,13 +73,9 @@ namespace Mediana.Formats.Video
         {
             if (offset < data.Length && data[1] is not (66 or 77 or 88))
             {
-                int chroma = ReadByte();
-                int lumaDepth = ReadByte();
-                int chromaDepth = ReadByte();
-                if ((chroma & 0xFC) != 0xFC || (lumaDepth & 0xF8) != 0xF8 || (chromaDepth & 0xF8) != 0xF8)
-                {
-                    throw new InvalidDataException("The AVC configuration extension reserved bits are invalid.");
-                }
+                RequireReservedBits(ReadByte(), 0xFC, "chroma_format");
+                RequireReservedBits(ReadByte(), 0xF8, "bit_depth_luma_minus8");
+                RequireReservedBits(ReadByte(), 0xF8, "bit_depth_chroma_minus8");
                 if (ReadByte() != 0)
                 {
                     throw new NotSupportedException("AVC sequence parameter extensions are not supported.");
@@ -116,6 +118,14 @@ namespace Mediana.Formats.Video
                 offset += 2 + set.Length;
             }
             return offset;
+        }
+
+        private static void RequireReservedBits(int value, int mask, string field)
+        {
+            if ((value & mask) != mask)
+            {
+                throw new InvalidDataException($"The reserved bits before avcC {field} must all be set.");
+            }
         }
 
         private int ReadByte()

@@ -79,6 +79,32 @@ namespace Mediana.Processing.Audio
             }
         }
 
+        public long LocateWaveformFrame(MediaTimestamp? timestamp, long position)
+        {
+            MediaTimestamp? next = AtOutput(position);
+            if (timestamp is not MediaTimestamp actual || next is not MediaTimestamp expected)
+            {
+                Validate(timestamp, position);
+                return position;
+            }
+            if (actual == expected)
+            {
+                return position;
+            }
+            Int128 denominator = (Int128)actual.TimeBase.Denominator * expected.TimeBase.Denominator;
+            Int128 error = (Int128)actual.Value * actual.TimeBase.Numerator * expected.TimeBase.Denominator
+                - (Int128)expected.Value * expected.TimeBase.Numerator * actual.TimeBase.Denominator;
+            Int128 magnitude = Int128.Abs(error);
+            Int128 sourceTick = (Int128)actual.TimeBase.Numerator * expected.TimeBase.Denominator;
+            if (magnitude <= denominator / inputRate || magnitude <= sourceTick)
+            {
+                return position;
+            }
+            Int128 nearest = magnitude / denominator * inputRate +
+                (magnitude % denominator * inputRate + denominator / 2) / denominator;
+            return checked((long)(position + nearest * Int128.Sign(error)));
+        }
+
         internal static int GreatestCommonDivisor(int a, int b)
         {
             while (b != 0)

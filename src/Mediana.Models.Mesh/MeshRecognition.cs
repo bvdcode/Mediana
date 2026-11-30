@@ -14,6 +14,7 @@ namespace Mediana.Models.Mesh
         internal static MeshFormat Recognize(ReadOnlySpan<byte> prefix, long? encodedLength = null)
         {
             if (prefix.StartsWith("PK\x03\x04"u8)) { return MeshFormat.ThreeMf; }
+            if (StepReader.HasSignature(prefix)) { return MeshFormat.Step; }
             if (prefix.Length >= 134 && encodedLength is long length)
             {
                 uint triangles = BinaryPrimitives.ReadUInt32LittleEndian(prefix[80..]);

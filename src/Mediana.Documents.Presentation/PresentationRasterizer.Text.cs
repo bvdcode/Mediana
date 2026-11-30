@@ -39,21 +39,24 @@ namespace Mediana.Documents.Presentation
             double lineReduction = PresentationXml.Percent(autoFit, "lnSpcReduction");
             if (lineReduction < 0 || lineReduction > 1) { throw new InvalidDataException("Invalid presentation line spacing reduction."); }
             List<PresentationTextParagraph> paragraphs = [];
+            PresentationBulletNumbering numbering = new();
             foreach (XElement paragraph in body.Elements(a + "p"))
             {
                 token.ThrowIfCancellationRequested();
-                List<XElement> styles = ParagraphStyles(paragraph, body, chain, a);
+                int level = checked((int)PresentationXml.Number(paragraph.Element(a + "pPr"), "lvl"));
+                if (level is < 0 or > 8) { throw new InvalidDataException("Invalid presentation paragraph level."); }
+                List<XElement> styles = ParagraphStyles(paragraph, body, chain, a, level);
                 double indent = Property(styles, "indent", 0) / PresentationXml.EmuPerPoint;
                 double marginLeft = Property(styles, "marL", 0) / PresentationXml.EmuPerPoint, marginRight = Property(styles, "marR", 0) / PresentationXml.EmuPerPoint;
                 string alignment = Attribute(styles, "algn") ?? "l";
+                double tabSize = Property(styles, "defTabSz", 72 * PresentationXml.EmuPerPoint) / PresentationXml.EmuPerPoint;
+                if (tabSize <= 0) { throw new InvalidDataException("Invalid presentation default tab size."); }
                 List<PresentationTextAtom> atoms = [];
                 XElement? bullet = styles.SelectMany(item => item.Elements()).LastOrDefault(item => item.Name.LocalName is "buNone" or "buChar" or "buAutoNum");
-                if (bullet?.Name.LocalName == "buAutoNum") { throw new NotSupportedException("Automatic presentation bullet numbering is not supported."); }
-                if (bullet?.Name.LocalName == "buChar")
+                string? prefix = numbering.Read(bullet, level, paragraph.Element(a + "pPr"));
+                if (prefix is not null)
                 {
-                    string character = (string?)bullet.Attribute("char") ?? throw new InvalidDataException("Missing presentation bullet character.");
-                    AddText(atoms, character, RunProperties(styles, null, a), fontScale, a);
-                    AddText(atoms, " ", RunProperties(styles, null, a), fontScale, a);
+                    AddText(atoms, prefix + " ", RunProperties(styles, null, a), fontScale, a);
                 }
                 foreach (XElement run in paragraph.Elements())
                 {
@@ -63,7 +66,7 @@ namespace Mediana.Documents.Presentation
                 }
                 List<XElement> mark = RunProperties(styles, paragraph.Element(a + "endParaRPr"), a);
                 double markSize = Property(mark, "sz", 1800) / 100 * fontScale;
-                paragraphs.Add(new(atoms, styles, markSize, indent, marginLeft, marginRight, alignment));
+                paragraphs.Add(new(atoms, styles, markSize, indent, marginLeft, marginRight, alignment, tabSize, TabStops(styles, a)));
             }
             double availableHeight = height - top - bottom;
             double scale = 1;
@@ -123,6 +126,7 @@ namespace Mediana.Documents.Presentation
                 token.ThrowIfCancellationRequested();
                 string element = elements.GetTextElement();
                 if (element == "\n") { atoms.Add(new(null, 0, null, 0, default, 0, 0, 0, Break: true)); continue; }
+                if (element == "\t") { atoms.Add(new(null, 0, null, 0, default, 0, 0, 0, Tab: true)); continue; }
                 if (_text.ResolveGraphic(element, token) is InlineGraphic graphic)
                 { CountGlyph(); atoms.Add(new(null, 0, graphic, size, color, graphic.Advance * size, graphic.Ascent * size, graphic.Descent * size)); continue; }
                 foreach (Rune rune in element.EnumerateRunes())
@@ -133,7 +137,8 @@ namespace Mediana.Documents.Presentation
                     { options.WarningHandler?.Invoke(warning); }
                     if (glyph == 0) { throw new NotSupportedException("Presentation font has no glyph for U+" + rune.Value.ToString("X", CultureInfo.InvariantCulture)); }
                     double scale = size / font.Units;
-                    atoms.Add(new(font, glyph, null, size, color, font.Advance(glyph) * scale, font.Ascent * scale, Math.Max(0, -font.Descent * scale), Rune.IsWhiteSpace(rune)));
+                    atoms.Add(new(font, glyph, null, size, color, font.Advance(glyph) * scale, font.Ascent * scale,
+                        Math.Max(0, -font.Descent * scale), Rune.IsWhiteSpace(rune), CodePoint: rune.Value));
                 }
             }
         }
@@ -141,11 +146,9 @@ namespace Mediana.Documents.Presentation
         {
             if (++_glyphs > document.Options.MaximumGlyphs) { throw new InvalidDataException("Presentation exceeds MaximumGlyphs."); }
         }
-        private List<XElement> ParagraphStyles(XElement paragraph, XElement body, IReadOnlyList<XElement> chain, XNamespace a)
+        private List<XElement> ParagraphStyles(XElement paragraph, XElement body, IReadOnlyList<XElement> chain, XNamespace a, int level)
         {
             XElement? ppr = paragraph.Element(a + "pPr");
-            int level = checked((int)PresentationXml.Number(ppr, "lvl"));
-            if (level is < 0 or > 8) { throw new InvalidDataException("Invalid presentation paragraph level."); }
             string styleName = "lvl" + (level + 1).ToString(CultureInfo.InvariantCulture) + "pPr";
             List<XElement> result = [];
             Add(scene.Defaults);

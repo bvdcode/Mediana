@@ -27,6 +27,26 @@ namespace Mediana.Tests
         private static string Directory { get; } = Path.Combine(AppContext.BaseDirectory, "Data", "Avi");
 
         [Theory]
+        [InlineData("h264-annexb.avi")]
+        [InlineData("h264-avcc.avi")]
+        public async Task OpeningReadsNearbyAvcHeadersTogether(string file)
+        {
+            byte[] input = await File.ReadAllBytesAsync(Path.Combine(Directory, file));
+            int movie = input.AsSpan().IndexOf("movi"u8) + 4;
+            int index = movie + input.AsSpan(movie).IndexOf("idx1"u8);
+            await using TrackingRandomAccessSource source = new(input);
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(48, reader.GetPacketCount(0));
+                Assert.InRange(source.Reads.Count(read => read.Offset >= movie && read.Offset < index), 1, 4);
+                Assert.Equal(new MediaTimestamp(12, Clock), reader.GetPacketTiming(0, 12).PresentationTime);
+                Assert.True(reader.GetPacketTiming(0, 12).IsKeyFrame);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
         [InlineData("h264-annexb.avi", "avc.annex-b")]
         [InlineData("h264-avcc.avi", "avc.length-prefixed")]
         public async Task ReorderedAviPlansSeeksAndTranscodesIndependentWindows(string file, string framing)

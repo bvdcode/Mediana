@@ -20,7 +20,7 @@ namespace Mediana.Documents.Pdf
             _storage = storage;
             Warnings = signedContent ? SignedContentWarnings : Array.Empty<string>();
             PdfValue catalog = storage.Resolve(storage.Trailer.Get("Root"), token);
-            if (catalog.Get("Type").Name() != "Catalog") { throw new InvalidDataException("Missing PDF catalog."); }
+            if (storage.Resolve(catalog.Get("Type"), token).Name() != "Catalog") { throw new InvalidDataException("Missing PDF catalog."); }
             _optionalContent = new(storage, catalog, token);
             Walk(catalog.Get("Pages"), PdfValue.Null, PdfValue.Null, PdfValue.Null, 0, new HashSet<PdfValue>(), 0, storage, token);
         }

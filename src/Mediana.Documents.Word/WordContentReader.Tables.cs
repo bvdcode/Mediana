@@ -17,7 +17,7 @@ namespace Mediana.Documents.Word
             if (columns.Length == 0) { throw new InvalidDataException("Empty Word table grid."); }
             List<WordTableRow> rows = [];
             Dictionary<int, (int Row, List<WordTableCell> Cells, int Index)> merges = [];
-            XElement[] sourceRows = table.Elements(W + "tr").ToArray();
+            XElement[] sourceRows = TableChildren(table, W + "tr").ToArray();
             for (int rowIndex = 0; rowIndex < sourceRows.Length; rowIndex++)
             {
                 XElement row = sourceRows[rowIndex];
@@ -29,7 +29,7 @@ namespace Mediana.Documents.Word
                 { throw new InvalidDataException("Invalid omitted columns in Word table row."); }
                 int endColumn = columns.Length - trailingColumns;
                 int column = firstColumn;
-                foreach (XElement cell in row.Elements(W + "tc"))
+                foreach (XElement cell in TableChildren(row, W + "tc"))
                 {
                     XElement? cellProperties = cell.Element(W + "tcPr");
                     XElement? merge = cellProperties?.Element(W + "vMerge");
@@ -89,6 +89,19 @@ namespace Mediana.Documents.Word
             }
             return new(Array.AsReadOnly(columns), rows.AsReadOnly(), context.Length(properties?.Element(W + "tblInd"), "w"),
                 WordFormatReader.Alignment(context.Value(properties?.Element(W + "jc"))));
+        }
+
+        private IEnumerable<XElement> TableChildren(XElement parent, XName kind)
+        {
+            foreach (XElement element in parent.Elements())
+            {
+                context.Token.ThrowIfCancellationRequested();
+                if (element.Name == kind) { yield return element; }
+                else if (element.Name == W + "sdt" && element.Element(W + "sdtContent") is XElement content)
+                {
+                    foreach (XElement child in TableChildren(content, kind)) { yield return child; }
+                }
+            }
         }
     }
 }
