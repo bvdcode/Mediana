@@ -14,6 +14,9 @@ namespace Mediana.Images.Svg
     /// <summary>Bounds for XML input and interpreted geometry. External entities/resources are disabled.</summary>
     public record SvgReaderOptions
     {
+        /// <summary>Ignores SVG script elements and CSS transitions when rendering the authored initial state.</summary>
+        public bool StaticPreview { get; init; }
+
         /// <summary>Gets the maximum encoded and expanded input length; strings are counted as UTF-8. Defaults to 16 MiB.</summary>
         public int MaximumInputBytes { get; init; } = 16 * 1024 * 1024;
         /// <summary>Gets the maximum XML element and expanded-reference count.</summary>

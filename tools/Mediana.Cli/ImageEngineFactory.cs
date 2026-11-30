@@ -111,6 +111,7 @@ namespace Mediana.Cli
         {
             SvgReaderOptions reader = new()
             {
+                StaticPreview = true,
                 MaximumInputBytes = CommandImageResources.MaximumBufferLength,
                 MaximumImagePixels = CommandImageResources.MaximumRgbaPixels,
                 ImageColorResolver = SdrPreviewColorPolicy.Resolve

@@ -56,6 +56,12 @@ order. The deprecated `enable-background` declaration has no effect. Filters
 that explicitly request `BackgroundImage` or `BackgroundAlpha` can access the
 current backdrop, so these legacy filters can differ from Chromium.
 
+Use `SvgReaderOptions.StaticPreview` to render the authored initial state
+of an SVG with scripts or CSS transitions. The reader skips script elements
+and ignores transition declarations, including vendor-prefixed variants.
+CSS selectors and static declarations still apply. The CLI enables this option
+for SVG conversion. Script and event-handler execution is disabled in all modes.
+
 Unsupported SVG features are reported by
 `UnsupportedFeatures`; strict rendering rejects them. SVG animation, patterns,
 markers, complex CSS selectors, WOFF2 and complex-script shaping are outside

@@ -68,6 +68,7 @@ namespace Mediana.Images.Svg
 
             if (!Supported.Contains(key))
             {
+                if (_limits.StaticPreview && IsTransitionProperty(key)) { return; }
                 Warn("SVG property: " + key);
                 return;
             }
@@ -88,6 +89,28 @@ namespace Mediana.Images.Svg
                 target[key] = value;
             }
         }
+
+        private static bool IsTransitionProperty(string property)
+        {
+            ReadOnlySpan<char> name = property.AsSpan();
+            foreach (string prefix in TransitionPrefixes)
+            {
+                if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    name = name[prefix.Length..];
+                    break;
+                }
+            }
+            foreach (string candidate in TransitionProperties)
+            {
+                if (name.Equals(candidate, StringComparison.OrdinalIgnoreCase)) { return true; }
+            }
+            return false;
+        }
+
+        private static readonly string[] TransitionPrefixes = ["-webkit-", "-moz-", "-ms-", "-o-"];
+        private static readonly string[] TransitionProperties =
+            ["transition", "transition-behavior", "transition-delay", "transition-duration", "transition-property", "transition-timing-function"];
 
         private void SetFont(Dictionary<string, string> target, string value)
         {
