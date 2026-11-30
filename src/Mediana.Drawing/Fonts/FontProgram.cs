@@ -47,7 +47,9 @@ namespace Mediana.Drawing.Fonts
 
         internal static FontProgram TakeOwnership(byte[] source) => new(source);
 
-        private FontProgram(byte[] source)
+        internal static FontProgram ReadGlyphIndexed(ReadOnlyMemory<byte> source) => new(CopyProgram(source), glyphIndexed: true);
+
+        private FontProgram(byte[] source, bool glyphIndexed = false)
         {
             if (source.Length > 32 * 1024 * 1024 || source.Length < 12)
             {
@@ -80,7 +82,7 @@ namespace Mediana.Drawing.Fonts
                 Table("glyf", 0);
             }
             _horizontalMetrics = Table("hmtx", (_metrics * 4) + ((_glyphs - _metrics) * 2));
-            _characterMap = SelectCharacterMap();
+            _characterMap = glyphIndexed && !_tables.ContainsKey("cmap") ? -1 : SelectCharacterMap();
         }
 
         private void ReadTables(int start)
