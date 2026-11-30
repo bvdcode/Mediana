@@ -14,9 +14,13 @@ namespace Mediana.Codecs.H264
             {
                 return reason;
             }
-            if (sequence.ScalingMatrix || sequence.TransformBypass)
+            if (sequence.TransformBypass)
             {
-                return "Reconstruction currently requires 8-bit or 10-bit 4:2:0, 4:2:2 or 4:4:4 slices with default scaling.";
+                return "H.264 transform bypass (qpprime_y_zero_transform_bypass_flag) is not supported.";
+            }
+            if (sequence.ScalingMatrix)
+            {
+                return "H.264 sequence scaling matrices (seq_scaling_matrix_present_flag) are not supported.";
             }
             return null;
         }
