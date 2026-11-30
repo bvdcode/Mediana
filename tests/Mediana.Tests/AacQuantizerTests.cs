@@ -94,6 +94,45 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void CoefficientPairsPreserveScalarErrorOrderAndPartialOutput()
+        {
+            double[] coefficients = [3.034, 0.000103, 0.501, -37.156, -0d, -0.50003, 95.327];
+            double[] spectrum = new double[coefficients.Length];
+            double[] powered = new double[coefficients.Length];
+            int[] expected = new int[coefficients.Length];
+            int[] actual = new int[coefficients.Length];
+            for (int scale = 0; scale <= AacQuantizer.MaximumScale; scale++)
+            {
+                double gain = AacQuantizer.Gain(scale);
+                for (int overflow = -1; overflow < spectrum.Length; overflow++)
+                {
+                    Array.Fill(expected, int.MinValue);
+                    Array.Fill(actual, int.MinValue);
+                    for (int bin = 0; bin < spectrum.Length; bin++)
+                    {
+                        spectrum[bin] = (bin == overflow ? -1_000_000 : coefficients[bin]) * gain;
+                        powered[bin] = Math.Pow(Math.Abs(spectrum[bin]), 0.75);
+                    }
+
+                    double error = 0;
+                    for (int bin = 0; bin < spectrum.Length; bin++)
+                    {
+                        error += AacQuantizer.Quantize(spectrum.AsSpan(bin, 1), powered.AsSpan(bin, 1),
+                            expected.AsSpan(bin, 1), scale);
+                        if (double.IsPositiveInfinity(error))
+                        {
+                            break;
+                        }
+                    }
+
+                    double groupedError = AacQuantizer.Quantize(spectrum, powered, actual, scale);
+                    Assert.Equal(BitConverter.DoubleToInt64Bits(error), BitConverter.DoubleToInt64Bits(groupedError));
+                    Assert.Equal(expected, actual);
+                }
+            }
+        }
+
+        [Fact]
         public void AllDifferentialScaleSymbolsHaveTheExactNormativeLengthAndValue()
         {
             for (int difference = -60; difference <= 60; difference++)

@@ -10,6 +10,7 @@ namespace Mediana.Core.Video
     public class VideoFrame : IDisposable
     {
         private readonly MediaBuffer buffer;
+        private readonly PlaneLayout[] planeLayout;
 
         public VideoFrame(VideoFormat format, MediaBuffer buffer, IReadOnlyList<PlaneLayout> planes,
             MediaTimestamp? timestamp = null, MediaDuration? duration = null)
@@ -19,6 +20,13 @@ namespace Mediana.Core.Video
 
         public VideoFrame(VideoFormat format, MediaBuffer buffer, IReadOnlyList<PlaneLayout> planes,
             MediaTimestamp? timestamp, MediaDuration? duration, VideoFramePresentation? presentation)
+            : this(format, buffer, planes, timestamp, duration, presentation, null)
+        {
+        }
+
+        private VideoFrame(VideoFormat format, MediaBuffer buffer, IReadOnlyList<PlaneLayout> planes,
+            MediaTimestamp? timestamp, MediaDuration? duration, VideoFramePresentation? presentation,
+            VideoFrame? layoutSource)
         {
             ArgumentNullException.ThrowIfNull(format);
             ArgumentNullException.ThrowIfNull(buffer);
@@ -26,22 +34,13 @@ namespace Mediana.Core.Video
             timestamp?.TimeBase.Validate();
             duration?.TimeBase.Validate();
             ValidatePresentation(format, presentation);
-            PlaneLayout[] layout = planes.ToArray();
-            PlaneLayout[] expected = format.CreateTightLayout();
-            if (layout.Length != expected.Length)
+            planeLayout = layoutSource?.planeLayout ?? planes.ToArray();
+            if (!ReferenceEquals(format, layoutSource?.Format))
             {
-                throw new ArgumentException("Plane count does not match the pixel format.", nameof(planes));
-            }
-            for (int i = 0; i < layout.Length; i++)
-            {
-                layout[i].Validate(buffer.Memory.Length);
-                if (layout[i].RowBytes != expected[i].RowBytes || layout[i].Height != expected[i].Height)
-                {
-                    throw new ArgumentException("Plane dimensions do not match the pixel format.", nameof(planes));
-                }
+                ValidateLayout(format, buffer, planeLayout);
             }
             Format = format;
-            Planes = Array.AsReadOnly(layout);
+            Planes = layoutSource?.Planes ?? Array.AsReadOnly(planeLayout);
             Timestamp = timestamp;
             Duration = duration;
             Presentation = presentation;
@@ -63,15 +62,15 @@ namespace Mediana.Core.Video
             return Data.Span.Slice(checked(plane.Offset + row * plane.Stride), plane.RowBytes);
         }
 
-        public VideoFrame Retain() => new(Format, buffer, Planes, Timestamp, Duration, Presentation);
+        public VideoFrame Retain() => new(Format, buffer, Planes, Timestamp, Duration, Presentation, this);
         /// <summary>Returns an independent lease over the same pixels with explicitly replaced timing. Does not copy pixel storage.</summary>
-        public VideoFrame WithTiming(MediaTimestamp? timestamp, MediaDuration? duration) => new(Format, buffer, Planes, timestamp, duration, Presentation);
+        public VideoFrame WithTiming(MediaTimestamp? timestamp, MediaDuration? duration) => new(Format, buffer, Planes, timestamp, duration, Presentation, this);
         /// <summary>Returns an independent lease with an explicitly replaced format and unchanged timing/pixels.
         /// The replacement must describe the existing plane geometry; no sample conversion is performed.</summary>
-        public VideoFrame WithFormat(VideoFormat format) => new(format, buffer, Planes, Timestamp, Duration, Presentation);
+        public VideoFrame WithFormat(VideoFormat format) => new(format, buffer, Planes, Timestamp, Duration, Presentation, this);
 
         /// <summary>Returns an independent lease with replaced display hints and unchanged pixels and timing.</summary>
-        public VideoFrame WithPresentation(VideoFramePresentation? presentation) => new(Format, buffer, Planes, Timestamp, Duration, presentation);
+        public VideoFrame WithPresentation(VideoFramePresentation? presentation) => new(Format, buffer, Planes, Timestamp, Duration, presentation, this);
 
         /// <summary>Returns an independent, strided lease over one stored field without copying pixels.
         /// Timing remains that of the source surface; no field duration or timestamp is inferred.</summary>
@@ -101,6 +100,24 @@ namespace Mediana.Core.Video
         }
 
         public void Dispose() => buffer.Dispose();
+
+        private static void ValidateLayout(VideoFormat format, MediaBuffer buffer, PlaneLayout[] planes)
+        {
+            PlaneLayout[] expected = format.CreateTightLayout();
+            if (planes.Length != expected.Length)
+            {
+                throw new ArgumentException("Plane count does not match the pixel format.", nameof(planes));
+            }
+            for (int i = 0; i < planes.Length; i++)
+            {
+                PlaneLayout plane = planes[i];
+                plane.Validate(buffer.Memory.Length);
+                if (plane.RowBytes != expected[i].RowBytes || plane.Height != expected[i].Height)
+                {
+                    throw new ArgumentException("Plane dimensions do not match the pixel format.", nameof(planes));
+                }
+            }
+        }
 
         private static void ValidatePresentation(VideoFormat format, VideoFramePresentation? presentation)
         {
