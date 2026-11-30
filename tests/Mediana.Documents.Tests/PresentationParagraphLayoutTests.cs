@@ -50,10 +50,15 @@ namespace Mediana.Documents.Tests
         {
             int right = 0;
             for (int y = 15; y < 55; y++)
-            for (int x = 0; x < pixels.Width; x++)
             {
-                Rgba32 pixel = pixels[x, y];
-                if (pixel.R < 80 && pixel.G < 80 && pixel.B < 80) { right = Math.Max(right, x); }
+                for (int x = 0; x < pixels.Width; x++)
+                {
+                    Rgba32 pixel = pixels[x, y];
+                    if (pixel.R < 80 && pixel.G < 80 && pixel.B < 80)
+                    {
+                        right = Math.Max(right, x);
+                    }
+                }
             }
             return right;
         }
