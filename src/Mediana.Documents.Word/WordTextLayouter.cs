@@ -21,8 +21,12 @@ namespace Mediana.Documents.Word
                 emptyAfterBreak = false;
                 double left = format.Left + (lines.Count == 0 ? format.FirstLine : 0);
                 double available = width - format.Right - left;
-                if (!double.IsFinite(available) || available <= 0 && atoms.Count > 0)
-                { throw new InvalidDataException("Word paragraph indentation leaves no line width."); }
+                if (!double.IsFinite(available)) { throw new InvalidDataException("Invalid Word paragraph width."); }
+                if (available <= 0 && lines.Count == 0 && format.FirstLine > 0 && width - format.Right > format.Left)
+                {
+                    left = format.Left;
+                    available = width - format.Right - left;
+                }
                 available = Math.Max(0, available);
                 int start = cursor, end = cursor, lastBreak = -1;
                 double advance = 0;
@@ -125,8 +129,7 @@ namespace Mediana.Documents.Word
 
             void Border(WordBorder? border, double bx, double by, bool vertical)
             {
-                if (border is null || border.Width == 0) { return; }
-                foreground.Add(new WordRectanglePaint(bx, by, vertical ? border.Width : width, vertical ? height : border.Width, border.Color));
+                border?.Paint(foreground, bx, by, vertical ? height : width, vertical);
             }
         }
 
