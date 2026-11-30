@@ -26,6 +26,7 @@ namespace Mediana.Tests
                 foreach (VideoFrame copy in new[] { retained, timed, formatted, repeated, cleared })
                 {
                     Assert.True(frame.Data.Equals(copy.Data));
+                    Assert.Same(frame.Planes, copy.Planes);
                 }
                 Assert.Null(original.Presentation);
                 Assert.Null(cleared.Presentation);
