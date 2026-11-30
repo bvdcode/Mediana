@@ -5,7 +5,7 @@ not a claim that every listed format is currently supported. Priorities and scop
 
 **471 variants · 1070 operations · 19 groups.**
 
-**Existing implementations: 152 variants · 187 operations.** These counts include implemented subsets; exact scope is recorded below.
+**Existing implementations: 153 variants · 189 operations.** These counts include implemented subsets; exact scope is recorded below.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -32,7 +32,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | [GPU texture coding](#gpu-texture-coding) | 0 | 14 | 0 | 28 |
 | [Video codecs and substantial profiles](#video-codecs-and-substantial-profiles) | 22 | 64 | 23 | 128 |
 | [Audio coding and sample representations](#audio-coding-and-sample-representations) | 23 | 63 | 29 | 128 |
-| [Vector graphics and 2D animation](#vector-graphics-and-2d-animation) | 3 | 11 | 6 | 33 |
+| [Vector graphics and 2D animation](#vector-graphics-and-2d-animation) | 4 | 11 | 8 | 33 |
 | [Documents, spreadsheets and presentations](#documents-spreadsheets-and-presentations) | 10 | 39 | 15 | 115 |
 | [Fonts and text presentation resources](#fonts-and-text-presentation-resources) | 6 | 14 | 7 | 27 |
 | [Subtitles, captions and timed graphics](#subtitles-captions-and-timed-graphics) | 0 | 13 | 0 | 39 |
@@ -399,7 +399,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `tgs` | TGS — Gzip Lottie sticker animation | .tgs | R ◐ · V ◐ · W □ | A | CLI can use stored expression values and omit Puppet with explicit warnings; these are not implemented effects. [lottie](sources.md#lottie) | [tgs-animation](../performance/README.md#tgs-animation) |
 | `dotlottie` | dotLottie — Packaged animations and resources | .lottie | R □ · V □ · W □ | B | [lottie](sources.md#lottie), [discovery](sources.md#discovery) | — |
 | `wmf` | Windows Metafile — 16-bit vector record stream | .wmf | R □ · V □ · W □ | B | [discovery](sources.md#discovery) | — |
-| `emf` | Enhanced Metafile — EMF records | .emf | R □ · V □ · W □ | B | [discovery](sources.md#discovery) | — |
+| `emf` | Enhanced Metafile — EMF records | .emf | R ◐ · V ◐ · W □ | B | [discovery](sources.md#discovery) | — |
 | `emf-plus` | EMF+ — Extended GDI+ records | .emf | R □ · V □ · W □ | B | [discovery](sources.md#discovery) | — |
 | `postscript` | PostScript / EPS — Page description / encapsulated artwork | .ps .eps | R □ · V □ · W □ | C | Interpretation, fonts and execution/resource limits require a dedicated design. [discovery](sources.md#discovery) | — |
 | `swf` | SWF — Timeline/vector media without application scripting | .swf | R □ · V □ · W □ | C | Define static/timeline scope separately from executable ActionScript content. [discovery](sources.md#discovery) | — |
