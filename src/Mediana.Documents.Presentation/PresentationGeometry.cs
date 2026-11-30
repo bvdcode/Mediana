@@ -54,10 +54,7 @@ namespace Mediana.Documents.Presentation
                 case "roundRect":
                     double adj = Adjustment(geometry, "adj", 16667) / 100000;
                     float r = Math.Min(w, h) * (float)Math.Clamp(adj, 0, .5);
-                    const float c = .55228475f;
-                    return path.MoveTo(r, 0).LineTo(w - r, 0).CubicTo(w - r + c * r, 0, w, r - c * r, w, r).LineTo(w, h - r)
-                        .CubicTo(w, h - r + c * r, w - r + c * r, h, w - r, h).LineTo(r, h).CubicTo(r - c * r, h, 0, h - r + c * r, 0, h - r)
-                        .LineTo(0, r).CubicTo(0, r - c * r, r - c * r, 0, r, 0).Close();
+                    return path.RoundedRectangle(0, 0, w, h, r);
                 case "rightArrow":
                 case "leftArrow":
                 case "upArrow":
