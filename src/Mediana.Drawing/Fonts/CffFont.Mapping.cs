@@ -27,7 +27,9 @@ namespace Mediana.Drawing.Fonts
                 int first = U16(data, ref position);
                 int length = format switch
                 {
-                    0 => 1, 1 => Byte(data, ref position) + 1, 2 => U16(data, ref position) + 1,
+                    0 => 1,
+                    1 => Byte(data, ref position) + 1,
+                    2 => U16(data, ref position) + 1,
                     _ => throw new InvalidDataException("Invalid CFF charset format.")
                 };
                 if (length > count - glyph || first + length > 65536) { throw new InvalidDataException("Invalid CFF charset range."); }

@@ -26,7 +26,9 @@ namespace Mediana.Documents.Word
             double free = Math.Max(0, innerHeight - heightUsed);
             double y = shape.Insets.Top + (shape.VerticalAlignment switch
             {
-                "t" => 0, "ctr" => free / 2, "b" => free,
+                "t" => 0,
+                "ctr" => free / 2,
+                "b" => free,
                 _ => throw new NotSupportedException("Unsupported Word shape text alignment.")
             });
             return [geometry, new WordGroupPaint(paint, shape.Insets.Left, y)];
