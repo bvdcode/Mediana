@@ -24,9 +24,9 @@ namespace Mediana.Documents.Word
             WordFonts fonts = new(options, warnings, cancellationToken);
             WordTextLayouter text = new(fonts, cancellationToken);
             WordFlowBuilder flow = new(text, cancellationToken);
-            WordPaginator paginator = new(options.MaximumPages, cancellationToken);
+            WordMarginLayout margins = new(flow);
+            WordPaginator paginator = new(options.MaximumPages, cancellationToken, margins);
             IReadOnlyList<WordPaginatedPage> body = paginator.Paginate(document.Sections, flow);
-            Dictionary<(IReadOnlyList<WordBlock> Blocks, double Width), (IReadOnlyList<WordPaint> Paint, double Height)> marginCache = [];
             List<WordLayoutPage> pages = [];
             for (int index = 0; index < body.Count; index++)
             {
@@ -34,26 +34,22 @@ namespace Mediana.Documents.Word
                 WordPaginatedPage page = body[index];
                 WordSection section = page.Section;
                 WordPageGeometry geometry = section.Geometry;
-                double bodyWidth = geometry.Width - geometry.Left - geometry.Right;
                 List<WordPaint> commands = new(page.Paint);
-                if (!page.Blank) { AddMargin(section.Header, false); AddMargin(section.Footer, true); }
-                pages.Add(new(section.PageSize, commands.AsReadOnly()));
-
-                void AddMargin(WordMarginContent margin, bool footer)
+                if (!page.Blank)
                 {
-                    IReadOnlyList<WordBlock> blocks;
-                    if (page.FirstInSection && section.DistinctFirstPage) { blocks = margin.First; }
-                    else if (index % 2 == 1 && section.DistinctEvenPages) { blocks = margin.Even; }
-                    else { blocks = margin.Default; }
-                    if (blocks.Count == 0) { return; }
-                    if (!marginCache.TryGetValue((blocks, bodyWidth), out (IReadOnlyList<WordPaint> Paint, double Height) placed))
-                    {
-                        placed = WordFlowBuilder.Stack(flow.Build(blocks, bodyWidth));
-                        marginCache.Add((blocks, bodyWidth), placed);
-                    }
-                    double y = footer ? geometry.Height - geometry.Footer - placed.Height : geometry.Header;
-                    commands.Add(new WordGroupPaint(placed.Paint, geometry.Left, y));
+                    if (margins.Place(section, page.FirstInSection, index, false) is WordGroupPaint header) { commands.Add(header); }
+                    if (margins.Place(section, page.FirstInSection, index, true) is WordGroupPaint footer) { commands.Add(footer); }
                 }
+                WordPaint[] behind = PlaceAnchors(true);
+                WordPaint[] above = PlaceAnchors(false);
+                pages.Add(new(section.PageSize, Array.AsReadOnly<WordPaint>([.. behind, .. commands, .. above])));
+
+                WordPaint[] PlaceAnchors(bool behindText) => WordAnchorPaint.Collect(commands)
+                    .Where(item => item.Drawing.Anchor.Behind == behindText).OrderBy(item => item.Drawing.Anchor.Order).Select(item =>
+                    {
+                        (double x, double y) = item.Drawing.Place(geometry, item.ParagraphY);
+                        return (WordPaint)new WordGroupPaint(item.Drawing.Paint, x, y);
+                    }).ToArray();
             }
             return new(pages.AsReadOnly(), Array.AsReadOnly(warnings.ToArray()));
         }

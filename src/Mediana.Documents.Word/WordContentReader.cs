@@ -7,7 +7,7 @@ using System.Xml.Linq;
 namespace Mediana.Documents.Word
 {
     internal partial class WordContentReader(WordReadContext context, WordStyles styles, WordNumbering numbering,
-        WordEndnotes endnotes, WordFootnotes footnotes)
+        WordEndnotes endnotes, WordFootnotes footnotes, string main)
     {
         private readonly WordFormatReader _formats = new(context);
         private XNamespace W => context.W;
@@ -17,7 +17,7 @@ namespace Mediana.Documents.Word
         internal IReadOnlyList<WordBlock> Blocks(IEnumerable<XElement> elements, string part, XElement? tableStyle = null)
         {
             List<WordBlock> blocks = [];
-            foreach (XElement element in elements)
+            foreach (XElement element in SelectContent(elements))
             {
                 context.Token.ThrowIfCancellationRequested();
                 if (element.Name.Namespace != W) { throw new NotSupportedException("Unsupported Word block namespace: " + element.Name.NamespaceName); }
@@ -47,7 +47,7 @@ namespace Mediana.Documents.Word
 
         private void ReadInlines(XElement parent, string part, WordRunFormat format, List<WordInline> items)
         {
-            foreach (XElement element in parent.Elements())
+            foreach (XElement element in SelectContent(parent.Elements()))
             {
                 context.Token.ThrowIfCancellationRequested();
                 if (element.Name.Namespace == MathNamespace) { items.Add(ReadMath(element, format)); continue; }
@@ -67,7 +67,7 @@ namespace Mediana.Documents.Word
 
         private void ReadRun(XElement run, string part, WordRunFormat format, List<WordInline> items)
         {
-            foreach (XElement item in run.Elements())
+            foreach (XElement item in SelectContent(run.Elements()))
             {
                 context.Token.ThrowIfCancellationRequested();
                 if (item.Name.Namespace != W) { throw new NotSupportedException("Unsupported Word run namespace: " + item.Name.NamespaceName); }
@@ -85,7 +85,7 @@ namespace Mediana.Documents.Word
                         };
                         items.Add(new WordBreak(page, format));
                         break;
-                    case "drawing": items.Add(Picture(item, part, format)); break;
+                    case "drawing": items.Add(Drawing(item, part, format)); break;
                     case "endnoteReference": AddMark(endnotes.Reference(item, part)); break;
                     case "endnoteRef": AddMark(endnotes.Mark(item, part)); break;
                     case "footnoteReference":
@@ -109,15 +109,12 @@ namespace Mediana.Documents.Word
             }
         }
 
-        private WordPicture Picture(XElement drawing, string part, WordRunFormat format)
+        private WordPicture Picture(XElement drawing, string part, WordRunFormat format, double width, double height)
         {
-            XElement inline = drawing.Elements().SingleOrDefault(element => element.Name.LocalName == "inline")
-                ?? throw new NotSupportedException("Only inline Word pictures are supported.");
-            XElement extent = inline.Elements().Single(element => element.Name.LocalName == "extent");
-            XElement blip = inline.Descendants().Single(element => element.Name.LocalName == "blip");
+            XElement blip = drawing.Descendants().Single(element => element.Name.LocalName == "blip");
             string id = (string?)blip.Attribute(context.R + "embed") ?? throw new NotSupportedException("Linked Word pictures are not opened.");
             OpenXmlRelativeRectangle crop = OpenXmlRelativeRectangle.Read(blip.Parent?.Element(blip.Name.Namespace + "srcRect"));
-            foreach (XElement transform in inline.Descendants().Where(element => element.Name.LocalName == "xfrm"))
+            foreach (XElement transform in drawing.Descendants().Where(element => element.Name.LocalName == "xfrm"))
             {
                 if (transform.Attributes().Any(attribute => attribute.Name.LocalName is "rot" or "flipH" or "flipV" && attribute.Value is not ("0" or "false")))
                 {
@@ -125,8 +122,6 @@ namespace Mediana.Documents.Word
                 }
             }
             string name = context.RelationshipPart(part, id);
-            double width = WordFormatReader.Positive(context.Length((string?)extent.Attribute("cx") ?? "0", OpenXmlNumericUnit.EnglishMetricUnit));
-            double height = WordFormatReader.Positive(context.Length((string?)extent.Attribute("cy") ?? "0", OpenXmlNumericUnit.EnglishMetricUnit));
             return new(name, context.Image(name), width, height, format, crop);
         }
     }

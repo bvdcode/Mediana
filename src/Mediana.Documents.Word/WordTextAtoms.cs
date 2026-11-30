@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Mediana.Documents.Word
 {
-    internal class WordTextAtoms(WordFonts fonts, CancellationToken token)
+    internal class WordTextAtoms(WordFonts fonts, CancellationToken token, WordAnchorLayout anchors)
     {
         internal List<WordAtom> Build(IReadOnlyList<WordInline> content, WordAtom mark)
         {
@@ -19,6 +19,9 @@ namespace Mediana.Documents.Word
                 if (inline.Format.Hidden) { continue; }
                 switch (inline)
                 {
+                    case WordAnchoredDrawing drawing:
+                        atoms.Add(new(drawing.Format, null, 0, 0, 0, 0, Anchor: anchors.Layout(drawing)));
+                        break;
                     case WordMath equation:
                         (IReadOnlyList<WordPaint> paint, double width, double ascent, double descent) = new WordMathLayout(fonts, token).Layout(equation);
                         atoms.Add(new(equation.Format, null, 0, width, ascent, descent, InlinePaint: paint));

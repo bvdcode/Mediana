@@ -3,7 +3,7 @@
 
 namespace Mediana.Documents.Word
 {
-    internal class WordPaginator(int maximumPages, CancellationToken token)
+    internal class WordPaginator(int maximumPages, CancellationToken token, WordMarginLayout? margins = null)
     {
         private readonly List<WordPaginatedPage> _pages = [];
         private List<WordPaint> _page = [];
@@ -74,7 +74,7 @@ namespace Mediana.Documents.Word
         {
             _pageSection = section;
             _first = first;
-            _bodyTop = section.Geometry.Top;
+            _bodyTop = margins?.BodyTop(section, first, _pages.Count) ?? section.Geometry.Top;
         }
 
         private void Add(IReadOnlyList<WordFlowBlock> blocks, WordFlowBuilder flow, double width)

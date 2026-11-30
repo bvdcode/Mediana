@@ -82,10 +82,11 @@ namespace Mediana.Documents.Word
 
         internal XElement Xml(string part) => package.ReadXml(part, token).Root ?? throw new InvalidDataException("Empty WordprocessingML part.");
 
-        internal ReadOnlyMemory<byte> Image(string part)
+        internal ReadOnlyMemory<byte>? Image(string part)
         {
             if (!_images.TryGetValue(part, out byte[]? bytes))
             {
+                if (!package.ContainsPart(part)) { return null; }
                 bytes = package.ReadPart(part, token);
                 _images.Add(part, bytes);
             }

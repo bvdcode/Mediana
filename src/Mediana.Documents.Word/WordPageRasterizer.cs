@@ -22,7 +22,12 @@ namespace Mediana.Documents.Word
                 token.ThrowIfCancellationRequested();
                 switch (item)
                 {
-                    case WordFootnotePaint: break;
+                    case WordFootnotePaint or WordAnchorPaint: break;
+                    case WordShapePaint shape:
+                        if (shape.Fill is Rgba32 shapeFill) { canvas.FillPath(shape.Path, shapeFill, transform, cancellationToken: token); }
+                        if (shape.Stroke is Rgba32 shapeStroke)
+                        { canvas.StrokePath(shape.Path, shapeStroke, new StrokeStyle { Width = (float)shape.StrokeWidth }, transform, cancellationToken: token); }
+                        break;
                     case WordGlyphPaint glyph:
                         Matrix3x2 glyphTransform = Matrix3x2.CreateScale((float)glyph.Scale, (float)-glyph.Scale)
                             * Matrix3x2.CreateTranslation((float)glyph.X, (float)glyph.Baseline) * transform;
@@ -103,7 +108,8 @@ namespace Mediana.Documents.Word
                 PreferredHeight = height,
                 WarningHandler = options.WarningHandler
             };
-            VideoFrame frame = await ImageResources.DecodeAsync(picture.Encoded, options.Images, request,
+            ReadOnlyMemory<byte> encoded = picture.Encoded ?? throw new InvalidDataException("Word picture part is missing: " + picture.PartName);
+            VideoFrame frame = await ImageResources.DecodeAsync(encoded, options.Images, request,
                 allocator, options.ImageColorResolver, token);
             bool retained = false;
             try

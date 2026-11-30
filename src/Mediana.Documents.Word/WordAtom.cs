@@ -9,5 +9,5 @@ namespace Mediana.Documents.Word
         double Ascent, double Descent, bool Space = false, bool BreakAfter = false, WordPicture? Picture = null,
         bool Tab = false, bool LineBreak = false, bool PageBreak = false, int Codepoint = 0,
         InlineGraphic? Graphic = null, bool ClusterContinuation = false, WordFootnote? Footnote = null,
-        IReadOnlyList<WordPaint>? InlinePaint = null);
+        IReadOnlyList<WordPaint>? InlinePaint = null, WordAnchorPaint? Anchor = null);
 }

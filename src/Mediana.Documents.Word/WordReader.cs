@@ -26,7 +26,7 @@ namespace Mediana.Documents.Word
             XElement? settings = context.RelatedXml(main, "settings");
             WordEndnotes endnotes = new(context, main, settings?.Element(context.W + "endnotePr"));
             WordFootnotes footnotes = new(context, main, settings?.Element(context.W + "footnotePr"));
-            WordContentReader reader = new(context, styles, numbering, endnotes, footnotes);
+            WordContentReader reader = new(context, styles, numbering, endnotes, footnotes, main);
             bool even = WordReadContext.On(settings?.Element(context.W + "evenAndOddHeaders"));
             List<WordSection> sections = [];
             IReadOnlyList<WordSectionSource> sources = SectionSources(context, body);

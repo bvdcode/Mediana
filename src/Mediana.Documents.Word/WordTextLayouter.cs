@@ -11,7 +11,8 @@ namespace Mediana.Documents.Word
         {
             WordParagraphFormat format = paragraph.Format;
             WordAtom mark = fonts.Mark(paragraph.MarkFormat);
-            List<WordAtom> atoms = new WordTextAtoms(fonts, token).Build(paragraph.Content, mark);
+            WordAnchorLayout anchors = new(new WordFlowBuilder(this, token));
+            List<WordAtom> atoms = new WordTextAtoms(fonts, token, anchors).Build(paragraph.Content, mark);
             List<WordLine> lines = [];
             int cursor = 0;
             bool emptyAfterBreak = false;
@@ -42,7 +43,7 @@ namespace Mediana.Documents.Word
                         break;
                     }
                     double current = atom.Tab ? TabAdvance(atoms, end, left + advance, format.Left, format.Tabs) : atom.Advance;
-                    if (advance + current > available && end > start && !atom.ClusterContinuation)
+                    if (current > 0 && advance + current > available && end > start && !atom.ClusterContinuation)
                     {
                         if (lastBreak >= start) { end = lastBreak + 1; }
                         break;
@@ -106,6 +107,7 @@ namespace Mediana.Documents.Word
                 WordAtom atom = atoms[i];
                 double current = atom.Tab ? TabAdvance(atoms, i, x, format.Left, format.Tabs) : atom.Advance + (atom.Space ? spaceExtra : 0);
                 if (atom.Footnote is WordFootnote footnote) { foreground.Add(new WordFootnotePaint(footnote)); }
+                if (atom.Anchor is WordAnchorPaint anchor) { foreground.Add(anchor); }
                 if (atom.InlinePaint is { Count: > 0 } paint) { foreground.Add(new WordGroupPaint(paint, x, baseline)); }
                 if (atom.Format.Shading is Rgba32 fill) { background.Add(new WordRectanglePaint(x, 0, current, height, fill)); }
                 if (atom.Path is { CommandCount: > 0 } path)
