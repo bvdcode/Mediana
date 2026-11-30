@@ -36,6 +36,7 @@ namespace Mediana.Documents.Pdf
                 PdfValue appearances = Get(annotation, "AP");
                 if (appearances.Kind == PdfValueKind.Null)
                 {
+                    if (Get(annotation, "Subtype").Text == "Widget" && EmptyTextWidget(annotation)) { continue; }
                     _unsupported.Add("Annotation without an appearance stream");
                     continue;
                 }
@@ -74,6 +75,28 @@ namespace Mediana.Documents.Pdf
                     * Matrix3x2.CreateTranslation(Float(box[0]), Float(box[1])) * _state.Transform;
                 PaintForm(appearance, _pageResources, placement, 0);
             }
+        }
+
+        private bool EmptyTextWidget(PdfValue annotation)
+        {
+            PdfValue appearance = Get(annotation, "MK");
+            if (appearance.Kind != PdfValueKind.Null && (appearance.Kind != PdfValueKind.Dictionary || appearance.Entries.Count != 0)
+                || annotation.Get("BS").Kind != PdfValueKind.Null || annotation.Get("Border").Kind != PdfValueKind.Null)
+            { return false; }
+            PdfValue kind = PdfValue.Null, value = PdfValue.Null, rich = PdfValue.Null;
+            PdfValue field = annotation;
+            for (int depth = 0; field.Kind != PdfValueKind.Null; depth++)
+            {
+                ChargeOperations(1);
+                if (depth >= storage.Budget.Options.MaximumDepth || field.Kind != PdfValueKind.Dictionary)
+                { throw new InvalidDataException("Invalid PDF widget field inheritance."); }
+                if (kind.Kind == PdfValueKind.Null) { kind = Get(field, "FT"); }
+                if (value.Kind == PdfValueKind.Null) { value = Get(field, "V"); }
+                if (rich.Kind == PdfValueKind.Null) { rich = Get(field, "RV"); }
+                field = Get(field, "Parent");
+            }
+            return kind.Text == "Tx" && (value.Kind == PdfValueKind.Null || value.Kind == PdfValueKind.String && value.Bytes.Length == 0)
+                && (rich.Kind == PdfValueKind.Null || rich.Kind == PdfValueKind.String && rich.Bytes.Length == 0);
         }
 
         private double LinkBorderWidth(PdfValue annotation)
