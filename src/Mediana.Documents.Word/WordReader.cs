@@ -23,12 +23,18 @@ namespace Mediana.Documents.Word
             (WordReadContext context, XElement body) = Structure(package, main, options, cancellationToken);
             WordStyles styles = new(context, main);
             WordNumbering numbering = new(context, main);
-            WordContentReader reader = new(context, styles, numbering);
-            bool even = WordReadContext.On(context.RelatedXml(main, "settings")?.Element(context.W + "evenAndOddHeaders"));
+            XElement? settings = context.RelatedXml(main, "settings");
+            WordEndnotes endnotes = new(context, main, settings?.Element(context.W + "endnotePr"));
+            WordContentReader reader = new(context, styles, numbering, endnotes);
+            bool even = WordReadContext.On(settings?.Element(context.W + "evenAndOddHeaders"));
             List<WordSection> sections = [];
-            foreach (WordSectionSource source in SectionSources(context, body))
+            IReadOnlyList<WordSectionSource> sources = SectionSources(context, body);
+            for (int index = 0; index < sources.Count; index++)
             {
-                sections.Add(ReadSection(context, source, reader, main, sections.LastOrDefault(), even));
+                WordSectionSource source = sources[index];
+                endnotes.BeginSection(source.Properties);
+                sections.Add(ReadSection(context, source, reader, main, sections.LastOrDefault(), even,
+                    endnotes, index == sources.Count - 1));
             }
             return new(sections.AsReadOnly(), context.Warnings) { PartName = main };
         }

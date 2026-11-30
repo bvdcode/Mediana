@@ -21,7 +21,9 @@ namespace Mediana.Documents.Word
             {
                 token.ThrowIfCancellationRequested();
                 BeginSection(section);
-                Add(flow.Build(section.Blocks, Geometry.Width - Geometry.Left - Geometry.Right));
+                double width = Geometry.Width - Geometry.Left - Geometry.Right;
+                Add(flow.Build(section.Blocks, width));
+                if (section.Endnotes.Count != 0) { Add(flow.Build(section.Endnotes, width)); }
             }
             Append(false);
             return _pages.AsReadOnly();

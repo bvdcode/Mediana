@@ -6,7 +6,7 @@ using System.Xml.Linq;
 
 namespace Mediana.Documents.Word
 {
-    internal partial class WordContentReader(WordReadContext context, WordStyles styles, WordNumbering numbering)
+    internal partial class WordContentReader(WordReadContext context, WordStyles styles, WordNumbering numbering, WordEndnotes endnotes)
     {
         private readonly WordFormatReader _formats = new(context);
         private XNamespace W => context.W;
@@ -84,11 +84,21 @@ namespace Mediana.Documents.Word
                         items.Add(new WordBreak(page, format));
                         break;
                     case "drawing": items.Add(Picture(item, part, format)); break;
+                    case "endnoteReference": AddMark(endnotes.Reference(item, part)); break;
+                    case "endnoteRef": AddMark(endnotes.Mark(item, part)); break;
+                    case "footnoteRef": break;
                     case "noBreakHyphen": items.Add(new WordText("\u2011", format)); break;
                     case "softHyphen": items.Add(new WordText("\u00ad", format)); break;
                     case "rPr" or "lastRenderedPageBreak" or "instrText" or "fldChar" or "annotationRef" or "commentReference": break;
                     default: throw new NotSupportedException("Unsupported Word run content: " + item.Name.LocalName);
                 }
+            }
+
+            void AddMark(string? label)
+            {
+                if (label is null || label.Length == 0) { return; }
+                context.CountText(label.Length);
+                items.Add(new WordText(label, format));
             }
         }
 

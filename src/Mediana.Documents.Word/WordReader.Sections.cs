@@ -48,7 +48,7 @@ namespace Mediana.Documents.Word
         }
 
         private static WordSection ReadSection(WordReadContext context, WordSectionSource source, WordContentReader reader,
-            string main, WordSection? previous, bool even)
+            string main, WordSection? previous, bool even, WordEndnotes endnotes, bool last)
         {
             XElement properties = source.Properties;
             WordPageGeometry geometry = Geometry(context, properties);
@@ -63,7 +63,8 @@ namespace Mediana.Documents.Word
                 _ => throw new InvalidDataException("Invalid Word section break type.")
             };
             return new(reader.Blocks(source.Elements, main), geometry, Margin("header", previous?.Header), Margin("footer", previous?.Footer),
-                start, WordReadContext.On(properties.Element(context.W + "titlePg")), even);
+                start, WordReadContext.On(properties.Element(context.W + "titlePg")), even)
+            { Endnotes = endnotes.ReadSectionEnd(reader, last) };
 
             WordMarginContent Margin(string kind, WordMarginContent? inherited)
             {

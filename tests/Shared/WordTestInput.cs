@@ -22,7 +22,8 @@ namespace Mediana.Tests
                 </wp:inline></w:drawing></w:r></w:p>
                 """;
 
-        internal static byte[] Create(string body, string? styles = null, string? numbering = null, string? page = Page, byte[]? picture = null)
+        internal static byte[] Create(string body, string? styles = null, string? numbering = null, string? page = Page,
+            byte[]? picture = null, string? endnotes = null, string? settings = null)
         {
             const string word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
             const string relations = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
@@ -38,6 +39,8 @@ namespace Mediana.Tests
                 StringBuilder linked = new("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
                 if (styles is not null) { Part("styles", styles); }
                 if (numbering is not null) { Part("numbering", numbering); }
+                if (endnotes is not null) { Part("endnotes", endnotes); }
+                if (settings is not null) { Part("settings", settings); }
                 if (picture is not null)
                 {
                     using Stream image = archive.CreateEntry("resources/picture.png", CompressionLevel.Fastest).Open();

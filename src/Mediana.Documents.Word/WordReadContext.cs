@@ -68,10 +68,16 @@ namespace Mediana.Documents.Word
 
         internal XElement? RelatedXml(string source, string kind)
         {
+            string? part = RelatedPart(source, kind);
+            return part is null ? null : Xml(part);
+        }
+
+        internal string? RelatedPart(string source, string kind)
+        {
             OpenXmlRelationship[] matches = Relationships(source).Where(item => item.Type == TransitionalRelations + kind
                 || item.Type == StrictRelations + kind).ToArray();
             if (matches.Length > 1) { throw new InvalidDataException("Duplicate WordprocessingML part relationship."); }
-            return matches.Length == 0 ? null : package.ReadXml(OpenXmlPackage.Resolve(source, matches[0]), token).Root;
+            return matches.Length == 0 ? null : OpenXmlPackage.Resolve(source, matches[0]);
         }
 
         internal XElement Xml(string part) => package.ReadXml(part, token).Root ?? throw new InvalidDataException("Empty WordprocessingML part.");

@@ -20,6 +20,7 @@ namespace Mediana.Documents.Word
         public WordSectionStart Start { get; }
         public WordPageSize PageSize => new(Geometry.Width, Geometry.Height);
         internal IReadOnlyList<WordBlock> Blocks { get; }
+        internal IReadOnlyList<WordBlock> Endnotes { get; init; } = [];
         internal WordPageGeometry Geometry { get; }
         internal WordMarginContent Header { get; }
         internal WordMarginContent Footer { get; }
