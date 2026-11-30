@@ -32,7 +32,7 @@ namespace Mediana.Tests
             return output.ToArray();
         }
 
-        internal static byte[] Write(List<byte[]> objects)
+        internal static byte[] Write(List<byte[]> objects, string trailerEntries = "")
         {
             using MemoryStream output = new();
             output.Write(Bytes("%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n"));
@@ -52,7 +52,7 @@ namespace Mediana.Tests
                 output.Write(Bytes(offset.ToString("D10", CultureInfo.InvariantCulture) + " 00000 n \n"));
             }
 
-            output.Write(Bytes("trailer\n<< /Size " + offsets.Count.ToString(CultureInfo.InvariantCulture) + " /Root 1 0 R >>\nstartxref\n"
+            output.Write(Bytes("trailer\n<< /Size " + offsets.Count.ToString(CultureInfo.InvariantCulture) + " /Root 1 0 R " + trailerEntries + " >>\nstartxref\n"
                 + xref.ToString(CultureInfo.InvariantCulture) + "\n%%EOF\n"));
             return output.ToArray();
         }
