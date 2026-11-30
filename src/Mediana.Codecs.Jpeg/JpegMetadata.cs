@@ -25,28 +25,26 @@ namespace Mediana.Codecs.Jpeg
         internal OrthogonalTransform Orientation { get; private set; } = Formats.Metadata.ExifOrientation.ToTransform(containerExifOrientation);
         internal bool Centered { get; private set; } = true;
         internal bool UsedJfifChromaPosition { get; private set; }
+        internal bool HasNonstandardJfif { get; private set; }
         internal bool HasUnalignedExifOffsets { get; private set; }
         internal bool IsSrgb => exifColorSpace == 1;
         internal bool Uncalibrated => exifColorSpace == 65535;
 
-        internal void Read(byte marker, ReadOnlyMemory<byte> data, bool allowUnalignedExifOffsets, CancellationToken token)
+        internal void Read(byte marker, ReadOnlyMemory<byte> data, JpegDecodeOptions options, CancellationToken token)
         {
             ReadOnlySpan<byte> segment = data.Span;
             if (marker == 224 && segment.StartsWith("JFIF\0"u8))
             {
-                if (jfif || segment.Length < 14 || segment[5] != 1 || segment[7] > 2 ||
-                    segment.Length != 14 + 3 * segment[12] * segment[13])
-                {
-                    throw new InvalidDataException("JPEG JFIF version, density, thumbnail extent or uniqueness is invalid.");
-                }
-                jfif = true;
+                if (jfif || segment.Length < 14)
+                { throw new InvalidDataException("JPEG JFIF header is truncated or duplicated."); }
                 int x = BinaryPrimitives.ReadUInt16BigEndian(segment[8..]);
                 int y = BinaryPrimitives.ReadUInt16BigEndian(segment[10..]);
-                if (x == 0 || y == 0)
-                {
-                    throw new InvalidDataException("JPEG JFIF pixel densities must be nonzero.");
-                }
-                Aspect = new(y, x);
+                HasNonstandardJfif = segment[5] != 1 || segment[7] > 2
+                    || segment.Length != 14 + 3 * segment[12] * segment[13] || x == 0 || y == 0;
+                if (HasNonstandardJfif && !options.AllowNonstandardJfif)
+                { throw new InvalidDataException("JPEG JFIF version, density or thumbnail extent is invalid."); }
+                jfif = true;
+                if (x != 0 && y != 0) { Aspect = new(y, x); }
             }
             else if (marker == 238 && segment.StartsWith("Adobe"u8))
             {
@@ -72,7 +70,7 @@ namespace Mediana.Codecs.Jpeg
             else if (marker == 225 && segment.StartsWith("Exif\0\0"u8))
             {
                 if (exif) { throw new InvalidDataException("JPEG Exif metadata is duplicated."); }
-                JpegExif metadata = new(segment[6..], allowUnalignedExifOffsets, token);
+                JpegExif metadata = new(segment[6..], options.AllowUnalignedExifOffsets, token);
                 metadata.Read();
                 exif = true;
                 Orientation = metadata.Orientation ?? Orientation;

@@ -73,7 +73,8 @@ namespace Mediana.Images.Metadata
             RawJpegCandidate? candidateInfo = selected as RawJpegCandidate;
             int orientation = candidateInfo?.DirectoryOrientation ?? image.ContainerExifOrientation;
             token.ThrowIfCancellationRequested();
-            return new(selected.Encoded.ToArray(), orientation, candidateInfo?.ColorSpace ?? image.PreviewColorSpace, requestedSize);
+            return new(selected.Encoded.ToArray(), orientation, candidateInfo?.ColorSpace ?? image.PreviewColorSpace, requestedSize,
+                candidateInfo?.AllowNonstandardJfif == true);
         }
     }
 }
