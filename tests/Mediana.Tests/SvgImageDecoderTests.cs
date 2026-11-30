@@ -55,6 +55,37 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task StaticPreviewKeepsTheAuthoredStateWithScriptsAndCssTransitions()
+        {
+            ReadOnlyMemory<byte> input = """
+                <svg xmlns="http://www.w3.org/2000/svg" width="2" height="1" data-state="1"
+                     onload="this.setAttribute('data-state', '2')">
+                    <script>document.documentElement.setAttribute('data-state', '2')</script>
+                    <style>
+                        rect { -webkit-transition: opacity 1s; -moz-transition: opacity 1s; transition: opacity 1s }
+                        [data-state="1"] > #alternate, [data-state="2"] > #initial { opacity: 0 }
+                    </style>
+                    <rect id="initial" width="2" height="1" fill="red" style="transition-duration: 1s"/>
+                    <rect id="alternate" width="2" height="1" fill="blue"/>
+                </svg>
+                """u8.ToArray();
+            DrawingRenderOptions options = new() { Supersampling = 1 };
+            MediaBufferAllocator allocator = new(4096);
+            await Assert.ThrowsAsync<NotSupportedException>(async () =>
+                await new SvgImageDecoder(renderOptions: options).DecodeAsync(input, new(), allocator));
+
+            SvgImageDecoder preview = new(new() { StaticPreview = true }, options);
+            using VideoFrame frame = await preview.DecodeAsync(input, new(), allocator);
+            Assert.Equal((2, 1), (frame.Format.Width, frame.Format.Height));
+            Assert.Equal(new byte[] { 255, 0, 0, 255, 255, 0, 0, 255 }, frame.Data.ToArray());
+
+            ReadOnlyMemory<byte> unsupported = """
+                <svg width="2" height="1"><rect width="2" height="1" style="transition-extra: 1s"/></svg>
+                """u8.ToArray();
+            await Assert.ThrowsAsync<NotSupportedException>(async () => await preview.DecodeAsync(unsupported, new(), allocator));
+        }
+
+        [Fact]
         public async Task AttributeAndChildSelectorsMatchDirectParentsAndUseCssSpecificity()
         {
             byte[] input = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data/Svg/css-attribute-child.svg"));

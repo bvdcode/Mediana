@@ -195,7 +195,13 @@ namespace Mediana.Documents.Pdf
                 if (image && filter is "JPXDecode" or "JBIG2Decode" or "DCTDecode")
                 { if (i != list.Length - 1) { throw new NotSupportedException("Image codecs must end the PDF filter chain."); } break; }
                 PdfValue parameter = parameters.Kind == PdfValueKind.Array ? parameters.Items[i] : parameters;
-                data = PdfFilters.Decode(data, filter, Resolve(parameter, token), Budget.Options.MaximumDecodedBytes, token);
+                parameter = Resolve(parameter, token);
+                if (image && filter is "CCITTFaxDecode" or "CCF")
+                {
+                    if (i != list.Length - 1) { throw new NotSupportedException("An image CCITT filter must end the PDF filter chain."); }
+                    data = PdfCcittImage.Decode(data, obj.Value, parameter, this, token);
+                }
+                else { data = PdfFilters.Decode(data, filter, parameter, Budget.Options.MaximumDecodedBytes, token); }
             }
             Budget.Decoded(data.Length);
             _streams.Add(obj, data); return data;

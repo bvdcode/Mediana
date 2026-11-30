@@ -19,7 +19,8 @@ namespace Mediana.Documents.Pdf
             {
                 "DeviceGray" or "G" => 1,
                 "DeviceRGB" or "RGB" => 3,
-                _ => throw new NotSupportedException("PDF JPEG currently requires DeviceGray or DeviceRGB.")
+                "DeviceCMYK" or "CMYK" => 4,
+                _ => throw new NotSupportedException("PDF JPEG requires DeviceGray, DeviceRGB or DeviceCMYK.")
             };
             PdfValue parameters = Get(obj.Value, "DecodeParms");
             if (parameters.Kind == PdfValueKind.Array) { parameters = Resolve(parameters.Items[^1]); }
@@ -33,13 +34,16 @@ namespace Mediana.Documents.Pdf
             PdfValue decode = Get(obj.Value, "Decode"), mask = ColorKey(obj);
             double[] endpoints = SampleRanges(decode, components, "Decode");
             double[] ranges = SampleRanges(mask.Kind == PdfValueKind.Array ? mask : PdfValue.Null, components, "Mask");
+            if (components == 4 && (endpoints.Length != 0 || ranges.Length != 0))
+            { throw new NotSupportedException("PDF CMYK JPEG sample remapping is not supported."); }
             long available = storage.Budget.Options.MaximumImageBytes - _imageBytes;
             if (available <= 0) { throw new MediaMemoryLimitException(1, available); }
             MediaBufferAllocator workspace = _imageAllocator.CreateScope(available);
             using JpegImage image = JpegDecoder.DecodeReducedComponents(data, workspace, reduction, new()
             {
                 MaximumEncodedBytes = storage.Budget.Options.MaximumInputBytes,
-                MaximumPixels = checked(width * height)
+                MaximumPixels = checked(width * height),
+                AllowTrailingZeroPadding = true
             }, token);
             if (image.EncodedWidth != width || image.EncodedHeight != height || image.ComponentCount != components)
             {
@@ -51,13 +55,22 @@ namespace Mediana.Documents.Pdf
             }
             JpegColorSpace color;
             if (components == 1) { color = JpegColorSpace.Rgb; }
+            else if (components == 4)
+            {
+                color = image.AdobeColorTransform switch
+                {
+                    0 => JpegColorSpace.InvertedCmyk,
+                    2 => JpegColorSpace.Ycck,
+                    null when transform.Kind == PdfValueKind.Null || configured == 0 => JpegColorSpace.Cmyk,
+                    _ => throw new InvalidDataException("Invalid PDF CMYK JPEG component transform.")
+                };
+            }
             else
             {
                 color = (image.AdobeColorTransform ?? configured) switch
                 {
                     0 => JpegColorSpace.Rgb,
                     1 => JpegColorSpace.YCbCr,
-                    2 => throw new NotSupportedException("PDF JPEG YCCK conversion is not implemented."),
                     _ => throw new InvalidDataException("Invalid PDF JPEG Adobe transform.")
                 };
             }

@@ -94,7 +94,8 @@ namespace Mediana.Codecs.Jpeg
                 MaximumMarkers = options.MaximumMarkers,
                 ChromaConflictPolicy = options.ChromaConflictPolicy,
                 AllowUnalignedExifOffsets = options.AllowUnalignedExifOffsets,
-                AllowNonstandardJfif = options.AllowNonstandardJfif
+                AllowNonstandardJfif = options.AllowNonstandardJfif,
+                AllowTrailingZeroPadding = options.AllowTrailingZeroPadding
             } : options;
             using JpegDocument image = new(encoded, limits, sourceColorSpace, sampleAspectRatio, cancellationToken);
             image.Read(allocator, resolution: request);

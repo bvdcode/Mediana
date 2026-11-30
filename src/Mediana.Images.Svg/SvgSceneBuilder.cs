@@ -90,7 +90,9 @@ namespace Mediana.Images.Svg
         private void Index(XElement element, int depth, bool svgContent = true)
         {
             Count(depth);
-            svgContent = svgContent && IsSvgElement(element) && !Metadata.Contains(element.Name.LocalName);
+            string name = element.Name.LocalName;
+            svgContent = svgContent && IsSvgElement(element) && !Metadata.Contains(name)
+                && !(_limits.StaticPreview && name == "script");
             if (svgContent)
             {
                 if (element.Attribute("id") is { } id && !_ids.TryAdd(id.Value, element))
@@ -98,7 +100,7 @@ namespace Mediana.Images.Svg
                     throw new InvalidDataException("Duplicate SVG id: " + id.Value);
                 }
 
-                if (element.Name.LocalName == "style")
+                if (name == "style")
                 {
                     StyleSheet(element.Value);
                 }
