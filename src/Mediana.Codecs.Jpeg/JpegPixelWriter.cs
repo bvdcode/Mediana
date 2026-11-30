@@ -33,8 +33,9 @@ namespace Mediana.Codecs.Jpeg
             return new VideoFrame(format, buffer, layout);
         }
 
-        internal static void Write(in JpegSampleLayout image, Span<byte> pixels, JpegColorSpace color, CancellationToken token) =>
-            Write(image, pixels, color, token, OrthogonalTransform.Identity, true);
+        internal static void Write(in JpegSampleLayout image, Span<byte> pixels, JpegColorSpace color, CancellationToken token,
+            bool preserveCmyk = false) =>
+            Write(image, pixels, color, token, OrthogonalTransform.Identity, true, preserveCmyk);
 
         private static void Write(in JpegSampleLayout image, Span<byte> pixels, JpegColorSpace color, CancellationToken token,
             OrthogonalTransform orientation, bool centered, bool preserveCmyk = false)

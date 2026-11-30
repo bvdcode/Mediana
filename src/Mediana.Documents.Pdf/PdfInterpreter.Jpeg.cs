@@ -4,6 +4,7 @@
 using Mediana.Codecs.Jpeg;
 using Mediana.Core.Memory;
 using Mediana.Drawing;
+using Mediana.Formats.Color;
 
 namespace Mediana.Documents.Pdf
 {
@@ -29,13 +30,11 @@ namespace Mediana.Documents.Pdf
                 throw new InvalidDataException("PDF JPEG decoding parameters require a dictionary.");
             }
             PdfValue transform = Get(parameters, "ColorTransform");
-            int configured = transform.Kind == PdfValueKind.Null ? 1 : transform.Integer();
+            int configured = transform.Kind == PdfValueKind.Null ? (components == 3 ? 1 : 0) : transform.Integer();
             if (configured is not (0 or 1)) { throw new InvalidDataException("Invalid PDF JPEG ColorTransform."); }
             PdfValue decode = Get(obj.Value, "Decode"), mask = ColorKey(obj);
             double[] endpoints = SampleRanges(decode, components, "Decode");
             double[] ranges = SampleRanges(mask.Kind == PdfValueKind.Array ? mask : PdfValue.Null, components, "Mask");
-            if (components == 4 && (endpoints.Length != 0 || ranges.Length != 0))
-            { throw new NotSupportedException("PDF CMYK JPEG sample remapping is not supported."); }
             long available = storage.Budget.Options.MaximumImageBytes - _imageBytes;
             if (available <= 0) { throw new MediaMemoryLimitException(1, available); }
             MediaBufferAllocator workspace = _imageAllocator.CreateScope(available);
@@ -59,9 +58,9 @@ namespace Mediana.Documents.Pdf
             {
                 color = image.AdobeColorTransform switch
                 {
-                    0 => JpegColorSpace.InvertedCmyk,
+                    0 => JpegColorSpace.Cmyk,
                     2 => JpegColorSpace.Ycck,
-                    null when transform.Kind == PdfValueKind.Null || configured == 0 => JpegColorSpace.Cmyk,
+                    null => configured == 0 ? JpegColorSpace.Cmyk : JpegColorSpace.Ycck,
                     _ => throw new InvalidDataException("Invalid PDF CMYK JPEG component transform.")
                 };
             }
@@ -78,8 +77,16 @@ namespace Mediana.Documents.Pdf
             bool transferred = false;
             try
             {
-                image.WriteRgbaTo(pixels.Pixels.Span, color, token);
-                RemapJpeg(pixels, components, endpoints, ranges);
+                if (components == 4)
+                {
+                    image.WriteCmykTo(pixels.Pixels.Span, color, token);
+                    RemapJpeg(pixels, components, endpoints, ranges, color == JpegColorSpace.Ycck);
+                }
+                else
+                {
+                    image.WriteRgbaTo(pixels.Pixels.Span, color, token);
+                    RemapJpeg(pixels, components, endpoints, ranges);
+                }
                 transferred = true;
                 return pixels;
             }
@@ -108,9 +115,9 @@ namespace Mediana.Documents.Pdf
             return ranges;
         }
 
-        private void RemapJpeg(PixelBuffer pixels, int components, double[] endpoints, double[] mask)
+        private void RemapJpeg(PixelBuffer pixels, int components, double[] endpoints, double[] mask, bool inverted = false)
         {
-            if (endpoints.Length == 0 && mask.Length == 0) { return; }
+            if (components != 4 && endpoints.Length == 0 && mask.Length == 0) { return; }
             Span<byte> rgba = pixels.Pixels.Span;
             for (int y = 0; y < pixels.Height; y++)
             {
@@ -121,12 +128,14 @@ namespace Mediana.Documents.Pdf
                     bool transparent = mask.Length != 0;
                     for (int c = 0; c < components; c++)
                     {
-                        int sample = pixel[c];
+                        int sample = inverted ? 255 - pixel[c] : pixel[c];
                         if (transparent && (sample < mask[c * 2] || sample > mask[c * 2 + 1])) { transparent = false; }
-                        if (endpoints.Length != 0) { pixel[c] = Channel(endpoints[c * 2] + sample * (endpoints[c * 2 + 1] - endpoints[c * 2]) / 255); }
+                        pixel[c] = endpoints.Length == 0 ? (byte)sample
+                            : Channel(endpoints[c * 2] + sample * (endpoints[c * 2 + 1] - endpoints[c * 2]) / 255);
                     }
                     if (components == 1) { pixel[1] = pixel[0]; pixel[2] = pixel[0]; }
-                    if (transparent) { pixel[3] = 0; }
+                    if (components == 4) { (pixel[0], pixel[1], pixel[2]) = DeviceCmyk.ToRgb(pixel[0], pixel[1], pixel[2], pixel[3]); }
+                    pixel[3] = transparent ? (byte)0 : (byte)255;
                 }
             }
             token.ThrowIfCancellationRequested();

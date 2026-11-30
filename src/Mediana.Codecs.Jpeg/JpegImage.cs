@@ -66,6 +66,14 @@ namespace Mediana.Codecs.Jpeg
             JpegPixelWriter.Write(samples, destination, colorSpace, cancellationToken);
         }
 
+        internal void WriteCmykTo(Span<byte> destination, JpegColorSpace colorSpace, CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (ComponentCount != 4 || colorSpace is not (JpegColorSpace.Cmyk or JpegColorSpace.Ycck))
+            { throw new ArgumentException("JPEG CMYK output requires four components and a CMYK or YCCK layout.", nameof(colorSpace)); }
+            JpegPixelWriter.Write(samples, destination, colorSpace, cancellationToken, preserveCmyk: true);
+        }
+
         public void Dispose()
         {
             if (!disposed)
