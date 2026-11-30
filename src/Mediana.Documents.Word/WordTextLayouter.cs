@@ -105,6 +105,7 @@ namespace Mediana.Documents.Word
             {
                 WordAtom atom = atoms[i];
                 double current = atom.Tab ? TabAdvance(atoms, i, x, format.Left, format.Tabs) : atom.Advance + (atom.Space ? spaceExtra : 0);
+                if (atom.Footnote is WordFootnote footnote) { foreground.Add(new WordFootnotePaint(footnote)); }
                 if (atom.InlinePaint is { Count: > 0 } paint) { foreground.Add(new WordGroupPaint(paint, x, baseline)); }
                 if (atom.Format.Shading is Rgba32 fill) { background.Add(new WordRectanglePaint(x, 0, current, height, fill)); }
                 if (atom.Path is { CommandCount: > 0 } path)

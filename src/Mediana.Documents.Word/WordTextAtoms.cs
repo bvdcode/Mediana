@@ -26,6 +26,15 @@ namespace Mediana.Documents.Word
                     case WordPicture picture:
                         atoms.Add(new(picture.Format, null, 0, picture.Width, picture.Height, 0, Picture: picture));
                         break;
+                    case WordFootnoteReference reference:
+                        bool first = true;
+                        foreach (Rune character in reference.Note.Label.EnumerateRunes())
+                        {
+                            atoms.Add(fonts.Character(reference.Format, character) with
+                            { Footnote = first ? reference.Note : null, ClusterContinuation = !first });
+                            first = false;
+                        }
+                        break;
                     case WordTab tab: atoms.Add(fonts.Mark(tab.Format) with { Tab = true, BreakAfter = true }); break;
                     case WordBreak next: atoms.Add(mark with { LineBreak = true, PageBreak = next.Page }); break;
                     default: throw new NotSupportedException("Unsupported Word inline layout.");

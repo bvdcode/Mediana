@@ -6,7 +6,8 @@ using System.Xml.Linq;
 
 namespace Mediana.Documents.Word
 {
-    internal partial class WordContentReader(WordReadContext context, WordStyles styles, WordNumbering numbering, WordEndnotes endnotes)
+    internal partial class WordContentReader(WordReadContext context, WordStyles styles, WordNumbering numbering,
+        WordEndnotes endnotes, WordFootnotes footnotes)
     {
         private readonly WordFormatReader _formats = new(context);
         private XNamespace W => context.W;
@@ -87,7 +88,12 @@ namespace Mediana.Documents.Word
                     case "drawing": items.Add(Picture(item, part, format)); break;
                     case "endnoteReference": AddMark(endnotes.Reference(item, part)); break;
                     case "endnoteRef": AddMark(endnotes.Mark(item, part)); break;
-                    case "footnoteRef": break;
+                    case "footnoteReference":
+                        WordFootnote note = footnotes.Reference(item, part, this);
+                        context.CountText(note.Label.Length);
+                        items.Add(new WordFootnoteReference(note, format));
+                        break;
+                    case "footnoteRef": AddMark(footnotes.Mark(item, part)); break;
                     case "noBreakHyphen": items.Add(new WordText("\u2011", format)); break;
                     case "softHyphen": items.Add(new WordText("\u00ad", format)); break;
                     case "rPr" or "lastRenderedPageBreak" or "instrText" or "fldChar" or "annotationRef" or "commentReference": break;

@@ -22,6 +22,7 @@ namespace Mediana.Documents.Word
                 token.ThrowIfCancellationRequested();
                 switch (item)
                 {
+                    case WordFootnotePaint: break;
                     case WordGlyphPaint glyph:
                         Matrix3x2 glyphTransform = Matrix3x2.CreateScale((float)glyph.Scale, (float)-glyph.Scale)
                             * Matrix3x2.CreateTranslation((float)glyph.X, (float)glyph.Baseline) * transform;
