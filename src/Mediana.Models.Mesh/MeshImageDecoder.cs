@@ -9,14 +9,15 @@ using Mediana.Drawing;
 
 namespace Mediana.Models.Mesh
 {
-    /// <summary>Recognizes STL/OBJ geometry and renders an owned preview. Register ThreeMfPageDecoder with the OPC decoder for 3MF.</summary>
+    /// <summary>Recognizes STL, OBJ and STEP geometry and renders an owned preview. Register ThreeMfPageDecoder with the OPC decoder for 3MF.</summary>
     public class MeshImageDecoder(MeshRenderOptions? renderOptions = null, StlReaderOptions? stlOptions = null, ObjReaderOptions? objOptions = null) : IImageDecoder, IImageInfoReader
     {
         public string ImplementationId => "mesh.managed.image";
         public int ProbeLength => MeshRecognition.ProbeBytes;
         public ImageDecoderFeatures Features => ImageDecoderFeatures.SingleImage;
 
-        public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) => MeshRecognition.Recognize(prefix, encodedLength) is MeshFormat.Stl or MeshFormat.Obj;
+        public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) =>
+            MeshRecognition.Recognize(prefix, encodedLength) is MeshFormat.Stl or MeshFormat.Obj or MeshFormat.Step;
 
         /// <summary>Reports the recognized model's configured preview canvas without rasterizing geometry.</summary>
         public ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
@@ -29,7 +30,8 @@ namespace Mediana.Models.Mesh
             {
                 MeshFormat.Stl => "stl",
                 MeshFormat.Obj => "obj",
-                MeshFormat.Unknown or MeshFormat.ThreeMf => throw new NotSupportedException("STL or OBJ geometry is required."),
+                MeshFormat.Step => "step",
+                MeshFormat.Unknown or MeshFormat.ThreeMf => throw new NotSupportedException("STL, OBJ or STEP geometry is required."),
                 _ => throw new ArgumentOutOfRangeException(nameof(format))
             };
             return ValueTask.FromResult(new ImageInfo(id, options.Width, options.Height, ImageDimensionUnit.Pixels, isPreviewCanvas: true));
@@ -51,9 +53,12 @@ namespace Mediana.Models.Mesh
                 case MeshFormat.Obj:
                     mesh = await ObjReader.ReadAsync(encoded, objOptions, cancellationToken).ConfigureAwait(false);
                     break;
+                case MeshFormat.Step:
+                    mesh = StepReader.Read(encoded, cancellationToken: cancellationToken);
+                    break;
                 case MeshFormat.ThreeMf:
                 case MeshFormat.Unknown:
-                    throw new NotSupportedException("The mesh image decoder requires STL or OBJ geometry.");
+                    throw new NotSupportedException("The mesh image decoder requires STL, OBJ or STEP geometry.");
                 default:
                     throw new ArgumentOutOfRangeException(nameof(format));
             }

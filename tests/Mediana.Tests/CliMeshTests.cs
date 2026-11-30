@@ -15,6 +15,7 @@ namespace Mediana.Tests
         [InlineData("ascii-stl")]
         [InlineData("obj")]
         [InlineData("3mf")]
+        [InlineData("step")]
         public async Task ConvertsGeometryByContentWithAnArbitraryExtension(string format)
         {
             byte[] input = format switch
@@ -23,6 +24,7 @@ namespace Mediana.Tests
                 "ascii-stl" => Encoding.UTF8.GetBytes(MeshTestInput.AsciiTriangle),
                 "obj" => Encoding.UTF8.GetBytes(MeshTestInput.ObjTriangle),
                 "3mf" => MeshTestInput.Package(),
+                "step" => Encoding.UTF8.GetBytes(StepReaderTests.TessellatedPart),
                 _ => throw new ArgumentOutOfRangeException(nameof(format))
             };
             string source = Path.Combine(directory, "model.bin");
@@ -40,6 +42,7 @@ namespace Mediana.Tests
         [InlineData("stl")]
         [InlineData("obj")]
         [InlineData("3mf")]
+        [InlineData("step")]
         public async Task ProbeIdentifiesTheModelAndLabelsConfiguredCanvas(string format)
         {
             byte[] input = format switch
@@ -47,6 +50,7 @@ namespace Mediana.Tests
                 "stl" => MeshGeometryTestInput.BinaryTriangle(),
                 "obj" => Encoding.UTF8.GetBytes(MeshTestInput.ObjTriangle),
                 "3mf" => MeshTestInput.Package(),
+                "step" => Encoding.UTF8.GetBytes(StepReaderTests.TessellatedPart),
                 _ => throw new ArgumentOutOfRangeException(nameof(format))
             };
             string source = Path.Combine(directory, "model.bin");
