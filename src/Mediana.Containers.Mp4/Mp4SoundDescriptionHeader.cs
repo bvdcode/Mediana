@@ -5,7 +5,7 @@ namespace Mediana.Containers.Mp4
 {
     internal static class Mp4SoundDescriptionHeader
     {
-        public static (ushort Version, int Length, int Channels, int SampleRate) Read(ReadOnlySpan<byte> data)
+        public static (ushort Version, int Length, int Channels, int SampleRate) Read(ReadOnlySpan<byte> data, bool linearPcm = false)
         {
             Mp4Binary.Range(data, 0, 28);
             ushort version = Mp4Binary.UInt16(data, 8);
@@ -22,16 +22,21 @@ namespace Mediana.Containers.Mp4
                 case 0:
                     break;
                 case 1:
-                    if (Mp4Binary.UInt16(data, 20) != 0xfffe)
+                    ushort compressionId = Mp4Binary.UInt16(data, 20);
+                    if (!linearPcm && compressionId != 0xfffe)
                     {
                         throw new NotSupportedException("QuickTime compressed audio requires redefined sample tables (compression ID -2).");
                     }
-                    if (Mp4Binary.UInt32(data, 32) != 0 || Mp4Binary.UInt32(data, 36) != 0)
+                    if (linearPcm && compressionId is not (0 or 0xffff))
                     {
-                        throw new InvalidDataException("QuickTime variable-rate audio reserves bytes-per-packet and bytes-per-frame as zero.");
+                        throw new NotSupportedException("QuickTime sowt version 1 requires a constant-rate sound description.");
                     }
                     break;
                 case 2:
+                    if (linearPcm)
+                    {
+                        throw new NotSupportedException("QuickTime sowt uses a version 0 or 1 sound description.");
+                    }
                     return ReadVersion2(data);
                 default:
                     throw new NotSupportedException($"QuickTime sound sample description version {version} is not supported.");

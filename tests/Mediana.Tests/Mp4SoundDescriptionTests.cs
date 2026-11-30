@@ -2,8 +2,16 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Security.Cryptography;
+using Mediana.Codecs.H264;
+using Mediana.Codecs.Pcm;
+using Mediana.Containers;
 using Mediana.Containers.Mp4;
+using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
 using Mediana.Formats.Audio;
 
 namespace Mediana.Tests
@@ -136,15 +144,85 @@ namespace Mediana.Tests
             await RejectAsync<NotSupportedException>(file);
         }
 
-        [Theory]
-        [InlineData(32)]
-        [InlineData(36)]
-        public async Task ReservedVariableRatePacketSizesAreValidated(int fieldOffset)
+        [Fact]
+        public async Task VariableRateUsesTheSampleTablesDespiteNonzeroPacketSizeHints()
         {
-            byte[] file = await ReadAsync();
-            int payload = Mp4TestData.PayloadOffset(file, "mp4a");
-            BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(payload + fieldOffset), 1);
-            await RejectAsync<InvalidDataException>(file);
+            byte[] original = await ReadAsync();
+            byte[] modified = (byte[])original.Clone();
+            Mp4TestData.SetUInt32(modified, "mp4a", 32, 11);
+            Mp4TestData.SetUInt32(modified, "mp4a", 36, 777);
+            await using TrackingRandomAccessSource originalSource = new(original);
+            await using TrackingRandomAccessSource modifiedSource = new(modified);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using Mp4Reader expected = await Mp4Reader.OpenAsync(originalSource, allocator);
+            await using Mp4Reader actual = await Mp4Reader.OpenAsync(modifiedSource, allocator);
+            Mp4TrackInfo[] audioTracks = actual.Tracks.Where(track => track.Stream.CodecId == "aac").ToArray();
+            Assert.Equal(2, audioTracks.Length);
+            foreach (Mp4TrackInfo audio in audioTracks)
+            {
+                int stream = audio.Stream.StreamIndex;
+                long count = actual.GetPacketCount(stream);
+                Assert.Equal(expected.GetPacketCount(stream), count);
+                for (int sample = 0; sample < count; sample++)
+                {
+                    Assert.Equal(expected.GetSampleInfo(stream, sample), actual.GetSampleInfo(stream, sample));
+                    using MediaPacket expectedPacket = await expected.ReadPacketAtAsync(stream, sample);
+                    using MediaPacket actualPacket = await actual.ReadPacketAtAsync(stream, sample);
+                    Assert.True(expectedPacket.Data.Span.SequenceEqual(actualPacket.Data.Span));
+                }
+            }
+        }
+
+        [Fact]
+        public async Task SowtMatchesIndependentDemuxAndPcmAndDoesNotBlockVideo()
+        {
+            byte[] file = await Mp4TestData.ReadAsync("avc-sowt.mov");
+            TimeBase clock = new(1, 48000);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using (TrackingRandomAccessSource source = new(file))
+            await using (Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator,
+                new Mp4ReadOptions { MaxSamplesPerTrack = 10 }))
+            {
+                Mp4TrackInfo audio = Assert.Single(reader.Tracks, track => track.SampleEntry == "sowt");
+                Assert.Equal(48000, audio.DeclaredAudioSampleRate);
+                Assert.Equal(2, audio.DeclaredAudioChannels);
+                Assert.Equal(new MediaDuration(10080, clock), audio.MediaDuration);
+                int stream = audio.Stream.StreamIndex;
+                int[] offsets = [1168, 5264, 9360, 13456, 17563, 21659, 25755, 29851, 34003, 38099];
+                Assert.Equal(offsets.Length, reader.GetPacketCount(stream));
+                for (int sample = 0; sample < offsets.Length; sample++)
+                {
+                    int duration = Math.Min(1024, 10080 - sample * 1024);
+                    MediaTimestamp timestamp = new(sample * 1024, clock);
+                    Assert.Equal(new Mp4SampleInfo(stream, sample, offsets[sample], duration * 4,
+                        timestamp, timestamp, new MediaDuration(duration, clock), true), reader.GetSampleInfo(stream, sample));
+                }
+                ContainerSeekPoint seek = Assert.IsType<ContainerSeekPoint>(reader.FindSeekPoint(stream, new(5000, clock), offsets.Length));
+                Assert.Equal(4, seek.PacketIndex);
+            }
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
+                .AddAudioDecoder(new PcmDecoderFactory()).AddVideoDecoder(new H264DecoderFactory()).Build();
+            await using TrackingRandomAccessSource media = new(file);
+            await using (AudioSession audio = await engine.OpenAudioAsync(media))
+            {
+                using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                int samples = 0;
+                while (await audio.ReadFrameAsync() is AudioFrame frame)
+                {
+                    using (frame)
+                    {
+                        Assert.Equal(new MediaTimestamp(samples, clock), frame.Timestamp);
+                        hash.AppendData(frame.GetPlane(0).Span);
+                        samples += frame.SamplesPerChannel;
+                    }
+                }
+                Assert.Equal(10080, samples);
+                Assert.Equal("e18fd6407505955943a2a0667028f840cb017d6a28ee33a9e3eb019d8767e0af", Convert.ToHexStringLower(hash.GetHashAndReset()));
+            }
+            await using VideoSession video = await engine.OpenVideoAsync(media);
+            using VideoFrame picture = Assert.IsType<VideoFrame>(await video.ReadFrameAsync());
+            Assert.Equal(48, picture.Format.Width);
+            Assert.Equal(32, picture.Format.Height);
         }
 
         [Fact]

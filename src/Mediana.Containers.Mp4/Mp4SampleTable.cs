@@ -11,13 +11,14 @@ namespace Mediana.Containers.Mp4
         private readonly bool wideOffsets;
 
         public Mp4SampleTable(Mp4BoxCollection boxes, Mp4ReadOptions options,
-            IReadOnlyList<Mp4DataRange> dataRanges, bool quickTime, CancellationToken cancellationToken)
+            IReadOnlyList<Mp4DataRange> dataRanges, bool quickTime, CancellationToken cancellationToken, int pcmFrameBytes = 0)
         {
             ReadOnlyMemory<byte> sizePayload = boxes.Required("stsz").Payload;
             Mp4Binary.FullBox(sizePayload.Span);
             constantSize = Mp4Binary.UInt32(sizePayload.Span, 4);
             uint sampleCount = Mp4Binary.UInt32(sizePayload.Span, 8);
-            if (sampleCount > options.MaxSamplesPerTrack)
+            bool canGroupPcm = pcmFrameBytes > 0 && constantSize == pcmFrameBytes && sampleCount <= int.MaxValue;
+            if (!canGroupPcm && sampleCount > options.MaxSamplesPerTrack)
             {
                 throw new NotSupportedException("The MP4 sample count exceeds the configured limit.");
             }
@@ -51,6 +52,15 @@ namespace Mediana.Containers.Mp4
             }
             Mp4Box? sync = boxes.Optional("stss");
             SyncSamples = sync is null ? null : new Mp4Table(sync.Value.Payload, 4);
+            if (canGroupPcm && Timing.Count == 1 && Timing.UInt32(0, 4) == 1 && Composition is null && SyncSamples is null
+                && !boxes.Boxes.Any(box => box.Type is "sbgp" or "sgpd"))
+            {
+                PcmFrameBytes = pcmFrameBytes;
+            }
+            if (PcmFrameBytes == 0 && SampleCount > options.MaxSamplesPerTrack)
+            {
+                throw new NotSupportedException("The MP4 sample count exceeds the configured limit.");
+            }
             DecodeDurationTicks = ValidateRuns(Timing, cancellationToken, compositionOffsets: false).Duration;
             if (Composition is not null)
             {
@@ -65,6 +75,7 @@ namespace Mediana.Containers.Mp4
         public long DecodeDurationTicks { get; }
         public long DecodeTimeLeadTicks { get; }
         public int ChunkCount => chunks.Count;
+        public int PcmFrameBytes { get; }
         public Mp4Table ChunkRuns { get; }
         public Mp4Table Timing { get; }
         public Mp4Table? Composition { get; }

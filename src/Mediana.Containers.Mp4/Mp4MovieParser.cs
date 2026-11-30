@@ -23,6 +23,7 @@ namespace Mediana.Containers.Mp4
                 movieHeader.Payload.Span[0] == 0 ? 36 : 48);
             List<Mp4TrackInfo> tracks = [];
             List<IMp4SampleIndex> tables = [];
+            Mp4Box? fragmentDefaults = movie.Optional("mvex");
             HashSet<uint> trackIds = [];
             foreach (Mp4Box box in movie.Boxes.Where(box => box.Type == "trak"))
             {
@@ -67,7 +68,11 @@ namespace Mediana.Containers.Mp4
                 {
                     throw new NotSupportedException("The MP4 codec configuration exceeds the configured limit.");
                 }
-                Mp4SampleTable table = new(sampleBoxes, options, dataRanges, quickTime, cancellationToken);
+                int pcmFrameBytes = description.SampleEntry == "sowt" && description.AudioChannels is int channels
+                    && trackTimeBase.Denominator == description.AudioSampleRate && fragmentDefaults is null ? channels * sizeof(short) : 0;
+                Mp4SampleTable sampleTable = new(sampleBoxes, options, dataRanges, quickTime, cancellationToken, pcmFrameBytes);
+                IMp4SampleIndex table = sampleTable.PcmFrameBytes == 0
+                    ? sampleTable : new Mp4LinearPcmIndex(sampleTable, options.MaxSamplesPerTrack, cancellationToken);
                 ContainerPacketIndexInfo packetIndex = new(table.SampleCount, table.PayloadBytes,
                     new MediaDuration(table.DecodeDurationTicks, trackTimeBase));
                 VideoDisplayMatrix? displayMatrix = kind switch
@@ -95,8 +100,8 @@ namespace Mediana.Containers.Mp4
                 throw new InvalidDataException("The MP4 movie has no tracks.");
             }
             Mp4MetadataParser metadataParser = new(metadata, options, budget);
-            Mp4Movie result = new(timeBase, duration, movieDates, movieMatrix, tracks.ToArray(), tables.ToArray(), metadataParser.Parse(movie, "moov"), movie.Optional("mvex") is not null);
-            Mp4FragmentIndexParser.Apply(result, movie.Optional("mvex"), fragments, dataRanges, options, budget, cancellationToken);
+            Mp4Movie result = new(timeBase, duration, movieDates, movieMatrix, tracks.ToArray(), tables.ToArray(), metadataParser.Parse(movie, "moov"), fragmentDefaults is not null);
+            Mp4FragmentIndexParser.Apply(result, fragmentDefaults, fragments, dataRanges, options, budget, cancellationToken);
             return result;
         }
 
