@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Text.Json;
+using Mediana.Containers.Mp4;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -18,15 +19,18 @@ namespace Mediana.Cli
         public static async Task<int> RunAsync(string inputPath, CommandOutputFile outputFile, int streamIndex,
             int sampleRate, int samplesPerWindow, double[] gains, CancellationToken cancellationToken = default)
         {
-            MediaEngine engine = AudioEngineFactory.Create();
+            MediaEngine engine = AudioEngineFactory.Create(Mp4TimestampMode.LinearMovie);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(inputPath));
-            await using AudioSession session = await engine.OpenAudioAsync(source, streamIndex,
+            await using ContainerSession container = await engine.OpenContainerAsync(source,
                 CommandMediaResources.OpenOptions, cancellationToken: cancellationToken);
+            MediaTimeRange? selection = container.GetPresentationRange(streamIndex, cancellationToken);
+            await using AudioSession session = engine.OpenAudio(container, streamIndex, cancellationToken);
             MediaBufferAllocator allocator = CommandMediaResources.CreateAllocator();
             await using AudioWaveformReader reader = new(session.ReadFrameAsync, gains,
                 new AudioWaveformOptions(sampleRate, samplesPerWindow)
                 {
                     SampleFormat = AudioSampleFormat.Signed16,
+                    PresentationRange = selection,
                     Resampling = new AudioResampleOptions { CutoffRatio = CutoffRatio, BoundaryMode = AudioBoundaryMode.Reflect }
                 }, allocator);
             long samples = 0;
