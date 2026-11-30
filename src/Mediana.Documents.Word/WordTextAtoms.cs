@@ -19,6 +19,10 @@ namespace Mediana.Documents.Word
                 if (inline.Format.Hidden) { continue; }
                 switch (inline)
                 {
+                    case WordMath equation:
+                        (IReadOnlyList<WordPaint> paint, double width, double ascent, double descent) = new WordMathLayout(fonts, token).Layout(equation);
+                        atoms.Add(new(equation.Format, null, 0, width, ascent, descent, InlinePaint: paint));
+                        break;
                     case WordPicture picture:
                         atoms.Add(new(picture.Format, null, 0, picture.Width, picture.Height, 0, Picture: picture));
                         break;

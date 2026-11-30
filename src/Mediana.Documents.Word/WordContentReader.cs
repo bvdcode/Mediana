@@ -49,6 +49,7 @@ namespace Mediana.Documents.Word
             foreach (XElement element in parent.Elements())
             {
                 context.Token.ThrowIfCancellationRequested();
+                if (element.Name.Namespace == MathNamespace) { items.Add(ReadMath(element, format)); continue; }
                 if (element.Name.Namespace != W) { throw new NotSupportedException("Unsupported Word inline namespace: " + element.Name.NamespaceName); }
                 switch (element.Name.LocalName)
                 {
