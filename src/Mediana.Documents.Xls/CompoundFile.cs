@@ -112,13 +112,14 @@ namespace Mediana.Documents.Xls
             }
         }
 
-        internal Stream OpenRootStream(string name, CancellationToken token)
+        internal Stream OpenWorkbookStream(CancellationToken token)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             Stack<uint> pending = new();
             HashSet<uint> visited = [];
             pending.Push(_entries[0].Child);
             CompoundEntry? result = null;
+            bool encryptionInfo = false, encryptedPackage = false;
             while (pending.TryPop(out uint id))
             {
                 token.ThrowIfCancellationRequested();
@@ -127,13 +128,23 @@ namespace Mediana.Documents.Xls
                 CompoundEntry entry = _entries[(int)id];
                 if (entry.Type is not (1 or 2)) { throw new InvalidDataException("Invalid CFB root child."); }
                 pending.Push(entry.Left); pending.Push(entry.Right);
-                if (entry.Type == 2 && entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                if (entry.Type != 2) { continue; }
+                if (entry.Name.Equals("Workbook", StringComparison.OrdinalIgnoreCase))
                 {
                     if (result is not null) { throw new InvalidDataException("Duplicate CFB workbook streams."); }
                     result = entry;
                 }
+                else if (entry.Name.Equals("EncryptionInfo", StringComparison.OrdinalIgnoreCase)) { encryptionInfo = true; }
+                else if (entry.Name.Equals("EncryptedPackage", StringComparison.OrdinalIgnoreCase)) { encryptedPackage = true; }
             }
-            if (result is null) { throw new InvalidDataException("CFB root stream is missing: " + name); }
+            if (result is null)
+            {
+                if (encryptionInfo && encryptedPackage)
+                { throw new NotSupportedException("The CFB container holds an encrypted Office Open XML package."); }
+                if (encryptionInfo || encryptedPackage)
+                { throw new InvalidDataException("Incomplete encrypted Office Open XML envelope in CFB. Both EncryptionInfo and EncryptedPackage are required."); }
+                throw new InvalidDataException("CFB root stream is missing: Workbook");
+            }
             if (result.Length == 0) { return new CompoundStream(0, _sectorSize, [], Sector); }
             if (result.Length < 4096)
             {

@@ -229,10 +229,12 @@ namespace Mediana.Documents.OpenXml
                 if (entry.FullName.EndsWith('/')) { continue; }
                 string name = OpenXmlPartName.Resolve("", "/" + entry.FullName);
                 if (name != entry.FullName || !_parts.TryAdd(name, entry)) { throw new InvalidDataException("Duplicate or noncanonical OPC part name."); }
-                if (entry.Length > _options.MaximumPartBytes || entry.Length > _options.MaximumUncompressedBytes - total)
+                if (entry.Length > _options.MaximumPartBytes)
                 {
-                    throw new InvalidDataException("OPC exceeds its uncompressed part budget.");
+                    throw new InvalidDataException($"OPC part '{name}' exceeds MaximumPartBytes ({entry.Length} bytes, limit {_options.MaximumPartBytes}).");
                 }
+                if (entry.Length > _options.MaximumUncompressedBytes - total)
+                { throw new InvalidDataException($"OPC package exceeds MaximumUncompressedBytes at part '{name}'."); }
                 total += entry.Length;
             }
             XElement types = ReadXml("[Content_Types].xml", token).Root ?? throw new InvalidDataException("Empty OPC content types.");
