@@ -10,20 +10,25 @@ namespace Mediana.Containers.Avi
     internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator) : IDisposable
     {
         private const int HeaderBytes = 4096;
+        private const int ReadAheadBytes = 128 * 1024;
         private const int FramingPrefixBytes = 5;
         private const int StartCodeBytes = 3;
-        private readonly WritableMediaBuffer buffer = allocator.Allocate(
-            H264HeaderLimits.DefaultMaxParameterSetBytes + StartCodeBytes);
+        private readonly WritableMediaBuffer buffer = allocator.Allocate(ReadAheadBytes);
         private long end;
         private long window = -1;
         private int available;
 
-        public async ValueTask<H264SliceHeader> ReadAsync(AviPacketEntry entry, AviAvcParameterSets parameters,
-            bool openingPacket, CancellationToken token)
+        public async ValueTask<H264SliceHeader> ReadAsync(AviPacketIndex packets, long packetIndex,
+            AviAvcParameterSets parameters, CancellationToken token)
         {
-            window = -1;
+            AviPacketEntry entry = packets[packetIndex];
             end = checked(entry.Offset + entry.Length);
-            if (openingPacket)
+            int prefixLength = Math.Min(entry.Length, HeaderBytes);
+            if (!Contains(entry.Offset, prefixLength))
+            {
+                await ReadPacketWindowAsync(packets, packetIndex, entry.Offset, prefixLength, token).ConfigureAwait(false);
+            }
+            if (packetIndex == 0)
             {
                 ReadOnlyMemory<byte> prefix = await PeekAsync(entry.Offset, FramingPrefixBytes, token).ConfigureAwait(false);
                 parameters.SelectPacketFraming(prefix.Span, entry.Length);
@@ -143,6 +148,28 @@ namespace Mediana.Containers.Avi
             return end;
         }
 
+        private async ValueTask ReadPacketWindowAsync(AviPacketIndex packets, long index, long start,
+            int prefixLength, CancellationToken token)
+        {
+            long length = prefixLength;
+            for (long next = index + 1; next < packets.Count; next++)
+            {
+                token.ThrowIfCancellationRequested();
+                AviPacketEntry entry = packets[next];
+                long distance = entry.Offset - start;
+                int prefix = Math.Min(entry.Length, HeaderBytes);
+                if (distance > ReadAheadBytes - prefix)
+                {
+                    break;
+                }
+                length = distance + prefix;
+            }
+            await ReadWindowAsync(start, (int)length, token).ConfigureAwait(false);
+        }
+
+        private bool Contains(long position, int length) =>
+            position >= window && position - window <= available - length;
+
         private async ValueTask<ReadOnlyMemory<byte>> PeekAsync(long position, int requested, CancellationToken token, bool reusePartial = false)
         {
             int length = (int)Math.Min(requested, end - position);
@@ -153,10 +180,15 @@ namespace Mediana.Containers.Avi
                 return buffer.Memory.Slice((int)offset, Math.Min(length, available - (int)offset));
             }
             int read = (int)Math.Min(Math.Max(length, HeaderBytes), end - position);
-            await source.ReadExactlyAtAsync(position, buffer.Memory[..read], token).ConfigureAwait(false);
-            window = position;
-            available = read;
+            await ReadWindowAsync(position, read, token).ConfigureAwait(false);
             return buffer.Memory[..length];
+        }
+
+        private async ValueTask ReadWindowAsync(long position, int length, CancellationToken token)
+        {
+            await source.ReadExactlyAtAsync(position, buffer.Memory[..length], token).ConfigureAwait(false);
+            window = position;
+            available = length;
         }
 
         public void Dispose() => buffer.Dispose();

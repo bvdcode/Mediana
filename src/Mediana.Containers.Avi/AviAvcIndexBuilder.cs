@@ -30,7 +30,7 @@ namespace Mediana.Containers.Avi
                 token.ThrowIfCancellationRequested();
                 AviPacketEntry packet = packets[index];
                 parameters.BeginPacket();
-                H264SliceHeader picture = await probe.ReadAsync(packet, parameters, index == 0, token).ConfigureAwait(false);
+                H264SliceHeader picture = await probe.ReadAsync(packets, index, parameters, token).ConfigureAwait(false);
                 if (picture.Layout.IsField)
                 {
                     throw new NotSupportedException("AVI AVC timing requires one frame picture per chunk.");
