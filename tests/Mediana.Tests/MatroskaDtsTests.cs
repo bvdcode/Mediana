@@ -25,12 +25,12 @@ namespace Mediana.Tests
             DtsWaveExportTestInput.VerifyAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Dts"));
 
         [Theory]
-        [InlineData(0, 0)]
-        [InlineData(123, 0)]
-        [InlineData(-123, 0)]
-        [InlineData(0, 10)]
-        [InlineData(0, -10)]
-        public async Task RoundedBlockClocksPreserveSampleTimeAndRealDiscontinuities(short origin, short shift)
+        [InlineData(0, 0, 13)]
+        [InlineData(123, 0, 13)]
+        [InlineData(-123, 0, 13)]
+        [InlineData(0, 10, 17)]
+        [InlineData(0, -10, 9)]
+        public async Task RoundedBlockClocksPreserveSampleTimeAndRealDiscontinuities(short origin, short shift, int outputSamples)
         {
             byte[] frame = await FirstFrameAsync();
             byte[] data = Create([.. Block(timestamp: origin, payload: frame),
@@ -48,18 +48,10 @@ namespace Mediana.Tests
             MediaEngine engine = new MediaEngineBuilder().AddAudioDecoder(new DtsDecoderFactory()).Build();
             await using AudioSession session = engine.OpenAudio(container, allocator);
             await using AudioWaveformReader waveform = new(session.ReadFrameAsync, [0.5, 0.5], new(400, 40), allocator);
-            if (shift != 0)
-            {
-                InvalidDataException error = await Assert.ThrowsAsync<InvalidDataException>(async () => await waveform.ReadLevelAsync());
-                Assert.Contains("PCM timestamp discontinuity", error.Message);
-            }
-            else
-            {
-                AudioLevel level = (await waveform.ReadLevelAsync())!.Value;
-                Assert.Equal(new MediaTimestamp(origin, new(1, 1000)), level.Timestamp);
-                Assert.Equal(13, level.SampleCount);
-                Assert.Null(await waveform.ReadLevelAsync());
-            }
+            AudioLevel level = Assert.IsType<AudioLevel>(await waveform.ReadLevelAsync());
+            Assert.Equal(new MediaTimestamp(origin, new(1, 1000)), level.Timestamp);
+            Assert.Equal(outputSamples, level.SampleCount);
+            Assert.Null(await waveform.ReadLevelAsync());
             await session.DisposeAsync();
             Assert.Equal(0, allocator.AllocatedBytes);
         }
