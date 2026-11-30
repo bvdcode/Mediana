@@ -30,6 +30,27 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task SparseImageFitsThePageBudgetAndKeepsAllComponentSamples()
+        {
+            const int width = 512, height = 384;
+            byte[] encoded = await File.ReadAllBytesAsync(Data("sparse-rgb-512x384.jp2"));
+            using MemoryStream source = new(Image(encoded, "DeviceRGB", width, height));
+            using PdfDocument document = await PdfReader.ReadAsync(source, new() { MaximumImageBytes = 12 * 1024 * 1024 });
+            using PdfPage page = document.GetPage(1);
+            PdfImage image = Assert.Single(page.Images);
+            Assert.Equal((width, height), (image.Width, image.Height));
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    ReadOnlySpan<byte> expected = x is >= 159 and <= 246 && y is >= 131 and <= 210
+                        ? [29, 210, 78, 255] : [128, 128, 128, 255];
+                    Assert.True(image.Pixels.Span.Slice((y * width + x) * 4, 4).SequenceEqual(expected));
+                }
+            }
+        }
+
+        [Fact]
         public async Task PdfColorSpaceOverridesConflictingJp2ColorMetadata()
         {
             byte[] encoded = await File.ReadAllBytesAsync(Data("RGB-1x1.jp2"));

@@ -13,3 +13,8 @@ Coverage includes gray/RGB/RGBA, 16-bit and signed samples, subsampling, tile an
 image origins, all progression orders, precincts, quality layers, tile parts,
 ROI maxshift, SOP/EPH and code-block style combinations. Native comparison tools
 are not runtime dependencies.
+
+`sparse-rgb-512x384.jp2` stores a constant RGB background with one colored
+rectangle. It was encoded losslessly using Pillow/OpenJPEG with the reversible
+color transform and 32×32 code blocks. The PDF regression checks every sample
+under a page image budget of 12 MiB.
