@@ -22,8 +22,8 @@ introduced. Reused picture storage clears its captured reference identities.
 The input is the 1,441-picture, 60.041667-second 1280x720 YUV420P8 sequence used by
 the [stage comparison](h264-stage-performance.md). Both Native AOT executables
 use the same current source, SDK 10.0.402, 24 fps clock, six-second IDR interval,
-initial QP26, 10 Mbit/s packet-rate target and two-second buffer. The reconstruction
-filter and its slice controls are the experimental difference.
+initial QP26, 10 Mbit/s packet-rate target and two-second buffer. The comparison
+varies the reconstruction filter and its slice controls.
 
 Processing runs sequentially on logical CPU 2 with `DOTNET_PROCESSOR_COUNT=1`.
 CPU is user plus system time, and memory is process peak RSS.

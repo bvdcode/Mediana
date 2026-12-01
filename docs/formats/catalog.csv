@@ -255,7 +255,7 @@ mp2,Audio coding and sample representations,MPEG Audio,MPEG-1/2 Layer II,audio-c
 mp3-mpeg1,Audio coding and sample representations,MP3,MPEG-1 Layer III,audio-codec,.mp3,A,mpeg-audio,Decoder covers mono/stereo/joint stereo; managed mono/stereo Layer III encoding and MP3 file output.
 mp3-mpeg2,Audio coding and sample representations,MP3,MPEG-2 Layer III lower sampling rates,audio-codec,.mp3,A,mpeg-audio,
 mp3-mpeg25,Audio coding and sample representations,MP3,MPEG-2.5 Layer III extension,audio-codec,.mp3,B,mpeg-audio;discovery,Widely used non-ISO extension; track it separately from MPEG-2.
-aac-lc,Audio coding and sample representations,AAC,"Low Complexity, 1024/960-sample modes",audio-codec,,A,mpeg-audio,Current decode: supported 1024-sample configurations 1–7; encode: experimental mono/stereo 1024 only.
+aac-lc,Audio coding and sample representations,AAC,"Low Complexity, 1024/960-sample modes",audio-codec,,A,mpeg-audio,Decodes 1024-sample AAC-LC with channel configurations 1–7 and encodes 1024-sample mono/stereo AAC-LC.
 aac-main,Audio coding and sample representations,AAC,Main object type,audio-codec,,C,mpeg-audio,
 aac-ssr,Audio coding and sample representations,AAC,Scalable Sample Rate,audio-codec,,C,mpeg-audio,
 aac-ltp,Audio coding and sample representations,AAC,Long Term Prediction,audio-codec,,C,mpeg-audio,

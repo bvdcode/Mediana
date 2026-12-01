@@ -46,7 +46,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 
 | Package | Purpose |
 | --- | --- |
-| `Mediana.Codecs.Aac` | AAC-LC through 7.1 wide, mono/stereo SBR, parametric stereo and experimental mono/stereo AAC-LC encoding ([HE-AAC](he-aac-decoding.md)) |
+| `Mediana.Codecs.Aac` | AAC-LC decoding through 7.1 wide, HE-AAC with SBR and parametric stereo, and mono/stereo AAC-LC encoding ([encoding](aac-encoding.md), [HE-AAC](he-aac-decoding.md)) |
 | `Mediana.Codecs.Ac3` | Managed AC-3/E-AC-3 transforms, coupling, spectral extension, transient processing and dependent channels ([API](../src/Mediana.Codecs.Ac3/README.md)) |
 | `Mediana.Codecs.Alac` | Managed Apple Lossless decoding, M4A metadata and indexed seeking; [details](alac.md) |
 | `Mediana.Codecs.Dts` | Managed DTS Core decoding, MKV metadata and indexed seeking; [details](dts.md) |

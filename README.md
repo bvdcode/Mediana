@@ -37,6 +37,21 @@ Register the containers, codecs, and encoders your application needs with
 shows how to compose a pipeline. You can also install standalone components
 directly.
 
+## Benchmarks
+
+Whole-operation measurements from November 6, 2026 using Mediana Native AOT
+revision `8ce82257` on an Intel Core i5-12450H with two performance cores per
+process. CPU is user plus system time. Memory is peak resident process memory.
+
+| Workload | Compared with | Mediana CPU / peak RSS | Reference CPU / peak RSS |
+| --- | --- | ---: | ---: |
+| Encode a 2560 × 2560 RGBA image to lossless WebP | `cwebp` 1.3.2 | 1.231 s / 146 MB | 3.508 s / 212 MB |
+| Decode a 596-second stereo FLAC to PCM16 WAVE | FFmpeg 6.1.1 | 2.610 s / 28 MB | 0.689 s / 54 MB |
+| Package a 30-minute AVC/AAC MP4 as MPEG-TS HLS | FFmpeg 6.1.1 | 4.446 s / 53 MB | 2.004 s / 96 MB |
+
+[Full benchmark table](https://github.com/bvdcode/Mediana/blob/main/docs/performance/README.md) ·
+[Measurement setup and versions](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-11-06-expanded/README.md)
+
 ## Documentation
 
 | I want to… | Start here |
