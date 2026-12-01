@@ -14,10 +14,13 @@ import tempfile
 import unittest
 import wave
 from collections.abc import Callable
+from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 
 from comparison_models import MeasuredOutput, Measurement, output_fingerprint
 from frame_validation import compare_frames
+from media_validation import VideoTimeline, compare_video_timing
 from pair_validator import PairValidator
 from PIL import Image, ImageCms
 from run_comparison import measure
@@ -155,6 +158,20 @@ class SampleValidationTests(unittest.TestCase):
                 stream.write(f"0, 2, 2, 2, 1536, {digest}\n")
             with self.assertRaisesRegex(ValueError, "frame counts differ"):
                 compare_frames(left, right)
+
+    def test_video_timing_normalizes_start_and_reports_exact_pts_deviation(self) -> None:
+        source = VideoTimeline(1280, 720, Fraction(1, 24), (12, 13, 14), (10, 11, 12))
+        result = VideoTimeline(
+            1280, 720, Fraction(1, 90000), (90000, 93750, 97501), (82500, 86250, 90000)
+        )
+        self.assertEqual(
+            compare_video_timing(source, result),
+            {"first_pts_seconds": "1", "max_relative_pts_deviation_seconds": "1/90000"},
+        )
+        with self.assertRaisesRegex(
+            ValueError, "strictly increasing decode timestamps"
+        ):
+            compare_video_timing(source, replace(result, dts=(82500, 82500, 90000)))
 
     def test_reuses_validation_only_for_identical_complete_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
