@@ -23,13 +23,14 @@ distinct efficiency (E) or performance (P) cores.
 | Landscape recording with cuts, 1920×1080 at 30 fps | E 10, 11 | 4/4 | 4.471 / 4.298 | 7.596 / 7.927 | 93.81 / 290.35 |
 | Portrait recording, 720×1280 at 30 fps | E 8, 9 | 4/4 | 1.879 / 1.809 | 3.372 / 3.104 | 134.12 / 178.37 |
 | Phone recording, 1080×1920 at 30 fps | P 2, 6 | 2/4 | 5.711 / 5.053 | 10.204 / 9.111 | 160.94 / 304.10 |
+| Phone recording, 1080×1920 at 30 fps | E 10, 11 | 3/3 | 7.360 / 7.020 | 13.270 / 13.360 | 156.88 / 301.79 |
 
 A pair was retained when both runs stayed within 0.20 CPU-seconds of other
 work on the assigned cores, 0.40 CPU-seconds of work on their SMT siblings, and
 0.05 CPU-seconds of steal per elapsed second. The medians for the native
-1080×1920 recording use two retained P-core pairs. Separate E-core runs for
-that recording took 6.740 / 6.623 s on cores 8 and 9, and 7.518 / 7.349 s on
-cores 10 and 11.
+1080×1920 recording include two retained P-core pairs and three alternating
+pairs on cores 10 and 11. Earlier E-core runs for that recording took
+6.740 / 6.623 s on cores 8 and 9, and 7.518 / 7.349 s on cores 10 and 11.
 
 ### Elapsed ranges
 
@@ -40,7 +41,8 @@ cores 10 and 11.
 | Landscape recording, 1280×720 at 30 fps | 2.659–2.716 | 2.652–2.702 |
 | Landscape recording with cuts, 1920×1080 at 30 fps | 4.381–4.499 | 4.039–4.458 |
 | Portrait recording, 720×1280 at 30 fps | 1.843–1.964 | 1.808–1.854 |
-| Phone recording, 1080×1920 at 30 fps | 5.434–5.989 | 4.968–5.137 |
+| Phone recording, 1080×1920 at 30 fps, P cores | 5.434–5.989 | 4.968–5.137 |
+| Phone recording, 1080×1920 at 30 fps, E cores 10 and 11 | 7.200–8.220 | 6.870–7.090 |
 
 ## Size and quality
 
@@ -58,6 +60,11 @@ Each timed output matched the digest of its corresponding scored output.
 | Landscape recording with cuts, 1920×1080 at 30 fps | 32 / 27 | 0 | 653,973 / 722,375 | 50.120 / 49.953 | 0.995597 / 0.995361 |
 | Portrait recording, 720×1280 at 30 fps | 29 / 18.98 | 60 | 1,692,578 / 1,474,166 | 45.198 / 45.369 | 0.990115 / 0.993044 |
 | Phone recording, 1080×1920 at 30 fps | 27 / 23.08 | 60 | 2,263,533 / 2,628,204 | 46.739 / 46.555 | 0.984344 / 0.984460 |
+
+The E-core confirmation used the same quality settings and specified a minimum
+keyframe interval of 60 for x264. Its measured x264 payload was 2,628,205 bytes.
+Both outputs decoded 180 pictures at 30 fps and 283 AAC packets. The A/V
+start separation was 21.333 ms for Mediana and 21.016 ms for FFmpeg.
 
 Mediana used Fast CABAC with deblocking. Temporal quantization was enabled
 for the first five workloads. The 1080×1920 phone recording used fixed QP.
