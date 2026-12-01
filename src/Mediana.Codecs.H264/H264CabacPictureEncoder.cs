@@ -85,6 +85,7 @@ namespace Mediana.Codecs.H264
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
             H264SourcePicture sourcePicture = new(input);
+            H264RasterMotion rasterMotion = keyFrame ? default : target.ReadRasterMotion();
             Span<byte> samples = stackalloc byte[H264SourceMacroblock.ByteCount];
             Span<byte> prediction = stackalloc byte[H264SourceMacroblock.ByteCount];
             Span<byte> intraPrediction = !keyFrame && !TAnalysis.Enabled ? stackalloc byte[H264SourceMacroblock.ByteCount] : [];
@@ -119,7 +120,7 @@ namespace Mediana.Codecs.H264
                     {
                         WriteInter<TAnalysis>(syntax, source, target, reference!, motion!, address, x, y, quantizer,
                             searchRange, prediction, intraPrediction, coefficients, token, interpolation, analysis, bounds, stationary,
-                            lumaFirst, lumaOffset);
+                            lumaFirst, lumaOffset, rasterMotion);
                     }
                     target.Quantizers[address] = (byte)quantizer;
                     arithmetic.WriteTermination(address == target.Quantizers.Length - 1);
@@ -178,12 +179,18 @@ namespace Mediana.Codecs.H264
             int searchRange, Span<byte> prediction, Span<byte> intraPrediction, Span<int> coefficients,
             CancellationToken token, H264MotionReference? interpolation,
             H264RateDistortionAnalysis? analysis, H264SkipResidualBounds bounds, H264StationaryHistory? stationary, bool lumaFirst,
-            int lumaOffset)
+            int lumaOffset, scoped H264RasterMotion rasterMotion)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
             motion.BeginMacroblock(address);
-            (int skipX, int skipY) = x == 0 || y == 0 || stationary?.HasStationaryLeft(address) == true
-                ? (0, 0) : H264MotionPrediction.Skip(target, x, y);
+            bool skipAtOrigin = x == 0 || y == 0 || stationary?.HasStationaryLeft(address) == true;
+            (int X, int Y) predictor = default;
+            int skipX = 0;
+            int skipY = 0;
+            if (!skipAtOrigin)
+            {
+                (predictor, (skipX, skipY)) = H264MotionPrediction.ReadMacroblock(rasterMotion, x, y);
+            }
             int motionX;
             int motionY;
             int temporalDifference;
@@ -191,6 +198,10 @@ namespace Mediana.Codecs.H264
             bool skip = lumaOffset == 0 && (TAnalysis.Enabled
                 ? analysis!.TrySkip(source, reference, address, x, y, skipX, skipY, searchRange, prediction, interpolation)
                 : skipX == 0 && skipY == 0 && bounds.AllowsStationarySkip(source, reference, x, y));
+            if (!skip && skipAtOrigin)
+            {
+                (predictor, _) = H264MotionPrediction.ReadMacroblock(rasterMotion, x, y);
+            }
             bool probeIntra = !intraPrediction.IsEmpty && lumaFirst && !skip &&
                 lumaOffset == 0 && syntax.HasIntraNeighbour(address);
             H264FastIntraProbe probe = new(probeIntra ? intraPrediction : []);
@@ -203,7 +214,7 @@ namespace Mediana.Codecs.H264
             else if (lumaOffset == 0)
             {
                 (motionX, motionY, temporalDifference) = H264MotionSearch.SelectWithDifference<TAnalysis>(source, reference, target, x, y,
-                    searchRange, prediction, token, interpolation, quantizer, out estimatedVectorBits, lumaFirst, ref probe);
+                    searchRange, prediction, token, interpolation, quantizer, out estimatedVectorBits, lumaFirst, ref probe, predictor);
                 if (probe.Selected && probe.Score is H264FastIntraScore score)
                 {
                     H264FastIntraCandidate.Write(syntax, source, target, address, x, y, quantizer, score, intraPrediction, coefficients);
@@ -214,7 +225,7 @@ namespace Mediana.Codecs.H264
             else
             {
                 (motionX, motionY, temporalDifference) = SearchWeighted(source, target, reference, x, y, searchRange,
-                    prediction, token, interpolation, quantizer, lumaOffset, lumaFirst, out estimatedVectorBits);
+                    prediction, token, interpolation, quantizer, lumaOffset, lumaFirst, predictor, out estimatedVectorBits);
             }
             int pattern = 0;
             if (temporalDifference != 0)
@@ -242,7 +253,7 @@ namespace Mediana.Codecs.H264
             if (!skipped)
             {
                 syntax.WritePredictiveType();
-                (int predictedX, int predictedY) = H264MotionPrediction.Predict(target, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
+                (int predictedX, int predictedY) = predictor;
                 WriteMotion(syntax, motion, target, x, y, motionX - predictedX, false);
                 WriteMotion(syntax, motion, target, x, y, motionY - predictedY, true);
                 syntax.WritePattern(address, pattern);
@@ -255,14 +266,14 @@ namespace Mediana.Codecs.H264
 
         private static (int X, int Y, int Difference) SearchWeighted(H264SourceMacroblock source, H264Picture target,
             H264Picture reference, int x, int y, int searchRange, Span<byte> prediction, CancellationToken token,
-            H264MotionReference? interpolation, int quantizer, int lumaOffset, bool lumaFirst, out int estimatedVectorBits)
+            H264MotionReference? interpolation, int quantizer, int lumaOffset, bool lumaFirst, (int X, int Y) predictor, out int estimatedVectorBits)
         {
             Span<byte> adjusted = stackalloc byte[H264SourceMacroblock.ByteCount];
             source.Samples.CopyTo(adjusted);
             H264LumaPredictionOffset.Apply(adjusted[..256], -lumaOffset);
             (int motionX, int motionY, _) = H264MotionSearch.SelectWithDifference<H264FastMacroblockAnalysis>(
                 new H264SourceMacroblock(adjusted), reference, target, x, y, searchRange, prediction, token, interpolation,
-                quantizer, out estimatedVectorBits, lumaFirst);
+                quantizer, out estimatedVectorBits, lumaFirst, predictor);
             H264LumaPredictionOffset.Apply(prediction[..256], lumaOffset);
             return (motionX, motionY, H264SampleDifference.SumPackedMacroblock(source.Samples, prediction));
         }

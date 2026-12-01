@@ -68,22 +68,23 @@ namespace Mediana.Codecs.H264
         public static (int X, int Y, int Difference) SelectWithDifference<TAnalysis>(H264SourceMacroblock input,
             H264Picture reference, H264Picture target, int x, int y, int range, Span<byte> prediction,
             CancellationToken token, H264MotionReference? interpolation, int quantizer, out int estimatedVectorBits,
-            bool lumaFirst = false)
+            bool lumaFirst = false, (int X, int Y)? preparedPredictor = null)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
             H264FastIntraProbe probe = default;
             return SelectWithDifference<TAnalysis>(input, reference, target, x, y, range, prediction, token, interpolation,
-                quantizer, out estimatedVectorBits, lumaFirst, ref probe);
+                quantizer, out estimatedVectorBits, lumaFirst, ref probe, preparedPredictor);
         }
 
         internal static (int X, int Y, int Difference) SelectWithDifference<TAnalysis>(H264SourceMacroblock input,
             H264Picture reference, H264Picture target, int x, int y, int range, Span<byte> prediction,
             CancellationToken token, H264MotionReference? interpolation, int quantizer, out int estimatedVectorBits,
-            bool lumaFirst, scoped ref H264FastIntraProbe probe)
+            bool lumaFirst, scoped ref H264FastIntraProbe probe, (int X, int Y)? preparedPredictor = null)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
             token.ThrowIfCancellationRequested();
-            (int predictedX, int predictedY) = H264MotionPrediction.Predict(target, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
+            (int predictedX, int predictedY) = preparedPredictor ??
+                H264MotionPrediction.Predict(target, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
             H264MotionReference? wideReference = range > H264MotionReference.LocalSearchRange && interpolation is { HasQuarterLuma: true }
                 ? interpolation : null;
             int motionBitWeight = wideReference is not null && quantizer > 0

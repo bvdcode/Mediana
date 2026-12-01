@@ -56,6 +56,13 @@ namespace Mediana.Codecs.H264
             return sample with { ReferenceIndex = sample.ReferenceIndex / 2, Y = sample.Y * 2 };
         }
 
+        internal H264RasterMotion ReadRasterMotion()
+        {
+            ReadOnlySpan<byte> state = MotionStorage(H264ReferenceList.L0);
+            return new(Width, Height, FirstMacroblock, Modes, state[..lumaBlocks],
+                new H264StoredMotion(state[lumaBlocks..], lumaBlocks, motionComponentBytes == sizeof(int)));
+        }
+
         private H264MotionSample ReadMotion(ReadOnlySpan<byte> motion, int x, int y)
         {
             int index = BlockIndex(0, x, y);
