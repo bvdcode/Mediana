@@ -145,13 +145,13 @@ namespace Mediana.Streaming.Hls
         }
 
         /// <summary>Seeks through the existing index and encodes only the selected window after necessary decoder preroll.
-        /// Overlaps video preparation and encoding when more than one processor is available.
+        /// Overlaps video processing stages when more than one processor is available.
         /// Any failed output must be discarded. Cancellation and output failures do not change later requests.</summary>
         public ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination, CancellationToken cancellationToken = default) =>
             WriteSegmentAsync(number, destination, Environment.ProcessorCount > 1, cancellationToken);
 
-        /// <summary>Optionally overlap video preparation and encoding with bounded lookahead.
-        /// The queues can retain two prepared frames and eight encoded video packets against the allocator budget.
+        /// <summary>Optionally overlap video processing stages with bounded lookahead.
+        /// The queues can retain two video frames and eight encoded video packets against the allocator budget.
         /// All processing stages are joined before this operation returns.</summary>
         public async ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination, bool overlapVideoPreparation,
             CancellationToken cancellationToken)

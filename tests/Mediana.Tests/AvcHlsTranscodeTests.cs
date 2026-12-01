@@ -137,19 +137,23 @@ namespace Mediana.Tests
         }
 
         [Theory]
-        [InlineData(0, false)]
-        [InlineData(1, false)]
-        [InlineData(2, false)]
-        [InlineData(0, true)]
-        [InlineData(1, true)]
-        [InlineData(2, true)]
-        [InlineData(3, true)]
-        public async Task CancellationAndOutputFailuresReleaseAllWorkAndPermitIdenticalRetry(int failure, bool overlap)
+        [InlineData(0, false, false)]
+        [InlineData(1, false, false)]
+        [InlineData(2, false, false)]
+        [InlineData(0, true, false)]
+        [InlineData(1, true, false)]
+        [InlineData(2, true, false)]
+        [InlineData(3, true, false)]
+        [InlineData(1, true, true)]
+        [InlineData(2, true, true)]
+        [InlineData(3, true, true)]
+        public async Task CancellationAndOutputFailuresReleaseAllWorkAndPermitIdenticalRetry(int failure, bool overlap, bool scale)
         {
             MediaBufferAllocator allocator = new(4 * 1024 * 1024);
             await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
             await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
-            await using AvcHlsTranscodeSession session = Create(reader, allocator);
+            VideoPreparationOptions? preparation = scale ? new() { MaximumWidth = 32 } : null;
+            await using AvcHlsTranscodeSession session = Create(reader, allocator, preparation);
             long retained = allocator.AllocatedBytes;
             using CancellationTokenSource cancellation = new();
             using MpegTsTestOutput failed = new() { FailOnWrite = failure == 1 ? 2 : null, FailOnFlush = failure == 2 };
@@ -215,9 +219,10 @@ namespace Mediana.Tests
             await active;
         }
 
-        private static AvcHlsTranscodeSession Create(Mp4Reader reader, MediaBufferAllocator allocator) =>
+        private static AvcHlsTranscodeSession Create(Mp4Reader reader, MediaBufferAllocator allocator,
+            VideoPreparationOptions? preparation = null) =>
             AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), Format(),
-                new MediaDuration(1, new(1, 1)), allocator);
+                new MediaDuration(1, new(1, 1)), allocator, preparation: preparation);
 
         private static VideoFormat Format() => new(64, 48, VideoPixelFormat.Yuv420P8,
             new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left), new(1, 1));

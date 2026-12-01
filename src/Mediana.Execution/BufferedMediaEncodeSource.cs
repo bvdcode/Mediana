@@ -9,11 +9,11 @@ namespace Mediana.Execution
 {
     internal class BufferedMediaEncodeSource<TFrame> : IEncodedPacketSource where TFrame : class, IDisposable
     {
-        private const int PreparedFrameCapacity = 2;
+        private const int FrameCapacity = 2;
         private const int EncodedPacketCapacity = 8;
         private readonly Func<CancellationToken, ValueTask<TFrame?>> read;
         private readonly MediaEncodeSource<TFrame> encoder;
-        private readonly Channel<TFrame> frames = CreateQueue<TFrame>(PreparedFrameCapacity);
+        private readonly Channel<TFrame> frames = CreateQueue<TFrame>(FrameCapacity);
         private readonly Channel<MediaPacket> packets = CreateQueue<MediaPacket>(EncodedPacketCapacity);
         private CancellationTokenSource? lifetime;
         private Task? workers;
@@ -21,9 +21,15 @@ namespace Mediana.Execution
         private bool faulted;
 
         public BufferedMediaEncodeSource(Func<CancellationToken, ValueTask<TFrame?>> read, IMediaEncoder<TFrame> encoder)
+            : this(read, encoder, prepare: null)
+        {
+        }
+
+        public BufferedMediaEncodeSource(Func<CancellationToken, ValueTask<TFrame?>> read, IMediaEncoder<TFrame> encoder,
+            Func<TFrame, CancellationToken, TFrame>? prepare)
         {
             this.read = read;
-            this.encoder = new(ReadPreparedFrameAsync, encoder);
+            this.encoder = new(prepare is null ? ReadBufferedFrameAsync : token => ReadAndPrepareAsync(prepare, token), encoder);
         }
 
         public EncodedStreamInfo Stream => encoder.Stream;
@@ -62,7 +68,13 @@ namespace Mediana.Execution
             }
         }
 
-        private ValueTask<TFrame?> ReadPreparedFrameAsync(CancellationToken token) => ReadAsync(frames.Reader, token);
+        private ValueTask<TFrame?> ReadBufferedFrameAsync(CancellationToken token) => ReadAsync(frames.Reader, token);
+
+        private async ValueTask<TFrame?> ReadAndPrepareAsync(Func<TFrame, CancellationToken, TFrame> prepare, CancellationToken token)
+        {
+            using TFrame? frame = await ReadBufferedFrameAsync(token).ConfigureAwait(false);
+            return frame is null ? null : prepare(frame, token);
+        }
 
         private static async ValueTask<T?> ReadAsync<T>(ChannelReader<T> reader, CancellationToken token) where T : class
         {

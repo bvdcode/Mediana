@@ -44,9 +44,14 @@ namespace Mediana
             IMediaEncoder<VideoFrame> encoder = input.Resources.Own(request.Encoder.Create(preparation.OutputFormat, outputClock, input.Allocator, request.OutputStreamIndex));
             VideoFrame? opening = input.Resources.Own(first.Retain());
             MediaInputProgress progress = new();
-            IEncodedPacketSource source = request.BufferPreparedFrames
-                ? new BufferedMediaEncodeSource<VideoFrame>(ReadPreparedAsync, encoder)
-                : new MediaEncodeSource<VideoFrame>(ReadPreparedAsync, encoder, request.OverlapPreparation);
+            bool changesGeometry = first.Format.Width != preparation.OutputFormat.Width ||
+                first.Format.Height != preparation.OutputFormat.Height;
+            IEncodedPacketSource source = (request.BufferPreparedFrames, changesGeometry) switch
+            {
+                (true, true) => new BufferedMediaEncodeSource<VideoFrame>(ReadNextVideoAsync, encoder, PrepareVideo),
+                (true, false) => new BufferedMediaEncodeSource<VideoFrame>(ReadPreparedAsync, encoder),
+                (false, _) => new MediaEncodeSource<VideoFrame>(ReadPreparedAsync, encoder, request.OverlapPreparation)
+            };
             return new(source, () => new(stream.StreamIndex, encoder.Stream, progress.Frames, 0, 0, 0, null, null), progress);
 
             async ValueTask<VideoFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
@@ -57,9 +62,23 @@ namespace Mediana
 
             async ValueTask<VideoFrame?> ReadPreparedAsync(CancellationToken cancellationToken)
             {
-                using VideoFrame? frame = opening ?? await presentation.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
+                using VideoFrame? frame = await ReadNextVideoAsync(cancellationToken).ConfigureAwait(false);
+                return frame is null ? null : PrepareVideo(frame, cancellationToken);
+            }
+
+            ValueTask<VideoFrame?> ReadNextVideoAsync(CancellationToken cancellationToken)
+            {
+                if (opening is null)
+                {
+                    return presentation.ReadFrameAsync(cancellationToken);
+                }
+                VideoFrame frame = opening;
                 opening = null;
-                if (frame is null) { return null; }
+                return ValueTask.FromResult<VideoFrame?>(frame);
+            }
+
+            VideoFrame PrepareVideo(VideoFrame frame, CancellationToken cancellationToken)
+            {
                 progress.Add(frame.Duration);
                 return preparation.Apply(frame, cancellationToken);
             }
