@@ -9,6 +9,7 @@ Open container sessions, decode or encode video, and export frames. See [streami
 - [Decoding H.264](#decoding-h264)
 - [Creating a PNG preview](#creating-a-png-preview)
 - [Encoding H.264](#encoding-h264)
+- [H.264 benchmarks](#h264-benchmarks)
 - [Inspecting streams and metadata](#inspecting-streams-and-metadata)
 
 ## Reading MP4/MOV
@@ -174,29 +175,18 @@ frame at or after one second in the original media timeline. It restarts at a
 validated IDR access point and decodes forward from there, including reordered
 pictures. Null means the stream has ended.
 
-`H264RandomAccessInspector` examines AVC packets without reconstructing pictures.
-`IsIdr(packet)` ignores container key-frame flags and validates access-unit boundaries
-and all supported IDR slice headers, including their parameter references and picture
-identity. It requires a progressive 8-bit 4:2:0 IDR picture whose first slice starts at
-macroblock zero and whose remaining slices proceed in increasing order. It does not
-validate residual data or prove complete macroblock coverage. Full non-IDR slice
-headers, including B pictures, are not parsed by this
-inspection operation. Packet inspection uses the original configuration and any
-parameter sets carried within that packet, without retaining state between calls.
+`H264DecoderFactory` opens length-prefixed AVC access units with an `avcC`
+configuration. Register `H264AnnexBDecoderFactory` for Annex B access units or
+byte-range packets. Indexed Annex B access units can use the same seeking API.
+`H264RandomAccessInspector` identifies IDR access points from the bitstream and
+checks the slice headers and their parameter sets.
 
-The decoder accepts AVC length-prefixed packets with one complete
-picture and an initial avcC configuration. Supported pictures are progressive
-8-bit YUV 4:2:0 CAVLC or CABAC I/P/B with SPS/PPS scaling lists, including 4x4/8x8
-prediction and transforms.
-Decoding begins with an IDR; sequence changes through in-band SPS/PPS also
-require an IDR. Each output carries
-its own format, color information, sample aspect ratio, presentation timestamp and
-duration. Cropping is represented by visible plane offsets and row widths over
-immutable coded YUV storage; callers use `GetRow` or the declared plane layouts.
-Finished picture pixels are shared with independently owned output frames without
-a second pixel allocation. Rotation, edit lists and display aspect
-transforms are not applied. Missing packet timestamps remain absent; unspecified
-sample aspect ratio and CICP color codes remain unspecified.
+The decoder handles CAVLC and CABAC I/P/B pictures with SPS/PPS scaling lists,
+8-bit and 10-bit planar 4:2:0, 4:2:2 and 4:4:4, and interlaced frame/field
+reconstruction. See [10-bit decoding](h264-high10.md), [4:2:2](h264-chroma-422.md),
+[4:4:4 and RGB planes](h264-chroma-444.md), and [PAFF and MBAFF](h264-interlaced.md).
+Output frames retain the decoded picture allocation and expose visible plane
+geometry, sample aspect ratio, color, presentation timestamp and duration.
 
 See [decoded H.264 storage](h264-frame-memory.md) for ownership and resource checks.
 Identical direct-prediction motion is processed in larger regions; see
@@ -214,17 +204,9 @@ AVC stream copy to MPEG-TS/HLS writes source CICP colors into configuration and
 known in-band SPS parameters, preserving compressed pictures and other header
 syntax. ICC-only or unrepresentable descriptions fail before transport output.
 
-Picture order types 0, 1 and 2, bounded delayed output, IDR/MMCO resets, input
-completion, cancellation and buffer ownership have executable checks. SEI message
-boundaries are validated; payload semantics are not interpreted. Slices have independent
-prediction and entropy state; deblocking follows complete picture reconstruction,
-honouring each slice's controls and reference identities. Missing or overlapping
-macroblock ranges and conflicting picture identities or reference marking fail explicitly.
-Arbitrary slice order, slice groups, redundant slices,
-higher bit depths and inferred references for frame-number gaps are unsupported.
-H264DecoderOptions bounds picture
-pixels, configuration bytes, parameter-set bytes, NAL count and reference operations.
-Returned frames remain valid after reset or disposal until their owners release them.
+Executable checks cover picture order types 0, 1 and 2, delayed output, IDR/MMCO
+resets, input completion, cancellation and frame ownership. Deblocking follows
+complete picture reconstruction and uses each slice's filter settings.
 
 [Complete HD verification and CPU/memory measurements](real-hd.md) cover a
 full original 720p movie, every decoded picture, MPEG-TS copying and VOD HLS.
@@ -378,6 +360,7 @@ Unit tests and Native AOT execute the same preview checks.
 
 `H264Encoder` accepts progressive, even-sized 8-bit planar YUV 4:2:0 and
 writes Constrained Baseline AVC with CAVLC or Main profile AVC with CABAC.
+Set `H264EncoderOptions.EntropyCoding` to `H264EntropyCoding.Cabac` to select Main.
 IDR groups use a media-time interval. P pictures can copy or predict from the
 preceding reconstruction. With CABAC they can also use Intra16 prediction. Defaults are
 QP26, a two-second IDR interval and a 16-pixel motion-search range. An explicit
@@ -398,8 +381,25 @@ mediana -i input.mp4 output.ts --video-codec H264 --video-only --video-bit-rate 
 Optional `--width`/`--height` bounds apply YUV area filtering before encoding;
 [HLS variants](hls-encoding.md) share video decoding and align IDRs with the
 requested segment duration. See [H.264 contracts, algorithms and verification](h264-encoding.md)
-for the public API, complete independent I/P and adaptive-rate corpora, original
-all-IDR corpus and performance measurements. Full HRD conformance remains open.
+for the public API, I/P and adaptive-rate verification, and performance measurements.
+
+## H.264 benchmarks
+
+The following measurements use a 30-minute 720p24 source with 43,201 frames,
+Mediana Native AOT revision `8ce82257`, and FFmpeg 6.1.1 running on the same
+two performance cores. CPU time is user plus system time. Peak RSS is maximum
+resident process memory in decimal MB.
+
+| Workload | Compared with | Mediana CPU / peak RSS | Reference CPU / peak RSS |
+| --- | --- | ---: | ---: |
+| Decode the full video and hash every YUV frame | FFmpeg 6.1.1 | 415.131 s / 102 MB | 232.315 s / 103 MB |
+| Transcode to Constrained Baseline H.264 in MPEG-TS at a 10 Mbit/s target | FFmpeg 6.1.1 with libx264 `veryfast` | 1,345.048 s / 157 MB | 448.349 s / 143 MB |
+
+The decode hashes matched for all frames. The transcode measured 45.34 dB
+YUV PSNR for Mediana and 48.89 dB for libx264. See the
+[full measurements](performance/results/2026-11-06-expanded/README.md) and the
+[single-core CABAC comparison](h264-cabac-encoding.md#current-x264-comparison)
+against libx264 Main and `veryfast` at measured PSNR points.
 
 ## Inspecting streams and metadata
 

@@ -48,8 +48,10 @@ process. CPU is user plus system time. Memory is peak resident process memory.
 | Encode a 2560 × 2560 RGBA image to lossless WebP | `cwebp` 1.3.2 | 1.231 s / 146 MB | 3.508 s / 212 MB |
 | Decode a 596-second stereo FLAC to PCM16 WAVE | FFmpeg 6.1.1 | 2.610 s / 28 MB | 0.689 s / 54 MB |
 | Package a 30-minute AVC/AAC MP4 as MPEG-TS HLS | FFmpeg 6.1.1 | 4.446 s / 53 MB | 2.004 s / 96 MB |
+| Decode and hash 43,201 frames of 720p H.264 | FFmpeg 6.1.1 | 415.131 s / 102 MB | 232.315 s / 103 MB |
 
 [Full benchmark table](https://github.com/bvdcode/Mediana/blob/main/docs/performance/README.md) ·
+[H.264 decode and transcode](https://github.com/bvdcode/Mediana/blob/main/docs/video-guide.md#h264-benchmarks) ·
 [Measurement setup and versions](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-11-06-expanded/README.md)
 
 ## Documentation
