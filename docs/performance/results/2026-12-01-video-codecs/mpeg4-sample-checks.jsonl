@@ -1,0 +1,3 @@
+{"case": "mpeg4-720p-10s", "frames": 240, "samples": 331776000, "different_samples": 1297679, "max_absolute_error": 3, "rmse": 0.06297411319178434, "psnr_db": 72.14756240004428}
+{"case": "mpeg4-720p-60s", "frames": 1440, "samples": 1990656000, "different_samples": 7907629, "max_absolute_error": 3, "rmse": 0.06348318039852831, "psnr_db": 72.07763008793911}
+{"case": "mpeg4-noise", "frames": 96, "samples": 33177600, "different_samples": 970505, "max_absolute_error": 13, "rmse": 0.17343454563160524, "psnr_db": 63.348091471031715}

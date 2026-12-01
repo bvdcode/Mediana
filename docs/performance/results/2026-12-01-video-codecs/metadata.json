@@ -1,0 +1,666 @@
+{
+  "revision": "9e51f1fba40918698d7a21f3344d82287b7925ee",
+  "mediana_sha256": "111c9247e96ec1ba6c4360df29048dffcab89e0982aaad625bc35cdf59ed434d",
+  "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    11
+  ],
+  "repeats": 3,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp8-720p-10s",
+      "input": "vp8-720p-10s.webm",
+      "output_extension": ".framehash",
+      "description": "Complete vp8 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "vp8-720p-60s",
+      "input": "vp8-720p-60s.webm",
+      "output_extension": ".framehash",
+      "description": "Complete vp8 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "vp8-noise",
+      "input": "vp8-noise.webm",
+      "output_extension": ".framehash",
+      "description": "Complete vp8 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "vp9-720p-10s",
+      "input": "vp9-720p-10s.webm",
+      "output_extension": ".framehash",
+      "description": "Complete vp9 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "vp9-720p-60s",
+      "input": "vp9-720p-60s.webm",
+      "output_extension": ".framehash",
+      "description": "Complete vp9 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "vp9-noise",
+      "input": "vp9-noise.webm",
+      "output_extension": ".framehash",
+      "description": "Complete vp9 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "theora-720p-10s",
+      "input": "theora-720p-10s.ogv",
+      "output_extension": ".framehash",
+      "description": "Complete theora decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "theora-720p-60s",
+      "input": "theora-720p-60s.ogv",
+      "output_extension": ".framehash",
+      "description": "Complete theora decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "theora-noise",
+      "input": "theora-noise.ogv",
+      "output_extension": ".framehash",
+      "description": "Complete theora decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "mpeg4-720p-10s",
+      "input": "mpeg4-720p-10s.avi",
+      "output_extension": ".framehash",
+      "description": "Complete mpeg4 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "mpeg4-720p-60s",
+      "input": "mpeg4-720p-60s.avi",
+      "output_extension": ".framehash",
+      "description": "Complete mpeg4 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "mpeg4-noise",
+      "input": "mpeg4-noise.avi",
+      "output_extension": ".framehash",
+      "description": "Complete mpeg4 decode and per-frame native YUV SHA-256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-pooled",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {
+          "DOTNET_PROCESSOR_COUNT": "1"
+        },
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp8-720p-10s",
+      "filename": "vp8-720p-10s.webm",
+      "bytes": 317878,
+      "sha256": "48417bd741def9634213e4e127b63fe4a180f7ecec5bcd1214d19fb68720ee61"
+    },
+    {
+      "case": "vp8-720p-60s",
+      "filename": "vp8-720p-60s.webm",
+      "bytes": 1904934,
+      "sha256": "da6971ac03867aca274598a30a6036a8c85a4bfad0a8248973c722ba9580fc44"
+    },
+    {
+      "case": "vp8-noise",
+      "filename": "vp8-noise.webm",
+      "bytes": 129536,
+      "sha256": "35a75c1757a5a0b3e210e5fced84e947963357b466ced184a054034cb315b851"
+    },
+    {
+      "case": "vp9-720p-10s",
+      "filename": "vp9-720p-10s.webm",
+      "bytes": 4860154,
+      "sha256": "922f2ca11f81f5028603db9b24ecd27cb191a0d37269d00b5d27436726eb73c4"
+    },
+    {
+      "case": "vp9-720p-60s",
+      "filename": "vp9-720p-60s.webm",
+      "bytes": 29158584,
+      "sha256": "f73f62b93e8eacf6b8b299bd0ce9beda57da2ceb9e577aaa267e9fafcf85d8d6"
+    },
+    {
+      "case": "vp9-noise",
+      "filename": "vp9-noise.webm",
+      "bytes": 10386852,
+      "sha256": "03bf26d0d91eac8ee24e8f54c4727cf8d58dd2a446a9fbe557a368841be95087"
+    },
+    {
+      "case": "theora-720p-10s",
+      "filename": "theora-720p-10s.ogv",
+      "bytes": 4447815,
+      "sha256": "61917ebda5209b1dd4167c707eed185d89d5021c38233072261b467901df9cf6"
+    },
+    {
+      "case": "theora-720p-60s",
+      "filename": "theora-720p-60s.ogv",
+      "bytes": 26670000,
+      "sha256": "d9b0acb5df5238ecbe136644ffc2863b36db16b2bca6367cfc6a5fefcd059881"
+    },
+    {
+      "case": "theora-noise",
+      "filename": "theora-noise.ogv",
+      "bytes": 10436467,
+      "sha256": "b5aa2e88db4319f768fdad224d4f0e3d2b9431398344398db1200d5e34d76e18"
+    },
+    {
+      "case": "mpeg4-720p-10s",
+      "filename": "mpeg4-720p-10s.avi",
+      "bytes": 8088140,
+      "sha256": "486128555654c936431dfbb26c7a52a6bdb94f624c6455d1db7496731350545b"
+    },
+    {
+      "case": "mpeg4-720p-60s",
+      "filename": "mpeg4-720p-60s.avi",
+      "bytes": 48193506,
+      "sha256": "654d9b4b772ad36bb563b9b77a6011ed978fc7d7ca052e266f59c092f8b7e326"
+    },
+    {
+      "case": "mpeg4-noise",
+      "filename": "mpeg4-noise.avi",
+      "bytes": 12798338,
+      "sha256": "4fdc47adfd274f4e5b4aa5aa9a0c11891926384ccf2c45a490ca63b13d91a469"
+    }
+  ],
+  "host": {
+    "cpu": "Intel Core i5-12450H",
+    "core_type": "efficiency",
+    "ubuntu": "24.04.5 LTS",
+    "ram_gib": 39
+  },
+  "dotnet": "11.0.0 Release Native AOT",
+  "ffmpeg": "6.1.1-3ubuntu5",
+  "mediana_operations_sha256": "48b03dd198b32f4c259beb241c5648b7e215cee75219dc4bca0d71f47760e45f"
+}

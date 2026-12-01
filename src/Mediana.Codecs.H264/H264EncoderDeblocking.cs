@@ -18,7 +18,7 @@ namespace Mediana.Codecs.H264
         }
 
         public static void Apply(H264Picture picture, H264PictureParameterSet parameters, H264Picture? reference,
-            bool keyFrame, int quantizer, H264EncoderOptions encoderOptions, CancellationToken cancellationToken)
+            bool keyFrame, int quantizer, H264EncoderOptions encoderOptions, CancellationToken cancellationToken, bool varyingQuantizer)
         {
             if (encoderOptions.Deblocking is not H264DeblockingOptions options)
             {
@@ -36,8 +36,14 @@ namespace Mediana.Codecs.H264
             if (encoderOptions.EntropyCoding == H264EntropyCoding.Cabac &&
                 H264CodedBlockFlags.Supports(picture.Sequence) && !parameters.Transform8x8)
             {
-                // CABAC I/P encoding uses one QP per picture and one 16x16 prediction per inter macroblock.
-                H264Deblocking.ApplyCabacEncoderProgressive420(picture, header, cancellationToken);
+                if (varyingQuantizer)
+                {
+                    H264Deblocking.ApplyVariableQuantizerCabacEncoder(picture, header, cancellationToken);
+                }
+                else
+                {
+                    H264Deblocking.ApplyCabacEncoderProgressive420(picture, header, cancellationToken);
+                }
                 return;
             }
             H264Deblocking.ApplySingleReference(picture, header, reference?.Identity, cancellationToken);

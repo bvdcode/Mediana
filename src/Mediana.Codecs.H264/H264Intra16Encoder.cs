@@ -31,7 +31,7 @@ namespace Mediana.Codecs.H264
 
         public static void WriteCabac(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
             int address, int x, int y, int quantizer, int mode, int chromaMode, ReadOnlySpan<byte> prediction,
-            Span<int> coefficients, bool lumaMatchesPrediction)
+            Span<int> coefficients, bool lumaMatchesPrediction, int delta = 0)
         {
             int intraPattern;
             if (lumaMatchesPrediction)
@@ -45,7 +45,7 @@ namespace Mediana.Codecs.H264
             }
             syntax.WriteIntra16Type(address, mode, intraPattern);
             syntax.WriteChromaMode(address, chromaMode);
-            syntax.WriteQuantizerDelta(0);
+            syntax.WriteQuantizerDelta(delta);
             TryWrite(syntax, target, x, y, quantizer, intraPattern, prediction, coefficients);
         }
 

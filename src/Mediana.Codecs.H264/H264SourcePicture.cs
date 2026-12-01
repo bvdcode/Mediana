@@ -37,7 +37,7 @@ namespace Mediana.Codecs.H264
             return blocks;
         }
 
-        public int MatchingStationaryRun(H264Picture reference, int x, int y, H264SkipResidualBounds bounds)
+        public int MatchingStationaryRun(H264Picture reference, int x, int y, H264SkipResidualBounds bounds, ReadOnlySpan<sbyte> offsets = default, int address = 0, int sliceQp = 0)
         {
             int blocks = (luma.RowBytes - x) / 16;
             if (blocks <= 0 || y > luma.Height - 16)
@@ -59,8 +59,10 @@ namespace Mediana.Codecs.H264
             {
                 int lumaX = x + match * 16;
                 int chromaX = lumaX / 2;
-                if (!bounds.MatchesLuma(pixels[(lumaRow + lumaX)..], luma.Stride, referenceLuma[lumaX..], referenceLumaStride) ||
-                    !bounds.MatchesChroma(pixels[(blueRow + chromaX)..], blue.Stride, pixels[(redRow + chromaX)..], red.Stride,
+                H264SkipResidualBounds localBounds = offsets.IsEmpty ? bounds :
+                    H264ForwardTransform.GetSkipBounds(Math.Clamp(sliceQp + offsets[address + match], 0, 51));
+                if (!localBounds.MatchesLuma(pixels[(lumaRow + lumaX)..], luma.Stride, referenceLuma[lumaX..], referenceLumaStride) ||
+                    !localBounds.MatchesChroma(pixels[(blueRow + chromaX)..], blue.Stride, pixels[(redRow + chromaX)..], red.Stride,
                         referenceBlue[chromaX..], referenceRed[chromaX..], referenceChromaStride))
                 {
                     break;

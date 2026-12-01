@@ -2,8 +2,9 @@
 
 Standalone comparison of Mediana.Drawing with ImageSharp 4.1.3, ImageSharp.Drawing 3.1.3 and Fonts 3.2.0, resolved through EasyExtensions.Drawing 3.0.95. The reference dependency belongs to this executable only.
 
-The [6 November 2026 results](results/2026-11-06/README.md) contain all 111 workloads,
-618 process measurements and 84 quality checks, including missed speed and memory targets.
+The [December 1 results](results/2026-12-01/README.md) cover all 111 workloads,
+618 process measurements and 84 quality checks on .NET 11. The
+[November results](results/2026-11-06/README.md) document the original comparison.
 
 Both engines receive the same geometry, font file, font size, baseline and text. Antialiasing runs at the requested canvas resolution. Font hinting and the reference text contrast boost are disabled to compare fractional area coverage. Full text layout uses each engine's kerning and measurement; differences in shaping and truncation require separate quality inspection.
 

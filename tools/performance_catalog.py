@@ -38,6 +38,7 @@ class Result:
     mediana_peak_rss_bytes: str
     report: str
     quality: str
+    cpu_model: str
 
 
 def load_comparisons(path: Path, identifiers: set[str]) -> list[Comparison]:
@@ -85,6 +86,8 @@ def load_results(path: Path, cases: list[Comparison]) -> dict[str, Result]:
             or not item.quality.strip()
         ):
             raise ValueError(f"Unknown measured case or missing report: {item.case}")
+        if not item.cpu_model.strip():
+            raise ValueError(f"Missing CPU model: {item.case}")
         for engine in ("alternative", "mediana"):
             for metric in ("elapsed_seconds", "cpu_seconds", "peak_rss_bytes"):
                 value = float(getattr(item, f"{engine}_{metric}"))
@@ -128,11 +131,11 @@ def render_performance(
     _, suffix = remainder.split(end)
     lines = [
         (
-            "| Case | Operation / representative workload | Track | Compared with | "
+            "| Case | Operation / representative workload | Track | Compared with | CPU model | "
             "Reference CPU / elapsed / peak RSS | "
             "Mediana CPU / elapsed / peak RSS | Elapsed Δ | CPU Δ | Evidence |"
         ),
-        "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
+        "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
     ]
     for item in cases:
         result = results.get(item.id)
@@ -141,10 +144,12 @@ def render_performance(
             mediana_metrics = metrics(result, "mediana")
             elapsed_change = percent_change(result, "elapsed_seconds")
             cpu_change = percent_change(result, "cpu_seconds")
+            cpu_model = result.cpu_model
             evidence = f"[Measurements]({result.report}) · {result.quality}"
         else:
             reference_metrics = mediana_metrics = "—"
             elapsed_change = cpu_change = "—"
+            cpu_model = "—"
             evidence = (
                 f"[Related measurements]({item.report}); target run open"
                 if item.report
@@ -155,6 +160,7 @@ def render_performance(
             f"{item.operation}: {item.workload}",
             item.track,
             item.alternative,
+            cpu_model,
             reference_metrics,
             mediana_metrics,
             elapsed_change,

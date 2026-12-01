@@ -10,7 +10,7 @@ namespace Mediana.Codecs.H264
 
         internal static bool TryWrite(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
             int address, int x, int y, int qp, int temporalDifference, int estimatedVectorBits,
-            Span<byte> intra, H264FastIntraScore? knownScore, H264FastIntraLumaScore? knownLuma, Span<int> coefficients)
+            Span<byte> intra, H264FastIntraScore? knownScore, H264FastIntraLumaScore? knownLuma, Span<int> coefficients, int delta = 0)
         {
             int intraBudget = temporalDifference - SignalingDifference(qp, estimatedVectorBits);
             if (intraBudget <= 0)
@@ -23,7 +23,7 @@ namespace Mediana.Codecs.H264
             {
                 return false;
             }
-            Write(syntax, source, target, address, x, y, qp, score, intra, coefficients);
+            Write(syntax, source, target, address, x, y, qp, score, intra, coefficients, delta);
             return true;
         }
 
@@ -47,7 +47,7 @@ namespace Mediana.Codecs.H264
         }
 
         internal static void Write(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
-            int address, int x, int y, int qp, H264FastIntraScore score, Span<byte> intra, Span<int> coefficients)
+            int address, int x, int y, int qp, H264FastIntraScore score, Span<byte> intra, Span<int> coefficients, int delta = 0)
         {
             bool lumaMatchesPrediction = score.Luma == 0;
             if (!lumaMatchesPrediction)
@@ -56,7 +56,7 @@ namespace Mediana.Codecs.H264
             }
             syntax.WriteSkip(address, false);
             H264Intra16Encoder.WriteCabac(syntax, source, target, address, x, y, qp, score.Mode, score.ChromaMode, intra,
-                coefficients, lumaMatchesPrediction);
+                coefficients, lumaMatchesPrediction, delta);
         }
 
         internal static int SignalingDifference(int qp, int estimatedVectorBits)

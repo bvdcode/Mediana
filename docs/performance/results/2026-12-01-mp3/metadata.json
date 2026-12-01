@@ -1,0 +1,24 @@
+{
+  "revision": "9e51f1fba40918698d7a21f3344d82287b7925ee",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpu": 9,
+  "cpu_type": "efficiency",
+  "os": "Ubuntu 24.04.5 LTS x64",
+  "dotnet": "11.0.0 Release Native AOT",
+  "ffmpeg": "6.1.1-3ubuntu5",
+  "inputs": {
+    "film": "11572352cde56d851df9f333ce3348dc6f20cccbf90cf946dfb60e5443b2ad81",
+    "mixed": "9740aed7560e5c2aca827e9b0bc8c878415a16f5768059de73da530a072acd0b"
+  },
+  "mediana_sha256": "111c9247e96ec1ba6c4360df29048dffcab89e0982aaad625bc35cdf59ed434d",
+  "sample_rate": 48000,
+  "channels": 2,
+  "encoded_rate": 192000,
+  "duration_seconds": 30,
+  "film_offset_seconds": 90,
+  "mixed_input": {
+    "common": "0.12*sin(2*PI*53*t)+0.04*sin(2*PI*73*t)",
+    "left": "0.39*sin(2*PI*440*t)+0.26*sin(2*PI*773*t)+0.09*exp(-30*mod(t,0.71))*sin(2*PI*3901*t)+common",
+    "right": "0.34*sin(2*PI*220*t)+0.24*sin(2*PI*1321*t)+0.09*exp(-35*mod(t,0.87))*sin(2*PI*3901*t)+common"
+  }
+}

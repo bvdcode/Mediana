@@ -8,7 +8,7 @@ namespace Mediana.Codecs.H264
 {
     /// <summary>Decodes arithmetic bins under H.264 clauses 9.3.1.2 and 9.3.3.2.</summary>
     /// <remarks>On termination, returns any unread lookahead before the caller resumes reading raw bits.</remarks>
-    internal class H264CabacDecoder
+    internal partial class H264CabacDecoder
     {
         private const int FractionBits = 22;
         private const uint Fraction = 1u << FractionBits;
@@ -44,6 +44,13 @@ namespace Mediana.Codecs.H264
         public bool ReadBin(ref H264BitReader bits, ref H264CabacContext context)
         {
             EnsureActive();
+            return ReadActiveBin(ref bits, ref range, ref distance, ref context);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool ReadActiveBin(ref H264BitReader bits, ref int range, ref uint distance,
+            ref H264CabacContext context)
+        {
             int packed = context.Packed;
             uint decision = Decisions[(packed << 2) | ((range >> 6) & 3)];
             int lpsRange = (byte)decision;
@@ -57,7 +64,7 @@ namespace Mediana.Codecs.H264
             context = new((byte)(decision >> (8 + (lpsMask & 8))));
             range = ((mpsRange & ~lpsMask) | (lpsRange & lpsMask)) << shift;
             distance = (distance - (lpsWidth & ~(uint)lpsMask)) << shift;
-            RefillIfNeeded(ref bits);
+            RefillIfNeeded(ref bits, range, ref distance);
             return ((packed ^ lpsMask) & 1) != 0;
         }
 
@@ -81,19 +88,19 @@ namespace Mediana.Codecs.H264
         public bool ReadBypass(ref H264BitReader bits)
         {
             EnsureActive();
-            return BypassCore(ref bits);
+            return BypassCore(ref bits, range, ref distance);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private bool BypassCore(ref H264BitReader bits)
+        private static bool BypassCore(ref H264BitReader bits, int range, ref uint distance)
         {
-            uint boundary = IntervalWidth;
+            uint boundary = (uint)range << FractionBits;
             // The shifted input can cross the interval boundary before the bypass decision.
             uint shiftedDistance = unchecked((distance << 1) - boundary);
             if ((shiftedDistance & (Fraction - 1)) == 0)
             {
                 distance = shiftedDistance;
-                Refill(ref bits);
+                Refill(ref bits, range, ref distance);
                 shiftedDistance = distance;
             }
             int upperHalfMask = unchecked((int)(shiftedDistance - 1)) >> 31;
@@ -109,7 +116,7 @@ namespace Mediana.Codecs.H264
             uint value = 0;
             for (int index = 0; index < count; index++)
             {
-                value = (value << 1) | (BypassCore(ref bits) ? 1u : 0u);
+                value = (value << 1) | (BypassCore(ref bits, range, ref distance) ? 1u : 0u);
             }
             return value;
         }
@@ -138,28 +145,29 @@ namespace Mediana.Codecs.H264
             int shift = 8 - BitOperations.Log2((uint)range);
             range <<= shift;
             distance <<= shift;
-            RefillIfNeeded(ref bits);
+            RefillIfNeeded(ref bits, range, ref distance);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void RefillIfNeeded(ref H264BitReader bits)
+        private static void RefillIfNeeded(ref H264BitReader bits, int range, ref uint distance)
         {
             if ((distance & (Fraction - 1)) == 0)
             {
-                Refill(ref bits);
+                Refill(ref bits, range, ref distance);
             }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void Refill(ref H264BitReader bits)
+        private static void Refill(ref H264BitReader bits, int range, ref uint distance)
         {
-            uint inputWord = InputWord;
+            uint width = (uint)range << FractionBits;
+            uint inputWord = unchecked(width - distance);
             int marker = BitOperations.TrailingZeroCount(inputWord);
             int required = marker - (FractionBits - 1);
             uint input = bits.ReadCabacLookahead(required, FractionBits - 1 + required, out int count);
             int start = FractionBits + required - count;
             uint buffered = (inputWord ^ (1u << marker)) | (input << start) | (1u << (start - 1));
-            distance = unchecked(IntervalWidth - buffered);
+            distance = unchecked(width - buffered);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

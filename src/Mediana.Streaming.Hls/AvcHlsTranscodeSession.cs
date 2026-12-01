@@ -153,8 +153,26 @@ namespace Mediana.Streaming.Hls
         /// <summary>Optionally overlap video processing stages with bounded lookahead.
         /// The queues can retain two video frames and eight encoded video packets against the allocator budget.
         /// All processing stages are joined before this operation returns.</summary>
-        public async ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination, bool overlapVideoPreparation,
+        public ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination, bool overlapVideoPreparation,
+            CancellationToken cancellationToken) =>
+            WriteSegmentCoreAsync(number, destination, overlapVideoPreparation, null, cancellationToken);
+
+        /// <summary>Encodes a window within the supplied input and video frame limits.</summary>
+        public ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination, AvcHlsSegmentOptions segmentOptions,
             CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(segmentOptions);
+            ArgumentNullException.ThrowIfNull(segmentOptions.Input);
+            if (segmentOptions.ParallelVideoFrameCapacity is int capacity)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+            }
+            bool overlap = segmentOptions.ParallelVideoFrameCapacity.HasValue || Environment.ProcessorCount > 1;
+            return WriteSegmentCoreAsync(number, destination, overlap, segmentOptions, cancellationToken);
+        }
+
+        private async ValueTask<HlsMediaSegment> WriteSegmentCoreAsync(int number, Stream destination, bool overlapVideoPreparation,
+            AvcHlsSegmentOptions? segmentOptions, CancellationToken cancellationToken)
         {
             Enter();
             try
@@ -170,11 +188,13 @@ namespace Mediana.Streaming.Hls
                     new H264EncoderFactory(options), preparationOptions, track.TimeBase, VideoIntervalAlignment.CompleteFrames)
                     {
                         BufferPreparedFrames = overlapVideoPreparation,
+                        IndependentGroupFrameCapacity = segmentOptions?.ParallelVideoFrameCapacity,
                         DiscardUnusedPreroll = true
                     }];
                 if (audio?.CreateRequest(window) is MediaTrackRequest audioRequest) { requests.Add(audioRequest); }
                 await using MediaProcessingSession processing = await engine.OpenProcessingAsync(reader, requests, allocator,
-                    new() { Selection = new(window.Start, window.End) }, cancellationToken).ConfigureAwait(false);
+                    new() { Selection = new(window.Start, window.End), Input = segmentOptions?.Input ?? new() },
+                    cancellationToken).ConfigureAwait(false);
                 foreach (EncodedStreamInfo stream in processing.Streams)
                 {
                     EncodedStreamInfo expected = Streams.Single(item => item.StreamIndex == stream.StreamIndex);

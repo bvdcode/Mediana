@@ -51,6 +51,9 @@ reverse seeks and complete AVC encoding for all nine container fixtures.
 
 ## Complete decode performance
 
+[December 1 results](performance/results/2026-12-01-video-codecs/README.md)
+compare three complete Theora decodes with FFmpeg 6.1.1 on .NET 11 Native AOT.
+
 Mediana records CPU and elapsed time from the operation inside a fresh .NET
 process, including compilation reached within it. It excludes host startup before
 the operation. FFmpeg records the complete child process, including executable

@@ -44,6 +44,12 @@ namespace Mediana.Codecs.H264
         private static Vector128<uint> SumGroups(ReadOnlySpan<byte> samples, int offset)
         {
             Vector128<byte> row = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)offset);
+            return SumGroupsOfFour(row);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static Vector128<uint> SumGroupsOfFour(Vector128<byte> row)
+        {
             if (Ssse3.IsSupported)
             {
                 Vector128<short> pairs = Ssse3.MultiplyAddAdjacent(row, Vector128<sbyte>.One);

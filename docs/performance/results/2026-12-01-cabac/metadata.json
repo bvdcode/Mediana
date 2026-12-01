@@ -1,0 +1,22 @@
+{
+  "revision": "9e51f1fba40918698d7a21f3344d82287b7925ee",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpus": [
+    9
+  ],
+  "cpu_core_type": "efficiency",
+  "os": "Ubuntu 24.04.5 LTS x64",
+  "runtime": ".NET 11.0.0 Release Native AOT",
+  "mediana_sha256": "48b03dd198b32f4c259beb241c5648b7e215cee75219dc4bca0d71f47760e45f",
+  "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "input_sha256": {
+    "natural": "d62a4e9e7e62bf1514259bbc103ab28fd3a17fc7a36ac647c423c98f677d87bb",
+    "motion": "2fef5f1af6fa8f87b4363600775b546f8bbcb9c81fa17b0debca7cdb8b34d61e",
+    "flat": "32c4b9ee9f51961b43d95bfb0fe45603e06d5d856c5a2ccb0dffa346328b8c62"
+  },
+  "measurement_order": "Mediana/reference ABBABAABABBA",
+  "output_storage": "tmpfs",
+  "mediana": "Y4M input, QP 26, GOP 48, Main/CABAC Fast, no deblocking, unpooled",
+  "x264_common": "veryfast Main/CABAC, GOP48, keyint_min48, no scene cuts or B frames, one ref and one thread",
+  "x264_default": "veryfast with one thread and preset defaults for profile, references, GOP and B frames"
+}

@@ -8,12 +8,12 @@ namespace Mediana.Codecs.H264
     /// <summary>Reads frame and field transform coefficients in scan order under H.264 clause 7.3.5.3.3.</summary>
     internal static partial class H264CabacResidual
     {
-        private const int Frame8x8SignificantBase = 402;
+        internal const int Frame8x8SignificantBase = 402;
         private const int Frame8x8LastBase = 417;
         private const int Frame8x8LevelBase = 426;
 
         // Rec. ITU-T H.264, Table 9-43 (frame-coded 8x8 significance contexts).
-        private static ReadOnlySpan<byte> Significant8x8 =>
+        internal static ReadOnlySpan<byte> Significant8x8 =>
             [0, 1, 2, 3, 4, 5, 5, 4, 4, 3, 3, 4, 4, 4, 5, 5,
                 4, 4, 4, 4, 3, 3, 6, 7, 7, 7, 8, 9, 10, 9, 8, 7,
                 7, 6, 11, 12, 13, 11, 6, 7, 8, 9, 14, 10, 9, 8, 6, 11,
@@ -32,7 +32,7 @@ namespace Mediana.Codecs.H264
         private static ReadOnlySpan<byte> ChromaDc422Contexts => [0, 0, 1, 1, 2, 2, 2];
 
         // Rec. ITU-T H.264, Table 9-43 (last_significant_coeff_flag for 8x8 blocks).
-        private static ReadOnlySpan<byte> Last8x8 =>
+        internal static ReadOnlySpan<byte> Last8x8 =>
         [
             0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
             2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
@@ -99,18 +99,20 @@ namespace Mediana.Codecs.H264
                 coefficients, bitDepth, field);
         }
 
+        internal static void ReadPreparedLuma8x8(ref H264BitReader bits, H264CabacReader reader, int qp,
+            scoped Span<int> coefficients, out H264ResidualSymmetry symmetry, out int dcLevel) =>
+            reader.ReadPreparedBlock(ref bits, qp, coefficients, out symmetry, out dcLevel);
+
         internal static int ReadProgressiveBlock(ref H264BitReader bits, H264CabacReader reader,
             H264ResidualCategory category, int context, scoped Span<int> coefficients)
         {
-            if (!reader.Read(ref bits, 85 + (int)category * 4 + context))
+            (int count, int significant, int last, int level, int continuation) = FrameContexts(category, coefficients.Length);
+            if (count != coefficients.Length || count is not (4 or 15 or 16) || (uint)context > 3)
             {
-                coefficients.Clear();
-                return 0;
+                throw new ArgumentException("The coefficient count or context does not match the progressive CABAC block category.");
             }
-            (int count, int significantBase, int lastBase, int levelBase, int continuationLimit) = FrameContexts(category, coefficients.Length);
-            coefficients.Clear();
-            return ReadCoefficients(ref bits, reader, count, significantBase, lastBase, levelBase, continuationLimit,
-                coefficients, 8, field: false);
+            return reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
+                significant, last, level, continuation, coefficients);
         }
 
         private static (int Count, int Significant, int Last, int Level, int ContinuationLimit) FrameContexts(
@@ -175,20 +177,23 @@ namespace Mediana.Codecs.H264
             int coefficientBits, ref int equalOne, ref int greaterOne)
         {
             int firstContext = greaterOne == 0 ? Math.Min(4, 1 + equalOne) : 0;
-            int magnitude = 1;
-            if (reader.Read(ref bits, levelBase + firstContext))
+            int unit = reader.ReadSignedUnitOrMagnitude(ref bits, levelBase + firstContext);
+            if (unit != 0)
             {
-                int continuation = levelBase + 5 + Math.Min(continuationLimit, greaterOne);
-                int prefix = 1;
-                while (prefix < 14 && reader.Read(ref bits, continuation))
-                {
-                    prefix++;
-                }
-                magnitude = prefix + 1;
-                if (prefix == 14)
-                {
-                    magnitude += ReadExpGolomb(ref bits, reader, coefficientBits);
-                }
+                equalOne++;
+                return unit;
+            }
+
+            int continuation = levelBase + 5 + Math.Min(continuationLimit, greaterOne);
+            int prefix = 1;
+            while (prefix < 14 && reader.Read(ref bits, continuation))
+            {
+                prefix++;
+            }
+            int magnitude = prefix + 1;
+            if (prefix == 14)
+            {
+                magnitude += ReadExpGolomb(ref bits, reader, coefficientBits);
             }
             int signed = reader.Bypass(ref bits) ? -magnitude : magnitude;
             int magnitudeLimit = 1 << coefficientBits;
@@ -196,14 +201,7 @@ namespace Mediana.Codecs.H264
             {
                 throw new InvalidDataException("The H.264 CABAC coefficient exceeds the declared transform precision.");
             }
-            if (magnitude == 1)
-            {
-                equalOne++;
-            }
-            else
-            {
-                greaterOne++;
-            }
+            greaterOne++;
             return signed;
         }
 

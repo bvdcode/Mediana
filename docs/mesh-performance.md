@@ -1,5 +1,8 @@
 # Mesh CPU, memory and output comparison
 
+The [December 1 comparison](performance/results/2026-12-01-refresh/README.md#mesh-rendering-vs-rendernet)
+repeats the six-model comparison under .NET 11 on an Intel Core i5-12450H.
+
 `Mediana.Models.Mesh` is compared with the original Render.NET Mesh source at
 [`8d2a437`](https://github.com/bvdcode/Render.NET/tree/8d2a4375c719c9bc394f755a4c989ed685bd36b6).
 The candidate includes single-pass bounded OPC XML parsing. Both implementations

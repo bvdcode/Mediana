@@ -16,14 +16,7 @@ namespace Mediana.Codecs.H264
             ReadOnlySpan<byte> quantizers = picture.Quantizers;
             Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[52];
             Span<ushort> chromaQps = stackalloc ushort[52];
-            H264PictureParameterSet parameters = header.Picture;
-            for (int qp = 0; qp < thresholds.Length; qp++)
-            {
-                thresholds[qp] = Thresholds(qp, qp, header);
-                int cb = picture.ChromaQuantizer.ChromaValue(qp, parameters.ChromaQpOffset);
-                int cr = picture.ChromaQuantizer.ChromaValue(qp, parameters.SecondChromaQpOffset);
-                chromaQps[qp] = (ushort)(cb | cr << 8);
-            }
+            FillProgressiveThresholds(picture, header, thresholds, chromaQps);
 
             Span<byte> yPlane = picture.Plane(0);
             Span<byte> cbPlane = picture.Plane(1);
@@ -71,6 +64,19 @@ namespace Mediana.Codecs.H264
                     x = 0;
                     y += 16;
                 }
+            }
+        }
+
+        private static void FillProgressiveThresholds(H264Picture picture, H264SliceHeader header,
+            Span<H264DeblockingThresholds> thresholds, Span<ushort> chromaQps)
+        {
+            H264PictureParameterSet parameters = header.Picture;
+            for (int qp = 0; qp < thresholds.Length; qp++)
+            {
+                thresholds[qp] = Thresholds(qp, qp, header);
+                int cb = picture.ChromaQuantizer.ChromaValue(qp, parameters.ChromaQpOffset);
+                int cr = picture.ChromaQuantizer.ChromaValue(qp, parameters.SecondChromaQpOffset);
+                chromaQps[qp] = (ushort)(cb | cr << 8);
             }
         }
 
