@@ -38,7 +38,7 @@ namespace Mediana.Containers.Mp4
                 (MediaKind.Audio, "ac-3" or "ec-3") => ParseAc3(entry, budget),
                 (MediaKind.Data, "tmcd") => ParseTimecode(entry),
                 (MediaKind.Data, "mebx") => new(entry.Type, "mebx", StreamFormats.QuickTimeBoxedMetadata, entry.Payload[8..]),
-                _ => throw new NotSupportedException($"MP4 sample entry '{entry.Type}' is not supported.")
+                _ => throw new NotSupportedException($"MP4 sample entry '{Mp4Binary.FormatFourCc(entry.Type)}' is not supported.")
             };
         }
 

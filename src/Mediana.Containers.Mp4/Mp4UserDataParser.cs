@@ -68,7 +68,7 @@ namespace Mediana.Containers.Mp4
                     }
                     break;
                 default:
-                    throw new NotSupportedException($"QuickTime user-data type '{box.Type}' is not supported.");
+                    throw new NotSupportedException($"QuickTime user-data type '{Mp4Binary.FormatFourCc(box.Type)}' is not supported.");
             }
             budget.TakeMetadataText(text.Length);
             return new(box.Type, payload.Length, encoding.GetString(text), code, language, sourcePath);

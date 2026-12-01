@@ -35,6 +35,18 @@ namespace Mediana.Containers.Mp4
         public static string FourCc(ReadOnlySpan<byte> data, int offset) =>
             Encoding.Latin1.GetString(Range(data, offset, 4));
 
+        public static string FormatFourCc(string type)
+        {
+            foreach (char character in type)
+            {
+                if (character is < ' ' or (>= '\u007f' and <= '\u00a0') or '\u00ad')
+                {
+                    return $"{(byte)type[0]:X2} {(byte)type[1]:X2} {(byte)type[2]:X2} {(byte)type[3]:X2}";
+                }
+            }
+            return type;
+        }
+
         public static void FullBox(ReadOnlySpan<byte> data, byte version = 0, bool allowFlags = false)
         {
             uint header = UInt32(data, 0);
