@@ -5,7 +5,8 @@ Ubuntu 24.04.5 LTS x64, Linux 6.8.0-149, glibc 2.39 · 39 GiB host RAM (32 GiB
 cgroup limit) · .NET SDK 11.0.100 and runtime 11.0.0.
 
 [Results and percentage differences](../../README.md#workloads) ·
-[Individual timings](measurements.jsonl) · [Output checks](validation.jsonl) ·
+[Individual timings](measurements.jsonl) · [Medians and ranges](ranges.csv) ·
+[Output checks](validation.jsonl) ·
 [Input hashes, builds and exact arguments](metadata.json)
 
 ## Measurement conditions

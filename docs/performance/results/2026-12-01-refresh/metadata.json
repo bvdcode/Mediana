@@ -28,6 +28,7 @@
   },
   "references": {
     "ffmpeg": "6.1.1-3ubuntu5",
+    "libx264": "0.164.3108+git31e19f9",
     "libheif": "1.23.2",
     "libde265": "1.1.1",
     "pillow": "13.0.0",
@@ -1409,6 +1410,80 @@
         },
         {
           "case": "hls-segment-30m",
+          "filename": "video-30m.mp4",
+          "bytes": 1259053613,
+          "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+          "matches_november_input": true
+        }
+      ]
+    },
+    "video": {
+      "revision": "9e51f1fba40918698d7a21f3344d82287b7925ee",
+      "mediana_sha256": "111c9247e96ec1ba6c4360df29048dffcab89e0982aaad625bc35cdf59ed434d",
+      "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "cpus": [
+        0,
+        6
+      ],
+      "repeats": 3,
+      "scope": "fresh process, complete command, warm filesystem cache",
+      "output_storage": "temporary decoded pair, validation and removal outside timing",
+      "resource_accounting": {
+        "cpu": "wait4 user + system, including GNU time and waited descendants",
+        "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+        "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+      },
+      "manifest": [
+        {
+          "id": "avc-decode-30m",
+          "input": "video-30m.mp4",
+          "description": "Every native YUV420P8 frame, including SHA-256 and presentation timing, for complete 1800-second 720p24 AVC stream",
+          "output_extension": ".framehash",
+          "mediana": {
+            "environment": {},
+            "output": "{output}",
+            "tool": "mediana_operations",
+            "arguments": [
+              "video",
+              "{input}",
+              "{output}"
+            ]
+          },
+          "alternative": {
+            "environment": {},
+            "output": "{output}",
+            "tool": "ffmpeg",
+            "arguments": [
+              "-nostdin",
+              "-v",
+              "error",
+              "-xerror",
+              "-threads",
+              "2",
+              "-i",
+              "{input}",
+              "-map",
+              "0:v:0",
+              "-an",
+              "-pix_fmt",
+              "yuv420p",
+              "-fps_mode",
+              "passthrough",
+              "-threads",
+              "2",
+              "-f",
+              "framehash",
+              "-hash",
+              "sha256",
+              "{output}"
+            ]
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "case": "avc-decode-30m",
           "filename": "video-30m.mp4",
           "bytes": 1259053613,
           "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",

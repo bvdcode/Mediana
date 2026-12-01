@@ -81,6 +81,10 @@ its output is not an interchangeable reference for every HEVC sample position.
 
 ## Whole-file measurements
 
+[December 1 measurements](performance/results/2026-12-01-chroma/README.md)
+cover all four filters on both photographs with .NET 11 Native AOT. The
+complete RGBA output hashes match the November series below.
+
 The [raw runs and output hashes](chroma-reconstruction-results.json) and
 [median table](chroma-reconstruction-results.csv) compare `92dc2f3` with phase-table
 reuse in `f441f05`. Both builds use Release Native AOT, .NET SDK 10.0.403 and an

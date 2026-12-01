@@ -1,0 +1,19 @@
+{
+  "revision": "9e51f1fba40918698d7a21f3344d82287b7925ee",
+  "date": "2026-12-01",
+  "processor": "Intel Core i5-12450H",
+  "logical_cpus": [
+    0,
+    6
+  ],
+  "core_type": "performance",
+  "os": "Ubuntu 24.04.5 LTS x64",
+  "dotnet": "11.0.0 Release Native AOT",
+  "input_sha256": {
+    "12mp": "74621a8ea1cb5a6f4ed3c06f31c87dea455371611764ef181ed290ac48ed77b8",
+    "200mp": "3389ceeeb26f160093e27fbb45b9fd2d781e8e65fe624e6083d7fffe3ffed490"
+  },
+  "mediana_sha256": "318eb191dfd4501c95744b3e54088d2fc6dffbec3845978fae17f29dfe751d70",
+  "output_storage": "tmpfs",
+  "validation": "All outputs match the complete November phase-table output SHA-256."
+}
