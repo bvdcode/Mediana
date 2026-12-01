@@ -1,0 +1,16 @@
+{
+  "revision": "9e51f1fba40918698d7a21f3344d82287b7925ee",
+  "date": "2026-12-01",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpus": [
+    11
+  ],
+  "ubuntu": "24.04.5 LTS x64",
+  "dotnet": "11.0.0 Release Native AOT",
+  "ffmpeg": "6.1.1-3ubuntu5",
+  "mediana_sha256": "48b03dd198b32f4c259beb241c5648b7e215cee75219dc4bca0d71f47760e45f",
+  "raw_camera_source_sha256": "acd7b1f14895564dfc33a80926c5bb5f877842f570c6efec61467560b459af47",
+  "repetitions": 3,
+  "order": "Mediana/x264 ABBAAB",
+  "output_storage": "tmpfs"
+}

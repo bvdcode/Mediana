@@ -1,5 +1,8 @@
 # H.264 encoding comparison at matched size
 
+The [December 1 measurements](performance/results/2026-12-01-h264-matrix/README.md)
+repeat all twelve inputs at matched video payload size with Mediana `9e51f1fb`.
+
 Each input contains 150 YUV420 frames at 30 fps. The matrix covers camera video, a translated photograph, seeded temporal noise, moving text with a grid, generated animation and a scene cut. Camera-derived 1080p inputs scale a 720p source; text and animation are generated at each target resolution. This does not substitute for native 1080p camera material.
 
 Mediana uses .NET 11 Native AOT, CABAC, RateDistortion analysis, enabled deblocking, pooled media buffers, QP26 as the rate controller starting point, a two-second buffer and GOP60. FFmpeg 6.1.1 uses libx264 veryfast with one thread, its default B pictures, a two-second buffer and GOP60. Both read the same complete Y4M and write MPEG-TS. Reference rates are 4 Mbit/s at 720p and 9 Mbit/s at 1080p. Mediana rates are adjusted until actual elementary video payloads differ by less than 1%; QP values are not treated as equivalent quality.
