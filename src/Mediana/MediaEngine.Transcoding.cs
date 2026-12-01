@@ -28,6 +28,10 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
             if (options.MaximumWidth is < 2 || options.MaximumHeight is < 2) { throw new ArgumentOutOfRangeException(nameof(options)); }
+            if (options.ParallelVideoFrameCapacity is int capacity)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity, nameof(options.ParallelVideoFrameCapacity));
+            }
             await using ContainerSession container = await OpenContainerAsync(source, allocator, options.Input, cancellationToken).ConfigureAwait(false);
             if (!options.OmitAudio && container.Streams.Any(stream => stream.Kind == MediaKind.Audio))
             { throw new NotSupportedException("The input contains audio. Video-only encoding requires explicitly omitting audio tracks."); }
@@ -38,7 +42,8 @@ namespace Mediana
                 ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
             VideoEncodingRequest request = new(streamIndex, 0, FindOutput(videoEncoders, codecId), options)
             {
-                BufferPreparedFrames = options.BufferPreparedFrames
+                BufferPreparedFrames = options.BufferPreparedFrames || options.ParallelVideoFrameCapacity.HasValue,
+                IndependentGroupFrameCapacity = options.ParallelVideoFrameCapacity
             };
             await using MediaProcessingSession session = await OpenProcessingCoreAsync(indexed, [request], allocator, container.Allocator,
                 new() { Input = options.Input }, cancellationToken).ConfigureAwait(false);

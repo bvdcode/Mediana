@@ -382,6 +382,11 @@ The CLI overlaps decoding and encoding when more than one logical processor
 is available. Library callers can select the same scheduling with
 `VideoTranscodeOptions.BufferPreparedFrames`. The queues retain up to two
 frames and eight encoded packets against the supplied allocator budget.
+For fixed-quantizer Fast CABAC at the source geometry,
+`VideoTranscodeOptions.ParallelVideoFrameCapacity` also allows a second encoder
+to work on the next independently decodable GOP. The capacity bounds the total
+number of queued and encoder-held input frames. Retained input frames count
+against `VideoTranscodeOptions.Input.BufferBudgetBytes` and the shared allocator.
 
 Optional `--width`/`--height` bounds apply YUV area filtering before encoding;
 [HLS variants](hls-encoding.md) share video decoding and align IDRs with the

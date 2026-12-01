@@ -21,6 +21,37 @@ namespace Mediana.Tests
             await VerifyFractionalTailAsync(root, 1001);
             await VerifyFractionalTailAsync(root, 1101);
             await VerifyFractionalTailAsync(root, 1001, true);
+            await VerifyIndependentGroupsAsync(root);
+        }
+
+        internal static async Task VerifyIndependentGroupsAsync(string root)
+        {
+            H264EncoderOptions settings = new()
+            {
+                EntropyCoding = H264EntropyCoding.Cabac,
+                KeyFrameInterval = TimeSpan.FromMilliseconds(400),
+                TemporalQuantization = true
+            };
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+                .AddVideoDecoder(new H264DecoderFactory())
+                .AddVideoEncoder(new H264EncoderFactory(settings))
+                .AddContainerWriter(new MpegTsWriterFactory())
+                .Build();
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(root, "Mp4", "avc-tail.mov")));
+            using MemoryStream single = new();
+            using MemoryStream groups = new();
+            MediaOperationProgress reference = await engine.TranscodeVideoAsync(source, single, "h264", "mpegts", allocator,
+                new() { BufferPreparedFrames = true });
+            MediaOperationProgress parallel = await engine.TranscodeVideoAsync(source, groups, "h264", "mpegts", allocator,
+                new() { ParallelVideoFrameCapacity = 8 });
+            Require(parallel == reference && parallel.Frames == 6 && parallel.IsComplete,
+                "Independent group encoding changed output progress or lost frames.");
+            Require(groups.ToArray().AsSpan().SequenceEqual(single.ToArray()),
+                "Independent group encoding changed the full transport output.");
+            Require(allocator.AllocatedBytes == 0 && groups.CanWrite,
+                "Independent group encoding retained allocations or disposed the borrowed output.");
         }
 
         internal static async Task VerifyAdaptiveAsync(string root)

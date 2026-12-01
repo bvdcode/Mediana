@@ -11,6 +11,9 @@ namespace Mediana.Tests
         public Task AdaptiveVp9ConvenienceUsesTheSamePreparationClockAndOutputAsProcessing() =>
             VideoTranscodeTestInput.VerifyAdaptiveAsync(Root);
 
+        [Fact]
+        public Task IndependentGroupsMatchBufferedTranscode() => VideoTranscodeTestInput.VerifyIndependentGroupsAsync(Root);
+
         [Theory]
         [InlineData(1001, false)]
         [InlineData(1101, false)]
