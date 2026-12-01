@@ -19,6 +19,9 @@ namespace Mediana.Codecs.H264
         /// <summary>Maximum absolute motion displacement in luma pixels, from zero to 64. Zero disables motion refinement. Ranges above one macroblock use hierarchical luma search.</summary>
         public int MotionSearchRange { get; init; } = H264MotionReference.LocalSearchRange;
         public H264RateControlOptions? RateControl { get; init; }
+        /// <summary>Distributes the fixed Fast CABAC quantizer across blocks using six future frames.
+        /// Delays output and retains those frames until encoding or completion. Requires a positive IDR interval.</summary>
+        public bool TemporalQuantization { get; init; }
 
         internal void Validate()
         {
@@ -49,6 +52,11 @@ namespace Mediana.Codecs.H264
             ArgumentOutOfRangeException.ThrowIfLessThan(KeyFrameInterval, TimeSpan.Zero);
             ArgumentOutOfRangeException.ThrowIfNegative(MotionSearchRange);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(MotionSearchRange, 64);
+            if (TemporalQuantization && (EntropyCoding != H264EntropyCoding.Cabac ||
+                MacroblockAnalysis != H264MacroblockAnalysis.Fast || RateControl is not null || KeyFrameInterval == TimeSpan.Zero))
+            {
+                throw new NotSupportedException("Temporal quantization requires fixed-quantizer Fast CABAC with a positive IDR interval.");
+            }
             RateControl?.Validate();
             Deblocking?.Validate();
         }

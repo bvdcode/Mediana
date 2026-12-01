@@ -184,15 +184,22 @@ namespace Mediana.Tests
             Assert.Equal(retained, allocator.AllocatedBytes);
         }
 
-        [Fact]
-        public async Task IndependentGroupsRespectInputBudgetAndPreserveMediaAfterCancellation()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task IndependentGroupsRespectInputBudgetAndPreserveMediaAfterCancellation(bool temporalQuantization)
         {
             MediaBufferAllocator allocator = new(8 * 1024 * 1024);
             await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
             await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
             long retained = allocator.AllocatedBytes;
             await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), Format(),
-                new MediaDuration(6, new(1, 1)), allocator, options: new() { EntropyCoding = H264EntropyCoding.Cabac, Deblocking = new() });
+                new MediaDuration(6, new(1, 1)), allocator, options: new()
+                {
+                    EntropyCoding = H264EntropyCoding.Cabac,
+                    Deblocking = new(),
+                    TemporalQuantization = temporalQuantization
+                });
             AvcHlsSegmentOptions parallel = new() { ParallelVideoFrameCapacity = 8 };
             using MemoryStream rejected = new();
             AvcHlsSegmentOptions tight = parallel with { Input = new() { BufferBudgetBytes = 1 } };

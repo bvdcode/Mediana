@@ -86,6 +86,58 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Fact]
+        public void TemporalQuantizationRetainsFramesUntilOutputAndDrainsAfterCompletion()
+        {
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            VideoFormat format = Format(30, 22);
+            TimeBase clock = new(1, 1000);
+            using H264Encoder encoder = H264Encoder.Create(format, clock, allocator, new()
+            {
+                EntropyCoding = H264EntropyCoding.Cabac,
+                Deblocking = new(),
+                KeyFrameInterval = TimeSpan.FromMilliseconds(200),
+                TemporalQuantization = true
+            });
+            for (int index = 0; index < 4; index++)
+            {
+                using VideoFrame input = Frame(format, allocator, index);
+                Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(input));
+                Assert.Equal(CodecOutputStatus.InputRequired, encoder.Receive().Status);
+            }
+            Assert.True(allocator.AllocatedBytes > 0);
+            using CancellationTokenSource canceled = new();
+            canceled.Cancel();
+            Assert.ThrowsAny<OperationCanceledException>(() => encoder.Receive(canceled.Token));
+            Assert.Equal(0, allocator.AllocatedBytes);
+            encoder.Reset();
+
+            const int pictures = 13;
+            for (int index = 0; index < pictures; index++)
+            {
+                using VideoFrame input = Frame(format, allocator, index);
+                Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(input));
+                if (index < 6)
+                {
+                    Assert.Equal(CodecOutputStatus.InputRequired, encoder.Receive().Status);
+                }
+                else
+                {
+                    using MediaPacket packet = encoder.Receive().Value;
+                    Assert.Equal(new MediaTimestamp((index - 6) * 40, clock), packet.PresentationTime);
+                }
+            }
+            encoder.CompleteInput();
+            for (int index = pictures - 6; index < pictures; index++)
+            {
+                using MediaPacket packet = encoder.Receive().Value;
+                Assert.Equal(new MediaTimestamp(index * 40, clock), packet.PresentationTime);
+                Assert.Equal(new MediaDuration(40, clock), packet.Duration);
+            }
+            Assert.Equal(CodecOutputStatus.EndOfStream, encoder.Receive().Status);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         internal static VideoFormat Format(int width, int height) => new(width, height, VideoPixelFormat.Yuv420P8,
             new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left),
             new SampleAspectRatio(4, 3));
