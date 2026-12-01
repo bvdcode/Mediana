@@ -15,12 +15,11 @@ from the unrounded measurements. Negative values mean lower elapsed time or CPU
 use. Positive values mean higher elapsed time or CPU use. The raw medians in
 [results.csv](results.csv) can be used to aggregate either metric.
 
-The [December whole-file comparison](results/2026-12-01-refresh/README.md) uses
-Mediana `9e51f1fb` on an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
-The [short December H.264 runs](results/2026-12-01-h264/README.md) use `47003aa3`.
-The 30-minute transcode row links to the
-[November 6 comparison](results/2026-11-06-expanded/README.md). Use the report,
-revision and CPU affinity to group rows when calculating an average.
+The [December whole-file comparison](results/2026-12-01-refresh/README.md)
+repeats 32 workloads with Mediana `9e51f1fb`. The two
+[short December H.264 runs](results/2026-12-01-h264/README.md) use `47003aa3`.
+Both use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11. Use the
+report, revision and CPU affinity to group rows when calculating an average.
 
 - [Main comparison table](#workloads)
 - [Additional benchmark reports](#additional-benchmark-reports)
@@ -54,7 +53,7 @@ revision and CPU affinity to group rows when calculating an average.
 | <a id="aac-multichannel"></a>`aac-multichannel` | decode: Complete 596-second AAC-LC 5.1 soundtrack in M4A to PCM16 WAVE | heavy | FFmpeg | Intel Core i5-12450H | 1,439 ms / 1,709 ms / 59 MB | 4,103 ms / 4,081 ms / 31 MB | +138.8% | +185.1% | [Measurements](results/2026-12-01-refresh/README.md) · PCM16 RMSE 24.194, max error 11,291. Equal sample counts |
 | <a id="audio-resample"></a>`audio-resample` | process: Complete 2460.096-second stereo CBR MP3; mono downmix and 48-to-16 kHz resampling | heavy | FFmpeg / libswresample | Intel Core i5-12450H | 7,254 ms / 6,959 ms / 57 MB | 52,878 ms / 51,103 ms / 30 MB | +634.3% | +628.9% | [Measurements](results/2026-12-01-refresh/README.md) · All 39,361,536 PCM16 samples compared. RMSE 5.465, max error 609 |
 | <a id="avc-decode-30m"></a>`avc-decode-30m` | decode: All 43201 frames of a 30-minute 720p video; native YUV decoding plus per-frame SHA-256 | heavy | FFmpeg | Intel Core i5-12450H | 293,332 ms / 229,978 ms / 103 MB | 357,905 ms / 361,209 ms / 96 MB | +57.1% | +22.0% | [Measurements](results/2026-12-01-refresh/README.md) · All 43,201 YUV frame hashes match. Frame timestamps differ |
-| <a id="avc-transcode-30m"></a>`avc-transcode-30m` | encode: Complete 30-minute 720p24 video-only transcode; 10 Mbit/s target; source PSNR and size measured | heavy | FFmpeg / libx264 | Intel Core i5-12450H | 448,349 ms / 249,075 ms / 143 MB | 1,345,048 ms / 1,340,327 ms / 157 MB | +438.1% | +200.0% | [Measurements](results/2026-11-06-expanded/README.md) · All 43201 frames; source YUV PSNR: reference 48.89 / Mediana 45.34 dB; quality not matched |
+| <a id="avc-transcode-30m"></a>`avc-transcode-30m` | encode: Complete 30-minute 720p24 video-only transcode; 10 Mbit/s target; source PSNR and size measured | heavy | FFmpeg / libx264 | Intel Core i5-12450H | 557,024 ms / 347,963 ms / 146 MB | 993,666 ms / 1,027,834 ms / 67 MB | +195.4% | +78.4% | [Measurements](results/2026-12-01-refresh/README.md) · All 43,201 frames. Source PSNR 48.89 dB reference / 45.34 dB Mediana |
 | <a id="remux-hls"></a>`remux-hls` | write: Complete 30-minute AVC/AAC MP4 to MPEG-TS stream copy | heavy | FFmpeg | Intel Core i5-12450H | 1,935 ms / 1,770 ms / 67 MB | 2,047 ms / 1,518 ms / 34 MB | -14.2% | +5.8% | [Measurements](results/2026-12-01-refresh/README.md) · All 43,201 decoded frames and copied AAC access units match the source |
 | <a id="hls-segment-30m"></a>`hls-segment-30m` | write: Complete 30-minute AVC/AAC VOD segmentation; playlist and every MPEG-TS segment | heavy | FFmpeg | Intel Core i5-12450H | 2,194 ms / 1,577 ms / 91 MB | 2,411 ms / 1,811 ms / 36 MB | +14.9% | +9.9% | [Measurements](results/2026-12-01-refresh/README.md) · All 43,201 decoded frames and copied AAC access units match the source |
 | <a id="pdf-page"></a>`pdf-page` | render: Letter page with Core14 text and 540 vector rectangles at 96 DPI | ordinary | Poppler 26.05.0 | Intel Core i5-12450H | 52 ms / 53 ms / 16 MB | 92 ms / 79 ms / 112 MB | +51.0% | +75.8% | [Measurements](results/2026-12-01-refresh/README.md) · 816×1056 RGBA8 RMSE 12.936, max error 255 |

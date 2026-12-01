@@ -59,6 +59,17 @@ ffmpeg -nostdin -v error -stream_loop -1 -i soundtrack.flac -t 2460.072 \
 The encoded MP3 contains 118,084,608 samples per channel. `long-session.mp3`
 is the same file supplied to the resampling commands.
 
+## Encoded output sizes
+
+The sizes are medians of the complete output files. AVC sizes include MPEG-TS
+container data. The source fidelity column is ordered reference / Mediana.
+
+| Workload | Reference bytes | Mediana bytes | Source fidelity |
+| --- | ---: | ---: | --- |
+| 30-minute AVC/MPEG-TS transcode | 2,276,306,820 | 2,319,701,168 | 48.89 / 45.34 dB PSNR over all 43,201 frames |
+| WebP lossless | 7,703,882 | 8,962,318 | Both decode to the exact source RGBA8 |
+| WebP lossy | 1,101,804 | 1,505,268 | 4.753 / 4.361 RGBA8 RMSE |
+
 ## Mesh rendering vs Render.NET
 
 Both implementations load each complete model and render a 512 × 512 preview.
