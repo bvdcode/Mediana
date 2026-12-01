@@ -54,7 +54,7 @@ namespace Mediana.Codecs.H264
                         };
                         if (data is not null)
                         {
-                            H264EncoderDeblocking.Apply(picture, parameters, reference, keyFrame, quantizer, options.Deblocking, token);
+                            H264EncoderDeblocking.Apply(picture, parameters, reference, keyFrame, quantizer, options, token);
                             H264EncodedPicture result = new(picture, data, quantizer);
                             accepted = true;
                             return result;
