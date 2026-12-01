@@ -40,12 +40,14 @@ def probe(path: Path, selector: str) -> list[dict[str, str | int]]:
 
 def video_quality(
     source: Path, candidate: Path, stats: Path, expected: int
-) -> tuple[str, int]:
-    """Decode every frame and compare by presentation order with FFmpeg PSNR."""
+) -> tuple[str, float, int]:
+    """Measure PSNR and SSIM by presentation order after decoding each input once."""
+    ssim_stats = stats.with_name(f"{stats.stem}-ssim.txt")
     graph = (
-        "[0:v:0]settb=1/1,setpts=N[reference];"
-        "[1:v:0]settb=1/1,setpts=N[candidate];"
-        f"[reference][candidate]psnr=stats_file={stats}:shortest=1"
+        "[0:v:0]settb=1/1,setpts=N,split[psnr_ref][ssim_ref];"
+        "[1:v:0]settb=1/1,setpts=N,split[psnr_test][ssim_test];"
+        f"[psnr_ref][psnr_test]psnr=stats_file={stats}:shortest=1:repeatlast=0[p];"
+        f"[ssim_ref][ssim_test]ssim=stats_file={ssim_stats}:shortest=1:repeatlast=0[s]"
     )
     process = subprocess.run(
         [
@@ -67,6 +69,10 @@ def video_quality(
             "2",
             "-filter_complex",
             graph,
+            "-map",
+            "[p]",
+            "-map",
+            "[s]",
             "-an",
             "-fps_mode",
             "passthrough",
@@ -86,14 +92,18 @@ def video_quality(
             values = dict(part.split(":", 1) for part in line.split())
             differences += values["psnr_avg"] != "inf"
             frames += 1
-    if frames != expected:
+    with ssim_stats.open(encoding="utf-8") as stream:
+        ssim_frames = sum(1 for _ in stream)
+    if frames != expected or ssim_frames != expected:
         raise ValueError(
-            f"Incomplete quality comparison: {frames} of {expected} frames"
+            f"Incomplete quality comparison: expected {expected} frames, "
+            f"measured {frames} for PSNR and {ssim_frames} for SSIM"
         )
-    match = re.search(r"PSNR .* average:([0-9.inf]+)", process.stderr)
-    if match is None:
-        raise ValueError("Missing complete-stream PSNR summary")
-    return match[1], differences
+    psnr = re.search(r"PSNR .* average:([0-9.inf]+)", process.stderr)
+    ssim = re.search(r"SSIM .* All:(-?[0-9.]+)", process.stderr)
+    if psnr is None or ssim is None:
+        raise ValueError("Missing complete-stream quality summary")
+    return psnr[1], float(ssim[1]), differences
 
 
 def audio_hash(path: Path) -> str:
@@ -142,7 +152,7 @@ def compare_media(
         "frames": expected,
         "width": width,
         "height": height,
-        "representation": "full AVC decode; source PSNR by frame order; copied AAC access units",
+        "representation": "full AVC decode; source PSNR and SSIM by frame order; copied AAC access units",
     }
     with tempfile.TemporaryDirectory() as directory:
         for engine, candidate in (("mediana", left), ("alternative", right)):
@@ -153,10 +163,11 @@ def compare_media(
                 )
             if int(video[0]["width"]) != width or int(video[0]["height"]) != height:
                 raise ValueError("Encoded dimensions differ from the source")
-            quality, differences = video_quality(
+            psnr, ssim, differences = video_quality(
                 source, candidate, Path(directory) / (engine + ".txt"), expected
             )
-            metrics[engine + "_source_psnr_db"] = quality
+            metrics[engine + "_source_psnr_db"] = psnr
+            metrics[engine + "_source_ssim"] = ssim
             metrics[engine + "_frames_with_pixel_differences"] = differences
     left_audio, right_audio = probe(left, "a:0"), probe(right, "a:0")
     if len(left_audio) != len(right_audio):

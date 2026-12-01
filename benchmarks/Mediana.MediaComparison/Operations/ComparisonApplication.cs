@@ -10,6 +10,17 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
+            if (arguments.Length == 5 && arguments[0] == "h264-fast-cabac-transcode")
+            {
+                bool buffered = arguments[4] switch
+                {
+                    "serial" => false,
+                    "buffered" => true,
+                    _ => throw new ArgumentException("Expected serial or buffered transcode scheduling.")
+                };
+                return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
+                    int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), buffered);
+            }
             if (arguments.Length is >= 6 and <= 10 && arguments[0] == "h264-encode")
             {
                 H264EntropyCoding entropy = H264EntropyCoding.Cavlc;

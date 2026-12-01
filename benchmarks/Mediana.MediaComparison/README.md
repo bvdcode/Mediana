@@ -122,10 +122,11 @@ and a finalized VOD playlist is required. Use `soffice.bin` directly, with a fre
 `UserInstallation` profile per invocation, for LibreOffice comparisons.
 
 Image validation converts declared ICC profiles to sRGB outside timing. Encoding
-comparisons also measure decoded error against the common source image. Transport
-validation decodes every picture against the original by frame order, checks
-access-unit counts and records source PSNR in dB. Copied AAC is fingerprinted with
-canonical ADTS headers. Frame-order PSNR does not establish timestamp equality.
+comparisons also measure decoded error against the common source image.
+Transport validation decodes every picture against the original by frame order,
+checks access-unit counts and records source PSNR in dB and SSIM. Copied AAC is
+fingerprinted with canonical ADTS headers. Timestamp equality requires a
+separate packet comparison.
 
 Input preparation is separate from timing. Install `requirements-inputs.txt` for
 the authored Office fixtures. `prepare_images.py` creates photograph variants,
@@ -158,6 +159,14 @@ EOF, checks encoder completion and reports CPU, elapsed time, process peak RSS,
 managed allocation totals and encoded packet bytes. It checks that all owned
 media storage has been released. This separates encoding from source decoding;
 whole-operation transcode measurements remain a separate workload.
+
+For a complete video-only MP4 transcode, the consumer runs Fast CABAC with
+deblocking, temporal quantization and two-second IDR intervals. Select the
+fixed QP and either serial or buffered scheduling.
+
+```sh
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 buffered
+```
 
 The operation client also measures complete ALAC/M4A and DTS Core/MKV audio:
 

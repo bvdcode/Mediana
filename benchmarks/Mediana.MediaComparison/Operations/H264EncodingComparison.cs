@@ -5,15 +5,54 @@ using System.Buffers;
 using System.Diagnostics;
 using Mediana.Codecs;
 using Mediana.Codecs.H264;
+using Mediana.Containers.Mp4;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
+using Mediana.Execution;
+using Mediana.IO;
+using Mediana.Processing;
 
 namespace Mediana.OperationComparison
 {
     internal static class H264EncodingComparison
     {
+        internal static async Task TranscodeFastCabacAsync(string input, string destination, int quantizer, bool buffered)
+        {
+            H264EncoderOptions encoder = new()
+            {
+                Quantizer = quantizer,
+                EntropyCoding = H264EntropyCoding.Cabac,
+                Deblocking = new(),
+                TemporalQuantization = true
+            };
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+                .AddVideoDecoder(new H264DecoderFactory())
+                .AddVideoEncoder(new H264EncoderFactory(encoder))
+                .AddContainerWriter(new MpegTsWriterFactory())
+                .Build();
+            MediaBufferAllocator allocator = new(512 * 1024 * 1024, MemoryPool<byte>.Shared);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
+            await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            MediaOperationProgress result = await engine.TranscodeVideoAsync(source, output, "h264", "mpegts", allocator,
+                new()
+                {
+                    OmitAudio = true,
+                    BufferPreparedFrames = buffered,
+                    OutputPixelFormat = VideoPixelFormat.Yuv420P8,
+                    ColorResolver = VideoColorPolicy.ResolveForEncoding
+                });
+            await output.FlushAsync();
+            if (!result.IsComplete || result.Frames == 0 || allocator.AllocatedBytes != 0)
+            {
+                throw new InvalidDataException("Transcoding left retained media or did not complete.");
+            }
+            await Console.Out.WriteLineAsync(FormattableString.Invariant(
+                $"pictures={result.Frames}; packet-bytes={result.PayloadBytes}; eof=true; retained-bytes=0"));
+        }
+
         internal static async Task RunAsync(string inputPath, string destination, int quantizer, int bitRate, int keyFrames,
             H264EntropyCoding entropy = H264EntropyCoding.Cavlc, H264MacroblockAnalysis analysis = H264MacroblockAnalysis.Fast,
             H264DeblockingOptions? deblocking = null, MemoryPool<byte>? bufferPool = null)
