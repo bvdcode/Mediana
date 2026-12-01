@@ -98,6 +98,12 @@ an internal before/after comparison and do not establish parity with x264.
 
 ## Current x264 comparison
 
+[December 1 measurements](performance/results/2026-12-01-cabac/README.md) repeat
+the Fast/CABAC comparison on the same three inputs with Mediana `9e51f1fb`.
+They include process CPU, elapsed time, peak memory, video size and PSNR.
+
+### November comparison
+
 A subsequent comparison measures complete Y4M input, H.264 encoding and MPEG-TS
 output with one logical CPU. Each configuration runs six fresh processes in
 ABBA/BAAB/ABBA order. Mediana uses the direct-cost Native AOT build at QP26;

@@ -75,7 +75,7 @@ revision and CPU affinity to group rows when calculating an average.
 | --- | --- | --- |
 | H.264 CABAC decode, 180 seconds and 4,323 YUV frames | FFmpeg 6.1.1 | [CPU, elapsed time, peak RSS and frame hashes](../h264-cabac-performance.md#sustained-external-decoder-comparison) |
 | H.264 CABAC encode, 720p and 1080p across 12 clips | FFmpeg 6.1.1 with libx264 `veryfast`, at matched video payload size | [CPU, elapsed time, peak RSS, output size, PSNR and SSIM](../h264-encoding-matrix.md) |
-| H.264 CABAC encode at measured PSNR points | FFmpeg 6.1.1 with libx264 Main/CABAC and default `veryfast` | [CPU, peak RSS, output size and PSNR](../h264-cabac-encoding.md#current-x264-comparison) |
+| H.264 Fast/CABAC encode at measured PSNR points | FFmpeg 6.1.1 with libx264 Main/CABAC and default `veryfast` | [CPU, elapsed time, peak RSS, output size and PSNR](results/2026-12-01-cabac/README.md) |
 | Complete VP8, VP9, Theora and MPEG-4 Visual decode | FFmpeg single-thread software decode | [VP8](../vp8.md#complete-decode-performance) · [VP9](../vp9.md#complete-decode-performance) · [Theora](../theora.md#complete-decode-performance) · [MPEG-4 Visual](results/2026-11-07-mpeg4/README.md) |
 | HEVC motion-field storage and AV1 reconstruction kernels | Mediana builds before and after codec changes | [HEVC decode allocations](../hevc-decoding.md) · [AV1 kernel timings](../av1-sample-precision.md) |
 | On-demand HLS and MJPEG decode | Mediana builds and buffer configurations | [HLS interval requests](../hls-on-demand.md#encoding-aac-audio) · [MJPEG decoding and pooling](../mjpeg.md#complete-decode-performance) |

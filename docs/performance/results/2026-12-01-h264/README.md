@@ -2,8 +2,9 @@
 
 Mediana revision `47003aa3`, .NET SDK 11.0.100, Release Linux x64 Native AOT.
 The reference is Ubuntu FFmpeg 6.1.1-3ubuntu5 and its libx264 encoder.
-Both processes used one logical CPU (CPU 2, Intel Core i5-12450H), with one
-FFmpeg codec thread and `DOTNET_PROCESSOR_COUNT=1` for Mediana. The inputs
+The host runs Ubuntu 24.04 x64 and has an Intel Core i5-12450H with 39 GiB RAM.
+Both processes used logical CPU 2 on a performance core, with one FFmpeg codec
+thread and `DOTNET_PROCESSOR_COUNT=1` for Mediana. The inputs
 and outputs used a warm file cache. Each workload used one untimed run per
 implementation and three fresh-process pairs in reversed order on the middle
 pair. CPU is process user plus system time. Elapsed time includes process
