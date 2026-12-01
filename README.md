@@ -39,20 +39,15 @@ directly.
 
 ## Benchmarks
 
-Whole-operation measurements from November 6, 2026 using Mediana Native AOT
-revision `8ce82257` on an Intel Core i5-12450H with two performance cores per
-process. CPU is user plus system time. Memory is peak resident process memory.
+December 1, 2026 · Mediana Native AOT `47003aa3` · one core on an Intel Core i5-12450H.
 
-| Workload | Compared with | Mediana CPU / peak RSS | Reference CPU / peak RSS |
-| --- | --- | ---: | ---: |
-| Encode a 2560 × 2560 RGBA image to lossless WebP | `cwebp` 1.3.2 | 1.231 s / 146 MB | 3.508 s / 212 MB |
-| Decode a 596-second stereo FLAC to PCM16 WAVE | FFmpeg 6.1.1 | 2.610 s / 28 MB | 0.689 s / 54 MB |
-| Package a 30-minute AVC/AAC MP4 as MPEG-TS HLS | FFmpeg 6.1.1 | 4.446 s / 53 MB | 2.004 s / 96 MB |
-| Decode and hash 43,201 frames of 720p H.264 | FFmpeg 6.1.1 | 415.131 s / 102 MB | 232.315 s / 103 MB |
+| Workload | Compared with | Mediana CPU / peak RSS | Reference CPU / peak RSS | Elapsed Δ |
+| --- | --- | ---: | ---: | ---: |
+| Decode and hash 360 frames of 720p H.264 | FFmpeg 6.1.1 | 1.986 s / 35 MB | 2.409 s / 80 MB | −17.6% |
+| Encode 72 frames to 720p Main/CABAC at QP26 | FFmpeg 6.1.1 / libx264 `veryfast` | 0.978 s / 25 MB | 0.386 s / 81 MB | +146.3% |
 
-[Full benchmark table](https://github.com/bvdcode/Mediana/blob/main/docs/performance/README.md) ·
-[H.264 decode and transcode](https://github.com/bvdcode/Mediana/blob/main/docs/video-guide.md#h264-benchmarks) ·
-[Measurement setup and versions](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-11-06-expanded/README.md)
+[Benchmarks for all measured workloads](https://github.com/bvdcode/Mediana/blob/main/docs/performance/README.md) ·
+[H.264 setup, output size and quality](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-12-01-h264/README.md)
 
 ## Documentation
 

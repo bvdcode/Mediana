@@ -108,6 +108,14 @@ def metrics(result: Result, engine: str) -> str:
     return f"{cpu:,.0f} ms / {elapsed:,.0f} ms / {memory:.0f} MB"
 
 
+def percent_change(result: Result, metric: str) -> str:
+    """Show Mediana's relative change from the named reference."""
+    reference = float(getattr(result, f"alternative_{metric}"))
+    measured = float(getattr(result, f"mediana_{metric}"))
+    change = round(100 * (measured - reference) / reference, 1)
+    return f"{change:+.1f}%" if change else "0.0%"
+
+
 def render_performance(
     document: str, cases: list[Comparison], results: dict[str, Result]
 ) -> str:
@@ -122,18 +130,21 @@ def render_performance(
         (
             "| Case | Operation / representative workload | Track | Compared with | "
             "Reference CPU / elapsed / peak RSS | "
-            "Mediana CPU / elapsed / peak RSS | Evidence |"
+            "Mediana CPU / elapsed / peak RSS | Elapsed Δ | CPU Δ | Evidence |"
         ),
-        "| --- | --- | --- | --- | ---: | ---: | --- |",
+        "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
     ]
     for item in cases:
         result = results.get(item.id)
         if result is not None:
             reference_metrics = metrics(result, "alternative")
             mediana_metrics = metrics(result, "mediana")
+            elapsed_change = percent_change(result, "elapsed_seconds")
+            cpu_change = percent_change(result, "cpu_seconds")
             evidence = f"[Measurements]({result.report}) · {result.quality}"
         else:
             reference_metrics = mediana_metrics = "—"
+            elapsed_change = cpu_change = "—"
             evidence = (
                 f"[Related measurements]({item.report}); target run open"
                 if item.report
@@ -146,6 +157,8 @@ def render_performance(
             item.alternative,
             reference_metrics,
             mediana_metrics,
+            elapsed_change,
+            cpu_change,
             evidence,
         ]
         lines.append("| " + " | ".join(escape(value) for value in values) + " |")

@@ -69,10 +69,6 @@ pixel, configuration-byte and NAL-count limits; defaults impose no application-s
 cap beyond structural representation. The supplied allocator budgets pixel and
 motion storage. Pooled syntax/filter metadata and object overhead are additional.
 
-Tiles, dependent slice segments, PCM, multilayer/interlaced video and range-extension
-tools remain unsupported and are rejected explicitly. Ten-bit decoding is separate
-from HDR display conversion.
-
 Verification compares every visible Y/Cb/Cr sample of 208 display-order pictures
 against independent FFmpeg decoding. Nine synthetic sequences cover both precisions,
 I/P/B prediction, open/closed GOP, crop/SAR, explicit weights, WPP, independent slices

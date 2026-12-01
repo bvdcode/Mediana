@@ -385,23 +385,15 @@ for the public API, I/P and adaptive-rate verification, and performance measurem
 
 ## H.264 benchmarks
 
-The following measurements use a 30-minute 720p24 source with 43,201 frames,
-Mediana Native AOT revision `8ce82257`, and FFmpeg 6.1.1 running on the same
-two performance cores. CPU time is user plus system time. Peak RSS is maximum
-resident process memory in decimal MB.
+The [December 1 measurements](performance/results/2026-12-01-h264/README.md)
+compare Native AOT revision `47003aa3` with FFmpeg 6.1.1 and libx264
+`veryfast` on one core. All 360 decoded frame hashes match. The CABAC
+encode report records CPU time, peak RSS, output size and PSNR for both
+encoders.
 
-| Workload | Compared with | Mediana CPU / peak RSS | Reference CPU / peak RSS |
-| --- | --- | ---: | ---: |
-| Decode the full video and hash every YUV frame | FFmpeg 6.1.1 | 415.131 s / 102 MB | 232.315 s / 103 MB |
-| Transcode to Constrained Baseline H.264 in MPEG-TS at a 10 Mbit/s target | FFmpeg 6.1.1 with libx264 `veryfast` | 1,345.048 s / 157 MB | 448.349 s / 143 MB |
-
-The decode hashes matched for all frames. The transcode measured 45.34 dB
-YUV PSNR for Mediana and 48.89 dB for libx264. See the
-[full measurements](performance/results/2026-11-06-expanded/README.md) and the
-[single-core CABAC comparison](h264-cabac-encoding.md#current-x264-comparison)
-against libx264 Main and `veryfast` at measured PSNR points. The
-[720p/1080p CABAC matrix](h264-encoding-matrix.md) records CPU, memory, PSNR and
-SSIM across 12 clips at matched output payload size.
+The [November 6 30-minute runs](performance/results/2026-11-06-expanded/README.md)
+and [November 19 matched-size matrix](h264-encoding-matrix.md) document their
+own source revisions and inputs.
 
 ## Inspecting streams and metadata
 

@@ -5,7 +5,7 @@ not a claim that every listed format is currently supported. Priorities and scop
 
 **471 variants · 1070 operations · 19 groups.**
 
-**Existing implementations: 156 variants · 195 operations.** These counts include implemented subsets; exact scope is recorded below.
+**Existing implementations: 159 variants · 199 operations.** These counts include implemented subsets; exact scope is recorded below.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -30,7 +30,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | [Raster files, archives and camera images](#raster-files-archives-and-camera-images) | 26 | 35 | 26 | 71 |
 | [HDR, scientific images and raw sample layouts](#hdr-scientific-images-and-raw-sample-layouts) | 2 | 16 | 3 | 33 |
 | [GPU texture coding](#gpu-texture-coding) | 0 | 14 | 0 | 28 |
-| [Video codecs and substantial profiles](#video-codecs-and-substantial-profiles) | 22 | 64 | 23 | 128 |
+| [Video codecs and substantial profiles](#video-codecs-and-substantial-profiles) | 25 | 64 | 27 | 128 |
 | [Audio coding and sample representations](#audio-coding-and-sample-representations) | 23 | 63 | 29 | 128 |
 | [Vector graphics and 2D animation](#vector-graphics-and-2d-animation) | 4 | 11 | 8 | 33 |
 | [Documents, spreadsheets and presentations](#documents-spreadsheets-and-presentations) | 10 | 39 | 15 | 115 |
@@ -47,7 +47,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| `mp4-classic` | MP4 / ISO BMFF — Non-fragmented files | .mp4 .m4a .m4v | R ◐ · W □ | A | Current reader maps AVC/HEVC/MPEG-4 Visual/AAC/MP3; other codec mappings remain separate work. [iso-bmff](sources.md#iso-bmff) | [aac-multichannel](../performance/README.md#aac-multichannel), [avc-decode-30m](../performance/README.md#avc-decode-30m), [remux-hls](../performance/README.md#remux-hls) |
+| `mp4-classic` | MP4 / ISO BMFF — Non-fragmented files | .mp4 .m4a .m4v | R ◐ · W □ | A | Current reader maps AVC/HEVC/MPEG-4 Visual/AAC/MP3; other codec mappings remain separate work. [iso-bmff](sources.md#iso-bmff) | [avc-decode-december](../performance/README.md#avc-decode-december), [aac-multichannel](../performance/README.md#aac-multichannel), [avc-decode-30m](../performance/README.md#avc-decode-30m), [remux-hls](../performance/README.md#remux-hls) |
 | `mp4-fragmented` | MP4 / ISO BMFF — Fragmented files | .mp4 .m4s | R ◐ · W □ | A | Self-contained indexed fragment input with metadata, decoding and seeking; growing input and separate initialization resources remain open. [API](../mp4-fragmented-input.md). [iso-bmff](sources.md#iso-bmff) | — |
 | `mov` | QuickTime — Movie files | .mov .qt | R ◐ · W □ | A | Current MP4-family reader covers a subset; legacy QuickTime sample descriptions remain open. [quicktime](sources.md#quicktime) | — |
 | `3gp` | 3GPP — 3GP / 3G2 files | .3gp .3g2 | R □ · W □ | B | Validate their brands and track mappings independently of MP4. [iso-bmff](sources.md#iso-bmff), [discovery](sources.md#discovery) | — |
@@ -62,7 +62,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `asf` | ASF — File and streaming structure | .asf .wmv .wma | R ◐ · W □ | B | [asf](sources.md#asf) | — |
 | `flv` | FLV — Classic file structure | .flv | R □ · W □ | B | [flv](sources.md#flv) | — |
 | `flv-enhanced` | Enhanced FLV — Extended codec mappings | .flv | R □ · W □ | C | Pin the extended specification and codec mappings first. [discovery](sources.md#discovery) | — |
-| `mpeg-ts` | MPEG-TS — 188-byte transport packets | .ts .mpegts | R ◐ · W ◐ | A | Current writer supports one program with AVC/AAC/MP3. The reader supports selected PES mappings. [mpeg-systems](sources.md#mpeg-systems) | [avc-transcode-30m](../performance/README.md#avc-transcode-30m), [remux-hls](../performance/README.md#remux-hls), [hls-segment-30m](../performance/README.md#hls-segment-30m) |
+| `mpeg-ts` | MPEG-TS — 188-byte transport packets | .ts .mpegts | R ◐ · W ◐ | A | Current writer supports one program with AVC/AAC/MP3. The reader supports selected PES mappings. [mpeg-systems](sources.md#mpeg-systems) | [avc-cabac-encode-december](../performance/README.md#avc-cabac-encode-december), [avc-transcode-30m](../performance/README.md#avc-transcode-30m), [remux-hls](../performance/README.md#remux-hls), [hls-segment-30m](../performance/README.md#hls-segment-30m) |
 | `m2ts` | MPEG-TS — 192-byte source packets | .m2ts .mts | R □ · W □ | B | [mpeg-systems](sources.md#mpeg-systems), [discovery](sources.md#discovery) | — |
 | `mpeg-ts-204` | MPEG-TS — 204-byte protected packets | .ts | R □ · W □ | C | [mpeg-systems](sources.md#mpeg-systems) | — |
 | `mpeg-ps` | MPEG Program Stream — MPEG-1 / MPEG-2 systems | .mpg .mpeg .vob | R ◐ · W □ | B | [mpeg-systems](sources.md#mpeg-systems) | — |
@@ -257,7 +257,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | --- | --- | --- | --- | :---: | --- | --- |
 | `avc-constrained-baseline` | H.264 / AVC — Constrained Baseline | .h264 .264 | D ◐ · E ◐ | A | Current decoder subset and fixed-QP I/P encoder; complete profile coverage remains open. [h264](sources.md#h264) | [avc-transcode-30m](../performance/README.md#avc-transcode-30m) |
 | `avc-baseline` | H.264 / AVC — Baseline | .h264 .264 | D ◐ · E □ | A | Includes tools beyond the constrained profile; do not inherit its completion. [h264](sources.md#h264) | — |
-| `avc-main` | H.264 / AVC — Main | .h264 .264 | D ◐ · E □ | A | Current progressive 8-bit 4:2:0 CABAC/CAVLC subset includes I/P/B pictures. [h264](sources.md#h264) | [avc-decode-30m](../performance/README.md#avc-decode-30m) |
+| `avc-main` | H.264 / AVC — Main | .h264 .264 | D ◐ · E ◐ | A | CABAC/CAVLC I/P/B decoding and CABAC I/P encoding. [API](../video-guide.md). [h264](sources.md#h264) | [avc-decode-december](../performance/README.md#avc-decode-december), [avc-cabac-encode-december](../performance/README.md#avc-cabac-encode-december), [avc-decode-30m](../performance/README.md#avc-decode-30m) |
 | `avc-extended` | H.264 / AVC — Extended | .h264 .264 | D □ · E □ | B | [h264](sources.md#h264) | — |
 | `avc-high` | H.264 / AVC — High | .h264 .264 | D ◐ · E □ | A | Progressive 8-bit 4:2:0 reconstruction supports flat defaults and custom SPS/PPS scaling lists. [h264](sources.md#h264) | — |
 | `avc-high10` | H.264 / AVC — High 10 / High 10 Intra | .h264 .264 | D ◐ · E □ | B | 10-bit 4:2:0 CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-high10.md). [h264](sources.md#h264) | — |
@@ -268,8 +268,8 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `avc-svc` | H.264 / AVC — Scalable extension profiles | .h264 | D □ · E □ | C | [h264](sources.md#h264) | — |
 | `avc-mvc` | H.264 / AVC — Multiview / stereo extension profiles | .h264 | D □ · E □ | C | [h264](sources.md#h264) | — |
 | `avc-3d` | H.264 / AVC — Depth and 3D extensions | .h264 | D □ · E □ | C | [h264](sources.md#h264) | — |
-| `hevc-main` | H.265 / HEVC — Main, 8-bit 4:2:0 video | .h265 .hevc | D □ · E □ | A | Current module parses configuration, picture order and reference state; it does not yet reconstruct general HEVC video frames. [h265](sources.md#h265) | — |
-| `hevc-main10` | H.265 / HEVC — Main 10 | .h265 .hevc | D □ · E □ | A | Current module parses Main10 configuration and reference state; intra HEIC decoding does not close general Main10 video decoding. [h265](sources.md#h265) | — |
+| `hevc-main` | H.265 / HEVC — Main, 8-bit 4:2:0 video | .h265 .hevc | D ◐ · E □ | A | 8-bit Main I/P/B decoding and indexed video seeking. [API](../hevc-decoding.md). [h265](sources.md#h265) | — |
+| `hevc-main10` | H.265 / HEVC — Main 10 | .h265 .hevc | D ◐ · E □ | A | 10-bit Main10 I/P/B decoding and indexed video seeking. [API](../hevc-decoding.md). [h265](sources.md#h265) | — |
 | `hevc-main-still` | H.265 / HEVC — Main Still Picture | .h265 .hevc | D □ · E □ | B | Current HEIC intra path provides a subset; standalone video-codec integration remains open. [h265](sources.md#h265) | — |
 | `hevc-rext` | H.265 / HEVC — Range extensions / 12-bit / 4:2:2 / 4:4:4 | .h265 .hevc | D □ · E □ | B | Split concrete RExt profiles when selecting implementation work. [h265](sources.md#h265) | — |
 | `hevc-scc` | H.265 / HEVC — Screen-content extensions | .h265 .hevc | D □ · E □ | B | [h265](sources.md#h265) | — |
@@ -283,7 +283,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `vp9-p1` | VP9 — Profile 1, 8-bit other sampling | .ivf | D ◐ · E □ | B | Managed profile 1 decoding with native 4:2:2/4:4:0/4:4:4/GBR sampling. [API](../vp9.md). [webm](sources.md#webm) | — |
 | `vp9-p2` | VP9 — Profile 2, 10/12-bit 4:2:0 | .ivf | D ◐ · E □ | A | Managed profile 2 decoding with native 10/12-bit planes. [API](../vp9.md). [webm](sources.md#webm) | — |
 | `vp9-p3` | VP9 — Profile 3, 10/12-bit other sampling | .ivf | D ◐ · E □ | B | Managed profile 3 decoding with native high precision and sampling. [API](../vp9.md). [webm](sources.md#webm) | — |
-| `av1-main` | AV1 — Main profile | .obu .ivf | D □ · E □ | A | [av1](sources.md#av1) | — |
+| `av1-main` | AV1 — Main profile | .obu .ivf | D ◐ · E □ | A | 8-bit and 10-bit Main intra/inter decoding and indexed MP4/Matroska seeking. [API](../../src/Mediana.Codecs.Av1/README.md). [av1](sources.md#av1) | — |
 | `av1-high` | AV1 — High profile | .obu .ivf | D □ · E □ | B | [av1](sources.md#av1) | — |
 | `av1-professional` | AV1 — Professional profile | .obu .ivf | D □ · E □ | B | [av1](sources.md#av1) | — |
 | `av1-scalable` | AV1 — Operating points and scalable streams | .obu .ivf | D □ · E □ | B | Film grain, super-resolution and temporal/spatial layers need explicit tool coverage. [av1](sources.md#av1) | — |
