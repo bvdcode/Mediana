@@ -42,8 +42,11 @@ namespace Mediana.Codecs.Jbig2
             for (int y = 0; y < height; y++)
             {
                 budget.Cancellation.ThrowIfCancellationRequested();
+                Span<byte> row = bitmap.Data.AsSpan(y * bitmap.Stride, bitmap.Stride);
                 int a0 = 0, color = 0, steps = 0;
+                int referenceCursor = 0, currentCount = 0;
                 bool start = true;
+                ReadOnlySpan<int> changes = reference.AsSpan(0, referenceCount);
                 while (a0 < width)
                 {
                     if (++steps > ((long)width * 4) + 100)
@@ -51,19 +54,19 @@ namespace Mediana.Codecs.Jbig2
                         throw new InvalidDataException("JBIG2 MMR row makes no progress.");
                     }
 
-                    int mode = Mode(input), index = Reference(reference.AsSpan(0, referenceCount), a0, color, start), b1 = reference[index];
+                    int mode = Mode(input), index = Reference(changes, a0, color, start, ref referenceCursor), b1 = reference[index];
                     if (mode == 10)
                     {
                         int a1 = checked(a0 + Run(input, color, width - a0));
                         int a2 = checked(a1 + Run(input, 1 - color, width - a1));
-                        Paint(bitmap, y, a0, a1, color);
-                        Paint(bitmap, y, a1, a2, 1 - color);
+                        Paint(row, a0, a1, color, width, current, ref currentCount);
+                        Paint(row, a1, a2, 1 - color, width, current, ref currentCount);
                         a0 = a2;
                     }
                     else if (mode == 11)
                     {
                         int b2 = reference[Math.Min(index + 1, referenceCount - 1)];
-                        Paint(bitmap, y, a0, b2, color);
+                        Paint(row, a0, b2, color, width, current, ref currentCount);
                         a0 = b2;
                     }
                     else
@@ -74,7 +77,7 @@ namespace Mediana.Codecs.Jbig2
                             throw new InvalidDataException("Invalid JBIG2 MMR vertical transition.");
                         }
 
-                        Paint(bitmap, y, a0, a1, color);
+                        Paint(row, a0, a1, color, width, current, ref currentCount);
                         a0 = a1;
                         color ^= 1;
                     }
@@ -82,7 +85,9 @@ namespace Mediana.Codecs.Jbig2
                     start = false;
                 }
 
-                referenceCount = Changes(bitmap, y, current);
+                current[currentCount++] = width;
+                current[currentCount++] = width;
+                referenceCount = currentCount;
                 (reference, current) = (current, reference);
             }
 
@@ -101,57 +106,36 @@ namespace Mediana.Codecs.Jbig2
             return bitmap;
         }
 
-        private static int Reference(ReadOnlySpan<int> changes, int a0, int color, bool start)
+        private static int Reference(ReadOnlySpan<int> changes, int a0, int color, bool start, ref int cursor)
         {
-            int low = 0, high = changes.Length;
-            while (low < high)
+            while (changes[cursor] < a0 || (!start && changes[cursor] == a0))
             {
-                int middle = low + ((high - low) / 2);
-                if (changes[middle] < a0 || (!start && changes[middle] == a0))
-                {
-                    low = middle + 1;
-                }
-                else
-                {
-                    high = middle;
-                }
+                cursor++;
             }
 
-            if ((low & 1) != color)
-            {
-                low++;
-            }
-
-            return Math.Min(low, changes.Length - 2);
+            return Math.Min(cursor + ((cursor ^ color) & 1), changes.Length - 2);
         }
 
-        private static int Changes(Bitmap bitmap, int y, int[] result)
+        private static void Paint(Span<byte> row, int from, int to, int color, int width, Span<int> changes, ref int count)
         {
-            int count = 0, color = 0;
-            for (int x = 0; x < bitmap.Width; x++)
+            if (color == 0 || from == to) { return; }
+
+            if (count > 0 && changes[count - 1] == from) { count--; }
+            else { changes[count++] = from; }
+            if (to < width) { changes[count++] = to; }
+
+            int first = from >> 3, last = (to - 1) >> 3;
+            byte start = (byte)(255 >> (from & 7));
+            byte end = (byte)(255 << (7 - ((to - 1) & 7)));
+            if (first == last)
             {
-                int pixel = bitmap.Get(x, y);
-                if (pixel != color)
-                {
-                    result[count++] = x;
-                    color = pixel;
-                }
+                row[first] |= (byte)(start & end);
+                return;
             }
 
-            result[count++] = bitmap.Width;
-            result[count++] = bitmap.Width;
-            return count;
-        }
-
-        private static void Paint(Bitmap bitmap, int y, int from, int to, int color)
-        {
-            if (color != 0)
-            {
-                for (int x = from; x < to; x++)
-                {
-                    bitmap.Set(x, y, 1);
-                }
-            }
+            row[first] |= start;
+            row.Slice(first + 1, last - first - 1).Fill(255);
+            row[last] |= end;
         }
 
         private static int Run(BitReader input, int color, int maximum)
@@ -187,13 +171,13 @@ namespace Mediana.Codecs.Jbig2
 
         private static int Mode(BitReader input)
         {
-            int code = 1;
-            for (int length = 1; length <= 7; length++)
+            if (input.Bit() != 0) { return 0; }
+            int code = 2;
+            for (int length = 2; length <= 7; length++)
             {
                 code = (code << 1) | input.Bit();
                 int? mode = code switch
                 {
-                    3 => 0,
                     9 => 10,
                     10 => -1,
                     11 => 1,
