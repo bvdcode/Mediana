@@ -10,16 +10,17 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
-            if (arguments.Length == 5 && arguments[0] == "h264-fast-cabac-transcode")
+            if (arguments.Length is 5 or 6 && arguments[0] == "h264-fast-cabac-transcode")
             {
-                bool buffered = arguments[4] switch
+                (bool Buffered, int? FrameCapacity) scheduling = (arguments[4], arguments.Length) switch
                 {
-                    "serial" => false,
-                    "buffered" => true,
-                    _ => throw new ArgumentException("Expected serial or buffered transcode scheduling.")
+                    ("serial", 5) => (false, null),
+                    ("buffered", 5) => (true, null),
+                    ("groups", 6) => (false, int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture)),
+                    _ => throw new ArgumentException("Expected serial, buffered or groups followed by a frame capacity.")
                 };
                 return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
-                    int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), buffered);
+                    int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered, scheduling.FrameCapacity);
             }
             if (arguments.Length is >= 6 and <= 10 && arguments[0] == "h264-encode")
             {

@@ -18,7 +18,8 @@ namespace Mediana.OperationComparison
 {
     internal static class H264EncodingComparison
     {
-        internal static async Task TranscodeFastCabacAsync(string input, string destination, int quantizer, bool buffered)
+        internal static async Task TranscodeFastCabacAsync(string input, string destination, int quantizer, bool buffered,
+            int? frameCapacity)
         {
             H264EncoderOptions encoder = new()
             {
@@ -41,6 +42,8 @@ namespace Mediana.OperationComparison
                 {
                     OmitAudio = true,
                     BufferPreparedFrames = buffered,
+                    ParallelVideoFrameCapacity = frameCapacity,
+                    Input = new() { BufferBudgetBytes = 320L * 1024 * 1024 },
                     OutputPixelFormat = VideoPixelFormat.Yuv420P8,
                     ColorResolver = VideoColorPolicy.ResolveForEncoding
                 });

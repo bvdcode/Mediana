@@ -162,10 +162,12 @@ whole-operation transcode measurements remain a separate workload.
 
 For a complete video-only MP4 transcode, the consumer runs Fast CABAC with
 deblocking, temporal quantization and two-second IDR intervals. Select the
-fixed QP and either serial or buffered scheduling.
+fixed QP and serial, buffered or independent-group scheduling. The `groups`
+mode also takes the maximum number of queued and encoder-held input frames.
 
 ```sh
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 buffered
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40
 ```
 
 The operation client also measures complete ALAC/M4A and DTS Core/MKV audio:
