@@ -144,9 +144,9 @@ them to one source. Neither API declares INDEPENDENT-SEGMENTS. Segment requireme
 
 ## Serving MP4 as HLS without transcoding
 
-The experimental Mediana.Streaming.Hls source module provides `Mp4HlsSession` for
-one supported AVC video track and an optional AAC-LC or MPEG-1/2 Layer III track. Open it on an immutable
-IRandomAccessByteSource, selecting stream indices explicitly:
+`Mediana.Streaming.Hls` provides `Mp4HlsSession` for AVC video with optional AAC-LC
+or MPEG-1/2 Layer III audio. Open it on an immutable `IRandomAccessByteSource`
+and select the streams by index.
 
 ```csharp
 await using Mp4HlsSession session = await Mp4HlsSession.OpenAsync(source, allocator,
@@ -155,11 +155,9 @@ string playlist = session.CreateVodPlaylist(number => $"segment-{number}.ts");
 await session.WriteSegmentAsync(2, output, cancellationToken);
 ```
 
-The session owns its MP4 reader and borrows the source. Opening inspects candidate
-IDR headers and scans the selected compressed packets once, building audio sample
-ranges and immutable transport snapshots. Media payloads and encoded segments are
-not retained. MaximumSegments bounds index entries; MP4 and transport options bound
-metadata, configuration and packet sizes. Unselected tracks are not copied.
+The session owns its MP4 reader and borrows the source. Opening builds the video
+and audio ranges from the MP4 sample index. Each segment request validates the
+starting IDR and writes the indexed packets directly to the destination.
 
 Requests may arrive in any order and repeat. Each reads only its indexed sample
 ranges, preserving continuous PID counters, clocks and PTS/DTS across the sequence.
@@ -232,20 +230,19 @@ mediana hls encode input.mp4 output-stereo --audio-stream 1 --audio-codec Aac --
 mediana hls encode input.mp4 output-separate --audio-stream 1 --audio-codec Aac --separate-audio --widths 1280 640
 ```
 
-The command decodes supported MP4/MOV AVC video once and produces one smaller
-YUV420P8/H.264 sequence per width. Width bounds round down to even storage sizes
+The command uses the registered video decoder once and encodes one H.264 variant
+per requested width. Width bounds round down to even storage sizes
 without enlargement; bounds that produce identical dimensions fail. `--widths`
 uses space-separated integers and must be the final option. Audio omission is
 explicit through `--video-only`; alternatively, `--audio-stream` copies one selected
 AAC-LC or MPEG-1/2 Layer III track to every variant. Adding `--audio-codec Aac`
-decodes that track and uses the experimental AAC encoder instead. Its optional
-`--audio-bit-rate` ceiling defaults to 128000 raw bits/second for every variant;
+decodes that track and encodes it as AAC-LC. The `--audio-bit-rate` ceiling
+defaults to 128000 raw bits per second for every variant;
 alternatively, `--audio-bit-rates 96000,128000,192000` assigns one raw ceiling per
 width in the same order. The two bitrate options are mutually exclusive. Equal
 settings share an encoder; distinct settings encode the same decoded PCM through
 independent AAC states. Rate and channel order are preserved unless an explicit
-downmix is selected. The command requires an identity display
-transform.
+downmix is selected.
 
 `--separate-audio` writes audio-only playlists and video-only variants. Equal audio
 settings share one continuous audio rendition, referenced by each matching video

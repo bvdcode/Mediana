@@ -1,0 +1,6 @@
+{"case": "avc-decode-december", "repetition": 1, "validation_succeeded": true, "validation_method": "complete output comparison", "detail": "All 360 YUV frame hashes match"}
+{"case": "avc-decode-december", "repetition": 2, "validation_succeeded": true, "validation_method": "complete output comparison", "detail": "All 360 YUV frame hashes match"}
+{"case": "avc-decode-december", "repetition": 3, "validation_succeeded": true, "validation_method": "complete output comparison", "detail": "All 360 YUV frame hashes match"}
+{"case": "avc-cabac-encode-december", "repetition": 1, "validation_succeeded": true, "validation_method": "complete output comparison", "detail": "72 frames. Mediana 1804269 bytes and 48.29 dB PSNR. libx264 1534120 bytes and 47.77 dB PSNR"}
+{"case": "avc-cabac-encode-december", "repetition": 2, "validation_succeeded": true, "validation_method": "complete output comparison", "detail": "72 frames. Mediana 1804269 bytes and 48.29 dB PSNR. libx264 1534120 bytes and 47.77 dB PSNR"}
+{"case": "avc-cabac-encode-december", "repetition": 3, "validation_succeeded": true, "validation_method": "complete output comparison", "detail": "72 frames. Mediana 1804269 bytes and 48.29 dB PSNR. libx264 1534120 bytes and 47.77 dB PSNR"}

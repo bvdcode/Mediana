@@ -66,7 +66,7 @@ namespace Mediana.Containers.Mp4
                 }
                 if (size < headerSize || size > length - offset)
                 {
-                    throw new InvalidDataException($"Invalid MP4 '{type}' box at offset {offset}.");
+                    throw new InvalidDataException($"Invalid MP4 '{Mp4Binary.FormatFourCc(type)}' box at offset {offset}.");
                 }
                 switch (type)
                 {

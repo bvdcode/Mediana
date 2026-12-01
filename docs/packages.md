@@ -46,7 +46,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 
 | Package | Purpose |
 | --- | --- |
-| `Mediana.Codecs.Aac` | AAC-LC through 7.1 wide, mono/stereo SBR, parametric stereo and experimental mono/stereo AAC-LC encoding ([HE-AAC](he-aac-decoding.md)) |
+| `Mediana.Codecs.Aac` | AAC-LC decoding through 7.1 wide, HE-AAC with SBR and parametric stereo, and mono/stereo AAC-LC encoding ([encoding](aac-encoding.md), [HE-AAC](he-aac-decoding.md)) |
 | `Mediana.Codecs.Ac3` | Managed AC-3/E-AC-3 transforms, coupling, spectral extension, transient processing and dependent channels ([API](../src/Mediana.Codecs.Ac3/README.md)) |
 | `Mediana.Codecs.Alac` | Managed Apple Lossless decoding, M4A metadata and indexed seeking; [details](alac.md) |
 | `Mediana.Codecs.Dts` | Managed DTS Core decoding, MKV metadata and indexed seeking; [details](dts.md) |
@@ -63,7 +63,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Av1` | Managed eight-bit Main intra/compound inter reconstruction, loop filters and indexed MP4/Matroska input ([coverage](../src/Mediana.Codecs.Av1/README.md)) |
 | `Mediana.Codecs.Dv` | Managed PAL and NTSC DV25 video decode and AVI seeking ([API](dv.md)) |
 | `Mediana.Codecs.Ffv1` | Managed planar 8-bit FFV1 versions 0, 1 and 3 with indexed AVI seeking ([API](avi.md)) |
-| `Mediana.Codecs.H264` | AVC CAVLC/CABAC decoding and Baseline/Main encoding ([API](video-guide.md)) |
+| `Mediana.Codecs.H264` | AVC and Annex B decoding, 8/10-bit planar output, and Constrained Baseline/Main encoding ([API](video-guide.md#decoding-h264)) |
 | `Mediana.Codecs.Hevc` | Managed Main/Main10 I/P/B decoding, native ten-bit frames and indexed seeking ([API](hevc-decoding.md)) |
 | `Mediana.Codecs.Mpeg2` | MPEG-2 Simple and Main profile frame decoding ([coverage](formats/README.md#video-codecs-and-substantial-profiles)) |
 | `Mediana.Codecs.Mpeg4Visual` | Managed MPEG-4 Part 2 I/P/B video, half/quarter-pixel motion and indexed AVI/MP4 seeking ([API](mpeg4-visual.md)) |

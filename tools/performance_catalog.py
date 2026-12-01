@@ -100,16 +100,20 @@ def escape(value: str) -> str:
     return value.replace("|", "\\|").replace("\n", " ")
 
 
-def duration(seconds: float) -> str:
-    """Show elapsed time in whole milliseconds."""
-    return f"{seconds * 1000:.0f}ms"
-
-
-def metrics(result: Result, engine: str) -> tuple[str, str]:
-    """Show elapsed time and peak memory as compact table cells."""
-    elapsed = float(getattr(result, f"{engine}_elapsed_seconds"))
+def metrics(result: Result, engine: str) -> str:
+    """Show CPU time, elapsed time and peak resident memory."""
+    cpu = float(getattr(result, f"{engine}_cpu_seconds")) * 1000
+    elapsed = float(getattr(result, f"{engine}_elapsed_seconds")) * 1000
     memory = float(getattr(result, f"{engine}_peak_rss_bytes")) / 1_000_000
-    return duration(elapsed), f"{memory:.0f}Mb"
+    return f"{cpu:,.0f} ms / {elapsed:,.0f} ms / {memory:.0f} MB"
+
+
+def percent_change(result: Result, metric: str) -> str:
+    """Show Mediana's relative change from the named reference."""
+    reference = float(getattr(result, f"alternative_{metric}"))
+    measured = float(getattr(result, f"mediana_{metric}"))
+    change = round(100 * (measured - reference) / reference, 1)
+    return f"{change:+.1f}%" if change else "0.0%"
 
 
 def render_performance(
@@ -124,20 +128,23 @@ def render_performance(
     _, suffix = remainder.split(end)
     lines = [
         (
-            "| Case | Operation / representative workload | Track | Alternative | "
-            "Alternative time | Alternative memory | "
-            "Mediana time | Mediana memory | Evidence |"
+            "| Case | Operation / representative workload | Track | Compared with | "
+            "Reference CPU / elapsed / peak RSS | "
+            "Mediana CPU / elapsed / peak RSS | Elapsed Δ | CPU Δ | Evidence |"
         ),
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
     ]
     for item in cases:
         result = results.get(item.id)
         if result is not None:
-            reference_time, reference_memory = metrics(result, "alternative")
-            mediana_time, mediana_memory = metrics(result, "mediana")
-            evidence = f"[Measured subset]({result.report}); {result.quality}"
+            reference_metrics = metrics(result, "alternative")
+            mediana_metrics = metrics(result, "mediana")
+            elapsed_change = percent_change(result, "elapsed_seconds")
+            cpu_change = percent_change(result, "cpu_seconds")
+            evidence = f"[Measurements]({result.report}) · {result.quality}"
         else:
-            reference_time = reference_memory = mediana_time = mediana_memory = "—"
+            reference_metrics = mediana_metrics = "—"
+            elapsed_change = cpu_change = "—"
             evidence = (
                 f"[Related measurements]({item.report}); target run open"
                 if item.report
@@ -148,10 +155,10 @@ def render_performance(
             f"{item.operation}: {item.workload}",
             item.track,
             item.alternative,
-            reference_time,
-            reference_memory,
-            mediana_time,
-            mediana_memory,
+            reference_metrics,
+            mediana_metrics,
+            elapsed_change,
+            cpu_change,
             evidence,
         ]
         lines.append("| " + " | ".join(escape(value) for value in values) + " |")

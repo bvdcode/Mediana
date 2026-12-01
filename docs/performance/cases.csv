@@ -1,4 +1,6 @@
 id,format_ids,operation,workload,alternative,track,report
+avc-decode-december,mp4-classic;avc-main,decode,"December 1: decode and hash all 360 frames at 720p12",FFmpeg 6.1.1,ordinary,results/2026-12-01-h264/README.md
+avc-cabac-encode-december,avc-main;mpeg-ts,encode,"December 1: encode 72 frames at 720p12 to Main/CABAC and MPEG-TS at QP26",FFmpeg 6.1.1 / libx264 veryfast,ordinary,results/2026-12-01-h264/README.md
 heic-photo-12mp,heif-wrapper;heic-main,decode,12 MP real photograph to source-color RGBA8 (no ICC transform); nearest-neighbor chroma,libheif + libde265,ordinary,
 heic-photo-200mp,heif-wrapper;heic-main,decode,199.76 MP real tiled photograph to source-color RGBA8 (no ICC transform); nearest-neighbor chroma,libheif + libde265,heavy,
 heic-preview,heif-wrapper;heic-main,decode,Real ICC-profiled photograph to full-size PNG,libheif + libde265 / heif-convert,ordinary,results/2026-11-06/README.md

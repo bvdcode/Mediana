@@ -106,6 +106,31 @@ namespace Mediana.Tests
             await AssertOpenFailureAsync<InvalidDataException>(data[..length]);
         }
 
+        [Theory]
+        [InlineData(0x11200000u, "11 20 00 00")]
+        [InlineData(0x7F8009FFu, "7F 80 09 FF")]
+        [InlineData(0x66726565u, "free")]
+        [InlineData(0xA96E616Du, "©nam")]
+        public async Task InvalidTopLevelBoxReportsReadableFourCc(uint type, string displayedType)
+        {
+            byte[] data = [.. Mp4MetadataTestData.Box("ftyp", "isom"u8.ToArray(), new byte[4]),
+                0, 0, 0, 32, 0, 0, 0, 0];
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(20), type);
+            InvalidDataException error = await AssertOpenFailureAsync<InvalidDataException>(data);
+            Assert.Equal($"Invalid MP4 '{displayedType}' box at offset 16.", error.Message);
+        }
+
+        [Theory]
+        [InlineData("hdlr", 8, "track handler")]
+        [InlineData("stsd", 12, "sample entry")]
+        public async Task UnsupportedTrackFourCcReportsEscapedBytes(string box, int offset, string field)
+        {
+            byte[] data = await Mp4TestData.ReadAsync();
+            Mp4TestData.SetUInt32(data, box, offset, 0x11200000);
+            NotSupportedException error = await AssertOpenFailureAsync<NotSupportedException>(data);
+            Assert.Equal($"MP4 {field} '11 20 00 00' is not supported.", error.Message);
+        }
+
         [Fact]
         public async Task MetadataMemoryAndWorkLimitsReleaseAllStorage()
         {
@@ -195,14 +220,15 @@ namespace Mediana.Tests
             Assert.False(source.IsDisposed);
         }
 
-        private static async Task AssertOpenFailureAsync<TException>(byte[] data,
+        private static async Task<TException> AssertOpenFailureAsync<TException>(byte[] data,
             Mp4ReadOptions? options = null, long budget = 1024 * 1024) where TException : Exception
         {
             MediaBufferAllocator allocator = new(budget);
             await using TrackingRandomAccessSource source = new(data);
-            await Assert.ThrowsAsync<TException>(async () => await Mp4Reader.OpenAsync(source, allocator, options));
+            TException error = await Assert.ThrowsAsync<TException>(async () => await Mp4Reader.OpenAsync(source, allocator, options));
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.False(source.IsDisposed);
+            return error;
         }
     }
 }

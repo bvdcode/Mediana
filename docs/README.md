@@ -27,4 +27,4 @@
 - [Media operations](media-operations.md) and [processing](media-processing.md) describe the shared entry points for application developers.
 - [Architecture](architecture.md) covers module boundaries and stream contracts.
 - [Build, test, and publish](building.md) covers the SDK, fixtures, Native AOT, packaging, and CI.
-- [Performance catalog](performance/README.md), [compression measurements](compression-performance.md), and [rendering coverage](rendering-coverage.md) record what was measured and how.
+- [Benchmarks](performance/README.md) compare named implementations by CPU time, elapsed time, and peak resident memory. See also [compression measurements](compression-performance.md) and [rendering coverage](rendering-coverage.md).

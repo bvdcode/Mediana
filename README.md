@@ -37,6 +37,18 @@ Register the containers, codecs, and encoders your application needs with
 shows how to compose a pipeline. You can also install standalone components
 directly.
 
+## Benchmarks
+
+December 1, 2026 · Mediana Native AOT `47003aa3` · one core on an Intel Core i5-12450H.
+
+| Workload | Compared with | Mediana CPU / peak RSS | Reference CPU / peak RSS | Elapsed Δ |
+| --- | --- | ---: | ---: | ---: |
+| Decode and hash 360 frames of 720p H.264 | FFmpeg 6.1.1 | 1.986 s / 35 MB | 2.409 s / 80 MB | −17.6% |
+| Encode 72 frames to 720p Main/CABAC at QP26 | FFmpeg 6.1.1 / libx264 `veryfast` | 0.978 s / 25 MB | 0.386 s / 81 MB | +146.3% |
+
+[Benchmarks for all measured workloads](https://github.com/bvdcode/Mediana/blob/main/docs/performance/README.md) ·
+[H.264 setup, output size and quality](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-12-01-h264/README.md)
+
 ## Documentation
 
 | I want to… | Start here |

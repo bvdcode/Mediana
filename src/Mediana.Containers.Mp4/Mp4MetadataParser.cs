@@ -87,7 +87,7 @@ namespace Mediana.Containers.Mp4
             {
                 "mdir" => null,
                 "mdta" => ReadKeys(children.Required("keys")),
-                _ => throw new NotSupportedException($"MP4 metadata handler '{handlerType}' is not supported.")
+                _ => throw new NotSupportedException($"MP4 metadata handler '{Mp4Binary.FormatFourCc(handlerType)}' is not supported.")
             };
             if (children.Optional("ilst") is not Mp4Box list)
             {
@@ -126,7 +126,7 @@ namespace Mediana.Containers.Mp4
                 {
                     "mdta" => ReadText(entry.Payload.Span, Utf8),
                     "udta" when entry.Payload.Length == 4 => Mp4Binary.FourCc(entry.Payload.Span, 0),
-                    _ => throw new NotSupportedException($"MP4 metadata key namespace '{entry.Type}' is not supported.")
+                    _ => throw new NotSupportedException($"MP4 metadata key namespace '{Mp4Binary.FormatFourCc(entry.Type)}' is not supported.")
                 };
                 if (name.Length == 0)
                 {
