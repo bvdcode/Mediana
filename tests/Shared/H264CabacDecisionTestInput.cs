@@ -24,14 +24,7 @@ namespace Mediana.Tests
                         {
                             byte[] payload = [(byte)(initialOffset >> 1), (byte)(((initialOffset & 1) << 7) | 0x55), 0x55, 0xaa];
                             H264BitReader bits = new(payload);
-                            H264CabacDecoder decoder = new(ref bits);
-                            for (int count = 0; count < (510 - initialRange) / 2; count++)
-                            {
-                                if (decoder.ReadTermination(ref bits))
-                                {
-                                    throw new InvalidDataException("The reference interval terminated before its selected range.");
-                                }
-                            }
+                            H264CabacDecoder decoder = CreateDecoderAtRange(ref bits, initialRange);
                             H264BitReader expectedBits = bits;
                             int lpsRange = Ranges[state * 4 + ((initialRange >> 6) & 3)];
                             int expectedRange = initialRange - lpsRange;
@@ -69,6 +62,26 @@ namespace Mediana.Tests
                             {
                                 throw new InvalidDataException("CABAC decision differs from normative probability, transition or arithmetic tables.");
                             }
+                            H264BitReader fusedBits = new(payload);
+                            H264CabacDecoder fused = CreateDecoderAtRange(ref fusedBits, initialRange);
+                            H264CabacContext fusedContext = new(state, symbol != 0);
+                            int expectedValue = 0;
+                            if (!expectedSymbol)
+                            {
+                                expectedOffset = expectedOffset * 2 + expectedBits.ReadBit();
+                                bool negative = expectedOffset >= expectedRange;
+                                expectedValue = negative ? -1 : 1;
+                                if (negative)
+                                {
+                                    expectedOffset -= expectedRange;
+                                }
+                            }
+                            if (fused.ReadSignedUnitOrMagnitude(ref fusedBits, ref fusedContext) != expectedValue ||
+                                fused.Range != expectedRange || fused.Offset != expectedOffset || fusedContext.Packed != context.Packed ||
+                                fused.GetBitPosition(ref fusedBits) != expectedBits.BitPosition)
+                            {
+                                throw new InvalidDataException("Fused CABAC decision and bypass sign differ from the normative arithmetic state.");
+                            }
                             cases++;
                         }
                     }
@@ -79,6 +92,19 @@ namespace Mediana.Tests
                 throw new InvalidDataException("The CABAC decision corpus missed an offset, normalization shift or MPS path.");
             }
             return cases;
+        }
+
+        private static H264CabacDecoder CreateDecoderAtRange(ref H264BitReader bits, int range)
+        {
+            H264CabacDecoder decoder = new(ref bits);
+            for (int count = 0; count < (510 - range) / 2; count++)
+            {
+                if (decoder.ReadTermination(ref bits))
+                {
+                    throw new InvalidDataException("The reference interval terminated before its selected range.");
+                }
+            }
+            return decoder;
         }
     }
 }
