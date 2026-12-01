@@ -100,6 +100,8 @@ namespace Mediana.Codecs.Jbig2
         {
             Bitmap? result = new Bitmap(width, height, budget);
             (int X, int Y)[]? points = Template(template, at);
+            bool packedTemplate = template == 0 && skip is null &&
+                at.AsSpan().SequenceEqual([(3, -1), (-3, -1), (2, -2), (-2, -2)]);
             int reused = template switch
             {
                 0 => 0x9b25,
@@ -122,6 +124,12 @@ namespace Mediana.Codecs.Jbig2
                     continue;
                 }
 
+                if (packedTemplate)
+                {
+                    DecodeTemplateZeroRow(result, y, arithmetic, contexts);
+                    continue;
+                }
+
                 for (int x = 0; x < width; x++)
                 {
                     if (skip?.Get(x, y) == 1)
@@ -135,6 +143,37 @@ namespace Mediana.Codecs.Jbig2
             }
 
             return result;
+        }
+
+        private static void DecodeTemplateZeroRow(Bitmap result, int y, Arithmetic arithmetic, byte[] contexts)
+        {
+            int stride = result.Stride;
+            Span<byte> output = result.Data.AsSpan(y * stride, stride);
+            ReadOnlySpan<byte> previous = y > 0 ? result.Data.AsSpan((y - 1) * stride, stride) : default;
+            ReadOnlySpan<byte> older = y > 1 ? result.Data.AsSpan((y - 2) * stride, stride) : default;
+            int history = 0;
+            for (int i = 0; i < output.Length; i++)
+            {
+                int near = RowWindow(previous, i);
+                int far = RowWindow(older, i);
+                int bits = Math.Min(8, result.Width - i * 8);
+                for (int bit = 0; bit < bits; bit++)
+                {
+                    // Template 0 puts five samples from row y-2 above seven from y-1 and four from y.
+                    int context = (((far >> (13 - bit)) & 31) << 11) |
+                        (((near >> (12 - bit)) & 127) << 4) | (history & 15);
+                    history = (history << 1) | arithmetic.Decoder.Read(contexts, context);
+                }
+                output[i] = (byte)(history << (8 - bits));
+            }
+        }
+
+        private static int RowWindow(ReadOnlySpan<byte> row, int index)
+        {
+            if (row.IsEmpty) { return 0; }
+            int previous = index == 0 ? 0 : row[index - 1];
+            int next = index == row.Length - 1 ? 0 : row[index + 1];
+            return (previous << 16) | (row[index] << 8) | next;
         }
 
         private static int Context(Bitmap bitmap, int x, int y, (int X, int Y)[] points)

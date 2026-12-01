@@ -29,6 +29,21 @@ namespace Mediana.Codecs.Jbig2
 
         internal int Remaining => _data.Length - Position;
 
+        internal int PeekPrefix(int count)
+        {
+            ReadOnlySpan<byte> bytes = _data.Span[(BitPosition >> 3)..];
+            int value = bytes.Length >= 3
+                ? (bytes[0] << 16) | (bytes[1] << 8) | bytes[2]
+                : bytes.Length switch { 2 => (bytes[0] << 16) | (bytes[1] << 8), 1 => bytes[0] << 16, _ => 0 };
+            return (value >> (24 - count - (BitPosition & 7))) & ((1 << count) - 1);
+        }
+
+        internal void Advance(int count)
+        {
+            if (count > AvailableBits) { throw new InvalidDataException("Truncated JBIG2 data."); }
+            BitPosition = checked(BitPosition + count);
+        }
+
         internal int Bit()
         {
             if ((long)BitPosition >= (long)_data.Length * 8)

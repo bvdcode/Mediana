@@ -2,31 +2,57 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 
 namespace Mediana.Codecs.Jbig2
 {
     internal static class MmrDecoder
     {
-        private static readonly Dictionary<int, int>[] Runs = Codes();
-        private static Dictionary<int, int>[] Codes()
+        private const int RunPrefixBits = 13;
+        private const int ModePrefixBits = 7;
+        private const int CodeLengthBits = 4;
+        private const int CodeLengthMask = (1 << CodeLengthBits) - 1;
+        private const int Horizontal = 10;
+        private const int Pass = 11;
+        private const int ModeOffset = 3;
+        private static readonly ushort[][] Runs = BuildRuns();
+        private static readonly ushort[] Modes = BuildModes();
+
+        private static ushort[][] BuildRuns()
         {
-            Dictionary<int, int>[]? result = new[]
-            {
-                new Dictionary<int, int>(),
-                new Dictionary<int, int>()
-            };
+            ushort[][] result = [new ushort[1 << RunPrefixBits], new ushort[1 << RunPrefixBits]];
             foreach (string[] row in StandardHuffman.Rows("Fax"))
             {
+                int run = StandardHuffman.Number(row[0]);
                 for (int color = 0; color < result.Length; color++)
                 {
-                    string code = row[color + 1];
-                    result[color].Add((1 << code.Length) | Convert.ToInt32(code, 2), StandardHuffman.Number(row[0]));
+                    AddPrefix(result[color], RunPrefixBits, row[color + 1], run);
                 }
             }
 
             return result;
+        }
+
+        private static ushort[] BuildModes()
+        {
+            ushort[] result = new ushort[1 << ModePrefixBits];
+            AddPrefix(result, ModePrefixBits, "1", ModeOffset);
+            AddPrefix(result, ModePrefixBits, "001", Horizontal + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "0001", Pass + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "011", 1 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "010", -1 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "000011", 2 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "000010", -2 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "0000011", 3 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "0000010", -3 + ModeOffset);
+            return result;
+        }
+
+        private static void AddPrefix(Span<ushort> table, int prefixBits, string code, int value)
+        {
+            int unused = prefixBits - code.Length;
+            table.Slice(Convert.ToInt32(code, 2) << unused, 1 << unused)
+                .Fill(checked((ushort)((value << CodeLengthBits) | code.Length)));
         }
 
         internal static Bitmap Decode(BitReader input, int width, int height, DecodeBudget budget, bool requireTerminator = false)
@@ -54,8 +80,8 @@ namespace Mediana.Codecs.Jbig2
                         throw new InvalidDataException("JBIG2 MMR row makes no progress.");
                     }
 
-                    int mode = Mode(input), index = Reference(changes, a0, color, start, ref referenceCursor), b1 = reference[index];
-                    if (mode == 10)
+                    int mode = ReadMode(input);
+                    if (mode == Horizontal)
                     {
                         int a1 = checked(a0 + Run(input, color, width - a0));
                         int a2 = checked(a1 + Run(input, 1 - color, width - a1));
@@ -63,23 +89,27 @@ namespace Mediana.Codecs.Jbig2
                         Paint(row, a1, a2, 1 - color, width, current, ref currentCount);
                         a0 = a2;
                     }
-                    else if (mode == 11)
-                    {
-                        int b2 = reference[Math.Min(index + 1, referenceCount - 1)];
-                        Paint(row, a0, b2, color, width, current, ref currentCount);
-                        a0 = b2;
-                    }
                     else
                     {
-                        int a1 = checked(b1 + mode);
-                        if (a1 < a0 || a1 > width)
+                        int index = Reference(changes, a0, color, start, ref referenceCursor);
+                        if (mode == Pass)
                         {
-                            throw new InvalidDataException("Invalid JBIG2 MMR vertical transition.");
+                            int b2 = changes[index + 1];
+                            Paint(row, a0, b2, color, width, current, ref currentCount);
+                            a0 = b2;
                         }
+                        else
+                        {
+                            int a1 = checked(changes[index] + mode);
+                            if (a1 < a0 || a1 > width)
+                            {
+                                throw new InvalidDataException("Invalid JBIG2 MMR vertical transition.");
+                            }
 
-                        Paint(row, a0, a1, color, width, current, ref currentCount);
-                        a0 = a1;
-                        color ^= 1;
+                            Paint(row, a0, a1, color, width, current, ref currentCount);
+                            a0 = a1;
+                            color ^= 1;
+                        }
                     }
 
                     start = false;
@@ -141,22 +171,18 @@ namespace Mediana.Codecs.Jbig2
         private static int Run(BitReader input, int color, int maximum)
         {
             int total = 0;
-            Dictionary<int, int>? codes = Runs[color];
+            ushort[] codes = Runs[color];
             while (true)
             {
-                int code = 1, run = -1;
-                for (int length = 1; length <= 13; length++)
+                int entry = codes[input.PeekPrefix(RunPrefixBits)];
+                int run = entry >> CodeLengthBits;
+                if (entry == 0)
                 {
-                    code = (code << 1) | input.Bit();
-                    if (codes.TryGetValue(code, out run))
-                    {
-                        break;
-                    }
-
-                    run = -1;
+                    input.Advance(RunPrefixBits);
+                    throw new InvalidDataException("Invalid JBIG2 MMR run.");
                 }
-
-                if (run < 0 || run > maximum - total)
+                input.Advance(entry & CodeLengthMask);
+                if (run > maximum - total)
                 {
                     throw new InvalidDataException("Invalid JBIG2 MMR run.");
                 }
@@ -169,32 +195,17 @@ namespace Mediana.Codecs.Jbig2
             }
         }
 
-        private static int Mode(BitReader input)
+        private static int ReadMode(BitReader input)
         {
-            if (input.Bit() != 0) { return 0; }
-            int code = 2;
-            for (int length = 2; length <= 7; length++)
+            int entry = Modes[input.PeekPrefix(ModePrefixBits)];
+            if (entry == 0)
             {
-                code = (code << 1) | input.Bit();
-                int? mode = code switch
-                {
-                    9 => 10,
-                    10 => -1,
-                    11 => 1,
-                    17 => 11,
-                    66 => -2,
-                    67 => 2,
-                    130 => -3,
-                    131 => 3,
-                    _ => null
-                };
-                if (mode.HasValue)
-                {
-                    return mode.Value;
-                }
+                input.Advance(ModePrefixBits);
+                throw new NotSupportedException("Invalid or unsupported JBIG2 MMR extension mode.");
             }
 
-            throw new NotSupportedException("Invalid or unsupported JBIG2 MMR extension mode.");
+            input.Advance(entry & CodeLengthMask);
+            return (entry >> CodeLengthBits) - ModeOffset;
         }
     }
 }
