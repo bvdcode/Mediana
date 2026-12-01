@@ -41,3 +41,6 @@ independent PDFBox verification recorded with the fixtures. Additional tests
 cover multiple page associations, reference validation, truncated streams,
 resource limits and cancellation. This is regression coverage, not full
 standard conformance or a throughput measurement.
+
+See the [Native AOT JBIG2 benchmark](performance/results/2026-12-01-jbig2/README.md)
+for before-and-after results and comparison with jbig2dec 0.20.
