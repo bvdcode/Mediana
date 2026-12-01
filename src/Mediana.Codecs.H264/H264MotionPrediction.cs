@@ -87,6 +87,23 @@ namespace Mediana.Codecs.H264
             return (Median(a.X, b.X, c.X), Median(a.Y, b.Y, c.Y));
         }
 
+        internal static ((int X, int Y) Predicted, (int X, int Y) Skip) ReadMacroblock(
+            scoped H264RasterMotion raster, int x, int y)
+        {
+            H264MotionSample a = raster.At(x - 1, y);
+            H264MotionSample b = raster.At(x, y - 1);
+            H264MotionSample c = raster.At(x + 16, y - 1);
+            if (!c.Available)
+            {
+                c = raster.At(x - 1, y - 1);
+            }
+            (int X, int Y) predicted = Predict(a, b, c, 16, 16, 0, 0);
+            bool skipAtOrigin = !a.Available || !b.Available ||
+                (a.ReferenceIndex == 0 && a.X == 0 && a.Y == 0) ||
+                (b.ReferenceIndex == 0 && b.X == 0 && b.Y == 0);
+            return (predicted, skipAtOrigin ? (0, 0) : predicted);
+        }
+
         public static (int X, int Y) Skip(H264Picture picture, int x, int y)
         {
             H264MotionSample a = picture.NeighbourMotionAt(H264ReferenceList.L0, x, y, x - 1, y);
