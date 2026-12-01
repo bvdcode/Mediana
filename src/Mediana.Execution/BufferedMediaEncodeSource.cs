@@ -13,8 +13,8 @@ namespace Mediana.Execution
         private const int EncodedPacketCapacity = 8;
         private readonly Func<CancellationToken, ValueTask<TFrame?>> read;
         private readonly MediaEncodeSource<TFrame> encoder;
-        private readonly Channel<TFrame> frames = CreateQueue<TFrame>(FrameCapacity);
-        private readonly Channel<MediaPacket> packets = CreateQueue<MediaPacket>(EncodedPacketCapacity);
+        private readonly Channel<TFrame> frames = MediaEncodeChannel.Create<TFrame>(FrameCapacity);
+        private readonly Channel<MediaPacket> packets = MediaEncodeChannel.Create<MediaPacket>(EncodedPacketCapacity);
         private CancellationTokenSource? lifetime;
         private Task? workers;
         private bool disposed;
@@ -54,7 +54,7 @@ namespace Mediana.Execution
                     Task encoding = Task.Run(() => PublishAsync(encoder.ReadPacketAsync, packets.Writer, token));
                     workers = Task.WhenAll(preparing, encoding);
                 }
-                MediaPacket? packet = await ReadAsync(packets.Reader, cancellationToken).ConfigureAwait(false);
+                MediaPacket? packet = await MediaEncodeChannel.ReadAsync(packets.Reader, cancellationToken).ConfigureAwait(false);
                 succeeded = true;
                 return packet;
             }
@@ -68,7 +68,7 @@ namespace Mediana.Execution
             }
         }
 
-        private ValueTask<TFrame?> ReadBufferedFrameAsync(CancellationToken token) => ReadAsync(frames.Reader, token);
+        private ValueTask<TFrame?> ReadBufferedFrameAsync(CancellationToken token) => MediaEncodeChannel.ReadAsync(frames.Reader, token);
 
         private async ValueTask<TFrame?> ReadAndPrepareAsync(Func<TFrame, CancellationToken, TFrame> prepare, CancellationToken token)
         {
@@ -76,21 +76,10 @@ namespace Mediana.Execution
             return frame is null ? null : prepare(frame, token);
         }
 
-        private static async ValueTask<T?> ReadAsync<T>(ChannelReader<T> reader, CancellationToken token) where T : class
-        {
-            if (await reader.WaitToReadAsync(token).ConfigureAwait(false) && reader.TryRead(out T? value))
-            {
-                return value;
-            }
-            return null;
-        }
-
         private static async Task PublishAsync<T>(Func<CancellationToken, ValueTask<T?>> read, ChannelWriter<T> writer,
             CancellationToken token) where T : class, IDisposable
         {
-            Task producing = FillAsync(read, writer, token);
-            await producing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            Exception? error = producing.IsCanceled ? new OperationCanceledException(token) : producing.Exception?.InnerException;
+            Exception? error = await MediaEncodeChannel.ObserveAsync(FillAsync(read, writer, token), token).ConfigureAwait(false);
             writer.TryComplete(error);
         }
 
@@ -111,12 +100,6 @@ namespace Mediana.Execution
                 }
             }
         }
-
-        private static Channel<T> CreateQueue<T>(int capacity) => Channel.CreateBounded<T>(new BoundedChannelOptions(capacity)
-        {
-            SingleReader = true,
-            SingleWriter = true
-        });
 
         public async ValueTask DisposeAsync()
         {

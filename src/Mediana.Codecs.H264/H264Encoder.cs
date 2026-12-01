@@ -12,7 +12,7 @@ namespace Mediana.Codecs.H264
 {
     /// <summary>Progressive Baseline CAVLC or Main CABAC I/P encoding with fixed QP or constrained variable rate and bounded reference storage.
     /// Borrows input frames; returns owned length-prefixed AVC packets. Calls and disposal must not overlap.</summary>
-    public class H264Encoder : IMediaEncoder<VideoFrame>
+    public class H264Encoder : IIndependentVideoEncoder
     {
         private readonly MediaBufferAllocator allocator;
         private readonly H264EncoderOptions options;
@@ -53,6 +53,43 @@ namespace Mediana.Codecs.H264
         }
 
         public EncodedStreamInfo Stream { get; }
+
+        TimeSpan IIndependentVideoEncoder.GroupInterval =>
+            options.EntropyCoding == H264EntropyCoding.Cabac &&
+            options.MacroblockAnalysis == H264MacroblockAnalysis.Fast && rateController is null
+                ? options.KeyFrameInterval : TimeSpan.Zero;
+
+        int IIndependentVideoEncoder.MinimumBufferedFrames => 1;
+
+        void IIndependentVideoEncoder.StartGroup(long index)
+        {
+            EnsureAvailable();
+            if (previousTimestamp is not null || completed)
+            {
+                throw new InvalidOperationException("An independent H.264 group requires a fresh encoder.");
+            }
+            idrId = (int)(index & 1);
+        }
+
+        bool IIndependentVideoEncoder.StartsGroup(MediaTimestamp timestamp, MediaTimestamp groupStart) =>
+            StartsGroup(timestamp, groupStart);
+
+        void IIndependentVideoEncoder.ValidatePacket(MediaPacket packet)
+        {
+            MediaTimestamp timestamp = packet.DecodeTime!.Value;
+            if (previousEnd is MediaTimestamp end && timestamp.CompareTo(end) < 0)
+            {
+                throw new InvalidDataException("H.264 input timestamps must not overlap the preceding frame.");
+            }
+            ValidateFrameRate(timestamp);
+            MediaDuration duration = packet.Duration!.Value;
+            long durationTicks = new MediaTimestamp(duration.Value, duration.TimeBase)
+                .Rescale(Stream.TimeBase, TimestampRounding.TowardZero).Value;
+            MediaTimestamp endTime = new(checked(timestamp.Value + durationTicks), Stream.TimeBase);
+            levelBudget.Commit(timestamp.Value, packet.IsKeyFrame == true, packet.Data.Length);
+            previousTimestamp = timestamp;
+            previousEnd = endTime;
+        }
 
         public static H264Encoder Create(VideoFormat format, TimeBase timeBase, MediaBufferAllocator allocator,
             H264EncoderOptions? options = null, int streamIndex = 0)
@@ -217,7 +254,12 @@ namespace Mediana.Codecs.H264
             {
                 return true;
             }
-            Int128 elapsed = (Int128)timestamp.Value - keyFrame.Value;
+            return StartsGroup(timestamp, keyFrame);
+        }
+
+        private bool StartsGroup(MediaTimestamp timestamp, MediaTimestamp groupStart)
+        {
+            Int128 elapsed = (Int128)timestamp.Value - groupStart.Value;
             return elapsed * Stream.TimeBase.Numerator * TimeSpan.TicksPerSecond >=
                 (Int128)options.KeyFrameInterval.Ticks * Stream.TimeBase.Denominator;
         }
@@ -249,9 +291,15 @@ namespace Mediana.Codecs.H264
             {
                 throw new NotSupportedException("H.264 encoding requires positive input frame durations.");
             }
+            ValidateFrameRate(exact);
+            return exact;
+        }
+
+        private void ValidateFrameRate(MediaTimestamp timestamp)
+        {
             if (previousTimestamp is MediaTimestamp previous)
             {
-                Int128 elapsed = ((Int128)exact.Value - previous.Value) * Stream.TimeBase.Numerator;
+                Int128 elapsed = ((Int128)timestamp.Value - previous.Value) * Stream.TimeBase.Numerator;
                 int macroblocks = sequence.WidthInMbs * sequence.HeightInMapUnits;
                 if ((Int128)macroblocks * Stream.TimeBase.Denominator >
                     elapsed * H264EncoderConfiguration.MaximumMacroblocksPerSecond ||
@@ -260,7 +308,6 @@ namespace Mediana.Codecs.H264
                     throw new NotSupportedException("The H.264 frame rate exceeds level 4.1.");
                 }
             }
-            return exact;
         }
 
         private void EnsureAvailable()

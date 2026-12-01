@@ -25,6 +25,7 @@ namespace Mediana
         /// <summary>Prepare up to one following frame concurrently with encoding the current frame.</summary>
         public bool OverlapPreparation { get; init; }
         internal bool BufferPreparedFrames { get; init; }
+        internal int? IndependentGroupFrameCapacity { get; init; }
         internal bool DiscardUnusedPreroll { get; init; }
         public IVideoEncoderFactory Encoder { get; }
         public VideoPreparationOptions Preparation { get; }
