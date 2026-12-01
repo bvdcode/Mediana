@@ -96,6 +96,17 @@ namespace Mediana.Codecs.H264
                 estimatedVectorBits = search.bestVectorBits;
                 return (0, 0, 0);
             }
+            if (lumaFirst && !TAnalysis.Enabled && interpolation is not null &&
+                range is > 0 and <= H264MotionReference.LocalSearchRange &&
+                quantizer is >= PredictorMinimumQuantizer and <= PredictorMaximumQuantizer)
+            {
+                H264MotionSearch candidates = search;
+                if (candidates.TryRetainPredictor(interpolation, range, quantizer))
+                {
+                    estimatedVectorBits = candidates.bestVectorBits;
+                    return (candidates.motionX, candidates.motionY, candidates.best);
+                }
+            }
             // With a zero predictor the integer diamond stays at the origin on a tie.
             // A constant six-tap footprint also makes every fractional refinement identical.
             if (wideReference is null && !TAnalysis.Enabled && range != 0 && predictedX == 0 && predictedY == 0 &&
@@ -381,8 +392,13 @@ namespace Mediana.Codecs.H264
                 H264LumaNeighborhood neighborhood = new(interpolation, x, y);
                 neighborhood.Select(motionX & 3, motionY & 3).Write(prediction[..256]);
             }
-            H264PredictionBlock.Read(reference, 1, position.X, position.Y, 16, 16, motionX, motionY, prediction.Slice(256, 64));
-            H264PredictionBlock.Read(reference, 2, position.X, position.Y, 16, 16, motionX, motionY, prediction.Slice(320, 64));
+            WriteChromaPrediction(motionX, motionY);
+        }
+
+        private void WriteChromaPrediction(int vectorX, int vectorY)
+        {
+            H264PredictionBlock.Read(reference, 1, position.X, position.Y, 16, 16, vectorX, vectorY, prediction.Slice(256, 64));
+            H264PredictionBlock.Read(reference, 2, position.X, position.Y, 16, 16, vectorX, vectorY, prediction.Slice(320, 64));
         }
 
         internal static int VectorBits(int x, int y) => SignedBits(x) + SignedBits(y);
