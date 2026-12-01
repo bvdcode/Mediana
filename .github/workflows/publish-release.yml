@@ -197,7 +197,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [version, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     environment: nuget
     permissions:
       contents: read
@@ -220,7 +220,7 @@ jobs:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: >-
           dotnet nuget push 'artifacts/packages/*.nupkg' --skip-duplicate
-          --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+          --timeout 1500 --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
 
   publish-github:
     name: Publish to GitHub Packages

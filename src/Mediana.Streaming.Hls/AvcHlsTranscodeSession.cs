@@ -151,7 +151,7 @@ namespace Mediana.Streaming.Hls
             WriteSegmentAsync(number, destination, Environment.ProcessorCount > 1, cancellationToken);
 
         /// <summary>Optionally overlap video preparation and encoding with bounded lookahead.
-        /// The queues can retain two prepared frames and one encoded video packet against the allocator budget.
+        /// The queues can retain two prepared frames and eight encoded video packets against the allocator budget.
         /// All processing stages are joined before this operation returns.</summary>
         public async ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination, bool overlapVideoPreparation,
             CancellationToken cancellationToken)
