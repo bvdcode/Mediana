@@ -2,7 +2,9 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -10,7 +12,7 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.H264
 {
-    internal class H264TemporalQuantization : IDisposable
+    internal partial class H264TemporalQuantization : IDisposable
     {
         private const int FutureFrames = 6;
         private const int SampleBlockWidth = 4;
@@ -159,12 +161,20 @@ namespace Mediana.Codecs.H264
                 ReadOnlySpan<byte> top = source.GetRow(0, Math.Min(visibleHeight - 1, sourceRow + 1));
                 ReadOnlySpan<byte> bottom = source.GetRow(0, Math.Min(visibleHeight - 1, sourceRow + 3));
                 Span<byte> target = samples.Slice(y * reducedWidth, reducedWidth);
-                for (int x = 0; x < fullColumns; x++)
+                int x = 0;
+                if (Vector128.IsHardwareAccelerated)
+                {
+                    for (; x <= fullColumns - 4; x += 4)
+                    {
+                        Unsafe.WriteUnaligned(ref target[x], ReduceFour(top, bottom, x * SampleBlockWidth));
+                    }
+                }
+                for (; x < fullColumns; x++)
                 {
                     int column = SampleBlockWidth * x;
                     target[x] = (byte)((top[column + 1] + top[column + 3] + bottom[column + 1] + bottom[column + 3] + 2) >> 2);
                 }
-                for (int x = fullColumns; x < reducedWidth; x++)
+                for (; x < reducedWidth; x++)
                 {
                     int left = Math.Min(visibleWidth - 1, SampleBlockWidth * x + 1);
                     int right = Math.Min(visibleWidth - 1, SampleBlockWidth * x + 3);
@@ -180,49 +190,42 @@ namespace Mediana.Codecs.H264
             Span<ushort> intraCost = current.IntraCost;
             Span<byte> gain = current.PredictionGain;
             int stride = columns * SampleBlockWidth;
+            bool hasPrevious = !prior.IsEmpty;
+            if (!hasPrevious)
+            {
+                prior = samples;
+            }
             int active = 0;
             int weak = 0;
             int address = 0;
             for (int y = 0; y < rows; y++)
             {
                 token.ThrowIfCancellationRequested();
-                for (int x = 0; x < columns; x++, address++)
+                int offset = y * stride * SampleBlockWidth;
+                int x = 0;
+                if (Vector128.IsHardwareAccelerated)
                 {
-                    int offset = (y * stride + x) * SampleBlockWidth;
-                    int total = 0;
-                    int error = 0;
-                    for (int row = 0; row < SampleBlockWidth; row++)
+                    for (; x <= columns - 4; x += 4, offset += 16, address += 4)
                     {
-                        int start = offset + row * stride;
-                        for (int col = 0; col < SampleBlockWidth; col++)
+                        ClassifyFour(samples, prior, offset, stride, out Vector128<uint> intra, out Vector128<uint> error);
+                        for (int lane = 0; lane < 4; lane++)
                         {
-                            int index = start + col;
-                            int value = samples[index];
-                            total += value;
-                            error += prior.IsEmpty ? 0 : Math.Abs(value - prior[index]);
+                            StoreClassification(intraCost, gain, address + lane, (int)intra.GetElement(lane),
+                                (int)error.GetElement(lane), ref active, ref weak);
                         }
-                    }
-                    int mean = (total + 8) >> 4;
-                    int intra = 0;
-                    for (int row = 0; row < SampleBlockWidth; row++)
-                    {
-                        int start = offset + row * stride;
-                        for (int col = 0; col < SampleBlockWidth; col++)
-                        {
-                            intra += Math.Abs(samples[start + col] - mean);
-                        }
-                    }
-                    intraCost[address] = (ushort)intra;
-                    byte prediction = prior.IsEmpty ? (byte)0 : (byte)(Math.Max(0, intra - error) * PredictionScale / (16 + intra));
-                    gain[address] = prediction;
-                    if (intra >= MinimumAppearanceActivity)
-                    {
-                        active++;
-                        weak += prediction < WeakPrediction ? 1 : 0;
                     }
                 }
+                for (; x < columns; x++, offset += SampleBlockWidth, address++)
+                {
+                    ClassifyOne(samples, prior, offset, stride, out int intra, out int error);
+                    StoreClassification(intraCost, gain, address, intra, error, ref active, ref weak);
+                }
             }
-            current.Appearance = prior.IsEmpty ? 0 : weak * AppearanceScale / Math.Max(active, 1);
+            if (!hasPrevious)
+            {
+                gain.Clear();
+            }
+            current.Appearance = hasPrevious ? weak * AppearanceScale / Math.Max(active, 1) : 0;
             current.PreviousAppearance = previous?.Appearance ?? 0;
             current.PreviousTimestamp = previous?.Frame?.Timestamp;
         }
