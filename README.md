@@ -39,7 +39,8 @@ directly.
 
 ## Benchmarks
 
-December 1, 2026 · Mediana Native AOT `47003aa3` · one core on an Intel Core i5-12450H.
+December 1, 2026 · Intel Core i5-12450H, one P core · Ubuntu 24.04 x64 ·
+.NET 11 Native AOT (`47003aa3`).
 
 | Workload | Compared with | Mediana CPU / peak RSS | Reference CPU / peak RSS | Elapsed Δ |
 | --- | --- | ---: | ---: | ---: |
