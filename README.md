@@ -4,7 +4,7 @@ Mediana is an MIT-licensed multimedia library under development for .NET 11.
 Its media implementation is written in C#, with no FFmpeg, external media processes,
 native media libraries, or third-party runtime packages.
 
-The current implementation is experimental. It reads metadata and compressed packets from
+It reads metadata and compressed packets from
 ordinary and fragmented MP4/MOV/M4A files containing AVC, HEVC, AV1, MPEG-4 Visual, AAC, MP3 or AC-3/E-AC-3 tracks. The MP4 reader also
 exposes movie-level iTunes/indexed metadata and original encoded cover art. The H.264 source module
 connects CAVLC and CABAC I/P/B decoding to public video sessions and returns cropped YUV frames.
