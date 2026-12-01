@@ -5,8 +5,6 @@
 [![CLI release](https://img.shields.io/github/v/release/bvdcode/Mediana?label=CLI)](https://github.com/bvdcode/Mediana/releases/latest)
 [![MIT License](https://img.shields.io/github/license/bvdcode/Mediana)](https://github.com/bvdcode/Mediana/blob/main/LICENSE)
 
-**Thank you** to everyone who uses Mediana, reports issues, and contributes fixes.
-
 Mediana is a managed multimedia library for .NET 11 and a standalone command-line
 tool. Use it to inspect and convert audio and video, render images and documents,
 or package streams for HLS. The media pipeline runs in C# without FFmpeg or native
