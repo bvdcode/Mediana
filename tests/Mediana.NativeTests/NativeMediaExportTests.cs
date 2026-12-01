@@ -30,7 +30,8 @@ namespace Mediana.NativeTests
             await MediaExportTestInput.VerifyAnimationAsync(root, "Raster", "transparent.gif");
             await MediaExportTestInput.VerifyAnimationAsync(root, "Tgs", "geometry.tgs");
             await MediaExportTestInput.VerifyAnimationAsync(root, "Mp4", "avc-multislice-cabac.mp4");
-            await MediaExportTestInput.VerifyVideoEncodingAsync(root);
+            await MediaExportTestInput.VerifyVideoEncodingAsync(root, bufferPreparedFrames: false);
+            await MediaExportTestInput.VerifyVideoEncodingAsync(root, bufferPreparedFrames: true);
             await MediaExportTestInput.VerifyAudioEncodingAsync(root);
             Console.WriteLine("PASS public media exports: fifteen visual families, eight audio sources, four animation sources, audio/video encoding, complete pixels/samples and released buffer ownership.");
         }

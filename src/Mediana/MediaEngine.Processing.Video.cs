@@ -67,7 +67,7 @@ namespace Mediana
                     (false, _) => new MediaEncodeSource<VideoFrame>(ReadPreparedAsync, encoder, request.OverlapPreparation)
                 };
             }
-            return new(source, () => new(stream.StreamIndex, encoder.Stream, progress.Frames, 0, 0, 0, null, null), progress);
+            return new(source, () => new(stream.StreamIndex, encoder.Stream, progress.GetSnapshot().Frames, 0, 0, 0, null, null), progress);
 
             async ValueTask<VideoFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
             {

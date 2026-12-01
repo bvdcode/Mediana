@@ -378,6 +378,11 @@ mediana -i input.mp4 output.ts --video-codec H264 --video-only --qp 26
 mediana -i input.mp4 output.ts --video-codec H264 --video-only --video-bit-rate 1500000
 ```
 
+The CLI overlaps decoding and encoding when more than one logical processor
+is available. Library callers can select the same scheduling with
+`VideoTranscodeOptions.BufferPreparedFrames`. The queues retain up to two
+frames and eight encoded packets against the supplied allocator budget.
+
 Optional `--width`/`--height` bounds apply YUV area filtering before encoding;
 [HLS variants](hls-encoding.md) share video decoding and align IDRs with the
 requested segment duration. See [H.264 contracts, algorithms and verification](h264-encoding.md)

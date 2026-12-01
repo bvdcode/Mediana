@@ -49,15 +49,19 @@ namespace Mediana.Tests
         [InlineData("Mp4", "avc-multislice-cabac.mp4")]
         public Task ImagesAndVideoUseTheSameAnimationExport(string group, string file) => MediaExportTestInput.VerifyAnimationAsync(Root, group, file);
 
-        [Fact]
-        public Task PublicVideoEncodingMatchesExistingFullOutput() => MediaExportTestInput.VerifyVideoEncodingAsync(Root);
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public Task PublicVideoEncodingMatchesExistingFullOutput(bool bufferPreparedFrames) =>
+            MediaExportTestInput.VerifyVideoEncodingAsync(Root, bufferPreparedFrames);
         [Fact]
         public Task PublicAudioEncodingReportsFinalCodecTiming() => MediaExportTestInput.VerifyAudioEncodingAsync(Root);
 
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task FailureAndCancellationReleaseOutputBuffersAndKeepStreamsBorrowed(bool cancel)
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public async Task FailureAndCancellationReleaseOutputBuffersAndKeepStreamsBorrowed(bool cancel, bool bufferPreparedFrames)
         {
             MediaEngine engine = MediaExportTestInput.CreateEngine();
             using FileStream input = File.OpenRead(Path.Combine(Root, "Mp4", cancel ? "avc-multislice-cabac.mp4" : "avc-aac.mp4"));
@@ -68,7 +72,7 @@ namespace Mediana.Tests
             if (cancel)
             {
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.TranscodeVideoAsync(source, output, "h264", "mpegts", allocator,
-                    progress: _ => cancellation.Cancel(), cancellationToken: cancellation.Token));
+                    new() { BufferPreparedFrames = bufferPreparedFrames }, _ => cancellation.Cancel(), cancellation.Token));
             }
             else
             {

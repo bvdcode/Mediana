@@ -36,7 +36,10 @@ namespace Mediana
             if (options.StreamIndex is < 0) { throw new ArgumentOutOfRangeException(nameof(options)); }
             int streamIndex = options.StreamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)?.StreamIndex
                 ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
-            VideoEncodingRequest request = new(streamIndex, 0, FindOutput(videoEncoders, codecId), options);
+            VideoEncodingRequest request = new(streamIndex, 0, FindOutput(videoEncoders, codecId), options)
+            {
+                BufferPreparedFrames = options.BufferPreparedFrames
+            };
             await using MediaProcessingSession session = await OpenProcessingCoreAsync(indexed, [request], allocator, container.Allocator,
                 new() { Input = options.Input }, cancellationToken).ConfigureAwait(false);
             EncodedStreamInfo stream = container.Streams.Single(stream => stream.StreamIndex == streamIndex);

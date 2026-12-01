@@ -8,14 +8,25 @@ namespace Mediana
 {
     internal class MediaInputProgress
     {
+        private readonly Lock gate = new();
         private readonly MediaDurationAccumulator processed = new();
-        public long Frames { get; private set; }
-        public MediaDuration? Duration => processed.Duration;
+        private long frames;
+
+        public (long Frames, MediaDuration? Duration) GetSnapshot()
+        {
+            lock (gate)
+            {
+                return (frames, processed.Duration);
+            }
+        }
 
         public void Add(MediaDuration? duration)
         {
-            processed.Add(duration);
-            Frames = checked(Frames + 1);
+            lock (gate)
+            {
+                processed.Add(duration);
+                frames = checked(frames + 1);
+            }
         }
     }
 }
