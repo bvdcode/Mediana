@@ -10,10 +10,11 @@ namespace Mediana.Execution
     internal class BufferedMediaEncodeSource<TFrame> : IEncodedPacketSource where TFrame : class, IDisposable
     {
         private const int PreparedFrameCapacity = 2;
+        private const int EncodedPacketCapacity = 8;
         private readonly Func<CancellationToken, ValueTask<TFrame?>> read;
         private readonly MediaEncodeSource<TFrame> encoder;
         private readonly Channel<TFrame> frames = CreateQueue<TFrame>(PreparedFrameCapacity);
-        private readonly Channel<MediaPacket> packets = CreateQueue<MediaPacket>(1);
+        private readonly Channel<MediaPacket> packets = CreateQueue<MediaPacket>(EncodedPacketCapacity);
         private CancellationTokenSource? lifetime;
         private Task? workers;
         private bool disposed;
