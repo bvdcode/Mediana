@@ -47,6 +47,20 @@ December 1, 2026 · Intel Core i5-12450H, one P core · Ubuntu 24.04 x64 ·
 | Decode and hash 360 frames of 720p H.264 | FFmpeg 6.1.1 | 1.986 s / 35 MB | 2.409 s / 80 MB | −17.6% |
 | Encode 72 frames to 720p Main/CABAC at QP26 | FFmpeg 6.1.1 / libx264 `veryfast` | 0.978 s / 25 MB | 0.386 s / 81 MB | +146.3% |
 
+Cold six-second AVC/AAC → fMP4 HLS transcodes on the same system with
+two physical cores (`7f447bdb`). The reference is FFmpeg 6.1.1 with libx264
+`veryfast`. Each pair is within 0.2 dB PSNR.
+
+| Workload | Mediana elapsed / CPU / peak RSS | FFmpeg elapsed / CPU / peak RSS |
+| --- | ---: | ---: |
+| Synthetic, scaled to 1280×720 at 24 fps | 2.020 s / 3.692 s / 79 MiB | 1.834 s / 3.298 s / 186 MiB |
+| Synthetic, native 1920×1080 at 24 fps | 2.543 s / 4.294 s / 92 MiB | 2.627 s / 4.841 s / 296 MiB |
+| Phone recording, 1080×1920 at 30 fps | 5.711 s / 10.204 s / 161 MiB | 5.053 s / 9.111 s / 304 MiB |
+
+The landscape rows use four pairs on efficiency cores. The phone row uses two
+low-background pairs on performance cores.
+
+[All six HLS runs and their size and quality measurements](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-12-01-hls/README.md) ·
 [Benchmarks for all measured workloads](https://github.com/bvdcode/Mediana/blob/main/docs/performance/README.md) ·
 [Short H.264 setup and output checks](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-12-01-h264/README.md) ·
 [Fast/CABAC vs x264 at measured PSNR](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-12-01-cabac/README.md)

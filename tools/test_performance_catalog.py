@@ -38,7 +38,9 @@ class PerformanceCatalogTests(unittest.TestCase):
                 for line in raw.with_name("validation.jsonl").read_text().splitlines()
             ]
             checked = [row for row in comparisons if row["case"] == result.case]
-            self.assertEqual({row["repetition"] for row in checked}, {1, 2, 3})
+            checked_repetitions = {row["repetition"] for row in checked}
+            self.assertGreaterEqual(len(checked_repetitions), 3)
+            self.assertEqual(len(checked), len(checked_repetitions))
             self.assertTrue(
                 all(row.get("validation_succeeded") is not False for row in checked)
             )
@@ -71,7 +73,10 @@ class PerformanceCatalogTests(unittest.TestCase):
                     for row in records
                     if row["case"] == result.case and row["engine"] == engine
                 ]
-                self.assertGreaterEqual(len(selected), 3)
+                self.assertEqual(len(selected), len(checked_repetitions))
+                self.assertEqual(
+                    {row["repetition"] for row in selected}, checked_repetitions
+                )
                 self.assertTrue(
                     all(
                         row["exit_code"] == 0 and not row["timed_out"]
