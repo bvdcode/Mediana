@@ -1,0 +1,86 @@
+[
+  {
+    "case": "vp8-720p-10s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=1280x720:rate=24:duration=10 -an -pix_fmt yuv420p -threads 1 -c:v libvpx -deadline good -crf 12 -b:v 0 -g 48 vp8-720p-10s.webm",
+    "width": 1280,
+    "height": 720,
+    "frames": 240
+  },
+  {
+    "case": "vp8-720p-60s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -stream_loop 5 -i vp8-720p-10s.webm -t 60 -c copy vp8-720p-60s.webm",
+    "width": 1280,
+    "height": 720,
+    "frames": 1440
+  },
+  {
+    "case": "vp8-noise",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=640x360:rate=24:duration=4 -vf noise=alls=50:allf=t+u -an -pix_fmt yuv420p -threads 1 -c:v libvpx -deadline good -crf 12 -b:v 0 -g 48 vp8-noise.webm",
+    "width": 640,
+    "height": 360,
+    "frames": 96
+  },
+  {
+    "case": "vp9-720p-10s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=1280x720:rate=24:duration=10 -an -pix_fmt yuv420p -threads 1 -c:v libvpx-vp9 -deadline good -cpu-used 4 -crf 25 -b:v 0 -g 48 vp9-720p-10s.webm",
+    "width": 1280,
+    "height": 720,
+    "frames": 240
+  },
+  {
+    "case": "vp9-720p-60s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -stream_loop 5 -i vp9-720p-10s.webm -t 60 -c copy vp9-720p-60s.webm",
+    "width": 1280,
+    "height": 720,
+    "frames": 1440
+  },
+  {
+    "case": "vp9-noise",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=640x360:rate=24:duration=4 -vf noise=alls=50:allf=t+u -an -pix_fmt yuv420p -threads 1 -c:v libvpx-vp9 -deadline good -cpu-used 4 -crf 25 -b:v 0 -g 48 vp9-noise.webm",
+    "width": 640,
+    "height": 360,
+    "frames": 96
+  },
+  {
+    "case": "theora-720p-10s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=1280x720:rate=24:duration=10 -an -pix_fmt yuv420p -threads 1 -c:v libtheora -q:v 6 -g 48 theora-720p-10s.ogv",
+    "width": 1280,
+    "height": 720,
+    "frames": 240
+  },
+  {
+    "case": "theora-720p-60s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -stream_loop 5 -i theora-720p-10s.ogv -t 60 -c copy theora-720p-60s.ogv",
+    "width": 1280,
+    "height": 720,
+    "frames": 1440
+  },
+  {
+    "case": "theora-noise",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=640x360:rate=24:duration=4 -vf noise=alls=50:allf=t+u -an -pix_fmt yuv420p -threads 1 -c:v libtheora -q:v 6 -g 48 theora-noise.ogv",
+    "width": 640,
+    "height": 360,
+    "frames": 96
+  },
+  {
+    "case": "mpeg4-720p-10s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=1280x720:rate=24:duration=10 -an -pix_fmt yuv420p -threads 1 -c:v mpeg4 -q:v 4 -g 48 -bf 2 -flags +mv4 mpeg4-720p-10s.avi",
+    "width": 1280,
+    "height": 720,
+    "frames": 240
+  },
+  {
+    "case": "mpeg4-720p-60s",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=1280x720:rate=24:duration=60 -an -pix_fmt yuv420p -threads 1 -c:v mpeg4 -q:v 4 -g 48 -bf 2 -flags +mv4 mpeg4-720p-60s.avi",
+    "width": 1280,
+    "height": 720,
+    "frames": 1440
+  },
+  {
+    "case": "mpeg4-noise",
+    "command": "ffmpeg -nostdin -v error -xerror -threads 1 -filter_threads 1 -f lavfi -i testsrc2=size=640x360:rate=24:duration=4 -vf noise=alls=50:allf=t+u -an -pix_fmt yuv420p -threads 1 -c:v mpeg4 -q:v 4 -g 48 -bf 2 -flags +mv4 mpeg4-noise.avi",
+    "width": 640,
+    "height": 360,
+    "frames": 96
+  }
+]

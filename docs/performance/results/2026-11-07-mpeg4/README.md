@@ -1,5 +1,8 @@
 # Complete MPEG-4 Visual decoding
 
+[December 1 results](../2026-12-01-video-codecs/README.md) measure the same three
+MPEG-4 Visual inputs using the current .NET 11 Native AOT build.
+
 The complete operation opens indexed AVI, reconstructs every native YUV420
 picture, hashes every visible row with SHA-256, writes frame records and disposes
 codec/container state. These measurements compare commits `69b8b31` and

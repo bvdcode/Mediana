@@ -78,6 +78,10 @@ claim a different encoder identity to trigger player-specific tag handling.
 
 ## Verification and measurements
 
+[December 1 measurements](performance/results/2026-12-01-mp3/README.md) compare
+the complete encode with libmp3lame on a film soundtrack excerpt and a
+synthesized stereo signal. Both inputs run at 48 kHz and 192 kbit/s.
+
 Managed and Native AOT checks cover all nine sample rates, mono/stereo,
 frame syntax, decoded signal quality, exact coded sample accounting, reset and
 buffer ownership. File tests exercise AVI/MP4 decoding, MP3 encoding, metadata
