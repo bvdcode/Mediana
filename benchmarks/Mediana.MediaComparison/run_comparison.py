@@ -201,6 +201,11 @@ def main() -> None:
     resource_timer = shutil.which(variables["resource_timer"])
     if resource_timer is None:
         parser.error("GNU time is required; set --variable resource_timer=<executable>")
+    validator = PairValidator(args.output, args.timeout)
+    try:
+        validator.check_available()
+    except (ValueError, subprocess.TimeoutExpired) as error:
+        parser.error(str(error))
     args.output.mkdir(parents=True, exist_ok=False)
     metadata = {
         "revision": args.revision,
@@ -231,7 +236,6 @@ def main() -> None:
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
     )
     failed = False
-    validator = PairValidator(args.output, args.timeout)
     with (args.output / "measurements.jsonl").open("w", encoding="utf-8") as stream, (
         args.output / "validation.jsonl"
     ).open("w", encoding="utf-8") as validation:

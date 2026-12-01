@@ -22,9 +22,26 @@ class PairValidator:
     def __init__(self, directory: Path, timeout: float) -> None:
         self.directory: Path = directory
         self.timeout: float = timeout
+        self.command: tuple[str, str] = (
+            sys.executable,
+            str(Path(__file__).with_name("validate_outputs.py")),
+        )
         self._verified: dict[
             tuple[str, str, str], tuple[int, dict[str, int | float | str]]
         ] = {}
+
+    def check_available(self) -> None:
+        """Load the validation process and its dependencies before timing any work."""
+        checked = subprocess.run(
+            [*self.command, "--help"],
+            capture_output=True,
+            text=True,
+            timeout=self.timeout,
+        )
+        if checked.returncode != 0:
+            detail = checked.stderr.strip().splitlines()
+            message = detail[-1] if detail else f"exit status {checked.returncode}"
+            raise ValueError(f"Output validator is unavailable: {message}")
 
     def compare(
         self,
@@ -45,8 +62,7 @@ class PairValidator:
             }
         checked = subprocess.run(
             [
-                sys.executable,
-                str(Path(__file__).with_name("validate_outputs.py")),
+                *self.command,
                 str(left.path),
                 str(right.path),
                 "--source",

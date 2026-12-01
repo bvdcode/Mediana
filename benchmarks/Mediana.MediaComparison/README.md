@@ -36,6 +36,7 @@ API definitions are in the
 
 Install validation dependencies with
 `python3 -m pip install -r benchmarks/Mediana.MediaComparison/requirements.txt`.
+The runner checks that its validation process starts before timing either engine.
 Install GNU time as the `time` executable, or supply its absolute path through
 `--variable resource_timer=<executable>`.
 
@@ -71,6 +72,8 @@ its imports and buffers out of subsequent measured children. Every repeat hashes
 the complete output. A byte-identical pair reuses its first full sample comparison
 within the same case and immutable input; changed output requires a new comparison.
 The validation record identifies the source repetition and method.
+Transport validation checks every video packet for strictly increasing DTS and
+reports the maximum PTS deviation from the source after normalizing the start.
 
 CPU is Linux `wait4` user + system time for the specific child, including the
 GNU time launcher and descendants it waits for. Peak RSS is GNU time's child
