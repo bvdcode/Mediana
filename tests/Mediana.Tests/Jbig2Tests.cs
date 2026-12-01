@@ -3,6 +3,10 @@
 
 using static Mediana.Tests.Jbig2TestInput;
 using Mediana.Codecs.Jbig2;
+using Mediana.Codecs.Png;
+using Mediana.Core.Memory;
+using Mediana.Core.Video;
+using Mediana.Processing;
 
 namespace Mediana.Tests
 {
@@ -14,6 +18,44 @@ namespace Mediana.Tests
         public async Task AllNinetyEightIndependentReferencesMatch()
         {
             await Jbig2ReferenceTestInput.VerifyAllAsync(Root);
+        }
+
+        [Theory]
+        [InlineData(int.MaxValue, 1)]
+        [InlineData(7, 8)]
+        public async Task ExportUsesPackedPngWhenPresentationPreservesThePage(int maximumWidth, byte pngBitDepth)
+        {
+            byte[] input = await File.ReadAllBytesAsync(Path.Combine(Root, "mmr-odd.jb2"));
+            Jbig2ImageDecoder decoder = new(new SampleAspectRatio(4, 3));
+            MediaEngine engine = new MediaEngineBuilder().AddImageDecoder(decoder).Build();
+            MediaBufferAllocator allocator = new(128 * 1024);
+            await using TrackingRandomAccessSource source = new(input);
+            using MemoryStream output = new();
+            int colorPolicyCalls = 0;
+            await engine.ExportPreviewAsync(source, output, new PngImageEncoder(), allocator, new()
+            {
+                MaximumWidth = maximumWidth,
+                ColorResolver = format =>
+                {
+                    colorPolicyCalls++;
+                    return format.GetColorInterpretation();
+                }
+            });
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Equal(1, colorPolicyCalls);
+            byte[] encoded = output.ToArray();
+            Assert.Equal(pngBitDepth, encoded[24]);
+
+            using VideoFrame rgba = await decoder.DecodeAsync(input, new(), allocator);
+            Assert.Equal(VideoPixelFormat.Rgba32, rgba.Format.PixelFormat);
+            using VideoFrame expected = maximumWidth < rgba.Format.Width
+                ? SrgbPreview.Fit(rgba, VideoDisplayMatrix.Identity, maximumWidth, int.MaxValue, allocator)
+                : rgba.Retain();
+            using VideoFrame decoded = await new PngImageDecoder().DecodeAsync(encoded, new(), allocator);
+            Assert.Equal(expected.Format.SampleAspectRatio, decoded.Format.SampleAspectRatio);
+            Assert.Equal(expected.Format.Width, decoded.Format.Width);
+            Assert.Equal(expected.Format.Height, decoded.Format.Height);
+            Assert.Equal(expected.Data.ToArray(), decoded.Data.ToArray());
         }
 
         [Fact]

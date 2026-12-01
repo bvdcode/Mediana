@@ -13,7 +13,7 @@ namespace Mediana.Processing
         private static readonly VideoColorInfo SrgbColor = new(ColorPrimaries.Bt709, TransferFunction.Srgb,
             MatrixCoefficients.Rgb, ColorRange.Full, ChromaLocation.Unspecified);
 
-        /// <summary>Converts SDR planar integer YUV/GBR, straight RGBA32, ICC-tagged CMYK32 or premultiplied float32 RGBA to full-range straight sRGB RGBA32.
+        /// <summary>Converts SDR planar integer YUV/GBR, straight RGBA32, black and white, ICC-tagged CMYK32 or premultiplied float32 RGBA to full-range straight sRGB RGBA32.
         /// Uses supported ICC v2/v4 matrix/TRC or CMYK LUT profiles, or known source color parameters.
         /// Borrows input; returns an independently disposable frame.
         /// Tightly packed RGBA can share pixel storage when its resolved sRGB interpretation agrees with all declared color labels.
@@ -57,13 +57,14 @@ namespace Mediana.Processing
             {
                 matrix = YuvRgbMatrix.Create(sourceColor.Matrix, sourceColor.Range, planar!.BitDepth);
             }
-            else if ((!gbr && !floating && (input.Format.PixelFormat != VideoPixelFormat.Rgba32)) || sourceColor.Matrix != MatrixCoefficients.Rgb ||
+            else if ((!gbr && !floating && input.Format.PixelFormat != VideoPixelFormat.Rgba32 && input.Format.PixelFormat != VideoPixelFormat.Bilevel1) ||
+                sourceColor.Matrix != MatrixCoefficients.Rgb ||
                 sourceColor.Range != ColorRange.Full || sourceColor.ChromaLocation != ChromaLocation.Unspecified)
             {
-                throw new NotSupportedException("RGB conversion requires full-range straight RGBA32 with an RGB matrix and no chroma subsampling.");
+                throw new NotSupportedException("RGB conversion requires a supported full-range pixel format with an RGB matrix and no chroma subsampling.");
             }
             if (floating) { return ApplyFloatingRgba(input, map, aspectRatio, allocator, transform, cancellationToken); }
-            if (!yuv && !gbr && CanRetain(input, sourceColor, map, aspectRatio))
+            if (input.Format.PixelFormat == VideoPixelFormat.Rgba32 && CanRetain(input, sourceColor, map, aspectRatio))
             {
                 VideoFormat original = input.Format;
                 if (original.Color == SrgbColor) { return input.Retain(); }
@@ -169,6 +170,35 @@ namespace Mediana.Processing
                     }
                     ReadOnlySpan<byte> pixel = source.Slice(map.SourceX(x, y) * 4, 4);
                     transform.WritePixel(row.Slice(x * 4, 4), pixel);
+                }
+            }
+        }
+
+        private static void RenderBilevel<TTransform>(VideoFrame input, Span<byte> output, NearestNeighborMap map, TTransform transform,
+            CancellationToken cancellationToken) where TTransform : IPackedPixelTransform
+        {
+            Span<byte> colors = stackalloc byte[8];
+            transform.WritePixel(colors[..4], [255, 255, 255, 255]);
+            transform.WritePixel(colors[4..], [0, 0, 0, 255]);
+            ReadOnlySpan<uint> pixels = MemoryMarshal.Cast<byte, uint>(colors);
+            Span<uint> destination = MemoryMarshal.Cast<byte, uint>(output);
+            int cachedRow = -1;
+            ReadOnlySpan<byte> source = default;
+            for (int y = 0; y < map.OutputHeight; y++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Span<uint> row = destination.Slice(y * map.OutputWidth, map.OutputWidth);
+                for (int x = 0; x < row.Length; x++)
+                {
+                    if ((x & 255) == 0) { cancellationToken.ThrowIfCancellationRequested(); }
+                    int sourceY = map.SourceY(x, y);
+                    if (sourceY != cachedRow)
+                    {
+                        source = input.GetRow(0, sourceY);
+                        cachedRow = sourceY;
+                    }
+                    int sourceX = map.SourceX(x, y);
+                    row[x] = pixels[(source[sourceX >> 3] >> (7 - (sourceX & 7))) & 1];
                 }
             }
         }

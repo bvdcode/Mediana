@@ -14,7 +14,7 @@ webp-encode,webp-lossless,encode,2560-square photograph with alpha to lossless W
 webp-encode-lossy,webp-lossy;webp-extended,encode,2560-square photograph with alpha to lossy WebP; quality setting 75; source error and size measured,libwebp 1.3.2 / cwebp,ordinary,
 raster-pages,tiff-lzw,decode,Complete single-page 2560-square RGB LZW TIFF to PNG,FFmpeg,ordinary,
 jp2-scan,jp2-wrapper;j2k-reversible,decode,2560-square 8-bit reversible JP2 photograph with 512-square tiles,OpenJPEG 2.5.0,heavy,
-jbig2-scan,jbig2-sequential,decode,Complete 2048x3072 monochrome MMR text/rule page,jbig2dec 0.20,heavy,
+jbig2-scan,jbig2-sequential,process,Complete 2048x3072 monochrome MMR text/rule page to PNG,jbig2dec 0.20,heavy,
 flac-track,flac-native;flac-codec,decode,Complete 596-second stereo film soundtrack to PCM16 WAVE,FFmpeg,ordinary,
 flac-sustained,flac-native;flac-codec,decode,Complete 10-minute stereo stress stream to PCM16 WAVE,FFmpeg,heavy,
 mp3-long,mp3-file;mp3-mpeg1,decode,Complete 2460.096-second 48 kHz stereo MP3 CBR film soundtrack to PCM16 WAVE,FFmpeg,heavy,

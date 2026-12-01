@@ -3,6 +3,8 @@
 
 using System;
 using System.IO;
+using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.Jbig2
 {
@@ -81,10 +83,20 @@ namespace Mediana.Codecs.Jbig2
             }
 
             budget.Work((right - left) * (bottom - top));
+            int byteCount = (left % 8 == 0 && (left - x) % 8 == 0 && (!ReferenceEquals(this, source) || x == 0 && y == 0))
+                ? (int)((right - left) / 8) : 0;
+            int tail = left + byteCount * 8;
             for (int row = top; row < bottom; row++)
             {
                 budget.Cancellation.ThrowIfCancellationRequested();
-                for (int col = left; col < right; col++)
+                if (byteCount != 0)
+                {
+                    ReadOnlySpan<byte> input = source.Data.AsSpan((int)(row - y) * source.Stride + (int)((left - x) / 8), byteCount);
+                    Span<byte> output = Data.AsSpan(row * Stride + left / 8, byteCount);
+                    ComposePacked(input, output, op);
+                }
+
+                for (int col = tail; col < right; col++)
                 {
                     int a = Get(col, row), b = source.Get((int)(col - x), (int)(row - y));
                     int value = op switch
@@ -97,6 +109,43 @@ namespace Mediana.Codecs.Jbig2
                     };
                     Set(col, row, value);
                 }
+            }
+        }
+
+        private static void ComposePacked(ReadOnlySpan<byte> input, Span<byte> output, int op)
+        {
+            if (op == 4)
+            {
+                input.CopyTo(output);
+                return;
+            }
+
+            ReadOnlySpan<Vector<byte>> source = MemoryMarshal.Cast<byte, Vector<byte>>(input);
+            Span<Vector<byte>> destination = MemoryMarshal.Cast<byte, Vector<byte>>(output);
+            int length = Vector.IsHardwareAccelerated ? source.Length : 0;
+            for (int i = 0; i < length; i++)
+            {
+                Vector<byte> a = destination[i], b = source[i];
+                destination[i] = op switch
+                {
+                    0 => a | b,
+                    1 => a & b,
+                    2 => a ^ b,
+                    3 => ~(a ^ b),
+                    _ => throw new InvalidDataException("Invalid JBIG2 combination operator.")
+                };
+            }
+
+            for (int i = length * Vector<byte>.Count; i < input.Length; i++)
+            {
+                output[i] = op switch
+                {
+                    0 => (byte)(output[i] | input[i]),
+                    1 => (byte)(output[i] & input[i]),
+                    2 => (byte)(output[i] ^ input[i]),
+                    3 => (byte)~(output[i] ^ input[i]),
+                    _ => throw new InvalidDataException("Invalid JBIG2 combination operator.")
+                };
             }
         }
 

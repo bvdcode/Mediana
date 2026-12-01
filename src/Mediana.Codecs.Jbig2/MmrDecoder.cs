@@ -2,31 +2,57 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 
 namespace Mediana.Codecs.Jbig2
 {
     internal static class MmrDecoder
     {
-        private static readonly Dictionary<int, int>[] Runs = Codes();
-        private static Dictionary<int, int>[] Codes()
+        private const int RunPrefixBits = 13;
+        private const int ModePrefixBits = 7;
+        private const int CodeLengthBits = 4;
+        private const int CodeLengthMask = (1 << CodeLengthBits) - 1;
+        private const int Horizontal = 10;
+        private const int Pass = 11;
+        private const int ModeOffset = 3;
+        private static readonly ushort[][] Runs = BuildRuns();
+        private static readonly ushort[] Modes = BuildModes();
+
+        private static ushort[][] BuildRuns()
         {
-            Dictionary<int, int>[]? result = new[]
-            {
-                new Dictionary<int, int>(),
-                new Dictionary<int, int>()
-            };
+            ushort[][] result = [new ushort[1 << RunPrefixBits], new ushort[1 << RunPrefixBits]];
             foreach (string[] row in StandardHuffman.Rows("Fax"))
             {
+                int run = StandardHuffman.Number(row[0]);
                 for (int color = 0; color < result.Length; color++)
                 {
-                    string code = row[color + 1];
-                    result[color].Add((1 << code.Length) | Convert.ToInt32(code, 2), StandardHuffman.Number(row[0]));
+                    AddPrefix(result[color], RunPrefixBits, row[color + 1], run);
                 }
             }
 
             return result;
+        }
+
+        private static ushort[] BuildModes()
+        {
+            ushort[] result = new ushort[1 << ModePrefixBits];
+            AddPrefix(result, ModePrefixBits, "1", ModeOffset);
+            AddPrefix(result, ModePrefixBits, "001", Horizontal + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "0001", Pass + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "011", 1 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "010", -1 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "000011", 2 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "000010", -2 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "0000011", 3 + ModeOffset);
+            AddPrefix(result, ModePrefixBits, "0000010", -3 + ModeOffset);
+            return result;
+        }
+
+        private static void AddPrefix(Span<ushort> table, int prefixBits, string code, int value)
+        {
+            int unused = prefixBits - code.Length;
+            table.Slice(Convert.ToInt32(code, 2) << unused, 1 << unused)
+                .Fill(checked((ushort)((value << CodeLengthBits) | code.Length)));
         }
 
         internal static Bitmap Decode(BitReader input, int width, int height, DecodeBudget budget, bool requireTerminator = false)
@@ -42,8 +68,11 @@ namespace Mediana.Codecs.Jbig2
             for (int y = 0; y < height; y++)
             {
                 budget.Cancellation.ThrowIfCancellationRequested();
+                Span<byte> row = bitmap.Data.AsSpan(y * bitmap.Stride, bitmap.Stride);
                 int a0 = 0, color = 0, steps = 0;
+                int referenceCursor = 0, currentCount = 0;
                 bool start = true;
+                ReadOnlySpan<int> changes = reference.AsSpan(0, referenceCount);
                 while (a0 < width)
                 {
                     if (++steps > ((long)width * 4) + 100)
@@ -51,38 +80,44 @@ namespace Mediana.Codecs.Jbig2
                         throw new InvalidDataException("JBIG2 MMR row makes no progress.");
                     }
 
-                    int mode = Mode(input), index = Reference(reference.AsSpan(0, referenceCount), a0, color, start), b1 = reference[index];
-                    if (mode == 10)
+                    int mode = ReadMode(input);
+                    if (mode == Horizontal)
                     {
                         int a1 = checked(a0 + Run(input, color, width - a0));
                         int a2 = checked(a1 + Run(input, 1 - color, width - a1));
-                        Paint(bitmap, y, a0, a1, color);
-                        Paint(bitmap, y, a1, a2, 1 - color);
+                        Paint(row, a0, a1, color, width, current, ref currentCount);
+                        Paint(row, a1, a2, 1 - color, width, current, ref currentCount);
                         a0 = a2;
-                    }
-                    else if (mode == 11)
-                    {
-                        int b2 = reference[Math.Min(index + 1, referenceCount - 1)];
-                        Paint(bitmap, y, a0, b2, color);
-                        a0 = b2;
                     }
                     else
                     {
-                        int a1 = checked(b1 + mode);
-                        if (a1 < a0 || a1 > width)
+                        int index = Reference(changes, a0, color, start, ref referenceCursor);
+                        if (mode == Pass)
                         {
-                            throw new InvalidDataException("Invalid JBIG2 MMR vertical transition.");
+                            int b2 = changes[index + 1];
+                            Paint(row, a0, b2, color, width, current, ref currentCount);
+                            a0 = b2;
                         }
+                        else
+                        {
+                            int a1 = checked(changes[index] + mode);
+                            if (a1 < a0 || a1 > width)
+                            {
+                                throw new InvalidDataException("Invalid JBIG2 MMR vertical transition.");
+                            }
 
-                        Paint(bitmap, y, a0, a1, color);
-                        a0 = a1;
-                        color ^= 1;
+                            Paint(row, a0, a1, color, width, current, ref currentCount);
+                            a0 = a1;
+                            color ^= 1;
+                        }
                     }
 
                     start = false;
                 }
 
-                referenceCount = Changes(bitmap, y, current);
+                current[currentCount++] = width;
+                current[currentCount++] = width;
+                referenceCount = currentCount;
                 (reference, current) = (current, reference);
             }
 
@@ -101,78 +136,53 @@ namespace Mediana.Codecs.Jbig2
             return bitmap;
         }
 
-        private static int Reference(ReadOnlySpan<int> changes, int a0, int color, bool start)
+        private static int Reference(ReadOnlySpan<int> changes, int a0, int color, bool start, ref int cursor)
         {
-            int low = 0, high = changes.Length;
-            while (low < high)
+            while (changes[cursor] < a0 || (!start && changes[cursor] == a0))
             {
-                int middle = low + ((high - low) / 2);
-                if (changes[middle] < a0 || (!start && changes[middle] == a0))
-                {
-                    low = middle + 1;
-                }
-                else
-                {
-                    high = middle;
-                }
+                cursor++;
             }
 
-            if ((low & 1) != color)
-            {
-                low++;
-            }
-
-            return Math.Min(low, changes.Length - 2);
+            return Math.Min(cursor + ((cursor ^ color) & 1), changes.Length - 2);
         }
 
-        private static int Changes(Bitmap bitmap, int y, int[] result)
+        private static void Paint(Span<byte> row, int from, int to, int color, int width, Span<int> changes, ref int count)
         {
-            int count = 0, color = 0;
-            for (int x = 0; x < bitmap.Width; x++)
+            if (color == 0 || from == to) { return; }
+
+            if (count > 0 && changes[count - 1] == from) { count--; }
+            else { changes[count++] = from; }
+            if (to < width) { changes[count++] = to; }
+
+            int first = from >> 3, last = (to - 1) >> 3;
+            byte start = (byte)(255 >> (from & 7));
+            byte end = (byte)(255 << (7 - ((to - 1) & 7)));
+            if (first == last)
             {
-                int pixel = bitmap.Get(x, y);
-                if (pixel != color)
-                {
-                    result[count++] = x;
-                    color = pixel;
-                }
+                row[first] |= (byte)(start & end);
+                return;
             }
 
-            result[count++] = bitmap.Width;
-            result[count++] = bitmap.Width;
-            return count;
-        }
-
-        private static void Paint(Bitmap bitmap, int y, int from, int to, int color)
-        {
-            if (color != 0)
-            {
-                for (int x = from; x < to; x++)
-                {
-                    bitmap.Set(x, y, 1);
-                }
-            }
+            row[first] |= start;
+            row.Slice(first + 1, last - first - 1).Fill(255);
+            row[last] |= end;
         }
 
         private static int Run(BitReader input, int color, int maximum)
         {
             int total = 0;
-            Dictionary<int, int>? codes = Runs[color];
+            ushort[] codes = Runs[color];
             while (true)
             {
-                int code = 1, run = -1;
-                for (int length = 1; length <= 13; length++)
+                int entry = codes[input.PeekPrefix(RunPrefixBits)];
+                int run = entry >> CodeLengthBits;
+                if (entry == 0)
                 {
-                    code = (code << 1) | input.Bit();
-                    if (codes.TryGetValue(code, out run))
-                    {
-                        break;
-                    }
-
-                    run = -1;
+                    input.Advance(RunPrefixBits);
+                    throw new InvalidDataException("Invalid JBIG2 MMR run.");
                 }
-
-                if (run < 0 || run > maximum - total)
+                input.Advance(entry & CodeLengthMask);
+                if (run > maximum - total)
                 {
                     throw new InvalidDataException("Invalid JBIG2 MMR run.");
                 }
@@ -185,32 +195,17 @@ namespace Mediana.Codecs.Jbig2
             }
         }
 
-        private static int Mode(BitReader input)
+        private static int ReadMode(BitReader input)
         {
-            int code = 1;
-            for (int length = 1; length <= 7; length++)
+            int entry = Modes[input.PeekPrefix(ModePrefixBits)];
+            if (entry == 0)
             {
-                code = (code << 1) | input.Bit();
-                int? mode = code switch
-                {
-                    3 => 0,
-                    9 => 10,
-                    10 => -1,
-                    11 => 1,
-                    17 => 11,
-                    66 => -2,
-                    67 => 2,
-                    130 => -3,
-                    131 => 3,
-                    _ => null
-                };
-                if (mode.HasValue)
-                {
-                    return mode.Value;
-                }
+                input.Advance(ModePrefixBits);
+                throw new NotSupportedException("Invalid or unsupported JBIG2 MMR extension mode.");
             }
 
-            throw new NotSupportedException("Invalid or unsupported JBIG2 MMR extension mode.");
+            input.Advance(entry & CodeLengthMask);
+            return (entry >> CodeLengthBits) - ModeOffset;
         }
     }
 }

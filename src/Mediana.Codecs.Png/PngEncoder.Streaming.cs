@@ -11,7 +11,7 @@ namespace Mediana.Codecs.Png
     {
         private const int StreamPayloadBytes = 64 * 1024;
 
-        /// <summary>Encodes straight RGBA32 sRGB pixels directly to a writable, possibly non-seekable stream.
+        /// <summary>Encodes straight RGBA32 or packed black and white sRGB pixels to a writable, possibly non-seekable stream.
         /// Retains input storage until completion; reserves 64 KiB plus 12 bytes through the supplied allocator.
         /// BCL compression workspace and object overhead are outside that budget. Returns the bytes written.
         /// Does not flush or close the destination. Failure can leave partial output, which must be discarded.

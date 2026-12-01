@@ -44,7 +44,10 @@ namespace Mediana.Codecs.Jbig2
             request.Validate(Features);
             Jbig2Document document = Jbig2Decoder.Decode(encoded, options: options, cancellationToken: cancellationToken);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(request.PageIndex, document.Pages.Count, nameof(request.PageIndex));
-            return ValueTask.FromResult(document.Pages[request.PageIndex].ToVideoFrame(allocator, sampleAspectRatio, cancellationToken));
+            Jbig2Page page = document.Pages[request.PageIndex];
+            return ValueTask.FromResult(request.PreferredPixelFormat == VideoPixelFormat.Bilevel1
+                ? page.ToPackedFrame(allocator, sampleAspectRatio, cancellationToken)
+                : page.ToVideoFrame(allocator, sampleAspectRatio, cancellationToken));
         }
     }
 }
