@@ -10,19 +10,19 @@ time / elapsed time / peak RSS** for the same workload. CPU time is user plus
 system time. Peak RSS is maximum resident process memory in decimal MB.
 The linked reports identify the versions, source revisions, options and output checks.
 
-The register contains 32 measured workloads. The
+The main table contains 32 measured workloads from November 6, 2026. The
 [original four-case report](results/2026-11-06/README.md) and
 [whole-operation report](results/2026-11-06-expanded/README.md) preserve commands,
-versions, input hashes, individual repetitions and output comparisons. HEIC
-source-color decoding and ICC-aware CLI preview have separate rows. Complete
+versions, input hashes, individual repetitions and output comparisons. The
+whole-operation report uses Mediana revision `8ce82257`, built with .NET 10.
+HEIC source-color decoding and ICC-aware CLI preview have separate rows. Complete
 30-minute decoding, transcoding, remuxing and HLS runs have separate rows too.
 The mesh comparison explicitly uses warmed JIT operation means; other rows use
 fresh-process timings. Results describe the recorded source revisions.
 
-Additional complete-video decode reports cover [VP8](../vp8.md#complete-decode-performance),
-[VP9](../vp9.md#complete-decode-performance), [Theora](../theora.md#complete-decode-performance)
-and [MPEG-4 Visual](results/2026-11-07-mpeg4/README.md). These are separate
-source revisions and workloads from the register below.
+- [Main comparison table](#workloads)
+- [Additional benchmark reports](#additional-benchmark-reports)
+- [Measurement contract](#measurement-contract)
 
 ## Workloads
 
@@ -64,6 +64,24 @@ source revisions and workloads from the register below.
 | <a id="ogg-index"></a>`ogg-index` | read: Complete 1800-second Ogg Opus scan and all encoded payload bytes | heavy | FFmpeg | 611 ms / 413 ms / 54 MB | 238 ms / 172 ms / 21 MB | [Measurements](results/2026-11-06-expanded/README.md) · All 14387962 encoded payload bytes exact |
 
 <!-- comparisons:end -->
+
+## Additional benchmark reports
+
+| Workload | Compared with | Results |
+| --- | --- | --- |
+| H.264 CABAC decode, 180 seconds and 4,323 YUV frames | FFmpeg 6.1.1 | [CPU, elapsed time, peak RSS and frame hashes](../h264-cabac-performance.md#sustained-external-decoder-comparison) |
+| H.264 CABAC encode, 720p and 1080p across 12 clips | FFmpeg 6.1.1 with libx264 `veryfast`, at matched video payload size | [CPU, elapsed time, peak RSS, output size, PSNR and SSIM](../h264-encoding-matrix.md) |
+| H.264 CABAC encode at measured PSNR points | FFmpeg 6.1.1 with libx264 Main/CABAC and default `veryfast` | [CPU, peak RSS, output size and PSNR](../h264-cabac-encoding.md#current-x264-comparison) |
+| Complete VP8, VP9, Theora and MPEG-4 Visual decode | FFmpeg single-thread software decode | [VP8](../vp8.md#complete-decode-performance) · [VP9](../vp9.md#complete-decode-performance) · [Theora](../theora.md#complete-decode-performance) · [MPEG-4 Visual](results/2026-11-07-mpeg4/README.md) |
+| HEVC motion-field storage and AV1 reconstruction kernels | Mediana builds before and after codec changes | [HEVC decode allocations](../hevc-decoding.md) · [AV1 kernel timings](../av1-sample-precision.md) |
+| On-demand HLS and MJPEG decode | Mediana builds and buffer configurations | [HLS interval requests](../hls-on-demand.md#encoding-aac-audio) · [MJPEG decoding and pooling](../mjpeg.md#complete-decode-performance) |
+| MP3 encoding, 30-second stereo at 192 kbit/s | FFmpeg 6.1.1 with libmp3lame | [CPU, elapsed time, peak RSS, size and SNR](../mp3-encoding.md#verification-and-measurements) |
+| AAC-LC encoding on ten audio inputs | 3GPP TS 26.410 reference AAC core | [Actual bitrate and decoded SNR](../aac-reference-comparison.md#numeric-results) |
+| Drawing, 111 text, table and vector workloads | ImageSharp 4.1.3, ImageSharp.Drawing 3.1.3 and Fonts 3.2.0 | [CPU, elapsed time, managed allocations and peak RSS](../../benchmarks/Mediana.DrawingComparison/results/2026-11-06/README.md) |
+| SVG and TGS preview rendering | Mediana builds before and after drawing and Gaussian filter changes | [SVG and TGS](../../benchmarks/Mediana.VectorBenchmarks/RESULTS.md) · [Gaussian filters](../../benchmarks/Mediana.VectorBenchmarks/GAUSSIAN-RESULTS.md) |
+| 3D rendering of six STL, OBJ and 3MF models | Render.NET at `8d2a437` | [CPU, elapsed time, managed allocations, peak RSS and identical RGBA output](../mesh-performance.md#complete-read-and-render) |
+| Rotating 3D models | Mediana builds with different depth, normal and ambient occlusion implementations | [Per-frame timings and quality](../mesh-performance.md#repeated-rendering-during-model-rotation) |
+| PNG, TIFF, PDF Flate and runtime migration | Mediana compression paths and .NET 10/11 builds | [Compression](../compression-performance.md#before-and-after) · [.NET 11](../dotnet11.md#before-and-after-measurements) |
 
 ## HEIC direction and chroma reconstruction
 

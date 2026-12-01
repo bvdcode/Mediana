@@ -399,7 +399,9 @@ The decode hashes matched for all frames. The transcode measured 45.34 dB
 YUV PSNR for Mediana and 48.89 dB for libx264. See the
 [full measurements](performance/results/2026-11-06-expanded/README.md) and the
 [single-core CABAC comparison](h264-cabac-encoding.md#current-x264-comparison)
-against libx264 Main and `veryfast` at measured PSNR points.
+against libx264 Main and `veryfast` at measured PSNR points. The
+[720p/1080p CABAC matrix](h264-encoding-matrix.md) records CPU, memory, PSNR and
+SSIM across 12 clips at matched output payload size.
 
 ## Inspecting streams and metadata
 
