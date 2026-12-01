@@ -60,7 +60,14 @@ namespace Mediana.Processing
                 VideoScanGeometry.Map(input.Format.ScanMode, map), VideoScanGeometry.FullFrameHeight(input.Format, map.OutputHeight));
             PlaneLayout[] planes = format.CreateTightLayout();
             using WritableMediaBuffer writable = allocator.Allocate(checked((int)planes[0].EndOffset));
-            RenderPacked(input, writable.Memory.Span, map, transform, token);
+            if (input.Format.PixelFormat == VideoPixelFormat.Bilevel1)
+            {
+                RenderBilevel(input, writable.Span, map, transform, token);
+            }
+            else
+            {
+                RenderPacked(input, writable.Span, map, transform, token);
+            }
             token.ThrowIfCancellationRequested();
             using MediaBuffer buffer = writable.Publish();
             return new(format, buffer, planes, input.Timestamp, input.Duration, input.Presentation);

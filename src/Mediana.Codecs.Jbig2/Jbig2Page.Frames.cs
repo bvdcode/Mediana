@@ -8,6 +8,18 @@ namespace Mediana.Codecs.Jbig2
 {
     public partial class Jbig2Page
     {
+        internal VideoFrame ToPackedFrame(MediaBufferAllocator allocator, SampleAspectRatio sampleAspectRatio, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            VideoFormat format = new(Width, Height, VideoPixelFormat.Bilevel1, VideoColorInfo.Srgb, sampleAspectRatio);
+            PlaneLayout[] layout = format.CreateTightLayout();
+            using WritableMediaBuffer writable = allocator.Allocate(Data.Length);
+            Data.Span.CopyTo(writable.Span);
+            cancellationToken.ThrowIfCancellationRequested();
+            using MediaBuffer buffer = writable.Publish();
+            return new(format, buffer, layout);
+        }
+
         /// <summary>Expands this page's packed black/white samples to an owned opaque sRGB frame.
         /// The allocator counts only the output; decoder and packed page storage are separate.</summary>
         public VideoFrame ToVideoFrame(MediaBufferAllocator allocator, SampleAspectRatio sampleAspectRatio,

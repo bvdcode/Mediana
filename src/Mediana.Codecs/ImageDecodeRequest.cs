@@ -3,6 +3,7 @@
 
 using Mediana.Core.Timing;
 using Mediana.Core;
+using Mediana.Core.Video;
 
 namespace Mediana.Codecs
 {
@@ -25,6 +26,8 @@ namespace Mediana.Codecs
         /// <summary>Minimum desired sample count on the longer display axis when decoding a preview.
         /// Can be combined with axis-specific hints. Final resizing remains the caller's choice.</summary>
         public int? PreferredLongEdge { get; init; }
+        /// <summary>Optional preferred decoded pixel format. A decoder may return its usual format instead.</summary>
+        public VideoPixelFormat? PreferredPixelFormat { get; init; }
 
         /// <summary>Largest integer reduction that meets all requested dimensions, or one for full resolution.</summary>
         public int GetMaximumReduction(int displayWidth, int displayHeight)

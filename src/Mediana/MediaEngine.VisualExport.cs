@@ -25,7 +25,12 @@ namespace Mediana
             VisualOpenOptions input = options.Input with
             {
                 ReadImageSequence = false,
-                Request = options.Input.Request with { WarningHandler = options.Input.Request.WarningHandler + options.WarningHandler }
+                Request = options.Input.Request with
+                {
+                    WarningHandler = options.Input.Request.WarningHandler + options.WarningHandler,
+                    PreferredPixelFormat = options.Input.Request.PreferredPixelFormat ??
+                        (encoder.Features.HasFlag(ImageEncoderFeatures.Bilevel1) ? VideoPixelFormat.Bilevel1 : null)
+                }
             };
             await using VisualSession session = await OpenVisualAsync(source, allocator, input, cancellationToken).ConfigureAwait(false);
             using VideoFrame frame = await session.ReadFrameAsync(cancellationToken).ConfigureAwait(false)
@@ -46,7 +51,8 @@ namespace Mediana
             options ??= new(); options.Validate();
             if (preserveSampleAspectRatio && (encoder.Features & ImageEncoderFeatures.SampleAspectRatio) == 0)
             { throw new NotSupportedException("The selected image encoder cannot preserve sample aspect ratio."); }
-            using VideoFrame output = VisualFramePreparation.Apply(frame, displayMatrix, preserveSampleAspectRatio, options, allocator, cancellationToken);
+            using VideoFrame output = VisualFramePreparation.Apply(frame, displayMatrix, preserveSampleAspectRatio, options, allocator, cancellationToken,
+                preserveBilevel: encoder.Features.HasFlag(ImageEncoderFeatures.Bilevel1));
             long bytes = await encoder.EncodeAsync(output, destination, allocator, cancellationToken).ConfigureAwait(false);
             return new(1, bytes, output.Format.Width, output.Format.Height, output.Timestamp, output.Duration);
         }
