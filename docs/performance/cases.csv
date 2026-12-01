@@ -28,7 +28,7 @@ aac-multichannel,mp4-classic;aac-lc,decode,Complete 596-second AAC-LC 5.1 soundt
 audio-resample,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; mono downmix and 48-to-16 kHz resampling,FFmpeg / libswresample,heavy,
 avc-decode-30m,mp4-classic;avc-main,decode,All 43201 frames of a 30-minute 720p video; native YUV decoding plus per-frame SHA-256,FFmpeg,heavy,
 avc-transcode-30m,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode; 10 Mbit/s target,FFmpeg / libx264,heavy,../h264-hd-encoding.md
-avc-fast-cabac-transcode-30m,avc-main;mpeg-ts,encode,Complete 30-minute 720p24 video-only Fast CABAC transcode at comparable decoded quality,FFmpeg / libx264 veryfast,heavy,
+avc-fast-cabac-transcode-30m,avc-main;mpeg-ts,encode,Complete 30-minute 720p24 video-only Fast CABAC transcode at comparable decoded quality,FFmpeg / libx264 veryfast,heavy,results/2026-12-01-sustained-avc/README.md
 remux-hls,mp4-classic;mpeg-ts,write,Complete 30-minute AVC/AAC MP4 to MPEG-TS stream copy,FFmpeg,heavy,
 hls-segment-30m,hls-ts-vod;mpeg-ts,write,Complete 30-minute AVC/AAC VOD segmentation; playlist and every MPEG-TS segment,FFmpeg,heavy,
 pdf-page,pdf-1,render,Letter page with Core14 text and 540 vector rectangles at 96 DPI,Poppler 26.05.0,ordinary,

@@ -1,0 +1,315 @@
+{
+  "avc-transcode-30m-serial": {
+    "revision": "59957438fce04a6bd2024b7d5204609097d7da40",
+    "mediana_sha256": "a4484f06969c7e80f312cf219373100c50878e6a45a3b9681b9628cb69c06fe3",
+    "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpus": [
+      2,
+      4
+    ],
+    "repeats": 1,
+    "scope": "fresh process, complete command, warm filesystem cache",
+    "output_storage": "temporary decoded pair, validation and removal outside timing",
+    "resource_accounting": {
+      "cpu": "wait4 user + system, including GNU time and waited descendants",
+      "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+      "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+    },
+    "manifest": [
+      {
+        "id": "avc-transcode-30m",
+        "input": "video-30m.mp4",
+        "output_extension": ".ts",
+        "description": "Full 1800-second 1280x720p24 software transcode, video only: constrained baseline, 10 Mbit/s target, 20 Mbit buffer; decoded source PSNR recorded separately; quality is not assumed equal",
+        "mediana": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "mediana",
+          "arguments": [
+            "-i",
+            "{input}",
+            "{output}",
+            "--video-codec",
+            "H264",
+            "--video-only",
+            "--qp",
+            "26",
+            "--video-bit-rate",
+            "10000000",
+            "--video-buffer-ms",
+            "2000",
+            "--log-level",
+            "Error",
+            "--no-color"
+          ]
+        },
+        "alternative": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "ffmpeg",
+          "arguments": [
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-threads",
+            "2",
+            "-i",
+            "{input}",
+            "-map",
+            "0:v:0",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-threads",
+            "2",
+            "-preset",
+            "veryfast",
+            "-profile:v",
+            "baseline",
+            "-level:v",
+            "4.1",
+            "-pix_fmt",
+            "yuv420p",
+            "-b:v",
+            "10000000",
+            "-maxrate",
+            "10000000",
+            "-bufsize",
+            "20000000",
+            "-g",
+            "48",
+            "-keyint_min",
+            "48",
+            "-sc_threshold",
+            "0",
+            "-fps_mode",
+            "passthrough",
+            "-mpegts_copyts",
+            "1",
+            "-output_ts_offset",
+            "1",
+            "-muxdelay",
+            "0",
+            "-f",
+            "mpegts",
+            "{output}"
+          ]
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "case": "avc-transcode-30m",
+        "filename": "video-30m.mp4",
+        "bytes": 1259053613,
+        "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313"
+      }
+    ]
+  },
+  "avc-transcode-30m": {
+    "revision": "59957438+11008e63",
+    "mediana_sha256": "4c20670ae822026cacaae9d5d12634fa0bacd40a72dab3bce076b64269e31f26",
+    "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpus": [
+      2,
+      4
+    ],
+    "repeats": 1,
+    "scope": "fresh process, complete command, warm filesystem cache",
+    "output_storage": "temporary decoded pair, validation and removal outside timing",
+    "resource_accounting": {
+      "cpu": "wait4 user + system, including GNU time and waited descendants",
+      "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+      "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+    },
+    "manifest": [
+      {
+        "id": "avc-transcode-30m",
+        "input": "video-30m.mp4",
+        "output_extension": ".ts",
+        "description": "Full 1800-second 1280x720p24 software transcode, video only: constrained baseline, 10 Mbit/s target, 20 Mbit buffer; decoded source PSNR recorded separately; quality is not assumed equal",
+        "mediana": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "mediana",
+          "arguments": [
+            "-i",
+            "{input}",
+            "{output}",
+            "--video-codec",
+            "H264",
+            "--video-only",
+            "--qp",
+            "26",
+            "--video-bit-rate",
+            "10000000",
+            "--video-buffer-ms",
+            "2000",
+            "--log-level",
+            "Error",
+            "--no-color"
+          ]
+        },
+        "alternative": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "ffmpeg",
+          "arguments": [
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-threads",
+            "2",
+            "-i",
+            "{input}",
+            "-map",
+            "0:v:0",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-threads",
+            "2",
+            "-preset",
+            "veryfast",
+            "-profile:v",
+            "baseline",
+            "-level:v",
+            "4.1",
+            "-pix_fmt",
+            "yuv420p",
+            "-b:v",
+            "10000000",
+            "-maxrate",
+            "10000000",
+            "-bufsize",
+            "20000000",
+            "-g",
+            "48",
+            "-keyint_min",
+            "48",
+            "-sc_threshold",
+            "0",
+            "-fps_mode",
+            "passthrough",
+            "-mpegts_copyts",
+            "1",
+            "-output_ts_offset",
+            "1",
+            "-muxdelay",
+            "0",
+            "-f",
+            "mpegts",
+            "{output}"
+          ]
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "case": "avc-transcode-30m",
+        "filename": "video-30m.mp4",
+        "bytes": 1259053613,
+        "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313"
+      }
+    ]
+  },
+  "avc-fast-cabac-transcode-30m-buffered": {
+    "revision": "59957438+11008e63",
+    "mediana_sha256": "437a14fabcfc5228ead6a5138258cfab57e4819fd6e59ff6a0a4d57dad04a6b0",
+    "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpus": [
+      0,
+      6
+    ],
+    "repeats": 1,
+    "scope": "fresh process, complete command, warm filesystem cache",
+    "output_storage": "temporary decoded pair, validation and removal outside timing",
+    "resource_accounting": {
+      "cpu": "wait4 user + system, including GNU time and waited descendants",
+      "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+      "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+    },
+    "manifest": [
+      {
+        "id": "avc-fast-cabac-transcode-30m",
+        "input": "video-30m.mp4",
+        "output_extension": ".ts",
+        "description": "Complete 30-minute Fast CABAC transcode, fixed QP26 and buffered decoding, compared with libx264 veryfast CRF 18.45.",
+        "mediana": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "mediana",
+          "arguments": [
+            "h264-fast-cabac-transcode",
+            "{input}",
+            "{output}",
+            "26",
+            "buffered"
+          ]
+        },
+        "alternative": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "ffmpeg",
+          "arguments": [
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-threads",
+            "2",
+            "-i",
+            "{input}",
+            "-map",
+            "0:v:0",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-threads",
+            "2",
+            "-preset",
+            "veryfast",
+            "-profile:v",
+            "main",
+            "-level:v",
+            "4.1",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "18.45",
+            "-g",
+            "48",
+            "-keyint_min",
+            "48",
+            "-sc_threshold",
+            "0",
+            "-fps_mode",
+            "passthrough",
+            "-mpegts_copyts",
+            "1",
+            "-output_ts_offset",
+            "1",
+            "-muxdelay",
+            "0",
+            "-f",
+            "mpegts",
+            "{output}"
+          ]
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "case": "avc-fast-cabac-transcode-30m",
+        "filename": "video-30m.mp4",
+        "bytes": 1259053613,
+        "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313"
+      }
+    ]
+  }
+}
