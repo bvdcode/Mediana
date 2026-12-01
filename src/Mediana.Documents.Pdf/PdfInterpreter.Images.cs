@@ -3,6 +3,7 @@
 
 using Mediana.Codecs.Jbig2;
 using Mediana.Drawing;
+using System.Runtime.InteropServices;
 namespace Mediana.Documents.Pdf
 {
     internal partial class PdfInterpreter
@@ -45,7 +46,8 @@ namespace Mediana.Documents.Pdf
                 }
                 else
                 {
-                    if (codec == "JBIG2Decode")
+                    bool inverted = codec == "JBIG2Decode";
+                    if (inverted)
                     {
                         PdfValue parameters = Get(obj.Value, "DecodeParms");
                         if (parameters.Kind == PdfValueKind.Array) { parameters = Resolve(parameters.Items[^1]); }
@@ -53,13 +55,11 @@ namespace Mediana.Documents.Pdf
                         ReadOnlyMemory<byte> globals = global.Kind == PdfValueKind.Null ? ReadOnlyMemory<byte>.Empty : storage.Decode(storage.Object(global, token), token);
                         Jbig2Document jbig = Jbig2Decoder.Decode(data, globals, new() { MaximumEncodedBytes = storage.Budget.Options.MaximumInputBytes, MaximumPixels = storage.Budget.Options.MaximumImagePixels, MaximumPages = 1, MaximumWorkingBytes = storage.Budget.Options.MaximumImageBytes, ExpectedWidth = width, ExpectedHeight = height }, token);
                         if (jbig.Pages.Count != 1) { throw new InvalidDataException("PDF JBIG2 image requires one page."); }
-                        byte[] bitmap = jbig.Pages[0].Data.ToArray();
-                        for (int i = 0; i < bitmap.Length; i++) { bitmap[i] ^= 255; }
-                        data = bitmap;
+                        data = jbig.Pages[0].Data;
                         bits = 1;
                     }
                     if (bits is not (1 or 2 or 4 or 8 or 16)) { throw new NotSupportedException("Unsupported PDF image component depth."); }
-                    pixels = Samples(data.Span, width, height, bits, colorSpace, Get(obj.Value, "Decode"), ColorKey(obj), stencil);
+                    pixels = Samples(data.Span, width, height, bits, colorSpace, Get(obj.Value, "Decode"), ColorKey(obj), stencil, inverted);
                 }
                 pending = pixels;
                 if (maskReference.Kind != PdfValueKind.Null)
@@ -140,7 +140,7 @@ namespace Mediana.Documents.Pdf
             };
         }
 
-        private PixelBuffer Samples(ReadOnlySpan<byte> samples, int width, int height, int bits, PdfValue space, PdfValue decode, PdfValue mask, bool stencil)
+        private PixelBuffer Samples(ReadOnlySpan<byte> samples, int width, int height, int bits, PdfValue space, PdfValue decode, PdfValue mask, bool stencil, bool inverted)
         {
             bool indexed = space.Kind == PdfValueKind.Array && Resolve(space.Items[0]).Text == "Indexed";
             PdfValue paletteSpace = space;
@@ -168,6 +168,19 @@ namespace Mediana.Documents.Pdf
             try
             {
                 Span<double> values = stackalloc double[4];
+                if (bits == 1 && channels == 1)
+                {
+                    Span<Rgba32> colors = stackalloc Rgba32[2];
+                    for (int sample = 0; sample < colors.Length; sample++)
+                    {
+                        values[0] = DecodeSample(sample, 0);
+                        Rgba32 result = SampleColor(values, components, palette.Span, highest, stencil);
+                        colors[inverted ? 1 - sample : sample] = IsMasked(sample, 0) ? result with { A = 0 } : result;
+                    }
+                    ExpandBilevel(samples, output, row, colors, token);
+                    completed = true;
+                    return output;
+                }
                 for (int y = 0; y < height; y++)
                 {
                     token.ThrowIfCancellationRequested();
@@ -178,28 +191,11 @@ namespace Mediana.Documents.Pdf
                         {
                             int bit = (x * channels + c) * bits, sample = 0;
                             for (int k = 0; k < bits; k++) { int index = bit + k; sample = (sample << 1) | ((samples[y * row + index / 8] >> (7 - index % 8)) & 1); }
-                            if (transparent && (sample < mask.Items[c * 2].Numeric() || sample > mask.Items[c * 2 + 1].Numeric())) { transparent = false; }
-                            double low = decode.Kind == PdfValueKind.Null ? 0 : decode.Items[c * 2].Numeric();
-                            double high = decode.Kind == PdfValueKind.Null ? indexed ? maximum : 1 : decode.Items[c * 2 + 1].Numeric();
-                            values[c] = low + sample * (high - low) / maximum;
+                            if (inverted) { sample ^= maximum; }
+                            transparent = transparent && IsMasked(sample, c);
+                            values[c] = DecodeSample(sample, c);
                         }
-                        Rgba32 result;
-                        if (stencil) { result = _state.Fill with { A = Channel(1 - values[0]) }; }
-                        else
-                        {
-                            if (indexed)
-                            {
-                                int index = Math.Clamp((int)Math.Round(values[0]), 0, highest);
-                                for (int c = 0; c < components; c++) { values[c] = palette.Span[index * components + c] / 255.0; }
-                            }
-                            result = components switch
-                            {
-                                1 => new(Channel(values[0]), Channel(values[0]), Channel(values[0])),
-                                3 => new(Channel(values[0]), Channel(values[1]), Channel(values[2])),
-                                4 => new(Channel(1 - Math.Min(1, values[0] + values[3])), Channel(1 - Math.Min(1, values[1] + values[3])), Channel(1 - Math.Min(1, values[2] + values[3]))),
-                                _ => throw new InvalidDataException("Invalid PDF component count.")
-                            };
-                        }
+                        Rgba32 result = SampleColor(values, components, palette.Span, highest, stencil);
                         output[x, y] = transparent ? result with { A = 0 } : result;
                     }
                 }
@@ -207,6 +203,49 @@ namespace Mediana.Documents.Pdf
                 return output;
             }
             finally { if (!completed) { output.Dispose(); } }
+
+            bool IsMasked(int sample, int channel) => mask.Kind == PdfValueKind.Array &&
+                sample >= mask.Items[channel * 2].Numeric() && sample <= mask.Items[channel * 2 + 1].Numeric();
+
+            double DecodeSample(int sample, int channel)
+            {
+                double low = decode.Kind == PdfValueKind.Null ? 0 : decode.Items[channel * 2].Numeric();
+                double high = decode.Kind == PdfValueKind.Null ? indexed ? maximum : 1 : decode.Items[channel * 2 + 1].Numeric();
+                return low + sample * (high - low) / maximum;
+            }
+        }
+
+        private Rgba32 SampleColor(Span<double> values, int components, ReadOnlySpan<byte> palette, int highest, bool stencil)
+        {
+            if (stencil) { return _state.Fill with { A = Channel(1 - values[0]) }; }
+            if (!palette.IsEmpty)
+            {
+                int index = Math.Clamp((int)Math.Round(values[0]), 0, highest);
+                for (int c = 0; c < components; c++) { values[c] = palette[index * components + c] / 255.0; }
+            }
+            return components switch
+            {
+                1 => new(Channel(values[0]), Channel(values[0]), Channel(values[0])),
+                3 => new(Channel(values[0]), Channel(values[1]), Channel(values[2])),
+                4 => new(Channel(1 - Math.Min(1, values[0] + values[3])), Channel(1 - Math.Min(1, values[1] + values[3])), Channel(1 - Math.Min(1, values[2] + values[3]))),
+                _ => throw new InvalidDataException("Invalid PDF component count.")
+            };
+        }
+
+        private static void ExpandBilevel(ReadOnlySpan<byte> samples, PixelBuffer output, int stride,
+            ReadOnlySpan<Rgba32> colors, CancellationToken token)
+        {
+            Span<Rgba32> pixels = MemoryMarshal.Cast<byte, Rgba32>(output.Pixels.Span);
+            for (int y = 0; y < output.Height; y++)
+            {
+                token.ThrowIfCancellationRequested();
+                ReadOnlySpan<byte> source = samples.Slice(y * stride, stride);
+                Span<Rgba32> row = pixels.Slice(y * output.Width, output.Width);
+                for (int x = 0; x < row.Length; x++)
+                {
+                    row[x] = colors[(source[x >> 3] >> (7 - (x & 7))) & 1];
+                }
+            }
         }
     }
 }

@@ -28,6 +28,31 @@ namespace Mediana.Tests
             using PdfDocument document = await Read(image);
             Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255 }, document.GetPage(1).Images[0].Pixels.ToArray());
         }
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task EmbeddedBilevelSamplesHonorDecodeAndMaskPolarity(bool stencil)
+        {
+            const int width = 13, height = 19, stride = 2;
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Jbig2", "mmr-odd");
+            byte[] encoded = await File.ReadAllBytesAsync(path + ".jb2");
+            byte[] packed = await File.ReadAllBytesAsync(path + ".bin");
+            string interpretation = stencil ? "/ImageMask true" : "/BitsPerComponent 1 /ColorSpace /DeviceGray /Mask [0 0]";
+            byte[] image = PdfTestDocument.Stream(encoded[9..],
+                $"/Type /XObject /Subtype /Image /Width {width} /Height {height} /Filter /JBIG2Decode /Decode [1 0] {interpretation}");
+            using PdfDocument document = await Read(image);
+            PdfImage result = Assert.Single(document.GetPage(1).Images);
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    bool black = (packed[y * stride + (x >> 3)] & (128 >> (x & 7))) != 0;
+                    byte shade = black && !stencil ? (byte)255 : (byte)0;
+                    byte alpha = black ? (byte)0 : (byte)255;
+                    Assert.Equal(new byte[] { shade, shade, shade, alpha }, result.Pixels.Slice((y * width + x) * 4, 4).ToArray());
+                }
+            }
+        }
         [Fact]
         public async Task SoftMasksCombineAlphaAndRetainedFramesAreBudgeted()
         {
