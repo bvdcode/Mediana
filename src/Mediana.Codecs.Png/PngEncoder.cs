@@ -14,10 +14,11 @@ namespace Mediana.Codecs.Png
         private const int CompressionInputBytes = 16 * 1024;
         private const int HeaderBytes = 8 + 25 + 13 + 21;
         private const int ContainerBytes = HeaderBytes + 12 + 12;
+        private const int BilevelPaletteBytes = 12 + 6;
         private static readonly VideoColorInfo Srgb = new(ColorPrimaries.Bt709, TransferFunction.Srgb,
             MatrixCoefficients.Rgb, ColorRange.Full, ChromaLocation.Unspecified);
 
-        /// <summary>Encodes straight RGBA32 sRGB pixels as a non-interlaced 8-bit PNG using BCL zlib compression.
+        /// <summary>Encodes straight RGBA32 or packed black and white sRGB pixels as a non-interlaced PNG using BCL zlib compression.
         /// Requires a known sample aspect ratio, stored as pHYs. Borrows input; returns an independent owned buffer.
         /// The allocation budget counts the complete reserved output array, including unused compression capacity.
         /// Compression workspace and object overhead are outside that budget.</summary>
@@ -25,9 +26,10 @@ namespace Mediana.Codecs.Png
         {
             ArgumentNullException.ThrowIfNull(allocator);
             SampleAspectRatio aspectRatio = ValidateInput(input, cancellationToken);
-            long filteredBytes = checked(((long)input.Format.Width * 4 + 1) * input.Format.Height);
+            long filteredBytes = checked(((long)input.Planes[0].RowBytes + 1) * input.Format.Height);
             int compressedCapacity = checked((int)ZLibEncoder.GetMaxCompressedLength(filteredBytes));
-            using WritableMediaBuffer writable = allocator.Allocate(checked(compressedCapacity + ContainerBytes));
+            int headers = ContainerBytes + (input.Format.PixelFormat == VideoPixelFormat.Bilevel1 ? BilevelPaletteBytes : 0);
+            using WritableMediaBuffer writable = allocator.Allocate(checked(compressedCapacity + headers));
             int offset = WriteHeaders(writable.Memory.Span, input.Format, aspectRatio, cancellationToken);
             "IDAT"u8.CopyTo(writable.Memory.Span.Slice(offset + 4, 4));
             int compressedLength = 0;
@@ -73,9 +75,10 @@ namespace Mediana.Codecs.Png
         {
             ArgumentNullException.ThrowIfNull(input);
             cancellationToken.ThrowIfCancellationRequested();
-            if ((input.Format.PixelFormat != VideoPixelFormat.Rgba32) || input.Format.GetColorInterpretation() != Srgb)
+            if ((input.Format.PixelFormat != VideoPixelFormat.Rgba32 && input.Format.PixelFormat != VideoPixelFormat.Bilevel1) ||
+                input.Format.GetColorInterpretation() != Srgb)
             {
-                throw new NotSupportedException("PNG encoding requires straight RGBA32 pixels in full-range sRGB.");
+                throw new NotSupportedException("PNG encoding requires straight RGBA32 or packed black and white pixels in full-range sRGB.");
             }
             return input.Format.SampleAspectRatio
                 ?? throw new NotSupportedException("PNG encoding requires a known sample aspect ratio.");
@@ -89,8 +92,9 @@ namespace Mediana.Codecs.Png
             Span<byte> header = stackalloc byte[13];
             BinaryPrimitives.WriteInt32BigEndian(header, format.Width);
             BinaryPrimitives.WriteInt32BigEndian(header.Slice(4), format.Height);
-            header[8] = 8;
-            header[9] = 6;
+            bool bilevel = format.PixelFormat == VideoPixelFormat.Bilevel1;
+            header[8] = bilevel ? (byte)1 : (byte)8;
+            header[9] = bilevel ? (byte)3 : (byte)6;
             header.Slice(10).Clear();
             int offset = 8 + PngChunk.Write(output.Slice(8), "IHDR"u8, header, cancellationToken);
             offset += PngChunk.Write(output.Slice(offset), "sRGB"u8, [0], cancellationToken);
@@ -99,6 +103,10 @@ namespace Mediana.Codecs.Png
             BinaryPrimitives.WriteInt32BigEndian(physical.Slice(4), aspectRatio.Numerator);
             physical[8] = 0;
             offset += PngChunk.Write(output.Slice(offset), "pHYs"u8, physical, cancellationToken);
+            if (bilevel)
+            {
+                offset += PngChunk.Write(output.Slice(offset), "PLTE"u8, [255, 255, 255, 0, 0, 0], cancellationToken);
+            }
             return offset;
         }
     }

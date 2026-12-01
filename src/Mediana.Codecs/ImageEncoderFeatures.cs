@@ -7,6 +7,8 @@ namespace Mediana.Codecs
     public enum ImageEncoderFeatures
     {
         None = 0,
-        SampleAspectRatio = 1
+        SampleAspectRatio = 1,
+        /// <summary>Accepts opaque, one-bit sRGB input in addition to RGBA32.</summary>
+        Bilevel1 = 2
     }
 }
