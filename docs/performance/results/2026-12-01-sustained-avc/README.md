@@ -214,6 +214,29 @@ reproduces its independently decoded SHA-256.
 [Full timings and output checks](adaptive-b-offset-full.json) ·
 [Excerpt size–quality curves](adaptive-b-offset-excerpts.json)
 
+### High-profile comparison with libx264 veryfast
+
+FFmpeg/libx264 uses High Profile, CRF18.58 and two threads. Both processes
+use the same complete input and P cores 0 and 6. The libx264 observation
+follows the Main/adaptive Mediana comparison. Timing includes decoding,
+encoding and MPEG-TS writing in each process.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, High adaptive B pictures | 394.09 | 749.17 | 151.12 | 877,128,852 | 45.309214 | 0.988208 |
+| FFmpeg/libx264 veryfast, High | 378.16 | 630.19 | 171.71 | 656,588,308 | 45.270483 | 0.990636 |
+
+Mediana changes elapsed time by +4.2%, CPU time by
++18.9%, peak RSS by -12.0% and transport size
+by +33.6% in these individual observations.
+Estimated other CPU work on the pinned cores is 10.56
+seconds during Mediana and 52.22 during FFmpeg.
+Independent decoding verifies all 43,201 pictures for both encoders
+with strictly increasing DTS.
+
+[Full libx264 timing and validation](adaptive-b-x264-high.json) ·
+[Cold HLS requests at 720p and 540p](../2026-12-02-h264-adaptive-b-offset/README.md)
+
 ### Grouped source CAVLC decoding
 
 Two rotations in reverse order compare the original CAVLC decoder with
