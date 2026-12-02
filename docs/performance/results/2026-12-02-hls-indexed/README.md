@@ -48,10 +48,10 @@ match across these pairs, and all four segments decode independently.
 
 A wider CABAC arithmetic state reads more of the existing EBSP reservoir
 per refill. Values are **22-bit state / 54-bit state / FFmpeg** medians of
-three rotated rounds on the same physical core pair. The HLS settings,
-video quality and segment bytes match the indexed results above. This
-comparison ran on a shared host with different background activity from
-the first indexed comparison.
+three rotated rounds on the same physical core pair. Both Mediana arms
+use the buffered video path with a 60-frame limit. The video quality and
+segment bytes match the indexed results above. This comparison ran on a
+shared host with different background activity from the indexed runs.
 
 | HLS output | CPU affinity | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
 | --- | --- | ---: | ---: | ---: |
@@ -72,7 +72,7 @@ product as the 54-bit arm. The three median times are
 11.59 / 11.35 / 11.29 s CPU, with
 159.88 / 148.12 / 304.76 MiB peak RSS.
 The Mediana product takes 6.18 s to produce the six-second segment on
-this core pair. [Measurements and output checks](cabac-lookahead.json).
+this core pair with buffered video. [Measurements and output checks](cabac-lookahead.json).
 
 ## Media readback
 
