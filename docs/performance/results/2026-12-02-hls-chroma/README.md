@@ -56,5 +56,25 @@ Independent readback also verified six CFR and VFR fragments in the order
 zero reproduced its cold output. The six contain 802 decoded pictures and
 1,690 AAC packets in total, with at most 21.333 ms initial track separation.
 
+## Widened comparison with scaling
+
+The same production build encoded the same six-second phone interval at
+720×1280 using QP29. FFmpeg used area scaling and x264 CRF23.21. Audio and
+GOP settings remained the same. The three paired runs used P cores 0 and 6
+and encountered at most 1.42 CPU-seconds of other work per request. The
+elapsed ratio includes that contention.
+
+| Elapsed (s) | CPU (s) | Peak RSS (MiB) | AVC payload bytes |
+| ---: | ---: | ---: | ---: |
+| 5.115 / 3.112 | 7.18 / 5.18 | 63.88 / 196.29 | 702,949 / 798,513 |
+
+Values are **Mediana / FFmpeg**. The independent reference is the source
+decoded and area-scaled to 720×1280. PSNR was 46.420742 / 46.433973 dB
+and SSIM was 0.985276 / 0.985655. Mediana used 12.0% fewer AVC bytes.
+Both outputs reproduced their exact fragment and initialization fingerprints
+across the three runs and independently decoded all 180 pictures and 283
+AAC packets. The decode timestamps increase within each track and both
+normalized video presentation timelines exactly match 30 fps.
+
 [Individual measurements](measurements.jsonl) · [Decoded output checks](validation.jsonl) ·
 [Input hashes and settings](metadata.json) · [Earlier HLS portfolio](../2026-12-01-hls/README.md)

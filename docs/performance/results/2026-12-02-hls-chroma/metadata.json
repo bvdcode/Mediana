@@ -58,5 +58,41 @@
       ]
     ]
   },
-  "elapsed_storage": "fresh process and tmpfs fragment output; readback and quality checks outside timing"
+  "elapsed_storage": "fresh process and tmpfs fragment output; readback and quality checks outside timing",
+  "scaled_phone": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30,
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "fast_cabac_qp": 29,
+    "temporal_quantization": false,
+    "reference_crf": 23.21,
+    "reference_scaler": "FFmpeg scale=720:1280:flags=area, filter_threads=1",
+    "reference_video_threads": 2,
+    "reference_decode_threads": 2,
+    "quality_reference": "source decode at 720\u00d71280, using FFmpeg area scaling",
+    "aac_bitrate": 192000,
+    "aac_channels": 2,
+    "parallel_frame_capacity": 60,
+    "input_budget_bytes": 335544320,
+    "affinity": [
+      0,
+      6
+    ],
+    "measurement_order": [
+      [
+        "mediana",
+        "alternative"
+      ],
+      [
+        "alternative",
+        "mediana"
+      ],
+      [
+        "mediana",
+        "alternative"
+      ]
+    ]
+  }
 }
