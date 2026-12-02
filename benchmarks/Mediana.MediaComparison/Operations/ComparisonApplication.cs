@@ -33,6 +33,7 @@ namespace Mediana.OperationComparison
                 bool integerMotionSearch = false;
                 bool bidirectionalPrediction = false;
                 bool adaptiveTransform = false;
+                int? bidirectionalQuantizerOffset = null;
                 for (int index = scheduling.FirstOption; index < arguments.Length; index++)
                 {
                     switch (arguments[index])
@@ -46,6 +47,11 @@ namespace Mediana.OperationComparison
                         case "--adaptive-b-transform" when !adaptiveTransform:
                             adaptiveTransform = true;
                             break;
+                        case "--b-qp-offset" when bidirectionalQuantizerOffset is null && index + 1 < arguments.Length:
+                            bidirectionalQuantizerOffset = int.Parse(arguments[++index], System.Globalization.CultureInfo.InvariantCulture);
+                            ArgumentOutOfRangeException.ThrowIfLessThan(bidirectionalQuantizerOffset.Value, -51);
+                            ArgumentOutOfRangeException.ThrowIfGreaterThan(bidirectionalQuantizerOffset.Value, 51);
+                            break;
                         default:
                             throw new ArgumentException($"Unexpected Fast CABAC option '{arguments[index]}'.");
                     }
@@ -56,6 +62,14 @@ namespace Mediana.OperationComparison
                 }
                 H264BidirectionalEncodingOptions? reordering = bidirectionalPrediction
                     ? new() { AdaptiveLumaTransform = adaptiveTransform } : null;
+                if (bidirectionalQuantizerOffset is int offset)
+                {
+                    if (reordering is null)
+                    {
+                        throw new ArgumentException("--b-qp-offset requires --b-pictures.");
+                    }
+                    reordering = reordering with { QuantizerOffset = offset };
+                }
                 return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
                     int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered,
                     scheduling.FrameCapacity, integerMotionSearch, reordering);

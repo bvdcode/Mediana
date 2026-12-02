@@ -186,6 +186,8 @@ maximum number of queued and encoder-held input frames. Append
 motion displacements. Append `--b-pictures` to allow a single non-reference
 B picture between eligible anchors. The options can be used together. With
 `--b-pictures`, `--adaptive-b-transform` uses High Profile with adaptive B-picture luma transforms.
+Use `--b-qp-offset` with `--b-pictures` to vary the B-picture quantizer
+independently for calibrated size and quality comparisons. The offset defaults to 4.
 
 ```sh
 Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000
@@ -196,6 +198,7 @@ Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 gro
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --integer-motion-search
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --adaptive-b-transform
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --b-qp-offset 5
 ```
 
 The operation client also measures complete ALAC/M4A and DTS Core/MKV audio:
