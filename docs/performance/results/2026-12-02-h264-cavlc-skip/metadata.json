@@ -1,0 +1,62 @@
+{
+  "mediana_revision": "a43ede85",
+  "control_codec_revision": "78209183",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "ffmpeg": "6.1.1",
+  "executables_sha256": {
+    "excerpt_control": "7d1e7d568cd5d92194356f4fe7eaa1b67ae631c7cbfb8b8a44de57dc3a300c55",
+    "excerpt_grouped": "46efc7a150548b4c5b64353e58552dc16b49028615196f3487c6dae6faaf8a30",
+    "hls_control": "c0c4dc1c84b396972f59b0fd4524a9f6e2b7b7f1dc79843ebc0a5a45cf765696",
+    "hls_grouped": "42e5638fae055d1edd065e7644248864284ac6eb7d66b5274003515dc5c19040"
+  },
+  "hls_original_input_sha256": "e1718eeb61b877fca34bca6d4afb4a2085439e1a65edc54a10cb522189dd5af1",
+  "excerpt_cpu_affinity": [
+    2,
+    4
+  ],
+  "hls_cpu_affinity": [
+    10,
+    11
+  ],
+  "cpu_stat_ticks_per_second": 100,
+  "hls_video_frame_capacity": 60,
+  "hls_input_buffer_mib": 320,
+  "hls_requested_video_groups": 3,
+  "hls_cabac_qp": 27,
+  "hls_segment_seconds": 6,
+  "hls_audio_format": "AAC-LC 48 kHz stereo at 192 kbit/s",
+  "hls_input_clip": "First 18 seconds with AVC packets copied and audio encoded to stereo AAC before timing",
+  "hls_b_pictures_per_group": 1,
+  "excerpt_transcode_args": [
+    "h264-fast-cabac-transcode",
+    "{input}",
+    "{output}",
+    "25",
+    "groups",
+    "40",
+    "--b-pictures"
+  ],
+  "hls_args": [
+    "hls",
+    "{input}",
+    "{directory}",
+    "{width}",
+    "{height}",
+    "{segment}",
+    "--segment-seconds",
+    "6",
+    "--cabac-qp",
+    "27",
+    "--audio-bitrate",
+    "192000",
+    "--audio-channels",
+    "2",
+    "--video-frame-capacity",
+    "60",
+    "--input-buffer-mib",
+    "320",
+    "--video-groups",
+    "3",
+    "--b-pictures"
+  ]
+}
