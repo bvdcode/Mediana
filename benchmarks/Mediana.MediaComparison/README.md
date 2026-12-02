@@ -137,6 +137,19 @@ a dense MMR page and a vector scene; `prepare_documents.py` creates fixed-geomet
 DOCX/PPTX and a 400,000-cell XLSX with 80,000 cached formulas.
 `prepare_webp_animation.py` encodes complete reference RGBA frames. Input geometry,
 reference versions, preparation options and hashes belong in each result report.
+## Video decode through EOF
+
+The count-only operation reads the first video track, releases each decoded
+frame and reports frame count, CPU, elapsed time, peak RSS and retained
+allocator bytes. The separate pooled operation records per-frame SHA-256
+for pixel validation. See the
+[decode-only measurements](../../docs/performance/results/2026-12-01-sustained-avc/README.md#decode-to-end-of-stream).
+
+```sh
+Mediana.OperationComparison video-decode-count input.mp4
+Mediana.OperationComparison video-pooled input.mp4 output.sha256
+```
+
 ## H.264 encoder comparison input
 
 The operation consumer accepts progressive, even-sized 8-bit YUV420 YUV4MPEG2 input

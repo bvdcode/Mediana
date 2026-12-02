@@ -25,7 +25,7 @@ namespace Mediana.OperationComparison
 {
     internal static class VideoComparison
     {
-        internal static async Task RunAsync(string input, string destination, bool pooled = false, bool writePixels = false)
+        internal static async Task RunAsync(string input, string? destination, bool pooled = false, bool writePixels = false)
         {
             using Process process = Process.GetCurrentProcess();
             long allocated = GC.GetTotalAllocatedBytes(true);
@@ -39,9 +39,9 @@ namespace Mediana.OperationComparison
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
             MediaBufferAllocator allocator = pooled ? new(64 * 1024 * 1024, MemoryPool<byte>.Shared) : new(64 * 1024 * 1024);
             await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0);
-            await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-            await using StreamWriter? writer = writePixels ? null : new(output);
-            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await using FileStream? output = destination is null ? null : new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            await using StreamWriter? writer = writePixels || output is null ? null : new(output);
+            using IncrementalHash? hash = output is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             int pictures = 0;
             while (await session.ReadFrameAsync() is VideoFrame frame)
             {
@@ -53,7 +53,12 @@ namespace Mediana.OperationComparison
                     {
                         throw new InvalidDataException("Frame duration uses a different clock.");
                     }
-                    if (pictures == 0 && writer is not null)
+                    pictures++;
+                    if (hash is null)
+                    {
+                        continue;
+                    }
+                    if (pictures == 1 && writer is not null)
                     {
                         await writer.WriteLineAsync($"#tb 0: {timestamp.TimeBase.Numerator}/{timestamp.TimeBase.Denominator}");
                     }
@@ -66,7 +71,7 @@ namespace Mediana.OperationComparison
                             if (writePixels)
                             {
                                 PlaneLayout layout = frame.Planes[plane];
-                                await output.WriteAsync(frame.Data.Slice(checked(layout.Offset + row * layout.Stride), layout.RowBytes));
+                                await output!.WriteAsync(frame.Data.Slice(checked(layout.Offset + row * layout.Stride), layout.RowBytes));
                             }
                             bytes = checked(bytes + frame.Planes[plane].RowBytes);
                         }
@@ -77,7 +82,6 @@ namespace Mediana.OperationComparison
                         await writer.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
                             $"0, {timestamp.Value}, {timestamp.Value}, {duration.Value}, {bytes}, {digest}"));
                     }
-                    pictures++;
                 }
             }
             await session.DisposeAsync();
@@ -85,8 +89,14 @@ namespace Mediana.OperationComparison
             {
                 throw new InvalidDataException("Empty decode or retained frame storage.");
             }
-            if (writer is not null) { await writer.FlushAsync(); }
-            else { await output.FlushAsync(); }
+            if (writer is not null)
+            {
+                await writer.FlushAsync();
+            }
+            else if (output is not null)
+            {
+                await output.FlushAsync();
+            }
             watch.Stop();
             cpu = process.TotalProcessorTime - cpu;
             allocated = GC.GetTotalAllocatedBytes(true) - allocated;

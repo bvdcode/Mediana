@@ -106,6 +106,10 @@ namespace Mediana.OperationComparison
                     int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture),
                     int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture), entropy, analysis, deblocking, bufferPool);
             }
+            if (arguments.Length == 2 && arguments[0] == "video-decode-count")
+            {
+                return VideoComparison.RunAsync(arguments[1], null, pooled: true);
+            }
             if (arguments.Length != 3)
             {
                 throw new ArgumentException("Expected operation, input and new output path.");
