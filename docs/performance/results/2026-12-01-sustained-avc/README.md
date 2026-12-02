@@ -263,6 +263,48 @@ across the sources. FFmpeg verifies every output and its clocks.
 
 [Quality points, CPU, memory and matched-size estimates](anchor-quantizer-allocation-excerpts.jsonl)
 
+### Smoother temporal quantizer range
+
+All 36 points use adaptive B luma, B-picture offset +5 and the same
+Native AOT build on physical P cores 2 and 4. The smooth curves keep the
+current lookahead and prediction cost. They adjust QP one step at a time
+and allow larger reductions on highly reused blocks. The reference
+point is the existing allocation at QP25.
+
+| Source | Size with smooth offsets up to 8 QP | Size with smooth offsets up to 12 QP |
+| --- | ---: | ---: |
+| 720p film | +0.29% | +0.29% |
+| 720p source join | +1.93% | +1.93% |
+| 1080×1920 phone | +1.76% | +1.76% |
+| 1080p synthetic | +1.22% | +1.22% |
+
+Size is estimated at the larger of the sizes required to match each
+of PSNR and SSIM. The wider curves increase size on all four sources.
+FFmpeg independently decodes all outputs and verifies their clocks.
+
+[Quality points and matched-size estimates](anchor-quantizer-range-excerpts.jsonl)
+
+### Reference quantizer map at equal picture roles
+
+A 720p24 film has 19 I, 432 P and 414 disposable B pictures. x264 uses
+one B picture, no B-pyramid and a fixed 48-picture keyframe interval.
+The x264 stats pass reproduces its regular coded slice bytes. The shared
+picture structure permits applying its measured anchor offsets to the
+Mediana encoder as a comparison of quantizer allocation. Seven complete
+outputs independently decode with exact normalized presentation clocks.
+
+| Matching metric | Ordinary Mediana | Reference offsets in Mediana | Estimated size change |
+| --- | ---: | ---: | ---: |
+| PSNR 46.703695 dB | 12,878,188 bytes | 12,983,840 bytes | +0.82% |
+| SSIM 0.990202 | 12,878,188 bytes | 11,822,643 bytes | -8.20% |
+
+At the observed QP25 point, reference offsets produce 12,710,116 bytes,
+46.574750 dB and 0.991110 SSIM. These curves show the quality trade-off
+for this film. Matching both metrics in this comparison requires the
+larger size in the PSNR row.
+
+[Picture roles, independent output checks and measured curves](anchor-external-map-film.jsonl)
+
 ### Grouped source CAVLC decoding
 
 Two rotations in reverse order compare the original CAVLC decoder with
