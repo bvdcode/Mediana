@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using System.Globalization;
+using Mediana.Codecs.H264;
+using Mediana.Streaming.Hls;
+
+namespace Mediana.ProcessingBenchmarks
+{
+    internal record HlsBenchmarkOptions
+    {
+        public int SegmentSeconds { get; init; } = 1;
+        public int? AudioBitRate { get; init; }
+        public int? AudioChannels { get; init; }
+        public int? Quantizer { get; init; }
+        public bool TemporalQuantization { get; init; }
+        public AvcHlsSegmentOptions Segments { get; init; } = new();
+
+        public H264EncoderOptions? VideoEncoder => Quantizer is int qp ? new()
+        {
+            Quantizer = qp,
+            EntropyCoding = H264EntropyCoding.Cabac,
+            Deblocking = new(),
+            TemporalQuantization = TemporalQuantization
+        } : null;
+
+        public static HlsBenchmarkOptions Parse(ReadOnlySpan<string> args)
+        {
+            HlsBenchmarkOptions options = new();
+            for (int index = 0; index < args.Length; index++)
+            {
+                string name = args[index];
+                if (name == "--temporal-quantization")
+                {
+                    options = options with { TemporalQuantization = true };
+                    continue;
+                }
+                if (++index == args.Length || !int.TryParse(args[index], NumberStyles.None, CultureInfo.InvariantCulture, out int value))
+                {
+                    throw new ArgumentException($"Expected an integer argument after {name}.");
+                }
+                options = name switch
+                {
+                    "--segment-seconds" when value > 0 => options with { SegmentSeconds = value },
+                    "--cabac-qp" when value <= 51 => options with { Quantizer = value },
+                    "--audio-bitrate" when value > 0 => options with { AudioBitRate = value },
+                    "--audio-channels" when value is 1 or 2 => options with { AudioChannels = value },
+                    "--video-frame-capacity" when value > 0 => options with { Segments = options.Segments with { ParallelVideoFrameCapacity = value } },
+                    "--video-groups" when value >= 2 => options with { Segments = options.Segments with { ParallelVideoGroupLimit = value } },
+                    "--input-buffer-mib" when value > 0 => options with
+                    {
+                        Segments = options.Segments with { Input = options.Segments.Input with { BufferBudgetBytes = (long)value * 1024 * 1024 } }
+                    },
+                    _ => throw new ArgumentException($"Unknown or invalid HLS benchmark option {name} {value}.")
+                };
+            }
+            if (options.TemporalQuantization && options.Quantizer is null)
+            {
+                throw new ArgumentException("--temporal-quantization requires --cabac-qp.");
+            }
+            return options;
+        }
+    }
+}

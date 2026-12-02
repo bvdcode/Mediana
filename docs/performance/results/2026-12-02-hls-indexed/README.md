@@ -121,10 +121,11 @@ Quality and size values are **Mediana / FFmpeg**. For scaling, the source
 quality reference is the independently decoded input resized with FFmpeg's
 area filter. The timed operations both perform scaling.
 
-Each Mediana mode reads 463 media packets from the scaled phone and cut
-inputs. Cancellation at physical reads 4, 24, 96 and 160 leaves the
+Each Mediana mode makes 463 physical reads during a request on the
+scaled phone and cut inputs. Cancellation at physical reads 4, 24, 96 and 160 leaves the
 destination empty and releases the allocated leases. Every retry on the
 same session reproduces the first fragment byte for byte.
 
 [Individual measurements](measurements.jsonl) · [Decoded output checks](validation.jsonl) ·
-[Build, input hash and settings](metadata.json) · [Earlier HLS comparison](../2026-12-02-hls-chroma/README.md)
+[Build, input hash and settings](metadata.json) · [Cold HLS benchmark command](../../../../benchmarks/Mediana.ProcessingBenchmarks/README.md#cold-hls-transcoding) ·
+[Earlier HLS comparison](../2026-12-02-hls-chroma/README.md)
