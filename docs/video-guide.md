@@ -362,7 +362,8 @@ Unit tests and Native AOT execute the same preview checks.
 writes Constrained Baseline AVC with CAVLC or Main profile AVC with CABAC.
 Set `H264EncoderOptions.EntropyCoding` to `H264EntropyCoding.Cabac` to select Main.
 IDR groups use a media-time interval. P pictures can copy or predict from the
-preceding reconstruction. With CABAC they can also use Intra16 prediction. Defaults are
+preceding reconstruction or use Intra16 prediction when spatial prediction has
+a lower estimated cost. Defaults are
 QP26, a two-second IDR interval and a 16-pixel motion-search range. An explicit
 zero interval selects all-IDR encoding. Input timing, SAR and source color are
 preserved; output packet ownership and reconstructed storage are bounded.

@@ -23,8 +23,10 @@ namespace Mediana.Codecs.H264
             bits.WriteSigned(quantizer - options.Quantizer);
             H264EncoderDeblocking.WriteHeader(bits, options.Deblocking);
             H264SourcePicture sourcePicture = new(input);
+            H264CavlcEncodingSyntax syntax = new(bits, target);
             Span<byte> samples = stackalloc byte[H264SourceMacroblock.ByteCount];
             Span<byte> prediction = stackalloc byte[384];
+            Span<byte> intraPrediction = stackalloc byte[384];
             Span<int> coefficients = stackalloc int[256 + H264ChromaEncoder.CoefficientCount];
             int skipped = 0;
             int previousQuantizer = quantizer;
@@ -34,48 +36,71 @@ namespace Mediana.Codecs.H264
                 {
                     token.ThrowIfCancellationRequested();
                     H264SourceMacroblock source = new(sourcePicture, x, y, samples);
+                    H264FastIntraProbe probe = new(intraPrediction);
+                    (int predictedX, int predictedY) = H264MotionPrediction.Predict(target, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
                     (int motionX, int motionY, int difference) = H264MotionSearch.SelectWithDifference<H264FastMacroblockAnalysis>(source, reference, target, x, y,
-                        options.MotionSearchRange, prediction, token, interpolation, quantizer);
-                    (int skipX, int skipY) = H264MotionPrediction.Skip(target, x, y);
-                    int predictedX = 0;
-                    int predictedY = 0;
-                    bool predicted = false;
+                        options.MotionSearchRange, prediction, token, interpolation, quantizer, out _, lumaFirst: false, ref probe,
+                        preparedPredictor: (predictedX, predictedY));
+                    H264FastIntraScore? spatial = probe.Selected ? probe.Score : null;
+                    if (spatial is H264FastIntraScore intra)
+                    {
+                        target.PredictMacroblock(0, x, y, intra.Mode, intraPrediction[..256]);
+                        target.PredictChromaMacroblock(x / 2, y / 2, intra.ChromaMode, intraPrediction[256..]);
+                    }
+                    (int skipX, int skipY) = spatial is null ? H264MotionPrediction.Skip(target, x, y) : (0, 0);
                     int macroblockQuantizer = quantizer;
                     while (true)
                     {
                         int pattern = 0;
-                        if (difference != 0)
+                        if (spatial is not null)
+                        {
+                            pattern = H264Intra16Encoder.AnalyzePrediction(source, macroblockQuantizer, intraPrediction, coefficients);
+                        }
+                        else if (difference != 0)
                         {
                             pattern = AnalyzeLuma(source.Luma, macroblockQuantizer, prediction[..256], coefficients[..256]);
                             pattern |= H264ChromaEncoder.Analyze(source.Chroma, macroblockQuantizer, prediction[256..], coefficients[256..]) << 4;
                         }
-                        bool skip = pattern == 0 && motionX == skipX && motionY == skipY;
+                        bool skip = spatial is null && pattern == 0 && motionX == skipX && motionY == skipY;
                         H264BitWriterCheckpoint start = bits.CreateCheckpoint();
                         H264BitWriterCheckpoint macroblock = default;
                         int effectiveQuantizer = previousQuantizer;
                         if (!skip)
                         {
-                            if (!predicted)
-                            {
-                                (predictedX, predictedY) = H264MotionPrediction.Predict(target, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
-                                predicted = true;
-                            }
                             bits.WriteUnsigned((uint)skipped);
                             macroblock = bits.CreateCheckpoint();
-                            bits.WriteUnsigned(0);
-                            bits.WriteSigned(motionX - predictedX);
-                            bits.WriteSigned(motionY - predictedY);
-                            bits.WriteUnsigned((uint)H264InterMacroblock.CodedPatterns.IndexOf((byte)pattern));
-                            if (pattern != 0)
+                            if (spatial is H264FastIntraScore choice)
                             {
-                                H264MacroblockEncoding.WriteQuantizerDelta(bits, previousQuantizer, macroblockQuantizer);
+                                H264Intra16Encoder.WriteCavlcHeader(bits, H264SliceKind.P, choice.Mode, choice.ChromaMode,
+                                    pattern, macroblockQuantizer, previousQuantizer);
                                 effectiveQuantizer = macroblockQuantizer;
                             }
+                            else
+                            {
+                                bits.WriteUnsigned(0);
+                                bits.WriteSigned(motionX - predictedX);
+                                bits.WriteSigned(motionY - predictedY);
+                                bits.WriteUnsigned((uint)H264InterMacroblock.CodedPatterns.IndexOf((byte)pattern));
+                                if (pattern != 0)
+                                {
+                                    H264MacroblockEncoding.WriteQuantizerDelta(bits, previousQuantizer, macroblockQuantizer);
+                                    effectiveQuantizer = macroblockQuantizer;
+                                }
+                            }
                         }
-                        target.SetMotion(H264ReferenceList.L0, x, y, 16, 16, 0, motionX, motionY);
-                        target.Quantizers[y / 16 * target.Sequence.WidthInMbs + x / 16] = (byte)effectiveQuantizer;
-                        bool written = TryWriteLuma(bits, target, x, y, macroblockQuantizer, pattern, prediction[..256], coefficients[..256]) &&
-                            H264ChromaEncoder.TryWrite(bits, target, x / 2, y / 2, macroblockQuantizer, pattern >> 4, prediction[256..], coefficients[256..]);
+                        bool written;
+                        if (spatial is not null)
+                        {
+                            target.SetMotion(H264ReferenceList.L0, x, y, 16, 16, -1, 0, 0);
+                            written = H264Intra16Encoder.TryWrite(syntax, target, x, y, macroblockQuantizer, pattern, intraPrediction, coefficients);
+                        }
+                        else
+                        {
+                            target.SetMotion(H264ReferenceList.L0, x, y, 16, 16, 0, motionX, motionY);
+                            target.Quantizers[y / 16 * target.Sequence.WidthInMbs + x / 16] = (byte)effectiveQuantizer;
+                            written = TryWriteLuma(syntax, target, x, y, macroblockQuantizer, pattern, prediction[..256], coefficients[..256]) &&
+                                H264ChromaEncoder.TryWrite(syntax, target, x / 2, y / 2, macroblockQuantizer, pattern >> 4, prediction[256..], coefficients[256..]);
+                        }
                         if (written && (skip || H264MacroblockEncoding.Fits(bits, macroblock)))
                         {
                             skipped = skip ? skipped + 1 : 0;
@@ -136,10 +161,6 @@ namespace Mediana.Codecs.H264
             }
             return pattern;
         }
-
-        private static bool TryWriteLuma(H264BitWriter bits, H264Picture target, int x, int y, int qp, int pattern,
-            ReadOnlySpan<byte> prediction, ReadOnlySpan<int> coefficients)
-            => TryWriteLuma(new H264CavlcEncodingSyntax(bits, target), target, x, y, qp, pattern, prediction, coefficients);
 
         internal static bool TryWriteLuma<TSyntax>(TSyntax syntax, H264Picture target, int x, int y, int qp, int pattern,
             ReadOnlySpan<byte> prediction, ReadOnlySpan<int> coefficients) where TSyntax : IH264EncodingSyntax

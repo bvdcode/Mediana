@@ -34,6 +34,48 @@ namespace Mediana.Tests
             await H264EncodingTestInput.VerifyAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp4"), name, qp, count);
 
         [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void BaselinePredictivePictureUsesIntra16ForASceneChange(bool deblocking)
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            VideoFormat format = Format(32, 32);
+            TimeBase clock = new(1, 1000);
+            using H264Encoder encoder = H264Encoder.Create(format, clock, allocator,
+                new() { Quantizer = 20, Deblocking = deblocking ? new() : null });
+            using VideoFrame first = Frame(format, allocator, 0);
+            Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(first));
+            using MediaPacket initial = encoder.Receive().Value!;
+
+            PlaneLayout[] layout = format.CreateTightLayout();
+            using WritableMediaBuffer storage = allocator.Allocate((int)layout[^1].EndOffset);
+            storage.Span[..layout[1].Offset].Fill(222);
+            storage.Span[layout[1].Offset..].Fill(128);
+            using MediaBuffer data = storage.Publish();
+            using VideoFrame changed = new(format, data, layout, new(40, clock), new(40, clock));
+            Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(changed));
+            using MediaPacket predicted = encoder.Receive().Value!;
+
+            H264DecoderOptions options = new();
+            H264Configuration configuration = H264Configuration.Parse(encoder.Stream.Configuration.Span, options.HeaderLimits);
+            H264AccessUnit unit = H264AccessUnitReader.Read(predicted.Data, configuration, options);
+            ReadOnlySpan<byte> nal = Assert.Single(unit.Slices).Span;
+            H264BitReader bits = H264Nal.Payload(nal, H264Nal.Type(nal));
+            H264SliceHeader header = H264SliceHeaderReader.Read(ref bits, unit.Configuration, nal[0]);
+            Assert.Equal(H264SliceKind.P, header.Kind);
+            Assert.Equal(0, bits.ReadUe());
+            Assert.InRange(bits.ReadUe(), 6, 29);
+
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new H264DecoderFactory().Create(encoder.Stream, allocator);
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(initial));
+            using VideoFrame firstDecoded = decoder.Receive().Value!;
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(predicted));
+            using VideoFrame decoded = decoder.Receive().Value!;
+            Assert.Equal(changed.Timestamp, decoded.Timestamp);
+            Assert.InRange(decoded.GetRow(0, 0)[0], 218, 226);
+        }
+
+        [Theory]
         [InlineData(32, 32, 0)]
         [InlineData(32, 32, 26)]
         [InlineData(30, 22, 38)]

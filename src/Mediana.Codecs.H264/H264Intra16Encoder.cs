@@ -15,6 +15,13 @@ namespace Mediana.Codecs.H264
             Span<byte> prediction = stackalloc byte[384];
             Span<int> coefficients = stackalloc int[CoefficientCount];
             int pattern = Analyze(source, target, x, y, qp, mode, prediction, coefficients);
+            WriteCavlcHeader(bits, sliceKind, mode, 0, pattern, qp, previousQuantizer);
+            return TryWrite(new H264CavlcEncodingSyntax(bits, target), target, x, y, qp, pattern, prediction, coefficients);
+        }
+
+        internal static void WriteCavlcHeader(H264BitWriter bits, H264SliceKind sliceKind,
+            int mode, int chromaMode, int pattern, int qp, int previousQuantizer)
+        {
             int typeOffset = sliceKind switch
             {
                 H264SliceKind.I => 0,
@@ -24,9 +31,8 @@ namespace Mediana.Codecs.H264
                 _ => throw new ArgumentOutOfRangeException(nameof(sliceKind))
             };
             bits.WriteUnsigned((uint)(typeOffset + 1 + mode + 4 * (pattern >> 4) + ((pattern & 15) != 0 ? 12 : 0)));
-            bits.WriteUnsigned(0);
+            bits.WriteUnsigned((uint)chromaMode);
             H264MacroblockEncoding.WriteQuantizerDelta(bits, previousQuantizer, qp);
-            return TryWrite(new H264CavlcEncodingSyntax(bits, target), target, x, y, qp, pattern, prediction, coefficients);
         }
 
         public static void WriteCabac(H264CabacEncodingSyntax syntax, H264SourceMacroblock source, H264Picture target,
