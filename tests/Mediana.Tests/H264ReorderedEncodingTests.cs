@@ -14,11 +14,12 @@ namespace Mediana.Tests
     public class H264ReorderedEncodingTests
     {
         [Theory]
-        [InlineData(false, false)]
-        [InlineData(true, false)]
-        [InlineData(false, true)]
-        [InlineData(true, true)]
-        public void ReorderedPicturesKeepInputPresentationClocksAcrossGopsAndVariableDurations(bool temporal, bool adaptive)
+        [InlineData(false, false, true)]
+        [InlineData(true, false, true)]
+        [InlineData(false, true, true)]
+        [InlineData(true, true, true)]
+        [InlineData(false, true, false)]
+        public void ReorderedPicturesPreserveClocksAndDeblockingSettings(bool temporal, bool adaptive, bool deblocking)
         {
             MediaBufferAllocator allocator = new(2 * 1024 * 1024);
             VideoFormat format = H264EncoderTests.Format(32, 32);
@@ -26,7 +27,7 @@ namespace Mediana.Tests
             H264EncoderOptions options = new()
             {
                 EntropyCoding = H264EntropyCoding.Cabac,
-                Deblocking = new(),
+                Deblocking = deblocking ? new() { AlphaOffset = 1, BetaOffset = -2 } : null,
                 TemporalQuantization = temporal,
                 KeyFrameInterval = TimeSpan.FromMilliseconds(198),
                 BidirectionalPrediction = new() { MaximumFrameDuration = new(50, timeBase), AdaptiveLumaTransform = adaptive }
@@ -42,7 +43,8 @@ namespace Mediana.Tests
             {
                 Assert.True(configuration.Pictures[transformId].Transform8x8);
             }
-            using IMediaCodec<MediaPacket, VideoFrame> decoder = new H264DecoderFactory().Create(encoder.Stream, allocator);
+            H264DecoderOptions decoderOptions = new();
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new H264DecoderFactory(decoderOptions).Create(encoder.Stream, allocator);
             Assert.Equal(new MediaDuration(50, timeBase), encoder.DecodeTimeLead);
             int minimum = temporal ? H264TemporalQuantization.Capacity + 1 : 2;
             Assert.Equal(minimum, ((IIndependentVideoEncoder)encoder).MinimumBufferedFrames);
@@ -81,6 +83,11 @@ namespace Mediana.Tests
                         return;
                     }
                     using MediaPacket packet = output.Value;
+                    H264AccessUnit unit = H264AccessUnitReader.Read(packet.Data, configuration, decoderOptions);
+                    H264SliceHeader header = Assert.Single(H264SliceHeaders.Read(unit, decoderOptions, default)).Header;
+                    Assert.Equal(deblocking ? 0 : 1, header.DeblockingIdc);
+                    Assert.Equal(deblocking ? 2 : 0, header.AlphaOffset);
+                    Assert.Equal(deblocking ? -4 : 0, header.BetaOffset);
                     packetTimes.Add(packet.PresentationTime!.Value.Value);
                     decodeTimes.Add(packet.DecodeTime!.Value.Value);
                     Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));

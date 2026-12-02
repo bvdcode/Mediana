@@ -14,7 +14,7 @@ namespace Mediana.Codecs.H264
         {
             bool adaptiveTransform = options.BidirectionalPrediction?.AdaptiveLumaTransform == true;
             using H264BitWriter bits = new(allocator, maximumBytes, 0x01, lengthPrefixed: true, measureOverflow: true);
-            WriteHeader(bits, frameNumber, order, quantizer - options.Quantizer, adaptiveTransform);
+            WriteHeader(bits, frameNumber, order, quantizer - options.Quantizer, adaptiveTransform, options.Deblocking);
             while ((bits.BitPosition & 7) != 0)
             {
                 bits.WriteFlag(true);
@@ -139,7 +139,8 @@ namespace Mediana.Codecs.H264
             return (x, y, x - anchor.X, y - anchor.Y);
         }
 
-        private static void WriteHeader(H264BitWriter bits, int frameNumber, int order, int quantizerDelta, bool adaptiveTransform)
+        private static void WriteHeader(H264BitWriter bits, int frameNumber, int order, int quantizerDelta,
+            bool adaptiveTransform, H264DeblockingOptions? deblocking)
         {
             bits.WriteUnsigned(0);
             bits.WriteUnsigned(6);
@@ -152,7 +153,7 @@ namespace Mediana.Codecs.H264
             bits.WriteFlag(false);
             bits.WriteUnsigned(0);
             bits.WriteSigned(quantizerDelta);
-            H264EncoderDeblocking.WriteHeader(bits, null);
+            H264EncoderDeblocking.WriteHeader(bits, deblocking);
         }
 
         private static void WriteMotion(H264CabacEncodingSyntax syntax, H264CabacPredictionWindow motion,
