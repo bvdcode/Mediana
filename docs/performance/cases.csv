@@ -33,6 +33,7 @@ audio-resample,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3
 avc-decode-30m,mp4-classic;avc-main,decode,All 43201 frames of a 30-minute 720p video; native YUV decoding plus per-frame SHA-256,FFmpeg,heavy,
 avc-transcode-30m,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode; 10 Mbit/s target,FFmpeg / libx264,heavy,../h264-hd-encoding.md
 avc-transcode-30m-spatial,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode with spatial P-macroblock analysis; 10 Mbit/s target,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-01-sustained-avc/README.md
+avc-transcode-30m-integer-motion,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode with integer motion refinement limits; 10 Mbit/s target,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-01-sustained-avc/README.md
 avc-fast-cabac-transcode-30m,avc-main;mpeg-ts,encode,Complete 30-minute 720p24 video-only Fast CABAC transcode with independent GOPs and comparable decoded PSNR,FFmpeg / libx264 veryfast,heavy,results/2026-12-01-sustained-avc/README.md
 remux-hls,mp4-classic;mpeg-ts,write,Complete 30-minute AVC/AAC MP4 to MPEG-TS stream copy,FFmpeg,heavy,
 hls-segment-30m,hls-ts-vod;mpeg-ts,write,Complete 30-minute AVC/AAC VOD segmentation; playlist and every MPEG-TS segment,FFmpeg,heavy,

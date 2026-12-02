@@ -20,6 +20,7 @@ physical P cores.
 | Baseline/CAVLC, serial | 1 | 2, 4 | 1,059.499 / 357.022 | 999.791 / 540.943 | 72.38 / 139.27 | 2,319,701,168 / 2,276,207,932 |
 | Baseline/CAVLC, buffered | 3 | 2, 4 | 793.794 / 291.447 | 1,023.310 / 497.788 | 66.50 / 138.73 | 2,319,701,168 / 2,276,265,272 |
 | Baseline/CAVLC, buffered with spatial P-macroblock analysis | 3 | 2, 4 | 670.304 / 275.554 | 879.486 / 472.584 | 55.00 / 139.36 | 2,319,337,388 / 2,276,145,516 |
+| Baseline/CAVLC, buffered with integer motion refinement limits | 3 | 2, 4 | 613.227 / 312.746 | 810.460 / 505.480 | 55.50 / 138.61 | 2,319,424,996 / 2,276,162,812 |
 | Fast CABAC, buffered | 1 | 0, 6 | 641.490 / 326.574 | 891.382 / 571.638 | 69.38 / 170.95 | 907,384,256 / 674,805,884 |
 | Fast CABAC, independent GOPs | 3 | 0, 6 | 519.162 / 348.735 | 984.590 / 584.799 | 165.18 / 173.59 | 907,384,256 / 674,805,884 |
 
@@ -36,6 +37,18 @@ is 14.1% lower. Transport size changes by less than 0.02%, and the output gains
 uses 2.43× elapsed time and 1.86× CPU time. Its transport size is about 1.9%
 larger and PSNR is 1.72 dB lower. Elapsed time ranged from 664.231 to
 724.689 s for Mediana and 262.522 to 321.149 s for FFmpeg.
+
+The integer-motion refinement limit keeps full luma and chroma scoring and
+skips the fractional-neighborhood search for low-error blocks. In the before/after run
+on cores 2 and 4, elapsed time changes from 637.949
+to 601.356 s (5.7% lower), and CPU from
+845.480 to 795.400 s (5.9% lower).
+PSNR changes by -0.077 dB and MPEG-TS size by +0.0038%.
+Against the same 260.763-second FFmpeg run, the elapsed
+ratio changes from 2.45× to 2.31×. Host activity on
+the pinned cores varied across the runs. The table gives all three paired
+medians. The measured streams have comparable MPEG-TS size, with a
+1.80 dB PSNR lead for libx264.
 
 The Fast CABAC arms use Mediana QP26 with temporal quantization and x264
 CRF18.45. The independent GOP arm allows up to 40 queued or encoder-held input
@@ -62,6 +75,7 @@ check decoded complete outputs matching the timed SHA-256 values.
 | Baseline/CAVLC, serial | 45.339201 / 48.890055 | 0.989317 / — |
 | Baseline/CAVLC, buffered | 45.339201 / 48.890630 | 0.989317 / 0.996266 |
 | Baseline/CAVLC, buffered with spatial P-macroblock analysis | 47.168226 / 48.888877 | 0.993259 / 0.996264 |
+| Baseline/CAVLC, buffered with integer motion refinement limits | 47.090946 / 48.890213 | 0.993003 / 0.996265 |
 | Fast CABAC, buffered | 45.404394 / 45.403264 | 0.987800 / 0.990958 |
 | Fast CABAC, independent GOPs | 45.404394 / 45.403264 | 0.987800 / 0.990958 |
 
