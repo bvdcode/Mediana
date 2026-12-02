@@ -11,7 +11,7 @@ namespace Mediana.Codecs.H264
     /// <summary>Decodes AVC length-prefixed packets containing a complete picture with slices in increasing macroblock order.
     /// Reconstructs CAVLC and CABAC I/P/B pictures with 4x4 and 8x8 transforms and SPS/PPS scaling lists.
     /// Outputs 8-bit and 10-bit planar 4:2:0, 4:2:2 or 4:4:4 samples, with frame and field reconstruction.</summary>
-    public class H264DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
+    public class H264DecoderFactory : IVideoDecoderFactory, IIndependentVideoDecoderFactory
     {
         private readonly H264DecoderOptions options;
         private readonly Action<string>? warningHandler;
@@ -32,6 +32,17 @@ namespace Mediana.Codecs.H264
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream) =>
             new H264RandomAccessInspector(stream, options);
+
+        IRandomAccessInspector? IIndependentVideoDecoderFactory.CreateIndependentGroupInspector(EncodedStreamInfo stream)
+        {
+            if (warningHandler is not null)
+            {
+                return null;
+            }
+            H264Configuration configuration = H264Configuration.Parse(stream.Configuration.Span, options.HeaderLimits);
+            return configuration.Sequences.Values.All(sequence => sequence.FrameMbsOnly)
+                ? new H264RandomAccessInspector(stream, configuration, options, requirePriorOutput: true) : null;
+        }
 
         public string? GetUnsupportedReason(EncodedStreamInfo stream)
         {

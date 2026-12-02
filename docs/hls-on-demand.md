@@ -121,6 +121,13 @@ The reader and allocator remain borrowed; operations on either the session or it
 reader must not overlap. Requests can be repeated after cancellation or an output
 failure. Failed output is discarded by the caller.
 
+Set `AvcHlsSegmentOptions.ParallelVideoGroupLimit` to decode, prepare and
+encode several closed input ranges at once, emitting their packets in order.
+This applies to progressive MP4 `avc1` with closed GOP boundaries that align
+with the output keyframe cadence, using fixed-quantizer Fast CABAC without
+temporal quantization. All workers share the segment's input memory and read
+limits. A higher group limit can use more memory.
+
 Decoded pixels are released as frames are consumed. Encoded packet leases are
 retained only for the requested segment so the complete `moof` can precede `mdat`,
 without copying packet payloads. Buffer allocations use the supplied allocator.

@@ -27,6 +27,7 @@ namespace Mediana
         internal bool BufferPreparedFrames { get; init; }
         internal int? IndependentGroupFrameCapacity { get; init; }
         internal bool DiscardUnusedPreroll { get; init; }
+        internal IndexedVideoEncodingOptions? IndexedGroups { get; init; }
         public IVideoEncoderFactory Encoder { get; }
         public VideoPreparationOptions Preparation { get; }
         /// <summary>An explicit exact output clock. Null derives it from indexed times and selected bounds.

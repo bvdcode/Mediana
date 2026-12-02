@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Codecs.H264;
+using Mediana.Containers.Mp4;
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
+using Mediana.Processing;
+using Mediana.Streaming.Hls;
+
+namespace Mediana.Tests
+{
+    public class IndexedAvcHlsTranscodeTests
+    {
+        [Theory]
+        [InlineData(2, false)]
+        [InlineData(3, true)]
+        public async Task AlignedGroupsReadEachAccessUnitOnceAndMatchOrderedEncoding(int parallelGroups, bool scale)
+        {
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
+            await using AvcHlsTranscodeSession session = Create(reader, allocator, scale);
+            long retained = allocator.AllocatedBytes;
+            int groups = Math.Min(parallelGroups, Environment.ProcessorCount + 1);
+            AvcHlsSegmentOptions options = new() { ParallelVideoGroupLimit = parallelGroups };
+            foreach (int segment in new[] { 1, 0, 1 })
+            {
+                using MemoryStream expected = new();
+                await session.WriteSegmentAsync(segment, expected, false, CancellationToken.None);
+                source.Reads.Clear();
+                using MemoryStream actual = new();
+                await session.WriteSegmentAsync(segment, actual, options, CancellationToken.None);
+
+                int first = segment * 30;
+                int packets = segment == 0 ? 31 : 30;
+                long[] expectedOpeners = Enumerable.Range(0, groups)
+                    .Select(group => reader.GetSampleInfo(0, first + group * 3 / groups * 10).Offset).ToArray();
+                long[] expectedOffsets = Enumerable.Range(first, packets).Select(index => reader.GetSampleInfo(0, index).Offset).Order().ToArray();
+                Assert.Equal(expectedOpeners, source.Reads.Take(groups).Select(read => read.Offset));
+                Assert.Equal(expectedOffsets, source.Reads.Select(read => read.Offset).Order());
+                Assert.Equal(expected.ToArray(), actual.ToArray());
+                Assert.Equal(retained, allocator.AllocatedBytes);
+            }
+        }
+
+        [Fact]
+        public async Task FrameAlignedWindowsBetweenSourceKeyframesUseTheContinuousDecodePath()
+        {
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
+            MediaDuration oneSecond = new(1, new(1, 1));
+            HlsVideoWindow[] windows = [new(0, new MediaTimestamp(1, new(1, 1)), oneSecond)];
+            await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(),
+                Format(), windows, allocator, Encoder(), new() { MaximumWidth = 32 });
+            using MemoryStream expected = new();
+            using MemoryStream actual = new();
+            source.Reads.Clear();
+            await session.WriteSegmentAsync(0, expected, false, CancellationToken.None);
+            (long Offset, int Length)[] reads = source.Reads.ToArray();
+            source.Reads.Clear();
+            await session.WriteSegmentAsync(0, actual, new AvcHlsSegmentOptions { ParallelVideoGroupLimit = 3 }, CancellationToken.None);
+            Assert.Equal(expected.ToArray(), actual.ToArray());
+            Assert.Equal(reads, source.Reads);
+        }
+
+        [Fact]
+        public async Task SharedLimitsAndCancellationReleaseAllWorkersAndPermitRetry()
+        {
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
+            await using AvcHlsTranscodeSession session = Create(reader, allocator, scale: true);
+            long retained = allocator.AllocatedBytes;
+            AvcHlsSegmentOptions options = new() { ParallelVideoGroupLimit = 3 };
+
+            using MemoryStream output = new();
+            await Assert.ThrowsAsync<MediaMemoryLimitException>(() => session.WriteSegmentAsync(0, output,
+                options with { Input = new() { BufferBudgetBytes = 1 } }, CancellationToken.None).AsTask());
+            foreach (MediaOpenOptions limit in new MediaOpenOptions[] { new() { MaxPacketReads = 16 }, new() { MaxFrameReads = 16 } })
+            {
+                InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    session.WriteSegmentAsync(0, output, options with { Input = limit }, CancellationToken.None).AsTask());
+                Assert.Contains("operation limit of 16", error.Message);
+                Assert.Equal(retained, allocator.AllocatedBytes);
+            }
+
+            using CancellationTokenSource cancellation = new();
+            int remaining = 15;
+            source.AfterRead = () =>
+            {
+                if (--remaining == 0)
+                {
+                    cancellation.Cancel();
+                }
+            };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                session.WriteSegmentAsync(0, output, options, cancellation.Token).AsTask());
+            source.AfterRead = null;
+            Assert.Equal(0, output.Length);
+            Assert.Equal(retained, allocator.AllocatedBytes);
+
+            using MemoryStream expected = new();
+            await session.WriteSegmentAsync(0, expected, false, CancellationToken.None);
+            await session.WriteSegmentAsync(0, output, options, CancellationToken.None);
+            Assert.Equal(expected.ToArray(), output.ToArray());
+            Assert.Equal(retained, allocator.AllocatedBytes);
+        }
+
+        private static AvcHlsTranscodeSession Create(Mp4Reader reader, MediaBufferAllocator allocator, bool scale)
+        {
+            VideoPreparationOptions? preparation = scale ? new() { MaximumWidth = 32 } : null;
+            return AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), Format(),
+                new MediaDuration(6, new(1, 1)), allocator, Encoder(), preparation);
+        }
+
+        private static H264EncoderOptions Encoder() => new() { EntropyCoding = H264EntropyCoding.Cabac, Deblocking = new() };
+
+        private static VideoFormat Format() => new(64, 48, VideoPixelFormat.Yuv420P8,
+            new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left), new(1, 1));
+    }
+}
