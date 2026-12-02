@@ -62,6 +62,26 @@ the normalized picture timestamps and increasing DTS. The 22- and 54-bit
 Mediana decoder builds produce identical bytes at each tested resolution.
 [Measurements, settings and playback checks](product-recheck.jsonl).
 
+### Compression with identical 720p input samples
+
+Both x264 runs encode the same 144 prepared luma and chroma frames that
+Mediana feeds into its HLS encoder. PSNR and SSIM use those same frames as
+the reference. All outputs use a two-second GOP, and x264 scene detection
+is disabled. The Main arm also disables B pictures and P subpartitions.
+Metrics cover the video stream.
+
+| Encoder | Setting | AVC bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: |
+| Mediana Fast CABAC | QP34 | 1,547,553 | 43.863 | 0.993530 |
+| x264 veryfast | CRF22.14 | 1,019,278 | 43.874 | 0.994554 |
+| x264 veryfast Main with P16×16 | CRF22.38 | 1,151,273 | 43.884 | 0.994321 |
+
+Independent decoding verifies all 144 pictures and exact normalized PTS
+in each output. Mediana uses 52% more bytes than x264 veryfast and 34%
+more than its Main configuration on the shared input. In the separate
+FFmpeg-area comparison, Mediana and x264 Main use 59,767 and 63,593
+bytes in key pictures, and 1,487,786 and 898,096 bytes in P pictures.
+
 ## Size and quality
 
 Each pair uses a measured quality point within 0.2 dB PSNR of the other
