@@ -1,0 +1,193 @@
+{
+  "metadata": {
+    "cpus": [
+      0,
+      6
+    ],
+    "cpu_stat_ticks_per_second": 100,
+    "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "runtime": "Release .NET 11 Native AOT x86-64-v3",
+    "ffmpeg": "6.1.1",
+    "environment": {
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "DOTNET_TieredCompilation": "0"
+    },
+    "storage": "tmpfs",
+    "resource_accounting": "GNU time elapsed, user plus system CPU, and peak RSS.",
+    "benchmark_revision": "bcbf431a",
+    "arguments": [
+      "h264-fast-cabac-transcode",
+      "{input}",
+      "{output}",
+      "25",
+      "groups",
+      "40",
+      "--b-pictures",
+      "--b-qp-offset",
+      "5"
+    ],
+    "codec_revisions": {
+      "control": "cd00590e",
+      "cavlc-prefix": "9a5d1486"
+    },
+    "validation_reference": "bidirectional-quantizer-full.json",
+    "executable_sha256": {
+      "control": "e87fc97201432c5a998baa54df99db8e7ac3db7f9735a06466a37d538eb48273",
+      "cavlc-prefix": "1caf593fb9a17a2f34f23d84afbc60298925932a5f6047f3964295c90f8ea3e1"
+    }
+  },
+  "execution_order": [
+    "cavlc-prefix",
+    "control"
+  ],
+  "measurements": [
+    {
+      "engine": "cavlc-prefix",
+      "elapsed_seconds": 432.57,
+      "cpu_seconds": 834.4499999999999,
+      "peak_rss_bytes": 172359680,
+      "output_bytes": 889318020,
+      "output_sha256": "2af0ea4fecbcafaea7d0fa17f4ef2871661e0cf47c8462403eb23e7082c4e930",
+      "cpu_before": {
+        "cpu0": [
+          25403344,
+          1055939,
+          7908830,
+          50388058,
+          3742138,
+          0,
+          418973,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27518796,
+          1237375,
+          7101357,
+          53266211,
+          4033173,
+          0,
+          31103,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          25445135,
+          1055958,
+          7909197,
+          50388956,
+          3742179,
+          0,
+          418981,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27560995,
+          1237408,
+          7101535,
+          53266983,
+          4033215,
+          0,
+          31103,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 11.5,
+      "output_validation": {
+        "frames": 43201,
+        "width": 1280,
+        "height": 720,
+        "output_bytes": 889318020,
+        "psnr_db": "45.286854",
+        "ssim": 0.988203,
+        "frames_with_pixel_differences": 43129,
+        "first_pts_seconds": "1",
+        "max_relative_pts_deviation_seconds": "1/180000",
+        "method": "full transport digest matches independent decode",
+        "strictly_increasing_dts": true
+      }
+    },
+    {
+      "engine": "control",
+      "elapsed_seconds": 465.1,
+      "cpu_seconds": 872.14,
+      "peak_rss_bytes": 183762944,
+      "output_bytes": 889318020,
+      "output_sha256": "2af0ea4fecbcafaea7d0fa17f4ef2871661e0cf47c8462403eb23e7082c4e930",
+      "cpu_before": {
+        "cpu0": [
+          25445141,
+          1055958,
+          7909197,
+          50389010,
+          3742179,
+          0,
+          418981,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27561012,
+          1237408,
+          7101539,
+          53267029,
+          4033215,
+          0,
+          31103,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          25489357,
+          1055974,
+          7909828,
+          50390410,
+          3742223,
+          0,
+          418997,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27605668,
+          1237465,
+          7101837,
+          53268440,
+          4033255,
+          0,
+          31105,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 26.78,
+      "output_validation": {
+        "frames": 43201,
+        "width": 1280,
+        "height": 720,
+        "output_bytes": 889318020,
+        "psnr_db": "45.286854",
+        "ssim": 0.988203,
+        "frames_with_pixel_differences": 43129,
+        "first_pts_seconds": "1",
+        "max_relative_pts_deviation_seconds": "1/180000",
+        "method": "full transport digest matches independent decode",
+        "strictly_increasing_dts": true
+      }
+    }
+  ]
+}

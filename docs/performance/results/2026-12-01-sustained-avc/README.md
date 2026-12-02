@@ -297,6 +297,26 @@ within 1/800 s.
 
 [Full timings, settings and validation](bidirectional-quantizer-full.json).
 
+### Complete transcode with CAVLC prefix lookup
+
+One pair on P cores 0 and 6 uses base QP25, B deblocking and B quantizer
+offset +5 in both builds. The prefix-lookup build runs first.
+
+| Build | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | Other CPU (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mediana control | 465.10 | 872.14 | 175.25 | 889,318,020 | 26.78 |
+| Mediana with CAVLC prefix lookup | 432.57 | 834.45 | 164.38 | 889,318,020 | 11.50 |
+
+CPU falls by 4.3% and elapsed time by 7.0% in this pair. The estimated
+background CPU declines from 26.78 to 11.50 seconds on the pinned cores.
+Both transports match the independently decoded 43,201-picture output
+at 45.286854 dB PSNR and 0.988203 SSIM. Their DTS and PTS are identical.
+
+Compared with the separately timed x264 CRF18.45 run above, the prefix
+lookup observation uses 1.28× elapsed time, 1.40× CPU and 1.32× transport bytes.
+
+[Full timings, settings and validation](cavlc-prefix-full.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
