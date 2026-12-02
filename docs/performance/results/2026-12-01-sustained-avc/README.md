@@ -72,6 +72,29 @@ decode checks all 43,201 pictures with PSNR of 45.404 / 45.403 dB and
 SSIM of 0.987800 / 0.990958. Both streams have strictly increasing DTS.
 [Repeat measurements and validation](current-fast-cabac.json).
 
+## Single B-picture experiment
+
+One complete three-arm comparison on P cores 0 and 6 uses the same
+30-minute input and a 40-frame independent group queue. The experimental
+encoder uses one non-reference B picture between P anchors and temporal
+direct prediction. Its base QP is 25 with temporal quantization on the
+anchors and QP28 for B pictures. The P-only control uses temporal QP26.
+FFmpeg uses libx264 `veryfast` with CRF18.45.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, P only | 496.654 | 927.280 | 163.91 | 907,384,256 | 45.404394 | 0.987800 |
+| Mediana, experimental B pictures | 455.116 | 835.808 | 171.75 | 932,066,964 | 45.486004 | 0.988205 |
+| FFmpeg/libx264 veryfast | 349.233 | 577.070 | 171.71 | 674,805,884 | 45.403264 | 0.990958 |
+
+The B-picture experiment uses 8.4% less elapsed time and 9.9% less CPU
+time than the P-only control, with 2.7% more MPEG-TS bytes and 0.082 dB
+higher PSNR. At a similar PSNR to libx264, it uses 1.30× the elapsed time,
+1.45× the CPU time and 1.38× the transport bytes. Independent decode checks
+all 43,201 pictures for each arm. Both Mediana streams start at one second,
+have strictly increasing DTS and reproduce the source-relative presentation
+timeline to within 1/180000 s. [Measurements and validation](single-b-picture.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
