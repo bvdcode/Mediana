@@ -25,6 +25,24 @@ CPU use further.
 
 [Commands and input fingerprints](configuration.json) · [All dispatch runs](dispatch.jsonl)
 
+## Complete 30-minute input
+
+Two pairs on physical P cores 2 and 4 run in opposite orders. The timing
+operation reads all 43,201 pictures and counts them to EOF. A separate
+comparison computes YUV SHA-256 for every displayed picture in both
+decoders. All hashes match in presentation order.
+
+| Decoder | Elapsed median (s) | CPU median (s) | Peak RSS median (MiB) |
+| --- | ---: | ---: | ---: |
+| Mediana | 236.39 | 230.26 | 39.19 |
+| FFmpeg / 2 | 59.96 | 80.02 | 79.66 |
+
+Mediana uses 2.88× the CPU and 49% of the peak memory in this decoder-only
+comparison. The complete transcode uses the same input.
+
+[Individual timings and decoded frame verification](whole.json) ·
+[Complete transcode comparison](../2026-12-02-sustained-avc-high/README.md)
+
 ## CPU samples from a 4,321-picture chapter
 
 GNU gprofng samples each process at 5 ms on the same physical cores.
