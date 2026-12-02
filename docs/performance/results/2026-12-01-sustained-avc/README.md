@@ -240,6 +240,37 @@ changes only in B-slice header signaling.
 [Full timings and output checks](bidirectional-deblocking.json) ·
 [Cold HLS at two output sizes](../2026-12-02-h264-b-deblocking/README.md)
 
+### B-picture quantizer sweep
+
+The 180-second chapter is copied from the same 30-minute input before timing.
+Every run uses P cores 2 and 4. The Mediana columns list base QP and B-picture
+offset. x264 uses CRF. Each row is one complete process at its specified setting.
+
+| Encoder | QP / B offset or CRF | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, anchor filter | 25 / +4 | 46.36 | 88.68 | 148.75 | 97,331,548 | 45.066402 | 0.987136 |
+| Mediana, B filter | 25 / +4 | 44.89 | 84.83 | 138.88 | 97,331,548 | 45.278208 | 0.987901 |
+| Mediana, B filter | 25 / +5 | 43.95 | 82.86 | 141.25 | 95,397,028 | 45.132792 | 0.987681 |
+| Mediana, B filter | 25 / +6 | 40.67 | 77.04 | 145.50 | 93,709,916 | 44.987493 | 0.987440 |
+| Mediana, B filter | 25 / +7 | 44.79 | 85.20 | 147.88 | 91,546,788 | 44.763458 | 0.987069 |
+| Mediana, B filter | 26 / +3 | 71.52 | 89.29 | 141.12 | 88,900,500 | 44.671621 | 0.986300 |
+| Mediana, B filter | 26 / +4 | 54.07 | 97.30 | 144.00 | 86,903,376 | 44.541375 | 0.986070 |
+| x264 veryfast | 18.45 | 37.48 | 64.06 | 164.30 | 72,454,636 | 45.643569 | 0.990607 |
+| x264 veryfast | 17.45 | 39.84 | 69.92 | 165.10 | 81,043,416 | 46.385063 | 0.991910 |
+| x264 veryfast | 19.45 | 36.06 | 63.13 | 164.34 | 64,590,972 | 44.908163 | 0.989110 |
+
+On this chapter, base QP25 with B offset +5 and filtering reduces the transport
+size by 1.99% from the original QP25 control. PSNR increases by
+0.066 dB and SSIM by 0.000545. Interpolation between the adjacent
+x264 points on a logarithmic size scale gives 66.90 MB at the same PSNR.
+The Mediana output is 42.6% larger than that estimate.
+
+All ten outputs decode independently with 4,321 pictures, increasing DTS and
+exact source-relative PTS. Peak RSS and CPU time cover only the timed encode
+process including source decode and MPEG-TS writing.
+
+[Individual timings, settings and validation](bidirectional-quantizer-chapter.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
