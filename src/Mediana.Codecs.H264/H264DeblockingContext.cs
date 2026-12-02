@@ -96,6 +96,11 @@ namespace Mediana.Codecs.H264
             {
                 return 0;
             }
+            return ReadPredictionStrength(previous, current, vertical, previousMacroblock);
+        }
+
+        private int ReadPredictionStrength(int previous, int current, bool vertical, bool previousMacroblock)
+        {
             H264PictureIdentity? p0 = Resolve(H264ReferenceList.L0, previous, true, vertical, previousMacroblock);
             H264PictureIdentity? q0 = Resolve(H264ReferenceList.L0, current, false, vertical, previousMacroblock);
             H264PictureIdentity? p1 = picture.HasBidirectionalMotion
