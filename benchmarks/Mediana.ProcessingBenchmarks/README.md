@@ -152,6 +152,7 @@ prediction for inter blocks. `--integer-motion-search` restricts the search to
 full-pixel luma displacements within the selected range. `--b-pictures` allows
 a single non-reference B picture between eligible anchors. Combine it with
 `--adaptive-b-transform` to use High Profile with adaptive B-picture luma transforms.
+Use `--b-qp-offset` to set a signed quantizer offset for B pictures.
 Pass `all` instead of
 the segment number to request every segment in reverse order.
 
