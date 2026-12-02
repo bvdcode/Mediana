@@ -1,0 +1,95 @@
+# H.264 picture allocation and prediction partitions
+
+## Aligned picture allocation
+
+Mediana uses Fast CABAC QP25, temporal quantization, adaptive B luma and B
+offset +5. FFmpeg/libx264 uses two threads, High Profile and the veryfast
+preset. The x264 run limits groups to one disposable B picture, disables
+adaptive B placement and the B pyramid, and fixes the keyframe interval at
+two seconds. All 21 measured outputs use physical P cores 0 and 6. The
+encoders have identical I/P/B labels and normalized PTS at every presentation
+index. All DTS increase.
+
+The 4,321-picture chapter from the 30-minute 720p24 source gives 45.167869 /
+45.158805 dB PSNR and 0.987698 / 0.989566 SSIM for Mediana / x264 CRF19.499.
+The MPEG-TS files are 93,189,156 / 65,996,460 bytes. Packet bytes below include
+the H.264 payload and access-unit headers, outside MPEG-TS packet overhead.
+
+| Picture type | Count | Mediana packet bytes | x264 packet bytes | Mediana PSNR (dB) | x264 PSNR (dB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| I | 91 | 12,282,318 | 13,004,115 | 47.331 | 48.679 |
+| P | 2,160 | 60,403,042 | 42,150,967 | 46.011 | 45.294 |
+| B | 2,070 | 16,649,344 | 8,356,683 | 44.371 | 44.921 |
+
+Per-type PSNR uses the pooled frame MSE from the independent FFmpeg decode.
+At nearly equal overall PSNR, P pictures account for 70.7% of the excess
+video bytes on this input. Mediana also places 0.72 dB more quality in these
+P pictures and 0.55 dB less in the B pictures. Across all four inputs, P
+pictures account for 67.3% to 78.4% of the excess near the PSNR match and
+63.5% to 76.3% near the SSIM match.
+
+| Input | Mediana minus x264 P-packet bytes at near PSNR | Mediana minus x264 P-packet bytes at near SSIM |
+| --- | ---: | ---: |
+| 720p24 film, 865 pictures | 2,631,634 | 3,224,495 |
+| Portrait, 180 pictures | 234,214 | 384,337 |
+| 1080p24 synthetic, 432 pictures | 2,416,659 | 2,977,419 |
+| 720p24 chapter, 4,321 pictures | 18,252,075 | 23,671,187 |
+
+The observed PSNR difference at the selected comparison points ranges from
+−0.074 to +0.025 dB. The observed SSIM difference at its comparison points
+ranges from −0.000082 to +0.000010.
+
+[All measurements, decoded quality and clocks](picture-budgets.jsonl)
+
+## Prediction tool ablations in x264
+
+A separate experiment keeps veryfast's ordinary B placement and changes one
+analysis tool at a time. The P arm disables subpartition search for P pictures
+and the B arm disables it for B pictures. The 4×4 arm disables 8×8 transforms,
+including the corresponding intra mode. All 52 observations use E cores 8
+and 9. The actual x264 analysis flags are checked in the encoded access unit.
+FFmpeg independently decodes each output and verifies presentation and decode
+clocks. Size at the target PSNR or SSIM is interpolated between measured CRFs
+on a logarithmic byte scale.
+
+| Input | P search off, matched PSNR / SSIM | B search off, matched PSNR / SSIM | 8×8 transforms off, matched PSNR / SSIM |
+| --- | ---: | ---: | ---: |
+| Film | +1.20% / +1.14% | +1.32% / +1.18% | +0.49% / +0.82% |
+| Portrait | −0.13% / −0.23% | +0.30% / −0.03% | −1.29% / +3.59% |
+| Synthetic | +4.43% / +6.12% | +1.91% / +2.15% | −0.70% / +0.07% |
+| Chapter | +1.99% / +1.94% | +1.66% / +1.50% | +0.41% / +0.46% |
+
+Differences are against the corresponding default veryfast curve. The
+chapter P-search ablation changes matched size by about 2%, compared with
+the 41% MPEG-TS gap in the aligned-picture comparison above.
+
+[Rate curves, encoder settings and decoded clocks](x264-partitions.jsonl) ·
+[Source decoding profiles](../2026-12-02-h264-source-decoding/README.md) ·
+[Full 30-minute baseline](../2026-12-02-sustained-avc-high/README.md)
+
+## Rectangular P partitions in Mediana
+
+One Native AOT build compares the ordinary Fast CABAC path and a bounded
+16×8 / 8×16 search with independent motion vectors. Pictures containing a
+split use per-block deblocking strengths. Temporal direct B prediction uses
+the two co-located vectors when its future P picture signals a split. In
+eight independent checks, all 988 I/P reference picture hashes match the
+FFmpeg decode, including streams with B pictures.
+
+| Input | Size at matched PSNR | Size at matched SSIM | CPU at QP25 | Peak RSS change at QP25 |
+| --- | ---: | ---: | ---: | ---: |
+| Film | −1.22% | −1.17% | +12.3% | +4.3% |
+| Scene join | −1.65% | −1.63% | +9.1% | +0.7% |
+| Portrait | +0.06% | +0.03% | +1.9% | +9.5% |
+| Synthetic | −0.06% | +0.10% | +15.0% | −1.7% |
+| Chapter | −1.93% | −1.84% | +11.4% | +0.1% |
+
+Thirty complete transcodes at QP24 / 25 / 26 rotate on E cores 10 and 11.
+The QP25 timings are one process per mode and input. Matched-size estimates
+interpolate between measured quality points. All control files reproduce
+their established complete digests. All outputs decode with increasing DTS
+and maximum normalized PTS deviation of 1/180,000 s. The chapter uses
+106.11 / 118.16 CPU s and 141.13 / 141.25 MiB for control / split. The small
+size reduction comes with higher CPU on every input.
+
+[Native AOT timing, reconstruction and output validation](mediana-partitions.jsonl)
