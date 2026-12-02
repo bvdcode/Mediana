@@ -64,3 +64,5 @@ hls-cavlc-prefix-lookup-1280x720,1.49,2.5100000000000002,96862208,1.3,2.42,96993
 hls-cavlc-prefix-lookup-960x540,1.1,1.94,81657856,1.09,1.9000000000000001,81657856,results/2026-12-02-h264-cavlc-prefix/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
 hls-avx2-luma-groups-1280x720,1.74,3.09,96731136,1.63,3.02,96731136,results/2026-12-02-h264-avx2-luma/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
 hls-avx2-luma-groups-960x540,1.38,2.49,81526784,1.3,2.45,81526784,results/2026-12-02-h264-avx2-luma/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
+hls-disposable-b-syntax-1280x720,1.6,2.91,96468992,1.47,2.65,96731136,results/2026-12-02-h264-b-syntax/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
+hls-disposable-b-syntax-960x540,1.25,2.31,81395712,1.27,2.34,81657856,results/2026-12-02-h264-b-syntax/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H

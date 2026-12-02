@@ -1,0 +1,46 @@
+{
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "ffmpeg": "6.1.1",
+  "hls_original_input_sha256": "e1718eeb61b877fca34bca6d4afb4a2085439e1a65edc54a10cb522189dd5af1",
+  "hls_cpu_affinity": [
+    8,
+    9
+  ],
+  "hls_video_frame_capacity": 60,
+  "hls_input_buffer_mib": 320,
+  "hls_requested_video_groups": 3,
+  "hls_cabac_qp": 27,
+  "hls_segment_seconds": 6,
+  "hls_audio_format": "AAC-LC 48 kHz stereo at 192 kbit/s",
+  "hls_input_clip": "First 18 seconds with AVC packets copied and audio encoded to stereo AAC before timing",
+  "hls_b_pictures_per_group": 1,
+  "hls_args": [
+    "hls",
+    "{input}",
+    "{directory}",
+    "{width}",
+    "{height}",
+    "{segment}",
+    "--segment-seconds",
+    "6",
+    "--cabac-qp",
+    "27",
+    "--audio-bitrate",
+    "192000",
+    "--audio-channels",
+    "2",
+    "--video-frame-capacity",
+    "60",
+    "--input-buffer-mib",
+    "320",
+    "--video-groups",
+    "3",
+    "--b-pictures"
+  ],
+  "control_codec_revision": "2d3511f0",
+  "mediana_revision": "47146824",
+  "executables_sha256": {
+    "alternative": "a9c119292abe21da7f2ad9b8d03151894b5ac9cd6f40b3eec1c6569e67c1d0aa",
+    "mediana": "4b00509c362dd7c83cfdde8fefde8f5f58f7f2b43dea60118e1c6f009ee0fea2"
+  }
+}
