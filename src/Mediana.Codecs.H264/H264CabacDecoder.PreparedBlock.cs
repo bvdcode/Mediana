@@ -13,7 +13,7 @@ namespace Mediana.Codecs.H264
         {
             EnsureActive();
             int currentRange = range;
-            uint currentDistance = distance;
+            ulong currentDistance = distance;
             try
             {
                 ulong positions = ReadPreparedPositions(ref bits, ref currentRange, ref currentDistance, contexts);
@@ -53,7 +53,7 @@ namespace Mediana.Codecs.H264
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static ulong ReadPreparedPositions(ref H264BitReader bits, ref int range, ref uint distance,
+        private static ulong ReadPreparedPositions(ref H264BitReader bits, ref int range, ref ulong distance,
             Span<H264CabacContext> contexts)
         {
             ReadOnlySpan<byte> significance = H264CabacResidual.Significant8x8;
@@ -75,7 +75,7 @@ namespace Mediana.Codecs.H264
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int ReadPreparedLevel(ref H264BitReader bits, ref int range, ref uint distance,
+        private static int ReadPreparedLevel(ref H264BitReader bits, ref int range, ref ulong distance,
             Span<H264CabacContext> contexts, ref int first, ref int continuation, int limit = 9)
         {
             int unit = ReadSignedUnitOrMagnitude(ref bits, ref range, ref distance, ref contexts[first]);
@@ -114,7 +114,7 @@ namespace Mediana.Codecs.H264
             return value;
         }
 
-        private static int ReadPreparedSuffix(ref H264BitReader bits, int range, ref uint distance)
+        private static int ReadPreparedSuffix(ref H264BitReader bits, int range, ref ulong distance)
         {
             int order = 0;
             int value = 0;

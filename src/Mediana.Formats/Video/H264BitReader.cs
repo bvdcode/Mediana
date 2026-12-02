@@ -54,7 +54,7 @@ namespace Mediana.Formats.Video
             return (int)(buffer >> --available) & 1;
         }
 
-        internal uint ReadCabacLookahead(int required, int maximum, out int count)
+        internal ulong ReadCabacLookahead(int required, int maximum, out int count)
         {
             if (required > available)
             {
@@ -62,7 +62,7 @@ namespace Mediana.Formats.Video
             }
             count = Math.Min(maximum, available);
             available -= count;
-            return (uint)(buffer >> available) & ((1u << count) - 1);
+            return (buffer >> available) & ((1UL << count) - 1);
         }
 
         internal void ReturnCabacLookahead(int count) => available += count;
