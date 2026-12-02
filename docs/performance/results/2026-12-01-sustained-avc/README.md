@@ -218,6 +218,28 @@ Pinned-core background activity varies throughout the measurements.
 
 [Complete timings, settings and output checks](grouped-cavlc.json).
 
+### B-picture deblocking at fixed quantizer
+
+One complete before/after comparison on P cores 0 and 6 uses grouped source
+CAVLC, Fast CABAC at base QP25 and a B-picture quantizer of 29. The current
+encoder signals the configured deblocking filter on disposable B pictures
+so the decoder can apply it during reconstruction.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM | Other CPU (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, anchors filtered | 433.15 | 823.20 | 168.25 | 906,216,212 | 45.295282 | 0.987919 | 14.00 |
+| Mediana, anchors and disposable B pictures filtered | 398.73 | 774.10 | 176.38 | 906,216,212 | 45.421318 | 0.988343 | 8.44 |
+
+The independently decoded output gains 0.126 dB PSNR and 0.000424 SSIM
+at the same transport size. Both transports cover 43,201 pictures with
+strictly increasing DTS and source-relative PTS within 1/180,000 s.
+The timings are single observations from the filter-first order.
+The additional filter runs in the decoder and the encoder work
+changes only in B-slice header signaling.
+
+[Full timings and output checks](bidirectional-deblocking.json) ·
+[Cold HLS at two output sizes](../2026-12-02-h264-b-deblocking/README.md)
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
