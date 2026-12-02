@@ -54,7 +54,7 @@ namespace Mediana.Tests
         }
 
         [Fact]
-        public void PublishedAndBidirectionalPicturesCannotEnterTheEncoderWorkspace()
+        public void EachEncoderWorkspaceRequiresOwnedUnpublishedPicturesWithMatchingReferenceLists()
         {
             MediaBufferAllocator allocator = new(65536);
             using H264Encoder encoder = H264Encoder.Create(H264EncoderTests.Format(32, 32), new(1, 1000), allocator);
@@ -69,6 +69,10 @@ namespace Mediana.Tests
             Assert.False(picture.ReadPlane(1).ContainsAnyExcept((byte)101));
             using H264Picture bidirectional = new(sequence, allocator, H264SliceKind.B);
             Assert.Throws<InvalidOperationException>(bidirectional.ResetForEncoding);
+            Assert.Throws<InvalidOperationException>(picture.ResetForBidirectionalEncoding);
+            bidirectional.ReferenceIndices(H264ReferenceList.L1).Fill(7);
+            bidirectional.ResetForBidirectionalEncoding();
+            Assert.False(bidirectional.ReferenceIndices(H264ReferenceList.L1).ContainsAnyExcept(byte.MaxValue));
             picture.Dispose();
             Assert.Throws<ObjectDisposedException>(picture.ResetForEncoding);
             Assert.Throws<ObjectDisposedException>(() => picture.Modes.Clear());

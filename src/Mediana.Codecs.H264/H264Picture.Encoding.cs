@@ -23,16 +23,24 @@ namespace Mediana.Codecs.H264
             return slice;
         }
 
-        public void ResetForEncoding()
+        public void ResetForEncoding() => ResetEncodingWorkspace(1);
+
+        internal void ResetForBidirectionalEncoding() => ResetEncodingWorkspace(2);
+
+        private void ResetEncodingWorkspace(int lists)
         {
             ObjectDisposedException.ThrowIf(lumaPixels.IsEmpty, this);
-            if (writablePixels is null || referenceLists != 1)
+            if (borrowedEncodingSlice || writablePixels is null || referenceLists != lists)
             {
-                throw new InvalidOperationException("Only unpublished I/P reconstruction storage can be reused for encoding.");
+                throw new InvalidOperationException("Encoding requires owned, unpublished reconstruction storage with the matching reference lists.");
             }
             Metadata.Clear();
             Modes.Fill(byte.MaxValue);
             ReferenceIndices(H264ReferenceList.L0).Fill(byte.MaxValue);
+            if (referenceLists == 2)
+            {
+                ReferenceIndices(H264ReferenceList.L1).Fill(byte.MaxValue);
+            }
             FirstMacroblock = 0;
         }
     }

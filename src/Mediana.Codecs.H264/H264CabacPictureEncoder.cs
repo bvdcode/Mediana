@@ -11,13 +11,13 @@ namespace Mediana.Codecs.H264
         public static MediaBuffer? Encode(VideoFrame input, H264Picture target, H264Picture? reference,
             bool keyFrame, int frameNumber, int idrId, int quantizer, MediaBufferAllocator allocator,
             H264EncoderOptions options, int maximumBytes, out int encodedLength, CancellationToken token,
-            H264MotionReference? interpolation, H264StationaryHistory? stationary, ReadOnlySpan<sbyte> offsets)
+            H264MotionReference? interpolation, H264StationaryHistory? stationary, ReadOnlySpan<sbyte> offsets, int? pictureOrder = null)
         {
             int lumaOffset = !keyFrame && H264LumaPredictionOffset.IsEnabled(options)
                 ? H264LumaPredictionOffset.Estimate(input, reference!, token) : 0;
             using H264BitWriter bits = new(allocator, maximumBytes, keyFrame ? (byte)0x65 : (byte)0x41,
                 lengthPrefixed: true, measureOverflow: true);
-            WriteHeader(bits, keyFrame, frameNumber, idrId, lumaOffset, quantizer, options);
+            WriteHeader(bits, keyFrame, frameNumber, idrId, lumaOffset, quantizer, options, pictureOrder);
             while ((bits.BitPosition & 7) != 0) { bits.WriteFlag(true); }
             H264CabacEncoder arithmetic = new(bits);
             using H264CabacMacroblockState state = new(target, allocator);
@@ -50,7 +50,7 @@ namespace Mediana.Codecs.H264
         }
 
         private static void WriteHeader(H264BitWriter bits, bool keyFrame, int frameNumber, int idrId,
-            int lumaOffset, int quantizer, H264EncoderOptions options)
+            int lumaOffset, int quantizer, H264EncoderOptions options, int? pictureOrder)
         {
             bits.WriteUnsigned(0);
             bits.WriteUnsigned(keyFrame ? 7U : 5U);
@@ -59,6 +59,13 @@ namespace Mediana.Codecs.H264
             if (keyFrame)
             {
                 bits.WriteUnsigned((uint)idrId);
+            }
+            if (pictureOrder is int order)
+            {
+                H264EncoderConfiguration.WritePictureOrder(bits, order);
+            }
+            if (keyFrame)
+            {
                 bits.WriteFlag(false);
                 bits.WriteFlag(false);
             }
@@ -298,10 +305,10 @@ namespace Mediana.Codecs.H264
             return (motionX, motionY, H264SampleDifference.SumPackedMacroblock(source.Samples, prediction));
         }
 
-        private static void WriteMotion(H264CabacEncodingSyntax syntax, H264CabacPredictionWindow window,
-            H264Picture target, int x, int y, int value, bool vertical)
+        internal static void WriteMotion(H264CabacEncodingSyntax syntax, H264CabacPredictionWindow window,
+            H264Picture target, int x, int y, int value, bool vertical, H264ReferenceList list = H264ReferenceList.L0)
         {
-            Span<short> history = vertical ? window.MotionY(H264ReferenceList.L0) : window.MotionX(H264ReferenceList.L0);
+            Span<short> history = vertical ? window.MotionY(list) : window.MotionX(list);
             int sum = target.IsInCurrentSlice(x - 1, y) ? Math.Abs((int)history[window.BlockIndex(x - 1, y)]) : 0;
             if (target.IsInCurrentSlice(x, y - 1)) { sum += Math.Abs((int)history[window.BlockIndex(x, y - 1)]); }
             syntax.WriteMotionDifference(value, vertical, sum);

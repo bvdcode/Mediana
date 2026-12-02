@@ -174,7 +174,7 @@ basis-etc1s,GPU texture coding,Basis Universal,ETC1S / BasisLZ,texture-codec,.ba
 basis-uastc,GPU texture coding,Basis Universal,UASTC,texture-codec,.basis .ktx2,B,ktx;gltf,
 avc-constrained-baseline,Video codecs and substantial profiles,H.264 / AVC,Constrained Baseline,video-codec,.h264 .264,A,h264,Current decoder subset and fixed-QP I/P encoder; complete profile coverage remains open.
 avc-baseline,Video codecs and substantial profiles,H.264 / AVC,Baseline,video-codec,.h264 .264,A,h264,Includes tools beyond the constrained profile; do not inherit its completion.
-avc-main,Video codecs and substantial profiles,H.264 / AVC,Main,video-codec,.h264 .264,A,h264,CABAC/CAVLC I/P/B decoding and CABAC I/P encoding. [API](../video-guide.md).
+avc-main,Video codecs and substantial profiles,H.264 / AVC,Main,video-codec,.h264 .264,A,h264,"CABAC/CAVLC I/P/B decoding, CABAC I/P encoding and optional single non-reference B pictures. [API](../video-guide.md)."
 avc-extended,Video codecs and substantial profiles,H.264 / AVC,Extended,video-codec,.h264 .264,B,h264,
 avc-high,Video codecs and substantial profiles,H.264 / AVC,High,video-codec,.h264 .264,A,h264,Progressive 8-bit 4:2:0 reconstruction supports flat defaults and custom SPS/PPS scaling lists.
 avc-high10,Video codecs and substantial profiles,H.264 / AVC,High 10 / High 10 Intra,video-codec,.h264 .264,B,h264,10-bit 4:2:0 CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-high10.md).

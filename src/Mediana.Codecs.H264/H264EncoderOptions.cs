@@ -27,6 +27,8 @@ namespace Mediana.Codecs.H264
         /// <summary>Distributes the fixed Fast CABAC quantizer across blocks using six future frames.
         /// Delays output and retains those frames until encoding or completion. Requires a positive IDR interval.</summary>
         public bool TemporalQuantization { get; init; }
+        /// <summary>Enables bidirectional prediction for eligible frame pairs with fixed-quantizer Fast CABAC.</summary>
+        public H264BidirectionalEncodingOptions? BidirectionalPrediction { get; init; }
 
         internal void Validate()
         {
@@ -65,6 +67,15 @@ namespace Mediana.Codecs.H264
             if (ParallelSliceEncoding && EntropyCoding != H264EntropyCoding.Cavlc)
             {
                 throw new NotSupportedException("Parallel slice encoding requires Baseline/CAVLC.");
+            }
+            if (BidirectionalPrediction is H264BidirectionalEncodingOptions bidirectional)
+            {
+                if (EntropyCoding != H264EntropyCoding.Cabac || MacroblockAnalysis != H264MacroblockAnalysis.Fast ||
+                    RateControl is not null || KeyFrameInterval == TimeSpan.Zero)
+                {
+                    throw new NotSupportedException("Bidirectional prediction requires fixed-quantizer Fast CABAC with a positive IDR interval.");
+                }
+                bidirectional.Validate();
             }
             RateControl?.Validate();
             Deblocking?.Validate();

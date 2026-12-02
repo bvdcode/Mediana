@@ -21,6 +21,7 @@ namespace Mediana.Codecs.H264
         internal const int MaximumFramesPerSecond = 172;
         internal const int MinimumCompressionRatio = 2;
         internal const uint WeightedPictureId = 1;
+        internal const int BidirectionalPictureOrderBits = 8;
 
         public static byte[] Create(VideoFormat format, MediaBufferAllocator allocator, H264EncoderOptions options,
             out int parameterSetBytes)
@@ -48,8 +49,13 @@ namespace Mediana.Codecs.H264
             sequence.WriteBits(Level, 8);
             sequence.WriteUnsigned(0);
             sequence.WriteUnsigned(0);
-            sequence.WriteUnsigned(2);
-            uint references = options.KeyFrameInterval > TimeSpan.Zero ? 1U : 0U;
+            bool bidirectional = options.BidirectionalPrediction is not null;
+            sequence.WriteUnsigned(bidirectional ? 0U : 2U);
+            if (bidirectional)
+            {
+                sequence.WriteUnsigned(BidirectionalPictureOrderBits - 4);
+            }
+            uint references = bidirectional ? 2U : options.KeyFrameInterval > TimeSpan.Zero ? 1U : 0U;
             sequence.WriteUnsigned(references);
             sequence.WriteFlag(false);
             sequence.WriteUnsigned((uint)(width - 1));
@@ -66,7 +72,7 @@ namespace Mediana.Codecs.H264
                 sequence.WriteUnsigned((uint)(height * 16 - format.Height) / 2);
             }
             sequence.WriteFlag(true);
-            WriteVui(sequence, format, references, options.MotionSearchRange);
+            WriteVui(sequence, format, references, options.MotionSearchRange, bidirectional ? 1U : 0U);
             using MediaBuffer sps = sequence.Finish();
             using MediaBuffer pps = WritePicture(allocator, options, false);
             using MediaBuffer? weighted = H264LumaPredictionOffset.IsEnabled(options) ? WritePicture(allocator, options, true) : null;
@@ -114,7 +120,12 @@ namespace Mediana.Codecs.H264
             return picture.Finish();
         }
 
-        private static void WriteVui(H264BitWriter bits, VideoFormat format, uint references, int motionRange)
+        internal static void WritePictureOrder(H264BitWriter bits, int order)
+        {
+            bits.WriteBits((uint)order & ((1u << BidirectionalPictureOrderBits) - 1), BidirectionalPictureOrderBits);
+        }
+
+        private static void WriteVui(H264BitWriter bits, VideoFormat format, uint references, int motionRange, uint reorder)
         {
             VideoColorInfo color = format.GetColorInterpretation();
             bits.WriteFlag(format.SampleAspectRatio is not null);
@@ -167,7 +178,7 @@ namespace Mediana.Codecs.H264
             uint motionBits = references == 0 || motionRange == 0 ? 0U : (uint)BitOperations.Log2((uint)(motionRange * 4)) + 1;
             bits.WriteUnsigned(motionBits);
             bits.WriteUnsigned(motionBits);
-            bits.WriteUnsigned(0);
+            bits.WriteUnsigned(reorder);
             bits.WriteUnsigned(references);
         }
 

@@ -368,6 +368,8 @@ QP26, a two-second IDR interval and a 16-pixel motion-search range. An explicit
 zero interval selects all-IDR encoding. Input timing, SAR and source color are
 preserved; output packet ownership and reconstructed storage are bounded.
 Optional rate control adapts slice QP within a media-time packet budget.
+Fixed-quantizer Fast CABAC can use one reordered non-reference B picture between
+eligible anchors. See the [bidirectional timing contract](h264-encoding.md#bidirectional-prediction).
 For Constrained Baseline, `H264EncoderOptions.ParallelSliceEncoding` allows
 the encoder to divide each picture into two independent row slices. Both slices
 share the picture's rate-control budget. The slice boundary affects prediction
