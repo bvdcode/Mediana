@@ -368,6 +368,10 @@ QP26, a two-second IDR interval and a 16-pixel motion-search range. An explicit
 zero interval selects all-IDR encoding. Input timing, SAR and source color are
 preserved; output packet ownership and reconstructed storage are bounded.
 Optional rate control adapts slice QP within a media-time packet budget.
+For Constrained Baseline, `H264EncoderOptions.ParallelSliceEncoding` allows
+the encoder to divide each picture into two independent row slices. Both slices
+share the picture's rate-control budget. The slice boundary affects prediction
+and can change the output bytes and compression efficiency.
 Private reconstruction storage is reused between pictures and rate-control
 attempts, and released on input completion, reset, failure or disposal. Retained
 output packets remain independent. See the measured

@@ -334,9 +334,12 @@ namespace Mediana.Codecs.H264
             secondChromaPixels = default;
             metadata = default;
             lumaModes = default;
-            writablePixels?.Dispose();
-            publishedPixels?.Dispose();
-            storage.Dispose();
+            if (!borrowedEncodingSlice)
+            {
+                writablePixels?.Dispose();
+                publishedPixels?.Dispose();
+                storage.Dispose();
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

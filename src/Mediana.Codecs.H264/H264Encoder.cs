@@ -183,7 +183,7 @@ namespace Mediana.Codecs.H264
             }
             if (!keyFrame && options.MotionSearchRange != 0)
             {
-                motionReference ??= new(reference!, options.MotionSearchRange, allocator);
+                motionReference ??= new(reference!, options.MotionSearchRange, allocator, options.ParallelSliceEncoding && sequence.HeightInMapUnits > 1);
                 motionReference.Prepare(reference!, cancellationToken);
                 motionReference.RequireIntegerGain = requireIntegerGain;
             }

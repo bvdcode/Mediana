@@ -10,10 +10,12 @@ namespace Mediana.Codecs.H264
     {
         public static MediaBuffer? Encode(VideoFrame input, H264Picture reconstructed, int qp, int initialQuantizer, int idrId,
             MediaBufferAllocator allocator, int maximumBytes, bool measureOverflow, out int encodedLength, CancellationToken cancellationToken,
-            H264DeblockingOptions? deblocking = null)
+            H264DeblockingOptions? deblocking = null, H264EncodingSliceRows? rows = null)
         {
             using H264BitWriter bits = new(allocator, maximumBytes, 0x65, lengthPrefixed: true, measureOverflow: true);
-            bits.WriteUnsigned(0);
+            int first = rows?.Start ?? 0;
+            int end = rows?.End ?? reconstructed.Height;
+            bits.WriteUnsigned((uint)(first / 16 * reconstructed.Sequence.WidthInMbs));
             bits.WriteUnsigned(7);
             bits.WriteUnsigned(0);
             bits.WriteBits(0, 4);
@@ -25,7 +27,7 @@ namespace Mediana.Codecs.H264
             int previousQuantizer = qp;
             H264SourcePicture sourcePicture = new(input);
             Span<byte> samples = stackalloc byte[H264SourceMacroblock.ByteCount];
-            for (int y = 0; y < reconstructed.Height; y += 16)
+            for (int y = first; y < end; y += 16)
             {
                 for (int x = 0; x < reconstructed.Width; x += 16)
                 {

@@ -46,6 +46,9 @@ namespace Mediana.Codecs.H264
                         {
                             H264EntropyCoding.Cabac => H264CabacPictureEncoder.Encode(input, picture, reference, keyFrame, frameNumber,
                                 idrId, quantizer, allocator, options, maximumBytes, out bytes, token, interpolation, stationary, offsets),
+                            H264EntropyCoding.Cavlc when options.ParallelSliceEncoding && picture.Height > 16 =>
+                                H264ParallelSliceEncoder.Encode(input, picture, reference, keyFrame, frameNumber, idrId,
+                                    quantizer, allocator, options, maximumBytes, out bytes, token, interpolation),
                             H264EntropyCoding.Cavlc when keyFrame => H264IntraEncoder.Encode(input, picture, quantizer, options.Quantizer,
                                 idrId, allocator, maximumBytes, options.RateControl is not null, out bytes, token, options.Deblocking),
                             H264EntropyCoding.Cavlc => H264InterEncoder.Encode(input, picture, reference!, frameNumber, quantizer, allocator,

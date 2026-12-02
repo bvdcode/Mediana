@@ -21,8 +21,9 @@ namespace Mediana.Codecs.H264
         private readonly int pictureWidth;
         private readonly int pictureHeight;
         private readonly int quarterBytes;
+        private readonly Lock[]? filterLocks;
 
-        public H264MotionReference(H264Picture picture, int range, MediaBufferAllocator allocator)
+        public H264MotionReference(H264Picture picture, int range, MediaBufferAllocator allocator, bool shareTiles = false)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(range);
             Range = range;
@@ -36,6 +37,14 @@ namespace Mediana.Codecs.H264
             tileColumns = (HalfStride + TileWidth - 1) / TileWidth;
             tileCount = checked(tileColumns * ((rows + TileHeight - 1) / TileHeight));
             quarterBytes = range > LocalSearchRange ? checked((pictureWidth / H264QuarterLuma.Scale) * (pictureHeight / H264QuarterLuma.Scale)) : 0;
+            if (shareTiles)
+            {
+                filterLocks = new Lock[16];
+                for (int index = 0; index < filterLocks.Length; index++)
+                {
+                    filterLocks[index] = new();
+                }
+            }
             storage = allocator.Allocate(checked(sampleBytes + planeBytes * 3 + TileWidth * 12 * sizeof(short) + quarterBytes + tileCount));
         }
 
@@ -81,16 +90,38 @@ namespace Mediana.Codecs.H264
                 for (int column = left; column <= right; column++)
                 {
                     int tile = row * tileColumns + column;
-                    if (ready[tile] == 0)
+                    if (filterLocks is Lock[] locks)
                     {
-                        FilterTile(column * TileWidth, row * TileHeight);
+                        if (Volatile.Read(ref ready[tile]) == 0)
+                        {
+                            PrepareSharedTile(column, row, tile, ready, locks[tile % locks.Length]);
+                        }
+                    }
+                    else if (ready[tile] == 0)
+                    {
+                        Span<short> scratch = MemoryMarshal.Cast<byte, short>(
+                            storage.Span.Slice(sampleBytes + planeBytes * 3, TileWidth * 12 * sizeof(short)));
+                        FilterTile(column * TileWidth, row * TileHeight, scratch);
                         ready[tile] = 1;
                     }
                 }
             }
         }
 
-        private void FilterTile(int x, int y)
+        private void PrepareSharedTile(int column, int row, int tile, Span<byte> ready, Lock gate)
+        {
+            lock (gate)
+            {
+                if (ready[tile] == 0)
+                {
+                    Span<short> scratch = stackalloc short[TileWidth * 12];
+                    FilterTile(column * TileWidth, row * TileHeight, scratch);
+                    Volatile.Write(ref ready[tile], 1);
+                }
+            }
+        }
+
+        private void FilterTile(int x, int y, Span<short> intermediate)
         {
             int width = Math.Min(TileWidth, HalfStride - x);
             int height = Math.Min(TileHeight, rows - y);
@@ -109,7 +140,6 @@ namespace Mediana.Codecs.H264
                 }
                 return;
             }
-            Span<short> intermediate = MemoryMarshal.Cast<byte, short>(storage.Span.Slice(sampleBytes + planeBytes * 3, TileWidth * 12 * sizeof(short)));
             for (int row = 0; row < height + 5; row++)
             {
                 int start = row % 6 * TileWidth;

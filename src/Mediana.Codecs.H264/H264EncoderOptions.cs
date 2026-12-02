@@ -19,6 +19,9 @@ namespace Mediana.Codecs.H264
         /// <summary>Maximum absolute motion displacement in luma pixels, from zero to 64. Zero disables motion refinement. Ranges above one macroblock use hierarchical luma search.</summary>
         public int MotionSearchRange { get; init; } = H264MotionReference.LocalSearchRange;
         public H264RateControlOptions? RateControl { get; init; }
+        /// <summary>Encodes Baseline/CAVLC pictures as up to two independent row slices in parallel.
+        /// Slice boundaries affect prediction and can change the compressed output.</summary>
+        public bool ParallelSliceEncoding { get; init; }
         /// <summary>Distributes the fixed Fast CABAC quantizer across blocks using six future frames.
         /// Delays output and retains those frames until encoding or completion. Requires a positive IDR interval.</summary>
         public bool TemporalQuantization { get; init; }
@@ -56,6 +59,10 @@ namespace Mediana.Codecs.H264
                 MacroblockAnalysis != H264MacroblockAnalysis.Fast || RateControl is not null || KeyFrameInterval == TimeSpan.Zero))
             {
                 throw new NotSupportedException("Temporal quantization requires fixed-quantizer Fast CABAC with a positive IDR interval.");
+            }
+            if (ParallelSliceEncoding && EntropyCoding != H264EntropyCoding.Cavlc)
+            {
+                throw new NotSupportedException("Parallel slice encoding requires Baseline/CAVLC.");
             }
             RateControl?.Validate();
             Deblocking?.Validate();
