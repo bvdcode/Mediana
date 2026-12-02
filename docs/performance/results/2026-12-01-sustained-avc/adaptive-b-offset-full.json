@@ -199,5 +199,155 @@
         "method": "full transport digest matches independent decode"
       }
     }
+  ],
+  "repeat_execution_order": [
+    "main",
+    "adaptive-b"
+  ],
+  "repeat_measurements": [
+    {
+      "role": "main",
+      "elapsed": 392.35,
+      "cpu": 724.63,
+      "peak_rss_bytes": 170786816,
+      "output_bytes": 889318020,
+      "sha256": "2af0ea4fecbcafaea7d0fa17f4ef2871661e0cf47c8462403eb23e7082c4e930",
+      "cpu_before": {
+        "cpu0": [
+          25829891,
+          1057135,
+          7920625,
+          50469506,
+          3750456,
+          0,
+          420177,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27949084,
+          1238916,
+          7110067,
+          53352476,
+          4044129,
+          0,
+          31135,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          25866428,
+          1057145,
+          7920933,
+          50471441,
+          3750595,
+          0,
+          420198,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27985493,
+          1238932,
+          7110257,
+          53354915,
+          4044238,
+          0,
+          31135,
+          0,
+          31021,
+          0
+        ]
+      },
+      "output_validation": {
+        "frames": 43201,
+        "width": 1280,
+        "height": 720,
+        "output_bytes": 889318020,
+        "psnr_db": "45.286854",
+        "ssim": 0.988203,
+        "frames_with_pixel_differences": 43129,
+        "first_pts_seconds": "1",
+        "max_relative_pts_deviation_seconds": "1/180000",
+        "method": "full transport digest matches independent decode"
+      }
+    },
+    {
+      "role": "adaptive-b",
+      "elapsed": 408.35,
+      "cpu": 740.13,
+      "peak_rss_bytes": 174981120,
+      "output_bytes": 877128852,
+      "sha256": "66220ed097dda192f0dcc3ae515487c6d6d88cbbf5b83998572d1d2c69a9323f",
+      "cpu_before": {
+        "cpu0": [
+          25866446,
+          1057145,
+          7920943,
+          50471470,
+          3750595,
+          0,
+          420198,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27985527,
+          1238932,
+          7110266,
+          53354924,
+          4044247,
+          0,
+          31135,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          25903824,
+          1057177,
+          7921414,
+          50473985,
+          3750650,
+          0,
+          420219,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          28022987,
+          1238965,
+          7110516,
+          53357857,
+          4044354,
+          0,
+          31136,
+          0,
+          31021,
+          0
+        ]
+      },
+      "output_validation": {
+        "frames": 43201,
+        "width": 1280,
+        "height": 720,
+        "output_bytes": 877128852,
+        "psnr_db": "45.309214",
+        "ssim": 0.988208,
+        "frames_with_pixel_differences": 43129,
+        "first_pts_seconds": "1",
+        "max_relative_pts_deviation_seconds": "1/180000",
+        "method": "full transport digest matches independent decode"
+      }
+    }
   ]
 }

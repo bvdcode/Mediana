@@ -193,23 +193,24 @@ verified fingerprints. The two short HLS measurements use the
 
 ### Adaptive B transform at B offset +5
 
-Both arms use one Native AOT executable at base QP25 and a B-picture QP
-offset of +5 on physical P cores 0 and 6. Each processes all 43,201 source
-pictures. The adaptive arm runs first. Timings are single observations.
+Two fresh-process pairs use one Native AOT executable at base QP25 and a
+B-picture QP offset of +5 on physical P cores 0 and 6.
+Each processes all 43,201 source pictures. The second pair reverses the order.
 
-| Mode | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Mediana, Main 4×4 B pictures | 450.02 | 847.67 | 161.88 | 889,318,020 | 45.286854 | 0.988203 |
-| Mediana, High adaptive B pictures | 394.09 | 749.17 | 151.12 | 877,128,852 | 45.309214 | 0.988208 |
+| Execution order | Mode | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM | Other CPU (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Adaptive first | High adaptive B pictures | 394.09 | 749.17 | 151.12 | 877,128,852 | 45.309214 | 0.988208 | 10.56 |
+| Adaptive first | Main 4×4 B pictures | 450.02 | 847.67 | 161.88 | 889,318,020 | 45.286854 | 0.988203 | 28.05 |
+| Main first | Main 4×4 B pictures | 392.35 | 724.63 | 162.88 | 889,318,020 | 45.286854 | 0.988203 | 10.28 |
+| Main first | High adaptive B pictures | 408.35 | 740.13 | 166.88 | 877,128,852 | 45.309214 | 0.988208 | 16.33 |
 
-Adaptive B changes transport size by -1.37%,
-elapsed by -12.43% and CPU time by -11.62%.
-The measured other CPU work on the pinned cores is 28.05
-seconds for Main and 10.56 seconds for adaptive B.
-Adaptive B uses more CPU time on the chapter at the same operating point.
-FFmpeg independently decodes all adaptive pictures, with continuously increasing
-DTS and source-relative PTS within 1/180,000 s. The Main transport
-reproduces its independently decoded SHA-256.
+Adaptive B produces 1.37% fewer transport bytes and PSNR is 0.022 dB higher
+with nearly identical SSIM. CPU changes by −11.62% in the first pair and
++2.14% in the reversed pair. Elapsed changes by −12.43% and +4.08%.
+Pinned-core background activity also varies.
+FFmpeg independently decodes every adaptive picture with strictly increasing
+DTS and source-relative PTS within 1/180,000 s. Both repeat transports
+reproduce the independently verified SHA-256 values from the first pair.
 
 [Full timings and output checks](adaptive-b-offset-full.json) ·
 [Excerpt size–quality curves](adaptive-b-offset-excerpts.json)
