@@ -18,13 +18,14 @@ namespace Mediana.OperationComparison
 {
     internal static class H264EncodingComparison
     {
-        internal static Task TranscodeBaselineAsync(string input, string destination, int bitRate)
+        internal static Task TranscodeBaselineAsync(string input, string destination, int bitRate, bool parallelSlices)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitRate);
             H264EncoderOptions encoder = new()
             {
                 Quantizer = 26,
                 EntropyCoding = H264EntropyCoding.Cavlc,
+                ParallelSliceEncoding = parallelSlices,
                 RateControl = new() { BitRate = bitRate, BufferDuration = TimeSpan.FromSeconds(2) }
             };
             return TranscodeAsync(input, destination, encoder, 64L * 1024 * 1024, buffered: true, frameCapacity: null);

@@ -10,10 +10,15 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
-            if (arguments.Length == 4 && arguments[0] == "h264-baseline-transcode")
+            if (arguments.Length is 4 or 5 && arguments[0] == "h264-baseline-transcode")
             {
                 int bitRate = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
-                return H264EncodingComparison.TranscodeBaselineAsync(arguments[1], arguments[2], bitRate);
+                bool parallelSlices = arguments.Length == 5 && (arguments[4] switch
+                {
+                    "slices" => true,
+                    _ => throw new ArgumentException("Expected slices as the optional Baseline scheduling mode.")
+                });
+                return H264EncodingComparison.TranscodeBaselineAsync(arguments[1], arguments[2], bitRate, parallelSlices);
             }
             if (arguments.Length is 5 or 6 && arguments[0] == "h264-fast-cabac-transcode")
             {

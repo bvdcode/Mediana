@@ -165,12 +165,14 @@ whole-operation transcode measurements remain a separate workload.
 
 The complete video-only MP4 comparisons write MPEG-TS with two-second IDR
 intervals. Baseline/CAVLC uses buffered preparation, a target bitrate in bits
-per second and a two-second rate-control buffer. Fast CABAC uses deblocking
+per second and a two-second rate-control buffer. The optional `slices` mode
+allows two independent row slices per Baseline picture. Fast CABAC uses deblocking
 and temporal quantization with a fixed base QP. Its `groups` mode takes the
 maximum number of queued and encoder-held input frames.
 
 ```sh
 Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000
+Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000 slices
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 buffered
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40
 ```
