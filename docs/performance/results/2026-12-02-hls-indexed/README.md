@@ -93,6 +93,9 @@ Both native modes finish within six seconds. For the scaled request,
 indexing saves 24.5% elapsed time and adds 52.12 MiB peak RSS.
 The files match the corresponding E-core fingerprints, with 180 video
 pictures and 283 AAC packets and the same verified clocks.
+The comparison register uses these worker-count cohorts on both core
+types. The initial cohorts above keep separate case IDs in the
+[measurements](measurements.jsonl) and [validation](validation.jsonl).
 
 ### CPU profile of the indexed requests
 
