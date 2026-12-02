@@ -63,5 +63,25 @@
       2,
       4
     ]
+  },
+  "zero_motion_range": {
+    "benchmark_revision": "8cf80103",
+    "native_aot_executable_sha256": "13605ca70c087566c3ed449e8c4fe53d3b4b1aabf5e233b5d40d685ecc813aac",
+    "cpu_affinity": [
+      10,
+      11
+    ],
+    "output_width": 1080,
+    "output_height": 1920,
+    "mediana_motion_search_ranges": [
+      16,
+      0
+    ],
+    "settings": "Three indexed closed GOPs; same Fast CABAC QP27 and AAC options in both Mediana arms",
+    "reference_native_crf": 23.08,
+    "reference_filter_threads": 1,
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "measured_processes_per_arm": 3
   }
 }

@@ -97,6 +97,30 @@ The comparison register uses these worker-count cohorts on both core
 types. The initial cohorts above keep separate case IDs in the
 [measurements](measurements.jsonl) and [validation](validation.jsonl).
 
+### Zero motion search range
+
+Three rotated fresh-process rounds on E cores 10 and 11 use the same
+linked processing benchmark and three indexed closed GOPs. The second
+Mediana arm passes `--motion-search-range 0` with Fast CABAC QP27. The
+original range is 16 pixels. FFmpeg uses libx264 `veryfast`, CRF23.08.
+All arms encode AAC with the same channel count and target bitrate.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | Init and fragment bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, range 16 | 6.707 | 13.15 | 153.00 | 2,414,294 | 46.738562 | 0.984344 |
+| Mediana, range 0 | 5.526 | 10.79 | 128.00 | 2,898,003 | 46.617701 | 0.984180 |
+| FFmpeg/libx264 veryfast | 7.706 | 12.39 | 301.42 | 2,778,138 | 46.555174 | 0.984460 |
+
+The zero-range arm uses 17.6% less elapsed time and 17.9% less CPU time
+than the range-16 control. It increases initialization and fragment bytes
+by 20.0%. Compared with libx264, it uses 28.3% less elapsed time and
+12.9% less CPU time at 0.063 dB higher PSNR and 4.3% more bytes.
+Each arm repeats its own complete output hash. All outputs contain 180
+video pictures and 283 AAC packets with increasing DTS and exact normalized
+picture PTS. The zero-range replay at 1280×720 and 960×540 independently
+decodes every six-second fragment and reproduces the same bytes for
+reverse and repeated requests.
+
 ### CPU profile of the indexed requests
 
 Separate 5 ms CPU sampling runs on E cores 10 and 11 use the processing
