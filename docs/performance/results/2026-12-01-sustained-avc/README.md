@@ -20,7 +20,7 @@ physical P cores.
 | Baseline/CAVLC, serial | 1 | 2, 4 | 1,059.499 / 357.022 | 999.791 / 540.943 | 72.38 / 139.27 | 2,319,701,168 / 2,276,207,932 |
 | Baseline/CAVLC, buffered | 3 | 2, 4 | 793.794 / 291.447 | 1,023.310 / 497.788 | 66.50 / 138.73 | 2,319,701,168 / 2,276,265,272 |
 | Fast CABAC, buffered | 1 | 0, 6 | 641.490 / 326.574 | 891.382 / 571.638 | 69.38 / 170.95 | 907,384,256 / 674,805,884 |
-| Fast CABAC, independent GOPs | 1 | 0, 6 | 466.925 / 358.780 | 896.225 / 605.916 | 167.19 / 173.59 | 907,384,256 / 674,805,884 |
+| Fast CABAC, independent GOPs | 3 | 0, 6 | 519.162 / 348.735 | 984.590 / 584.799 | 165.18 / 173.59 | 907,384,256 / 674,805,884 |
 
 The Mediana Baseline/CAVLC outputs are byte-identical. The buffered median
 is 25.1% below the serial elapsed observation. Buffered elapsed time ranged
@@ -30,10 +30,16 @@ buffer.
 
 The Fast CABAC arms use Mediana QP26 with temporal quantization and x264
 CRF18.45. The independent GOP arm allows up to 40 queued or encoder-held input
-frames. It reduces measured Mediana elapsed time by 27.2% while CPU time rises
-0.5% and both programs reproduce their buffered-arm output SHA-256 values.
-The independent GOP arm takes 1.30× the elapsed time and 1.48× the CPU time of
-its reference, with 34.5% more MPEG-TS bytes at the near-equal measured PSNR.
+frames. Both programs reproduce their buffered-arm output SHA-256 values.
+Mediana elapsed time ranges from 466.925 to 528.951 s and FFmpeg from 340.350
+to 358.780 s. Against the single buffered observation, the independent GOP
+median uses 19.1% less elapsed time, 10.5% more CPU and 95.80 MiB more peak
+memory. The first independent GOP observation uses 27.2% less elapsed time
+and 0.5% more CPU than the buffered observation.
+
+At the observed medians, independent GOP encoding uses 1.49× the elapsed
+time and 1.68× the CPU time of its reference. It produces 34.5% more
+MPEG-TS bytes at near-equal PSNR.
 
 ## Independent decode
 
