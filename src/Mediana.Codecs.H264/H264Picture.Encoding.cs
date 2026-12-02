@@ -9,7 +9,7 @@ namespace Mediana.Codecs.H264
 
         internal H264Picture BorrowEncodingSlice(int firstMacroblock)
         {
-            ObjectDisposedException.ThrowIf(lumaPixels.IsEmpty, this);
+            ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
             ArgumentOutOfRangeException.ThrowIfNegative(firstMacroblock);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(firstMacroblock, macroblocks);
             if (borrowedEncodingSlice || writablePixels is null || referenceLists != 1)
@@ -29,10 +29,10 @@ namespace Mediana.Codecs.H264
 
         private void ResetEncodingWorkspace(int lists)
         {
-            ObjectDisposedException.ThrowIf(lumaPixels.IsEmpty, this);
-            if (borrowedEncodingSlice || writablePixels is null || referenceLists != lists)
+            ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
+            if (borrowedEncodingSlice || publishedPixels is not null || referenceLists != lists)
             {
-                throw new InvalidOperationException("Encoding requires owned, unpublished reconstruction storage with the matching reference lists.");
+                throw new InvalidOperationException("Encoding requires owned, unpublished storage with the matching reference lists.");
             }
             Metadata.Clear();
             Modes.Fill(byte.MaxValue);

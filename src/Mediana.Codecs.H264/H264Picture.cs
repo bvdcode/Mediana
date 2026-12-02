@@ -35,8 +35,11 @@ namespace Mediana.Codecs.H264
             H264SliceKind kind, H264PictureStructure structure = H264PictureStructure.Frame, bool packedResiduals = false) =>
             new(sequence, allocator, kind, structure, compactMotion: true, packedResiduals);
 
+        internal static H264Picture CreateForBidirectionalEncoding(H264SequenceParameterSet sequence, MediaBufferAllocator allocator) =>
+            new(sequence, allocator, H264SliceKind.B, H264PictureStructure.Frame, compactMotion: true, allocatePixels: false);
+
         private H264Picture(H264SequenceParameterSet sequence, MediaBufferAllocator allocator, H264SliceKind kind,
-            H264PictureStructure structure, bool compactMotion, bool packedResiduals = false)
+            H264PictureStructure structure, bool compactMotion, bool packedResiduals = false, bool allocatePixels = true)
         {
             this.packedResiduals = packedResiduals;
             referenceLists = kind switch
@@ -86,11 +89,14 @@ namespace Mediana.Codecs.H264
                 lumaModes = metadata.Slice(modesOffset, lumaBlocks);
                 quantizersOffset = modesOffset + lumaBlocks * (1 + MotionBytesPerBlock * referenceLists);
                 Grid = new(Layout, sequence.WidthInMbs, metadata.Slice(metadataBytes, fieldPairBytes));
-                writablePixels = allocator.Allocate(checked(lumaBytes + chromaBytes * 2));
-                Memory<byte> pixels = writablePixels.Memory;
-                lumaPixels = pixels[..lumaBytes];
-                firstChromaPixels = pixels.Slice(lumaBytes, chromaBytes);
-                secondChromaPixels = pixels.Slice(lumaBytes + chromaBytes, chromaBytes);
+                if (allocatePixels)
+                {
+                    writablePixels = allocator.Allocate(checked(lumaBytes + chromaBytes * 2));
+                    Memory<byte> pixels = writablePixels.Memory;
+                    lumaPixels = pixels[..lumaBytes];
+                    firstChromaPixels = pixels.Slice(lumaBytes, chromaBytes);
+                    secondChromaPixels = pixels.Slice(lumaBytes + chromaBytes, chromaBytes);
+                }
                 complete = true;
             }
             finally

@@ -106,7 +106,7 @@ namespace Mediana.Codecs.H264
         {
             if (bidirectionalWorkspace is null)
             {
-                bidirectionalWorkspace = H264Picture.CreateForCoding(sequence, allocator, H264SliceKind.B);
+                bidirectionalWorkspace = H264Picture.CreateForBidirectionalEncoding(sequence, allocator);
             }
             else
             {

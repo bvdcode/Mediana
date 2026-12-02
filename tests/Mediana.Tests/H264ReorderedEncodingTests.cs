@@ -13,6 +13,33 @@ namespace Mediana.Tests
 {
     public class H264ReorderedEncodingTests
     {
+        [Fact]
+        public void BidirectionalWorkspaceRetainsSyntaxWithoutAllocatingPixels()
+        {
+            MediaBufferAllocator allocator = new(2 * 1024 * 1024);
+            VideoFormat format = H264EncoderTests.Format(32, 32);
+            using H264Encoder encoder = H264Encoder.Create(format, new(1, 1000), allocator, new()
+            {
+                EntropyCoding = H264EntropyCoding.Cabac,
+                BidirectionalPrediction = new(),
+            });
+            H264SequenceParameterSet sequence = H264Configuration.Parse(encoder.Stream.Configuration.Span).Sequences[0];
+            long startingBytes = allocator.AllocatedBytes;
+            using H264Picture syntax = H264Picture.CreateForBidirectionalEncoding(sequence, allocator);
+            long syntaxBytes = allocator.AllocatedBytes - startingBytes;
+            using H264Picture decoded = H264Picture.CreateForCoding(sequence, allocator, H264SliceKind.B);
+            long decodedBytes = allocator.AllocatedBytes - startingBytes - syntaxBytes;
+            Assert.Equal(sequence.CodedWidth * sequence.CodedHeight * 3 / 2, decodedBytes - syntaxBytes);
+            Assert.Throws<InvalidOperationException>(() => syntax.PublishPixels());
+            using MediaBuffer published = decoded.PublishPixels();
+            Assert.Throws<InvalidOperationException>(decoded.ResetForBidirectionalEncoding);
+
+            syntax.SetMotion(H264ReferenceList.L0, 0, 0, 16, 16, 0, 2, -2);
+            Assert.True(syntax.MotionAt(H264ReferenceList.L0, 0, 0).Available);
+            syntax.ResetForBidirectionalEncoding();
+            Assert.False(syntax.MotionAt(H264ReferenceList.L0, 0, 0).Available);
+        }
+
         [Theory]
         [InlineData(false, false, true)]
         [InlineData(true, false, true)]
