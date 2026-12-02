@@ -145,6 +145,32 @@ frames, strictly increasing DTS and source-relative PTS within
 1/180,000 s. The P-only and FFmpeg outputs match their previously
 decoded transports byte for byte. [Timings, commands and output checks](bidirectional-current.json).
 
+### Adaptive transform observation
+
+One fresh-process run per mode on P cores 0 and 6 uses an experimental
+Native AOT build with the same B-picture luma selection as the library
+option. Mediana uses base QP25 and temporal quantization. Both Mediana
+modes use the same build and the same video-only 43,201-frame input.
+FFmpeg uses the settings in the previous comparison.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM | Other CPU (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, B pictures with 4×4 luma | 461.02 | 878.31 | 187.25 | 906,216,212 | 45.295282 | 0.987919 | 27.73 |
+| Mediana, adaptive B-picture luma | 536.26 | 991.01 | 172.00 | 892,484,692 | 45.356625 | 0.988095 | 54.39 |
+| FFmpeg/libx264 veryfast | 444.14 | 714.56 | 174.92 | 674,805,884 | 45.403264 | 0.990958 | 109.71 |
+
+The adaptive B-picture arm reduces MPEG-TS size by 1.52% and increases
+PSNR by 0.061 dB. It uses 12.83% more CPU and 16.32% more elapsed
+time in this observation. Peak RSS decreases by 15.25 MiB.
+
+FFmpeg independently decodes the full adaptive output. It contains
+43,201 frames, with increasing DTS and source-relative PTS within
+1/180,000 s. The two other transports reproduce their independently
+verified fingerprints. The two short HLS measurements use the
+[library option](../2026-12-02-h264-adaptive-b/README.md).
+
+[Timings, settings and decoded results](bidirectional-adaptive.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
