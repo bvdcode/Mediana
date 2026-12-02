@@ -146,8 +146,10 @@ decoders with indexing and one with buffering.
 Set `--segment-seconds` to choose another duration. The default is one
 second and uses the default encoder. `--cabac-qp` selects Fast CABAC
 with deblocking. `--temporal-quantization` enables the six-frame lookahead
-for Fast CABAC. Pass `all` instead of the segment number to request
-every segment in reverse order.
+for Fast CABAC. With `--cabac-qp`, `--motion-search-range` sets the maximum
+luma motion displacement from 0 to 64 pixels. A range of zero selects colocated
+prediction for inter blocks. Pass `all` instead of the segment number to
+request every segment in reverse order.
 
 ## Packet I/O measurements
 

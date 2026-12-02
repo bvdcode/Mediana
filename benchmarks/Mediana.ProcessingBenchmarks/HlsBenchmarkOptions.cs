@@ -13,16 +13,23 @@ namespace Mediana.ProcessingBenchmarks
         public int? AudioBitRate { get; init; }
         public int? AudioChannels { get; init; }
         public int? Quantizer { get; init; }
+        public int? MotionSearchRange { get; init; }
         public bool TemporalQuantization { get; init; }
         public AvcHlsSegmentOptions Segments { get; init; } = new();
 
-        public H264EncoderOptions? VideoEncoder => Quantizer is int qp ? new()
+        public H264EncoderOptions? VideoEncoder => Quantizer is int qp ? CreateVideoOptions(qp) : null;
+
+        private H264EncoderOptions CreateVideoOptions(int qp)
         {
-            Quantizer = qp,
-            EntropyCoding = H264EntropyCoding.Cabac,
-            Deblocking = new(),
-            TemporalQuantization = TemporalQuantization
-        } : null;
+            H264EncoderOptions encoder = new()
+            {
+                Quantizer = qp,
+                EntropyCoding = H264EntropyCoding.Cabac,
+                Deblocking = new(),
+                TemporalQuantization = TemporalQuantization
+            };
+            return MotionSearchRange is int range ? encoder with { MotionSearchRange = range } : encoder;
+        }
 
         public static HlsBenchmarkOptions Parse(ReadOnlySpan<string> args)
         {
@@ -43,6 +50,7 @@ namespace Mediana.ProcessingBenchmarks
                 {
                     "--segment-seconds" when value > 0 => options with { SegmentSeconds = value },
                     "--cabac-qp" when value <= 51 => options with { Quantizer = value },
+                    "--motion-search-range" when value <= 64 => options with { MotionSearchRange = value },
                     "--audio-bitrate" when value > 0 => options with { AudioBitRate = value },
                     "--audio-channels" when value is 1 or 2 => options with { AudioChannels = value },
                     "--video-frame-capacity" when value > 0 => options with { Segments = options.Segments with { ParallelVideoFrameCapacity = value } },
@@ -57,6 +65,10 @@ namespace Mediana.ProcessingBenchmarks
             if (options.TemporalQuantization && options.Quantizer is null)
             {
                 throw new ArgumentException("--temporal-quantization requires --cabac-qp.");
+            }
+            if (options.MotionSearchRange.HasValue && options.Quantizer is null)
+            {
+                throw new ArgumentException("--motion-search-range requires --cabac-qp.");
             }
             return options;
         }
