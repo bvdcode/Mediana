@@ -1,0 +1,558 @@
+{
+  "metadata": {
+    "input_sha256": {
+      "excerpt": "e1718eeb61b877fca34bca6d4afb4a2085439e1a65edc54a10cb522189dd5af1",
+      "whole": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313"
+    },
+    "runtime": "Release .NET 11 Native AOT x86-64-v3",
+    "decoder": "H.264 before grouped CAVLC skip reconstruction",
+    "ffmpeg": "6.1.1",
+    "cpus": [
+      0,
+      6
+    ],
+    "cpu_stat_ticks_per_second": 100,
+    "environment": {
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "DOTNET_TieredCompilation": "0"
+    },
+    "arguments": {
+      "mediana": [
+        "video-decode-count",
+        "{input}",
+        "{clock_header}"
+      ],
+      "ffmpeg": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-nostats",
+        "-progress",
+        "pipe:1",
+        "-threads",
+        "2",
+        "-i",
+        "{input}",
+        "-map",
+        "0:v:0",
+        "-an",
+        "-fps_mode",
+        "passthrough",
+        "-f",
+        "null",
+        "-"
+      ]
+    }
+  },
+  "measurements": [
+    {
+      "case": "excerpt",
+      "rotation": "first",
+      "engine": "mediana",
+      "elapsed_seconds": 4.09,
+      "cpu_seconds": 4.12,
+      "peak_rss_bytes": 42991616,
+      "frames": 865,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24860166,
+          1047003,
+          7871020,
+          50262926,
+          3721932,
+          0,
+          417246,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967160,
+          1226395,
+          7067949,
+          53140591,
+          4011932,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24860365,
+          1047031,
+          7871059,
+          50263033,
+          3721961,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967402,
+          1226409,
+          7067974,
+          53140692,
+          4011957,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 1.36,
+      "retained_media_bytes": 0
+    },
+    {
+      "case": "excerpt",
+      "rotation": "first",
+      "engine": "ffmpeg",
+      "elapsed_seconds": 1.06,
+      "cpu_seconds": 1.37,
+      "peak_rss_bytes": 69275648,
+      "frames": 865,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24860365,
+          1047031,
+          7871059,
+          50263033,
+          3721961,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967402,
+          1226409,
+          7067974,
+          53140693,
+          4011957,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24860433,
+          1047036,
+          7871072,
+          50263051,
+          3721962,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967470,
+          1226415,
+          7067983,
+          53140712,
+          4011958,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 0.32
+    },
+    {
+      "case": "excerpt",
+      "rotation": "second",
+      "engine": "ffmpeg",
+      "elapsed_seconds": 1.05,
+      "cpu_seconds": 1.37,
+      "peak_rss_bytes": 68202496,
+      "frames": 865,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24860433,
+          1047036,
+          7871072,
+          50263052,
+          3721962,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967470,
+          1226416,
+          7067983,
+          53140712,
+          4011958,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24860504,
+          1047042,
+          7871080,
+          50263068,
+          3721965,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967535,
+          1226426,
+          7067993,
+          53140728,
+          4011961,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 0.33
+    },
+    {
+      "case": "excerpt",
+      "rotation": "second",
+      "engine": "mediana",
+      "elapsed_seconds": 4.06,
+      "cpu_seconds": 4.08,
+      "peak_rss_bytes": 45744128,
+      "frames": 865,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24860504,
+          1047042,
+          7871080,
+          50263068,
+          3721965,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967535,
+          1226426,
+          7067993,
+          53140728,
+          4011961,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24860680,
+          1047078,
+          7871123,
+          50263196,
+          3721979,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967790,
+          1226454,
+          7068028,
+          53140800,
+          4011975,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 1.65,
+      "retained_media_bytes": 0
+    },
+    {
+      "case": "whole",
+      "rotation": "first",
+      "engine": "mediana",
+      "elapsed_seconds": 333.59,
+      "cpu_seconds": 323.79,
+      "peak_rss_bytes": 52297728,
+      "frames": 43201,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24860680,
+          1047078,
+          7871123,
+          50263196,
+          3721979,
+          0,
+          417247,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26967790,
+          1226454,
+          7068029,
+          53140800,
+          4011975,
+          0,
+          30993,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24879838,
+          1049159,
+          7874646,
+          50269701,
+          3723506,
+          0,
+          417317,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26989047,
+          1228873,
+          7070965,
+          53146388,
+          4012925,
+          0,
+          31000,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 190.72,
+      "retained_media_bytes": 0
+    },
+    {
+      "case": "whole",
+      "rotation": "first",
+      "engine": "ffmpeg",
+      "elapsed_seconds": 74.69,
+      "cpu_seconds": 99.94,
+      "peak_rss_bytes": 83009536,
+      "frames": 43201,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24879838,
+          1049159,
+          7874646,
+          50269701,
+          3723506,
+          0,
+          417317,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26989047,
+          1228873,
+          7070965,
+          53146388,
+          4012925,
+          0,
+          31000,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24885315,
+          1049479,
+          7875343,
+          50270465,
+          3723591,
+          0,
+          417320,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26994096,
+          1229374,
+          7071782,
+          53147309,
+          4013011,
+          0,
+          31002,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 28.72
+    },
+    {
+      "case": "whole",
+      "rotation": "second",
+      "engine": "ffmpeg",
+      "elapsed_seconds": 78.12,
+      "cpu_seconds": 106.26,
+      "peak_rss_bytes": 81829888,
+      "frames": 43201,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24885315,
+          1049479,
+          7875344,
+          50270466,
+          3723591,
+          0,
+          417320,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26994097,
+          1229374,
+          7071782,
+          53147309,
+          4013011,
+          0,
+          31002,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24891193,
+          1049774,
+          7875993,
+          50271294,
+          3723621,
+          0,
+          417324,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26999439,
+          1229874,
+          7072574,
+          53148324,
+          4013078,
+          0,
+          31005,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 28.37
+    },
+    {
+      "case": "whole",
+      "rotation": "second",
+      "engine": "mediana",
+      "elapsed_seconds": 310.42,
+      "cpu_seconds": 306.33,
+      "peak_rss_bytes": 50987008,
+      "frames": 43201,
+      "end_of_stream": true,
+      "cpu_before": {
+        "cpu0": [
+          24891193,
+          1049774,
+          7875993,
+          50271294,
+          3723621,
+          0,
+          417324,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26999439,
+          1229874,
+          7072574,
+          53148324,
+          4013078,
+          0,
+          31005,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24908812,
+          1051620,
+          7879275,
+          50278223,
+          3724425,
+          0,
+          417389,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          27018093,
+          1232128,
+          7075739,
+          53154275,
+          4013867,
+          0,
+          31013,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 162.6,
+      "retained_media_bytes": 0
+    }
+  ]
+}

@@ -9,6 +9,26 @@ process all 43,201 pictures. The [input preparation](../2026-11-06-expanded/READ
 and [source attribution](../../../real-hd.md) describe the source. Its full
 SHA-256 is in the measurement metadata.
 
+## Decode to end of stream
+
+The decoder reads the first video track, counts each frame and releases its
+media buffer. Neither measurement hashes or writes the pixels. The recorded
+Mediana executable writes one small clock header. Both engines use access to
+P cores 0 and 6, with FFmpeg configured for two video decoder threads.
+
+Values are **Mediana / FFmpeg** and show medians from two fresh-process pairs
+in reverse order. The Mediana build predates grouped CAVLC skip reconstruction.
+
+| Frames | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
+| ---: | ---: | ---: | ---: |
+| 865 | 4.075 / 1.055 | 4.100 / 1.370 | 42.31 / 65.55 |
+| 43,201 | 322.005 / 76.405 | 315.060 / 103.100 | 49.25 / 78.60 |
+
+Both engines read the complete video stream in each run. Mediana reports zero
+retained media bytes after disposal. [Timings and settings](decode-count-only.json).
+[Frame hash measurements](../2026-12-01-refresh/README.md) include a separate
+full-size YUV comparison.
+
 ## Paired runs
 
 Values are **Mediana / FFmpeg**. Each metric is the median of the
