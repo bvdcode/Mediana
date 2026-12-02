@@ -35,3 +35,23 @@ calculations and a 4,321-picture 720p24 chapter on physical E cores 10 and
 | Fast CABAC transcode with B pictures | 3.190 / 2.315 | 106.520 / 105.210 |
 
 [Sampled CPU by function](profiling.json)
+
+## Complete 30-minute comparison
+
+One timing pair uses a 43,201-picture 720p24 source and physical P
+cores 0 and 6. The packed grid build ran first. Both builds use Fast
+CABAC QP25, adaptive B luma and B-picture offset +5.
+
+| Decoder deblocking | Elapsed (s) | CPU (s) | Peak RSS (MiB) | Other pinned-core CPU (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Previous calculation | 444.77 | 797.73 | 165.50 | 28.18 |
+| Packed grids | 452.57 | 805.88 | 152.12 | 38.51 |
+
+The complete 877,128,852-byte MPEG-TS files reproduce the same SHA-256
+as the independently decoded High-profile sample. They preserve every
+frame, increasing DTS and the measured presentation clocks in that
+sample. A single timing pair measures full-pipeline resource use at
+its observed background load.
+
+[Complete timings and output identity](sustained.json) ·
+[Independent High-profile validation](../2026-12-02-sustained-avc-high/README.md)
