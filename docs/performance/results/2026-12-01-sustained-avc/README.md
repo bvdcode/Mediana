@@ -297,6 +297,28 @@ change. Elapsed and CPU are observed at each selected CRF on this chapter.
 
 [Measured CRF curves and validation](x264-chapter-ablation.json).
 
+### Adaptive B transforms at offset +5
+
+The Native AOT encoder runs on P cores 0 and 6. Both modes use B
+offset +5 and test base QP24, 25 and 26. Main
+uses 4×4 prediction residuals. High enables the existing adaptive B
+transform option. FFmpeg independently decodes every output and checks
+source-relative PTS and increasing DTS.
+
+Each row gives the Main / adaptive B observation at base QP25. The last
+column interpolates adaptive B size at the Main result's PSNR and
+SSIM and reports the larger of those two estimates.
+
+| Source | Elapsed s | CPU s | Peak RSS MiB | MPEG-TS bytes | PSNR dB | SSIM | Size change at matched quality |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Recorded film, 865 pictures | 7.04 / 6.79 | 13.12 / 12.89 | 130.38 / 130.88 | 13,106,420 / 12,878,188 | 46.694112 / 46.703695 | 0.990219 / 0.990202 | -1.57% |
+| Recorded scene join, 913 pictures | 6.91 / 7.42 | 13.36 / 13.63 | 126.25 / 131.88 | 14,525,820 / 14,455,132 | 46.007539 / 46.005155 | 0.991742 / 0.991724 | -0.23% |
+| Portrait recording, 180 pictures | 6.07 / 5.95 | 10.70 / 10.41 | 152.62 / 144.25 | 3,433,820 / 3,299,964 | 46.591204 / 46.760625 | 0.984452 / 0.984519 | -5.49% |
+| Synthetic motion, 432 pictures | 6.13 / 6.00 | 11.46 / 11.18 | 241.25 / 227.12 | 19,645,436 / 19,649,196 | 47.743660 / 47.740872 | 0.997440 / 0.997437 | +0.07% |
+| Continuous chapter, 4,321 pictures | 46.60 / 48.66 | 89.06 / 91.57 | 140.75 / 143.25 | 95,397,028 / 93,189,156 | 45.132792 / 45.167869 | 0.987681 / 0.987698 | -2.42% |
+
+[Measured quantizer curves and validation](adaptive-b-offset-excerpts.json).
+
 ### Complete transcode at B quantizer offset +5
 
 This paired observation uses the full 43,201-picture input on P cores 0
