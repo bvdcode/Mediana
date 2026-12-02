@@ -83,5 +83,36 @@
     "segment_seconds": 6,
     "gop_seconds": 2,
     "measured_processes_per_arm": 3
+  },
+  "integer_motion_search": {
+    "benchmark_revision": "8cbf48823e00b02b6ac11e9b9e8330c61cc7e5ed",
+    "native_aot_executable_sha256": "0d065bce5ee18858d5391fc2e5d65aaa5573d389d90d0c284f8c37436928400a",
+    "cpu_affinity": [
+      10,
+      11
+    ],
+    "motion_search_range": 16,
+    "mediana_search_precision": [
+      "quarter pixel",
+      "full pixel"
+    ],
+    "settings": "Three indexed closed GOPs; same Fast CABAC and AAC options in both Mediana arms at each size",
+    "output_settings": [
+      {
+        "width": 1080,
+        "height": 1920,
+        "mediana_qp": 27,
+        "reference_crf": 23.08
+      },
+      {
+        "width": 720,
+        "height": 1280,
+        "mediana_qp": 29,
+        "reference_crf": 23.21
+      }
+    ],
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "measured_processes_per_arm": 3
   }
 }

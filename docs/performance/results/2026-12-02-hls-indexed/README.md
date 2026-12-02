@@ -121,6 +121,35 @@ picture PTS. The zero-range replay at 1280×720 and 960×540 independently
 decodes every six-second fragment and reproduces the same bytes for
 reverse and repeated requests.
 
+### Integer motion search
+
+Three rotated fresh-process rounds on E cores 10 and 11 use the same
+linked benchmark with standard quarter-pixel search and
+`--integer-motion-search`. Both Mediana arms use a 16-pixel search range,
+three indexed groups, QP27 at native size and QP29 at the scaled size.
+FFmpeg uses libx264 `veryfast` at CRF23.08 and CRF23.21, respectively.
+
+| Output | Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | Init and fragment bytes | PSNR (dB) | SSIM |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native 1080×1920 | Mediana, quarter-pixel | 7.109 | 13.61 | 150.00 | 2,414,294 | 46.738562 | 0.984344 |
+| Native 1080×1920 | Mediana, integer | 6.368 | 12.12 | 153.00 | 2,440,691 | 46.648755 | 0.984215 |
+| Native 1080×1920 | FFmpeg | 6.885 | 13.12 | 303.17 | 2,778,138 | 46.555174 | 0.984460 |
+| Scaled to 720×1280 | Mediana, quarter-pixel | 4.670 | 8.91 | 123.62 | 853,709 | 46.420742 | 0.985276 |
+| Scaled to 720×1280 | Mediana, integer | 4.408 | 8.71 | 123.62 | 884,601 | 46.273860 | 0.985113 |
+| Scaled to 720×1280 | FFmpeg | 4.183 | 7.69 | 195.45 | 948,444 | 46.433973 | 0.985655 |
+
+At native size, integer motion search reduces elapsed time by 10.4%
+and CPU time by 10.9%, with 1.1% more bytes and 0.090 dB lower PSNR than
+quarter-pixel search. Scaled elapsed time falls 5.6%, with 3.6% more bytes
+and 0.147 dB lower PSNR. Compared with FFmpeg, integer search uses 7.5%
+less elapsed time, 7.6% less CPU and 49.5% less peak memory at native size.
+At the scaled size it uses 5.4% more elapsed time, 13.3% more CPU and
+36.7% less peak memory. Each arm repeats its own complete hash, and
+independent decoding verifies 180 pictures, 283 AAC packets and both
+track clocks. Reverse and repeated requests reproduce all six fragments
+at 1280×720 and 960×540 with identical audio packets and clocks.
+[Measurements](measurements.jsonl) and [validation](validation.jsonl).
+
 ### CPU profile of the indexed requests
 
 Separate 5 ms CPU sampling runs on E cores 10 and 11 use the processing
