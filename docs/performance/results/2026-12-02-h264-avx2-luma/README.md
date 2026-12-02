@@ -20,5 +20,26 @@ each corresponding fragment from the ordered run. FFmpeg independently
 decodes the video and AAC for every request. DTS increases on both tracks.
 Each fragment contains 144 video frames and 281 or 283 AAC packets.
 
+## Complete transcode excerpts
+
+Three rotated pairs on E cores 8 and 9 encode Fast CABAC with B pictures
+at base QP25. Every paired MPEG-TS output matches the CAVLC prefix-lookup
+control in size and SHA-256. The elapsed, CPU and peak RSS columns show
+control / AVX2 medians.
+
+| Source | Elapsed s | CPU s | Peak RSS MiB |
+| --- | ---: | ---: | ---: |
+| Recorded film, 865 pictures | 131.38 / 127.62 | 131.38 / 127.62 | 131.38 / 127.62 |
+| Recorded scene join, 913 pictures | 124.50 / 127.00 | 124.50 / 127.00 | 124.50 / 127.00 |
+| Portrait recording, 180 pictures | 163.88 / 150.12 | 163.88 / 150.12 | 163.88 / 150.12 |
+| Synthetic motion, 432 pictures | 241.62 / 236.75 | 241.62 / 236.75 | 241.62 / 236.75 |
+| Continuous 180-second chapter, 4,321 pictures | 141.12 / 144.25 | 141.12 / 144.25 | 141.12 / 144.25 |
+
+On the 180-second chapter, elapsed time is similar and the AVX2 build
+uses 0.97 more CPU seconds. The four short clips include gains on
+three recordings and near-equal CPU on the synthetic input.
+
+[Excerpt timings](excerpts.jsonl) · [Control output hashes](../2026-12-02-h264-cavlc-prefix/excerpts.jsonl)
+
 [Timings](measurements.jsonl) · [Output checks](validation.jsonl) ·
 [Seek and repeat checks](seek-validation.jsonl) · [Build and workload settings](metadata.json)

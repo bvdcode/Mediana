@@ -42,5 +42,30 @@
   "executables_sha256": {
     "alternative": "3be33e9959aa23c8b68883c979458aaea0450d1f3f9dc3bfcad272e361d0b6b8",
     "mediana": "a9c119292abe21da7f2ad9b8d03151894b5ac9cd6f40b3eec1c6569e67c1d0aa"
+  },
+  "excerpts": {
+    "cpu_affinity": [
+      8,
+      9
+    ],
+    "cpu_stat_ticks_per_second": 100,
+    "transcode_arguments": [
+      "h264-fast-cabac-transcode",
+      "{input}",
+      "{output}",
+      "25",
+      "groups",
+      "40",
+      "--b-pictures"
+    ],
+    "chapter_clip": {
+      "source": "30-minute 720p24 baseline",
+      "seek_seconds": 900.45875,
+      "duration_seconds": 180
+    },
+    "executable_sha256": {
+      "control": "1caf593fb9a17a2f34f23d84afbc60298925932a5f6047f3964295c90f8ea3e1",
+      "avx2": "b4a223700a1d38095f5ef7f6497d449018ff9203c712bd64b3b3937fe99632b8"
+    }
   }
 }
