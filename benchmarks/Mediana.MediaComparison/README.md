@@ -170,8 +170,8 @@ allows two independent row slices per Baseline picture. Fast CABAC uses deblocki
 and temporal quantization with a fixed base QP. Its `groups` mode takes the
 maximum number of queued and encoder-held input frames. Append
 `--integer-motion-search` to measure Fast CABAC using full-pixel luma
-motion displacements or `--b-pictures` to allow a single non-reference
-B picture between eligible anchors.
+motion displacements. Append `--b-pictures` to allow a single non-reference
+B picture between eligible anchors. The options can be used together.
 
 ```sh
 Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000
@@ -180,6 +180,7 @@ Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 buf
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40 --integer-motion-search
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --integer-motion-search
 ```
 
 The operation client also measures complete ALAC/M4A and DTS Core/MKV audio:

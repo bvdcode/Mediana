@@ -20,18 +20,32 @@ namespace Mediana.OperationComparison
                 });
                 return H264EncodingComparison.TranscodeBaselineAsync(arguments[1], arguments[2], bitRate, parallelSlices);
             }
-            if (arguments.Length is >= 5 and <= 7 && arguments[0] == "h264-fast-cabac-transcode")
+            if (arguments.Length >= 5 && arguments[0] == "h264-fast-cabac-transcode")
             {
-                bool integerMotionSearch = arguments[^1] == "--integer-motion-search";
-                bool bidirectionalPrediction = arguments[^1] == "--b-pictures";
-                int schedulingArguments = integerMotionSearch || bidirectionalPrediction ? arguments.Length - 1 : arguments.Length;
-                (bool Buffered, int? FrameCapacity) scheduling = (arguments[4], schedulingArguments) switch
+                (bool Buffered, int? FrameCapacity, int FirstOption) scheduling = arguments[4] switch
                 {
-                    ("serial", 5) => (false, null),
-                    ("buffered", 5) => (true, null),
-                    ("groups", 6) => (false, int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture)),
+                    "serial" => (false, null, 5),
+                    "buffered" => (true, null, 5),
+                    "groups" when arguments.Length >= 6 =>
+                        (false, int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture), 6),
                     _ => throw new ArgumentException("Expected serial, buffered or groups followed by a frame capacity.")
                 };
+                bool integerMotionSearch = false;
+                bool bidirectionalPrediction = false;
+                for (int index = scheduling.FirstOption; index < arguments.Length; index++)
+                {
+                    switch (arguments[index])
+                    {
+                        case "--integer-motion-search" when !integerMotionSearch:
+                            integerMotionSearch = true;
+                            break;
+                        case "--b-pictures" when !bidirectionalPrediction:
+                            bidirectionalPrediction = true;
+                            break;
+                        default:
+                            throw new ArgumentException($"Unexpected Fast CABAC option '{arguments[index]}'.");
+                    }
+                }
                 return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
                     int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered,
                     scheduling.FrameCapacity, integerMotionSearch, bidirectionalPrediction);
