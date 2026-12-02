@@ -29,11 +29,11 @@ control / AVX2 medians.
 
 | Source | Elapsed s | CPU s | Peak RSS MiB |
 | --- | ---: | ---: | ---: |
-| Recorded film, 865 pictures | 131.38 / 127.62 | 131.38 / 127.62 | 131.38 / 127.62 |
-| Recorded scene join, 913 pictures | 124.50 / 127.00 | 124.50 / 127.00 | 124.50 / 127.00 |
-| Portrait recording, 180 pictures | 163.88 / 150.12 | 163.88 / 150.12 | 163.88 / 150.12 |
-| Synthetic motion, 432 pictures | 241.62 / 236.75 | 241.62 / 236.75 | 241.62 / 236.75 |
-| Continuous 180-second chapter, 4,321 pictures | 141.12 / 144.25 | 141.12 / 144.25 | 141.12 / 144.25 |
+| Recorded film, 865 pictures | 8.42 / 8.17 | 16.02 / 15.61 | 131.38 / 127.62 |
+| Recorded scene join, 913 pictures | 8.90 / 8.71 | 17.18 / 17.01 | 124.50 / 127.00 |
+| Portrait recording, 180 pictures | 6.85 / 6.79 | 12.21 / 12.10 | 163.88 / 150.12 |
+| Synthetic motion, 432 pictures | 7.18 / 7.27 | 13.57 / 13.58 | 241.62 / 236.75 |
+| Continuous 180-second chapter, 4,321 pictures | 55.18 / 54.98 | 105.97 / 106.94 | 141.12 / 144.25 |
 
 On the 180-second chapter, elapsed time is similar and the AVX2 build
 uses 0.97 more CPU seconds. The four short clips include gains on

@@ -22,5 +22,33 @@ decodes the video and AAC on every request with strictly increasing DTS
 in each track. Each fragment contains 144 video frames and 281 or 283
 AAC packets.
 
+## Complete transcodes
+
+The full-process Fast CABAC encode uses base QP25 on E cores 8 and 9.
+Three rotated process pairs reproduce the same MPEG-TS fingerprints in
+both builds. The High-profile checks with adaptive B transforms use one
+pair each, with independent FFmpeg decoding in every run.
+
+| Source | Elapsed s | CPU s | Peak RSS MiB |
+| --- | ---: | ---: | ---: |
+| Recorded film, 865 pictures | 8.83 / 8.63 | 16.41 / 16.39 | 129.50 / 129.25 |
+| Recorded scene join, 913 pictures | 9.11 / 9.12 | 17.58 / 17.59 | 134.00 / 122.62 |
+| Portrait recording, 180 pictures | 7.38 / 7.20 | 12.77 / 12.36 | 156.38 / 151.25 |
+| Synthetic motion, 432 pictures | 8.20 / 7.63 | 14.68 / 13.98 | 240.12 / 238.12 |
+| Continuous 180-second chapter, 4,321 pictures | 55.19 / 51.72 | 106.71 / 100.77 | 142.00 / 141.12 |
+| Recorded film, High profile | 8.85 / 8.77 | 17.00 / 16.77 | 131.25 / 124.88 |
+| Portrait recording, High profile | 7.37 / 7.42 | 12.80 / 12.59 | 158.25 / 175.50 |
+
+The following control pairs disable B pictures and continue to reconstruct
+all coded samples. These runs use E cores 10 and 11. The complete output
+is byte-identical within each pair.
+
+| Source | Elapsed s | CPU s | Peak RSS MiB |
+| --- | ---: | ---: | ---: |
+| Recorded film, 865 pictures | 10.03 / 10.12 | 18.92 / 18.76 | 130.50 / 130.62 |
+| Synthetic motion, 432 pictures | 8.02 / 8.10 | 15.00 / 15.06 | 234.75 / 229.75 |
+
+[Complete transcode timings](excerpts.jsonl) · [Anchor-only timings](anchor-only.jsonl)
+
 [Timings](measurements.jsonl) · [Output checks](validation.jsonl) ·
 [Seek and repeat checks](seek-validation.jsonl) · [Build and workload settings](metadata.json)
