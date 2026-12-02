@@ -57,7 +57,7 @@ namespace Mediana.Codecs.H264
             token.ThrowIfCancellationRequested();
             int x = position.X + (motionX >> 2);
             int y = position.Y + (motionY >> 2);
-            if (!HasQuietLumaResidual(source, IntegerLuma(interpolation, x, y), interpolation.SampleStride, limits.MaximumVariance))
+            if (!HasQuietLumaResidual(source, interpolation.IntegerLuma(x, y), interpolation.SampleStride, limits.MaximumVariance))
             {
                 return false;
             }
@@ -77,12 +77,6 @@ namespace Mediana.Codecs.H264
                 deferChroma = false;
             }
             return true;
-        }
-
-        private static ReadOnlySpan<byte> IntegerLuma(H264MotionReference interpolation, int x, int y)
-        {
-            int padding = interpolation.Range + 2;
-            return interpolation.Samples[((y + padding) * interpolation.SampleStride + x + padding)..];
         }
 
         private static bool HasQuietLumaResidual(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, int stride, int maximumVariance)

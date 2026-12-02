@@ -36,6 +36,30 @@ namespace Mediana.Tests
         public void SpatialAndTemporalSeedsRecoverTranslationsWithoutExceedingTheSearchRange() => H264MotionSeedingTestInput.Verify();
 
         [Theory]
+        [InlineData(16)]
+        [InlineData(32)]
+        public void IntegerMotionReferenceRetainsOnlyIntegerAndCoarseSamples(int range)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, FrameMbsOnly = true, Width = 32, Height = 32 };
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using H264Picture picture = new(sequence, allocator, H264SliceKind.P);
+            new Random(7130).NextBytes(picture.Plane(0));
+            long pictureBytes = allocator.AllocatedBytes;
+            using (H264MotionReference integer = new(picture, range, allocator, shareTiles: true, integerMotionSearch: true))
+            {
+                integer.Prepare(picture, default);
+                Assert.Equal(integer.Samples.Length + integer.QuarterLuma.Length, allocator.AllocatedBytes - pictureBytes);
+                Assert.Equal(range > H264MotionReference.LocalSearchRange, integer.HasQuarterLuma);
+                Assert.True(integer.Horizontal.IsEmpty && integer.Vertical.IsEmpty && integer.Diagonal.IsEmpty);
+                using H264MotionReference fractional = new(picture, range, allocator);
+                fractional.Prepare(picture, default);
+                Assert.True(fractional.Samples.SequenceEqual(integer.Samples));
+                Assert.True(fractional.QuarterLuma.SequenceEqual(integer.QuarterLuma));
+            }
+            Assert.Equal(pictureBytes, allocator.AllocatedBytes);
+        }
+
+        [Theory]
         [InlineData(5, -3, false, false)]
         [InlineData(-4, 8, false, false)]
         [InlineData(57, -41, true, false)]

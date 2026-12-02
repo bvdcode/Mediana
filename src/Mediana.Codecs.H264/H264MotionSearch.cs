@@ -387,7 +387,7 @@ namespace Mediana.Codecs.H264
             int y = position.Y + (motionY >> 2);
             if (copyIntegerSamples && ((motionX | motionY) & 3) == 0)
             {
-                H264BlockRows.Copy(IntegerLuma(interpolation, x, y), interpolation.SampleStride, prediction[..256], 16, 16, 16);
+                H264BlockRows.Copy(interpolation.IntegerLuma(x, y), interpolation.SampleStride, prediction[..256], 16, 16, 16);
             }
             else
             {

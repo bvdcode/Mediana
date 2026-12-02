@@ -70,7 +70,7 @@ namespace Mediana.Codecs.H264
             int lumaDifference;
             if (((nextX | nextY) & 3) == 0)
             {
-                ReadOnlySpan<byte> samples = IntegerLuma(cache, x, y);
+                ReadOnlySpan<byte> samples = cache.IntegerLuma(x, y);
                 lumaDifference = H264SampleDifference.Sum16x16(source[..256], samples, cache.SampleStride, limit);
                 if (lumaDifference > limit)
                 {

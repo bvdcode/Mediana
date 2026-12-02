@@ -35,11 +35,16 @@ namespace Mediana.Codecs.H264
             rows = checked(picture.Height + range * 2 + 1);
             SampleStride = checked(HalfStride + 5);
             sampleBytes = checked(SampleStride * (rows + 5));
-            planeBytes = checked(HalfStride * rows);
-            tileColumns = (HalfStride + TileWidth - 1) / TileWidth;
-            tileCount = checked(tileColumns * ((rows + TileHeight - 1) / TileHeight));
+            int filterBytes = 0;
+            if (!integerMotionSearch)
+            {
+                planeBytes = checked(HalfStride * rows);
+                tileColumns = (HalfStride + TileWidth - 1) / TileWidth;
+                tileCount = checked(tileColumns * ((rows + TileHeight - 1) / TileHeight));
+                filterBytes = checked(planeBytes * 3 + TileWidth * 12 * sizeof(short) + tileCount);
+            }
             quarterBytes = range > LocalSearchRange ? checked((pictureWidth / H264QuarterLuma.Scale) * (pictureHeight / H264QuarterLuma.Scale)) : 0;
-            if (shareTiles)
+            if (shareTiles && tileCount != 0)
             {
                 filterLocks = new Lock[16];
                 for (int index = 0; index < filterLocks.Length; index++)
@@ -47,7 +52,7 @@ namespace Mediana.Codecs.H264
                     filterLocks[index] = new();
                 }
             }
-            storage = allocator.Allocate(checked(sampleBytes + planeBytes * 3 + TileWidth * 12 * sizeof(short) + quarterBytes + tileCount));
+            storage = allocator.Allocate(checked(sampleBytes + filterBytes + quarterBytes));
         }
 
         private Span<byte> QuarterPlane => storage.Span[^(tileCount + quarterBytes)..^tileCount];
@@ -63,6 +68,12 @@ namespace Mediana.Codecs.H264
         public ReadOnlySpan<byte> Horizontal => storage.Span.Slice(sampleBytes, planeBytes);
         public ReadOnlySpan<byte> Vertical => storage.Span.Slice(sampleBytes + planeBytes, planeBytes);
         public ReadOnlySpan<byte> Diagonal => storage.Span.Slice(sampleBytes + planeBytes * 2, planeBytes);
+
+        public ReadOnlySpan<byte> IntegerLuma(int x, int y)
+        {
+            int padding = Range + 2;
+            return Samples[((y + padding) * SampleStride + x + padding)..];
+        }
 
         public void Prepare(H264Picture picture, CancellationToken token)
         {
