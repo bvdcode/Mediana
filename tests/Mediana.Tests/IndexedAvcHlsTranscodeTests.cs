@@ -15,16 +15,18 @@ namespace Mediana.Tests
     public class IndexedAvcHlsTranscodeTests
     {
         [Theory]
-        [InlineData(2, false)]
-        [InlineData(3, true)]
-        public async Task AlignedGroupsReadEachAccessUnitOnceAndMatchOrderedEncoding(int parallelGroups, bool scale)
+        [InlineData(2, false, 2)]
+        [InlineData(3, true, 2)]
+        [InlineData(3, true, 4)]
+        public async Task AlignedGroupsReadEachAccessUnitOnceAndMatchOrderedEncoding(int parallelGroups, bool scale, int cadenceSeconds)
         {
             MediaBufferAllocator allocator = new(8 * 1024 * 1024);
             await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
             await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
-            await using AvcHlsTranscodeSession session = Create(reader, allocator, scale);
+            await using AvcHlsTranscodeSession session = Create(reader, allocator, scale, cadenceSeconds);
             long retained = allocator.AllocatedBytes;
-            int groups = Math.Min(parallelGroups, Environment.ProcessorCount + 1);
+            int encodedGroups = (6 + cadenceSeconds - 1) / cadenceSeconds;
+            int groups = Math.Min(encodedGroups, Math.Min(parallelGroups, Environment.ProcessorCount + 1));
             AvcHlsSegmentOptions options = new() { ParallelVideoGroupLimit = parallelGroups };
             foreach (int segment in new[] { 1, 0, 1 })
             {
@@ -37,7 +39,7 @@ namespace Mediana.Tests
                 int first = segment * 30;
                 int packets = segment == 0 ? 31 : 30;
                 long[] expectedOpeners = Enumerable.Range(0, groups)
-                    .Select(group => reader.GetSampleInfo(0, first + group * 3 / groups * 10).Offset).ToArray();
+                    .Select(group => reader.GetSampleInfo(0, first + group * encodedGroups / groups * cadenceSeconds * 5).Offset).ToArray();
                 long[] expectedOffsets = Enumerable.Range(first, packets).Select(index => reader.GetSampleInfo(0, index).Offset).Order().ToArray();
                 Assert.Equal(expectedOpeners, source.Reads.Take(groups).Select(read => read.Offset));
                 Assert.Equal(expectedOffsets, source.Reads.Select(read => read.Offset).Order());
@@ -110,11 +112,12 @@ namespace Mediana.Tests
             Assert.Equal(retained, allocator.AllocatedBytes);
         }
 
-        private static AvcHlsTranscodeSession Create(Mp4Reader reader, MediaBufferAllocator allocator, bool scale)
+        private static AvcHlsTranscodeSession Create(Mp4Reader reader, MediaBufferAllocator allocator, bool scale, int cadenceSeconds = 2)
         {
             VideoPreparationOptions? preparation = scale ? new() { MaximumWidth = 32 } : null;
             return AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), Format(),
-                new MediaDuration(6, new(1, 1)), allocator, Encoder(), preparation);
+                new MediaDuration(6, new(1, 1)), allocator,
+                Encoder() with { KeyFrameInterval = TimeSpan.FromSeconds(cadenceSeconds) }, preparation);
         }
 
         private static H264EncoderOptions Encoder() => new() { EntropyCoding = H264EntropyCoding.Cabac, Deblocking = new() };

@@ -92,16 +92,24 @@ namespace Mediana
                 }
                 if (index > from && timing.IsKeyFrame == true)
                 {
-                    if (CompareDuration(boundaries[^1].Time, pts, cadence) != 0 ||
-                        !EndsAt(presentation, track, latest, greatest, pts, token))
+                    int comparison = CompareDuration(boundaries[^1].Time, pts, cadence);
+                    if (comparison > 0)
                     {
                         return null;
                     }
-                    boundaries.Add((index, pts));
-                    latest = index;
-                    greatest = pts;
+                    if (comparison == 0)
+                    {
+                        if (!EndsAt(presentation, track, latest, greatest, pts, token))
+                        {
+                            return null;
+                        }
+                        boundaries.Add((index, pts));
+                        latest = index;
+                        greatest = pts;
+                        continue;
+                    }
                 }
-                else if (pts.CompareTo(greatest) > 0)
+                if (pts.CompareTo(greatest) > 0)
                 {
                     greatest = pts;
                     latest = index;
