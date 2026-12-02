@@ -79,7 +79,8 @@ namespace Mediana.Codecs.H264
         internal static (int X, int Y, int Difference) SelectWithDifference<TAnalysis>(H264SourceMacroblock input,
             H264Picture reference, H264Picture target, int x, int y, int range, Span<byte> prediction,
             CancellationToken token, H264MotionReference? interpolation, int quantizer, out int estimatedVectorBits,
-            bool lumaFirst, scoped ref H264FastIntraProbe probe, (int X, int Y)? preparedPredictor = null)
+            bool lumaFirst, scoped ref H264FastIntraProbe probe, (int X, int Y)? preparedPredictor = null,
+            H264IntegerMotionLimits? integerMotionLimits = null)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
             token.ThrowIfCancellationRequested();
@@ -151,7 +152,8 @@ namespace Mediana.Codecs.H264
                 return (search.motionX, search.motionY, search.best);
             }
             (int integerX, int integerY) = (search.motionX, search.motionY);
-            bool quietInteger = search.Refine<TAnalysis>(range, token, interpolation, lumaFirst);
+            H264IntegerMotionLimits? refinementLimits = integerMotionLimits ?? (lumaFirst ? H264IntegerMotionLimits.FastCabac : null);
+            bool quietInteger = search.Refine<TAnalysis>(range, token, interpolation, refinementLimits);
             if (lumaFirstRefinement)
             {
                 search.Evaluate(integerX, integerY);
@@ -163,7 +165,7 @@ namespace Mediana.Codecs.H264
             }
             else
             {
-                search.WritePrediction(quietInteger);
+                search.WritePrediction(quietInteger || integerMotionLimits.HasValue);
             }
             estimatedVectorBits = search.bestVectorBits;
             return (search.motionX, search.motionY, search.best);
@@ -374,7 +376,7 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private void WritePrediction(bool quietInteger)
+        private void WritePrediction(bool copyIntegerSamples)
         {
             if (interpolation is null)
             {
@@ -383,7 +385,7 @@ namespace Mediana.Codecs.H264
             }
             int x = position.X + (motionX >> 2);
             int y = position.Y + (motionY >> 2);
-            if (quietInteger && ((motionX | motionY) & 3) == 0)
+            if (copyIntegerSamples && ((motionX | motionY) & 3) == 0)
             {
                 H264BlockRows.Copy(IntegerLuma(interpolation, x, y), interpolation.SampleStride, prediction[..256], 16, 16, 16);
             }

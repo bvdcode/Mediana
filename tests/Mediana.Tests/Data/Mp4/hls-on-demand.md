@@ -14,7 +14,7 @@ sample and presentation time must match the reference.
 | File | SHA-256 |
 | --- | --- |
 | hls-on-demand.mp4 | 7aea1cc0dc7b88aa64cf0e94c92d79f10ca73178486f4261d045f7639f8c099a |
-| hls-on-demand.encoded-segments.yuv | e48e9db8a22a79c961fe9c55a1b14f2637cedb607fb8974a2bf2baf9bcc17c57 |
+| hls-on-demand.encoded-segments.yuv | 177ada0f29ead0b9d000a42dcbc0561d0e844d76ccff1b16f9fafaf22a14c70c |
 
 Source generation:
 

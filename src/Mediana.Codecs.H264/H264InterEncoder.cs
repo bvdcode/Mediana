@@ -40,7 +40,7 @@ namespace Mediana.Codecs.H264
                     (int predictedX, int predictedY) = H264MotionPrediction.Predict(target, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
                     (int motionX, int motionY, int difference) = H264MotionSearch.SelectWithDifference<H264FastMacroblockAnalysis>(source, reference, target, x, y,
                         options.MotionSearchRange, prediction, token, interpolation, quantizer, out _, lumaFirst: false, ref probe,
-                        preparedPredictor: (predictedX, predictedY));
+                        preparedPredictor: (predictedX, predictedY), integerMotionLimits: H264IntegerMotionLimits.Cavlc);
                     H264FastIntraScore? spatial = probe.Selected ? probe.Score : null;
                     if (spatial is H264FastIntraScore intra)
                     {

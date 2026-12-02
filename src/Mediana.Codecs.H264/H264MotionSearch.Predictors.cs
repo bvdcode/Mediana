@@ -112,7 +112,7 @@ namespace Mediana.Codecs.H264
             }
             if (preparedLuma < 0)
             {
-                WritePrediction(quietInteger: true);
+                WritePrediction(copyIntegerSamples: true);
                 preparedLuma = H264SampleDifference.Sum16x16(source[..256], prediction[..256], 16, lumaLimit);
             }
             return preparedLuma <= lumaLimit && best - preparedLuma <= chromaLimit && HasBalancedResidual(lumaLimit / 16);

@@ -6,7 +6,7 @@ namespace Mediana.Codecs.H264
     internal ref partial struct H264MotionSearch
     {
         private bool Refine<TAnalysis>(int range, CancellationToken token, H264MotionReference? interpolation,
-            bool allowQuietInteger)
+            H264IntegerMotionLimits? limits)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
             if (range == 0 || (best == 0 && motionX == predicted.X && motionY == predicted.Y))
@@ -23,8 +23,8 @@ namespace Mediana.Codecs.H264
             }
             else
             {
-                quietInteger = allowQuietInteger && !TAnalysis.Enabled &&
-                    TryKeepIntegerMotion(interpolation, token);
+                quietInteger = !TAnalysis.Enabled && limits is H264IntegerMotionLimits threshold &&
+                    TryKeepIntegerMotion(interpolation, threshold, token);
                 if (!quietInteger)
                 {
                     H264LumaNeighborhood neighborhood = new(interpolation,
@@ -38,9 +38,9 @@ namespace Mediana.Codecs.H264
             return quietInteger;
         }
 
-        private bool TryKeepIntegerMotion(H264MotionReference interpolation, CancellationToken token)
+        private bool TryKeepIntegerMotion(H264MotionReference interpolation, H264IntegerMotionLimits limits, CancellationToken token)
         {
-            const int maximumDifference = H264SourceMacroblock.ByteCount * 3 / 2;
+            int maximumDifference = limits.MaximumDifference;
             const int minimumIntegerGain = 32;
             if (best > maximumDifference ||
                 (interpolation.RequireIntegerGain && ((motionX | motionY) == 0 ||
@@ -52,7 +52,7 @@ namespace Mediana.Codecs.H264
             token.ThrowIfCancellationRequested();
             int x = position.X + (motionX >> 2);
             int y = position.Y + (motionY >> 2);
-            if (!HasQuietLumaResidual(source, IntegerLuma(interpolation, x, y), interpolation.SampleStride))
+            if (!HasQuietLumaResidual(source, IntegerLuma(interpolation, x, y), interpolation.SampleStride, limits.MaximumVariance))
             {
                 return false;
             }
@@ -80,13 +80,12 @@ namespace Mediana.Codecs.H264
             return interpolation.Samples[((y + padding) * interpolation.SampleStride + x + padding)..];
         }
 
-        private static bool HasQuietLumaResidual(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, int stride)
+        private static bool HasQuietLumaResidual(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, int stride, int maximumVariance)
         {
             const int samples = 16;
             const int maximumSum = samples;
-            const int maximumVariance = 4;
-            const int maximumCenteredEnergy = samples * samples * maximumVariance;
-            const int maximumEnergy = (maximumCenteredEnergy + maximumSum * maximumSum) / samples;
+            int maximumCenteredEnergy = samples * samples * maximumVariance;
+            int maximumEnergy = (maximumCenteredEnergy + maximumSum * maximumSum) / samples;
             int sum = 0;
             int energy = 0;
             for (int row = 2; row < 16; row += 4)
