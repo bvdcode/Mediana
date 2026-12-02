@@ -23,6 +23,7 @@ physical P cores.
 | Baseline/CAVLC, buffered with integer motion refinement limits | 3 | 2, 4 | 613.227 / 312.746 | 810.460 / 505.480 | 55.50 / 138.61 | 2,319,424,996 / 2,276,162,812 |
 | Fast CABAC, buffered | 1 | 0, 6 | 641.490 / 326.574 | 891.382 / 571.638 | 69.38 / 170.95 | 907,384,256 / 674,805,884 |
 | Fast CABAC, independent GOPs | 3 | 0, 6 | 519.162 / 348.735 | 984.590 / 584.799 | 165.18 / 173.59 | 907,384,256 / 674,805,884 |
+| Fast CABAC, independent GOPs at `8b9e1775` | 1 | 0, 6 | 517.990 / 408.356 | 973.824 / 678.914 | 165.75 / 172.44 | 907,384,256 / 674,805,884 |
 
 The Mediana serial and original buffered Baseline/CAVLC outputs are
 byte-identical. The original buffered median
@@ -62,6 +63,14 @@ and 0.5% more CPU than the buffered observation.
 At the observed medians, independent GOP encoding uses 1.49× the elapsed
 time and 1.68× the CPU time of its reference. It produces 34.5% more
 MPEG-TS bytes at near-equal PSNR.
+
+The repeat at `8b9e1775` uses 1.27× the elapsed time and 1.43× the CPU
+time of its paired FFmpeg run. Mediana elapsed time is within 0.3% of its
+earlier median, and FFmpeg elapsed time is 17.1% higher than its earlier
+median. Both transports reproduce their earlier SHA-256 values. Full
+decode checks all 43,201 pictures with PSNR of 45.404 / 45.403 dB and
+SSIM of 0.987800 / 0.990958. Both streams have strictly increasing DTS.
+[Repeat measurements and validation](current-fast-cabac.json).
 
 ## Parallel Baseline slices
 
