@@ -79,6 +79,28 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void ShortRunWithPartiallyBufferedCodePreservesEmulationPreventionBytes()
+        {
+            H264BitReader bits = new([0xff, 0, 0, 3, 1, 0x80]);
+            Assert.Equal(31u, bits.ReadBits(5));
+            Assert.Equal(0, H264CavlcTables.RunBefore[6].Read(ref bits));
+            Assert.Equal(8, bits.BitPosition);
+            Assert.Equal(1u, bits.ReadBits(24));
+            bits.ReadTrailingBits();
+        }
+
+        [Fact]
+        public void ShortRunWithPrefetchedWordPreservesFollowingSyntaxPosition()
+        {
+            H264BitReader bits = new([0xff, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77]);
+            bits.ReadBits(29);
+            Assert.Equal(4, H264CavlcTables.RunBefore[6].Read(ref bits));
+            Assert.Equal(32, bits.BitPosition);
+            Assert.Equal(0x44556677u, bits.ReadBits(32));
+            Assert.Equal(64, bits.BitPosition);
+        }
+
+        [Fact]
         public void ReadsChromaDcWithItsOwnCoefficientAndZeroTables()
         {
             H264BitReader bits = new(H264TestBits.Rbsp("001 01 01 0"));
