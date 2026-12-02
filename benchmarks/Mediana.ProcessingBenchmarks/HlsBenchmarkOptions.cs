@@ -15,6 +15,7 @@ namespace Mediana.ProcessingBenchmarks
         public int? Quantizer { get; init; }
         public int? MotionSearchRange { get; init; }
         public bool IntegerMotionSearch { get; init; }
+        public bool BidirectionalPrediction { get; init; }
         public bool TemporalQuantization { get; init; }
         public AvcHlsSegmentOptions Segments { get; init; } = new();
 
@@ -28,6 +29,7 @@ namespace Mediana.ProcessingBenchmarks
                 EntropyCoding = H264EntropyCoding.Cabac,
                 Deblocking = new(),
                 IntegerMotionSearch = IntegerMotionSearch,
+                BidirectionalPrediction = BidirectionalPrediction ? new() : null,
                 TemporalQuantization = TemporalQuantization
             };
             return MotionSearchRange is int range ? encoder with { MotionSearchRange = range } : encoder;
@@ -47,6 +49,11 @@ namespace Mediana.ProcessingBenchmarks
                 if (name == "--integer-motion-search")
                 {
                     options = options with { IntegerMotionSearch = true };
+                    continue;
+                }
+                if (name == "--b-pictures")
+                {
+                    options = options with { BidirectionalPrediction = true };
                     continue;
                 }
                 if (++index == args.Length || !int.TryParse(args[index], NumberStyles.None, CultureInfo.InvariantCulture, out int value))
@@ -80,6 +87,10 @@ namespace Mediana.ProcessingBenchmarks
             if (options.IntegerMotionSearch && options.Quantizer is null)
             {
                 throw new ArgumentException("--integer-motion-search requires --cabac-qp.");
+            }
+            if (options.BidirectionalPrediction && options.Quantizer is null)
+            {
+                throw new ArgumentException("--b-pictures requires --cabac-qp.");
             }
             return options;
         }

@@ -23,7 +23,8 @@ namespace Mediana.OperationComparison
             if (arguments.Length is >= 5 and <= 7 && arguments[0] == "h264-fast-cabac-transcode")
             {
                 bool integerMotionSearch = arguments[^1] == "--integer-motion-search";
-                int schedulingArguments = integerMotionSearch ? arguments.Length - 1 : arguments.Length;
+                bool bidirectionalPrediction = arguments[^1] == "--b-pictures";
+                int schedulingArguments = integerMotionSearch || bidirectionalPrediction ? arguments.Length - 1 : arguments.Length;
                 (bool Buffered, int? FrameCapacity) scheduling = (arguments[4], schedulingArguments) switch
                 {
                     ("serial", 5) => (false, null),
@@ -33,7 +34,7 @@ namespace Mediana.OperationComparison
                 };
                 return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
                     int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered,
-                    scheduling.FrameCapacity, integerMotionSearch);
+                    scheduling.FrameCapacity, integerMotionSearch, bidirectionalPrediction);
             }
             if (arguments.Length is >= 6 and <= 10 && arguments[0] == "h264-encode")
             {
