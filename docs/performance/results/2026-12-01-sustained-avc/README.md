@@ -191,6 +191,33 @@ verified fingerprints. The two short HLS measurements use the
 
 [Timings, settings and decoded results](bidirectional-adaptive.json).
 
+### Grouped source CAVLC decoding
+
+Two rotations in reverse order compare the original CAVLC decoder with
+the grouped implementation during the same 30-minute Fast CABAC transcode.
+Both Mediana builds use base QP25, B pictures, temporal quantization and
+a 40-frame group queue. All processes are pinned to P cores 0 and 6.
+Values are medians from the two rotations.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM | Other CPU (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, original decoder | 484.52 | 906.17 | 186.75 | 906,216,212 | 45.295282 | 0.987919 | 30.24 |
+| Mediana, grouped CAVLC | 455.53 | 857.27 | 185.94 | 906,216,212 | 45.295282 | 0.987919 | 22.95 |
+| FFmpeg/libx264 veryfast | 425.69 | 688.70 | 171.75 | 674,805,884 | 45.403264 | 0.990958 | 89.85 |
+
+The grouped decoder changes elapsed time by -5.98%
+and CPU time by -5.40% against the original decoder.
+Elapsed and CPU change -13.10% and -12.93% in the first order,
+then +1.60% and +2.86% in reverse order.
+Both builds reproduce their earlier independently decoded transport hash
+and the same 43,201-frame presentation timeline with strictly increasing DTS.
+The grouped decoder uses 1.07× elapsed time,
+1.24× CPU time and
+1.34× transport bytes relative to the paired libx264 runs.
+Pinned-core background activity varies throughout the measurements.
+
+[Complete timings, settings and output checks](grouped-cavlc.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
