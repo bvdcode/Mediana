@@ -237,6 +237,30 @@ with strictly increasing DTS.
 [Full libx264 timing and validation](adaptive-b-x264-high.json) ·
 [Cold HLS requests at 720p and 540p](../2026-12-02-h264-adaptive-b-offset/README.md)
 
+### Anchor quantization at matched PSNR and SSIM
+
+All 41 fresh-process observations use the same Native AOT executable on
+physical P cores 2 and 4. B pictures keep offset +5. The middle column
+disables only macroblock-level quantizer offsets on the anchors, preserving
+the keyframe QP adjustment. The last column combines the temporal offsets
+with a mean-centered adjustment from reduced-luma activity.
+
+| Source | Size with uniform anchor QP | Size with temporal offsets plus activity |
+| --- | ---: | ---: |
+| 720p film | +15.66% | -0.71% |
+| 720p source join | +1.38% | +3.33% |
+| 1080×1920 phone | +0.61% | +0.79% |
+| 1080p synthetic | -0.94% | -3.20% |
+
+Each value compares against the existing temporal offsets at base QP25.
+Size estimates use logarithmic interpolation within the observed PSNR
+and SSIM curves and take the larger of the two estimates. The uniform
+arm needs a finer base QP to reach the control quality on the film and
+source join. The activity adjustment changes size in both directions
+across the sources. FFmpeg verifies every output and its clocks.
+
+[Quality points, CPU, memory and matched-size estimates](anchor-quantizer-allocation-excerpts.jsonl)
+
 ### Grouped source CAVLC decoding
 
 Two rotations in reverse order compare the original CAVLC decoder with
