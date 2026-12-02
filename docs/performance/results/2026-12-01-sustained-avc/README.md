@@ -20,15 +20,19 @@ two physical P cores.
 | Baseline/CAVLC, serial | 2, 4 | 1,059.499 / 357.022 | 999.791 / 540.943 | 72.38 / 139.27 | 2,319,701,168 / 2,276,207,932 |
 | Baseline/CAVLC, buffered | 2, 4 | 793.794 / 291.447 | 1,023.310 / 497.788 | 66.50 / 138.73 | 2,319,701,168 / 2,276,335,396 |
 | Fast CABAC, buffered | 0, 6 | 641.490 / 326.574 | 891.382 / 571.638 | 69.38 / 170.95 | 907,384,256 / 674,805,884 |
+| Fast CABAC, independent GOPs | 0, 6 | 466.925 / 358.780 | 896.225 / 605.916 | 167.19 / 173.59 | 907,384,256 / 674,805,884 |
 
 The two Mediana Baseline/CAVLC outputs are byte-identical. The buffered arm
 reduces measured elapsed time by 25.1% against the serial arm. The paired
 reference times also varied between the two runs. Both Baseline encoders target
 10 Mbit/s and use a two-second rate-control buffer.
 
-The Fast CABAC arm uses Mediana QP26 with temporal quantization and x264
-CRF18.45. Mediana takes 1.96× the reference elapsed time and produces 34.5%
-more MPEG-TS bytes at the near-equal measured PSNR.
+The Fast CABAC arms use Mediana QP26 with temporal quantization and x264
+CRF18.45. The independent GOP arm allows up to 40 queued or encoder-held input
+frames. It reduces measured Mediana elapsed time by 27.2% while CPU time rises
+0.5% and both programs reproduce their buffered-arm output SHA-256 values.
+The independent GOP arm takes 1.30× the elapsed time and 1.48× the CPU time of
+its reference, with 34.5% more MPEG-TS bytes at the near-equal measured PSNR.
 
 ## Independent decode
 
@@ -42,10 +46,11 @@ check decoded complete outputs matching the timed SHA-256 values.
 | Baseline/CAVLC, serial | 45.339201 / 48.890055 | 0.989317 / — |
 | Baseline/CAVLC, buffered | 45.339201 / 48.890630 | 0.989317 / 0.996267 |
 | Fast CABAC, buffered | 45.404394 / 45.403264 | 0.987800 / 0.990958 |
+| Fast CABAC, independent GOPs | 45.404394 / 45.403264 | 0.987800 / 0.990958 |
 
-The buffered CAVLC output DTS are strictly increasing in both files. After
-subtracting each stream's first PTS, the maximum source deviation is
-1/180,000 s for Mediana and 1/800 s for FFmpeg.
+The buffered CAVLC and independent GOP pairs have strictly increasing output
+DTS. After subtracting each stream's first PTS, the maximum source deviation
+is 1/180,000 s for Mediana and 1/800 s for FFmpeg in both pairs.
 
 [Process timings](measurements.jsonl) · [Decoded output checks](validation.jsonl) ·
 [Input hashes, builds and exact command templates](metadata.json) ·
