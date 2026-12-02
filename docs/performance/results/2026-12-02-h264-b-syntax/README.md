@@ -22,6 +22,22 @@ decodes the video and AAC on every request with strictly increasing DTS
 in each track. Each fragment contains 144 video frames and 281 or 283
 AAC packets.
 
+## B-picture workspace allocation
+
+Both builds omit disposable B-picture reconstruction. The candidate
+allocates syntax data and omits the unused pixel surface. Three further
+rotated pairs per size use the same HLS settings on E cores 8 and 9.
+The control / candidate medians are below.
+
+| Output | Elapsed s | CPU s | Peak RSS MiB |
+| --- | ---: | ---: | ---: |
+| 1280×720 | 1.51 / 1.53 | 2.76 / 2.79 | 92.38 / 88.38 |
+| 960×540 | 1.20 / 1.21 | 2.26 / 2.26 | 77.88 / 75.50 |
+
+The initialization and media bytes match each prior rendition. The
+2, 0, 1 and 2 requests also match the prior fingerprints and independently
+decode both tracks with the same video and audio clocks.
+
 ## Complete transcodes
 
 The full-process Fast CABAC encode uses base QP25 on E cores 8 and 9.

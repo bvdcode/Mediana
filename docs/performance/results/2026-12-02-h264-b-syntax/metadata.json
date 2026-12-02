@@ -85,5 +85,14 @@
       "groups",
       "40"
     ]
+  },
+  "syntax_workspace": {
+    "control_codec_revision": "47146824",
+    "mediana_revision": "b0c34019",
+    "executable_sha256": {
+      "alternative": "4b00509c362dd7c83cfdde8fefde8f5f58f7f2b43dea60118e1c6f009ee0fea2",
+      "mediana": "174290b5706ad69e8577813617e2e77629d34f0bac42bea0f3f281b3d329333d"
+    },
+    "common_hls_settings": true
   }
 }
