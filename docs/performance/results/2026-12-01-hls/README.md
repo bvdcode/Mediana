@@ -82,6 +82,13 @@ more than its Main configuration on the shared input. In the separate
 FFmpeg-area comparison, Mediana and x264 Main use 59,767 and 63,593
 bytes in key pictures, and 1,487,786 and 898,096 bytes in P pictures.
 
+The decoder's CABAC bit positions separate the 720p P-picture cost by
+macroblock type. On the shared samples, the two streams consume about
+1,485 and 1,078 kB of P-picture CABAC data. Intra macroblocks within those
+pictures account for 394 and 163 kB, respectively. Both streams have the
+same picture count and reconstruct exactly the same samples with and
+without bit-position measurement.
+
 ## Size and quality
 
 Each pair uses a measured quality point within 0.2 dB PSNR of the other

@@ -84,6 +84,24 @@ and PSNR changes by -0.019 dB. Both Mediana modes preserve all
 The parallel arm uses 1.98× the elapsed time of libx264 in this observation.
 [Measurements and output checks](parallel-slices.json).
 
+## CAVLC residual writing
+
+Two paired Native AOT runs per excerpt use physical E cores 10 and 11.
+The two builds differ only in how the CAVLC writer enumerates nonzero
+coefficients. Both use buffered Baseline/CAVLC, a 10 Mbit/s target and one
+slice per picture. Results are **previous writer / nonzero mask** medians.
+
+| Source | Frames | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| 1280×720 film | 865 | 12.227 / 11.373 | 16.890 / 15.840 | 51.56 / 51.50 |
+| 1280×720 with a source join | 913 | 13.603 / 13.098 | 19.140 / 18.600 | 49.13 / 49.19 |
+| Synthetic 1920×1080 | 432 | 8.235 / 8.118 | 12.940 / 12.955 | 75.63 / 74.44 |
+| Phone 1080×1920 | 180 | 7.635 / 7.586 | 12.970 / 12.760 | 72.25 / 71.25 |
+
+Every transport matches the independently decoded fingerprint for its
+source. The two writers produce identical frames, clocks and file size in
+these runs.
+
 ## Independent decode
 
 Values are **Mediana / FFmpeg**. FFmpeg verified all 43,201 pictures of each
