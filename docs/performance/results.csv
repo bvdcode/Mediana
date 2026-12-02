@@ -62,3 +62,5 @@ hls-b-deblocking-1280x720,1.5,2.86,96731136,1.57,2.8899999999999997,97124352,res
 hls-b-deblocking-960x540,1.2,2.14,81264640,1.19,2.25,81526784,results/2026-12-02-h264-b-deblocking/README.md,"Identical package size and clock, PSNR +0.056 dB, SSIM +0.000316",Intel Core i5-12450H
 hls-cavlc-prefix-lookup-1280x720,1.49,2.5100000000000002,96862208,1.3,2.42,96993280,results/2026-12-02-h264-cavlc-prefix/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
 hls-cavlc-prefix-lookup-960x540,1.1,1.94,81657856,1.09,1.9000000000000001,81657856,results/2026-12-02-h264-cavlc-prefix/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
+hls-avx2-luma-groups-1280x720,1.74,3.09,96731136,1.63,3.02,96731136,results/2026-12-02-h264-avx2-luma/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
+hls-avx2-luma-groups-960x540,1.38,2.49,81526784,1.3,2.45,81526784,results/2026-12-02-h264-avx2-luma/README.md,Byte-identical output with 144 video frames and 283 AAC packets,Intel Core i5-12450H
