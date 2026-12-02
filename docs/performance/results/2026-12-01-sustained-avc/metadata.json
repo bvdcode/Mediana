@@ -427,7 +427,7 @@
       2,
       4
     ],
-    "repeats": 1,
+    "repeats": 3,
     "scope": "fresh process, complete command, warm filesystem cache",
     "output_storage": "temporary decoded pair, validation and removal outside timing",
     "resource_accounting": {
@@ -516,6 +516,11 @@
         "bytes": 1259053613,
         "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313"
       }
+    ],
+    "measurement_order": [
+      "mediana first",
+      "mediana first",
+      "alternative first"
     ]
   }
 }
