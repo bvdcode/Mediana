@@ -1,0 +1,300 @@
+{
+  "metadata": {
+    "cpus": [
+      0,
+      6
+    ],
+    "modes": [
+      "ordinary",
+      "parallel",
+      "alternative"
+    ],
+    "bitrate": 10000000,
+    "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "executable_sha256": "7cd80e89398990acfe23453d2bbcab0b765190f481f8e750db27512632d64c50",
+    "reference_arguments": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-xerror",
+      "-threads",
+      "2",
+      "-i",
+      "{input}",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "2",
+      "-preset",
+      "veryfast",
+      "-profile:v",
+      "baseline",
+      "-level:v",
+      "4.1",
+      "-pix_fmt",
+      "yuv420p",
+      "-b:v",
+      "10000000",
+      "-maxrate",
+      "10000000",
+      "-bufsize",
+      "20000000",
+      "-g",
+      "48",
+      "-keyint_min",
+      "48",
+      "-sc_threshold",
+      "0",
+      "-fps_mode",
+      "passthrough",
+      "-mpegts_copyts",
+      "1",
+      "-output_ts_offset",
+      "1",
+      "-muxdelay",
+      "0",
+      "-f",
+      "mpegts",
+      "{output}"
+    ],
+    "threads": 2,
+    "validation": "complete independent decode and packet timing",
+    "benchmark_command": [
+      "h264-baseline-transcode",
+      "{input}",
+      "{output}",
+      "10000000",
+      "slices"
+    ]
+  },
+  "measurements": {
+    "ordinary": {
+      "cpu_counters_after": {
+        "cpu0": [
+          22772288,
+          841034,
+          7240604,
+          48301219,
+          3493414,
+          0,
+          398459,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          24761456,
+          977603,
+          6502530,
+          51162273,
+          3785832,
+          0,
+          30262,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_counters_before": {
+        "cpu0": [
+          22726882,
+          840887,
+          7238049,
+          48288287,
+          3492890,
+          0,
+          398345,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          24717722,
+          977493,
+          6499556,
+          51147237,
+          3784885,
+          0,
+          30260,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_seconds": 867.3100000000001,
+      "cpus": [
+        0,
+        6
+      ],
+      "elapsed_seconds": 630.433705940959,
+      "mode": "ordinary",
+      "output_bytes": 2319424996,
+      "output_sha256": "740e4fdc016a669426cba22de25f5ea8dcd212368d14dafacf618b9b1b41e7fb",
+      "peak_rss_bytes": 61997056
+    },
+    "parallel": {
+      "cpu_counters_after": {
+        "cpu0": [
+          22819000,
+          841141,
+          7243189,
+          48309163,
+          3493714,
+          0,
+          398510,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          24808028,
+          977736,
+          6505176,
+          51171102,
+          3786028,
+          0,
+          30264,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_counters_before": {
+        "cpu0": [
+          22772301,
+          841034,
+          7240613,
+          48301340,
+          3493448,
+          0,
+          398460,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          24761581,
+          977604,
+          6502574,
+          51162296,
+          3785832,
+          0,
+          30262,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_seconds": 910.11,
+      "cpus": [
+        0,
+        6
+      ],
+      "elapsed_seconds": 584.0198596760165,
+      "mode": "parallel",
+      "output_bytes": 2319425184,
+      "output_sha256": "a444e59e185769652b6495e7d6e26372eebaf14cdfe35b5d4b9cc1a1fc85c690",
+      "peak_rss_bytes": 63176704
+    },
+    "alternative": {
+      "cpu_counters_after": {
+        "cpu0": [
+          22854552,
+          841205,
+          7245893,
+          48314599,
+          3493800,
+          0,
+          398528,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          24843152,
+          977833,
+          6508096,
+          51176871,
+          3786187,
+          0,
+          30266,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_counters_before": {
+        "cpu0": [
+          22829630,
+          841161,
+          7244294,
+          48312005,
+          3493773,
+          0,
+          398520,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          24818238,
+          977810,
+          6506456,
+          51174201,
+          3786152,
+          0,
+          30266,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_seconds": 501.01,
+      "cpus": [
+        0,
+        6
+      ],
+      "elapsed_seconds": 295.41541774198413,
+      "mode": "alternative",
+      "output_bytes": 2276271664,
+      "output_sha256": "34f6865a53128c6d5365da00f368f6190a5f55a43a7d51919345823ec1d07d1b",
+      "peak_rss_bytes": 145588224
+    }
+  },
+  "validation": {
+    "ordinary": {
+      "arm": "strict",
+      "changed_pictures": 43112,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/180000",
+      "mode": "ordinary",
+      "output_sha256": "740e4fdc016a669426cba22de25f5ea8dcd212368d14dafacf618b9b1b41e7fb",
+      "pictures": 43201,
+      "psnr": "47.090946",
+      "ssim": 0.993003
+    },
+    "parallel": {
+      "changed_pictures": 43113,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/180000",
+      "mode": "parallel",
+      "output_sha256": "a444e59e185769652b6495e7d6e26372eebaf14cdfe35b5d4b9cc1a1fc85c690",
+      "pictures": 43201,
+      "psnr": "47.071459",
+      "ssim": 0.99298
+    },
+    "alternative": {
+      "changed_pictures": 43050,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/800",
+      "mode": "alternative",
+      "output_sha256": "34f6865a53128c6d5365da00f368f6190a5f55a43a7d51919345823ec1d07d1b",
+      "pictures": 43201,
+      "psnr": "48.889655",
+      "ssim": 0.996267
+    }
+  }
+}

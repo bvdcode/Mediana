@@ -63,6 +63,27 @@ At the observed medians, independent GOP encoding uses 1.49× the elapsed
 time and 1.68× the CPU time of its reference. It produces 34.5% more
 MPEG-TS bytes at near-equal PSNR.
 
+## Parallel Baseline slices
+
+One full observation on P cores 0 and 6 compares the optional
+`ParallelSliceEncoding` setting with ordinary Baseline/CAVLC in the same
+Native AOT executable and with FFmpeg on those cores. All three arms target
+10 Mbit/s. The [bench operation](../../../../benchmarks/Mediana.MediaComparison/README.md)
+accepts `slices` after the bitrate.
+
+| Constrained Baseline mode | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, one slice | 630.434 | 867.31 | 59.12 | 2,319,424,996 | 47.090946 | 0.993003 |
+| Mediana, two parallel slices | 584.020 | 910.11 | 60.25 | 2,319,425,184 | 47.071459 | 0.992980 |
+| FFmpeg/libx264 veryfast | 295.415 | 501.01 | 138.84 | 2,276,271,664 | 48.889655 | 0.996267 |
+
+Two slices cut elapsed time by 7.4% and use 4.9% more
+CPU time. The transport changes by +188 bytes
+and PSNR changes by -0.019 dB. Both Mediana modes preserve all
+43,201 pictures and normalized PTS within 1/180000 s.
+The parallel arm uses 1.98× the elapsed time of libx264 in this observation.
+[Measurements and output checks](parallel-slices.json).
+
 ## Independent decode
 
 Values are **Mediana / FFmpeg**. FFmpeg verified all 43,201 pictures of each
