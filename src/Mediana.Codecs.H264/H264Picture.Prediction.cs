@@ -252,6 +252,26 @@ namespace Mediana.Codecs.H264
             return hasTop && hasLeft && topLeft.HasValue;
         }
 
+        internal bool TryReadChroma8Neighbours(int x, int y, Span<byte> top, Span<byte> left,
+            out byte cbCorner, out byte crCorner)
+        {
+            cbCorner = 0;
+            crCorner = 0;
+            if (Sequence.ChromaFormat != 1 || SampleBytes != 1 || Layout.MacroblockAdaptiveFrameField ||
+                !IsAvailable(x, y - 1, constrained: false) || !IsAvailable(x - 1, y, constrained: false) ||
+                !IsAvailable(x - 1, y - 1, constrained: false))
+            {
+                return false;
+            }
+
+            int stride = Stride(1);
+            cbCorner = ReadRasterMacroblockNeighbours(ReadPlane(1), stride, x / 2, y / 2,
+                8, 8, top[..8], left[..8], true, true, true).GetValueOrDefault();
+            crCorner = ReadRasterMacroblockNeighbours(ReadPlane(2), stride, x / 2, y / 2,
+                8, 8, top[8..], left[8..], true, true, true).GetValueOrDefault();
+            return true;
+        }
+
         private void PredictMacroblock<TSample>(int plane, int x, int y, int mode, Span<TSample> output, bool constrained, int lumaStride = 16)
             where TSample : unmanaged, IBinaryInteger<TSample>
         {
