@@ -44,6 +44,36 @@ aligned GOPs changes from 0.98 to 1.03 s. A synthetic input with unaligned
 GOPs uses the ordinary pipeline and stays at about 1.85 s. Output bytes
 match across these pairs, and all four segments decode independently.
 
+## CABAC decode lookahead
+
+A wider CABAC arithmetic state reads more of the existing EBSP reservoir
+per refill. Values are **22-bit state / 54-bit state / FFmpeg** medians of
+three rotated rounds on the same physical core pair. The HLS settings,
+video quality and segment bytes match the indexed results above. This
+comparison ran on a shared host with different background activity from
+the first indexed comparison.
+
+| HLS output | CPU affinity | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
+| --- | --- | ---: | ---: | ---: |
+| Native 1080×1920 | E 10, 11 | 7.313 / 7.104 / 6.804 | 13.620 / 13.160 / 12.990 | 125.625 / 141.000 / 304.332 |
+| Native 1080×1920 | P 2, 4 | 6.432 / 6.232 / 5.451 | 11.240 / 10.950 / 10.100 | 164.750 / 166.875 / 304.645 |
+| Scaled to 720×1280 | E 10, 11 | 6.135 / 5.893 / 4.139 | 9.420 / 9.310 / 7.780 | 63.375 / 63.375 / 197.027 |
+| Scaled to 720×1280 | P 2, 4 | 5.069 / 5.095 / 3.195 | 7.380 / 7.240 / 5.520 | 63.375 / 63.625 / 196.758 |
+
+The wider state reduces native portrait CPU time by 2.6–3.4% and scaled
+portrait CPU time by 1.2–1.9%. Native elapsed time decreases by about 3%
+on both pairs, with mixed results after scaling. The independently linked
+product also emits the same complete segments on the landscape-cut and
+camera recordings.
+
+An additional native portrait run on E cores 10 and 11 uses the linked
+product as the 54-bit arm. The three median times are
+6.365 / 6.179 / 5.914 s elapsed and
+11.59 / 11.35 / 11.29 s CPU, with
+159.88 / 148.12 / 304.76 MiB peak RSS.
+The Mediana product takes 6.18 s to produce the six-second segment on
+this core pair. [Measurements and output checks](cabac-lookahead.json).
+
 ## Media readback
 
 Both Mediana modes reproduce identical initialization and media bytes
