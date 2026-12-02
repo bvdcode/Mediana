@@ -271,6 +271,32 @@ process including source decode and MPEG-TS writing.
 
 [Individual timings, settings and validation](bidirectional-quantizer-chapter.json).
 
+### Complete transcode at B quantizer offset +5
+
+This paired observation uses the full 43,201-picture input on P cores 0
+and 6. Mediana uses base QP25, B deblocking and offset +5. FFmpeg uses
+veryfast at CRF18.45.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM | Other CPU (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, B QP30 and B deblocking | 489.49 | 929.52 | 173.25 | 889,318,020 | 45.286854 | 0.988203 | 29.40 |
+| FFmpeg/libx264 veryfast | 337.23 | 595.36 | 171.88 | 674,805,884 | 45.403264 | 0.990958 | 19.83 |
+
+Against the original Mediana B QP29 benchmark, the result uses
+1.86% fewer bytes with a -0.008 dB PSNR change and
++0.000284 SSIM change. Relative to the paired x264 run, it uses
+1.45× elapsed time, 1.56× CPU and
+1.32× transport bytes. These timings represent
+the stated execution order, and the background CPU counters are recorded
+for both arms.
+
+The Mediana stream independently decodes all 43,201 pictures, with
+increasing DTS and source-relative PTS within 1/180,000 s. The x264
+transport reproduces its validated fingerprint and source-relative PTS
+within 1/800 s.
+
+[Full timings, settings and validation](bidirectional-quantizer-full.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
