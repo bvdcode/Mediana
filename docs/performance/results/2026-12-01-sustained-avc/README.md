@@ -1,6 +1,6 @@
 # Sustained H.264 transcoding
 
-December 1, 2026 · Intel Core i5-12450H · Ubuntu 24.04 x64 · Mediana Release
+December 1–2, 2026 · Intel Core i5-12450H · Ubuntu 24.04 x64 · Mediana Release
 Native AOT with .NET 11.0.100 · FFmpeg 6.1.1 with libx264 `veryfast`.
 
 The input is the 30-minute 1280×720 AVC source at approximately 24 fps. Both
@@ -19,14 +19,19 @@ physical P cores.
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Baseline/CAVLC, serial | 1 | 2, 4 | 1,059.499 / 357.022 | 999.791 / 540.943 | 72.38 / 139.27 | 2,319,701,168 / 2,276,207,932 |
 | Baseline/CAVLC, buffered | 3 | 2, 4 | 793.794 / 291.447 | 1,023.310 / 497.788 | 66.50 / 138.73 | 2,319,701,168 / 2,276,265,272 |
+| Baseline/CAVLC, buffered with spatial P-macroblock analysis | 1 | 2, 4 | 724.689 / 321.149 | 941.295 / 533.987 | 56.32 / 139.37 | 2,319,337,388 / 2,276,145,516 |
 | Fast CABAC, buffered | 1 | 0, 6 | 641.490 / 326.574 | 891.382 / 571.638 | 69.38 / 170.95 | 907,384,256 / 674,805,884 |
 | Fast CABAC, independent GOPs | 3 | 0, 6 | 519.162 / 348.735 | 984.590 / 584.799 | 165.18 / 173.59 | 907,384,256 / 674,805,884 |
 
-The Mediana Baseline/CAVLC outputs are byte-identical. The buffered median
+The Mediana serial and original buffered Baseline/CAVLC outputs are
+byte-identical. The original buffered median
 is 25.1% below the serial elapsed observation. Buffered elapsed time ranged
 from 707.358 to 825.148 s for Mediana and 267.407 to 330.048 s for FFmpeg.
 Both Baseline encoders target 10 Mbit/s and use a two-second rate-control
-buffer.
+buffer. The spatial mode analysis compares an Intra16 predictor with
+motion-compensated prediction within P pictures. At the single fully verified
+operating point, elapsed time is 8.7% below the original buffered median, CPU
+time is 8.0% lower and transport size changes by less than 0.02%.
 
 The Fast CABAC arms use Mediana QP26 with temporal quantization and x264
 CRF18.45. The independent GOP arm allows up to 40 queued or encoder-held input
@@ -44,14 +49,15 @@ MPEG-TS bytes at near-equal PSNR.
 ## Independent decode
 
 Values are **Mediana / FFmpeg**. FFmpeg verified all 43,201 pictures of each
-output against the source, in presentation order. The Mediana CAVLC output
-hash is the same in all four pairs. The Fast CABAC quality
+output against the source, in presentation order. The original Mediana CAVLC
+output hash is the same in all four serial and buffered pairs. The Fast CABAC quality
 check decoded complete outputs matching the timed SHA-256 values.
 
 | Configuration | PSNR (dB) | SSIM |
 | --- | ---: | ---: |
 | Baseline/CAVLC, serial | 45.339201 / 48.890055 | 0.989317 / — |
 | Baseline/CAVLC, buffered | 45.339201 / 48.890630 | 0.989317 / 0.996266 |
+| Baseline/CAVLC, buffered with spatial P-macroblock analysis | 47.168226 / 48.887460 | 0.993259 / 0.996264 |
 | Fast CABAC, buffered | 45.404394 / 45.403264 | 0.987800 / 0.990958 |
 | Fast CABAC, independent GOPs | 45.404394 / 45.403264 | 0.987800 / 0.990958 |
 
