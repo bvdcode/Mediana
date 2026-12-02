@@ -1,0 +1,67 @@
+{
+  "input_sha256": "1607828bbff97a88273555201127ff8d87df8f596327a352cbc5aad615eb6ef4",
+  "environment": {
+    "mediana": ".NET 11.0.0 Native AOT, linux-x64, x86-64-v3",
+    "reference": "FFmpeg 6.1.1 / libx264 veryfast",
+    "hardware": "Intel Core i5-12450H"
+  },
+  "executables": {
+    "mediana": {
+      "revision": "7360b73fc9ac859fd578c2490c8291b6e00e5a38",
+      "sha256": "f8bad88a103c5d47cf092c626b037611f02def267c9489114bf89d3d9824c5d3"
+    }
+  },
+  "outputs": "fresh processes write initialization and the first segment to tmpfs; quality and playback checks follow timing",
+  "controls": {
+    "affinity_native": [
+      [
+        0,
+        6
+      ],
+      [
+        10,
+        11
+      ]
+    ],
+    "affinity_scaled": [
+      0,
+      6
+    ],
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "fps": 30,
+    "video": "Fast CABAC with deblocking and fixed QP, independent-frame limit 60, indexed group limit 3 for the indexed arm",
+    "mediana_native_qp": 27,
+    "mediana_scaled_qp": 29,
+    "reference_native_crf": 23.08,
+    "reference_scaled_crf": 23.21,
+    "reference_scaler": "FFmpeg area (720×1280), one filter thread",
+    "reference_decode_threads": 2,
+    "reference_video_threads": 2,
+    "quality_reference": "independent source decode, area scaled for the scaled output",
+    "input_budget_bytes": 335544320,
+    "aac_bitrate": 192000,
+    "aac_channels": 2,
+    "measurement_order": [
+      [
+        "mediana_before",
+        "mediana",
+        "alternative"
+      ],
+      [
+        "alternative",
+        "mediana",
+        "mediana_before"
+      ],
+      [
+        "mediana",
+        "mediana_before",
+        "alternative"
+      ]
+    ],
+    "repeat_p_core_affinity": [
+      2,
+      4
+    ]
+  }
+}
