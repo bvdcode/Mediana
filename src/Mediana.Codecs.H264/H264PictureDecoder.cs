@@ -54,10 +54,27 @@ namespace Mediana.Codecs.H264
             {
                 adaptive = new(new(references, []));
             }
+            H264Picture? stationaryReference = header.Kind == H264SliceKind.P
+                ? H264InterPrediction.FindStationaryReference(result, header, references) : null;
+            int columns = header.Sequence.WidthInMbs;
             H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock);
             while (cursor.MoveNext(ref bits, result.Grid, out int address, out bool skipped))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (skipped && stationaryReference is not null && cursor.RemainingSkip > 0)
+                {
+                    (int row, int column) = Math.DivRem(address, columns);
+                    int additional = Math.Min(cursor.RemainingSkip, columns - column - 1);
+                    int x = column * 16;
+                    int y = row * 16;
+                    if (additional > 0 && H264MotionPrediction.Skip(result, x, y) == (0, 0))
+                    {
+                        result.Quantizers.Slice(address, 1 + additional).Fill((byte)qp);
+                        result.WriteStationarySkip(stationaryReference, x, y, 1 + additional);
+                        cursor.AdvanceSkippedMacroblocks(additional);
+                        continue;
+                    }
+                }
                 switch (header.Kind)
                 {
                     case H264SliceKind.I:

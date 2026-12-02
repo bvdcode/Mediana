@@ -37,6 +37,18 @@ namespace Mediana.Codecs.H264
             readSkipRun = hasSkipRuns;
         }
 
+        public int RemainingSkip => remainingSkip;
+
+        public void AdvanceSkippedMacroblocks(int count)
+        {
+            if (adaptiveFields || (uint)count > (uint)remainingSkip)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count));
+            }
+            remainingSkip -= count;
+            nextMacroblock += count;
+        }
+
         public bool MoveNext(ref H264BitReader bits, H264MacroblockGrid grid, out int address, out bool skipped)
         {
             address = nextMacroblock;

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace Mediana.Codecs.H264
 {
-    internal readonly ref struct H264CabacSpatialSkipRun
+    internal readonly ref struct H264SpatialSkipRun
     {
         private readonly H264Picture target;
         private readonly H264SliceHeader header;
@@ -14,7 +16,7 @@ namespace Mediana.Codecs.H264
         private readonly ReadOnlySpan<byte> indicesL1;
         private readonly ReadOnlySpan<H264MacroblockFlags> flags;
 
-        public H264CabacSpatialSkipRun(H264Picture target, H264SliceHeader header,
+        public H264SpatialSkipRun(H264Picture target, H264SliceHeader header,
             H264BidirectionalReferences references, H264PictureOrder order)
         {
             this.target = target;
@@ -40,8 +42,8 @@ namespace Mediana.Codecs.H264
 
         public bool Enabled => !flags.IsEmpty;
 
-        public bool TryRead(ref H264BitReader bits, H264CabacReader reader, scoped Span<byte> types,
-            scoped Span<byte> quantizers, int address, int sliceEnd, int qp, CancellationToken token,
+        public bool TryReadCabac(ref H264BitReader bits, H264CabacReader reader, scoped Span<byte> types,
+            int address, int sliceEnd, int qp, CancellationToken token,
             out int next, out bool nonSkippedFlagRead)
         {
             (int row, int column) = Math.DivRem(address, columns);
@@ -50,9 +52,7 @@ namespace Mediana.Codecs.H264
             int rowEnd = address + Math.Min(sliceEnd - address, columns - column);
             next = address;
             nonSkippedFlagRead = false;
-            H264DirectMotion motion = H264MotionPrediction.SpatialDirect(target, x, y);
-            if (!H264StationaryBiPrediction.TrySelect(target, header, references, order, motion,
-                out H264Picture? first, out H264Picture? second, out int weight))
+            if (!TrySelect(x, y, out H264DirectMotion motion, out H264Picture? first, out H264Picture? second, out int weight))
             {
                 return false;
             }
@@ -82,10 +82,60 @@ namespace Mediana.Codecs.H264
             }
             int count = next - address;
             types.Slice(address, count).Fill(H264CabacMacroblockState.Skipped);
-            quantizers.Slice(address, count).Fill((byte)qp);
+            Write(address, x, y, count, qp, first, second, weight, motion);
+            return true;
+        }
+
+        public bool TryWriteCavlc(ref H264CavlcSliceCursor cursor, int address, int qp)
+        {
+            (int row, int column) = Math.DivRem(address, columns);
+            int maximum = Math.Min(cursor.RemainingSkip, columns - column - 1);
+            if (maximum == 0)
+            {
+                return false;
+            }
+
+            int x = column * 16;
+            int y = row * 16;
+            if (!TrySelect(x, y, out H264DirectMotion motion, out H264Picture? first, out H264Picture? second, out int weight))
+            {
+                return false;
+            }
+            byte referenceL0 = motion.L0.ReferenceIndex < 0 ? byte.MaxValue : (byte)motion.L0.ReferenceIndex;
+            byte referenceL1 = motion.L1.ReferenceIndex < 0 ? byte.MaxValue : (byte)motion.L1.ReferenceIndex;
+            int stride = 4 * columns;
+            int top = address - columns + 1;
+            int topBlock = (4 * row - 1) * stride + 4 * (column + 1);
+            int additional = 0;
+            while (additional < maximum && KeepsPrediction(top, topBlock, column + 1 + additional, referenceL0, referenceL1))
+            {
+                additional++;
+                top++;
+                topBlock += 4;
+            }
+            if (additional == 0)
+            {
+                return false;
+            }
+
+            Write(address, x, y, 1 + additional, qp, first, second, weight, motion);
+            cursor.AdvanceSkippedMacroblocks(additional);
+            return true;
+        }
+
+        private bool TrySelect(int x, int y, out H264DirectMotion motion,
+            [NotNullWhen(true)] out H264Picture? first, out H264Picture? second, out int weight)
+        {
+            motion = H264MotionPrediction.SpatialDirect(target, x, y);
+            return H264StationaryBiPrediction.TrySelect(target, header, references, order, motion, out first, out second, out weight);
+        }
+
+        private void Write(int address, int x, int y, int count, int qp,
+            H264Picture first, H264Picture? second, int weight, H264DirectMotion motion)
+        {
+            target.Quantizers.Slice(address, count).Fill((byte)qp);
             H264StationaryBiPrediction.WriteStrip(target, x, y, count, first, second, weight);
             target.MarkStationarySkip(x, y, count, motion.L0.ReferenceIndex, motion.L1.ReferenceIndex);
-            return true;
         }
 
         private bool KeepsPrediction(int top, int topBlock, int column, byte referenceL0, byte referenceL1)

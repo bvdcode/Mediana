@@ -31,6 +31,9 @@ namespace Mediana.Tests
                     [false, false, false, false, false, false], 6);
                 VerifyPattern(allocator, kind, false,
                     [false, true, true, false, true, false, false, true, true, true, true, false], new bool[6]);
+                VerifyPattern(allocator, kind, false,
+                    [false, true, true, true, true, false, false, true, true, true, true, true], new bool[6],
+                    first: 1, batchSkips: true);
             }
             VerifyPattern(allocator, H264SliceKind.I, true, new bool[12], [true, false, true, false, true, false]);
             VerifyPattern(allocator, H264SliceKind.I, false, new bool[12], new bool[6]);
@@ -41,7 +44,7 @@ namespace Mediana.Tests
         }
 
         private static void VerifyPattern(MediaBufferAllocator allocator, H264SliceKind kind, bool adaptive,
-            bool[] skipped, bool[] fieldPairs, int first = 0)
+            bool[] skipped, bool[] fieldPairs, int first = 0, bool batchSkips = false)
         {
             using H264BitWriter writer = new(allocator, 512, 0x41);
             int encoded = first;
@@ -79,7 +82,7 @@ namespace Mediana.Tests
             };
             H264PictureLayout layout = new(sequence, H264PictureStructure.Frame);
             H264MacroblockGrid grid = new(layout, 3, new byte[adaptive ? 6 : 0]);
-            if (first > 0)
+            if (adaptive)
             {
                 for (int pair = 0; pair < first; pair += 2)
                 {
@@ -95,7 +98,18 @@ namespace Mediana.Tests
                 {
                     throw new InvalidDataException($"CAVLC slice control differs at macroblock {address}.");
                 }
-                if (!skip && bits.ReadUe(skipped.Length) != address)
+                if (skip && batchSkips)
+                {
+                    int additional = Math.Min(cursor.RemainingSkip, sequence.WidthInMbs - address % sequence.WidthInMbs - 1);
+                    int position = bits.BitPosition;
+                    cursor.AdvanceSkippedMacroblocks(additional);
+                    if (bits.BitPosition != position || skipped.AsSpan(address + 1, additional).Contains(false))
+                    {
+                        throw new InvalidDataException("CAVLC batch advanced beyond the skipped macroblocks.");
+                    }
+                    expected += additional;
+                }
+                else if (!skip && bits.ReadUe(skipped.Length) != address)
                 {
                     throw new InvalidDataException("CAVLC control consumed macroblock payload bits.");
                 }
