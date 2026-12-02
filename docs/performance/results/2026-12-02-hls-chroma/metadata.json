@@ -1,0 +1,62 @@
+{
+  "environment": {
+    "mediana": ".NET 11.0.0 Native AOT, linux-x64, x86-64-v3",
+    "reference": "FFmpeg 6.1.1 / libx264 veryfast",
+    "hardware": "Intel Core i5-12450H"
+  },
+  "executables": {
+    "mediana_before": {
+      "revision": "b1a2f14eb907991e0aebc0bdd6380772bd9e0a21",
+      "sha256": "1538cf710f71a83d1cfeafd2178d35992d82eef4a5ee0127b7444ba28ff95e10"
+    },
+    "mediana": {
+      "revision": "b53e348a3c072ff15131f749501a113eb7da5cfd",
+      "sha256": "0ab6dce21034d48a4f0453b029b1874f234b50549a1e405659aae9d064858165"
+    }
+  },
+  "input_sha256": {
+    "phone": "1607828bbff97a88273555201127ff8d87df8f596327a352cbc5aad615eb6ef4",
+    "cut": "c2d8580cd97cd98dc6d6b0389cd47ba028787f669929f986304285fb6ff6f983",
+    "synthetic": "7cafd7b8fed2d40bec7189778154dd0372140dddb222f11a0b931821853aaeb6",
+    "vfr": "d3faf65e5f73189e083cec9a7468a7555092fb73d660b524cb8bbbb531fbdca5"
+  },
+  "phone": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "fast_cabac_qp": 27,
+    "reference_crf": 23.08,
+    "aac_bitrate": 192000,
+    "aac_channels": 2,
+    "parallel_frame_capacity": 60,
+    "input_budget_bytes": 335544320,
+    "primary_affinity": [
+      10,
+      11
+    ],
+    "secondary_affinity": [
+      0,
+      6
+    ],
+    "measurement_order": [
+      [
+        "mediana_before",
+        "mediana",
+        "alternative"
+      ],
+      [
+        "alternative",
+        "mediana",
+        "mediana_before"
+      ],
+      [
+        "mediana",
+        "mediana_before",
+        "alternative"
+      ]
+    ]
+  },
+  "elapsed_storage": "fresh process and tmpfs fragment output; readback and quality checks outside timing"
+}
