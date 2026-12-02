@@ -74,6 +74,42 @@ sizes. Each of the six fragments decodes independently with audio.
 On the six-second input, cancellation at physical reads 4, 24 and 160
 releases the allocated leases. All retries reproduce the first fragment.
 
+### Processing benchmark on two P cores
+
+The Native AOT processing benchmark confirms one video decoder
+per buffered request and three per indexed request. Three rotated rounds
+on P cores 2 and 4 give the following medians.
+
+| Output | Mode | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
+| --- | --- | ---: | ---: | ---: |
+| Native 1080×1920 | Mediana buffered | 4.988 | 9.19 | 148.12 |
+| Native 1080×1920 | Mediana indexed | 5.197 | 9.77 | 151.00 |
+| Native 1080×1920 | FFmpeg/libx264 veryfast | 4.767 | 8.48 | 304.67 |
+| Scaled to 720×1280 | Mediana buffered | 4.884 | 7.15 | 67.38 |
+| Scaled to 720×1280 | Mediana indexed | 3.688 | 6.84 | 119.50 |
+| Scaled to 720×1280 | FFmpeg/libx264 veryfast | 2.886 | 4.87 | 196.47 |
+
+Both native modes finish within six seconds. For the scaled request,
+indexing saves 24.5% elapsed time and adds 52.12 MiB peak RSS.
+The files match the corresponding E-core fingerprints, with 180 video
+pictures and 283 AAC packets and the same verified clocks.
+
+### CPU profile of the indexed requests
+
+Separate 5 ms CPU sampling runs on E cores 10 and 11 use the processing
+benchmark executable. The encoder column includes motion search, and
+slice decoding includes the residual reading loops. Buffered and indexed
+playback fragments match byte for byte for both profiled geometries.
+
+| Output | Total sampled CPU (s) | H.264 encoder macroblocks (s) | H.264 slice decoding (s) | Motion search (s) | Area resizing (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native 1080×1920 | 12.640 | 5.490 | 2.645 | 2.500 | — |
+| Scaled to 720×1280 | 9.640 | 2.455 | 2.925 | 0.995 | 0.280 |
+
+The two CABAC residual loops account for 1.245 and 1.365 inclusive CPU
+seconds respectively. Scaling lowers output encoder CPU while the
+source decoding cost remains in both requests.
+
 ## CABAC decode lookahead
 
 A wider CABAC arithmetic state reads more of the existing EBSP reservoir
