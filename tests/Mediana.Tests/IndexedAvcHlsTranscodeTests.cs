@@ -15,6 +15,59 @@ namespace Mediana.Tests
     public class IndexedAvcHlsTranscodeTests
     {
         [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task BidirectionalGroupsReproduceSegmentsWithUnchangedPresentationTimes(bool temporal)
+        {
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
+            H264EncoderOptions encoder = Encoder() with
+            {
+                TemporalQuantization = temporal,
+                BidirectionalPrediction = new() { MaximumFrameDuration = new(1, new(1, 5)) }
+            };
+            await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(),
+                Format(), new MediaDuration(6, new(1, 1)), allocator, encoder);
+            long retained = allocator.AllocatedBytes;
+            using MemoryStream initialization = new();
+            await session.WriteInitializationAsync(initialization);
+            int groupFrameCapacity = temporal ? 24 : 6;
+            AvcHlsSegmentOptions options = new() { ParallelVideoGroupLimit = 3, ParallelVideoFrameCapacity = groupFrameCapacity };
+            byte[]? repeated = null;
+            foreach (int index in new[] { 1, 0, 1 })
+            {
+                using MemoryStream serial = new();
+                await session.WriteSegmentAsync(index, serial, false, CancellationToken.None);
+                using MemoryStream indexed = new();
+                await session.WriteSegmentAsync(index, indexed, options, CancellationToken.None);
+                Assert.Equal(serial.ToArray(), indexed.ToArray());
+                if (index == 1)
+                {
+                    if (repeated is not null)
+                    {
+                        Assert.Equal(repeated, indexed.ToArray());
+                    }
+                    repeated = indexed.ToArray();
+                }
+                long clock = session.Stream.TimeBase.Denominator;
+                ReadOnlyMemory<byte> track = Mp4TestBoxes.Get(indexed.ToArray(), "moof", "traf", "tfdt");
+                Assert.Equal((ulong)(index * 6 * clock), Mp4TestBoxes.UInt64(track, 4));
+                await using TrackingRandomAccessSource output = new([.. initialization.ToArray(), .. indexed.ToArray()]);
+                await using (Mp4Reader decoded = await Mp4Reader.OpenAsync(output, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+                {
+                    MediaTimeRange presentation = decoded.GetPresentationRange(0)!.Value;
+                    Assert.Equal(session.Windows[0].Start, presentation.Start);
+                    Assert.Equal(session.Windows[^1].End, presentation.End);
+                    Mp4SampleInfo opening = decoded.GetSampleInfo(0, 0);
+                    Assert.Equal(session.Windows[index].Start, opening.PresentationTime);
+                    Assert.True(opening.PresentationTime.CompareTo(opening.DecodeTime) > 0);
+                }
+                Assert.Equal(retained, allocator.AllocatedBytes);
+            }
+        }
+
+        [Theory]
         [InlineData(2, false, 2)]
         [InlineData(3, true, 2)]
         [InlineData(3, true, 4)]

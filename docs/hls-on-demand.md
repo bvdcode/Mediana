@@ -124,9 +124,15 @@ failure. Failed output is discarded by the caller.
 Set `AvcHlsSegmentOptions.ParallelVideoGroupLimit` to decode, prepare and
 encode several closed input ranges at once, emitting their packets in order.
 This applies to progressive MP4 `avc1` with closed GOP boundaries that align
-with the output keyframe cadence, using fixed-quantizer Fast CABAC without
-temporal quantization. All workers share the segment's input memory and read
-limits. A higher group limit can use more memory.
+with the output keyframe cadence, using fixed-quantizer Fast CABAC. All workers
+share the segment's input memory and read limits. If a parallel frame capacity
+is supplied, each worker needs enough slots for its encoder's lookahead and
+reordering. A higher group limit can use more memory.
+
+Optional [B-picture encoding](h264-encoding.md#bidirectional-prediction) keeps
+the source presentation window and AAC timestamps. Each fragment writes AVC in
+decode order. Initialization maps the stored video times back to the source
+timeline with an edit, and the fragment verifies complete presentation coverage.
 
 Decoded pixels are released as frames are consumed. Encoded packet leases are
 retained only for the requested segment so the complete `moof` can precede `mdat`,

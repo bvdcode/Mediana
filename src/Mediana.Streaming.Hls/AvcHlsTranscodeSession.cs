@@ -113,7 +113,9 @@ namespace Mediana.Streaming.Hls
             EncodedStreamInfo encoded = encoder.Stream;
             EncodedStreamInfo output = new(encoded.StreamIndex, encoded.Kind, encoded.CodecId, encoded.Format,
                 encoded.TimeBase, encoded.Configuration.Span, VideoDisplayMatrix.Identity);
-            Mp4VideoTrackDefinition track = new(output, prepared.OutputFormat);
+            long videoOffset = checked(encoder.DecodeTimeLead.Value * output.TimeBase.Numerator);
+            Mp4VideoTrackDefinition track = new(output, prepared.OutputFormat, timestampOffset: videoOffset,
+                presentationEnd: videoOffset == 0 ? null : windows[^1].End);
             IHlsAudioTrack? audio = null;
             if (copyAudioStreamIndex is int audioIndex)
             {

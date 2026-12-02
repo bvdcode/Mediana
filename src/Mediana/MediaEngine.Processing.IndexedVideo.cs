@@ -34,13 +34,15 @@ namespace Mediana
             bool encoderOwned = false;
             try
             {
-                if (encoder is not IIndependentVideoEncoder declaration ||
-                    declaration.MinimumBufferedFrames != 1 || declaration.GroupInterval == TimeSpan.Zero)
+                if (encoder is not IIndependentVideoEncoder declaration || declaration.GroupInterval == TimeSpan.Zero)
                 {
                     return null;
                 }
                 int maximumGroups = Math.Min(options.MaximumGroups, Environment.ProcessorCount + 1);
-                maximumGroups = Math.Min(maximumGroups, request.IndependentGroupFrameCapacity ?? maximumGroups);
+                if (request.IndependentGroupFrameCapacity is int capacity)
+                {
+                    maximumGroups = Math.Min(maximumGroups, capacity / declaration.MinimumBufferedFrames);
+                }
                 if (maximumGroups < 2)
                 {
                     return null;
