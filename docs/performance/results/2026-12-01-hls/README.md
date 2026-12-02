@@ -44,6 +44,24 @@ pairs on cores 10 and 11. Earlier E-core runs for that recording took
 | Phone recording, 1080×1920 at 30 fps, P cores | 5.434–5.989 | 4.968–5.137 |
 | Phone recording, 1080×1920 at 30 fps, E cores 10 and 11 | 7.200–8.220 | 6.870–7.090 |
 
+## Current synthetic source recheck
+
+The same 18-second input was retested with the linked product using the
+54-bit CABAC decoder on two physical E cores (8 and 9). Each process produces
+the first six-second fMP4 segment. Values are **Mediana / FFmpeg** medians
+from three rounds with the same thread limits. Mediana uses QP34 at 720p and QP32 at 1080p.
+Reference CRF was selected against measured PSNR, at 23.2 and 22.4 respectively.
+
+| Output | Elapsed (s) | CPU (s) | Peak RSS (MiB) | AVC bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scaled 1280×720 | 1.76 / 1.78 | 3.29 / 3.22 | 76.50 / 185.74 | 1,547,553 / 872,480 | 43.172 / 43.210 | 0.993064 / 0.993807 |
+| Native 1920×1080 | 2.23 / 2.35 | 3.93 / 4.44 | 92.00 / 297.07 | 4,541,295 / 3,460,966 | 44.345 / 44.439 | 0.994599 / 0.995587 |
+
+Both engines produce all 144 video frames and 283 AAC packets and preserve
+the normalized picture timestamps and increasing DTS. The 22- and 54-bit
+Mediana decoder builds produce identical bytes at each tested resolution.
+[Measurements, settings and playback checks](product-recheck.jsonl).
+
 ## Size and quality
 
 Each pair uses a measured quality point within 0.2 dB PSNR of the other
