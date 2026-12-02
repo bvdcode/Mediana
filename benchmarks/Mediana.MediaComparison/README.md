@@ -163,12 +163,14 @@ managed allocation totals and encoded packet bytes. It checks that all owned
 media storage has been released. This separates encoding from source decoding;
 whole-operation transcode measurements remain a separate workload.
 
-For a complete video-only MP4 transcode, the consumer runs Fast CABAC with
-deblocking, temporal quantization and two-second IDR intervals. Select the
-fixed QP and serial, buffered or independent-group scheduling. The `groups`
-mode also takes the maximum number of queued and encoder-held input frames.
+The complete video-only MP4 comparisons write MPEG-TS with two-second IDR
+intervals. Baseline/CAVLC uses buffered preparation, a target bitrate in bits
+per second and a two-second rate-control buffer. Fast CABAC uses deblocking
+and temporal quantization with a fixed base QP. Its `groups` mode takes the
+maximum number of queued and encoder-held input frames.
 
 ```sh
+Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 buffered
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40
 ```

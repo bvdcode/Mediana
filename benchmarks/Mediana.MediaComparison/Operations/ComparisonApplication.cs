@@ -10,6 +10,11 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
+            if (arguments.Length == 4 && arguments[0] == "h264-baseline-transcode")
+            {
+                int bitRate = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                return H264EncodingComparison.TranscodeBaselineAsync(arguments[1], arguments[2], bitRate);
+            }
             if (arguments.Length is 5 or 6 && arguments[0] == "h264-fast-cabac-transcode")
             {
                 (bool Buffered, int? FrameCapacity) scheduling = (arguments[4], arguments.Length) switch

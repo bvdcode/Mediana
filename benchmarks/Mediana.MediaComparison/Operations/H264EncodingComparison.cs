@@ -18,7 +18,19 @@ namespace Mediana.OperationComparison
 {
     internal static class H264EncodingComparison
     {
-        internal static async Task TranscodeFastCabacAsync(string input, string destination, int quantizer, bool buffered,
+        internal static Task TranscodeBaselineAsync(string input, string destination, int bitRate)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitRate);
+            H264EncoderOptions encoder = new()
+            {
+                Quantizer = 26,
+                EntropyCoding = H264EntropyCoding.Cavlc,
+                RateControl = new() { BitRate = bitRate, BufferDuration = TimeSpan.FromSeconds(2) }
+            };
+            return TranscodeAsync(input, destination, encoder, 64L * 1024 * 1024, buffered: true, frameCapacity: null);
+        }
+
+        internal static Task TranscodeFastCabacAsync(string input, string destination, int quantizer, bool buffered,
             int? frameCapacity)
         {
             H264EncoderOptions encoder = new()
@@ -28,6 +40,12 @@ namespace Mediana.OperationComparison
                 Deblocking = new(),
                 TemporalQuantization = true
             };
+            return TranscodeAsync(input, destination, encoder, 320L * 1024 * 1024, buffered, frameCapacity);
+        }
+
+        private static async Task TranscodeAsync(string input, string destination, H264EncoderOptions encoder,
+            long inputBudget, bool buffered, int? frameCapacity)
+        {
             MediaEngine engine = new MediaEngineBuilder()
                 .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
                 .AddVideoDecoder(new H264DecoderFactory())
@@ -43,7 +61,7 @@ namespace Mediana.OperationComparison
                     OmitAudio = true,
                     BufferPreparedFrames = buffered,
                     ParallelVideoFrameCapacity = frameCapacity,
-                    Input = new() { BufferBudgetBytes = 320L * 1024 * 1024 },
+                    Input = new() { BufferBudgetBytes = inputBudget },
                     OutputPixelFormat = VideoPixelFormat.Yuv420P8,
                     ColorResolver = VideoColorPolicy.ResolveForEncoding
                 });
