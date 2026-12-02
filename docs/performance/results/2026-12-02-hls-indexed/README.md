@@ -150,6 +150,32 @@ track clocks. Reverse and repeated requests reproduce all six fragments
 at 1280×720 and 960×540 with identical audio packets and clocks.
 [Measurements](measurements.jsonl) and [validation](validation.jsonl).
 
+### Full-pixel reference storage
+
+Full-pixel search reserves the padded integer samples and the coarse pyramid
+when the search range uses it. It no longer reserves half-pixel planes or
+filter workspace. Three fresh-process rounds on E cores 8 and 9 use identical
+encoder settings in both Mediana builds. Values are **previous Mediana /
+current Mediana / FFmpeg**.
+
+| Output | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: |
+| Native 1080×1920 | 5.481 / 5.557 / 6.666 | 10.75 / 10.85 / 12.75 | 153.38 / 135.00 / 300.79 |
+| Scaled to 720×1280 | 4.138 / 4.400 / 3.990 | 7.99 / 8.51 / 7.47 | 123.62 / 115.50 / 195.85 |
+
+The Mediana builds produce identical initialization and fragment bytes at
+both sizes, including all 180 video and 283 AAC samples with the same clocks.
+Native peak RSS drops by 18.38 MiB with a 1.4% elapsed increase. Scaled peak
+RSS drops by 8.12 MiB with a 6.3% elapsed increase.
+
+Three separate paired rounds across portrait, scaled portrait, a 1080p
+recording with cuts, 540p synthetic HLS and an 865-frame 720p film excerpt
+reproduce all complete output fingerprints. Peak RSS decreases on all five
+cases, by 1.75–21.38 MiB. CPU ranges from a 6.0% decrease on the cut segment
+to a 4.9% increase on the film. A paired quarter-pixel control on the portrait
+matches all bytes and changes elapsed time from 6.52 to 6.53 s.
+[Cross-check measurements](integer-storage-cross-checks.jsonl).
+
 ### CPU profile of the indexed requests
 
 Separate 5 ms CPU sampling runs on E cores 10 and 11 use the processing
