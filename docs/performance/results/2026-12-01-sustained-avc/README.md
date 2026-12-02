@@ -191,6 +191,29 @@ verified fingerprints. The two short HLS measurements use the
 
 [Timings, settings and decoded results](bidirectional-adaptive.json).
 
+### Adaptive B transform at B offset +5
+
+Both arms use one Native AOT executable at base QP25 and a B-picture QP
+offset of +5 on physical P cores 0 and 6. Each processes all 43,201 source
+pictures. The adaptive arm runs first. Timings are single observations.
+
+| Mode | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, Main 4×4 B pictures | 450.02 | 847.67 | 161.88 | 889,318,020 | 45.286854 | 0.988203 |
+| Mediana, High adaptive B pictures | 394.09 | 749.17 | 151.12 | 877,128,852 | 45.309214 | 0.988208 |
+
+Adaptive B changes transport size by -1.37%,
+elapsed by -12.43% and CPU time by -11.62%.
+The measured other CPU work on the pinned cores is 28.05
+seconds for Main and 10.56 seconds for adaptive B.
+Adaptive B uses more CPU time on the chapter at the same operating point.
+FFmpeg independently decodes all adaptive pictures, with continuously increasing
+DTS and source-relative PTS within 1/180,000 s. The Main transport
+reproduces its independently decoded SHA-256.
+
+[Full timings and output checks](adaptive-b-offset-full.json) ·
+[Excerpt size–quality curves](adaptive-b-offset-excerpts.json)
+
 ### Grouped source CAVLC decoding
 
 Two rotations in reverse order compare the original CAVLC decoder with
