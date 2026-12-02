@@ -101,6 +101,25 @@ The 906,216,212-byte transport is within 0.13% of the P-only size.
 The decoded PSNR is 45.295282 dB and SSIM is 0.987919. All 43,201
 pictures and source-relative clocks pass the same validation.
 
+### B-picture encoding through the library
+
+The Native AOT benchmark uses the library option through
+`h264-fast-cabac-transcode {input} {output} 25 groups 40 --b-pictures`.
+It uses the same P cores, input, temporal quantization and output storage.
+The library's B-picture quantizer offset is 4 and its decode lead is 100 ms.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, B pictures at QP29 | 887.920 | 784.160 | 163.75 | 906,216,212 | 45.295282 | 0.987919 |
+
+The library output reproduces the calibrated experiment's file size,
+PSNR, SSIM and source-relative presentation clocks. All 43,201 pictures
+decode independently with strictly increasing DTS. Against the previously
+measured P-only control above, CPU time is 15.4% lower and transport
+size is 0.13% smaller. Background CPU activity was high during this
+separate observation. Its elapsed time has no paired control in that
+workload period. [Measurement and output checks](bidirectional-product.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
