@@ -176,6 +176,34 @@ to a 4.9% increase on the film. A paired quarter-pixel control on the portrait
 matches all bytes and changes elapsed time from 6.52 to 6.53 s.
 [Cross-check measurements](integer-storage-cross-checks.jsonl).
 
+### Search modes in the same build
+
+Three rotated fresh-process rounds compare quarter-pixel and full-pixel
+search in one Native AOT executable against FFmpeg/libx264 veryfast on
+E cores 8 and 9. Each engine generates a six-second fragmented MP4
+segment with 180 video frames and 283 AAC packets.
+
+| Output | Encoder and search | Elapsed (s) | CPU (s) | Peak RSS (MiB) | Output bytes | PSNR (dB) | SSIM |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native 1080×1920 | Mediana, quarter-pixel | 6.206 | 12.20 | 152.75 | 2,414,294 | 46.739 | 0.984344 |
+| Native 1080×1920 | Mediana, full-pixel | 5.805 | 11.28 | 135.00 | 2,440,691 | 46.649 | 0.984215 |
+| Native 1080×1920 | FFmpeg/libx264 veryfast | 6.334 | 12.14 | 303.49 | 2,778,138 | 46.555 | 0.984460 |
+| Scaled to 720×1280 | Mediana, quarter-pixel | 4.700 | 9.06 | 120.50 | 853,709 | 46.421 | 0.985276 |
+| Scaled to 720×1280 | Mediana, full-pixel | 4.590 | 8.71 | 117.62 | 884,601 | 46.274 | 0.985113 |
+| Scaled to 720×1280 | FFmpeg/libx264 veryfast | 4.164 | 7.76 | 195.76 | 948,444 | 46.434 | 0.985655 |
+
+Full-pixel search reduces Mediana elapsed time by 6.5% at native size and
+2.3% when scaling. Relative to FFmpeg, it takes 8.4% less time and 56%
+less peak memory at native size. With scaling it takes 10.2% more time
+and 40% less peak memory. The two full-pixel outputs are respectively
+12.1% and 6.7% smaller than the corresponding FFmpeg outputs.
+
+Independent decoding verifies the frame count, increasing DTS in both
+tracks, source-relative video PTS and initial AAC timing within one
+audio frame. All three runs for each engine and size reproduce the same
+output bytes. [Measurements](measurements.jsonl) and
+[output checks](validation.jsonl).
+
 ### B-picture encoding
 
 The same Native AOT benchmark runs three indexed groups with one optional

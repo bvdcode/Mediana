@@ -35,7 +35,7 @@
     "mediana_scaled_qp": 29,
     "reference_native_crf": 23.08,
     "reference_scaled_crf": 23.21,
-    "reference_scaler": "FFmpeg area (720×1280), one filter thread",
+    "reference_scaler": "FFmpeg area (720\u00d71280), one filter thread",
     "reference_decode_threads": 2,
     "reference_video_threads": 2,
     "quality_reference": "independent source decode, area scaled for the scaled output",
@@ -142,5 +142,42 @@
       }
     ],
     "measured_processes_per_arm": 3
+  },
+  "same_build_motion_search": {
+    "executable_sha256": "744f03a8be01ae05ad0a9e938575382efb47b160cfc5dda46494e7ff5a29cd79",
+    "revision": "3f3f857f8a3bc2bf3055857f10c688ddab9a1caa",
+    "input_sha256": "1607828bbff97a88273555201127ff8d87df8f596327a352cbc5aad615eb6ef4",
+    "cpu_affinity": [
+      8,
+      9
+    ],
+    "cpu_stat_ticks_per_second": 100,
+    "segment_seconds": 6,
+    "pictures_per_second": 30,
+    "indexed_video_groups": 3,
+    "storage": "tmpfs",
+    "aac_bitrate": 192000,
+    "aac_channels": 2,
+    "ffmpeg": "6.1.1",
+    "variants": [
+      {
+        "output": [
+          1080,
+          1920
+        ],
+        "mediana_qp": 27,
+        "ffmpeg_crf": 23.08,
+        "case": "hls-cold-transcode-portrait-fullpixel-1080x1920-ecores"
+      },
+      {
+        "output": [
+          720,
+          1280
+        ],
+        "mediana_qp": 29,
+        "ffmpeg_crf": 23.21,
+        "case": "hls-cold-transcode-portrait-fullpixel-720x1280-ecores"
+      }
+    ]
   }
 }
