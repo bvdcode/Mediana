@@ -186,11 +186,14 @@ namespace Mediana.Codecs.H264
         }
 
         internal static bool TryWriteLuma<TSyntax>(TSyntax syntax, H264Picture target, int x, int y, int qp, int pattern,
-            ReadOnlySpan<byte> prediction, ReadOnlySpan<int> coefficients) where TSyntax : IH264EncodingSyntax
+            ReadOnlySpan<byte> prediction, ReadOnlySpan<int> coefficients, bool reconstruct = true) where TSyntax : IH264EncodingSyntax
         {
             if ((pattern & 15) == 0)
             {
-                target.WriteZeroResidualBlock(0, x, y, 16, prediction, 16);
+                if (reconstruct)
+                {
+                    target.WriteZeroResidualBlock(0, x, y, 16, prediction, 16);
+                }
                 return true;
             }
             for (int index = 0; index < 16; index++)
@@ -205,11 +208,17 @@ namespace Mediana.Codecs.H264
                 }
                 if (count == 0)
                 {
-                    target.WriteZeroResidualBlock(0, x + blockX, y + blockY, 4, prediction[(blockY * 16 + blockX)..], 16);
+                    if (reconstruct)
+                    {
+                        target.WriteZeroResidualBlock(0, x + blockX, y + blockY, 4, prediction[(blockY * 16 + blockX)..], 16);
+                    }
                     continue;
                 }
                 target.Counts(0)[target.BlockIndex(0, x + blockX, y + blockY)] = (byte)count;
-                target.Reconstruct4x4(0, x + blockX, y + blockY, prediction[(blockY * 16 + blockX)..], 16, levels, qp);
+                if (reconstruct)
+                {
+                    target.Reconstruct4x4(0, x + blockX, y + blockY, prediction[(blockY * 16 + blockX)..], 16, levels, qp);
+                }
             }
             return true;
         }

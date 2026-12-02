@@ -54,7 +54,6 @@ namespace Mediana.Codecs.H264
                         syntax.WriteSkip(address, skip);
                         if (skip)
                         {
-                            target.WriteInterPrediction(x, y, prediction);
                             arithmetic.WriteTermination(address == macroblocks - 1);
                             continue;
                         }
@@ -83,9 +82,11 @@ namespace Mediana.Codecs.H264
                     }
                     else
                     {
-                        H264InterEncoder.TryWriteLuma(syntax, target, x, y, quantizer, pattern, prediction[..256], coefficients[..256]);
+                        H264InterEncoder.TryWriteLuma(syntax, target, x, y, quantizer, pattern, prediction[..256], coefficients[..256],
+                            reconstruct: false);
                     }
-                    H264ChromaEncoder.TryWrite(syntax, target, x / 2, y / 2, quantizer, chroma, prediction[256..], coefficients[256..]);
+                    H264ChromaEncoder.TryWrite(syntax, target, x / 2, y / 2, quantizer, chroma, prediction[256..], coefficients[256..],
+                        reconstruct: false);
                     arithmetic.WriteTermination(address == macroblocks - 1);
                 }
             }
