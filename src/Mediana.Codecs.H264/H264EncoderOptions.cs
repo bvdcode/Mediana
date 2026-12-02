@@ -18,6 +18,8 @@ namespace Mediana.Codecs.H264
         public TimeSpan KeyFrameInterval { get; init; } = TimeSpan.FromSeconds(2);
         /// <summary>Maximum absolute motion displacement in luma pixels, from zero to 64. Zero disables motion refinement. Ranges above one macroblock use hierarchical luma search.</summary>
         public int MotionSearchRange { get; init; } = H264MotionReference.LocalSearchRange;
+        /// <summary>Limits luma motion search to full-pixel displacements. This can change compression and decoded quality.</summary>
+        public bool IntegerMotionSearch { get; init; }
         public H264RateControlOptions? RateControl { get; init; }
         /// <summary>Encodes Baseline/CAVLC pictures as up to two independent row slices in parallel.
         /// Slice boundaries affect prediction and can change the compressed output.</summary>

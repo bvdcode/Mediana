@@ -9,6 +9,11 @@ namespace Mediana.Codecs.H264
             H264IntegerMotionLimits? limits)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
+            if (interpolation is { IntegerMotionSearch: true })
+            {
+                IncludeChroma();
+                return true;
+            }
             if (range == 0 || (best == 0 && motionX == predicted.X && motionY == predicted.Y))
             {
                 IncludeChroma();

@@ -36,16 +36,18 @@ namespace Mediana.Tests
         public void SpatialAndTemporalSeedsRecoverTranslationsWithoutExceedingTheSearchRange() => H264MotionSeedingTestInput.Verify();
 
         [Theory]
-        [InlineData(5, -3, false)]
-        [InlineData(-4, 8, false)]
-        [InlineData(57, -41, true)]
-        public void FastSearchReturnsTheCompleteRetainedPredictorAndItsDifference(int motionX, int motionY, bool colocated)
+        [InlineData(5, -3, false, false)]
+        [InlineData(-4, 8, false, false)]
+        [InlineData(57, -41, true, false)]
+        [InlineData(5, -3, false, true)]
+        [InlineData(57, -41, true, true)]
+        public void FastSearchHonorsPrecisionAndReturnsItsSelectedPrediction(int motionX, int motionY, bool colocated, bool integerMotionSearch)
         {
             H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, FrameMbsOnly = true, Width = 32, Height = 32 };
             MediaBufferAllocator allocator = new(1024 * 1024);
             using H264Picture reference = new(sequence, allocator, H264SliceKind.P);
             using H264Picture target = new(sequence, allocator, H264SliceKind.P);
-            using H264MotionReference prepared = new(reference, 16, allocator);
+            using H264MotionReference prepared = new(reference, 16, allocator, integerMotionSearch: integerMotionSearch);
             const int x = 0;
             const int y = 16;
             Span<byte> expected = stackalloc byte[384];
@@ -73,8 +75,19 @@ namespace Mediana.Tests
                 new H264SourceMacroblock(samples), reference, target, x, y, 16, actual, default, prepared, 26,
                 out int vectorBits, lumaFirst: true, preparedPredictor: causal);
 
-            Assert.Equal((motionX, motionY, 2), result);
-            Assert.Equal(H264MotionSearch.VectorBits(motionX - causal.X, motionY - causal.Y), vectorBits);
+            if (integerMotionSearch)
+            {
+                Assert.Equal(0, (result.X | result.Y) & 3);
+                H264PredictionBlock.Read(reference, 0, x, y, 16, 16, result.X, result.Y, expected[..256]);
+                H264PredictionBlock.Read(reference, 1, x, y, 16, 16, result.X, result.Y, expected.Slice(256, 64));
+                H264PredictionBlock.Read(reference, 2, x, y, 16, 16, result.X, result.Y, expected.Slice(320, 64));
+                Assert.Equal(H264SampleDifference.SumPackedMacroblock(samples, expected), result.Difference);
+            }
+            else
+            {
+                Assert.Equal((motionX, motionY, 2), result);
+            }
+            Assert.Equal(H264MotionSearch.VectorBits(result.X - causal.X, result.Y - causal.Y), vectorBits);
             Assert.True(expected.SequenceEqual(actual));
         }
     }

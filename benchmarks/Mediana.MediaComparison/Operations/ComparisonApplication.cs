@@ -20,9 +20,11 @@ namespace Mediana.OperationComparison
                 });
                 return H264EncodingComparison.TranscodeBaselineAsync(arguments[1], arguments[2], bitRate, parallelSlices);
             }
-            if (arguments.Length is 5 or 6 && arguments[0] == "h264-fast-cabac-transcode")
+            if (arguments.Length is >= 5 and <= 7 && arguments[0] == "h264-fast-cabac-transcode")
             {
-                (bool Buffered, int? FrameCapacity) scheduling = (arguments[4], arguments.Length) switch
+                bool integerMotionSearch = arguments[^1] == "--integer-motion-search";
+                int schedulingArguments = integerMotionSearch ? arguments.Length - 1 : arguments.Length;
+                (bool Buffered, int? FrameCapacity) scheduling = (arguments[4], schedulingArguments) switch
                 {
                     ("serial", 5) => (false, null),
                     ("buffered", 5) => (true, null),
@@ -30,7 +32,8 @@ namespace Mediana.OperationComparison
                     _ => throw new ArgumentException("Expected serial, buffered or groups followed by a frame capacity.")
                 };
                 return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
-                    int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered, scheduling.FrameCapacity);
+                    int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered,
+                    scheduling.FrameCapacity, integerMotionSearch);
             }
             if (arguments.Length is >= 6 and <= 10 && arguments[0] == "h264-encode")
             {

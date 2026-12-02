@@ -16,8 +16,8 @@ namespace Mediana.Codecs.H264
             int lumaLimit = lumaSamples * errorPerSample;
             int chromaLimit = chromaSamples * errorPerSample;
             int limit = range * 4;
-            int causalX = Math.Clamp(predicted.X, -limit, limit);
-            int causalY = Math.Clamp(predicted.Y, -limit, limit);
+            int causalX = ClampCandidate(predicted.X, limit, cache.IntegerMotionSearch);
+            int causalY = ClampCandidate(predicted.Y, limit, cache.IntegerMotionSearch);
             int preparedLuma = -1;
 
             if (initialLumaDifference <= 4 * lumaLimit)
@@ -38,14 +38,20 @@ namespace Mediana.Codecs.H264
             {
                 return false;
             }
-            int colocatedX = Math.Clamp(colocated.X, -limit, limit);
-            int colocatedY = Math.Clamp(colocated.Y, -limit, limit);
+            int colocatedX = ClampCandidate(colocated.X, limit, cache.IntegerMotionSearch);
+            int colocatedY = ClampCandidate(colocated.Y, limit, cache.IntegerMotionSearch);
             if ((colocatedX == causalX && colocatedY == causalY) || (colocatedX == motionX && colocatedY == motionY))
             {
                 return false;
             }
             Evaluate(colocatedX, colocatedY);
             return motionX == colocatedX && motionY == colocatedY && TryKeepPredictor(lumaLimit, chromaLimit, -1);
+        }
+
+        private static int ClampCandidate(int motion, int limit, bool integerMotionSearch)
+        {
+            int bounded = Math.Clamp(motion, -limit, limit);
+            return integerMotionSearch ? bounded / 4 * 4 : bounded;
         }
 
         private int ComparePreparedPredictor(H264MotionReference cache, int nextX, int nextY)

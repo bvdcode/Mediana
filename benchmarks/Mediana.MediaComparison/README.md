@@ -168,13 +168,16 @@ intervals. Baseline/CAVLC uses buffered preparation, a target bitrate in bits
 per second and a two-second rate-control buffer. The optional `slices` mode
 allows two independent row slices per Baseline picture. Fast CABAC uses deblocking
 and temporal quantization with a fixed base QP. Its `groups` mode takes the
-maximum number of queued and encoder-held input frames.
+maximum number of queued and encoder-held input frames. Append
+`--integer-motion-search` to measure Fast CABAC using full-pixel luma
+motion displacements.
 
 ```sh
 Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000
 Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000 slices
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 buffered
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40 --integer-motion-search
 ```
 
 The operation client also measures complete ALAC/M4A and DTS Core/MKV audio:

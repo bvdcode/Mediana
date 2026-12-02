@@ -23,10 +23,12 @@ namespace Mediana.Codecs.H264
         private readonly int quarterBytes;
         private readonly Lock[]? filterLocks;
 
-        public H264MotionReference(H264Picture picture, int range, MediaBufferAllocator allocator, bool shareTiles = false)
+        public H264MotionReference(H264Picture picture, int range, MediaBufferAllocator allocator,
+            bool shareTiles = false, bool integerMotionSearch = false)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(range);
             Range = range;
+            IntegerMotionSearch = integerMotionSearch;
             pictureWidth = picture.Width;
             pictureHeight = picture.Height;
             HalfStride = checked(picture.Width + range * 2 + 1);
@@ -51,6 +53,7 @@ namespace Mediana.Codecs.H264
         private Span<byte> QuarterPlane => storage.Span[^(tileCount + quarterBytes)..^tileCount];
         public ReadOnlySpan<byte> QuarterLuma => QuarterPlane;
         public bool HasQuarterLuma => quarterBytes != 0;
+        internal bool IntegerMotionSearch { get; }
         internal bool RequireIntegerGain { get; set; }
 
         public int Range { get; }

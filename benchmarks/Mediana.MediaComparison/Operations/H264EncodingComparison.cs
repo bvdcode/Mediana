@@ -32,13 +32,14 @@ namespace Mediana.OperationComparison
         }
 
         internal static Task TranscodeFastCabacAsync(string input, string destination, int quantizer, bool buffered,
-            int? frameCapacity)
+            int? frameCapacity, bool integerMotionSearch)
         {
             H264EncoderOptions encoder = new()
             {
                 Quantizer = quantizer,
                 EntropyCoding = H264EntropyCoding.Cabac,
                 Deblocking = new(),
+                IntegerMotionSearch = integerMotionSearch,
                 TemporalQuantization = true
             };
             return TranscodeAsync(input, destination, encoder, 320L * 1024 * 1024, buffered, frameCapacity);
