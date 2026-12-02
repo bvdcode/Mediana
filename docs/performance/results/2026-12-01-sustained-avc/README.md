@@ -317,6 +317,26 @@ lookup observation uses 1.28× elapsed time, 1.40× CPU and 1.32× transport byt
 
 [Full timings, settings and validation](cavlc-prefix-full.json).
 
+### Complete transcode without reconstructing disposable B pictures
+
+The control runs first on P cores 0 and 6. Both Native AOT builds use
+the CAVLC prefix lookup, AVX2 grouped luma quantization, base QP25 and B
+quantizer offset +5. The candidate emits CABAC syntax for non-reference
+B pictures without inverse transforms or pixel writes.
+
+| Build | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | Other CPU (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mediana with B reconstruction | 457.25 | 872.21 | 170.25 | 889,318,020 | 15.37 |
+| Mediana without B reconstruction | 436.70 | 825.75 | 165.62 | 889,318,020 | 20.70 |
+
+Elapsed and CPU change by -4.5% and -5.3% in this pair.
+Both transports match the independently decoded 43,201-picture output with
+increasing DTS, PSNR 45.286854 dB and SSIM 0.988203. The separately timed
+x264 run above gives candidate / x264 ratios of 1.29× elapsed and
+1.39× CPU at 1.32× transport bytes.
+
+[Full timings, settings and validation](nonreference-b-syntax-full.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
