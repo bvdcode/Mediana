@@ -176,6 +176,33 @@ to a 4.9% increase on the film. A paired quarter-pixel control on the portrait
 matches all bytes and changes elapsed time from 6.52 to 6.53 s.
 [Cross-check measurements](integer-storage-cross-checks.jsonl).
 
+### B-picture encoding
+
+The same Native AOT benchmark runs three indexed groups with one optional
+non-reference B picture between anchors and a B-picture QP offset of 4.
+Each output is verified against the original decoded source. Values are
+**P-only Mediana / Mediana with B pictures / FFmpeg** medians from three
+rotated rounds.
+
+| Output and CPU affinity | Elapsed (s) | CPU (s) | Peak RSS (MiB) | Bytes | PSNR (dB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native 1080×1920, E8/9, Mediana QP27 | 6.799 / 5.945 / 6.911 | 13.19 / 11.54 / 12.94 | 156.25 / 169.12 / 303.14 | 2,414,294 / 2,404,648 / 2,778,138 | 46.739 / 45.608 / 46.555 |
+| Scaled to 720×1280, E8/9, Mediana QP29 | 4.610 / 4.392 / 4.044 | 8.77 / 8.34 / 7.55 | 123.25 / 133.25 / 195.46 | 853,709 / 921,324 / 948,444 | 46.421 / 45.154 / 46.434 |
+| Native 1080×1920, E10/11, Mediana QP27 / QP25 | 7.174 / 6.751 / 7.308 | 13.86 / 12.89 / 13.51 | 152.88 / 171.38 / 303.23 | 2,414,294 / 3,306,704 / 2,778,138 | 46.739 / 46.279 / 46.555 |
+
+The lower B-mode QP improves native PSNR by 0.67 dB compared with the
+QP27 B-mode output. It takes 6.75 s and produces 19.0% more bytes than
+FFmpeg at 0.28 dB lower PSNR. Full-pixel search achieves higher PSNR with
+less work on this source. [Measurements](bidirectional-cases.jsonl).
+
+On the closed-GOP 18-second replay fixture, requests in reverse order
+and order 0, 2, 1, 0 reproduce all fragments at 1280×720 and 960×540.
+Each segment independently decodes to 144 pictures, of which 69 are B
+pictures. The exact presentation starts are 0, 6 and 12 seconds, with
+strictly increasing DTS. AAC packet hashes, durations and clocks match
+the P-only run. The maximum absolute audio-video start difference is
+one AAC frame.
+
 ### CPU profile of the indexed requests
 
 Separate 5 ms CPU sampling runs on E cores 10 and 11 use the processing
