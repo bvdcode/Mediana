@@ -75,3 +75,60 @@ and clocks. Mediana / x264 have PSNR 45.167869 / 45.131381 dB and SSIM
 0.987698 / 0.989590. MPEG-TS sizes are 93,189,156 / 66,900,552 bytes.
 
 [Function samples and transcode validation](chapter-profile.json)
+
+## Paired inverse transform for CAVLC luma
+
+One .NET 11 Native AOT executable compares three modes on physical P cores
+0 and 6. The local-metadata mode binds pixel, coefficient count and mode
+spans once per macroblock. The paired mode also uses AVX2 for two adjacent
+coded 4×4 luma blocks when their coefficients fit the vector kernel. An
+independent scalar comparison covers 26,624 pairs across all 52 QPs.
+
+| Input | Decoder CPU (s), control / local / paired | Transcode CPU (s), control / local / paired |
+| --- | ---: | ---: |
+| 720p24 film, 865 frames | 2.75 / 2.71 / 2.67 | 9.98 / 9.92 / 9.83 |
+| 720p24 chapter, 4,321 frames | 23.99 / 23.36 / 22.80 | 73.35 / 75.01 / 72.28 |
+| 720p24 scene join, 913 frames | 4.21 / 3.98 / 4.10 | 12.69 / 12.53 / 12.48 |
+| Portrait video, 180 frames | 4.38 / 4.26 / 4.31 | 9.07 / 9.14 / 9.29 |
+| 1080p24 synthetic, 432 frames | 3.79 / 3.81 / 3.82 | 10.21 / 10.23 / 10.08 |
+
+Each cell gives three separately timed process medians. The last two inputs
+use CABAC and exercise the unchanged dispatch as controls. All source frames
+match FFmpeg in display order and every complete TS matches the previously
+verified digest. On the chapter, paired reconstruction reduces decoder CPU by
+5.0% and full-transcode CPU by 1.5%. Median transcode elapsed is 39.22 / 40.64 /
+37.44 s and peak RSS is 141.88 / 138.62 / 142.50 MiB.
+
+[All timings and frame fingerprints](cavlc-luma-pairs.jsonl)
+
+## .NET 11 compilation modes
+
+Release .NET SDK 11.0.100. Both Native AOT builds target x86-64-v3. The
+profiled build passes the runtime pack's `StandardOptimizationData.mibc`
+to ILC through `IlcMibcPath`. The two managed modes use tiered JIT and
+quick JIT for loops, with Dynamic PGO disabled or enabled. Each mode
+uses a fresh process on physical P cores 2 and 4. All decoded source
+frames and complete TS files match the previously verified digests.
+
+| Input | Default AOT CPU (s) | AOT runtime profile CPU (s) | Tiered JIT CPU (s) | Tiered JIT with PGO CPU (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Film transcode | 10.48 | 10.60 | 13.36 | 17.05 |
+| Chapter transcode | 75.50 | 71.95 | 74.58 | 72.44 |
+| Portrait transcode | 8.07 | 8.09 | 11.95 | 14.11 |
+| Synthetic transcode | 8.98 | 8.91 | 12.15 | 14.46 |
+
+| Chapter transcode, 4,321 frames | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: |
+| Default AOT | 48.73 | 75.50 | 139.56 |
+| AOT with stock runtime profile | 41.31 | 71.95 | 139.56 |
+| Tiered JIT | 51.88 | 74.58 | 172.64 |
+| Tiered JIT with PGO | 46.25 | 72.44 | 184.77 |
+
+The stock profile increases isolated chapter decoder CPU from 22.01 to
+23.61 s. The full transcode uses 4.7% less median CPU in two reversed pairs.
+The first baseline run and the first managed run coincide with over 35 CPU
+seconds of other activity on the measured cores. The recorded times characterize
+this four-source comparison.
+
+[All timings and frame fingerprints](dotnet-codegen-h264.jsonl) ·
+[Native AOT profile build integration](https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.targets)
