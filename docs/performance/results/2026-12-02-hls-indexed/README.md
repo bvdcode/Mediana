@@ -44,6 +44,36 @@ aligned GOPs changes from 0.98 to 1.03 s. A synthetic input with unaligned
 GOPs uses the ordinary pipeline and stays at about 1.85 s. Output bytes
 match across these pairs, and all four segments decode independently.
 
+## Indexed groups confirmed by worker counts
+
+Three new rotated rounds on physical E cores 8 and 9 compare buffered
+and indexed calls from the same Native AOT executable with FFmpeg. Each
+indexed request completes three workers of 60 pictures each. Every
+Mediana request reads 15,437,139 input bytes in 469 physical reads,
+including container opening.
+
+| Output | Mode | Elapsed (s) | CPU (s) | Peak RSS (MiB) |
+| --- | --- | ---: | ---: | ---: |
+| Native 1080×1920 | Mediana buffered | 6.895 | 12.59 | 140.00 |
+| Native 1080×1920 | Mediana indexed | 7.118 | 13.38 | 150.88 |
+| Native 1080×1920 | FFmpeg/libx264 veryfast | 6.633 | 12.61 | 304.48 |
+| Scaled to 720×1280 | Mediana buffered | 5.346 | 8.33 | 62.25 |
+| Scaled to 720×1280 | Mediana indexed | 4.400 | 8.49 | 119.38 |
+| Scaled to 720×1280 | FFmpeg/libx264 veryfast | 3.739 | 6.96 | 196.39 |
+
+Indexing reduces scaled elapsed time by 17.7%. The native call adds
+3.2% elapsed time with indexing in this cohort. Buffered and indexed
+output match byte for byte on both sizes. FFmpeg independently verifies
+180 video pictures and 283 AAC packets per output, exact normalized
+picture PTS and strictly increasing DTS on both tracks.
+[Measurements and output checks](verified-groups.jsonl).
+
+On an 18-second input assembled from closed ranges, sequential requests
+and requests in order 0, 2, 1, 0 produce identical fragments at both
+sizes. Each of the six fragments decodes independently with audio.
+On the six-second input, cancellation at physical reads 4, 24 and 160
+releases the allocated leases. All retries reproduce the first fragment.
+
 ## CABAC decode lookahead
 
 A wider CABAC arithmetic state reads more of the existing EBSP reservoir
