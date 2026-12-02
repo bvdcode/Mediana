@@ -305,6 +305,26 @@ larger size in the PSNR row.
 
 [Picture roles, independent output checks and measured curves](anchor-external-map-film.jsonl)
 
+### Reference quantizer map at fixed B QP
+
+Three inputs retain the same displayed I/P/B roles across the reference and
+Mediana. The reference offsets modify only the anchor pictures. Every
+Mediana curve uses absolute QP30 on the disposable B pictures. The table
+compares estimated MPEG-TS size with the ordinary Mediana QP25 point.
+
+| Source | Size at equal PSNR | Size at equal SSIM |
+| --- | ---: | ---: |
+| 720p24 film | +0.94% | -8.26% |
+| 1080×1920 phone | +24.90% | +17.49% |
+| 1080p24 synthetic | +1.78% | -2.93% |
+
+Matching both metrics requires the larger estimated size for each input.
+The effect differs by content and the reference map increases the size at
+equal PSNR on all three inputs. The recorded Mediana outputs independently
+decode with exact normalized PTS and increasing DTS.
+
+[Picture roles and fixed-B quality curves](anchor-external-map-fixed-b.jsonl)
+
 ### Grouped source CAVLC decoding
 
 Two rotations in reverse order compare the original CAVLC decoder with
