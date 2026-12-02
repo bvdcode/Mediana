@@ -236,6 +236,7 @@ Independent decoding verifies all 43,201 pictures for both encoders
 with strictly increasing DTS.
 
 [Full libx264 timing and validation](adaptive-b-x264-high.json) ·
+[Three verified pairs](../2026-12-02-sustained-avc-high/README.md) ·
 [Cold HLS requests at 720p and 540p](../2026-12-02-h264-adaptive-b-offset/README.md)
 
 ### Anchor quantization at matched PSNR and SSIM
