@@ -95,6 +95,12 @@ all 43,201 pictures for each arm. Both Mediana streams start at one second,
 have strictly increasing DTS and reproduce the source-relative presentation
 timeline to within 1/180000 s. [Measurements and validation](single-b-picture.json).
 
+A separate run on the same cores increases the B-picture quantizer to 29.
+It uses 430.837 s elapsed, 807.441 CPU s and 166.00 MiB peak RSS.
+The 906,216,212-byte transport is within 0.13% of the P-only size.
+The decoded PSNR is 45.295282 dB and SSIM is 0.987919. All 43,201
+pictures and source-relative clocks pass the same validation.
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional

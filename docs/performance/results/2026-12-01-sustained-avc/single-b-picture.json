@@ -169,5 +169,51 @@
       "frames_with_pixel_differences": 43129,
       "strictly_increasing_dts": true
     }
-  ]
+  ],
+  "calibration": {
+    "metadata": {
+      "cpus": "0,6",
+      "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+      "revision": "8b9e17759c171d87bda9112e688746160a9171ce",
+      "prototype_sha256": "b359888bb3d434627daa5154d48b2b99de2a0136d5eaa3c9d788f47a6dcec98e",
+      "command": {
+        "tool": "prototype",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "25"
+        ],
+        "environment": {
+          "BENCH_H264_B_PICTURES": "direct",
+          "BENCH_H264_B_QP_OFFSET": "4",
+          "DOTNET_PROCESSOR_COUNT": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    "measurement": {
+      "case": "avc-fast-cabac-transcode-30m",
+      "engine": "temporal-direct-b29",
+      "repetition": 1,
+      "elapsed_seconds": 430.8372839750955,
+      "cpu_seconds": 807.4407679999999,
+      "peak_rss_bytes": 174063616,
+      "exit_code": 0,
+      "timed_out": false,
+      "output_bytes": 906216212,
+      "output_sha256": "aa1220afa81ff31078b74f2d5c9ce309d43189dd3ce2903daeff5293c95c3569"
+    },
+    "validation": {
+      "engine": "temporal-direct-b29",
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/180000",
+      "frames": 43201,
+      "width": 1280,
+      "height": 720,
+      "psnr_db": "45.295282",
+      "ssim": 0.987919,
+      "frames_with_pixel_differences": 43129,
+      "strictly_increasing_dts": true
+    }
+  }
 }
