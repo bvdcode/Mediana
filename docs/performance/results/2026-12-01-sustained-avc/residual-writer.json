@@ -1,0 +1,298 @@
+{
+  "metadata": {
+    "cpus": [
+      2,
+      4
+    ],
+    "modes": [
+      "product",
+      "control",
+      "alternative"
+    ],
+    "bitrate": 10000000,
+    "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "executable_sha256": {
+      "product": "333b0b8a6b6ff6f23da5a65367b10ce20d3efc13cfadc297e835e0432b0c07ab",
+      "control": "3126550ce5f74ded29cd642d3335e54879d032f88a4f447f43f35a9deafdd072"
+    },
+    "reference_arguments": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-xerror",
+      "-threads",
+      "2",
+      "-i",
+      "{input}",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "2",
+      "-preset",
+      "veryfast",
+      "-profile:v",
+      "baseline",
+      "-level:v",
+      "4.1",
+      "-pix_fmt",
+      "yuv420p",
+      "-b:v",
+      "10000000",
+      "-maxrate",
+      "10000000",
+      "-bufsize",
+      "20000000",
+      "-g",
+      "48",
+      "-keyint_min",
+      "48",
+      "-sc_threshold",
+      "0",
+      "-fps_mode",
+      "passthrough",
+      "-mpegts_copyts",
+      "1",
+      "-output_ts_offset",
+      "1",
+      "-muxdelay",
+      "0",
+      "-f",
+      "mpegts",
+      "{output}"
+    ],
+    "threads": 2,
+    "control_revision": "6b6c9ed9516323d901a9aa7275a3879bd5f589f7",
+    "product_writer_sha256": "698876306309c4d1e2ddee524c0af5c59a06bc66abe070ea7014db460a922af0",
+    "validation": "complete independent decode and packet timing",
+    "product_revision": "ebec30e0fd5b754c40d14214a07074b5d42bbae7"
+  },
+  "measurements": [
+    {
+      "cpu_counters_after": {
+        "cpu2": [
+          23939025,
+          981012,
+          7316603,
+          51399117,
+          3911224,
+          0,
+          42663,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          25429514,
+          921798,
+          6941933,
+          50561537,
+          3755224,
+          0,
+          31424,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_counters_before": {
+        "cpu2": [
+          23899072,
+          980914,
+          7312747,
+          51386448,
+          3910783,
+          0,
+          42655,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          25388740,
+          921725,
+          6937964,
+          50549819,
+          3754709,
+          0,
+          31420,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_seconds": 780.25,
+      "cpus": [
+        2,
+        4
+      ],
+      "elapsed_seconds": 572.2288230670383,
+      "mode": "product",
+      "output_bytes": 2319424996,
+      "output_sha256": "740e4fdc016a669426cba22de25f5ea8dcd212368d14dafacf618b9b1b41e7fb",
+      "peak_rss_bytes": 59113472
+    },
+    {
+      "cpu_counters_after": {
+        "cpu2": [
+          23991586,
+          981181,
+          7318905,
+          51414312,
+          3912289,
+          0,
+          42674,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          25480128,
+          922007,
+          6944435,
+          50578671,
+          3756054,
+          0,
+          31432,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_counters_before": {
+        "cpu2": [
+          23947930,
+          981094,
+          7317295,
+          51401254,
+          3911375,
+          0,
+          42664,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          25438333,
+          921887,
+          6942677,
+          50563688,
+          3755372,
+          0,
+          31425,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_seconds": 823.57,
+      "cpus": [
+        2,
+        4
+      ],
+      "elapsed_seconds": 595.2980688889511,
+      "mode": "control",
+      "output_bytes": 2319424996,
+      "output_sha256": "740e4fdc016a669426cba22de25f5ea8dcd212368d14dafacf618b9b1b41e7fb",
+      "peak_rss_bytes": 58195968
+    },
+    {
+      "cpu_counters_after": {
+        "cpu2": [
+          24015607,
+          981212,
+          7320154,
+          51416918,
+          3912339,
+          0,
+          42676,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          25503790,
+          922041,
+          6945648,
+          50581616,
+          3756161,
+          0,
+          31433,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_counters_before": {
+        "cpu2": [
+          23991717,
+          981181,
+          7318950,
+          51414312,
+          3912289,
+          0,
+          42674,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          25480133,
+          922007,
+          6944446,
+          50578759,
+          3756124,
+          0,
+          31432,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_seconds": 473.62,
+      "cpus": [
+        2,
+        4
+      ],
+      "elapsed_seconds": 279.908419535961,
+      "mode": "alternative",
+      "output_bytes": 2276187440,
+      "output_sha256": "bd79e0fb87159221871d2c428df3b95add09cdb43e9a09cc1b5f157c57aefa87",
+      "peak_rss_bytes": 145408000
+    }
+  ],
+  "validation": [
+    {
+      "changed_pictures": 43112,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/180000",
+      "mode": "product",
+      "output_sha256": "740e4fdc016a669426cba22de25f5ea8dcd212368d14dafacf618b9b1b41e7fb",
+      "pictures": 43201,
+      "psnr": "47.090946",
+      "ssim": 0.993003
+    },
+    {
+      "changed_pictures": 43112,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/180000",
+      "mode": "control",
+      "output_sha256": "740e4fdc016a669426cba22de25f5ea8dcd212368d14dafacf618b9b1b41e7fb",
+      "pictures": 43201,
+      "psnr": "47.090946",
+      "ssim": 0.993003
+    },
+    {
+      "changed_pictures": 43050,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/800",
+      "mode": "alternative",
+      "output_sha256": "bd79e0fb87159221871d2c428df3b95add09cdb43e9a09cc1b5f157c57aefa87",
+      "pictures": 43201,
+      "psnr": "48.889780",
+      "ssim": 0.996266
+    }
+  ]
+}

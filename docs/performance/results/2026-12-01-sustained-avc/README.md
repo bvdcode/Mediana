@@ -102,6 +102,25 @@ Every transport matches the independently decoded fingerprint for its
 source. The two writers produce identical frames, clocks and file size in
 these runs.
 
+### Complete 30-minute comparison
+
+One matched observation uses two physical P cores (2 and 4) and the
+same 720p24 input, target bitrate and buffer conditions as the Baseline
+runs above. Both Mediana arms use one slice per picture.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, previous writer | 595.298 | 823.57 | 55.50 | 2,319,424,996 | 47.090946 | 0.993003 |
+| Mediana, nonzero mask | 572.229 | 780.25 | 56.38 | 2,319,424,996 | 47.090946 | 0.993003 |
+| FFmpeg/libx264 veryfast | 279.908 | 473.62 | 138.67 | 2,276,187,440 | 48.889780 | 0.996266 |
+
+The mask reduces elapsed time by 3.9% and CPU time by 5.3%. Both
+Mediana transports have the same SHA-256. Both engines produce all
+43,201 pictures, strictly increasing DTS and normalized source PTS
+within 1/180,000 s for Mediana and 1/800 s for FFmpeg. The current
+Mediana arm takes 2.04× the reference elapsed time and 1.65× the CPU time.
+[Measurements and output checks](residual-writer.json).
+
 ## Independent decode
 
 Values are **Mediana / FFmpeg**. FFmpeg verified all 43,201 pictures of each
