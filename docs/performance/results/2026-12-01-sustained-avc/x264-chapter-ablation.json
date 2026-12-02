@@ -1,0 +1,1392 @@
+{
+  "metadata": {
+    "affinity": [
+      2,
+      4
+    ],
+    "input_source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "input_clip": {
+      "start_seconds": 900.45875,
+      "duration_seconds": 180
+    },
+    "ffmpeg": "6.1.1",
+    "command": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-xerror",
+      "-threads",
+      "2",
+      "-i",
+      "{input}",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "2",
+      "-preset",
+      "veryfast",
+      "-profile:v",
+      "main",
+      "-level:v",
+      "4.1",
+      "-pix_fmt",
+      "yuv420p",
+      "-crf",
+      "18.45",
+      "-g",
+      "48",
+      "-keyint_min",
+      "48",
+      "-sc_threshold",
+      "0",
+      "-fps_mode",
+      "passthrough",
+      "-mpegts_copyts",
+      "1",
+      "-output_ts_offset",
+      "1",
+      "-muxdelay",
+      "0",
+      "-f",
+      "mpegts",
+      "{output}"
+    ],
+    "validation": "Complete independent FFmpeg decoding with PSNR, SSIM and comparison of source-relative PTS and increasing DTS.",
+    "mediana_reference_file": "bidirectional-quantizer-chapter.json",
+    "mediana_reference": {
+      "engine": "deblock",
+      "quantizer": 25,
+      "b_offset": 5,
+      "output_bytes": 95397028,
+      "psnr_db": "45.132792",
+      "ssim": 0.987681
+    }
+  },
+  "measurements": [
+    {
+      "mode": "veryfast",
+      "options": "",
+      "crf": 18.45,
+      "elapsed": 36.77,
+      "cpu": 63.95,
+      "peak_rss_bytes": 172527616,
+      "sha256": "30e19580ad8bdffcd806a62660796f7c8f7c40b5d0cbf38d59ae5378ff00defa",
+      "cpu_before": {
+        "cpu2": [
+          26297097,
+          1229438,
+          7999675,
+          53616428,
+          4194892,
+          0,
+          45198,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27783691,
+          1186557,
+          7606694,
+          52791103,
+          4034243,
+          0,
+          32588,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26300402,
+          1229444,
+          7999717,
+          53616713,
+          4194905,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27786916,
+          1186565,
+          7606746,
+          52791461,
+          4034247,
+          0,
+          32589,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 72454636,
+      "psnr_db": "45.643569",
+      "ssim": 0.990607,
+      "frames_with_pixel_differences": 4302,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "veryfast",
+      "options": "",
+      "crf": 19.45,
+      "elapsed": 46.5,
+      "cpu": 54.64,
+      "peak_rss_bytes": 172068864,
+      "sha256": "c9ea5a68e8009025533e3d0600ab431f09cc013088d49f8732f25a8e02e8e4a6",
+      "cpu_before": {
+        "cpu2": [
+          26302702,
+          1229447,
+          7999785,
+          53616784,
+          4194913,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27789172,
+          1186570,
+          7606814,
+          52791549,
+          4034270,
+          0,
+          32589,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26307200,
+          1229449,
+          7999854,
+          53616842,
+          4194930,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27793609,
+          1186570,
+          7606881,
+          52791637,
+          4034317,
+          0,
+          32589,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 64590972,
+      "psnr_db": "44.908163",
+      "ssim": 0.98911,
+      "frames_with_pixel_differences": 4302,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "veryfast",
+      "options": "",
+      "crf": 19.145,
+      "elapsed": 31.14,
+      "cpu": 53.39,
+      "peak_rss_bytes": 172310528,
+      "sha256": "92ae0c0f113ef28945dafe4ef1ad4a5fe39d2092f51aebc645b78365d1ad2b96",
+      "cpu_before": {
+        "cpu2": [
+          26308541,
+          1229450,
+          7999885,
+          53617065,
+          4194941,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27794884,
+          1186572,
+          7606932,
+          52791912,
+          4034322,
+          0,
+          32589,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26311276,
+          1229454,
+          7999907,
+          53617393,
+          4194954,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27797544,
+          1186572,
+          7606958,
+          52792326,
+          4034323,
+          0,
+          32589,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 66900552,
+      "psnr_db": "45.131381",
+      "ssim": 0.98959,
+      "frames_with_pixel_differences": 4302,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "mbtree-off",
+      "options": "mbtree=0",
+      "crf": 19.0,
+      "elapsed": 32.18,
+      "cpu": 55.589999999999996,
+      "peak_rss_bytes": 150224896,
+      "sha256": "f1338008502790a0e7ca59208a51ae04fa077a7e93b95d84de8583fbf6a0a8a2",
+      "cpu_before": {
+        "cpu2": [
+          26312371,
+          1229455,
+          7999935,
+          53617700,
+          4194954,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27798531,
+          1186572,
+          7607001,
+          52792721,
+          4034324,
+          0,
+          32590,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26315182,
+          1229457,
+          7999962,
+          53618053,
+          4194962,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27801293,
+          1186573,
+          7607033,
+          52793118,
+          4034326,
+          0,
+          32590,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 82839004,
+      "psnr_db": "45.292264",
+      "ssim": 0.989981,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "mbtree-off",
+      "options": "mbtree=0",
+      "crf": 23.0,
+      "elapsed": 27.07,
+      "cpu": 48.25,
+      "peak_rss_bytes": 146030592,
+      "sha256": "8070b697f3e4f8011f59e38fe683f58917913d24570d1c4322b30fa2fdaae4fa",
+      "cpu_before": {
+        "cpu2": [
+          26316274,
+          1229458,
+          7999989,
+          53618416,
+          4194976,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27802395,
+          1186573,
+          7607068,
+          52793470,
+          4034329,
+          0,
+          32590,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26318709,
+          1229460,
+          8000012,
+          53618634,
+          4194976,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27804784,
+          1186575,
+          7607098,
+          52793731,
+          4034332,
+          0,
+          32590,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 52188800,
+      "psnr_db": "42.316400",
+      "ssim": 0.98163,
+      "frames_with_pixel_differences": 4302,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "mbtree-off",
+      "options": "mbtree=0",
+      "crf": 19.214,
+      "elapsed": 29.05,
+      "cpu": 52.78,
+      "peak_rss_bytes": 149671936,
+      "sha256": "3bb49e2f67093956e8af707213ca66f824e4f1d3da8ddc18bb5b06de1e421d14",
+      "cpu_before": {
+        "cpu2": [
+          26319657,
+          1229464,
+          8000058,
+          53618852,
+          4194977,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27805728,
+          1186578,
+          7607136,
+          52793952,
+          4034344,
+          0,
+          32590,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26322313,
+          1229464,
+          8000088,
+          53619032,
+          4194992,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27808337,
+          1186580,
+          7607173,
+          52794179,
+          4034348,
+          0,
+          32590,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 80927608,
+      "psnr_db": "45.130405",
+      "ssim": 0.989649,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b",
+      "options": "bframes=1:b-pyramid=none",
+      "crf": 18.45,
+      "elapsed": 25.82,
+      "cpu": 45.23,
+      "peak_rss_bytes": 152928256,
+      "sha256": "f763fcc1bc0576efa60709ceb37ea7ec153c16cc9bf1a7ef39ea12a6699a34ac",
+      "cpu_before": {
+        "cpu2": [
+          26323433,
+          1229486,
+          8000135,
+          53619265,
+          4195007,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27809467,
+          1186596,
+          7607208,
+          52794419,
+          4034360,
+          0,
+          32590,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26325719,
+          1229487,
+          8000165,
+          53619487,
+          4195026,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27811721,
+          1186600,
+          7607241,
+          52794672,
+          4034372,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 75464140,
+      "psnr_db": "46.023586",
+      "ssim": 0.991285,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b",
+      "options": "bframes=1:b-pyramid=none",
+      "crf": 20.45,
+      "elapsed": 24.41,
+      "cpu": 42.93,
+      "peak_rss_bytes": 152965120,
+      "sha256": "709e27c028feccae11f8cbba2fdbeec708c4a130ccd93720018dfeca034cd696",
+      "cpu_before": {
+        "cpu2": [
+          26326728,
+          1229491,
+          8000214,
+          53619719,
+          4195026,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27812728,
+          1186601,
+          7607270,
+          52794922,
+          4034372,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26328862,
+          1229501,
+          8000249,
+          53619950,
+          4195036,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27814879,
+          1186607,
+          7607295,
+          52795150,
+          4034374,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 60262084,
+      "psnr_db": "44.472886",
+      "ssim": 0.988065,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b",
+      "options": "bframes=1:b-pyramid=none",
+      "crf": 19.599,
+      "elapsed": 24.83,
+      "cpu": 43.519999999999996,
+      "peak_rss_bytes": 152727552,
+      "sha256": "c000fc6fd567008c6009be5acf70e871f8cc6704485595a005fea9f5cf7f6d8a",
+      "cpu_before": {
+        "cpu2": [
+          26329823,
+          1229509,
+          8000275,
+          53620167,
+          4195036,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27815824,
+          1186608,
+          7607333,
+          52795377,
+          4034375,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26332004,
+          1229512,
+          8000317,
+          53620394,
+          4195041,
+          0,
+          45199,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27817989,
+          1186609,
+          7607373,
+          52795626,
+          4034381,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 66407804,
+      "psnr_db": "45.128756",
+      "ssim": 0.989555,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b-mbtree-off",
+      "options": "bframes=1:b-pyramid=none:mbtree=0",
+      "crf": 19.0,
+      "elapsed": 27.91,
+      "cpu": 48.68000000000001,
+      "peak_rss_bytes": 125308928,
+      "sha256": "bef8a9c40a8331da5477b1e6152e9944fa3c6d2a1938bffc7a55ce4ad935f29a",
+      "cpu_before": {
+        "cpu2": [
+          26333470,
+          1229517,
+          8000378,
+          53620550,
+          4195050,
+          0,
+          45200,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27819394,
+          1186623,
+          7607451,
+          52795810,
+          4034396,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26335960,
+          1229520,
+          8000416,
+          53620782,
+          4195050,
+          0,
+          45200,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27821884,
+          1186623,
+          7607492,
+          52796030,
+          4034412,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 89597792,
+      "psnr_db": "46.009222",
+      "ssim": 0.991326,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b-mbtree-off",
+      "options": "bframes=1:b-pyramid=none:mbtree=0",
+      "crf": 23.0,
+      "elapsed": 30.6,
+      "cpu": 48.92,
+      "peak_rss_bytes": 121327616,
+      "sha256": "0988b47d59513239251e1bd45161d5a201d1f925ef13b029ead7ef3aa9c06d94",
+      "cpu_before": {
+        "cpu2": [
+          26337086,
+          1229521,
+          8000466,
+          53620993,
+          4195071,
+          0,
+          45200,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27823000,
+          1186624,
+          7607538,
+          52796255,
+          4034432,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26339844,
+          1229538,
+          8000545,
+          53621174,
+          4195073,
+          0,
+          45200,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27825750,
+          1186631,
+          7607614,
+          52796441,
+          4034449,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 57535520,
+      "psnr_db": "42.905058",
+      "ssim": 0.983652,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b-mbtree-off",
+      "options": "bframes=1:b-pyramid=none:mbtree=0",
+      "crf": 20.129,
+      "elapsed": 36.7,
+      "cpu": 53.669999999999995,
+      "peak_rss_bytes": 124620800,
+      "sha256": "5c1722afe9cfa4502d6b798b65d23a22c1140112f731cbb15b483f4461c7baa5",
+      "cpu_before": {
+        "cpu2": [
+          26341878,
+          1229539,
+          8000587,
+          53621194,
+          4195073,
+          0,
+          45200,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27827766,
+          1186631,
+          7607667,
+          52796465,
+          4034451,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26345236,
+          1229542,
+          8000649,
+          53621408,
+          4195087,
+          0,
+          45200,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27831125,
+          1186637,
+          7607728,
+          52796673,
+          4034468,
+          0,
+          32591,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 79550884,
+      "psnr_db": "45.112283",
+      "ssim": 0.989589,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "mbtree-off-matched-scales",
+      "options": "mbtree=0:qcomp=1:pbratio=1",
+      "crf": 18.0,
+      "elapsed": 38.35,
+      "cpu": 66.89999999999999,
+      "peak_rss_bytes": 150020096,
+      "sha256": "b37e1e063ed23ede8ce4e6a1e04da8714b0d8229f479b989f3df5234a99bf735",
+      "cpu_before": {
+        "cpu2": [
+          26346964,
+          1229582,
+          8000780,
+          53623584,
+          4195300,
+          0,
+          45203,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27832762,
+          1186686,
+          7607869,
+          52798740,
+          4034854,
+          0,
+          32593,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26350350,
+          1229583,
+          8000815,
+          53623973,
+          4195303,
+          0,
+          45203,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27836106,
+          1186687,
+          7607898,
+          52799171,
+          4034859,
+          0,
+          32593,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 106160216,
+      "psnr_db": "46.956130",
+      "ssim": 0.992572,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "mbtree-off-matched-scales",
+      "options": "mbtree=0:qcomp=1:pbratio=1",
+      "crf": 23.0,
+      "elapsed": 37.67,
+      "cpu": 64.19,
+      "peak_rss_bytes": 145358848,
+      "sha256": "484da4fb191bf6520bccb4e5ae3d4614a5da3dd4fa71a7653a863885dc28e925",
+      "cpu_before": {
+        "cpu2": [
+          26352335,
+          1229584,
+          8000869,
+          53624246,
+          4195307,
+          0,
+          45203,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27838037,
+          1186691,
+          7607975,
+          52799477,
+          4034861,
+          0,
+          32593,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26355764,
+          1229584,
+          8000907,
+          53624516,
+          4195314,
+          0,
+          45204,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27841374,
+          1186693,
+          7608024,
+          52799822,
+          4034868,
+          0,
+          32593,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 60170528,
+      "psnr_db": "43.061079",
+      "ssim": 0.98367,
+      "frames_with_pixel_differences": 4302,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "mbtree-off-matched-scales",
+      "options": "mbtree=0:qcomp=1:pbratio=1",
+      "crf": 20.341,
+      "elapsed": 54.83,
+      "cpu": 68.2,
+      "peak_rss_bytes": 149434368,
+      "sha256": "e4585bbc0d5f5a1479533f02dfbed4c8ab22e6ff3744ae131935b67779552499",
+      "cpu_before": {
+        "cpu2": [
+          26357112,
+          1229585,
+          8000964,
+          53624784,
+          4195315,
+          0,
+          45204,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27842698,
+          1186694,
+          7608068,
+          52800116,
+          4034878,
+          0,
+          32593,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26362348,
+          1229595,
+          8001035,
+          53624938,
+          4195316,
+          0,
+          45204,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27847963,
+          1186695,
+          7608142,
+          52800241,
+          4034884,
+          0,
+          32594,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 82637844,
+      "psnr_db": "45.086619",
+      "ssim": 0.989201,
+      "frames_with_pixel_differences": 4302,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b-mbtree-off-matched-scales",
+      "options": "bframes=1:b-pyramid=none:mbtree=0:qcomp=1:pbratio=1",
+      "crf": 18.0,
+      "elapsed": 38.93,
+      "cpu": 67.9,
+      "peak_rss_bytes": 124809216,
+      "sha256": "2e2ee586b78aec873c903c0a17aa5e731c5c68fbd4a1f387c384116c1506a72a",
+      "cpu_before": {
+        "cpu2": [
+          26364349,
+          1229596,
+          8001105,
+          53625108,
+          4195317,
+          0,
+          45204,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27849954,
+          1186696,
+          7608216,
+          52800408,
+          4034895,
+          0,
+          32594,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26367835,
+          1229601,
+          8001168,
+          53625385,
+          4195358,
+          0,
+          45204,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27853454,
+          1186701,
+          7608267,
+          52800713,
+          4034909,
+          0,
+          32594,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 103730316,
+      "psnr_db": "47.096868",
+      "ssim": 0.99283,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b-mbtree-off-matched-scales",
+      "options": "bframes=1:b-pyramid=none:mbtree=0:qcomp=1:pbratio=1",
+      "crf": 23.0,
+      "elapsed": 33.56,
+      "cpu": 57.669999999999995,
+      "peak_rss_bytes": 120668160,
+      "sha256": "05544932aafde1d971b3cc91d959cdc7ba332e71579363a7333ab1c1f712adcc",
+      "cpu_before": {
+        "cpu2": [
+          26369440,
+          1229603,
+          8001234,
+          53625635,
+          4195386,
+          0,
+          45204,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27854985,
+          1186713,
+          7608330,
+          52801023,
+          4034946,
+          0,
+          32594,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26372426,
+          1229604,
+          8001297,
+          53625903,
+          4195404,
+          0,
+          45205,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27857908,
+          1186716,
+          7608390,
+          52801345,
+          4034970,
+          0,
+          32594,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 60037800,
+      "psnr_db": "43.073461",
+      "ssim": 0.983731,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    {
+      "mode": "one-b-mbtree-off-matched-scales",
+      "options": "bframes=1:b-pyramid=none:mbtree=0:qcomp=1:pbratio=1",
+      "crf": 20.441,
+      "elapsed": 35.08,
+      "cpu": 60.949999999999996,
+      "peak_rss_bytes": 125214720,
+      "sha256": "a276ae1dc522cbef2b0bcb8f2d5985a4860a121b21c177ab0712be6a1bb0aa96",
+      "cpu_before": {
+        "cpu2": [
+          26373897,
+          1229618,
+          8001358,
+          53626119,
+          4195435,
+          0,
+          45205,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27859298,
+          1186738,
+          7608455,
+          52801603,
+          4035025,
+          0,
+          32595,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26377029,
+          1229619,
+          8001402,
+          53626407,
+          4195454,
+          0,
+          45205,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          27862369,
+          1186746,
+          7608510,
+          52801934,
+          4035047,
+          0,
+          32595,
+          0,
+          29548,
+          0
+        ]
+      },
+      "frames": 4321,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 80869516,
+      "psnr_db": "45.075728",
+      "ssim": 0.98922,
+      "frames_with_pixel_differences": 4300,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "0"
+    }
+  ],
+  "selected_operating_points": [
+    {
+      "summary": true,
+      "mode": "veryfast",
+      "target_psnr": 45.132792,
+      "estimated_matching_bytes": 66897825.33359465,
+      "measured_nearest_crf": 19.145,
+      "measured_nearest_bytes": 66900552,
+      "measured_nearest_psnr": "45.131381",
+      "measured_nearest_ssim": 0.98959
+    },
+    {
+      "summary": true,
+      "mode": "mbtree-off",
+      "target_psnr": 45.132792,
+      "estimated_matching_bytes": 80813131.69422297,
+      "measured_nearest_crf": 19.214,
+      "measured_nearest_bytes": 80927608,
+      "measured_nearest_psnr": "45.130405",
+      "measured_nearest_ssim": 0.989649
+    },
+    {
+      "summary": true,
+      "mode": "one-b",
+      "target_psnr": 45.132792,
+      "estimated_matching_bytes": 66316139.67371585,
+      "measured_nearest_crf": 19.599,
+      "measured_nearest_bytes": 66407804,
+      "measured_nearest_psnr": "45.128756",
+      "measured_nearest_ssim": 0.989555
+    },
+    {
+      "summary": true,
+      "mode": "one-b-mbtree-off",
+      "target_psnr": 45.132792,
+      "estimated_matching_bytes": 79065315.2607911,
+      "measured_nearest_crf": 20.129,
+      "measured_nearest_bytes": 79550884,
+      "measured_nearest_psnr": "45.112283",
+      "measured_nearest_ssim": 0.989589
+    },
+    {
+      "summary": true,
+      "mode": "mbtree-off-matched-scales",
+      "target_psnr": 45.132792,
+      "estimated_matching_bytes": 81383160.95606656,
+      "measured_nearest_crf": 20.341,
+      "measured_nearest_bytes": 82637844,
+      "measured_nearest_psnr": "45.086619",
+      "measured_nearest_ssim": 0.989201
+    },
+    {
+      "summary": true,
+      "mode": "one-b-mbtree-off-matched-scales",
+      "target_psnr": 45.132792,
+      "estimated_matching_bytes": 79428514.56051394,
+      "measured_nearest_crf": 20.441,
+      "measured_nearest_bytes": 80869516,
+      "measured_nearest_psnr": "45.075728",
+      "measured_nearest_ssim": 0.98922
+    }
+  ]
+}

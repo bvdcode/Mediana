@@ -271,6 +271,32 @@ process including source decode and MPEG-TS writing.
 
 [Individual timings, settings and validation](bidirectional-quantizer-chapter.json).
 
+### Reference rate on the 180-second chapter
+
+The same 4,321-picture source and P cores 2 and 4 are used for the
+libx264 modes below. Each mode measures a CRF curve and tests a point near
+the Mediana QP25, B offset +5 result of 95,397,028 bytes, 45.132792 dB
+PSNR and 0.987681 SSIM. The table shows the actual outputs at the selected
+CRFs. All video decodes and clock checks pass.
+
+| Reference mode | CRF | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| veryfast | 19.145 | 31.14 | 53.39 | 164.33 | 66,900,552 | 45.131381 | 0.989590 |
+| veryfast with MB-tree disabled | 19.214 | 29.05 | 52.78 | 142.74 | 80,927,608 | 45.130405 | 0.989649 |
+| At most one B picture | 19.599 | 24.83 | 43.52 | 145.65 | 66,407,804 | 45.128756 | 0.989555 |
+| At most one B picture with MB-tree disabled | 20.129 | 36.70 | 53.67 | 118.85 | 79,550,884 | 45.112283 | 0.989589 |
+| MB-tree disabled with qcomp and pbratio fixed at 1 | 20.341 | 54.83 | 68.20 | 142.51 | 82,637,844 | 45.086619 | 0.989201 |
+| Same fixed scales with at most one B picture | 20.441 | 35.08 | 60.95 | 119.41 | 80,869,516 | 45.075728 | 0.989220 |
+
+At nearly identical PSNR, disabling MB-tree increases the ordinary
+veryfast result by 21.0%. Restricting the maximum to one B picture changes
+the result by −0.7% with MB-tree enabled. This setting still lets x264
+choose the picture types. Fixing the nominal frame-level qcomp and
+pbratio at 1 with MB-tree disabled gives the same direction of size
+change. Elapsed and CPU are observed at each selected CRF on this chapter.
+
+[Measured CRF curves and validation](x264-chapter-ablation.json).
+
 ### Complete transcode at B quantizer offset +5
 
 This paired observation uses the full 43,201-picture input on P cores 0
