@@ -120,6 +120,31 @@ size is 0.13% smaller. Background CPU activity was high during this
 separate observation. Its elapsed time has no paired control in that
 workload period. [Measurement and output checks](bidirectional-product.json).
 
+### Current build on the same cores
+
+One observation per mode on physical P cores 0 and 6 uses the same Native
+AOT executable for the P-only mode at base QP26 and the B-picture mode
+at base QP25 with an offset of 4 on B pictures. FFmpeg runs between the
+two Mediana modes with two decoder and encoder threads and CRF18.45. The
+complete input, GOP interval and tmpfs output storage are shared.
+
+| Encoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mediana, P only | 479.540 | 891.15 | 172.25 | 907,384,256 | 45.404394 | 0.987800 |
+| Mediana, B pictures | 411.870 | 770.17 | 170.75 | 906,216,212 | 45.295282 | 0.987919 |
+| FFmpeg/libx264 veryfast | 326.330 | 550.20 | 172.03 | 674,805,884 | 45.403264 | 0.990958 |
+
+The B-picture mode reduces elapsed time by 14.1% and CPU time by 13.6%.
+Against FFmpeg, it takes 26.2% longer and uses 40.0% more CPU with peak RSS
+within 1.3 MiB. Its transport is 34.3% larger, PSNR is 0.108 dB lower and
+SSIM is 0.0030 lower. Estimated other work on the pinned cores accounts
+for 25.61, 19.28 and 41.91 CPU seconds in table order.
+
+Full independent decoding of the B-picture output verifies all 43,201
+frames, strictly increasing DTS and source-relative PTS within
+1/180,000 s. The P-only and FFmpeg outputs match their previously
+decoded transports byte for byte. [Timings, commands and output checks](bidirectional-current.json).
+
 ## Parallel Baseline slices
 
 One full observation on P cores 0 and 6 compares the optional
