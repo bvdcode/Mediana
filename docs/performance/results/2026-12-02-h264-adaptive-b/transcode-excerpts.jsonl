@@ -1,0 +1,8 @@
+{"source":"film","mode":0,"sha256":"c63d3d0ffed204b8be2dd7dd823cb995b01e25d042a91205ee7c985b74b7dc98","frames":865,"output_bytes":13328824}
+{"source":"film","mode":7,"sha256":"ef633a527026744c637271fbbfec577ec5c6b6506f494a5446911cd4b398c31d","frames":865,"output_bytes":13095328}
+{"source":"join","mode":0,"sha256":"e83c6d8e0578e158bdcad49339120dca757291e7cf7fe9ca337b7d8feff67f13","frames":913,"output_bytes":14777176}
+{"source":"join","mode":7,"sha256":"974c6954b77ba002cbc6cc12a652e4e31f6f4f287f01e42ce7a60a8ac01d615b","frames":913,"output_bytes":14693516}
+{"source":"phone","mode":0,"sha256":"fdb2d5464c701ed7aa111fa3fda3748d8211670ad44d501f09b7c52d099f8df4","frames":180,"output_bytes":3593244}
+{"source":"phone","mode":7,"sha256":"79e356b47d8756b5a25935e3d4e13e69e71b5bc2ff361b117b986a1f704967c0","frames":180,"output_bytes":3420284}
+{"source":"synthetic","mode":0,"sha256":"aea34815b12abdb2177a705ba6bbe0f1706b9944bb7774a8c0d013db43632ce3","frames":432,"output_bytes":19994552}
+{"source":"synthetic","mode":7,"sha256":"732b3e07e5cb2b6469125d6b9a86e7ca5d726590974019c9b325663506a7a1a8","frames":432,"output_bytes":19996244}

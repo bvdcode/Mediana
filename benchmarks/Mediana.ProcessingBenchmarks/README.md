@@ -150,7 +150,9 @@ for Fast CABAC. With `--cabac-qp`, `--motion-search-range` sets the maximum
 luma motion displacement from 0 to 64 pixels. A range of zero selects colocated
 prediction for inter blocks. `--integer-motion-search` restricts the search to
 full-pixel luma displacements within the selected range. `--b-pictures` allows
-a single non-reference B picture between eligible anchors. Pass `all` instead of
+a single non-reference B picture between eligible anchors. Combine it with
+`--adaptive-b-transform` to use High Profile with adaptive B-picture luma transforms.
+Pass `all` instead of
 the segment number to request every segment in reverse order.
 
 ## Packet I/O measurements

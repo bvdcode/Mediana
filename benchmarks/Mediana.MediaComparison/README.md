@@ -171,7 +171,8 @@ and temporal quantization with a fixed base QP. Its `groups` mode takes the
 maximum number of queued and encoder-held input frames. Append
 `--integer-motion-search` to measure Fast CABAC using full-pixel luma
 motion displacements. Append `--b-pictures` to allow a single non-reference
-B picture between eligible anchors. The options can be used together.
+B picture between eligible anchors. The options can be used together. With
+`--b-pictures`, `--adaptive-b-transform` uses High Profile with adaptive B-picture luma transforms.
 
 ```sh
 Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000
@@ -181,6 +182,7 @@ Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 gro
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40 --integer-motion-search
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures
 Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --integer-motion-search
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --adaptive-b-transform
 ```
 
 The operation client also measures complete ALAC/M4A and DTS Core/MKV audio:

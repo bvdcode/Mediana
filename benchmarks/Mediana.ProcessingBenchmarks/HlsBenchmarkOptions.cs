@@ -16,6 +16,7 @@ namespace Mediana.ProcessingBenchmarks
         public int? MotionSearchRange { get; init; }
         public bool IntegerMotionSearch { get; init; }
         public bool BidirectionalPrediction { get; init; }
+        public bool AdaptiveLumaTransform { get; init; }
         public bool TemporalQuantization { get; init; }
         public AvcHlsSegmentOptions Segments { get; init; } = new();
 
@@ -29,7 +30,7 @@ namespace Mediana.ProcessingBenchmarks
                 EntropyCoding = H264EntropyCoding.Cabac,
                 Deblocking = new(),
                 IntegerMotionSearch = IntegerMotionSearch,
-                BidirectionalPrediction = BidirectionalPrediction ? new() : null,
+                BidirectionalPrediction = BidirectionalPrediction ? new() { AdaptiveLumaTransform = AdaptiveLumaTransform } : null,
                 TemporalQuantization = TemporalQuantization
             };
             return MotionSearchRange is int range ? encoder with { MotionSearchRange = range } : encoder;
@@ -54,6 +55,11 @@ namespace Mediana.ProcessingBenchmarks
                 if (name == "--b-pictures")
                 {
                     options = options with { BidirectionalPrediction = true };
+                    continue;
+                }
+                if (name == "--adaptive-b-transform")
+                {
+                    options = options with { AdaptiveLumaTransform = true };
                     continue;
                 }
                 if (++index == args.Length || !int.TryParse(args[index], NumberStyles.None, CultureInfo.InvariantCulture, out int value))
@@ -91,6 +97,10 @@ namespace Mediana.ProcessingBenchmarks
             if (options.BidirectionalPrediction && options.Quantizer is null)
             {
                 throw new ArgumentException("--b-pictures requires --cabac-qp.");
+            }
+            if (options.AdaptiveLumaTransform && !options.BidirectionalPrediction)
+            {
+                throw new ArgumentException("--adaptive-b-transform requires --b-pictures.");
             }
             return options;
         }

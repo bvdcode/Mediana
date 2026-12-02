@@ -1,0 +1,36 @@
+{
+  "mediana_revision": "2b18184cd9090ac1d707b6c48e8d54ad26f309cc",
+  "executable_sha256": "c0c4dc1c84b396972f59b0fd4524a9f6e2b7b7f1dc79843ebc0a5a45cf765696",
+  "input_sha256": "1607828bbff97a88273555201127ff8d87df8f596327a352cbc5aad615eb6ef4",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "ffmpeg": "6.1.1",
+  "cpu_affinity": [
+    10,
+    11
+  ],
+  "cpu_stat_ticks_per_second": 100,
+  "segment_seconds": 6,
+  "picture_rate": 30,
+  "indexed_video_groups": 3,
+  "mediana_temporal_quantization": false,
+  "mediana_b_pictures_per_group": 1,
+  "aac_bitrate": 192000,
+  "aac_channels": 2,
+  "storage": "tmpfs",
+  "cohorts": [
+    {
+      "case": "hls-cold-transcode-portrait-adaptive-b-1080x1920-ecores",
+      "width": 1080,
+      "height": 1920,
+      "mediana_qp": 25,
+      "ffmpeg_crf": 23.08
+    },
+    {
+      "case": "hls-cold-transcode-portrait-adaptive-b-720x1280-ecores",
+      "width": 720,
+      "height": 1280,
+      "mediana_qp": 27,
+      "ffmpeg_crf": 23.21
+    }
+  ]
+}

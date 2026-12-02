@@ -32,6 +32,7 @@ namespace Mediana.OperationComparison
                 };
                 bool integerMotionSearch = false;
                 bool bidirectionalPrediction = false;
+                bool adaptiveTransform = false;
                 for (int index = scheduling.FirstOption; index < arguments.Length; index++)
                 {
                     switch (arguments[index])
@@ -42,13 +43,22 @@ namespace Mediana.OperationComparison
                         case "--b-pictures" when !bidirectionalPrediction:
                             bidirectionalPrediction = true;
                             break;
+                        case "--adaptive-b-transform" when !adaptiveTransform:
+                            adaptiveTransform = true;
+                            break;
                         default:
                             throw new ArgumentException($"Unexpected Fast CABAC option '{arguments[index]}'.");
                     }
                 }
+                if (adaptiveTransform && !bidirectionalPrediction)
+                {
+                    throw new ArgumentException("--adaptive-b-transform requires --b-pictures.");
+                }
+                H264BidirectionalEncodingOptions? reordering = bidirectionalPrediction
+                    ? new() { AdaptiveLumaTransform = adaptiveTransform } : null;
                 return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
                     int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered,
-                    scheduling.FrameCapacity, integerMotionSearch, bidirectionalPrediction);
+                    scheduling.FrameCapacity, integerMotionSearch, reordering);
             }
             if (arguments.Length is >= 6 and <= 10 && arguments[0] == "h264-encode")
             {
