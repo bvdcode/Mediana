@@ -148,6 +148,10 @@ namespace Mediana.Codecs.H264
                 }
                 return 15;
             }
+            if (H264ForwardTransform.CanQuantizeLumaGroup(qp))
+            {
+                return AnalyzeLumaGroups(source, qp, prediction, coefficients);
+            }
             int pattern = 0;
             for (int index = 0; index < 16; index += 2)
             {
@@ -159,6 +163,23 @@ namespace Mediana.Codecs.H264
                 if (levels.ContainsAnyExcept(0))
                 {
                     pattern |= 1 << (index / 4);
+                }
+            }
+            return pattern;
+        }
+
+        private static int AnalyzeLumaGroups(ReadOnlySpan<byte> source, int qp, ReadOnlySpan<byte> prediction, Span<int> coefficients)
+        {
+            int pattern = 0;
+            for (int group = 0; group < 4; group++)
+            {
+                int block = group * 4;
+                (int blockX, int blockY) = H264Picture.LumaBlockPosition(block);
+                int offset = blockY * 16 + blockX;
+                if (H264ForwardTransform.QuantizeLumaGroup(source[offset..], 16, prediction[offset..], 16,
+                    qp, coefficients.Slice(block * 16, 64)))
+                {
+                    pattern |= 1 << group;
                 }
             }
             return pattern;
