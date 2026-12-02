@@ -219,6 +219,22 @@ The two CABAC residual loops account for 1.245 and 1.365 inclusive CPU
 seconds respectively. Scaling lowers output encoder CPU while the
 source decoding cost remains in both requests.
 
+### Profile with compact full-pixel search
+
+The same linked executable uses the two search modes on P cores 2 and 4.
+All four outputs reproduce the fingerprints of the corresponding timed
+runs. Values are **quarter-pixel / full-pixel** sampled CPU seconds.
+Motion search is included in video encoding.
+
+| Output | Total | Video encoding | Source slice decoding | Motion search | Area resizing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native 1080×1920 | 10.560 / 9.795 | 4.875 / 4.145 | 2.265 / 2.305 | 2.390 / 1.495 | — |
+| Scaled to 720×1280 | 7.325 / 7.135 | 1.925 / 1.660 | 2.200 / 2.230 | 0.915 / 0.615 | 0.210 / 0.265 |
+
+Encoding remains the largest sampled stage at native size. After scaling,
+source slice decoding consumes more CPU than output encoding and accounts
+for 31% of the full-pixel run. [Samples and output checks](compact-profile.json).
+
 ## CABAC decode lookahead
 
 A wider CABAC arithmetic state reads more of the existing EBSP reservoir
