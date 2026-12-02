@@ -4,8 +4,8 @@
 namespace Mediana.Codecs.H264
 {
     internal class H264CabacEncodingSyntax(H264CabacEncoder encoder, H264CabacMacroblockState state,
-        H264Picture target, H264SliceKind kind, int quantizer)
-        : H264CabacSyntax<H264CabacOutputWriter>(new(encoder), state, target, kind, quantizer)
+        H264Picture target, H264SliceKind kind, int quantizer, bool transform8x8 = false)
+        : H264CabacSyntax<H264CabacOutputWriter>(new(encoder), state, target, kind, quantizer, transform8x8)
     {
         internal bool HasIntraNeighbour(int address)
         {

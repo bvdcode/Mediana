@@ -50,7 +50,7 @@ namespace Mediana.Codecs.H264
                 H264ResidualCategory.Luma4x4 => (16, 134, 195, 247),
                 H264ResidualCategory.ChromaDc => (4, 149, 210, 257),
                 H264ResidualCategory.ChromaAc => (15, 152, 213, 266),
-                H264ResidualCategory.Luma8x8 => throw new NotSupportedException("CABAC encoding uses 4x4 transforms."),
+                H264ResidualCategory.Luma8x8 => throw new ArgumentException("The 8x8 luma transform uses its own CABAC syntax.", nameof(category)),
                 _ => throw new ArgumentOutOfRangeException(nameof(category))
             };
             if (coefficients.Length != count) { throw new ArgumentException("Coefficient count does not match its CABAC category.", nameof(coefficients)); }
@@ -80,17 +80,26 @@ namespace Mediana.Codecs.H264
                 if (magnitude > 1)
                 {
                     int continuation = levelBase + 5 + Math.Min(category == H264ResidualCategory.ChromaDc ? 3 : 4, greaterOne);
-                    for (int prefix = 1; prefix < 14; prefix++)
-                    {
-                        WriteResidualBin(magnitude > prefix + 1, continuation);
-                        if (magnitude == prefix + 1) { break; }
-                    }
-                    if (magnitude >= 15) { WriteExpGolomb(magnitude - 15, 0); }
+                    WriteMagnitudeSuffix(magnitude, ref contexts[continuation + residualContextOffset]);
                 }
                 writer.WriteBypass(signed < 0);
                 if (magnitude == 1) { equalOne++; } else { greaterOne++; }
             }
             return equalOne + greaterOne;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void WriteMagnitudeSuffix(int magnitude, ref H264CabacContext context)
+        {
+            int prefix = Math.Min(magnitude - 1, 13);
+            for (int step = 1; step <= prefix; step++)
+            {
+                writer.WriteBin(magnitude > step + 1, ref context);
+            }
+            if (magnitude >= 15)
+            {
+                WriteExpGolomb(magnitude - 15, 0);
+            }
         }
 
         private static uint ClassifyCoefficients(ReadOnlySpan<int> coefficients)

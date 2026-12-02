@@ -7,15 +7,18 @@ using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
+using Mediana.Formats.Video;
 
 namespace Mediana.Tests
 {
     public class H264ReorderedEncodingTests
     {
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void ReorderedPicturesKeepInputPresentationClocksAcrossGopsAndVariableDurations(bool temporal)
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void ReorderedPicturesKeepInputPresentationClocksAcrossGopsAndVariableDurations(bool temporal, bool adaptive)
         {
             MediaBufferAllocator allocator = new(2 * 1024 * 1024);
             VideoFormat format = H264EncoderTests.Format(32, 32);
@@ -26,9 +29,19 @@ namespace Mediana.Tests
                 Deblocking = new(),
                 TemporalQuantization = temporal,
                 KeyFrameInterval = TimeSpan.FromMilliseconds(198),
-                BidirectionalPrediction = new() { MaximumFrameDuration = new(50, timeBase) }
+                BidirectionalPrediction = new() { MaximumFrameDuration = new(50, timeBase), AdaptiveLumaTransform = adaptive }
             };
             using H264Encoder encoder = H264Encoder.Create(format, timeBase, allocator, options);
+            H264Configuration configuration = H264Configuration.Parse(encoder.Stream.Configuration.Span);
+            Assert.Equal(adaptive ? 100 : 77, configuration.Sequences[0].Profile);
+            Assert.False(configuration.Pictures[0].Transform8x8);
+            Assert.False(configuration.Pictures[(int)H264EncoderConfiguration.WeightedPictureId].Transform8x8);
+            int transformId = (int)H264EncoderConfiguration.BidirectionalTransformPictureId;
+            Assert.Equal(adaptive, configuration.Pictures.ContainsKey(transformId));
+            if (adaptive)
+            {
+                Assert.True(configuration.Pictures[transformId].Transform8x8);
+            }
             using IMediaCodec<MediaPacket, VideoFrame> decoder = new H264DecoderFactory().Create(encoder.Stream, allocator);
             Assert.Equal(new MediaDuration(50, timeBase), encoder.DecodeTimeLead);
             int minimum = temporal ? H264TemporalQuantization.Capacity + 1 : 2;

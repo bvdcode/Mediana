@@ -13,6 +13,9 @@ namespace Mediana.Codecs.H264
         /// <summary>Adds this value to the base quantizer on B pictures before clipping to the allowed QP range.</summary>
         public int QuantizerOffset { get; init; } = 4;
 
+        /// <summary>Signals High Profile and selects 4×4 or 8×8 luma transforms on non-reference B pictures.</summary>
+        public bool AdaptiveLumaTransform { get; init; }
+
         internal void Validate()
         {
             MaximumFrameDuration.TimeBase.Validate();

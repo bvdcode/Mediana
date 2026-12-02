@@ -10,7 +10,7 @@ using Mediana.Formats;
 
 namespace Mediana.Codecs.H264
 {
-    /// <summary>Progressive Baseline CAVLC or Main CABAC encoding with bounded reference storage.
+    /// <summary>Progressive AVC encoding with bounded reference storage. Supports Constrained Baseline CAVLC and Main or High CABAC.
     /// Borrows input frames; returns owned length-prefixed AVC packets. Calls and disposal must not overlap.</summary>
     public partial class H264Encoder : IIndependentVideoEncoder
     {

@@ -16,7 +16,7 @@ namespace Mediana.Codecs.H264
         public int ContextCount => contexts.Length;
 
         protected H264CabacSyntax(TWriter writer, H264CabacMacroblockState state,
-            H264Picture target, H264SliceKind kind, int quantizer)
+            H264Picture target, H264SliceKind kind, int quantizer, bool transform8x8 = false)
         {
             this.writer = writer;
             this.state = state;
@@ -26,6 +26,9 @@ namespace Mediana.Codecs.H264
             {
                 H264SliceKind.I => H264CabacIntraContexts.Create(quantizer),
                 H264SliceKind.P => H264CabacPredictiveContexts.Create(quantizer, 0),
+                H264SliceKind.B when transform8x8 => [.. H264CabacPredictiveContexts.Create(quantizer, 0),
+                    .. H264CabacBidirectionalContexts.Create(quantizer, 0),
+                    .. H264CabacTransformContexts.Create(quantizer, kind, 0)],
                 H264SliceKind.B => [.. H264CabacPredictiveContexts.Create(quantizer, 0), .. H264CabacBidirectionalContexts.Create(quantizer, 0)],
                 _ => throw new NotSupportedException("CABAC encoding supports I, P and B slices.")
             };
@@ -40,7 +43,7 @@ namespace Mediana.Codecs.H264
         private int GetContextIndex(int context) => kind switch
         {
             H264SliceKind.I => H264CabacIntraContexts.GetIndex(context),
-            H264SliceKind.B when context is >= 24 and < 40 => contexts.Length - 40 + context,
+            H264SliceKind.B when context is >= 24 and < 40 => H264CabacPredictiveContexts.ContextCount + context - 24,
             H264SliceKind.P or H264SliceKind.B => H264CabacPredictiveContexts.GetIndex(context),
             _ => throw new NotSupportedException("CABAC encoding supports I, P and B slices.")
         };

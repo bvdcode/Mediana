@@ -21,6 +21,7 @@ namespace Mediana.Codecs.H264
         internal const int MaximumFramesPerSecond = 172;
         internal const int MinimumCompressionRatio = 2;
         internal const uint WeightedPictureId = 1;
+        internal const uint BidirectionalTransformPictureId = 2;
         internal const int BidirectionalPictureOrderBits = 8;
 
         public static byte[] Create(VideoFormat format, MediaBufferAllocator allocator, H264EncoderOptions options,
@@ -38,9 +39,11 @@ namespace Mediana.Codecs.H264
                 throw new NotSupportedException("The H.264 picture exceeds level 4.1 dimensions.");
             }
             using H264BitWriter sequence = new(allocator, 4096, 0x67);
+            bool adaptiveTransform = options.BidirectionalPrediction?.AdaptiveLumaTransform == true;
             (uint profile, uint constraints) = options.EntropyCoding switch
             {
                 H264EntropyCoding.Cavlc => (66U, 0xC0U),
+                H264EntropyCoding.Cabac when adaptiveTransform => (100U, 0U),
                 H264EntropyCoding.Cabac => (77U, 0x40U),
                 _ => throw new ArgumentOutOfRangeException(nameof(options))
             };
@@ -48,6 +51,14 @@ namespace Mediana.Codecs.H264
             sequence.WriteBits(constraints, 8);
             sequence.WriteBits(Level, 8);
             sequence.WriteUnsigned(0);
+            if (adaptiveTransform)
+            {
+                sequence.WriteUnsigned(1);
+                sequence.WriteUnsigned(0);
+                sequence.WriteUnsigned(0);
+                sequence.WriteFlag(false);
+                sequence.WriteFlag(false);
+            }
             sequence.WriteUnsigned(0);
             bool bidirectional = options.BidirectionalPrediction is not null;
             sequence.WriteUnsigned(bidirectional ? 0U : 2U);
@@ -74,20 +85,32 @@ namespace Mediana.Codecs.H264
             sequence.WriteFlag(true);
             WriteVui(sequence, format, references, options.MotionSearchRange, bidirectional ? 1U : 0U);
             using MediaBuffer sps = sequence.Finish();
-            using MediaBuffer pps = WritePicture(allocator, options, false);
-            using MediaBuffer? weighted = H264LumaPredictionOffset.IsEnabled(options) ? WritePicture(allocator, options, true) : null;
-            parameterSetBytes = sps.Memory.Length + pps.Memory.Length + (weighted?.Memory.Length ?? 0);
-            byte[] configuration = new byte[11 + parameterSetBytes + (weighted is null ? 0 : 2)];
+            using MediaBuffer pps = WritePicture(allocator, options, 0);
+            using MediaBuffer? weighted = H264LumaPredictionOffset.IsEnabled(options)
+                ? WritePicture(allocator, options, WeightedPictureId) : null;
+            using MediaBuffer? bidirectionalPicture = adaptiveTransform
+                ? WritePicture(allocator, options, BidirectionalTransformPictureId) : null;
+            parameterSetBytes = sps.Memory.Length + pps.Memory.Length + (weighted?.Memory.Length ?? 0)
+                + (bidirectionalPicture?.Memory.Length ?? 0);
+            int pictureSets = 1 + (weighted is null ? 0 : 1) + (bidirectionalPicture is null ? 0 : 1);
+            byte[] configuration = new byte[9 + parameterSetBytes + pictureSets * 2 + (adaptiveTransform ? 4 : 0)];
             configuration[0] = 1;
             sps.Memory.Span.Slice(1, 3).CopyTo(configuration.AsSpan(1));
             configuration[4] = 0xFF;
             configuration[5] = 0xE1;
             int offset = CopyParameterSet(sps.Memory.Span, configuration, 6);
-            configuration[offset++] = weighted is null ? (byte)1 : (byte)2;
+            configuration[offset++] = (byte)pictureSets;
             offset = CopyParameterSet(pps.Memory.Span, configuration, offset);
             if (weighted is not null)
             {
-                CopyParameterSet(weighted.Memory.Span, configuration, offset);
+                offset = CopyParameterSet(weighted.Memory.Span, configuration, offset);
+            }
+            if (bidirectionalPicture is not null)
+            {
+                offset = CopyParameterSet(bidirectionalPicture.Memory.Span, configuration, offset);
+                configuration[offset] = 0xFC | 1;
+                configuration[offset + 1] = 0xF8;
+                configuration[offset + 2] = 0xF8;
             }
             return configuration;
         }
@@ -99,17 +122,17 @@ namespace Mediana.Codecs.H264
             return offset + 2 + parameterSet.Length;
         }
 
-        private static MediaBuffer WritePicture(MediaBufferAllocator allocator, H264EncoderOptions options, bool weighted)
+        private static MediaBuffer WritePicture(MediaBufferAllocator allocator, H264EncoderOptions options, uint id)
         {
             using H264BitWriter picture = new(allocator, 64, 0x68);
-            picture.WriteUnsigned(weighted ? WeightedPictureId : 0);
+            picture.WriteUnsigned(id);
             picture.WriteUnsigned(0);
             picture.WriteFlag(options.EntropyCoding == H264EntropyCoding.Cabac);
             picture.WriteFlag(false);
             picture.WriteUnsigned(0);
             picture.WriteUnsigned(0);
             picture.WriteUnsigned(0);
-            picture.WriteFlag(weighted);
+            picture.WriteFlag(id == WeightedPictureId);
             picture.WriteBits(0, 2);
             picture.WriteSigned(options.Quantizer - 26);
             picture.WriteSigned(0);
@@ -117,6 +140,12 @@ namespace Mediana.Codecs.H264
             picture.WriteFlag(true);
             picture.WriteFlag(false);
             picture.WriteFlag(false);
+            if (id == BidirectionalTransformPictureId)
+            {
+                picture.WriteFlag(true);
+                picture.WriteFlag(false);
+                picture.WriteSigned(0);
+            }
             return picture.Finish();
         }
 

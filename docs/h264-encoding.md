@@ -1,5 +1,6 @@
 The managed H.264 encoder accepts progressive, even-sized 8-bit planar YUV 4:2:0
-and writes level 4.1 Constrained Baseline with CAVLC or Main with CABAC.
+and writes level 4.1 AVC. CAVLC uses Constrained Baseline. CABAC uses Main by
+default and High with adaptive B-picture transforms.
 Each input becomes one access unit.
 IDR pictures start independently decodable groups; P pictures reference the
 preceding reconstructed picture. The default I/P sequence uses identical DTS and PTS.
@@ -60,6 +61,10 @@ between two reconstructed anchors in a closed GOP. It reorders adjacent
 equal-duration frames up to `MaximumFrameDuration`, which defaults to 100 ms.
 Variable-duration pairs, gaps and GOP boundaries use predictive anchors.
 `QuantizerOffset` adjusts the base QP of B pictures.
+`AdaptiveLumaTransform` signals High Profile and samples prediction residuals
+to select the luma transform for each non-reference B picture. It selects
+8×8 when the samples estimate fewer coded bits at equal or lower reconstruction
+error. I and P pictures use their existing 4×4 transforms.
 
 Packets arrive in decode order. Presentation timestamps and durations retain
 their input values. `H264Encoder.DecodeTimeLead` gives the exact stream-clock
