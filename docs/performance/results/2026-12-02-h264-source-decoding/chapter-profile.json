@@ -1,0 +1,328 @@
+{
+  "input": {
+    "sha256": "2f831a432f34509e02d2df356cacdf81bb761e59dfbdfdb5a445b1b1d1b6f5b9",
+    "width": 1280,
+    "height": 720,
+    "rate": "24/1",
+    "frames": 4321,
+    "entropy": "CAVLC"
+  },
+  "sampler": {
+    "name": "GNU gprofng",
+    "interval_ms": 5
+  },
+  "comparison": {
+    "mediana_transcode_argv": [
+      "h264-fast-cabac-transcode",
+      "{input}",
+      "{output}",
+      "25",
+      "groups",
+      "40",
+      "--b-pictures",
+      "--b-qp-offset",
+      "5",
+      "--adaptive-b-transform"
+    ],
+    "ffmpeg_transcode_argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-xerror",
+      "-threads",
+      "2",
+      "-i",
+      "{input}",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "2",
+      "-preset",
+      "veryfast",
+      "-profile:v",
+      "main",
+      "-level:v",
+      "4.1",
+      "-pix_fmt",
+      "yuv420p",
+      "-crf",
+      "19.145",
+      "-g",
+      "48",
+      "-keyint_min",
+      "48",
+      "-sc_threshold",
+      "0",
+      "-fps_mode",
+      "passthrough",
+      "-mpegts_copyts",
+      "1",
+      "-output_ts_offset",
+      "1",
+      "-muxdelay",
+      "0",
+      "-f",
+      "mpegts",
+      "{output}"
+    ],
+    "decoders": {
+      "mediana": "same options as dispatch",
+      "ffmpeg_threads": 2
+    }
+  },
+  "reference_executable_identity": {
+    "libavcodec.so.60": {
+      "build_id": "77db8a9759d04218018eaba57ac318d04c4418f9",
+      "executable_segments": [
+        [
+          536576,
+          11173925,
+          "d2ea33da7f437b96d74f8fb27791f9a25c79bee8cde76f9a5b7ca8ba414cdadb"
+        ]
+      ]
+    },
+    "libx264.so.164": {
+      "build_id": "b2c295714b96de611206ac13f6f48747e35b630a",
+      "executable_segments": [
+        [
+          20480,
+          1618485,
+          "605a708a980b79b7f17ba0b4717cb457c2d1a3d1deab8f5d38d9207d11588df4"
+        ]
+      ]
+    }
+  },
+  "profiled_functions": {
+    "ffmpeg_decode": {
+      "total": {
+        "function": "<Total>",
+        "exclusive_cpu_seconds": 10.555,
+        "inclusive_cpu_seconds": 10.555
+      },
+      "slice": {
+        "function": "decode_slice",
+        "exclusive_cpu_seconds": 0.06,
+        "inclusive_cpu_seconds": 8.32
+      },
+      "cavlc_macroblock": {
+        "function": "ff_h264_decode_mb_cavlc",
+        "exclusive_cpu_seconds": 1.475,
+        "inclusive_cpu_seconds": 5.625
+      },
+      "cavlc_residual": {
+        "function": "decode_residual",
+        "exclusive_cpu_seconds": 3.465,
+        "inclusive_cpu_seconds": 3.465
+      },
+      "reconstruction": {
+        "function": "hl_decode_mb_simple_8",
+        "exclusive_cpu_seconds": 0.415,
+        "inclusive_cpu_seconds": 3.215
+      },
+      "motion_compensation": {
+        "function": "mc_part_420_simple_8",
+        "exclusive_cpu_seconds": 0.285,
+        "inclusive_cpu_seconds": 1.855
+      },
+      "filter": {
+        "function": "loop_filter",
+        "exclusive_cpu_seconds": 0.075,
+        "inclusive_cpu_seconds": 0.56
+      },
+      "rbsp": {
+        "function": "ff_h2645_extract_rbsp",
+        "exclusive_cpu_seconds": 0.04,
+        "inclusive_cpu_seconds": 0.05
+      }
+    },
+    "ffmpeg_scalar_decode": {
+      "total": {
+        "function": "<Total>",
+        "exclusive_cpu_seconds": 20.255,
+        "inclusive_cpu_seconds": 20.255
+      },
+      "slice": {
+        "function": "decode_slice",
+        "exclusive_cpu_seconds": 0.05,
+        "inclusive_cpu_seconds": 16.075
+      },
+      "cavlc_macroblock": {
+        "function": "ff_h264_decode_mb_cavlc",
+        "exclusive_cpu_seconds": 1.25,
+        "inclusive_cpu_seconds": 4.815
+      },
+      "cavlc_residual": {
+        "function": "decode_residual",
+        "exclusive_cpu_seconds": 3.015,
+        "inclusive_cpu_seconds": 3.015
+      },
+      "reconstruction": {
+        "function": "hl_decode_mb_simple_8",
+        "exclusive_cpu_seconds": 0.635,
+        "inclusive_cpu_seconds": 9.87
+      },
+      "motion_compensation": {
+        "function": "mc_part_420_simple_8",
+        "exclusive_cpu_seconds": 0.335,
+        "inclusive_cpu_seconds": 7.355
+      },
+      "filter": {
+        "function": "loop_filter",
+        "exclusive_cpu_seconds": 0.12,
+        "inclusive_cpu_seconds": 2.78
+      },
+      "rbsp": {
+        "function": "ff_h2645_extract_rbsp",
+        "exclusive_cpu_seconds": 0.015,
+        "inclusive_cpu_seconds": 0.015
+      }
+    },
+    "mediana_decode": {
+      "total": {
+        "function": "<Total>",
+        "exclusive_cpu_seconds": 29.195,
+        "inclusive_cpu_seconds": 29.195
+      },
+      "decode": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Decoder__TrySend",
+        "exclusive_cpu_seconds": 0.0,
+        "inclusive_cpu_seconds": 23.325
+      },
+      "cavlc_residual": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Cavlc__Read",
+        "exclusive_cpu_seconds": 4.51,
+        "inclusive_cpu_seconds": 6.28
+      },
+      "vlc": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Vlc__Read",
+        "exclusive_cpu_seconds": 1.265,
+        "inclusive_cpu_seconds": 1.265
+      },
+      "inverse_reconstruction": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Picture__Reconstruct4x4",
+        "exclusive_cpu_seconds": 0.755,
+        "inclusive_cpu_seconds": 2.74
+      },
+      "filter": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Deblocking__ApplyProgressive420",
+        "exclusive_cpu_seconds": 0.065,
+        "inclusive_cpu_seconds": 1.96
+      },
+      "luma_interpolation": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264LumaInterpolation__Apply",
+        "exclusive_cpu_seconds": 0.065,
+        "inclusive_cpu_seconds": 2.06
+      }
+    },
+    "ffmpeg_transcode": {
+      "total": {
+        "function": "<Total>",
+        "exclusive_cpu_seconds": 75.32,
+        "inclusive_cpu_seconds": 75.32
+      },
+      "slice": {
+        "function": "decode_slice",
+        "exclusive_cpu_seconds": 0.035,
+        "inclusive_cpu_seconds": 8.155
+      },
+      "cavlc_macroblock": {
+        "function": "ff_h264_decode_mb_cavlc",
+        "exclusive_cpu_seconds": 1.425,
+        "inclusive_cpu_seconds": 5.145
+      },
+      "cavlc_residual": {
+        "function": "decode_residual",
+        "exclusive_cpu_seconds": 3.135,
+        "inclusive_cpu_seconds": 3.135
+      },
+      "reconstruction": {
+        "function": "hl_decode_mb_simple_8",
+        "exclusive_cpu_seconds": 0.47,
+        "inclusive_cpu_seconds": 3.31
+      },
+      "motion_compensation": {
+        "function": "mc_part_420_simple_8",
+        "exclusive_cpu_seconds": 0.35,
+        "inclusive_cpu_seconds": 1.975
+      },
+      "filter": {
+        "function": "loop_filter",
+        "exclusive_cpu_seconds": 0.095,
+        "inclusive_cpu_seconds": 0.62
+      },
+      "rbsp": {
+        "function": "ff_h2645_extract_rbsp",
+        "exclusive_cpu_seconds": 0.025,
+        "inclusive_cpu_seconds": 0.025
+      },
+      "motion_search": {
+        "function": "x264_8_me_search_ref",
+        "exclusive_cpu_seconds": 4.835,
+        "inclusive_cpu_seconds": 22.885
+      }
+    },
+    "mediana_transcode": {
+      "total": {
+        "function": "<Total>",
+        "exclusive_cpu_seconds": 91.025,
+        "inclusive_cpu_seconds": 91.025
+      },
+      "decode": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Decoder__TrySend",
+        "exclusive_cpu_seconds": 0.0,
+        "inclusive_cpu_seconds": 23.715
+      },
+      "cavlc_residual": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Cavlc__Read",
+        "exclusive_cpu_seconds": 4.58,
+        "inclusive_cpu_seconds": 6.46
+      },
+      "vlc": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Vlc__Read",
+        "exclusive_cpu_seconds": 1.385,
+        "inclusive_cpu_seconds": 1.385
+      },
+      "inverse_reconstruction": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Picture__Reconstruct4x4",
+        "exclusive_cpu_seconds": 1.245,
+        "inclusive_cpu_seconds": 4.995
+      },
+      "filter": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Deblocking__ApplyProgressive420",
+        "exclusive_cpu_seconds": 0.05,
+        "inclusive_cpu_seconds": 1.965
+      },
+      "luma_interpolation": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264LumaInterpolation__Apply",
+        "exclusive_cpu_seconds": 0.1,
+        "inclusive_cpu_seconds": 3.635
+      },
+      "encode_prepared": {
+        "function": "Mediana_Codecs_H264_Mediana_Codecs_H264_H264Encoder__EncodePrepared",
+        "exclusive_cpu_seconds": 0.0,
+        "inclusive_cpu_seconds": 57.54
+      }
+    }
+  },
+  "validation": {
+    "ffmpeg-transcode": {
+      "frames": 4321,
+      "output_bytes": 66900552,
+      "sha256": "92ae0c0f113ef28945dafe4ef1ad4a5fe39d2092f51aebc645b78365d1ad2b96",
+      "psnr_db": "45.131381",
+      "ssim": 0.98959,
+      "max_relative_pts_deviation_seconds": "0"
+    },
+    "mediana-transcode": {
+      "frames": 4321,
+      "output_bytes": 93189156,
+      "sha256": "4365ffa046c35e3eef57145c5195f819da36aaa2e675b7a4a3ba492aef945b07",
+      "psnr_db": "45.167869",
+      "ssim": 0.987698,
+      "max_relative_pts_deviation_seconds": "0"
+    }
+  }
+}

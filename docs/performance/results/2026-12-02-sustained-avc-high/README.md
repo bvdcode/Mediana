@@ -32,4 +32,5 @@ deviation is 1/180,000 s for Mediana and 1/800 s for FFmpeg.
 
 [Configuration](metadata.json) · [All timings](measurements.jsonl) ·
 [Decoded output and clocks](validation.jsonl) ·
+[Source decoding profiles](../2026-12-02-h264-source-decoding/README.md) ·
 [Before and after for B-picture transforms](../2026-12-01-sustained-avc/README.md#adaptive-b-transform-at-b-offset-5)
