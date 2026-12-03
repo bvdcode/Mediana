@@ -29,7 +29,13 @@ namespace Mediana.Images.Tgs
             return IsJson(prefix);
         }
 
-        private static bool IsJson(ReadOnlySpan<byte> prefix) => prefix.TrimStart(" \r\n\t"u8).StartsWith("{"u8);
+        private static bool IsJson(ReadOnlySpan<byte> prefix)
+        {
+            ReadOnlySpan<byte> objectStart = prefix.TrimStart(" \r\n\t"u8);
+            if (objectStart.IsEmpty || objectStart[0] != (byte)'{') { return false; }
+            ReadOnlySpan<byte> property = objectStart[1..].TrimStart(" \r\n\t"u8);
+            return property.IsEmpty || property[0] is (byte)'"' or (byte)'}';
+        }
 
         public ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
         {
