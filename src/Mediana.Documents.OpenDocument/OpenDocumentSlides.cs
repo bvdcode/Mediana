@@ -41,6 +41,7 @@ namespace Mediana.Documents.OpenDocument
         private void DrawShape(XElement item, WordFlowBuilder flow, List<WordPaint> output, int depth)
         {
             package.Token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (++_shapes > limits.MaximumBlocks || depth >= limits.Package.MaximumXmlDepth)
             { throw new InvalidDataException("OpenDocument slide exceeds its drawing structure limit."); }
             if (item.Name.Namespace != Draw)

@@ -28,6 +28,7 @@ namespace Mediana.Documents.Pdf
         {
             token.ThrowIfCancellationRequested();
             PdfValue value = storage.Resolve(node, token);
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth || !visited.Add(value)) { throw new InvalidDataException("Cyclic or excessive PDF page tree."); }
             PdfValue Read(string key) => storage.Resolve(value.Get(key), token);
             if (value.Get("Resources").Kind != PdfValueKind.Null) { resources = Read("Resources"); }

@@ -5,9 +5,9 @@ namespace Mediana.Documents.Word
 {
     internal class WordFlowBuilder(WordTextLayouter text, CancellationToken token)
     {
-        internal IReadOnlyList<WordFlowBlock> Build(IReadOnlyList<WordBlock> blocks, double width, int depth = 0)
+        internal IReadOnlyList<WordFlowBlock> Build(IReadOnlyList<WordBlock> blocks, double width)
         {
-            if (depth > 32) { throw new InvalidDataException("Word tables exceed the layout nesting limit."); }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             List<WordFlowBlock> result = [];
             foreach (WordBlock block in blocks)
             {
@@ -15,7 +15,7 @@ namespace Mediana.Documents.Word
                 switch (block)
                 {
                     case WordParagraph paragraph: result.Add(text.Layout(paragraph, width)); break;
-                    case WordTable table: result.AddRange(new WordTableLayout(this, token).Build(table, width, depth + 1)); break;
+                    case WordTable table: result.AddRange(new WordTableLayout(this, token).Build(table, width)); break;
                     default: throw new NotSupportedException("Unsupported Word block layout.");
                 }
             }

@@ -43,13 +43,19 @@ namespace Mediana.Documents.Pdf
         private IEnumerable<DocumentTextBlock> Tagged(PdfValue reference, PdfValue inheritedPage, IReadOnlyList<DocumentTextPathSegment> path, int index, int depth)
         {
             token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth || ++_nodes > storage.Budget.Options.MaximumOperations) { throw new InvalidDataException("PDF text structure exceeds its limit."); }
             PdfValue node = Resolve(reference);
             if (node.Kind == PdfValueKind.Null) { yield break; }
             if (node.Kind == PdfValueKind.Array)
             {
-                for (int i = 0; i < node.Items.Length; i++)
-                { foreach (DocumentTextBlock block in Tagged(node.Items[i], inheritedPage, path, i, depth + 1)) { yield return block; } }
+                if (!_active.Add(node)) { throw new InvalidDataException("Cyclic PDF text structure array."); }
+                try
+                {
+                    for (int i = 0; i < node.Items.Length; i++)
+                    { foreach (DocumentTextBlock block in Tagged(node.Items[i], inheritedPage, path, i, depth + 1)) { yield return block; } }
+                }
+                finally { _active.Remove(node); }
                 yield break;
             }
             if (node.Kind == PdfValueKind.Number)
@@ -99,21 +105,27 @@ namespace Mediana.Documents.Pdf
         private void MarkReplaced(PdfValue reference, PdfValue inheritedPage, int depth)
         {
             token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth || ++_nodes > storage.Budget.Options.MaximumOperations) { throw new InvalidDataException("Excessive PDF replacement structure."); }
             PdfValue node = Resolve(reference);
             if (node.Kind == PdfValueKind.Null) { return; }
-            if (node.Kind == PdfValueKind.Array) { foreach (PdfValue child in node.Items) { MarkReplaced(child, inheritedPage, depth + 1); } return; }
-            PdfValue page = node.Get("Pg").Kind == PdfValueKind.Null ? inheritedPage : Get(node, "Pg");
-            if (node.Kind == PdfValueKind.Number || node.Get("MCID").Kind != PdfValueKind.Null)
+            if (!_active.Add(node)) { throw new InvalidDataException("Cyclic PDF replacement structure."); }
+            try
             {
-                int index = PageIndex(page);
-                if (!options.IncludesPart(index)) { return; }
-                int mcid = node.Kind == PdfValueKind.Number ? node.Integer() : Get(node, "MCID").Integer();
-                PdfValue stream = node.Get("Stm").Kind == PdfValueKind.Null ? page : Get(node, "Stm");
-                foreach (PdfTextRun run in Runs(index)) { if (run.Mcid == mcid && ReferenceEquals(run.Stream, stream)) { _used.Add(run); } }
-                return;
+                if (node.Kind == PdfValueKind.Array) { foreach (PdfValue child in node.Items) { MarkReplaced(child, inheritedPage, depth + 1); } return; }
+                PdfValue page = node.Get("Pg").Kind == PdfValueKind.Null ? inheritedPage : Get(node, "Pg");
+                if (node.Kind == PdfValueKind.Number || node.Get("MCID").Kind != PdfValueKind.Null)
+                {
+                    int index = PageIndex(page);
+                    if (!options.IncludesPart(index)) { return; }
+                    int mcid = node.Kind == PdfValueKind.Number ? node.Integer() : Get(node, "MCID").Integer();
+                    PdfValue stream = node.Get("Stm").Kind == PdfValueKind.Null ? page : Get(node, "Stm");
+                    foreach (PdfTextRun run in Runs(index)) { if (run.Mcid == mcid && ReferenceEquals(run.Stream, stream)) { _used.Add(run); } }
+                    return;
+                }
+                MarkReplaced(node.Get("K"), page, depth + 1);
             }
-            MarkReplaced(node.Get("K"), page, depth + 1);
+            finally { _active.Remove(node); }
         }
         private DocumentTextBlock? Marked(PdfValue page, PdfValue stream, int mcid, IReadOnlyList<DocumentTextPathSegment> path)
         {

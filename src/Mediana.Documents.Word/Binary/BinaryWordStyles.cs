@@ -66,9 +66,10 @@ namespace Mediana.Documents.Word
         internal (WordParagraphFormat Paragraph, WordRunFormat Run) Resolve(int index, int depth = 0)
         {
             if (index == NoStyle) { return (new(), _default); }
-            if ((uint)index >= (uint)_styles.Length || _styles[index] is not BinaryWordStyle style || depth >= 32)
+            if ((uint)index >= (uint)_styles.Length || _styles[index] is not BinaryWordStyle style || depth >= _styles.Length)
             { throw new InvalidDataException("Invalid or cyclic binary Word style reference."); }
             if (_resolved[index] is { } cached) { return cached; }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             (WordParagraphFormat paragraph, WordRunFormat run) = Resolve(style.Parent, depth + 1);
             (WordParagraphFormat, WordRunFormat) result = (Paragraph(paragraph, style.Paragraph.Span), Character(run, style.Character.Span));
             _resolved[index] = result;

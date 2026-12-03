@@ -82,6 +82,7 @@ namespace Mediana.Documents.Pdf
         }
         private void Execute(ReadOnlyMemory<byte> bytes, PdfValue resources, int depth, bool glyph = false)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth) { throw new InvalidDataException("Excessive PDF Form nesting."); }
             PdfSyntax syntax = new(bytes, storage.Budget, token);
             Matrix3x2 patternSpace = _state.Transform;
@@ -95,7 +96,7 @@ namespace Mediana.Documents.Pdf
                 syntax.Skip(); if (syntax.Position == bytes.Length) { break; }
                 PdfValue value = syntax.Read();
                 if (value.Kind != PdfValueKind.Keyword)
-                { operands.Add(value); if (operands.Count > 4096) { throw new InvalidDataException("Too many PDF operands."); } continue; }
+                { operands.Add(value); continue; }
                 if (++_operations > storage.Budget.Options.MaximumOperations) { throw new InvalidDataException("PDF page exceeds its operation limit."); }
                 double N(int i) => Resolve(operands[i]).Numeric();
                 float F(int i) => Float(N(i));

@@ -11,7 +11,7 @@ namespace Mediana.Documents.Word
         public OpenXmlPackageOptions Package { get; init; } = new();
         public bool AllowFractionalMeasurements { get; init; }
         public WordPageSize? DefaultPageSize { get; init; }
-        public int MaximumCharacters { get; init; } = 2_000_000;
-        public int MaximumBlocks { get; init; } = 20_000;
+        public int MaximumCharacters { get; init; } = int.MaxValue;
+        public int MaximumBlocks { get; init; } = int.MaxValue;
     }
 }

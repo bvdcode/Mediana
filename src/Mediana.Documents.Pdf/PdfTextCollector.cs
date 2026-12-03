@@ -36,6 +36,7 @@ namespace Mediana.Documents.Pdf
         }
         private void Walk(ReadOnlyMemory<byte> bytes, PdfValue resources, PdfValue stream, PdfTextState initial, int depth)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth || !_active.Add(stream)) { throw new InvalidDataException("Cyclic or excessive PDF text form nesting."); }
             PdfSyntax syntax = new(bytes, storage.Budget, token);
             PdfTextState state = initial with { };
@@ -51,7 +52,7 @@ namespace Mediana.Documents.Pdf
                     syntax.Skip(); if (syntax.Position == bytes.Length) { break; }
                     PdfValue value = syntax.Read();
                     if (value.Kind != PdfValueKind.Keyword)
-                    { if (args.Count >= 4096) { throw new InvalidDataException("Too many PDF text operands."); } args.Add(value); continue; }
+                    { args.Add(value); continue; }
                     Charge(1);
                     string op = value.Text;
                     switch (op)

@@ -28,6 +28,7 @@ namespace Mediana.Documents.Pdf
         private PdfFunction ReadFunction(PdfValue value, int depth = 0)
         {
             ChargeOperations(1);
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth) { throw new InvalidDataException("Excessive PDF function nesting."); }
             value = Resolve(value);
             if (value.Kind == PdfValueKind.Array)

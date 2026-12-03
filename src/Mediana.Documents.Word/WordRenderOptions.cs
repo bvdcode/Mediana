@@ -12,7 +12,7 @@ namespace Mediana.Documents.Word
     public record WordRenderOptions : PageRasterOptions
     {
         /// <summary>Source image validation limit. Large PNG pictures are decoded to the page resolution using bounded scanlines.</summary>
-        public int MaximumImagePixels { get; init; } = 67_108_864;
+        public int MaximumImagePixels { get; init; } = int.MaxValue;
         /// <summary>Shared embedded image decoders. Registered document decoding uses the engine's registry.</summary>
         public ImageDecodeContext Images { get; init; } = ImageResources.DefaultDecoders;
         /// <summary>Optional explicit interpretation of embedded image colors. Without it, complete source color metadata is required.</summary>

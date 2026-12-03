@@ -12,7 +12,6 @@ namespace Mediana.Documents.Word
     {
         private static readonly XNamespace WordShapeNamespace = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
         private XElement? _drawingTheme;
-        private int _shapeDepth;
 
         private WordInline Drawing(XElement drawing, string part, WordRunFormat format)
         {
@@ -84,9 +83,8 @@ namespace Mediana.Documents.Word
             IReadOnlyList<WordBlock> blocks = [];
             if (text is not null)
             {
-                if (++_shapeDepth > 16) { throw new InvalidDataException("Word shapes exceed their nesting limit."); }
-                try { blocks = Blocks(text, part); }
-                finally { _shapeDepth--; }
+                System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+                blocks = Blocks(text, part);
             }
             return new(width, height, rounded, background, stroke, Emu(line, "w", 1), blocks,
                 insets, (string?)body?.Attribute("anchor") ?? "t", format);

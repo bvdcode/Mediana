@@ -9,10 +9,10 @@ namespace Mediana.Documents.Word
     {
         private static readonly XNamespace MathNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/math";
 
-        private WordMath ReadMath(XElement element, WordRunFormat format, int depth = 0)
+        private WordMath ReadMath(XElement element, WordRunFormat format)
         {
             context.Token.ThrowIfCancellationRequested();
-            if (depth >= 32) { throw new InvalidDataException("Word equation nesting exceeds its layout limit."); }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             XNamespace m = MathNamespace;
             if (element.Name.Namespace != m) { throw new InvalidDataException("Invalid Word equation element."); }
             switch (element.Name.LocalName)
@@ -31,7 +31,7 @@ namespace Mediana.Documents.Word
                 case "oMathPara" or "oMath" or "e" or "sub" or "sup" or "num" or "den":
                     return new(WordMathKind.Row, format, string.Empty, element.Elements()
                         .Where(item => item.Name != m + "oMathParaPr" && item.Name != m + "argPr")
-                        .Select(item => ReadMath(item, format, depth + 1)).ToArray());
+                        .Select(item => ReadMath(item, format)).ToArray());
                 default: throw new NotSupportedException("Unsupported Word equation element: " + element.Name.LocalName);
             }
 
@@ -39,7 +39,7 @@ namespace Mediana.Documents.Word
                 new(kind, format, string.Empty, [Operand(first), Operand(second)]);
 
             WordMath Operand(string name) => ReadMath(element.Element(m + name)
-                ?? throw new InvalidDataException("Missing Word equation operand: " + name), format, depth + 1);
+                ?? throw new InvalidDataException("Missing Word equation operand: " + name), format);
         }
     }
 }

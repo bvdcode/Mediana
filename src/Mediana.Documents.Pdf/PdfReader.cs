@@ -45,7 +45,7 @@ namespace Mediana.Documents.Pdf
 
         private static void Validate(PdfReaderOptions options)
         {
-            if (options.MaximumInputBytes <= 0 || options.MaximumDecodedBytes <= 0 || options.MaximumObjects <= 0 || options.MaximumValues <= 0 || options.MaximumDepth is < 1 or > 256 || options.MaximumPages <= 0 || options.MaximumOperations <= 0 || options.MaximumImagePixels <= 0 || options.MaximumImageBytes <= 0)
+            if (options.MaximumInputBytes <= 0 || options.MaximumDecodedBytes <= 0 || options.MaximumObjects <= 0 || options.MaximumValues <= 0 || options.MaximumDepth < 1 || options.MaximumPages <= 0 || options.MaximumOperations <= 0 || options.MaximumImagePixels <= 0 || options.MaximumImageBytes <= 0)
             { throw new ArgumentOutOfRangeException(nameof(options)); }
         }
     }

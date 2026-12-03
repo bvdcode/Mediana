@@ -32,6 +32,7 @@ namespace Mediana.Documents.Pdf
                 ? ImageTarget(scale) : (int.MaxValue, int.MaxValue);
             (PdfObject, int, int, int) key = (obj, reduction, targetWidth, targetHeight);
             if (Get(obj.Value, "ImageMask").Number == 0 && _decodedImages.TryGetValue(key, out PdfImage? existing)) { return existing; }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth || !_activeImages.Add(obj)) { throw new InvalidDataException("Cyclic or excessive PDF image mask."); }
             PixelBuffer? pending = null;
             try

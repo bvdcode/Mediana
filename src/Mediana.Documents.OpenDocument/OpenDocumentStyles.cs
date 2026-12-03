@@ -50,11 +50,12 @@ namespace Mediana.Documents.OpenDocument
 
         internal string? Property(string family, string? name, XName section, XName attribute)
         {
+            HashSet<XElement>? visited = null;
             for (int depth = 0; name is not null; depth++)
             {
-                if (depth >= 32) { throw new InvalidDataException("Cyclic OpenDocument style inheritance."); }
                 XElement? entry = (depth == 0 ? _styles.GetValueOrDefault((family, name)) : null) ?? _common.GetValueOrDefault((family, name));
                 if (entry is null) { break; }
+                if (depth > 0 && !(visited ??= []).Add(entry)) { throw new InvalidDataException("Cyclic OpenDocument style inheritance."); }
                 if ((string?)entry.Element(section)?.Attribute(attribute) is string found) { return found; }
                 name = (string?)entry.Attribute(Style + "parent-style-name");
             }

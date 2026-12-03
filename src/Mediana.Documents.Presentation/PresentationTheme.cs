@@ -33,9 +33,10 @@ namespace Mediana.Documents.Presentation
             return _elements?.Elements().FirstOrDefault(item => item.Name.LocalName == "fmtScheme")?
                 .Elements().FirstOrDefault(item => item.Name.LocalName == list)?.Elements().ElementAtOrDefault(position);
         }
-        internal Rgba32 Color(XElement color, Rgba32? placeholder = null, int depth = 0)
+        internal Rgba32 Color(XElement color, Rgba32? placeholder = null) => ResolveColor(color, placeholder, null);
+
+        private Rgba32 ResolveColor(XElement color, Rgba32? placeholder, HashSet<XElement>? visited)
         {
-            if (depth > 8) { throw new InvalidDataException("Cyclic presentation theme color."); }
             string? value = (string?)color.Attribute("val");
             Rgba32 result;
             switch (color.Name.LocalName)
@@ -51,7 +52,9 @@ namespace Mediana.Documents.Presentation
                     XElement? scheme = _elements?.Elements().FirstOrDefault(item => item.Name.LocalName == "clrScheme");
                     XElement entry = scheme?.Elements().FirstOrDefault(item => item.Name.LocalName == key)?.Elements().FirstOrDefault()
                         ?? throw new InvalidDataException("Missing presentation theme color: " + key);
-                    result = Color(entry, placeholder, depth + 1); break;
+                    if (!(visited ??= []).Add(color)) { throw new InvalidDataException("Cyclic presentation theme color."); }
+                    System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+                    result = ResolveColor(entry, placeholder, visited); break;
                 case "prstClr":
                     result = value switch
                     {

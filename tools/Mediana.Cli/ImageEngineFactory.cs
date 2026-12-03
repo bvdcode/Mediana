@@ -33,8 +33,6 @@ namespace Mediana.Cli
 {
     internal static class ImageEngineFactory
     {
-        private const int MaximumDocumentPreviewDimension = 1200;
-
         public static MediaEngine CreateVisual(ILogger logger) => AddDecoders(ContainerEngineFactory.CreateVideoBuilder(logger, Mediana.Containers.Mp4.Mp4TimestampMode.LinearMovie)).Build();
 
         public static MediaEngine Create() => AddDecoders(new MediaEngineBuilder()).Build();
@@ -49,15 +47,10 @@ namespace Mediana.Cli
             .AddImageDecoder(new OpenXmlImageDecoder([new WordPageDecoder(DocumentReaderOptions(), renderOptions: DocumentRenderOptions()),
                 new PresentationPageDecoder(new() { Package = CommandImageResources.PackageOptions }, new()
             {
-                MaximumWidth = MaximumDocumentPreviewDimension, MaximumHeight = MaximumDocumentPreviewDimension,
                 MaximumSamples = CommandImageResources.MaximumRgbaPixels, MaximumImagePixels = CommandImageResources.MaximumRgbaPixels,
                 ImageColorResolver = SdrPreviewColorPolicy.Resolve
             }), new ThreeMfPageDecoder()], CommandImageResources.PackageOptions))
-            .AddImageDecoder(new PdfImageDecoder(CommandImageResources.PdfReaderOptions, CommandImageResources.PdfRenderOptions with
-            {
-                MaximumWidth = MaximumDocumentPreviewDimension,
-                MaximumHeight = MaximumDocumentPreviewDimension
-            }));
+            .AddImageDecoder(new PdfImageDecoder(CommandImageResources.PdfReaderOptions, CommandImageResources.PdfRenderOptions));
 
         private static WordReaderOptions DocumentReaderOptions() => new()
         {
@@ -68,8 +61,6 @@ namespace Mediana.Cli
 
         private static WordRenderOptions DocumentRenderOptions() => new()
         {
-            MaximumWidth = MaximumDocumentPreviewDimension,
-            MaximumHeight = MaximumDocumentPreviewDimension,
             MaximumSamples = CommandImageResources.MaximumRgbaPixels,
             MaximumImagePixels = CommandImageResources.MaximumRgbaPixels,
             ImageColorResolver = SdrPreviewColorPolicy.Resolve

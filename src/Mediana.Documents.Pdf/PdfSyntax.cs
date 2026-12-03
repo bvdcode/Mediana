@@ -57,6 +57,7 @@ namespace Mediana.Documents.Pdf
             if (first == '(') { return new(PdfValueKind.String) { Bytes = Literal() }; }
             if (first == '[')
             {
+                System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
                 List<PdfValue> items = [];
                 while (true)
                 {
@@ -71,6 +72,7 @@ namespace Mediana.Documents.Pdf
             {
                 if (Position < Data.Length && Data.Span[Position] == '<')
                 {
+                    System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
                     Position++;
                     Dictionary<string, PdfValue> dictionary = new(StringComparer.Ordinal);
                     while (true)

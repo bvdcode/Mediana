@@ -14,7 +14,7 @@ namespace Mediana.Cli
     {
         internal static int MaximumBufferLength => Array.MaxLength;
         internal static int MaximumRgbaPixels => Array.MaxLength / 4;
-        internal static ImageOpenOptions OpenOptions { get; } = new() { MaxInputBytes = Array.MaxLength };
+        internal static ImageOpenOptions OpenOptions { get; } = new();
         internal static VisualExportOptions ExportOptions { get; } = new()
         {
             ColorResolver = PreviewColorPolicy.Resolve,
@@ -23,12 +23,7 @@ namespace Mediana.Cli
             UnspecifiedSampleAspectRatio = SampleAspectRatio.Square
         };
         internal static MediaOpenOptions ProbeOptions => CommandMediaResources.OpenOptions;
-        internal static OpenXmlPackageOptions PackageOptions { get; } = new()
-        {
-            MaximumInputBytes = Array.MaxLength,
-            MaximumPartBytes = Array.MaxLength,
-            MaximumUncompressedBytes = long.MaxValue
-        };
+        internal static OpenXmlPackageOptions PackageOptions { get; } = new();
         internal static PdfReaderOptions PdfReaderOptions { get; } = new()
         {
             AllowTrailingJpegData = true,
