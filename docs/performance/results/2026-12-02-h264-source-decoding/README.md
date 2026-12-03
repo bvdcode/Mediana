@@ -306,3 +306,29 @@ on E cores 10 and 11. Each median comes from three runs per case and arm.
 
 
 [All timings and matching transport fingerprints](cabac-packed-decision.jsonl)
+
+## Local CAVLC macroblock reconstruction
+
+Four modes share one Native AOT executable on E cores 8 and 9.
+Local luma binds plane and neighbour state for intra 4×4 prediction
+and pairs adjacent inter 4×4 inverse transforms when both blocks are
+coded. Local chroma binds both 4:2:0 planes and reuses the constant
+reconstruction for blocks with only DC coefficients. The combined mode
+runs both paths. CABAC inputs exercise the ordinary decoder.
+
+The five source validations compare every displayed YUV frame with a
+separate FFmpeg decode. All 60 complete Fast CABAC transcodes reproduce
+their respective independently scored transport hashes. Each median
+uses three runs. The full elapsed, CPU and peak RSS values are in the
+measurement records.
+
+| Source | Standalone decode CPU (s), control / luma / chroma / both | Full transcode CPU (s), control / luma / chroma / both |
+| --- | ---: | ---: |
+| Film | 4.22 / 3.81 / 4.11 / 3.64 | 15.96 / 15.20 / 15.52 / 14.97 |
+| Scene joins | 5.47 / 5.04 / 5.28 / 4.73 | 16.17 / 15.07 / 15.89 / 15.76 |
+| Portrait | 5.49 / 5.75 / 5.53 / 5.52 | 11.99 / 11.86 / 11.70 / 11.83 |
+| Synthetic | 5.27 / 5.06 / 5.11 / 5.18 | 13.17 / 13.72 / 13.89 / 13.00 |
+| Chapter | 30.57 / 26.86 / 28.00 / 25.22 | 101.47 / 96.37 / 98.79 / 96.15 |
+
+
+[Timings and exact source and output fingerprints](cavlc-macroblock.jsonl)
