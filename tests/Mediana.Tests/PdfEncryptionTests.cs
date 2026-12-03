@@ -28,6 +28,27 @@ namespace Mediana.Tests
             Assert.Equal("The PDF requires a password.", Assert.Throws<NotSupportedException>(() => PdfReader.Open(input)).Message);
         }
 
+        [Theory]
+        [InlineData("aes128")]
+        [InlineData("aes256-r5")]
+        [InlineData("aes256-r6")]
+        public async Task StandardAesReadsAnEncryptedAndCompressedStreamWithAnEmptyPassword(string name)
+        {
+            byte[] input = await File.ReadAllBytesAsync(SecuritySample(name));
+            using PdfDocument document = PdfReader.Open(input);
+            using PixelBuffer page = PdfRenderer.Render(document, 1, new() { Dpi = 72, Supersampling = 1 });
+            Assert.Equal(new Rgba32(0, 0, 255), page[100, 50]);
+        }
+
+        [Fact]
+        public async Task Aes256ReportsWhenThePasswordIsRequired()
+        {
+            byte[] input = await File.ReadAllBytesAsync(SecuritySample("aes256-locked"));
+            Assert.Equal("The PDF requires a password.", Assert.Throws<NotSupportedException>(() => PdfReader.Open(input)).Message);
+        }
+
+        private static string SecuritySample(string name) => Path.Combine(AppContext.BaseDirectory, "Data", "PdfSecurity", name + ".pdf");
+
         private static byte[] Create(int version, int revision, int length, string owner, string user, string contents)
         {
             const string identifier = "3762356234653231373933626339336132323065633634323864366439636563";

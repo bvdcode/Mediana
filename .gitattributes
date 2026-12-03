@@ -8,3 +8,4 @@
 *.yuv binary
 *.rgba binary
 *.png binary
+*.pdf binary

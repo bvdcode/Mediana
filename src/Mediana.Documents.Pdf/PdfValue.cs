@@ -8,7 +8,7 @@ namespace Mediana.Documents.Pdf
         internal PdfValueKind Kind { get; } = kind;
         internal double Number { get; init; }
         internal string Text { get; init; } = string.Empty;
-        internal byte[] Bytes { get; init; } = [];
+        internal byte[] Bytes { get; set; } = [];
         internal PdfValue[] Items { get; init; } = [];
         internal Dictionary<string, PdfValue> Entries { get; init; } = new(StringComparer.Ordinal);
         internal int ObjectNumber { get; init; }

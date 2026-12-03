@@ -28,7 +28,7 @@ namespace Mediana.Documents.Pdf
             Trailer = ReadSection(offset, token);
             if (Trailer.Get("Encrypt").Kind != PdfValueKind.Null)
             {
-                _encryption = PdfStandardEncryption.Open(Resolve(Trailer.Get("Encrypt"), token), Resolve(Trailer.Get("ID"), token));
+                _encryption = PdfStandardEncryption.Open(Resolve(Trailer.Get("Encrypt"), token), Resolve(Trailer.Get("ID"), token), token);
             }
         }
         private PdfSyntax Syntax(int position, CancellationToken token)
@@ -196,9 +196,14 @@ namespace Mediana.Documents.Pdf
             PdfValue filters = Resolve(obj.Value.Get("Filter"), token), parameters = Resolve(obj.Value.Get("DecodeParms"), token);
             PdfValue[] list = filters.Kind == PdfValueKind.Null ? [] : filters.Kind == PdfValueKind.Array ? filters.Items : [filters];
             if (parameters.Kind == PdfValueKind.Array && parameters.Items.Length != list.Length) { throw new InvalidDataException("PDF filter parameters do not match the filter chain."); }
-            ReadOnlyMemory<byte> data = _encryption is not null && obj.Number != 0 && obj.Value.Get("Type").Text != "XRef"
-                ? _encryption.DecryptStream(obj, token) : obj.Stream;
-            for (int i = 0; i < list.Length; i++)
+            bool encrypted = _encryption is not null && obj.Number != 0 && obj.Value.Get("Type").Text != "XRef";
+            bool crypt = list.Length > 0 && Resolve(list[0], token).Text == "Crypt";
+            PdfValue cryptParameters = crypt ? Resolve(parameters.Kind == PdfValueKind.Array ? parameters.Items[0] : parameters, token) : PdfValue.Null;
+            if (crypt && (!encrypted || cryptParameters.Kind is not (PdfValueKind.Dictionary or PdfValueKind.Null)))
+            { throw new InvalidDataException("Invalid PDF Crypt stream filter."); }
+            if (crypt && cryptParameters.Kind == PdfValueKind.Null) { cryptParameters = new(PdfValueKind.Dictionary); }
+            ReadOnlyMemory<byte> data = encrypted ? _encryption!.DecryptStream(obj, cryptParameters, token) : obj.Stream;
+            for (int i = crypt ? 1 : 0; i < list.Length; i++)
             {
                 string filter = Resolve(list[i], token).Name();
                 if (image && filter is "JPXDecode" or "JBIG2Decode" or "DCTDecode")
