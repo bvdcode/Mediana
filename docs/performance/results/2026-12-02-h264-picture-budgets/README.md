@@ -277,3 +277,28 @@ Per-plane metrics distinguish the chroma loss from the luma change.
 
 [Chroma quality points and reconstruction checks](chroma-allocation.jsonl) ·
 [B-picture product implementation and HLS results](../2026-12-03-h264-b-motion/README.md)
+
+## Current Mediana and x264 rate–quality curves
+
+Both encoders consume the same source pixels for each input and produce
+MPEG-TS with independent output decoding and clock checks. Mediana uses
+Fast CABAC, adaptive B transforms and B motion pricing at QP24–26 with
+B offset +5. FFmpeg uses High profile libx264 `veryfast` with two threads
+and a two-second closed GOP. All runs use E cores 10 and 11.
+
+The table uses the measured Mediana QP25 output for each source.
+The size columns compare Mediana with the reference curve interpolated
+at the same decoded quality. The last two columns give the
+reference quality difference when interpolated to the same package size.
+Size is interpolated logarithmically. Values outside a measured bracket
+are reported as outside the curve.
+
+| Source | Mediana bytes at equal PSNR | Mediana bytes at equal SSIM | x264 PSNR change at equal bytes (dB) | x264 SSIM change at equal bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Film | +34.5% | +49.9% | +1.897 | +0.004066 |
+| Scene join | +38.9% | +53.7% | +1.674 | +0.002998 |
+| Portrait | +5.4% | +15.9% | +0.093 | +0.000610 |
+| Synthetic 1080p | +27.2% | +37.7% | +2.757 | +0.001347 |
+| 180-second chapter | +37.3% | +56.8% | +2.031 | +0.005325 |
+
+[35 decoded operating points and matched-quality comparisons](combined-rate-curves.jsonl) · [Cold HLS comparisons](../2026-12-03-hls-combined/README.md)
