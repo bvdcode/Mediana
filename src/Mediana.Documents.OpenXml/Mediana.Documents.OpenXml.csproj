@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Mediana.Documents.OpenDocument" />
     <ProjectReference Include="../Mediana.Codecs/Mediana.Codecs.csproj" />
   </ItemGroup>
 </Project>

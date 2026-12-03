@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -15,13 +14,10 @@ namespace Mediana.Documents.OpenXml
         private static readonly XNamespace ContentTypes = "http://schemas.openxmlformats.org/package/2006/content-types";
         private readonly Stream _source;
         private readonly bool _ownsSource;
-        private ZipArchive? _archive;
+        private OfficeZipArchive? _archive;
         private readonly OpenXmlPackageOptions _options;
-        private readonly Dictionary<string, ZipArchiveEntry> _parts = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _overrides = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _extensions = new(StringComparer.OrdinalIgnoreCase);
-        private int _xmlElements;
-        private long _readBytes;
 
         /// <summary>Recognizes a ZIP local file header. The main part identifies the document format.</summary>
         public static bool HasZipSignature(ReadOnlySpan<byte> prefix) => prefix.StartsWith("PK\x03\x04"u8);
@@ -87,23 +83,16 @@ namespace Mediana.Documents.OpenXml
             OpenXmlRelationship[] matches = ReadRelationships("", cancellationToken).Where(relation => accepted.Contains(relation.Type)).ToArray();
             if (matches.Length != 1 || matches[0].External) { throw new InvalidDataException("OPC must have one internal main-part relationship of the registered types."); }
             string name = Resolve("", matches[0]);
-            if (!_parts.ContainsKey(name)) { throw new InvalidDataException("OPC main part is missing."); }
+            if (!ContainsPart(name)) { throw new InvalidDataException("OPC main part is missing."); }
             return (CanonicalPart(name), matches[0].Type);
         }
 
         /// <summary>Returns the stored spelling of an equivalent OPC part name.</summary>
-        public string CanonicalPart(string name)
-        {
-            ObjectDisposedException.ThrowIf(_archive is null, this);
-            return _parts.TryGetValue(name, out ZipArchiveEntry? part) ? part.FullName
-                : throw new InvalidDataException("OPC part is missing: " + name);
-        }
+        public string CanonicalPart(string name) => Archive.CanonicalPart(name);
 
-        public bool ContainsPart(string name)
-        {
-            ObjectDisposedException.ThrowIf(_archive is null, this);
-            return _parts.ContainsKey(name);
-        }
+        public bool ContainsPart(string name) => Archive.ContainsPart(name);
+
+        private OfficeZipArchive Archive => _archive ?? throw new ObjectDisposedException(nameof(OpenXmlPackage));
 
         public string ContentType(string name)
         {
@@ -114,70 +103,17 @@ namespace Mediana.Documents.OpenXml
         }
 
         /// <summary>Reads exactly one bounded part. The cumulative budget includes repeated reads.</summary>
-        public byte[] ReadPart(string name, CancellationToken cancellationToken = default, int? maximumBytes = null)
-        {
-            ObjectDisposedException.ThrowIf(_archive is null, this);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!_parts.TryGetValue(name, out ZipArchiveEntry? part)) { throw new InvalidDataException("OPC part is missing: " + name); }
-            if (maximumBytes is <= 0) { throw new ArgumentOutOfRangeException(nameof(maximumBytes)); }
-            if (maximumBytes is int maximum && part.Length > maximum) { throw new InvalidDataException("OPC part exceeds the requested byte limit."); }
-            if (part.Length > _options.MaximumUncompressedBytes - _readBytes) { throw new InvalidDataException("OPC reads exceed MaximumUncompressedBytes."); }
-            _readBytes += part.Length;
-            byte[] data = new byte[checked((int)part.Length)];
-            using Stream stream = part.Open();
-            int offset = 0;
-            while (offset < data.Length)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int count = stream.Read(data.AsSpan(offset, Math.Min(8192, data.Length - offset)));
-                if (count == 0) { throw new InvalidDataException("Truncated OPC part."); }
-                offset += count;
-            }
-            if (stream.ReadByte() != -1) { throw new InvalidDataException("OPC part exceeds its declared length."); }
-            return data;
-        }
+        public byte[] ReadPart(string name, CancellationToken cancellationToken = default, int? maximumBytes = null) =>
+            Archive.ReadPart(name, cancellationToken, maximumBytes);
 
         /// <summary>Reads bounded XML with DTD and external entity resolution disabled.</summary>
-        public XDocument ReadXml(string name, CancellationToken cancellationToken = default, int? maximumBytes = null)
-        {
-            using XmlReader reader = OpenXmlReader(name, cancellationToken, maximumBytes);
-            return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
-        }
+        public XDocument ReadXml(string name, CancellationToken cancellationToken = default, int? maximumBytes = null) =>
+            Archive.ReadXml(name, cancellationToken, maximumBytes);
 
         /// <summary>Opens bounded streaming XML. Dispose the reader before its package. Early disposal does not drain the part.
         /// The declared part length is reserved against the cumulative read budget before decompression begins.</summary>
-        public XmlReader OpenXmlReader(string name, CancellationToken cancellationToken = default, int? maximumBytes = null)
-        {
-            ObjectDisposedException.ThrowIf(_archive is null, this);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!_parts.TryGetValue(name, out ZipArchiveEntry? part)) { throw new InvalidDataException("OPC part is missing: " + name); }
-            if (maximumBytes is <= 0) { throw new ArgumentOutOfRangeException(nameof(maximumBytes)); }
-            if (maximumBytes is int maximum && part.Length > maximum) { throw new InvalidDataException("OPC part exceeds the requested byte limit."); }
-            if (part.Length > _options.MaximumUncompressedBytes - _readBytes) { throw new InvalidDataException("OPC reads exceed MaximumUncompressedBytes."); }
-            _readBytes += part.Length;
-            OpenXmlPartStream stream = new(part.Open(), part.Length, cancellationToken);
-            bool completed = false;
-            try
-            {
-                XmlReaderSettings settings = new()
-                {
-                    DtdProcessing = DtdProcessing.Prohibit,
-                    XmlResolver = null,
-                    MaxCharactersInDocument = _options.MaximumPartBytes,
-                    CloseInput = true
-                };
-                XmlReader reader = XmlReader.Create(stream, settings);
-                BoundedXmlReader bounded = new(reader, _options.MaximumXmlDepth, ConsumeXmlElement, cancellationToken);
-                completed = true;
-                return bounded;
-            }
-            finally { if (!completed) { stream.Dispose(); } }
-        }
-
-        private void ConsumeXmlElement()
-        {
-            if (++_xmlElements > _options.MaximumXmlElements) { throw new InvalidDataException("OPC XML exceeds its element budget."); }
-        }
+        public XmlReader OpenXmlReader(string name, CancellationToken cancellationToken = default, int? maximumBytes = null) =>
+            Archive.OpenXmlReader(name, cancellationToken, maximumBytes);
 
         public IReadOnlyList<OpenXmlRelationship> ReadRelationships(string sourcePart, CancellationToken cancellationToken = default)
         {
@@ -220,23 +156,7 @@ namespace Mediana.Documents.OpenXml
         private void Initialize(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            _archive = new(_source, ZipArchiveMode.Read, leaveOpen: true);
-            if (_archive.Entries.Count > _options.MaximumParts) { throw new InvalidDataException("OPC exceeds MaximumParts."); }
-            long total = 0;
-            foreach (ZipArchiveEntry entry in _archive.Entries)
-            {
-                token.ThrowIfCancellationRequested();
-                if (entry.FullName.EndsWith('/')) { continue; }
-                string name = OpenXmlPartName.Resolve("", "/" + entry.FullName);
-                if (name != entry.FullName || !_parts.TryAdd(name, entry)) { throw new InvalidDataException("Duplicate or noncanonical OPC part name."); }
-                if (entry.Length > _options.MaximumPartBytes)
-                {
-                    throw new InvalidDataException($"OPC part '{name}' exceeds MaximumPartBytes ({entry.Length} bytes, limit {_options.MaximumPartBytes}).");
-                }
-                if (entry.Length > _options.MaximumUncompressedBytes - total)
-                { throw new InvalidDataException($"OPC package exceeds MaximumUncompressedBytes at part '{name}'."); }
-                total += entry.Length;
-            }
+            _archive = new(_source, _options, "OPC", StringComparer.OrdinalIgnoreCase, token);
             XElement types = ReadXml("[Content_Types].xml", token).Root ?? throw new InvalidDataException("Empty OPC content types.");
             if (types.Name != ContentTypes + "Types") { throw new InvalidDataException("Invalid OPC content types root."); }
             foreach (XElement element in types.Elements())

@@ -5,5 +5,8 @@ using Mediana.Drawing;
 
 namespace Mediana.Documents.Word
 {
-    internal record WordShapePaint(VectorPath Path, Rgba32? Fill, Rgba32? Stroke, double StrokeWidth) : WordPaint;
+    internal record WordShapePaint(VectorPath Path, Rgba32? Fill, Rgba32? Stroke, double StrokeWidth) : WordPaint
+    {
+        internal StrokeStyle? Pen { get; init; }
+    }
 }
