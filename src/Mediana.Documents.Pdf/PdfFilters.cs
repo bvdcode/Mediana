@@ -8,17 +8,32 @@ namespace Mediana.Documents.Pdf
     internal static class PdfFilters
     {
         internal static byte[] Decode(ReadOnlyMemory<byte> source, string filter, PdfValue parameters, int limit, CancellationToken token)
+            => Decode(source, filter, parameters, limit, out _, token);
+
+        internal static byte[] Decode(ReadOnlyMemory<byte> source, string filter, PdfValue parameters, int limit, out int consumed, CancellationToken token)
         {
             byte[] result;
             switch (filter)
             {
                 case "FlateDecode":
                 case "Fl":
-                    result = BoundedZLibDecoder.Decode(source.Span, limit, token);
+                    result = BoundedZLibDecoder.Decode(source.Span, limit, out consumed, token);
                     return Predict(result, parameters, limit, token);
-                default: return PdfByteFilters.Decode(source.Span, filter, limit, token);
+                case "LZWDecode":
+                case "LZW":
+                    result = PdfByteFilters.Decode(source.Span, filter, limit, out consumed, token, Number(parameters, "EarlyChange", 1));
+                    return Predict(result, parameters, limit, token);
+                default: return PdfByteFilters.Decode(source.Span, filter, limit, out consumed, token);
             }
         }
+        internal static int Measure(ReadOnlySpan<byte> source, string filter, PdfValue parameters, int limit,
+            out int decoded, CancellationToken token) => filter switch
+            {
+                "FlateDecode" or "Fl" => BoundedZLibDecoder.Measure(source, limit, out decoded, token),
+                "LZWDecode" or "LZW" => PdfByteFilters.Measure(source, filter, limit, out decoded, token, Number(parameters, "EarlyChange", 1)),
+                _ => PdfByteFilters.Measure(source, filter, limit, out decoded, token)
+            };
+
         private static void Check(long length, int limit)
         { if (length > limit) { throw new InvalidDataException("PDF stream exceeds the decoded byte limit."); } }
         private static byte[] Predict(byte[] data, PdfValue parameters, int limit, CancellationToken token)

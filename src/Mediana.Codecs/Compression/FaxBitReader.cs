@@ -8,6 +8,7 @@ namespace Mediana.Codecs.Compression
         private readonly ReadOnlySpan<byte> data = data;
         private readonly bool lowBitFirst = lowBitFirst;
         private long position;
+        internal readonly int EncodedLength => (int)((position + 7) / 8);
         internal int Bit()
         {
             if (position >= (long)data.Length * 8) { throw new InvalidDataException("Truncated CCITT fax stream."); }

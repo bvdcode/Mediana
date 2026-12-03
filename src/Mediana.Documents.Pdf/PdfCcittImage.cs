@@ -9,6 +9,10 @@ namespace Mediana.Documents.Pdf
     internal static class PdfCcittImage
     {
         internal static byte[] Decode(ReadOnlyMemory<byte> data, PdfValue image, PdfValue parameters, PdfStorage storage, CancellationToken token)
+            => Decode(data, image, parameters, storage, true, out _, out _, token);
+
+        internal static byte[] Decode(ReadOnlyMemory<byte> data, PdfValue image, PdfValue parameters, PdfStorage storage,
+            bool retain, out int consumed, out int decoded, CancellationToken token)
         {
             if (parameters.Kind is not (PdfValueKind.Dictionary or PdfValueKind.Null))
             { throw new InvalidDataException("PDF CCITT parameters must be a dictionary."); }
@@ -28,23 +32,24 @@ namespace Mediana.Documents.Pdf
                 || size + workspace * sizeof(int) > options.MaximumImageBytes)
             { throw new InvalidDataException("PDF CCITT image exceeds its pixel or byte limit."); }
 
-            byte[] samples = new byte[(int)size];
+            decoded = (int)size;
+            int rowBytes = (int)((width + 7L) / 8);
+            byte[] samples = new byte[retain ? decoded : rowBytes];
             int[] changes = ArrayPool<int>.Shared.Rent((int)workspace);
             try
             {
-                FaxDecoder.Decode(data.Span, samples, width, height, compression: 4, options: 0,
-                    lowBitFirst: false, changes, token, requireGroup4EndOfBlock: endOfBlock);
+                consumed = FaxDecoder.Decode(data.Span, samples, width, height, compression: 4, options: 0,
+                    lowBitFirst: false, changes, token, requireGroup4EndOfBlock: endOfBlock, reuseOutputRow: !retain);
             }
             finally { ArrayPool<int>.Shared.Return(changes); }
 
-            if (!blackIsOne)
+            if (retain && !blackIsOne)
             {
-                int stride = (int)((width + 7L) / 8);
                 for (int row = 0; row < height; row++)
                 {
                     token.ThrowIfCancellationRequested();
-                    Span<byte> line = samples.AsSpan(row * stride, stride);
-                    for (int i = 0; i < stride; i++) { line[i] ^= byte.MaxValue; }
+                    Span<byte> line = samples.AsSpan(row * rowBytes, rowBytes);
+                    for (int i = 0; i < rowBytes; i++) { line[i] ^= byte.MaxValue; }
                 }
             }
             return samples;

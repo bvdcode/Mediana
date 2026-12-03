@@ -154,11 +154,10 @@ namespace Mediana.Documents.Pdf
                 palette = lookup.Kind == PdfValueKind.Reference ? storage.Decode(storage.Object(lookup, token), token) : Resolve(lookup).Bytes;
                 if (highest is < 0 or > 255) { throw new InvalidDataException("Invalid PDF palette size."); }
             }
-            string color = stencil ? "DeviceGray" : paletteSpace.Name();
-            int components = color switch { "DeviceGray" or "G" => 1, "DeviceRGB" or "RGB" => 3, "DeviceCMYK" or "CMYK" => 4, _ => throw new NotSupportedException("Unsupported PDF color space: " + color) };
+            int components = stencil ? 1 : PdfImageSamples.DeviceComponents(paletteSpace.Name());
             if (indexed && palette.Length < (highest + 1) * components) { throw new InvalidDataException("Truncated PDF palette."); }
             int channels = indexed || stencil ? 1 : components;
-            int row = checked((int)(((long)width * channels * bits + 7) / 8));
+            int row = PdfImageSamples.RowBytes(width, channels, bits);
             if ((long)row * height != samples.Length) { throw new InvalidDataException("PDF image sample length mismatch."); }
             if (decode.Kind != PdfValueKind.Null && decode.Items.Length != channels * 2) { throw new InvalidDataException("Invalid PDF image Decode array."); }
             if (mask.Kind == PdfValueKind.Array && mask.Items.Length != channels * 2) { throw new InvalidDataException("Invalid PDF color-key mask."); }
