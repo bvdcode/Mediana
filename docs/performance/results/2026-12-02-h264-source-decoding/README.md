@@ -257,3 +257,30 @@ The local path is faster in all three chapter rotations.
 The remaining inputs show smaller or mixed gains.
 
 [Complete timings and matching transport fingerprints](cabac-inter-luma.jsonl)
+
+## Packed CABAC encoder decisions
+
+The encoder reads the least-probable interval, both next context states
+and the least-probable shift from the decoder's existing 2 KiB decision
+table. The comparison uses the same Native AOT binary for the established
+writer and the packed writer. Carry handling and output storage are shared.
+
+An interval comparison covers all 128 context states, all 255 normalized
+ranges and both bin values. A further 512 arithmetic streams interleave
+decisions, bypass words and termination. All 1,113,856 decisions match
+the arithmetic state and context, and all 512 NAL units match byte for byte,
+in normal JIT, hardware-disabled JIT and x86-64-v3 Native AOT.
+
+All 30 complete transcodes preserve the established transport fingerprints
+on E cores 10 and 11. Each median comes from three runs per case and arm.
+
+| Source | Elapsed (s), established / packed | CPU (s), established / packed | Peak RSS (MiB), established / packed |
+| --- | ---: | ---: | ---: |
+| Film | 9.90 / 9.12 | 16.87 / 15.49 | 124.62 / 127.62 |
+| Scene joins | 8.87 / 8.56 | 17.05 / 16.49 | 119.75 / 125.38 |
+| Portrait | 6.72 / 6.70 | 12.03 / 11.85 | 145.62 / 149.75 |
+| Synthetic | 6.89 / 6.87 | 13.25 / 12.89 | 239.12 / 234.00 |
+| Chapter | 51.51 / 49.77 | 101.24 / 97.44 | 143.50 / 141.00 |
+
+
+[All timings and matching transport fingerprints](cabac-packed-decision.jsonl)
