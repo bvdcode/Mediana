@@ -15,7 +15,8 @@ namespace Mediana.Containers.MpegTs
         private const long PcrInterval = 3600;
         private const long TableInterval = 9000;
         private const long PcrLead = 9000;
-        private static readonly TimeBase Clock = new(1, 90000);
+        internal const int MaximumPesHeaderBytes = 9 + 2 * 5;
+        internal static readonly TimeBase Clock = new(1, 90000);
         private Stream destination;
         private readonly MediaBufferAllocator allocator;
         private readonly MpegTsWriteOptions options;
@@ -57,7 +58,7 @@ namespace Mediana.Containers.MpegTs
             {
                 throw new ArgumentOutOfRangeException(nameof(options), "The maximum timestamp gap is below the TS clock resolution.");
             }
-            scratch = allocator.Allocate(MpegTsPacket.Size + 19);
+            scratch = allocator.Allocate(MpegTsPacket.Size + MaximumPesHeaderBytes);
         }
 
         public static MpegTsWriter Create(Stream destination, IReadOnlyList<EncodedStreamInfo> streams,

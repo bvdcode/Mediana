@@ -11,7 +11,7 @@ using Mediana.Formats.Audio;
 namespace Mediana.Codecs.Pcm
 {
     /// <summary>Decodes Apple IMA4 to interleaved PCM16 and reads its AIFF-C audio parameters.</summary>
-    public class AiffIma4Codec(int maxSamplesPerFrame = 65536) : IAudioDecoderFactory, IStreamMetadataReader
+    public class AiffIma4Codec(int maxSamplesPerFrame = int.MaxValue) : IAudioDecoderFactory, IStreamMetadataReader
     {
         private readonly int sampleLimit = maxSamplesPerFrame >= AiffIma4Configuration.SamplesPerPacket
             ? maxSamplesPerFrame : throw new ArgumentOutOfRangeException(nameof(maxSamplesPerFrame));

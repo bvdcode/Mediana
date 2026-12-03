@@ -9,7 +9,7 @@ namespace Mediana.Processing.Audio
         public int FilterHalfLength { get; init; } = 16;
         public double CutoffRatio { get; init; } = 0.94;
         public AudioBoundaryMode BoundaryMode { get; init; } = AudioBoundaryMode.Zero;
-        public int MaxCoefficientBytes { get; init; } = 8 * 1024 * 1024;
+        public int MaxCoefficientBytes { get; init; } = int.MaxValue;
 
         internal void Validate()
         {

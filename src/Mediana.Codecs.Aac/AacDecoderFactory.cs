@@ -15,7 +15,7 @@ namespace Mediana.Codecs.Aac
     {
         private readonly int maxAccessUnitBytes;
 
-        public AacDecoderFactory(int maxAccessUnitBytes = 8192)
+        public AacDecoderFactory(int maxAccessUnitBytes = int.MaxValue / 8)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAccessUnitBytes);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maxAccessUnitBytes, int.MaxValue / 8);

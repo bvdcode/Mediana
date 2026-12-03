@@ -6,9 +6,9 @@ namespace Mediana.Containers.Aiff
     public record AiffReadOptions
     {
         public int SamplesPerPacket { get; init; } = 4096;
-        public int MaxCommonBytes { get; init; } = 512;
-        public int MaxChunks { get; init; } = 4096;
-        public long MaxMetadataBytes { get; init; } = 16 * 1024 * 1024;
+        public int MaxCommonBytes { get; init; } = int.MaxValue;
+        public int MaxChunks { get; init; } = int.MaxValue;
+        public long MaxMetadataBytes { get; init; } = long.MaxValue;
 
         internal void Validate()
         {

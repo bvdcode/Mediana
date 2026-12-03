@@ -13,7 +13,7 @@ namespace Mediana.Streaming.Hls
         /// <summary>Creates a VOD playlist. Declaring independent segments requires independent decoding of every contained sample;
         /// this formatter cannot establish that property from segment metadata.</summary>
         public static string Create(IReadOnlyList<HlsMediaSegment> segments, Func<int, string> segmentUri,
-            bool independentSegments = false, long? targetDurationSeconds = null, int maximumUriCharacters = 4096)
+            bool independentSegments = false, long? targetDurationSeconds = null, int maximumUriCharacters = int.MaxValue)
         {
             Validate(segments);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumUriCharacters);

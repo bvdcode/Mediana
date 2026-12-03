@@ -13,7 +13,7 @@ namespace Mediana.Codecs.H264
         public H264MacroblockAnalysis MacroblockAnalysis { get; init; } = H264MacroblockAnalysis.Fast;
         /// <summary>In-loop deblocking settings. Null disables filtering.</summary>
         public H264DeblockingOptions? Deblocking { get; init; }
-        public int MaximumPacketBytes { get; init; } = 16 * 1024 * 1024;
+        public int MaximumPacketBytes { get; init; } = int.MaxValue;
         /// <summary>Media-time IDR interval; the first eligible frame starts the next group. Zero makes every frame an IDR.</summary>
         public TimeSpan KeyFrameInterval { get; init; } = TimeSpan.FromSeconds(2);
         /// <summary>Maximum absolute motion displacement in luma pixels, from zero to 64. Zero disables motion refinement. Ranges above one macroblock use hierarchical luma search.</summary>

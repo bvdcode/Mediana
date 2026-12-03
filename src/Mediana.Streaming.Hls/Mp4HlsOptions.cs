@@ -11,7 +11,7 @@ namespace Mediana.Streaming.Hls
         public Mp4ReadOptions Reading { get; init; } = new() { TimestampMode = Mp4TimestampMode.LinearMovie };
         public HlsPlanningOptions Planning { get; init; } = new();
         public MpegTsWriteOptions Transport { get; init; } = new();
-        public int MaximumSegmentUriCharacters { get; init; } = 4096;
+        public int MaximumSegmentUriCharacters { get; init; } = int.MaxValue;
 
         internal void Validate()
         {

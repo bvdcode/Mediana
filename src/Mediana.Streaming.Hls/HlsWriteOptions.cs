@@ -16,7 +16,7 @@ namespace Mediana.Streaming.Hls
         public HlsBandwidthOptions Bandwidth { get; init; } = new();
         public MpegTsWriteOptions Transport { get; init; } = new();
         public int? MaximumSegments { get; init; }
-        public int MaximumSegmentUriCharacters { get; init; } = 4096;
+        public int MaximumSegmentUriCharacters { get; init; } = int.MaxValue;
 
         internal void Validate()
         {

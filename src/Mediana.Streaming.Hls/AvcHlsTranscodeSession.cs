@@ -128,7 +128,7 @@ namespace Mediana.Streaming.Hls
         }
 
         public string CreateVodPlaylist(string initializationUri, Func<int, string> segmentUri,
-            int maximumUriCharacters = 4096)
+            int maximumUriCharacters = int.MaxValue)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumUriCharacters);
             return HlsVodPlaylist.Create(Windows, static window => window.Duration, segmentUri,

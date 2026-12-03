@@ -17,7 +17,7 @@ namespace Mediana.Codecs.Flac
     {
         private readonly int maxFrameBytes;
 
-        public FlacDecoderFactory(int maxFrameBytes = 4 * 1024 * 1024)
+        public FlacDecoderFactory(int maxFrameBytes = int.MaxValue / 8)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(maxFrameBytes, 16);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maxFrameBytes, int.MaxValue / 8);

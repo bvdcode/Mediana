@@ -6,11 +6,11 @@ namespace Mediana.Containers.Flac
     public record FlacReadOptions
     {
         public int PacketBytes { get; init; } = 16 * 1024;
-        public int MaxMetadataBlocks { get; init; } = 1024;
-        public long MaxMetadataBytes { get; init; } = 32 * 1024 * 1024;
-        public int MaxTextBytes { get; init; } = 1024 * 1024;
-        public int MaxComments { get; init; } = 4096;
-        public int MaxPictures { get; init; } = 64;
+        public int MaxMetadataBlocks { get; init; } = int.MaxValue;
+        public long MaxMetadataBytes { get; init; } = long.MaxValue;
+        public int MaxTextBytes { get; init; } = int.MaxValue;
+        public int MaxComments { get; init; } = int.MaxValue;
+        public int MaxPictures { get; init; } = int.MaxValue;
 
         internal void Validate()
         {

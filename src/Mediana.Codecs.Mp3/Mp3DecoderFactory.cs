@@ -17,11 +17,11 @@ namespace Mediana.Codecs.Mp3
     {
         private readonly int maxFrameBytes;
 
-        public Mp3DecoderFactory(int maxFrameBytes = 4096)
+        public Mp3DecoderFactory(int maxFrameBytes = Mp3FrameHeader.MaximumIndexedFrameBytes)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(maxFrameBytes, Mp3FrameHeader.HeaderBytes);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maxFrameBytes, int.MaxValue / 8 - 511);
-            this.maxFrameBytes = maxFrameBytes;
+            this.maxFrameBytes = Math.Min(maxFrameBytes, Mp3FrameHeader.MaximumIndexedFrameBytes);
         }
 
         public string ImplementationId => "mediana.mp3";
