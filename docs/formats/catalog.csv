@@ -332,13 +332,14 @@ pptx-strict,"Documents, spreadsheets and presentations",PresentationML,OOXML Str
 pptm,"Documents, spreadsheets and presentations",PresentationML,"Macro-enabled presentation, static content",document,.pptm .potm,B,office,
 potx,"Documents, spreadsheets and presentations",PresentationML,Templates and slideshow packages,document,.potx .ppsx,B,office,
 pptx-animation,"Documents, spreadsheets and presentations",PresentationML,Slide transitions and animation timing,document,.pptx,B,office,Static slide rendering does not close timed presentation rendering.
-doc-binary,"Documents, spreadsheets and presentations",Word binary,Legacy DOC revisions,document,.doc .dot,B,office,
+doc-binary,"Documents, spreadsheets and presentations",Word binary,Legacy DOC revisions,document,.doc .dot,B,office,"Word 97–2003 pages with formatted text, tables, lists, headers, footers and inline PNG/JPEG pictures."
 xls-binary,"Documents, spreadsheets and presentations",Excel binary,BIFF5 / BIFF8 workbooks,document,.xls .xlt,B,office,Current reader covers a bounded OLE/BIFF8 workbook subset; earlier BIFF revisions and styled rendering remain open.
 ppt-binary,"Documents, spreadsheets and presentations",PowerPoint binary,Legacy presentation revisions,document,.ppt .pps .pot,B,office,
-rtf,"Documents, spreadsheets and presentations",Rich Text Format,Formatted text and embedded resources,document,.rtf,B,office;discovery,
-odt,"Documents, spreadsheets and presentations",OpenDocument Text,ODF text documents,document,.odt .ott .fodt,B,odf,
-ods,"Documents, spreadsheets and presentations",OpenDocument Spreadsheet,ODF workbooks,document,.ods .ots .fods,B,odf,
-odp,"Documents, spreadsheets and presentations",OpenDocument Presentation,ODF presentations,document,.odp .otp .fodp,B,odf,
+publisher,"Documents, spreadsheets and presentations",Microsoft Publisher,Quill and OfficeArt publications,document,.pub,B,office;publisher,Static pages with text frames and supported simple geometry.
+rtf,"Documents, spreadsheets and presentations",Rich Text Format,Formatted text and embedded resources,document,.rtf,B,office;discovery,Styled paragraphs and inline PNG/JPEG pictures.
+odt,"Documents, spreadsheets and presentations",OpenDocument Text,ODF text documents,document,.odt .ott .fodt,B,odf,Packaged text and inline pictures with page dimensions and styles.
+ods,"Documents, spreadsheets and presentations",OpenDocument Spreadsheet,ODF workbooks,document,.ods .ots .fods,B,odf,Packaged sheets with cached values and basic cell formatting.
+odp,"Documents, spreadsheets and presentations",OpenDocument Presentation,ODF presentations,document,.odp .otp .fodp,B,odf,"Packaged static slides with text, supported vector shapes and images."
 odg,"Documents, spreadsheets and presentations",OpenDocument Graphics,ODF drawings,document,.odg .otg .fodg,B,odf,
 xps,"Documents, spreadsheets and presentations",XPS,Microsoft XPS document packages,document,.xps,B,xps;discovery,
 openxps,"Documents, spreadsheets and presentations",OpenXPS,ECMA-388 packages,document,.oxps,B,xps,

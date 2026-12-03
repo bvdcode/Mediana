@@ -3,9 +3,9 @@
 Mediana's target formats and independently tracked operations. This is a development map,
 not a claim that every listed format is currently supported. Priorities and scope may evolve.
 
-**471 variants · 1070 operations · 19 groups.**
+**472 variants · 1073 operations · 19 groups.**
 
-**Existing implementations: 159 variants · 200 operations.** These counts include implemented subsets; exact scope is recorded below.
+**Existing implementations: 165 variants · 212 operations.** These counts include implemented subsets; exact scope is recorded below.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -33,7 +33,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | [Video codecs and substantial profiles](#video-codecs-and-substantial-profiles) | 25 | 64 | 28 | 128 |
 | [Audio coding and sample representations](#audio-coding-and-sample-representations) | 23 | 63 | 29 | 128 |
 | [Vector graphics and 2D animation](#vector-graphics-and-2d-animation) | 4 | 11 | 8 | 33 |
-| [Documents, spreadsheets and presentations](#documents-spreadsheets-and-presentations) | 10 | 39 | 15 | 115 |
+| [Documents, spreadsheets and presentations](#documents-spreadsheets-and-presentations) | 16 | 40 | 27 | 118 |
 | [Fonts and text presentation resources](#fonts-and-text-presentation-resources) | 6 | 14 | 7 | 27 |
 | [Subtitles, captions and timed graphics](#subtitles-captions-and-timed-graphics) | 0 | 13 | 0 | 39 |
 | [Streaming presentations and transport protocols](#streaming-presentations-and-transport-protocols) | 3 | 13 | 3 | 26 |
@@ -430,13 +430,14 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `pptm` | PresentationML — Macro-enabled presentation, static content | .pptm .potm | R □ · V □ · W □ | B | [office](sources.md#office) | — |
 | `potx` | PresentationML — Templates and slideshow packages | .potx .ppsx | R □ · V □ · W □ | B | [office](sources.md#office) | — |
 | `pptx-animation` | PresentationML — Slide transitions and animation timing | .pptx | R □ · V □ · W □ | B | Static slide rendering does not close timed presentation rendering. [office](sources.md#office) | — |
-| `doc-binary` | Word binary — Legacy DOC revisions | .doc .dot | R □ · V □ · W □ | B | [office](sources.md#office) | — |
+| `doc-binary` | Word binary — Legacy DOC revisions | .doc .dot | R ◐ · V ◐ · W □ | B | Word 97–2003 pages with formatted text, tables, lists, headers, footers and inline PNG/JPEG pictures. [office](sources.md#office) | — |
 | `xls-binary` | Excel binary — BIFF5 / BIFF8 workbooks | .xls .xlt | R ◐ · V □ · W □ | B | Current reader covers a bounded OLE/BIFF8 workbook subset; earlier BIFF revisions and styled rendering remain open. [office](sources.md#office) | — |
 | `ppt-binary` | PowerPoint binary — Legacy presentation revisions | .ppt .pps .pot | R □ · V □ · W □ | B | [office](sources.md#office) | — |
-| `rtf` | Rich Text Format — Formatted text and embedded resources | .rtf | R □ · V □ · W □ | B | [office](sources.md#office), [discovery](sources.md#discovery) | — |
-| `odt` | OpenDocument Text — ODF text documents | .odt .ott .fodt | R □ · V □ · W □ | B | [odf](sources.md#odf) | — |
-| `ods` | OpenDocument Spreadsheet — ODF workbooks | .ods .ots .fods | R □ · V □ · W □ | B | [odf](sources.md#odf) | — |
-| `odp` | OpenDocument Presentation — ODF presentations | .odp .otp .fodp | R □ · V □ · W □ | B | [odf](sources.md#odf) | — |
+| `publisher` | Microsoft Publisher — Quill and OfficeArt publications | .pub | R ◐ · V ◐ · W □ | B | Static pages with text frames and supported simple geometry. [office](sources.md#office), [publisher](sources.md#publisher) | — |
+| `rtf` | Rich Text Format — Formatted text and embedded resources | .rtf | R ◐ · V ◐ · W □ | B | Styled paragraphs and inline PNG/JPEG pictures. [office](sources.md#office), [discovery](sources.md#discovery) | — |
+| `odt` | OpenDocument Text — ODF text documents | .odt .ott .fodt | R ◐ · V ◐ · W □ | B | Packaged text and inline pictures with page dimensions and styles. [odf](sources.md#odf) | — |
+| `ods` | OpenDocument Spreadsheet — ODF workbooks | .ods .ots .fods | R ◐ · V ◐ · W □ | B | Packaged sheets with cached values and basic cell formatting. [odf](sources.md#odf) | — |
+| `odp` | OpenDocument Presentation — ODF presentations | .odp .otp .fodp | R ◐ · V ◐ · W □ | B | Packaged static slides with text, supported vector shapes and images. [odf](sources.md#odf) | — |
 | `odg` | OpenDocument Graphics — ODF drawings | .odg .otg .fodg | R □ · V □ · W □ | B | [odf](sources.md#odf) | — |
 | `xps` | XPS — Microsoft XPS document packages | .xps | R □ · V □ · W □ | B | [xps](sources.md#xps), [discovery](sources.md#discovery) | — |
 | `openxps` | OpenXPS — ECMA-388 packages | .oxps | R □ · V □ · W □ | B | [xps](sources.md#xps) | — |
