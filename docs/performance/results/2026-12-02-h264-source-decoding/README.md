@@ -258,6 +258,28 @@ The remaining inputs show smaller or mixed gains.
 
 [Complete timings and matching transport fingerprints](cabac-inter-luma.jsonl)
 
+Four further chapter pairs rotate the existing and local paths on the
+same physical cores. They reproduce the same transport hash. Five
+independently decoded HLS cases preserve all 13 fragment fingerprints,
+the playlists, packet clocks and AAC data. All 12 reordered requests
+match. The HLS timings are medians from three cold first-segment runs.
+
+| Workload | Elapsed (s), existing / local | CPU (s), existing / local | Peak RSS (MiB), existing / local |
+| --- | ---: | ---: | ---: |
+| Chapter repeat | 40.41 / 40.10 | 73.16 / 73.06 | 141.75 / 142.56 |
+| Film HLS 720p | 1.43 / 1.27 | 2.42 / 2.23 | 115.50 / 115.88 |
+| Film HLS 540p | 1.10 / 1.00 | 1.80 / 1.73 | 90.75 / 90.38 |
+| Synthetic HLS 1080p | 2.30 / 2.05 | 3.57 / 3.57 | 200.00 / 207.75 |
+| Portrait HLS 1080 × 1920 | 4.71 / 5.00 | 8.95 / 9.09 | 213.38 / 209.88 |
+| Portrait HLS 540 × 960 | 3.06 / 3.23 | 5.74 / 5.82 | 131.62 / 131.50 |
+
+The chapter repeat shows nearly equal total CPU. HLS CPU changes depend
+on the source and rendition. These results retain the existing inter
+luma writer.
+
+[Chapter repeats](cabac-inter-luma-repeat.jsonl) ·
+[Cold HLS timings and exact playback validation](cabac-inter-luma-hls.jsonl)
+
 ## Packed CABAC encoder decisions
 
 The encoder reads the least-probable interval, both next context states
