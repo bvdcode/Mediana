@@ -53,7 +53,7 @@ namespace Mediana.Processing.Audio
             {
                 SamplesPerFrame = Math.Min(options.SamplesPerWindow, options.Resampling.SamplesPerFrame)
             };
-            timeline = new(readFrame, allocator, options.SampleRate);
+            timeline = new(readFrame, allocator);
             if (options.PresentationRange is MediaTimeRange range)
             {
                 selection = AudioTrimmer.CreateTimeWindow(timeline.ReadAsync, range.Start, range.End, allocator);

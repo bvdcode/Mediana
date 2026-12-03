@@ -32,7 +32,7 @@ namespace Mediana.Codecs.Aac
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
             TimeBase clock = TimeBase.Common(source.Start.ReduceClock().TimeBase, source.End.ReduceClock().TimeBase,
-                requested.Start.ReduceClock().TimeBase, requested.End.ReduceClock().TimeBase, new(1, sampleRate));
+                new(1, sampleRate));
             long origin = source.Start.Rescale(clock, TimestampRounding.TowardZero).Value;
             long sourceEnd = source.End.Rescale(clock, TimestampRounding.TowardZero).Value;
             long sampleTicks = clock.Denominator / sampleRate;
@@ -40,16 +40,19 @@ namespace Mediana.Codecs.Aac
             if (sourceTicks % sampleTicks != 0)
             { throw new ArgumentException("AAC source bounds must describe a whole number of PCM samples.", nameof(source)); }
             long samples = sourceTicks / sampleTicks;
-            long start = Math.Clamp(requested.Start.Rescale(clock, TimestampRounding.TowardZero).Value, origin, sourceEnd);
-            long end = Math.Clamp(requested.End.Rescale(clock, TimestampRounding.TowardZero).Value, origin, sourceEnd);
+            MediaTimestamp start = Clamp(requested.Start, source);
+            MediaTimestamp end = Clamp(requested.End, source);
+            long startTick = start.Rescale(clock, TimestampRounding.Ceiling).Value;
+            long endTick = end.Rescale(clock, TimestampRounding.Ceiling).Value;
             long frameTicks = checked(FrameSamples * sampleTicks);
-            long first = Ceiling(checked(start - origin), frameTicks);
-            long exclusiveEnd = Ceiling(checked(end - origin), frameTicks);
-            bool priming = start == origin && end > start;
-            bool hasPackets = end > start && (first < exclusiveEnd || priming);
+            long first = Ceiling(checked(startTick - origin), frameTicks);
+            long exclusiveEnd = Ceiling(checked(endTick - origin), frameTicks);
+            bool nonempty = end.CompareTo(start) > 0;
+            bool priming = nonempty && start == source.Start;
+            bool hasPackets = nonempty && (first < exclusiveEnd || priming);
             if (!hasPackets)
             {
-                MediaTimeRange empty = new(new(start, clock), new(start, clock));
+                MediaTimeRange empty = new(start, start);
                 return new(sampleRate, 0, empty, empty, false);
             }
             long inputFrame = Math.Max(0, first - WarmupFrames);
@@ -59,6 +62,12 @@ namespace Mediana.Codecs.Aac
                 new(At(priming ? -FrameSamples : checked(first * FrameSamples)), At(checked(exclusiveEnd * FrameSamples))), true);
 
             MediaTimestamp At(long sample) => new(checked(origin + checked(sample * sampleTicks)), clock);
+        }
+
+        private static MediaTimestamp Clamp(MediaTimestamp timestamp, MediaTimeRange range)
+        {
+            if (timestamp.CompareTo(range.Start) < 0) { return range.Start; }
+            return timestamp.CompareTo(range.End) > 0 ? range.End : timestamp;
         }
 
         private static long Ceiling(long value, long divisor) => value / divisor + (value % divisor == 0 ? 0 : 1);

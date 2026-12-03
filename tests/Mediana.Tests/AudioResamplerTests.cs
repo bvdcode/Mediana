@@ -230,16 +230,24 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
-        [Fact]
-        public async Task UnrepresentableExactClockAndInvalidOptionsFailExplicitly()
+        [Theory]
+        [InlineData(48000)]
+        [InlineData(56000)]
+        public async Task ResamplingProjectsAnUnrepresentableOriginWhileInvalidOptionsStillFail(int inputRate)
         {
-            MediaBufferAllocator allocator = new(32768);
-            AudioSignalSource source = new(allocator, 48000, 1, (_, _) => 0.5, [1]);
-            source.Timestamp = position => new MediaTimestamp(position + 1, new TimeBase(1, int.MaxValue));
+            MediaBufferAllocator allocator = new(256 * 1024);
+            AudioSignalSource source = new(allocator, inputRate, 1, (_, _) => 0.5, [1]);
+            MediaTimestamp origin = new(1, new TimeBase(1, int.MaxValue));
+            source.Timestamp = _ => origin;
             Assert.Throws<ArgumentOutOfRangeException>(() => new AudioResampler(source.ReadAsync, 0, allocator));
             Assert.Throws<ArgumentOutOfRangeException>(() => new AudioResampler(source.ReadAsync, 400, allocator, new AudioResampleOptions { CutoffRatio = double.NaN }));
             await using AudioResampler resampler = new(source.ReadAsync, 400, allocator);
-            await Assert.ThrowsAsync<NotSupportedException>(async () => await resampler.ReadFrameAsync());
+            using (AudioFrame output = (await resampler.ReadFrameAsync())!)
+            {
+                Assert.Equal(1, output.SamplesPerChannel);
+                Assert.Equal(new MediaTimestamp(1, new TimeBase(1, int.MaxValue / 400 * 400)), output.Timestamp);
+                Assert.Null(await resampler.ReadFrameAsync());
+            }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 

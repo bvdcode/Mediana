@@ -37,40 +37,26 @@ namespace Mediana.Containers.Matroska
                     {
                         timestamp = candidate;
                     }
-                    audioTiming.SetPresentationTime(stream, packet, timestamp);
                     if (!audio.IsDependent && audio.Samples != 0)
                     {
-                        independent = timestamp;
                         MediaDuration period = MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format)
                             ? new(audio.Samples, new(1, audio.SampleRate))
                             : configuration.FrameDuration ?? timing.Duration!.Value;
-                        next = AddExactDuration(timestamp, period);
+                        MediaTimestamp length = new MediaTimestamp(period.Value, period.TimeBase).ReduceClock();
+                        int durationClock = length.TimeBase.Denominator;
+                        int rate = audio.SampleRate % durationClock == 0 ? audio.SampleRate : durationClock;
+                        if (timestamp.TimeBase.Numerator != 1 || timestamp.TimeBase.Denominator % rate != 0)
+                        {
+                            timestamp = timestamp.AlignToTickRate(rate);
+                        }
+                        independent = timestamp;
+                        long durationTicks = length.Rescale(timestamp.TimeBase, TimestampRounding.TowardZero).Value;
+                        next = new(checked(timestamp.Value + durationTicks), timestamp.TimeBase);
                     }
+                    audioTiming.SetPresentationTime(stream, packet, timestamp);
                     previousBlock = address.BlockIndex;
                 }
             }
-        }
-
-        private static MediaTimestamp? AddExactDuration(MediaTimestamp timestamp, MediaDuration duration)
-        {
-            MediaTimestamp start = timestamp.ReduceClock();
-            MediaTimestamp length = new MediaTimestamp(duration.Value, duration.TimeBase).ReduceClock();
-            int a = start.TimeBase.Denominator;
-            int b = length.TimeBase.Denominator;
-            int divisor = a;
-            int remainder = b;
-            while (remainder != 0)
-            {
-                (divisor, remainder) = (remainder, divisor % remainder);
-            }
-            long denominator = (long)(a / divisor) * b;
-            if (denominator > int.MaxValue)
-            {
-                return null;
-            }
-            Int128 value = (Int128)start.Value * start.TimeBase.Numerator * (denominator / a)
-                + (Int128)length.Value * length.TimeBase.Numerator * (denominator / b);
-            return new(checked((long)value), new(1, (int)denominator));
         }
     }
 }
