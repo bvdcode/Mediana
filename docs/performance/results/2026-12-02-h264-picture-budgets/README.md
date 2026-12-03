@@ -152,3 +152,56 @@ The same I/P offsets on the chapter increase estimated size for both
 quality metrics. The shared quantizer policy stays in place.
 
 [All rate curves, resource use, output validation and measured near-quality points](role-quantizers.jsonl)
+
+## B-picture prediction mode costs
+
+The same Fast CABAC build rotates three modes at base QP24, QP25 and
+QP26 with adaptive B luma and B offset +5. The modes keep the existing
+motion search and compare the sample absolute differences alone, a fixed
+single-list rate penalty, and a penalty based on the predictor-relative
+motion-vector difference. Both penalties scale with the B-picture QP.
+The vector penalty uses signed code lengths as an estimate of relative
+syntax cost. It leaves the actual CABAC coding unchanged.
+
+All 45 encodes on E cores 10 and 11 decode independently across
+60,399 pictures, with increasing DTS and
+normalized presentation clocks within half an MPEG-TS tick of the inputs.
+The first two columns give the estimated transport size change at matched
+PSNR and matched SSIM. The final column is one measured CPU observation at
+QP25 for the vector estimate.
+
+| Input | Fixed cost at matched PSNR / SSIM | Vector cost at matched PSNR / SSIM | QP25 CPU change with vector cost |
+| --- | ---: | ---: | ---: |
+| Film | -1.52% / -1.65% | -1.71% / -1.85% | +0.35% |
+| Scene joins | -1.17% / -1.59% | -1.33% / -1.79% | +0.69% |
+| Portrait | -1.19% / -1.58% | -1.74% / -2.33% | -1.09% |
+| Synthetic | -0.17% / -0.12% | -0.20% / -0.05% | -0.52% |
+| Chapter | -1.18% / -1.35% | -1.35% / -1.54% | -1.33% |
+
+A second build computes the vector estimate only when the lowest possible
+single-list cost can still improve on direct prediction. It retains the
+winning difference for the syntax writer. All five QP25 transports match
+the original vector-estimate fingerprints byte for byte.
+
+The cold HLS pairs run on physical P cores 0 and 6. All 13
+initialization-plus-fragment combinations in each arm decode independently.
+The playlists, packet PTS, DTS and durations, and AAC packet hashes
+match. Twelve out-of-order requests reproduce their respective complete
+payloads. For the first segment, the table gives measurements at the
+same QP and median resource use from three alternating requests per arm.
+
+| Input / output | Size change | PSNR change (dB) | SSIM change | Elapsed (s), control / vector | CPU (s), control / vector | Peak RSS (MiB), control / vector |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Film 720p | -1.17% | +0.01604 | +0.000062 | 1.25 / 1.27 | 2.29 / 2.28 | 115.12 / 114.75 |
+| Film 540p | -1.14% | +0.00095 | +0.000025 | 1.08 / 1.03 | 1.81 / 1.88 | 90.88 / 90.50 |
+| Synthetic 1080p | -0.24% | -0.00492 | -0.000011 | 2.36 / 2.16 | 3.57 / 3.58 | 190.25 / 242.75 |
+| Portrait 1080 × 1920 | -2.34% | -0.01281 | -0.000005 | 5.22 / 5.00 | 9.67 / 9.43 | 210.00 / 207.88 |
+| Portrait 540 × 960 | -2.45% | -0.02224 | -0.000008 | 3.50 / 3.30 | 6.45 / 6.20 | 128.12 / 132.38 |
+
+The largest observed memory change is on the synthetic source. At
+nearly equal CPU the candidate's peak RSS ranges from 192.63 to 252.50 MiB,
+compared with 184.50 to 200.75 MiB for the control. The library retains
+the established prediction mode in these comparisons.
+
+[Matched-quality rate curves](b-mode-cost.jsonl) ·
+[HLS timings, playback, and transport fingerprints](b-rate-hls.jsonl)
