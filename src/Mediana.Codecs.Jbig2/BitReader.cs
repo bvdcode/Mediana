@@ -28,6 +28,7 @@ namespace Mediana.Codecs.Jbig2
         }
 
         internal int Remaining => _data.Length - Position;
+        internal ReadOnlySpan<byte> RemainingBytes => _data.Span[Position..];
 
         internal int PeekPrefix(int count)
         {

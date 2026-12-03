@@ -8,8 +8,9 @@ using System.Linq;
 
 namespace Mediana.Codecs.Jbig2
 {
-    internal record Segment(uint Number, int Type, uint Page, uint[] References, int Length)
+    internal record Segment(uint Number, int Type, uint Page, uint[] References, int? Length)
     {
         internal ReadOnlyMemory<byte> Data { get; set; }
+        internal int? ActualRows { get; set; }
     }
 }

@@ -79,7 +79,7 @@ namespace Mediana.Codecs.Jbig2
 
                 if (sequential)
                 {
-                    segment.Data = input.Take(segment.Length);
+                    ReadSegmentData(input, segment);
                     accept(segment);
                 }
                 else
@@ -95,7 +95,7 @@ namespace Mediana.Codecs.Jbig2
 
             foreach (Segment segment in pending)
             {
-                segment.Data = input.Take(segment.Length);
+                ReadSegmentData(input, segment);
                 accept(segment);
             }
 
@@ -134,12 +134,13 @@ namespace Mediana.Codecs.Jbig2
             }
 
             uint page = (flags & 64) == 0 ? input.Byte() : input.U32(), length = input.U32();
-            if (length == uint.MaxValue)
+            int type = flags & 63;
+            if (length == uint.MaxValue && type != 38)
             {
-                throw new NotSupportedException("Unknown-length JBIG2 segments are not supported.");
+                throw new InvalidDataException("Only immediate generic JBIG2 regions may have unknown length.");
             }
 
-            return new Segment(number, flags & 63, page, references, _budget.Count(length, _budget.Options.MaximumEncodedBytes));
+            return new Segment(number, type, page, references, length == uint.MaxValue ? null : _budget.Count(length, _budget.Options.MaximumEncodedBytes));
         }
 
         private void DecodeSegment(Segment segment)
@@ -227,9 +228,12 @@ namespace Mediana.Codecs.Jbig2
             _pages.Add(segment.Page, new PageState(new Bitmap(header.Width, header.Height, _budget, (header.Flags >> 2) & 1), header.Flags));
         }
 
-        private Region Region(BitReader input)
+        private Region Region(BitReader input, int? actualHeight = null)
         {
-            int w = Dimension(input), h = Dimension(input), x = input.I32(), y = input.I32(), op = input.Byte();
+            int w = Dimension(input);
+            uint declaredHeight = input.U32();
+            int h = actualHeight ?? _budget.Count(declaredHeight, _budget.Options.MaximumPixels);
+            int x = input.I32(), y = input.I32(), op = input.Byte();
             if (op > 4)
             {
                 throw new NotSupportedException("Unsupported JBIG2 region flags.");
@@ -257,7 +261,7 @@ namespace Mediana.Codecs.Jbig2
 
         private void Generic(Segment segment, BitReader input)
         {
-            Region? region = Region(input);
+            Region region = Region(input, segment.ActualRows);
             int flags = input.Byte(), template = (flags >> 1) & 3;
             if ((flags & 0xf0) != 0)
             {
@@ -267,11 +271,13 @@ namespace Mediana.Codecs.Jbig2
             Bitmap bitmap;
             if ((flags & 1) != 0)
             {
-                bitmap = MmrDecoder.Decode(input, region.Width, region.Height, _budget);
+                bitmap = MmrDecoder.Decode(input, region.Width, region.Height, _budget, requireTerminator: segment.ActualRows.HasValue);
+                if (segment.ActualRows.HasValue && input.Remaining != 0)
+                { throw new InvalidDataException("Unexpected bytes before the JBIG2 MMR row count."); }
             }
             else
             {
-                (int X, int Y)[]? at = BitmapDecoder.Adaptive(input, template == 0 ? 4 : 1);
+                (int X, int Y)[]? at = BitmapDecoder.Adaptive(input, GenericAdaptiveCount(flags));
                 bitmap = BitmapDecoder.Generic(region.Width, region.Height, new Arithmetic(input.Rest(), _budget), template, at, (flags & 8) != 0, _budget.Contexts(1 << (template == 0 ? 16 : template == 1 ? 13 : 10)), _budget);
             }
 
