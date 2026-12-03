@@ -227,3 +227,33 @@ isolated experiment uses 4.8% less CPU in the chapter decoder and 3.0% less
 in the full transcode.
 
 [All timings and source frame fingerprints](cavlc-local-intra4.jsonl)
+
+## CABAC encoder inter luma
+
+This experiment binds the picture plane, nonzero counts and block modes
+once per reconstructed inter macroblock. The variant writes nonzero
+counts in the existing CABAC order before reconstructing the rows.
+A second variant applies the AVX2 inverse transform to adjacent
+nonzero 4×4 blocks when the paired kernel can process both.
+The disposable B encoder keeps its existing syntax path.
+
+The same Native AOT executable rotates all three modes on physical P
+cores 2 and 4. All 45 complete transcodes reproduce the respective
+independently decoded transport fingerprints. The table gives medians
+from three runs per source and mode.
+
+| Source | Elapsed (s), control / local / paired | CPU (s), control / local / paired | Peak RSS (MiB), control / local / paired |
+| --- | ---: | ---: | ---: |
+| Film | 6.37 / 6.31 / 6.45 | 11.10 / 11.18 / 11.23 | 126.38 / 126.25 / 122.25 |
+| Scene joins | 6.13 / 5.77 / 6.08 | 10.81 / 10.64 / 10.86 | 129.12 / 125.38 / 121.88 |
+| Portrait | 5.10 / 9.93 / 5.97 | 8.16 / 7.94 / 7.80 | 155.75 / 157.25 / 161.62 |
+| Synthetic | 5.22 / 5.56 / 5.68 | 9.59 / 9.35 / 9.34 | 240.88 / 228.38 / 237.12 |
+| Chapter | 44.16 / 37.72 / 43.42 | 79.14 / 65.80 / 77.41 | 141.25 / 140.88 / 145.88 |
+
+Chapter CPU varies considerably between repeats. In the lowest-contention
+rotation it takes 64.17, 63.01 and 63.21 CPU seconds,
+with estimated background CPU under 0.5 seconds per run.
+The local path is faster in all three chapter rotations.
+The remaining inputs show smaller or mixed gains.
+
+[Complete timings and matching transport fingerprints](cabac-inter-luma.jsonl)
