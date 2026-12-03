@@ -123,3 +123,32 @@ control, moving and all arms consume 79.25 / 78.06 / 77.95 CPU s,
 The ordinary Fast CABAC path retains its existing decision policy.
 
 [Measurements, quality curves and clocks](early-p-skip.jsonl)
+
+## Separate quantizers by picture type
+
+The input retains the same picture order and temporal block offsets.
+Fast CABAC uses base QP25 and adaptive B luma. The control uses the
+existing I and P quantizers and B offset +5. Each trial adjusts the I
+and P picture quantizers by the offsets below. The B offset is swept
+separately to bracket the control PSNR and SSIM where possible.
+
+All 61 complete encodes use E cores 8 and 9. The controls reproduce
+their established digests. Independent FFmpeg decoding covers 105,879
+displayed pictures with exact normalized source PTS and increasing
+output DTS. Each cell shows the estimated transport size change at
+matched PSNR and matched SSIM, in that order. A dash indicates that the
+measured B quantizers did not bracket the reference.
+
+| Input | I unchanged, P +1 | I −1, P +1 | I −2, P +2 | I −2, P +3 |
+| --- | ---: | ---: | ---: | ---: |
+| Film | +1.77% / +10.71% | −0.45% / +5.50% | +1.66% / +9.91% | — |
+| Portrait | −6.13% / −5.40% | −5.47% / −4.95% | −6.80% / −4.58% | −5.67% / −3.81% |
+| Synthetic | −2.69% / −1.95% | −2.54% / −1.80% | −4.08% / −3.07% | −4.71% / −2.70% |
+| Chapter | +2.57% / +8.62% | +1.33% / +5.23% | +9.55% / +16.55% | — |
+
+One portrait point with I unchanged, P +1 and B offset +3 saves 4.64%
+of actual TS bytes while increasing PSNR by 0.048 dB and SSIM by 0.000048.
+The same I/P offsets on the chapter increase estimated size for both
+quality metrics. The shared quantizer policy stays in place.
+
+[All rate curves, resource use, output validation and measured near-quality points](role-quantizers.jsonl)
