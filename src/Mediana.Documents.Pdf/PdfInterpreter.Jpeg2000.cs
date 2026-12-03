@@ -10,7 +10,7 @@ namespace Mediana.Documents.Pdf
     internal partial class PdfInterpreter
     {
         private PixelBuffer DecodeJpeg2000(PdfObject obj, ReadOnlyMemory<byte> data, int width, int height,
-            PdfValue space, bool stencil)
+            PdfValue space, bool stencil, int discardedLevels)
         {
             if (stencil) { throw new NotSupportedException("JPEG 2000 stencil images are not supported."); }
             if (Get(obj.Value, "SMaskInData").Number != 0)
@@ -26,12 +26,9 @@ namespace Mediana.Documents.Pdf
                 MaximumWorkingBytes = available,
                 ExpectedWidth = width,
                 ExpectedHeight = height
-            }, token);
-            if (image.Width != width || image.Height != height)
-            {
-                throw new InvalidDataException("PDF JPEG 2000 dimensions differ from the image dictionary.");
-            }
-            PixelBuffer pixels = new(width, height, _imageAllocator);
+            }, discardedLevels, outputBytesPerPixel: 4, token);
+            ReserveImageBytes((long)image.Width * image.Height * 4);
+            PixelBuffer pixels = new(image.Width, image.Height, _imageAllocator);
             bool completed = false;
             try
             {

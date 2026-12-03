@@ -8,17 +8,18 @@ namespace Mediana.Codecs.Jpeg2000
 {
     internal static class TileAssembler
     {
-        internal static void Copy(Tile tile, Jpeg2000Component[] outputs, DecodeBudget budget)
+        internal static void Copy(Tile tile, Jpeg2000Component[] outputs, int discard, DecodeBudget budget)
         {
+            Index resolution = ^(discard + 1);
             if (tile.Settings.DefaultCoding!.Mct)
             {
-                Transform(tile.Components, tile.Settings.DefaultCoding.Reversible, budget);
+                Transform(tile.Components, tile.Settings.DefaultCoding.Reversible, resolution, budget);
             }
 
             for (int c = 0; c < outputs.Length; c++)
             {
                 TileComponent? source = tile.Components[c];
-                Jpeg2000Component? input = source.Output;
+                Resolution input = source.Resolutions[resolution];
                 Jpeg2000Component? output = outputs[c];
                 double shift = output.IsSigned ? 0 : 1 << (output.BitDepth - 1);
                 int minimum = output.IsSigned ? -(1 << (output.BitDepth - 1)) : 0;
@@ -35,7 +36,7 @@ namespace Mediana.Codecs.Jpeg2000
             }
         }
 
-        private static void ValidateGrid(Jpeg2000Component a, Jpeg2000Component b)
+        private static void ValidateGrid(Resolution a, Resolution b)
         {
             if (a.Width != b.Width || a.Height != b.Height || a.X0 != b.X0 || a.Y0 != b.Y0)
             {
@@ -43,7 +44,7 @@ namespace Mediana.Codecs.Jpeg2000
             }
         }
 
-        private static void Transform(TileComponent[] components, bool reversible, DecodeBudget budget)
+        private static void Transform(TileComponent[] components, bool reversible, Index resolution, DecodeBudget budget)
         {
             if (components.Length < 3)
             {
@@ -53,8 +54,8 @@ namespace Mediana.Codecs.Jpeg2000
             TileComponent? a = components[0];
             TileComponent? b = components[1];
             TileComponent? c = components[2];
-            ValidateGrid(a.Output, b.Output);
-            ValidateGrid(a.Output, c.Output);
+            ValidateGrid(a.Resolutions[resolution], b.Resolutions[resolution]);
+            ValidateGrid(a.Resolutions[resolution], c.Resolutions[resolution]);
             for (int i = 0; i < a.Reconstructed.Length; i++)
             {
                 if ((i & 1023) == 0)

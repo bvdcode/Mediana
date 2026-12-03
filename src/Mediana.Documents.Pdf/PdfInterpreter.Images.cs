@@ -3,6 +3,7 @@
 
 using Mediana.Codecs.Jbig2;
 using Mediana.Drawing;
+using System.Numerics;
 using System.Runtime.InteropServices;
 namespace Mediana.Documents.Pdf
 {
@@ -16,7 +17,14 @@ namespace Mediana.Documents.Pdf
             PdfValue filters = Get(obj.Value, "Filter");
             PdfValue terminal = filters.Kind == PdfValueKind.Array ? Resolve(filters.Items[^1]) : filters;
             string codec = terminal.Kind == PdfValueKind.Null ? string.Empty : terminal.Name();
-            int reduction = ImageReduction(obj, codec, width, height, depth);
+            (int decodeWidth, int decodeHeight) = codec is "DCTDecode" or "JPXDecode"
+                ? ReducedImageTarget(obj, depth) : (int.MaxValue, int.MaxValue);
+            int reduction = codec switch
+            {
+                "DCTDecode" => JpegReduction(width, height, decodeWidth, decodeHeight),
+                "JPXDecode" => BitOperations.Log2((uint)Math.Max(1, Math.Min(width / decodeWidth, height / decodeHeight))),
+                _ => 1
+            };
             PdfValue soft = obj.Value.Get("SMask"), mask = obj.Value.Get("Mask");
             PdfValue maskReference = soft.Kind != PdfValueKind.Null ? soft
                 : mask.Kind == PdfValueKind.Reference && Resolve(mask).Kind != PdfValueKind.Array ? mask : PdfValue.Null;
@@ -28,9 +36,7 @@ namespace Mediana.Documents.Pdf
             PixelBuffer? pending = null;
             try
             {
-                int decodedWidth = (width - 1) / reduction + 1, decodedHeight = (height - 1) / reduction + 1;
-                _imageBytes = checked(_imageBytes + (long)decodedWidth * decodedHeight * 4);
-                if (_imageBytes > storage.Budget.Options.MaximumImageBytes) { throw new InvalidDataException("PDF page images exceed their byte limit."); }
+                if (codec != "JPXDecode") { ReserveImageBytes(((width - 1L) / reduction + 1) * ((height - 1L) / reduction + 1) * 4); }
                 ReadOnlyMemory<byte> data = storage.Decode(obj, token, image: true);
                 PdfValue colorSpace = Get(obj.Value, "ColorSpace");
                 bool stencil = Get(obj.Value, "ImageMask").Number != 0;
@@ -42,7 +48,7 @@ namespace Mediana.Documents.Pdf
                 }
                 else if (codec == "JPXDecode")
                 {
-                    pixels = DecodeJpeg2000(obj, data, width, height, colorSpace, stencil);
+                    pixels = DecodeJpeg2000(obj, data, width, height, colorSpace, stencil, reduction);
                 }
                 else
                 {
@@ -93,6 +99,13 @@ namespace Mediana.Documents.Pdf
                 _images.Add(result); pending = null; return result;
             }
             finally { pending?.Dispose(); _activeImages.Remove(obj); }
+        }
+
+        private void ReserveImageBytes(long bytes)
+        {
+            if (bytes > storage.Budget.Options.MaximumImageBytes - _imageBytes)
+            { throw new InvalidDataException("PDF page images exceed their byte limit."); }
+            _imageBytes += bytes;
         }
 
         private void ApplyImageMask(PixelBuffer image, PixelBuffer result, PdfImage alpha, bool soft, ReadOnlySpan<double> matte)

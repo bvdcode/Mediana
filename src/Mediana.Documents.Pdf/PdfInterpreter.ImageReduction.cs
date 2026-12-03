@@ -5,15 +5,19 @@ namespace Mediana.Documents.Pdf
 {
     internal partial class PdfInterpreter
     {
-        private int ImageReduction(PdfObject obj, string codec, int width, int height, int depth)
+        private (int Width, int Height) ReducedImageTarget(PdfObject obj, int depth)
         {
-            if (samplesPerPoint is not double scale || codec != "DCTDecode" || depth != 0
+            if (samplesPerPoint is not double scale || depth != 0
                 || Get(obj.Value, "ImageMask").Number != 0 || obj.Value.Get("SMask").Kind != PdfValueKind.Null
                 || obj.Value.Get("Mask").Kind != PdfValueKind.Null)
             {
-                return 1;
+                return (int.MaxValue, int.MaxValue);
             }
-            (int targetWidth, int targetHeight) = ImageTarget(scale);
+            return ImageTarget(scale);
+        }
+
+        private static int JpegReduction(int width, int height, int targetWidth, int targetHeight)
+        {
             int reduction = 1;
             while (reduction < 8 && (width - 1) / (reduction * 2) + 1 >= targetWidth
                 && (height - 1) / (reduction * 2) + 1 >= targetHeight)

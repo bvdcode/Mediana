@@ -7,11 +7,11 @@ namespace Mediana.Codecs.Jpeg2000
 {
     internal static class InverseWavelet
     {
-        internal static void Reconstruct(TileComponent component, DecodeBudget budget)
+        internal static void Reconstruct(TileComponent component, int discard, DecodeBudget budget)
         {
             double[] previous = Array.Empty<double>();
             Resolution? low = null;
-            foreach (Resolution resolution in component.Resolutions)
+            foreach (Resolution resolution in component.Resolutions.AsSpan(0, component.Resolutions.Length - discard))
             {
                 budget.Cancellation.ThrowIfCancellationRequested();
                 budget.Reserve((long)resolution.Width * resolution.Height * 8);
