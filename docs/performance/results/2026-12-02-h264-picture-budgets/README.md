@@ -247,3 +247,33 @@ different estimates of the CPU effect.
 
 [Whole-input samples and quality](b-rate-full.jsonl) ·
 [Matched x264 High profile reference](../2026-12-02-sustained-avc-high/README.md)
+
+## Chroma bit allocation
+
+Five sources are encoded with both chroma QP index offsets set to −4,
+−2, +2 or +4. The same offsets are used by quantization, reconstruction
+and deblocking. Tracing the PPS verifies the signalled offsets. Eight
+checks independently compare the encoder's reconstructed references
+with FFmpeg, including streams with and without B pictures. [ITU-T H.264, chroma quantizer derivation](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-H.264-202408-I%21%21PDF-E&lang=e&type=items#page=209)
+
+Fifty-two complete outputs are measured on E cores 8 and 9. Each
+preserves the presentation cadence and increasing DTS. The rate curves
+interpolate to the corresponding zero-offset QP25 output's aggregate
+PSNR or SSIM. The table gives the smallest output size change found at
+each quality measurement. Each minimum can use a different offset.
+
+| Source | Best size change at matched PSNR | Best size change at matched SSIM |
+| --- | ---: | ---: |
+| Film | +1.09% | −0.82% |
+| Scene join | +0.92% | −2.36% |
+| Portrait | +0.90% | +0.88% |
+| Synthetic 1080p | +0.39% | −2.49% |
+| 180-second chapter | +0.75% | −1.06% |
+
+The zero-offset setting gives the smallest size at matched PSNR across
+the tested sources. At the same base QP, the chapter's +4 setting drops
+to 85.4 MB from 91.9 MB, with PSNR falling from 45.167 to 44.460 dB.
+Per-plane metrics distinguish the chroma loss from the luma change.
+
+[Chroma quality points and reconstruction checks](chroma-allocation.jsonl) ·
+[B-picture product implementation and HLS results](../2026-12-03-h264-b-motion/README.md)
