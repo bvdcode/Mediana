@@ -70,6 +70,11 @@ namespace Mediana.Containers.Matroska
             return configurations[stream].Stream.Kind == MediaKind.Video ? presentation!.GetDuration(stream, packet) : GetTiming(address).Duration;
         }
 
+        internal MediaDuration? GetDefaultFrameDuration(int stream) => framePeriods[stream];
+
+        internal bool MatchesTimestampPrecision(int stream, MediaTimestamp actual, MediaTimestamp expected) =>
+            clocks[stream].MatchesTimestampPrecision(actual, expected);
+
         internal MediaDuration? GetExplicitPresentationDuration(MatroskaPacketAddress address)
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
