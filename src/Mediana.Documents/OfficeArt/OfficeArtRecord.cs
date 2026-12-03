@@ -7,6 +7,21 @@ namespace Mediana.Documents.OfficeArt
 {
     internal readonly record struct OfficeArtRecord(int Type, int Version, int Instance, ReadOnlyMemory<byte> Data)
     {
+        internal Dictionary<int, int> ScalarProperties()
+        {
+            ReadOnlySpan<byte> data = Data.Span;
+            int size = checked(Instance * 6);
+            if (size > data.Length) { throw new InvalidDataException("Truncated OfficeArt property table."); }
+            Dictionary<int, int> values = [];
+            for (int position = 0; position < size; position += 6)
+            {
+                int id = BinaryPrimitives.ReadUInt16LittleEndian(data[position..]);
+                if ((id & 0x8000) == 0)
+                { values[id & 0x3fff] = BinaryPrimitives.ReadInt32LittleEndian(data[(position + 2)..]); }
+            }
+            return values;
+        }
+
         internal static OfficeArtRecord Read(ReadOnlyMemory<byte> source, ref int position)
         {
             if (position < 0 || position > source.Length - 8) { throw new InvalidDataException("Truncated OfficeArt header."); }

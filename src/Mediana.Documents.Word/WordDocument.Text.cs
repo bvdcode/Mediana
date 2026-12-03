@@ -57,7 +57,7 @@ namespace Mediana.Documents.Word
                                     case WordText value: text.Append(value.Text); break;
                                     case WordTab: text.Append('\t'); break;
                                     case WordBreak: text.Append('\n'); break;
-                                    case WordPicture: break;
+                                    case WordPicture or WordDrawing or WordAnchoredDrawing { Drawing: WordPicture or WordDrawing }: break;
                                     default: throw new NotSupportedException("Unknown Word inline content.");
                                 }
                             }

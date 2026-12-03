@@ -8,8 +8,9 @@ namespace Mediana.Documents.Word
 {
     internal class WordTextAtoms(WordFonts fonts, CancellationToken token, WordAnchorLayout anchors)
     {
-        internal List<WordAtom> Build(IReadOnlyList<WordInline> content, WordAtom mark)
+        internal List<WordAtom> Build(IReadOnlyList<WordInline> content, WordAtom mark, out List<WordAnchorPaint>? paragraphAnchors)
         {
+            paragraphAnchors = null;
             List<WordAtom> atoms = [];
             for (int index = 0; index < content.Count; index++)
             {
@@ -20,11 +21,17 @@ namespace Mediana.Documents.Word
                 switch (inline)
                 {
                     case WordAnchoredDrawing drawing:
-                        atoms.Add(new(drawing.Format, null, 0, 0, 0, 0, Anchor: anchors.Layout(drawing)));
+                        WordAnchorPaint anchor = anchors.Layout(drawing);
+                        if (drawing.VerticalOrigin == "paragraph") { (paragraphAnchors ??= []).Add(anchor); }
+                        else { atoms.Add(new(drawing.Format, null, 0, 0, 0, 0, Anchor: anchor)); }
                         break;
                     case WordMath equation:
                         (IReadOnlyList<WordPaint> paint, double width, double ascent, double descent) = new WordMathLayout(fonts, token).Layout(equation);
                         atoms.Add(new(equation.Format, null, 0, width, ascent, descent, InlinePaint: paint));
+                        break;
+                    case WordDrawing drawing:
+                        atoms.Add(new(drawing.Format, null, 0, drawing.Width, drawing.Height, 0,
+                            InlinePaint: [new WordGroupPaint(drawing.Paint, 0, -drawing.Height)]));
                         break;
                     case WordPicture picture:
                         atoms.Add(new(picture.Format, null, 0, picture.Width, picture.Height, 0, Picture: picture));

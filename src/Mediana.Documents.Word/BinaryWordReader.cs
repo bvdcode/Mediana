@@ -20,17 +20,19 @@ namespace Mediana.Documents.Word
             BinaryWordData data = new(file, options, cancellationToken);
             BinaryWordText text = new(data, cancellationToken);
             IReadOnlyList<BinaryWordSection> source = BinaryWordSections.Read(data, cancellationToken);
+            HashSet<string> warnings = new(StringComparer.Ordinal);
             using BinaryWordPictures pictures = new(file, options, cancellationToken);
-            BinaryWordParagraphs paragraphs = new(data, text, pictures, options, cancellationToken);
+            BinaryWordDrawings drawings = new(data, options, warnings, cancellationToken);
+            BinaryWordParagraphs paragraphs = new(data, text, pictures, drawings, options, cancellationToken);
             List<WordSection> sections = new(source.Count);
-            BinaryWordHeaders headers = new(data, text, source.Count, paragraphs);
+            BinaryWordHeaders headers = new(data, text, source.Count, paragraphs, warning => warnings.Add(warning));
             foreach (BinaryWordSection section in source)
             {
                 (WordMarginContent header, WordMarginContent footer) = headers.Next();
                 sections.Add(new(paragraphs.Read(section.Start, section.End), section.Geometry, header, footer, section.Break,
                     section.TitlePage, data.FacingPages));
             }
-            return new(sections.AsReadOnly(), []);
+            return new(sections.AsReadOnly(), Array.AsReadOnly(warnings.ToArray()));
         }
     }
 }

@@ -10,6 +10,7 @@ namespace Mediana.Documents.Word
         internal WordAnchorPaint Layout(WordAnchoredDrawing drawing) => drawing.Drawing switch
         {
             WordPicture picture => new(drawing, [new WordImagePaint(picture, 0, 0)]),
+            WordDrawing composite => new(drawing, composite.Paint),
             WordShape shape => new(drawing, Shape(shape)),
             _ => throw new InvalidDataException("Unsupported Word drawing.")
         };

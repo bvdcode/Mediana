@@ -5,5 +5,5 @@ using Mediana.Documents.OpenXml;
 
 namespace Mediana.Documents.Word
 {
-    internal record BinaryWordPictureData(string Format, ReadOnlyMemory<byte> Bytes, double Width, double Height, OpenXmlRelativeRectangle Crop);
+    internal record BinaryWordPictureData(string Format, ReadOnlyMemory<byte> Bytes, double Width, double Height, OpenXmlRelativeRectangle Crop, string? Unsupported = null);
 }

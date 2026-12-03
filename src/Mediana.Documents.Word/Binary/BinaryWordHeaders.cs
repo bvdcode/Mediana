@@ -3,11 +3,11 @@
 
 namespace Mediana.Documents.Word
 {
-    internal class BinaryWordHeaders(BinaryWordData data, BinaryWordText text, int sectionCount, BinaryWordParagraphs paragraphs)
+    internal class BinaryWordHeaders(BinaryWordData data, BinaryWordText text, int sectionCount, BinaryWordParagraphs paragraphs, Action<string> warn)
     {
         private const int StoryTypes = 6;
         private readonly IReadOnlyList<WordBlock>?[] _previous = new IReadOnlyList<WordBlock>?[StoryTypes];
-        private readonly ReadOnlyMemory<byte> _table = ReadTable(data, sectionCount);
+        private readonly ReadOnlyMemory<byte> _table = ValidateTable(data.Table(11), data.HeaderCharacters, sectionCount, warn);
         private int _position = StoryTypes * 4;
 
         internal (WordMarginContent Header, WordMarginContent Footer) Next()
@@ -29,12 +29,21 @@ namespace Mediana.Documents.Word
                 new(_previous[3] ?? [], _previous[5] ?? [], _previous[2] ?? []));
         }
 
-        private static ReadOnlyMemory<byte> ReadTable(BinaryWordData data, int sections)
+        internal static ReadOnlyMemory<byte> ValidateTable(ReadOnlyMemory<byte> entries, int characters, int sections, Action<string> warn)
         {
-            ReadOnlyMemory<byte> entries = data.Table(11);
-            if (entries.IsEmpty && data.HeaderCharacters == 0) { return default; }
+            if (characters == 0)
+            {
+                if (entries.IsEmpty) { return default; }
+                int expectedWithoutSentinel = (int)Math.Min(int.MaxValue, ((1L + sections) * StoryTypes + 1) * 4);
+                if ((entries.Length == expectedWithoutSentinel || entries.Length == (long)expectedWithoutSentinel + 4)
+                    && !entries.Span.ContainsAnyExcept((byte)0))
+                {
+                    warn("The binary Word header and footer table is empty despite being present.");
+                    return default;
+                }
+            }
             if (entries.Length != ((long)(1 + sections) * StoryTypes + 2) * 4
-                || BinaryWordData.I32(entries.Span, entries.Length - 8) != data.HeaderCharacters - 1)
+                || BinaryWordData.I32(entries.Span, entries.Length - 8) != characters - 1)
             { throw new InvalidDataException("Invalid binary Word headers table."); }
             return entries;
         }

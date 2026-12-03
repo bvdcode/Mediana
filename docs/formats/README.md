@@ -430,7 +430,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `pptm` | PresentationML — Macro-enabled presentation, static content | .pptm .potm | R □ · V □ · W □ | B | [office](sources.md#office) | — |
 | `potx` | PresentationML — Templates and slideshow packages | .potx .ppsx | R □ · V □ · W □ | B | [office](sources.md#office) | — |
 | `pptx-animation` | PresentationML — Slide transitions and animation timing | .pptx | R □ · V □ · W □ | B | Static slide rendering does not close timed presentation rendering. [office](sources.md#office) | — |
-| `doc-binary` | Word binary — Legacy DOC revisions | .doc .dot | R ◐ · V ◐ · W □ | B | Word 97–2003 pages with formatted text, tables, lists, headers, footers and inline PNG/JPEG pictures. [office](sources.md#office) | — |
+| `doc-binary` | Word binary — Legacy DOC revisions | .doc .dot | R ◐ · V ◐ · W □ | B | Word 97–2003 pages with formatted text, tables, lists, headers, footers, JPEG/PNG pictures and floating drawings. Complex text wrapping remains open. [office](sources.md#office) | — |
 | `xls-binary` | Excel binary — BIFF5 / BIFF8 workbooks | .xls .xlt | R ◐ · V □ · W □ | B | Current reader covers a bounded OLE/BIFF8 workbook subset; earlier BIFF revisions and styled rendering remain open. [office](sources.md#office) | — |
 | `ppt-binary` | PowerPoint binary — Legacy presentation revisions | .ppt .pps .pot | R □ · V □ · W □ | B | [office](sources.md#office) | — |
 | `publisher` | Microsoft Publisher — Quill and OfficeArt publications | .pub | R ◐ · V ◐ · W □ | B | Static pages with text frames and supported simple geometry. [office](sources.md#office), [publisher](sources.md#publisher) | — |

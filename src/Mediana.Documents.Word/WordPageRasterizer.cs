@@ -23,6 +23,7 @@ namespace Mediana.Documents.Word
                 switch (item)
                 {
                     case WordFootnotePaint or WordAnchorPaint: break;
+                    case WordUnsupportedPaint unsupported: throw new NotSupportedException(unsupported.Reason);
                     case WordShapePaint shape:
                         if (shape.Fill is Rgba32 shapeFill) { canvas.FillPath(shape.Path, shapeFill, transform, cancellationToken: token); }
                         if (shape.Stroke is Rgba32 shapeStroke)

@@ -16,7 +16,7 @@ namespace Mediana.Documents.Word
         private Stream? _source;
         private long _read;
 
-        internal WordPicture Read(ReadOnlySpan<byte> properties, ReadOnlySpan<byte> additional, WordRunFormat format)
+        internal WordInline Read(ReadOnlySpan<byte> properties, ReadOnlySpan<byte> additional, WordRunFormat format)
         {
             int offset = -1;
             bool dataMarker = false;
@@ -29,8 +29,10 @@ namespace Mediana.Documents.Word
                 picture = ReadPicture(offset);
                 _pictures.Add(offset, picture);
             }
+            if (picture.Unsupported is string reason)
+            { return new WordDrawing(picture.Width, picture.Height, [new WordUnsupportedPaint(reason)], format); }
             string name = "doc-image-" + offset.ToString(CultureInfo.InvariantCulture) + "." + picture.Format;
-            return new(name, picture.Bytes, picture.Width, picture.Height, format, picture.Crop);
+            return new WordPicture(name, picture.Bytes, picture.Width, picture.Height, format, picture.Crop);
         }
 
         private BinaryWordPictureData ReadPicture(int offset)
@@ -61,14 +63,18 @@ namespace Mediana.Documents.Word
             }
             int next = 0;
             OfficeArtRecord shape = OfficeArtRecord.Read(body, ref next);
-            if ((shape.Type, shape.Version) != (0xf004, 15) || next == body.Length)
-            { throw new NotSupportedException("Binary Word inline shape has no supported embedded picture."); }
+            if ((shape.Type, shape.Version) != (0xf004, 15))
+            { throw new InvalidDataException("Invalid binary Word inline OfficeArt shape."); }
+            if (next == body.Length)
+            { return new("", default, width, height, default, "The page contains an unsupported inline OfficeArt shape."); }
             OpenXmlRelativeRectangle crop = Crop(shape.Data);
-            (string suffix, ReadOnlyMemory<byte> image) = OfficeArtPicture.Embedded(OfficeArtRecord.Read(body, ref next));
-            return new(suffix, image, width, height, crop);
+            OfficeArtRecord blip = OfficeArtPicture.Resolve(OfficeArtRecord.Read(body, ref next));
+            return OfficeArtPicture.Raster(blip) is { } picture
+                ? new(picture.Format, picture.Bytes, width, height, crop)
+                : new("", default, width, height, crop, $"The page contains an unsupported OfficeArt picture type 0x{blip.Type:X4}.");
         }
 
-        private static OpenXmlRelativeRectangle Crop(ReadOnlyMemory<byte> shape)
+        internal static OpenXmlRelativeRectangle Crop(ReadOnlyMemory<byte> shape)
         {
             double left = 0, top = 0, right = 0, bottom = 0;
             for (int position = 0; position < shape.Length;)

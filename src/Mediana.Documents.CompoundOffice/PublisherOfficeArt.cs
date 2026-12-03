@@ -66,7 +66,7 @@ namespace Mediana.Documents.CompoundOffice
             if (width < 0 || height < 0) { throw new InvalidDataException("Invalid Publisher shape bounds."); }
 
             OfficeArtRecord primary = records.FirstOrDefault(entry => entry.Type == Options);
-            Dictionary<int, int> properties = ReadOptions(primary);
+            Dictionary<int, int> properties = primary.ScalarProperties();
             int flags = I32(type.Data.Span, 4);
             List<WordPaint> commands = [];
             DrawOutline(type.Instance, flags, properties, width, height, commands);
@@ -145,19 +145,6 @@ namespace Mediana.Documents.CompoundOffice
             { throw new InvalidDataException("Invalid Publisher OfficeArt client record."); }
             for (int i = 4; i < bytes.Length; i += 6) { result[U16(bytes, i)] = I32(bytes, i + 2); }
             return result;
-        }
-
-        private static Dictionary<int, int> ReadOptions(OfficeArtRecord options)
-        {
-            Dictionary<int, int> properties = [];
-            ReadOnlySpan<byte> data = options.Data.Span;
-            _ = Span(data, 0, options.Instance * 6);
-            for (int i = 0; i < options.Instance; i++)
-            {
-                int id = U16(data, i * 6);
-                if ((id & 0x8000) == 0) { properties[id & 0x3fff] = I32(data, i * 6 + 2); }
-            }
-            return properties;
         }
 
         private static bool Enabled(Dictionary<int, int> options, int field, int bit)
