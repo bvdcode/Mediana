@@ -33,14 +33,22 @@ namespace Mediana.Core.Timing
             foreach (TimeBase clock in clocks)
             {
                 clock.Validate();
-                int a = denominator;
-                int b = clock.Denominator;
-                while (b != 0) { (a, b) = (b, a % b); }
-                long combined = (long)(denominator / a) * clock.Denominator;
+                long combined = CommonDenominator(denominator, clock.Denominator);
                 if (combined > int.MaxValue) { throw new NotSupportedException("The exact common media clock exceeds its signed 32-bit denominator."); }
                 denominator = (int)combined;
             }
             return new(1, denominator);
+        }
+
+        internal static long CommonDenominator(int left, int right)
+        {
+            int a = left;
+            int b = right;
+            while (b != 0)
+            {
+                (a, b) = (b, a % b);
+            }
+            return (long)(left / a) * right;
         }
 
         public void Validate()

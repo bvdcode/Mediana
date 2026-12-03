@@ -16,7 +16,7 @@ namespace Mediana.Codecs.H264
         public int ContextCount => contexts.Length;
 
         protected H264CabacSyntax(TWriter writer, H264CabacMacroblockState state,
-            H264Picture target, H264SliceKind kind, int quantizer)
+            H264Picture target, H264SliceKind kind, int quantizer, bool transform8x8 = false)
         {
             this.writer = writer;
             this.state = state;
@@ -26,7 +26,11 @@ namespace Mediana.Codecs.H264
             {
                 H264SliceKind.I => H264CabacIntraContexts.Create(quantizer),
                 H264SliceKind.P => H264CabacPredictiveContexts.Create(quantizer, 0),
-                _ => throw new NotSupportedException("CABAC encoding supports I and P slices.")
+                H264SliceKind.B when transform8x8 => [.. H264CabacPredictiveContexts.Create(quantizer, 0),
+                    .. H264CabacBidirectionalContexts.Create(quantizer, 0),
+                    .. H264CabacTransformContexts.Create(quantizer, kind, 0)],
+                H264SliceKind.B => [.. H264CabacPredictiveContexts.Create(quantizer, 0), .. H264CabacBidirectionalContexts.Create(quantizer, 0)],
+                _ => throw new NotSupportedException("CABAC encoding supports I, P and B slices.")
             };
             residualContextOffset = GetContextIndex(85) - 85;
         }
@@ -39,8 +43,9 @@ namespace Mediana.Codecs.H264
         private int GetContextIndex(int context) => kind switch
         {
             H264SliceKind.I => H264CabacIntraContexts.GetIndex(context),
-            H264SliceKind.P => H264CabacPredictiveContexts.GetIndex(context),
-            _ => throw new NotSupportedException("CABAC encoding supports I and P slices.")
+            H264SliceKind.B when context is >= 24 and < 40 => H264CabacPredictiveContexts.ContextCount + context - 24,
+            H264SliceKind.P or H264SliceKind.B => H264CabacPredictiveContexts.GetIndex(context),
+            _ => throw new NotSupportedException("CABAC encoding supports I, P and B slices.")
         };
 
         public void WriteIntraType(int address)
@@ -107,7 +112,7 @@ namespace Mediana.Codecs.H264
         public void WriteSkip(int address, bool skipped)
         {
             int context = state.SkipCondition(state.Left(address)) + state.SkipCondition(state.Top(address));
-            WriteBin(skipped, 11 + context);
+            WriteBin(skipped, (kind == H264SliceKind.B ? 24 : 11) + context);
             state.Types[address] = skipped ? H264CabacMacroblockState.Skipped : H264CabacMacroblockState.Inter;
             if (skipped) { PreviousDelta = 0; }
         }
@@ -116,6 +121,22 @@ namespace Mediana.Codecs.H264
         {
             WriteBin(false, 14); WriteBin(false, 15); WriteBin(false, 16);
         }
+
+        internal void WriteBidirectionalDirectType(int address)
+        {
+            WriteBin(false, BidirectionalTypeContext(address));
+            state.Types[address] = H264CabacMacroblockState.Direct;
+        }
+
+        internal void WriteBidirectionalSingleListType(int address, H264ReferenceList reference)
+        {
+            WriteBin(true, BidirectionalTypeContext(address));
+            WriteBin(false, 30);
+            WriteBin(reference == H264ReferenceList.L1, 32);
+        }
+
+        private int BidirectionalTypeContext(int address) =>
+            27 + state.BidirectionalTypeCondition(state.Left(address)) + state.BidirectionalTypeCondition(state.Top(address));
 
         public void WritePattern(int address, int pattern)
         {

@@ -8,7 +8,7 @@ using Mediana.Core.Timing;
 namespace Mediana.Processing.Audio
 {
     internal class WaveformPcmTimeline(Func<CancellationToken, ValueTask<AudioFrame?>> readFrame,
-        MediaBufferAllocator allocator, int outputRate) : IDisposable
+        MediaBufferAllocator allocator) : IDisposable
     {
         private const int MaximumSilenceFrame = 4096;
         private AudioSampleClock? clock;
@@ -32,8 +32,7 @@ namespace Mediana.Processing.Audio
                     if (format is null)
                     {
                         format = pending.Format;
-                        clock = new AudioSampleClock(SelectOrigin(pending.Timestamp, format.SampleRate, outputRate),
-                            format.SampleRate, format.SampleRate);
+                        clock = new AudioSampleClock(pending.Timestamp, format.SampleRate, format.SampleRate);
                         pendingPosition = 0;
                     }
                     else
@@ -77,19 +76,6 @@ namespace Mediana.Processing.Audio
             writable.Span.Fill(audioFormat.SampleFormat == AudioSampleFormat.Unsigned8 ? (byte)128 : (byte)0);
             using MediaBuffer buffer = writable.Publish();
             return new(audioFormat, samples, buffer, timestamp);
-        }
-
-        private static MediaTimestamp? SelectOrigin(MediaTimestamp? timestamp, int inputRate, int outputRate)
-        {
-            if (timestamp is not MediaTimestamp initial)
-            {
-                return null;
-            }
-            int denominator = initial.ReduceClock().TimeBase.Denominator;
-            long rateClock = (long)(inputRate / AudioSampleClock.GreatestCommonDivisor(inputRate, outputRate)) * outputRate;
-            int divisor = AudioSampleClock.GreatestCommonDivisor((int)(rateClock % denominator), denominator);
-            return (Int128)rateClock / divisor * denominator <= int.MaxValue
-                ? initial : initial.Rescale(new(1, inputRate), TimestampRounding.NearestEven);
         }
 
         public void Dispose()

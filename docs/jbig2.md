@@ -22,9 +22,10 @@ individually without first allocating RGBA output. `Jbig2Page.ToVideoFrame` expl
 
 The implementation supports arithmetic and MMR generic regions, symbol
 dictionaries, text regions, refinement, halftones, standard/custom Huffman tables,
-and retained arithmetic contexts. Unknown-length segments/heights, colored
-regions, extended templates, necessary unknown extensions and uncompressed T.6
-modes are unsupported. This is not a JBIG2 encoder.
+and retained arithmetic contexts. Immediate generic regions may declare unknown
+segment lengths. Their terminators and row counts determine the decoded extent.
+Unknown page heights, colored regions, extended templates, necessary unknown
+extensions and uncompressed T.6 modes are unsupported. This is not a JBIG2 encoder.
 
 Input, pixels, cumulative working allocations, cumulative decoded pixels,
 segments, symbols, instances and pages have explicit limits. Their estimates

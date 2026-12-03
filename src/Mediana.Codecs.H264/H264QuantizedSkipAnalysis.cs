@@ -22,6 +22,11 @@ namespace Mediana.Codecs.H264
             {
                 H264PredictionBlock.Read(reference, 0, x, y, 16, 16, motionX, motionY, prediction[..256]);
             }
+            else if (((motionX | motionY) & 3) == 0)
+            {
+                ReadOnlySpan<byte> luma = interpolation.IntegerLuma(x + (motionX >> 2), y + (motionY >> 2));
+                H264BlockRows.Copy(luma, interpolation.SampleStride, prediction[..256], 16, 16, 16);
+            }
             else
             {
                 H264LumaNeighborhood block = new(interpolation, x + (motionX >> 2), y + (motionY >> 2));

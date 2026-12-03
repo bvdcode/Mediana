@@ -13,7 +13,7 @@ namespace Mediana.Codecs.Jpeg2000
         private readonly ContainerInfo _info;
         private readonly DecodeBudget _budget;
         private readonly HeaderSettings _main = new();
-        private Jpeg2000Component[] _components = Array.Empty<Jpeg2000Component>();
+        private ComponentSize[] _components = Array.Empty<ComponentSize>();
         private Tile?[] _tiles = Array.Empty<Tile?>();
         private int _x0, _y0, _x1, _y1, _tileX, _tileY, _tileWidth, _tileHeight, _across;
         internal CodestreamDecoder(ReadOnlyMemory<byte> input, ContainerInfo info, DecodeBudget budget)
@@ -23,7 +23,7 @@ namespace Mediana.Codecs.Jpeg2000
             _budget = budget;
         }
 
-        internal Jpeg2000Image Decode()
+        internal Jpeg2000Image Decode(int maximumDiscardedLevels, int outputBytesPerPixel)
         {
             Initialize(CodestreamSize.Read(_input, _info, _budget));
             bool end = false;
@@ -59,11 +59,10 @@ namespace Mediana.Codecs.Jpeg2000
             }
 
             _input.End();
-            ReconstructTiles();
-            return new Jpeg2000Image(_x0, _y0, _x1 - _x0, _y1 - _y0, _components, _info);
+            return Reconstruct(maximumDiscardedLevels, outputBytesPerPixel);
         }
 
-        private void ReconstructTiles()
+        private Jpeg2000Image Reconstruct(int levels, int outputBytesPerPixel)
         {
             foreach (Tile? tile in _tiles)
             {
@@ -72,13 +71,38 @@ namespace Mediana.Codecs.Jpeg2000
                     throw new InvalidDataException("JPEG 2000 is missing tile packets.");
                 }
 
-                foreach (TileComponent component in tile.Components)
-                {
-                    InverseWavelet.Reconstruct(component, _budget);
-                }
-
-                TileAssembler.Copy(tile, _components, _budget);
+                foreach (TileComponent component in tile.Components) { levels = Math.Min(levels, component.Coding.Levels); }
             }
+
+            int discard = ResolutionReduction(levels);
+            int factor = 1 << discard;
+            int x = ByteReader.Ceil(_x0, factor), y = ByteReader.Ceil(_y0, factor);
+            int width = ByteReader.Ceil(_x1, factor) - x, height = ByteReader.Ceil(_y1, factor) - y;
+            _budget.Reserve((long)width * height * outputBytesPerPixel);
+            Jpeg2000Component[] output = new Jpeg2000Component[_components.Length];
+            for (int c = 0; c < output.Length; c++) { output[c] = _components[c].Reduce(factor).Allocate(_budget); }
+            foreach (Tile? tile in _tiles)
+            {
+                foreach (TileComponent component in tile!.Components) { InverseWavelet.Reconstruct(component, discard, _budget); }
+                TileAssembler.Copy(tile, output, discard, _budget);
+            }
+            return new Jpeg2000Image(x, y, width, height, output, _info);
+        }
+
+        private int ResolutionReduction(int levels)
+        {
+            for (int discard = levels; discard > 0; discard--)
+            {
+                int factor = 1 << discard;
+                bool nonempty = true;
+                foreach (ComponentSize component in _components)
+                {
+                    ComponentSize reduced = component.Reduce(factor);
+                    if (reduced.Width == 0 || reduced.Height == 0) { nonempty = false; break; }
+                }
+                if (nonempty) { return discard; }
+            }
+            return 0;
         }
 
         private void Initialize(CodestreamSize size)
@@ -94,11 +118,7 @@ namespace Mediana.Codecs.Jpeg2000
             _across = size.Across;
             _budget.Reserve(size.TileCount * 8L);
             _tiles = new Tile?[size.TileCount];
-            _components = new Jpeg2000Component[size.Components.Length];
-            for (int c = 0; c < _components.Length; c++)
-            {
-                _components[c] = size.Components[c].Allocate(_budget);
-            }
+            _components = size.Components;
         }
 
         private void ReadTile(int start)

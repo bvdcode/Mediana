@@ -13,6 +13,9 @@ namespace Mediana.Documents.Pdf
         /// Inline artwork does not replace encoded PDF glyphs.</summary>
         public TextOptions Text { get; init; } = new();
 
+        /// <summary>Accepts bytes after EOI in a complete JPEG image carried by a PDF stream.</summary>
+        public bool AllowTrailingJpegData { get; init; }
+
         public int MaximumInputBytes { get; init; } = 64 * 1024 * 1024;
         public int MaximumDecodedBytes { get; init; } = 128 * 1024 * 1024;
         public int MaximumObjects { get; init; } = 100_000;

@@ -1,0 +1,47 @@
+{
+  "metadata": {
+    "cpus": [
+      0,
+      6
+    ],
+    "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "mediana_executable_sha256": "bb0d771f5f8a3b98c5a3ef198cf7a2a0343d0b53b83b416439168fdf81f4c788",
+    "command": [
+      "h264-fast-cabac-transcode",
+      "{input}",
+      "{output}",
+      "25",
+      "groups",
+      "40",
+      "--b-pictures"
+    ],
+    "environment": {
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "DOTNET_TieredCompilation": "0"
+    },
+    "runtime": "Release .NET 11.0.100 Native AOT x86-64-v3",
+    "decode_lead_milliseconds": 100,
+    "bidirectional_quantizer_offset": 4,
+    "storage": "tmpfs",
+    "start_utc": "2026-12-02T09:04:22Z",
+    "finish_utc": "2026-12-02T09:19:10Z"
+  },
+  "measurement": {
+    "elapsed_seconds": 887.92,
+    "cpu_seconds": 784.16,
+    "peak_rss_bytes": 171704320,
+    "output_sha256": "a29cd0a702cfe8aa85c35d39a5c8c5b913ac7aaa7258f392a4962def26bbb8fb",
+    "output_bytes": 906216212
+  },
+  "validation": {
+    "frames": 43201,
+    "psnr_db": "45.295282",
+    "ssim": 0.987919,
+    "frames_with_pixel_differences": 43129,
+    "strictly_increasing_dts": true,
+    "first_pts_seconds": "1",
+    "max_relative_pts_deviation_seconds": "1/180000",
+    "width": 1280,
+    "height": 720
+  }
+}

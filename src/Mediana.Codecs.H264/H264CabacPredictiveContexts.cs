@@ -6,7 +6,7 @@ namespace Mediana.Codecs.H264
     /// <summary>Initializes P-slice contexts under H.264 tables 9-13 and 9-15 through 9-21.</summary>
     internal static class H264CabacPredictiveContexts
     {
-        private const int ContextCount = 252;
+        internal const int ContextCount = 252;
         private static readonly sbyte[] InitialValues =
         [
             // cabac_init_idc = 0.

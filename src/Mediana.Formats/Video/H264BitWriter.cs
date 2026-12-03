@@ -10,6 +10,8 @@ namespace Mediana.Formats.Video
     /// <summary>Writes a budgeted NAL with emulation prevention, RBSP trailing bits and optional AVC length prefix.</summary>
     public class H264BitWriter : IDisposable
     {
+        private const int PackedBitLimit = (sizeof(ulong) - sizeof(byte)) * 8;
+
         private readonly MediaBufferAllocator allocator;
         private readonly int maximumBytes;
         private readonly int prefixBytes;
@@ -61,6 +63,21 @@ namespace Mediana.Formats.Video
                     }
                 }
             }
+            if (count is > 0 and <= PackedBitLimit)
+            {
+                ulong pending = ((ulong)partial << count) | value;
+                int remaining = count + partialBits;
+                while (remaining >= 8)
+                {
+                    remaining -= 8;
+                    partial = (byte)(pending >> remaining);
+                    partialBits = 8;
+                    WriteByte((byte)partial);
+                }
+                partial = (int)(pending & ((1u << remaining) - 1));
+                partialBits = remaining;
+                return;
+            }
             while (count > 0)
             {
                 int take = Math.Min(8 - partialBits, count);
@@ -82,6 +99,11 @@ namespace Mediana.Formats.Video
         {
             ulong code = (ulong)value + 1;
             int bits = 64 - BitOperations.LeadingZeroCount(code);
+            if (bits <= 32)
+            {
+                WriteBits(code, 2 * bits - 1);
+                return;
+            }
             WriteBits(0, bits - 1);
             WriteBits(code, bits);
         }
@@ -203,14 +225,16 @@ namespace Mediana.Formats.Video
                 length = checked(length + 1);
                 return;
             }
-            if (length == storage.Memory.Length)
+            Span<byte> target = storage.Span;
+            if (length == target.Length)
             {
                 WritableMediaBuffer expanded = allocator.Allocate((int)Math.Min(maximumBytes, (long)length * 2));
-                storage.Memory.Span[..length].CopyTo(expanded.Memory.Span);
+                target.CopyTo(expanded.Span);
                 storage.Dispose();
                 storage = expanded;
+                target = storage.Span;
             }
-            storage.Memory.Span[length++] = value;
+            target[length++] = value;
         }
 
         public void Dispose()

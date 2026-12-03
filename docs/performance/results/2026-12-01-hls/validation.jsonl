@@ -1,0 +1,25 @@
+{"case": "hls-cold-transcode-scaled-720p", "repetition": 1, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-scaled-720p", "repetition": 2, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-scaled-720p", "repetition": 3, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-scaled-720p", "repetition": 4, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-native-1080p", "repetition": 1, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-native-1080p", "repetition": 2, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-native-1080p", "repetition": 3, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-native-1080p", "repetition": 4, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-camera-720p", "repetition": 1, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-camera-720p", "repetition": 2, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-camera-720p", "repetition": 3, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-camera-720p", "repetition": 4, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-cuts-1080p", "repetition": 1, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-cuts-1080p", "repetition": 2, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-cuts-1080p", "repetition": 3, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-cuts-1080p", "repetition": 4, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-portrait-720p", "repetition": 1, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-portrait-720p", "repetition": 2, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-portrait-720p", "repetition": 3, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-portrait-720p", "repetition": 4, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-portrait-1080p", "repetition": 2, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-portrait-1080p", "repetition": 4, "validation_succeeded": true, "validation_method": "matched independently scored output digests"}
+{"case": "hls-cold-transcode-portrait-1080p-ecores", "repetition": 1, "validation_succeeded": true, "validation_method": "complete output comparison", "source_validation_repetition": 1, "video_frames": 180, "aac_packets": 283, "mediana_av_start_gap_ms": 21.333333333333332, "alternative_av_start_gap_ms": 21.015625}
+{"case": "hls-cold-transcode-portrait-1080p-ecores", "repetition": 2, "validation_succeeded": true, "validation_method": "identical complete output fingerprints", "source_validation_repetition": 1, "video_frames": 180, "aac_packets": 283, "mediana_av_start_gap_ms": 21.333333333333332, "alternative_av_start_gap_ms": 21.015625}
+{"case": "hls-cold-transcode-portrait-1080p-ecores", "repetition": 3, "validation_succeeded": true, "validation_method": "identical complete output fingerprints", "source_validation_repetition": 1, "video_frames": 180, "aac_packets": 283, "mediana_av_start_gap_ms": 21.333333333333332, "alternative_av_start_gap_ms": 21.015625}

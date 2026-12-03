@@ -1,0 +1,93 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    2,
+    4
+  ],
+  "physical_cores": "P cores",
+  "ffmpeg": "6.1.1",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "codec_revisions": {
+    "alternative": "b0c34019",
+    "mediana": "cdf139f4"
+  },
+  "build_sha256": {
+    "alternative": "174290b5706ad69e8577813617e2e77629d34f0bac42bea0f3f281b3d329333d",
+    "mediana": "4df4848caec9f5c72731a6c5fdb9ad7570400ce80101c43b7fd9c81df5532ed7"
+  },
+  "input_source_sha256": "e1718eeb61b877fca34bca6d4afb4a2085439e1a65edc54a10cb522189dd5af1",
+  "fixture_arguments": [
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-i",
+    "{source}",
+    "-t",
+    "18",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-ac",
+    "2",
+    "-ar",
+    "48000",
+    "-b:a",
+    "192k",
+    "{input}"
+  ],
+  "arguments": [
+    "hls",
+    "{input}",
+    "{output}",
+    "{width}",
+    "{height}",
+    "{segment}",
+    "--segment-seconds",
+    "6",
+    "--cabac-qp",
+    "27",
+    "--audio-bitrate",
+    "192000",
+    "--audio-channels",
+    "2",
+    "--video-frame-capacity",
+    "60",
+    "--input-buffer-mib",
+    "320",
+    "--video-groups",
+    "3",
+    "--b-pictures"
+  ],
+  "environment": {
+    "DOTNET_PROCESSOR_COUNT": "2",
+    "DOTNET_TieredCompilation": "0"
+  },
+  "storage": "tmpfs",
+  "resource_accounting": "GNU time elapsed, user plus system CPU, and peak RSS.",
+  "replay_order": [
+    2,
+    0,
+    1,
+    2
+  ],
+  "timing_order": [
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ]
+  ]
+}

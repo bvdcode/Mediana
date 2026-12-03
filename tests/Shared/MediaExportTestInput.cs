@@ -126,7 +126,7 @@ namespace Mediana.Tests
             Require(expected.ToArray().AsSpan().SequenceEqual(decoded.ToArray()) && allocator.AllocatedBytes == 0 && output.CanWrite);
         }
 
-        internal static async Task VerifyVideoEncodingAsync(string root)
+        internal static async Task VerifyVideoEncodingAsync(string root, bool bufferPreparedFrames)
         {
             MediaEngine engine = CreateEngine();
             MediaBufferAllocator allocator = new(8 * 1024 * 1024);
@@ -134,10 +134,12 @@ namespace Mediana.Tests
             using MemoryStream output = new();
             List<MediaOutputProgress> progress = [];
             MediaOperationProgress result = await engine.TranscodeVideoAsync(source, output, "h264", "mpegts", allocator,
-                new() { MaximumWidth = 48, MaximumHeight = 40 }, progress.Add);
+                new() { MaximumWidth = 48, MaximumHeight = 40, BufferPreparedFrames = bufferPreparedFrames }, progress.Add);
             byte[] expected = await File.ReadAllBytesAsync(Path.Combine(root, "Mp4", "avc-multislice-cabac.scaled-48x40.ts"));
             Require(output.ToArray().AsSpan().SequenceEqual(expected) && result.Frames > 0 && allocator.AllocatedBytes == 0);
             Require(progress[^1].IsComplete && progress[^1].BytesWritten == output.Length && progress[^1].TotalDuration is not null);
+            Require(progress[^1].ProcessedDuration == result.ProcessedDuration &&
+                progress.Count == result.Packets + 1 && progress.All(update => update.ProcessedDuration is { Value: > 0 }));
         }
 
         internal static async Task VerifyAudioEncodingAsync(string root)

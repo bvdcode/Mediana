@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
 namespace Mediana.Codecs.H264
 {
     internal static class H264CavlcWriter
@@ -12,72 +16,119 @@ namespace Mediana.Codecs.H264
             {
                 throw new ArgumentException("The H.264 residual block configuration is invalid.");
             }
-            Span<int> levels = stackalloc int[16];
-            Span<int> positions = stackalloc int[16];
-            total = 0;
-            for (int index = maximum - 1; index >= 0; index--)
+            if (coefficients.ContainsAnyExceptInRange((int)short.MinValue, (int)short.MaxValue))
             {
-                int level = coefficients[index];
-                if (level != 0)
-                {
-                    if (level is < -32768 or > 32767)
-                    {
-                        throw new ArgumentOutOfRangeException(nameof(coefficients));
-                    }
-                    levels[total] = level;
-                    positions[total++] = index;
-                }
+                throw new ArgumentOutOfRangeException(nameof(coefficients));
             }
-            int trailing = 0;
-            while (trailing < Math.Min(3, total) && Math.Abs(levels[trailing]) == 1)
-            {
-                trailing++;
-            }
-            WriteToken(bits, neighborCount, total, trailing);
+            uint nonzero = NonzeroPositions(coefficients);
+            total = BitOperations.PopCount(nonzero);
             if (total == 0)
             {
+                WriteToken(bits, neighborCount, 0, 0);
                 return true;
             }
-            for (int index = 0; index < trailing; index++)
+            int last = BitOperations.Log2(nonzero);
+            uint remaining = nonzero;
+            int trailing = 0;
+            uint signs = 0;
+            for (; trailing < Math.Min(3, total); trailing++)
             {
-                bits.WriteFlag(levels[index] < 0);
-            }
-            int suffixLength = total > 10 && trailing < 3 ? 1 : 0;
-            for (int index = trailing; index < total; index++)
-            {
-                int level = levels[index];
-                int code = level > 0 ? level * 2 - 2 : -level * 2 - 1;
-                if (index == trailing && trailing < 3)
+                int position = BitOperations.Log2(remaining);
+                int level = coefficients[position];
+                if (level is not (-1 or 1))
                 {
-                    code -= 2;
+                    break;
                 }
+                remaining ^= 1u << position;
+                signs = (signs << 1) | ((uint)level >> 31);
+            }
+            WriteToken(bits, neighborCount, total, trailing);
+            if (trailing != 0)
+            {
+                bits.WriteBits(signs, trailing);
+            }
+
+            int suffixLength = total > 10 && trailing < 3 ? 1 : 0;
+            int firstAdjustment = trailing < 3 ? 2 : 0;
+            while (remaining != 0)
+            {
+                int position = BitOperations.Log2(remaining);
+                remaining ^= 1u << position;
+                int level = coefficients[position];
+                int magnitude = Math.Abs(level);
+                int code = 2 * magnitude - 2 + (int)((uint)level >> 31) - firstAdjustment;
                 if (!TryWriteLevel(bits, code, suffixLength))
                 {
                     return false;
                 }
-                if (suffixLength == 0)
-                {
-                    suffixLength = 1;
-                }
-                if (suffixLength < 6 && Math.Abs(level) > (3 << (suffixLength - 1)))
+                firstAdjustment = 0;
+                suffixLength = Math.Max(1, suffixLength);
+                if (suffixLength < 6 && magnitude > (3 << (suffixLength - 1)))
                 {
                     suffixLength++;
                 }
             }
-            int zeros = positions[0] + 1 - total;
+            int zeros = last + 1 - total;
             if (total < maximum)
             {
                 H264Vlc table = maximum == 4 ? H264CavlcTables.ChromaZeros[total - 1] : H264CavlcTables.TotalZeros[total - 1];
                 table.Write(bits, zeros);
             }
-            for (int index = 0; index < total - 1 && zeros != 0; index++)
+            uint runs = nonzero ^ (1u << last);
+            int previous = last;
+            while (runs != 0 && zeros != 0)
             {
-                int run = positions[index] - positions[index + 1] - 1;
+                int next = BitOperations.Log2(runs);
+                runs ^= 1u << next;
+                int run = previous - next - 1;
                 H264CavlcTables.RunBefore[Math.Min(zeros, 7) - 1].Write(bits, run);
                 zeros -= run;
+                previous = next;
             }
             return true;
         }
+
+        private static uint NonzeroPositions(ReadOnlySpan<int> coefficients)
+        {
+            int length = coefficients.Length;
+            ref int input = ref MemoryMarshal.GetReference(coefficients);
+            if (length > Vector128<int>.Count && Vector256.IsHardwareAccelerated)
+            {
+                int end = length - Vector256<int>.Count;
+                Vector256<int> first = Vector256.LoadUnsafe(ref input);
+                Vector256<int> last = Vector256.LoadUnsafe(ref input, (nuint)end);
+                uint startZeros = Vector256.Equals(first, Vector256<int>.Zero).ExtractMostSignificantBits();
+                uint endZeros = Vector256.Equals(last, Vector256<int>.Zero).ExtractMostSignificantBits();
+                return (startZeros | (endZeros << end)) ^ ((1u << length) - 1);
+            }
+
+            if (Vector128.IsHardwareAccelerated)
+            {
+                uint mask = NonzeroMask(Vector128.LoadUnsafe(ref input));
+                if (length == Vector128<int>.Count)
+                {
+                    return mask;
+                }
+                int end = length - Vector128<int>.Count;
+                return mask
+                    | (NonzeroMask(Vector128.LoadUnsafe(ref input, 4)) << 4)
+                    | (NonzeroMask(Vector128.LoadUnsafe(ref input, 8)) << 8)
+                    | (NonzeroMask(Vector128.LoadUnsafe(ref input, (nuint)end)) << end);
+            }
+
+            uint result = 0;
+            for (int index = 0; index < length; index++)
+            {
+                if (coefficients[index] != 0)
+                {
+                    result |= 1u << index;
+                }
+            }
+            return result;
+        }
+
+        private static uint NonzeroMask(Vector128<int> levels) =>
+            Vector128.Equals(levels, Vector128<int>.Zero).ExtractMostSignificantBits() ^ 15u;
 
         private static void WriteToken(H264BitWriter bits, int neighborCount, int total, int trailing)
         {

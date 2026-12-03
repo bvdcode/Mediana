@@ -51,14 +51,21 @@ namespace Mediana.Documents.Pdf
             _pageResources = page.Resources;
             PdfValue annotations = Get(page.Dictionary, "Annots");
             if (annotations.Kind is not (PdfValueKind.Null or PdfValueKind.Array)) { throw new InvalidDataException("PDF annotations must be an array."); }
-            PageGroup(Get(page.Dictionary, "Group"));
+            PageGroup(Get(page.Dictionary, "Group"), page.Resources);
             ReadOnlyMemory<byte> contents = PdfPageContents.Read(storage, page.Dictionary.Get("Contents"), token);
             if (!contents.IsEmpty)
             {
                 _commands.Add(new StateCommand(true));
                 Execute(contents, page.Resources, 0);
                 _commands.Add(new StateCommand(false));
+                if (InGrayGroup)
+                {
+                    GroupCommand gray = new(_commands.ToArray(), 1, ColorBlendMode.Normal, true, false, true);
+                    _commands.Clear();
+                    _commands.Add(gray);
+                }
             }
+            _groupColor = PdfBlendSpace.Rgb;
             _state = new PdfGraphicsState { Transform = page.Transform };
             Annotations(annotations.Items);
             return new(page.Info, _commands, _unsupported, _images, _warnings);
@@ -177,7 +184,12 @@ namespace Mediana.Documents.Pdf
                     case "EX": Count(0); if (--compatibility < 0) { throw new InvalidDataException("Unbalanced PDF compatibility section."); } break;
                     case "ri": Count(1); _unsupported.Add("Rendering intent: " + Name(0)); break;
                     case "i": Count(1); break;
-                    case "BI": throw new NotSupportedException("Inline PDF images are not supported yet.");
+                    case "BI":
+                        Count(0);
+                        PdfObject? inline = PdfInlineImage.Read(syntax, storage, resources, _contentVisible, token);
+                        if (inline is not null) { PaintImage(inline, "inline image"); }
+                        break;
+                    case "ID" or "EI": throw new InvalidDataException("Unexpected PDF inline image operator.");
                     default: if (compatibility == 0) { _unsupported.Add("Content operator: " + value.Text); } break;
                 }
                 operands.Clear();
@@ -240,7 +252,7 @@ namespace Mediana.Documents.Pdf
                     case "BM":
                         if (value.Kind == PdfValueKind.Array) { _unsupported.Add("Blend mode preference array"); break; }
                         ColorBlendMode blend = Blend(value.Name());
-                        if (_grayGroup && blend != ColorBlendMode.Normal) { _unsupported.Add("Non-normal blend in a grayscale group"); }
+                        if (InGrayGroup && blend != ColorBlendMode.Normal) { _unsupported.Add("Non-normal blend in a grayscale group"); }
                         _state = _state with { Blend = blend }; break;
                     case "SMask":
                         _state = _state with { SoftMask = ReadSoftMask(value, resources, depth) };
@@ -279,10 +291,7 @@ namespace Mediana.Documents.Pdf
             string subtype = Get(obj.Value, "Subtype").Name();
             if (subtype == "Image")
             {
-                if (_state.UncoloredGlyph && Get(obj.Value, "ImageMask").Number == 0) { throw new InvalidDataException("An uncolored Type 3 glyph may contain only image masks."); }
-                PdfImage image = Image(obj, name, 0);
-                Matrix3x2 placement = new Matrix3x2(1f / image.Width, 0, 0, -1f / image.Height, 0, 1) * _state.Transform;
-                AddPaint(new ImageCommand(image.Frame, placement, _state.FillAlpha, _state.Blend));
+                PaintImage(obj, name);
             }
             else if (subtype == "Form")
             {
@@ -292,6 +301,15 @@ namespace Mediana.Documents.Pdf
             }
             else { throw new NotSupportedException("Unsupported PDF XObject subtype: " + subtype); }
         }
+        private void PaintImage(PdfObject obj, string name)
+        {
+            if (_state.UncoloredGlyph && Get(obj.Value, "ImageMask").Number == 0)
+            { throw new InvalidDataException("An uncolored Type 3 glyph may contain only image masks."); }
+            PdfImage image = Image(obj, name, 0);
+            Matrix3x2 placement = new Matrix3x2(1f / image.Width, 0, 0, -1f / image.Height, 0, 1) * _state.Transform;
+            AddPaint(new ImageCommand(image.Frame, placement, _state.FillAlpha, _state.Blend));
+        }
+
         private void PaintForm(PdfObject obj, PdfValue resources, Matrix3x2 transform, int depth)
         {
             if (!_forms.Add(obj)) { throw new InvalidDataException("Recursive PDF Form XObject."); }

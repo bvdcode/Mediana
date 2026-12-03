@@ -1,0 +1,98 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    2,
+    4
+  ],
+  "physical_cores": "P cores",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "ffmpeg": "6.1.1",
+  "benchmark_revision": "f426116e",
+  "codec_revision": "b0c34019",
+  "input_source_sha256": "e1718eeb61b877fca34bca6d4afb4a2085439e1a65edc54a10cb522189dd5af1",
+  "executable_sha256": "b7348dfdf6a9eebe4a495440b5ceca89f9feffca09ed478e010392cfeccdf75a",
+  "environment": {
+    "DOTNET_PROCESSOR_COUNT": "2",
+    "DOTNET_TieredCompilation": "0"
+  },
+  "storage": "tmpfs",
+  "source_arguments": [
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-i",
+    "{source}",
+    "-t",
+    "18",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-ac",
+    "2",
+    "-ar",
+    "48000",
+    "-b:a",
+    "192k",
+    "{input}"
+  ],
+  "common_arguments": [
+    "hls",
+    "{input}",
+    "{output}",
+    "{width}",
+    "{height}",
+    "{segment}",
+    "--segment-seconds",
+    "6",
+    "--cabac-qp",
+    "25",
+    "--audio-bitrate",
+    "192000",
+    "--audio-channels",
+    "2",
+    "--video-frame-capacity",
+    "60",
+    "--input-buffer-mib",
+    "320",
+    "--video-groups",
+    "3",
+    "--b-pictures",
+    "--temporal-quantization",
+    "--b-qp-offset",
+    "5"
+  ],
+  "options": {
+    "main": [],
+    "adaptive": [
+      "--adaptive-b-transform"
+    ]
+  },
+  "resource_accounting": "GNU time elapsed, user plus system CPU, and peak RSS.",
+  "quality_reference": "First 144 source pictures, converted to YUV420P8 at output dimensions with FFmpeg area scaling.",
+  "order": [
+    [
+      "main",
+      "adaptive"
+    ],
+    [
+      "adaptive",
+      "main"
+    ],
+    [
+      "main",
+      "adaptive"
+    ]
+  ],
+  "replay_order": [
+    2,
+    0,
+    1,
+    2
+  ]
+}

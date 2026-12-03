@@ -1,0 +1,79 @@
+{
+  "source_sha256": "1607828bbff97a88273555201127ff8d87df8f596327a352cbc5aad615eb6ef4",
+  "mediana_executable_sha256": "744f03a8be01ae05ad0a9e938575382efb47b160cfc5dda46494e7ff5a29cd79",
+  "mediana_revision": "3f3f857f8a3bc2bf3055857f10c688ddab9a1caa",
+  "cpu_affinity": [
+    2,
+    4
+  ],
+  "cpu_sampling_period_ms": 5,
+  "collector": "GNU gprofng",
+  "segment_seconds": 6,
+  "requested_indexed_video_groups": 3,
+  "runs": [
+    {
+      "width": 1080,
+      "height": 1920,
+      "motion_precision": "quarter",
+      "quantizer": 27,
+      "sampled_cpu_seconds": {
+        "total": 10.56,
+        "slice_decode": 2.265,
+        "motion_search": 2.39,
+        "video_encode": 4.875,
+        "area_resize": 0.0
+      },
+      "output_sha256": "ecb0397e59d9632cb6192280687070857fb92f06e9b48d2f6b5a9834183238a9",
+      "prior_case": "hls-cold-transcode-indexed-portrait-integer-1080p-ecores",
+      "prior_engine": "mediana_before"
+    },
+    {
+      "width": 1080,
+      "height": 1920,
+      "motion_precision": "integer",
+      "quantizer": 27,
+      "sampled_cpu_seconds": {
+        "total": 9.795,
+        "slice_decode": 2.305,
+        "motion_search": 1.495,
+        "video_encode": 4.145,
+        "area_resize": 0.0
+      },
+      "output_sha256": "13095e6b6f2a95a8714b1a071f0b827bf95f269cc05a2fb375aee11fd6bd847e",
+      "prior_case": "hls-cold-transcode-indexed-portrait-integer-compact-1080p-ecores",
+      "prior_engine": "mediana"
+    },
+    {
+      "width": 720,
+      "height": 1280,
+      "motion_precision": "quarter",
+      "quantizer": 29,
+      "sampled_cpu_seconds": {
+        "total": 7.325,
+        "slice_decode": 2.2,
+        "motion_search": 0.915,
+        "video_encode": 1.925,
+        "area_resize": 0.21
+      },
+      "output_sha256": "023987bed1416fd2e9c308717058d49b6515553a2413c56ed0dfad343df9c1a3",
+      "prior_case": "hls-cold-transcode-indexed-portrait-integer-scaled-720p-ecores",
+      "prior_engine": "mediana_before"
+    },
+    {
+      "width": 720,
+      "height": 1280,
+      "motion_precision": "integer",
+      "quantizer": 29,
+      "sampled_cpu_seconds": {
+        "total": 7.135,
+        "slice_decode": 2.23,
+        "motion_search": 0.615,
+        "video_encode": 1.66,
+        "area_resize": 0.265
+      },
+      "output_sha256": "2c6d559410dc209eabb4ecffd05890237646aa849f5e0610ab4e426a8beaae8b",
+      "prior_case": "hls-cold-transcode-indexed-portrait-integer-compact-scaled-720p-ecores",
+      "prior_engine": "mediana"
+    }
+  ]
+}

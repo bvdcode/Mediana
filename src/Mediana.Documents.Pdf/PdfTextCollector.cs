@@ -126,7 +126,8 @@ namespace Mediana.Documents.Pdf
                             if (font.Kind != PdfValueKind.Null)
                             { if (font.Items.Length != 2) { throw new InvalidDataException("Invalid PDF graphics-state font."); } state.Font = Resolve(font.Items[0]); state.Size = font.Items[1].Numeric(); }
                             break;
-                        case "BI": throw new NotSupportedException("PDF text extraction from inline-image content streams is not supported.");
+                        case "BI": Require(0); _ = PdfInlineImage.Read(syntax, storage, resources, false, token); break;
+                        case "ID" or "EI": throw new InvalidDataException("Unexpected PDF inline image operator.");
                         case "m":
                         case "l":
                         case "c":

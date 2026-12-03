@@ -24,13 +24,13 @@ namespace Mediana.Codecs.Compression
             }
             return result;
         }
-        internal static void Decode(ReadOnlySpan<byte> encoded, Span<byte> output, int width, int height,
-            int compression, uint options, bool lowBitFirst, Span<int> changes, CancellationToken token, bool requireGroup4EndOfBlock = false)
+        internal static int Decode(ReadOnlySpan<byte> encoded, Span<byte> output, int width, int height,
+            int compression, uint options, bool lowBitFirst, Span<int> changes, CancellationToken token, bool requireGroup4EndOfBlock = false, bool reuseOutputRow = false)
         {
             if ((compression == 3 && (options & ~5u) != 0) || (compression == 4 && options != 0))
             { throw new NotSupportedException("CCITT uncompressed extension mode is not supported."); }
             int stride = checked((int)(((long)width + 7) / 8));
-            if (output.Length != checked(stride * height) || changes.Length < checked((width + 2) * 2))
+            if (output.Length != (reuseOutputRow ? stride : checked(stride * height)) || changes.Length < checked((width + 2) * 2))
             { throw new ArgumentException("CCITT sample workspace dimensions disagree."); }
             output.Clear();
             Span<int> reference = changes[..(width + 2)], current = changes.Slice(width + 2, width + 2);
@@ -42,7 +42,8 @@ namespace Mediana.Codecs.Compression
                 bool oneDimensional = compression == 2;
                 if (compression == 3) { input.EndOfLine(); oneDimensional = (options & 1) == 0 || input.Bit() != 0; }
                 if (y == 0 && compression == 3 && !oneDimensional) { throw new InvalidDataException("The first T.4 row must be one-dimensional."); }
-                Span<byte> row = output.Slice(y * stride, stride);
+                Span<byte> row = reuseOutputRow ? output : output.Slice(y * stride, stride);
+                if (reuseOutputRow) { row.Clear(); }
                 int a0 = 0, color = 0; bool start = true;
                 long steps = 0;
                 while (a0 < width)
@@ -93,6 +94,7 @@ namespace Mediana.Codecs.Compression
                 Span<int> swap = reference; reference = current; current = swap; referenceCount = count;
             }
             if (requireGroup4EndOfBlock) { input.Group4EndOfBlock(); }
+            return input.EncodedLength;
         }
         private static void Paint(Span<byte> row, int start, int end)
         {

@@ -4,6 +4,8 @@
 using Mediana.Documents.Spreadsheets;
 using System.Buffers.Binary;
 
+using Mediana.Documents.Compound;
+
 namespace Mediana.Documents.Xls
 {
     public partial class XlsWorkbook

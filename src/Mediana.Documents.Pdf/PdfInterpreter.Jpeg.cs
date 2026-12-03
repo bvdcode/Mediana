@@ -38,7 +38,8 @@ namespace Mediana.Documents.Pdf
             long available = storage.Budget.Options.MaximumImageBytes - _imageBytes;
             if (available <= 0) { throw new MediaMemoryLimitException(1, available); }
             MediaBufferAllocator workspace = _imageAllocator.CreateScope(available);
-            using JpegImage image = JpegDecoder.DecodeReducedComponents(data, workspace, reduction, new()
+            bool allowTail = storage.Budget.Options.AllowTrailingJpegData;
+            using JpegImage image = JpegDecoder.DecodeReducedComponents(data, workspace, reduction, allowTail, out int consumed, new()
             {
                 MaximumEncodedBytes = storage.Budget.Options.MaximumInputBytes,
                 MaximumPixels = checked(width * height),
@@ -47,6 +48,12 @@ namespace Mediana.Documents.Pdf
             if (image.EncodedWidth != width || image.EncodedHeight != height || image.ComponentCount != components)
             {
                 throw new InvalidDataException("PDF JPEG dimensions or component count differ from the image dictionary.");
+            }
+            if (allowTail && consumed < data.Length)
+            {
+                ReadOnlySpan<byte> tail = data.Span[consumed..];
+                _warnings.Add(tail.Length <= 2 && !tail.ContainsAnyExcept((byte)0) ? "Ignored zero padding after JPEG EOI."
+                    : "Ignored bytes after JPEG EOI in a PDF image.");
             }
             foreach (string warning in image.Warnings)
             {

@@ -13,6 +13,7 @@ namespace Mediana.Codecs
     internal interface IIndependentVideoEncoder : IMediaEncoder<VideoFrame>
     {
         TimeSpan GroupInterval { get; }
+        /// <summary>Maximum number of input frames needed by a group to produce its next packet.</summary>
         int MinimumBufferedFrames { get; }
         void StartGroup(long index);
         bool StartsGroup(MediaTimestamp timestamp, MediaTimestamp groupStart);

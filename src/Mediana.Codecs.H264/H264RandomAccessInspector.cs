@@ -13,6 +13,7 @@ namespace Mediana.Codecs.H264
     {
         private readonly int streamIndex;
         private readonly bool hasCompleteAccessUnits;
+        private readonly bool requirePriorOutput;
         private readonly H264Configuration configuration;
         private readonly H264DecoderOptions options;
 
@@ -34,12 +35,14 @@ namespace Mediana.Codecs.H264
             hasCompleteAccessUnits = true;
         }
 
-        internal H264RandomAccessInspector(EncodedStreamInfo stream, H264Configuration configuration, H264DecoderOptions options)
+        internal H264RandomAccessInspector(EncodedStreamInfo stream, H264Configuration configuration, H264DecoderOptions options,
+            bool requirePriorOutput = false)
         {
             this.configuration = configuration;
             this.options = options;
             streamIndex = stream.StreamIndex;
             hasCompleteAccessUnits = stream.Format.Boundary == EncodedPacketBoundary.AccessUnit;
+            this.requirePriorOutput = requirePriorOutput;
         }
 
         /// <summary>Ignores the container key-frame flag. Non-IDR slice headers, including B headers,
@@ -58,8 +61,8 @@ namespace Mediana.Codecs.H264
             {
                 return false;
             }
-            H264SliceHeaders.Read(unit, options, cancellationToken);
-            return true;
+            IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, cancellationToken);
+            return !requirePriorOutput || slices[0].Header is { NoOutputOfPriorPictures: false, Sequence.FrameMbsOnly: true };
         }
     }
 }

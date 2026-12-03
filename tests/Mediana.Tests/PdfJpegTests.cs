@@ -70,6 +70,31 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void CompatibilityIgnoresAfterEoiOnlyAfterCompleteJpegDecoding()
+        {
+            byte[] jpeg = JpegTestData.Image();
+            byte[] withTail = [.. jpeg, 0, 0x51, 0xff, 0xd8, 0, 0xff, 0xd9];
+            string dictionary = "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode";
+            byte[] clean = PdfTestDocument.Create("/I Do", resources: "/XObject << /I 5 0 R >>", extraObjects: PdfTestDocument.Stream(jpeg, dictionary));
+            byte[] trailing = PdfTestDocument.Create("/I Do", resources: "/XObject << /I 5 0 R >>", extraObjects: PdfTestDocument.Stream(withTail, dictionary));
+            byte[] incomplete = PdfTestDocument.Create("/I Do", resources: "/XObject << /I 5 0 R >>",
+                extraObjects: PdfTestDocument.Stream([.. jpeg[..^2], 0x51], dictionary));
+
+            using PdfDocument strict = PdfReader.Open(trailing);
+            Assert.Throws<InvalidDataException>(() => strict.GetPage(1));
+            PdfReaderOptions compatibility = new() { AllowTrailingJpegData = true };
+            using PdfDocument reference = PdfReader.Open(clean, compatibility);
+            using PdfDocument preview = PdfReader.Open(trailing, compatibility);
+            using PdfPage expected = reference.GetPage(1);
+            using PdfPage actual = preview.GetPage(1);
+            Assert.Equal(expected.Images[0].Pixels.ToArray(), actual.Images[0].Pixels.ToArray());
+            Assert.Empty(expected.Warnings);
+            Assert.Equal("Ignored bytes after JPEG EOI in a PDF image.", Assert.Single(actual.Warnings));
+            using PdfDocument truncated = PdfReader.Open(incomplete, compatibility);
+            Assert.Throws<InvalidDataException>(() => truncated.GetPage(1));
+        }
+
+        [Fact]
         public Task OriginalImageAndDetachedPagePixelsMatchIndependentDecoders() => PdfJpegTestInput.VerifyCorpusAsync(Path.Combine(AppContext.BaseDirectory, "Data", "PdfJpeg"));
         [Fact]
         public Task DictionaryPayloadAndTransformValidationRejectMalformedImages() => PdfJpegTestInput.VerifyInvalidAsync();

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
@@ -30,6 +31,7 @@ namespace Mediana.Codecs.H264
             int y = first / columns * 16;
             int width = columns * 16;
             Span<byte> strengths = stackalloc byte[32];
+            bool vectorStrengths = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian;
             bool weakKernel = Sse2.IsSupported;
             for (int address = first; address < endMacroblock; address++)
             {
@@ -45,8 +47,15 @@ namespace Mediana.Codecs.H264
                     context.BeginMacroblock(address);
                     Span<byte> vertical = strengths[..16];
                     Span<byte> horizontal = strengths[16..];
-                    context.FillStrengths(x, y, true, firstVertical, lumaStep, vertical);
-                    context.FillStrengths(x, y, false, firstHorizontal, lumaStep, horizontal);
+                    if (vectorStrengths)
+                    {
+                        context.FillProgressiveStrengths(x, y, firstVertical, firstHorizontal, lumaStep, vertical, horizontal);
+                    }
+                    else
+                    {
+                        context.FillStrengths(x, y, true, firstVertical, lumaStep, vertical);
+                        context.FillStrengths(x, y, false, firstHorizontal, lumaStep, horizontal);
+                    }
 
                     ApplyProgressivePlane(yPlane, lumaStride, y * lumaStride + x, false, lumaStep,
                         qp, left, top, vertical, horizontal, thresholds, weakKernel);

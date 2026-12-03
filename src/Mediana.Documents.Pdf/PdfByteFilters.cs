@@ -11,33 +11,43 @@ namespace Mediana.Documents.Pdf
         private const int MaximumHexBlockLength = 8192;
         private static readonly SearchValues<byte> HexDigits = SearchValues.Create("0123456789ABCDEFabcdef"u8);
 
-        internal static byte[] Decode(ReadOnlySpan<byte> source, string filter, int limit, CancellationToken token)
+        internal static byte[] Decode(ReadOnlySpan<byte> source, string filter, int limit, out int consumed, CancellationToken token, int earlyChange = 1)
         {
             PdfFilterOutput measurement = new(limit);
-            Read(source, filter, ref measurement, token);
+            consumed = Read(source, filter, ref measurement, token, earlyChange);
             token.ThrowIfCancellationRequested();
             byte[] result = new byte[measurement.Length];
             PdfFilterOutput output = new(result);
-            Read(source, filter, ref output, token);
+            Read(source[..consumed], filter, ref output, token, earlyChange);
             return result;
         }
 
-        private static void Read(ReadOnlySpan<byte> source, string filter, ref PdfFilterOutput output, CancellationToken token)
+        internal static int Measure(ReadOnlySpan<byte> source, string filter, int limit, out int decoded, CancellationToken token, int earlyChange = 1)
+        {
+            PdfFilterOutput measurement = new(limit);
+            int consumed = Read(source, filter, ref measurement, token, earlyChange);
+            decoded = measurement.Length;
+            return consumed;
+        }
+
+        private static int Read(ReadOnlySpan<byte> source, string filter, ref PdfFilterOutput output, CancellationToken token, int earlyChange)
         {
             token.ThrowIfCancellationRequested();
             switch (filter)
             {
                 case "ASCIIHexDecode":
-                case "AHx": Hex(source, ref output, token); break;
+                case "AHx": return Hex(source, ref output, token);
                 case "ASCII85Decode":
-                case "A85": Ascii85(source, ref output, token); break;
+                case "A85": return Ascii85(source, ref output, token);
                 case "RunLengthDecode":
-                case "RL": RunLength(source, ref output, token); break;
+                case "RL": return RunLength(source, ref output, token);
+                case "LZWDecode":
+                case "LZW": return PdfLzw.Read(source, ref output, earlyChange, token);
                 default: throw new NotSupportedException("Unsupported PDF stream filter: " + filter);
             }
         }
 
-        private static void Hex(ReadOnlySpan<byte> source, ref PdfFilterOutput output, CancellationToken token)
+        private static int Hex(ReadOnlySpan<byte> source, ref PdfFilterOutput output, CancellationToken token)
         {
             int high = -1;
             int position = 0;
@@ -48,7 +58,7 @@ namespace Mediana.Documents.Pdf
                 if (value == '>')
                 {
                     if (high >= 0) { output.Write((byte)(high << 4)); }
-                    return;
+                    return position + 1;
                 }
                 if (PdfSyntax.White(value)) { position++; continue; }
                 if (high >= 0)
@@ -78,7 +88,7 @@ namespace Mediana.Documents.Pdf
             throw new InvalidDataException("Missing ASCIIHex end marker.");
         }
 
-        private static void Ascii85(ReadOnlySpan<byte> source, ref PdfFilterOutput output, CancellationToken token)
+        private static int Ascii85(ReadOnlySpan<byte> source, ref PdfFilterOutput output, CancellationToken token)
         {
             ulong tuple = 0;
             int digits = 0;
@@ -98,7 +108,7 @@ namespace Mediana.Documents.Pdf
                         while (digits++ < 5) { tuple = tuple * 85 + 84; }
                         WriteTuple(tuple, count, bytes, ref output);
                     }
-                    return;
+                    return i + 1;
                 }
                 if (value == 'z')
                 {
@@ -125,14 +135,14 @@ namespace Mediana.Documents.Pdf
             output.Write(bytes[..count]);
         }
 
-        private static void RunLength(ReadOnlySpan<byte> source, ref PdfFilterOutput output, CancellationToken token)
+        private static int RunLength(ReadOnlySpan<byte> source, ref PdfFilterOutput output, CancellationToken token)
         {
             int position = 0;
             while (position < source.Length)
             {
                 token.ThrowIfCancellationRequested();
                 int control = source[position++];
-                if (control == 128) { return; }
+                if (control == 128) { return position; }
                 int count = control < 128 ? control + 1 : 257 - control;
                 int encoded = control < 128 ? count : 1;
                 if (encoded > source.Length - position) { throw new InvalidDataException("Truncated RunLength data."); }

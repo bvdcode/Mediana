@@ -230,6 +230,10 @@ namespace Mediana.Containers.Matroska
                 pts = clock.GetPresentationTime(index.GetClusterTimestamp(block.ClusterIndex), block.RelativeTimestamp, offset);
             }
             MediaDuration? duration = block.FrameCount == 1 && extra?.DurationTicks is ulong ticks ? clock.GetTrackDuration(ticks) : period;
+            if (presentation is not null && presentation.HasRecoveredCadence(block.StreamIndex))
+            {
+                pts = presentation.GetCadenceTime(block.StreamIndex, index.GetPacketIndex(address));
+            }
             if (audio is MatroskaAudioFrameTiming exact)
             {
                 if (exact.PresentationTime.TimeBase != default)

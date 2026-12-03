@@ -1,0 +1,67 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpu_affinity": [
+    8,
+    9
+  ],
+  "cores": "physical E cores",
+  "ffmpeg": "6.1.1-3ubuntu5",
+  "libx264": "0.164.3108+git31e19f9",
+  "mediana_runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "mediana_decoder_revision": "cdf139f4",
+  "mediana_executable_sha256": "a095a93728393e4a94e0eaaee0a62e2c190cf31b6646c41e57eaf7737b3fbf0b",
+  "environment": {
+    "DOTNET_PROCESSOR_COUNT": "2",
+    "DOTNET_TieredCompilation": "0"
+  },
+  "source_decode_arguments": {
+    "mediana": [
+      "video-decode-count",
+      "{input}"
+    ],
+    "ffmpeg": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-xerror",
+      "-nostats",
+      "-progress",
+      "pipe:1",
+      "-threads",
+      "{threads}",
+      "-i",
+      "{input}",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-fps_mode",
+      "passthrough",
+      "-f",
+      "null",
+      "-"
+    ],
+    "ffmpeg_scalar_options": [
+      "-cpuflags",
+      "0"
+    ]
+  },
+  "inputs": {
+    "film": {
+      "width": 1280,
+      "height": 720,
+      "rate": "24/1",
+      "frames": 865,
+      "entropy": "CAVLC",
+      "sha256": "e1718eeb61b877fca34bca6d4afb4a2085439e1a65edc54a10cb522189dd5af1"
+    },
+    "synthetic": {
+      "width": 1920,
+      "height": 1080,
+      "rate": "24/1",
+      "frames": 432,
+      "entropy": "CABAC",
+      "sha256": "7cafd7b8fed2d40bec7189778154dd0372140dddb222f11a0b931821853aaeb6"
+    }
+  },
+  "resource_accounting": "GNU time elapsed, user plus kernel CPU, peak RSS, three rotated observations per short operation"
+}

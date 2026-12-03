@@ -1,0 +1,176 @@
+{
+  "metadata": {
+    "cpu_model": "Intel Core i5-12450H",
+    "cpus": [
+      0,
+      6
+    ],
+    "environment": {
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "DOTNET_TieredCompilation": "0"
+    },
+    "runtime": "Release .NET 11 Native AOT x86-64-v3",
+    "storage": "tmpfs",
+    "resource_accounting": "GNU time elapsed, user plus system CPU, and peak RSS.",
+    "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "cpu_stat_ticks_per_second": 100,
+    "execution_order": [
+      "masked-progressive",
+      "control"
+    ],
+    "mediana_arguments": [
+      "h264-fast-cabac-transcode",
+      "{input}",
+      "{output}",
+      "25",
+      "groups",
+      "40",
+      "--b-pictures",
+      "--b-qp-offset",
+      "5",
+      "--adaptive-b-transform"
+    ],
+    "codec_revisions": {
+      "control": "b0c34019",
+      "masked-progressive": "cdf139f4"
+    },
+    "build_sha256": {
+      "control": "938a7ebb118dfef40e8ba054bbb82899ecbaaa3465a0cee165dae767da42dfdf",
+      "masked-progressive": "a095a93728393e4a94e0eaaee0a62e2c190cf31b6646c41e57eaf7737b3fbf0b"
+    }
+  },
+  "measurements": [
+    {
+      "mode": "control",
+      "elapsed_seconds": 444.77,
+      "cpu_seconds": 797.73,
+      "peak_rss_bytes": 173539328,
+      "cpu_before": {
+        "cpu0": [
+          26043679,
+          1057287,
+          7924497,
+          50487197,
+          3751781,
+          0,
+          420326,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          28161647,
+          1239141,
+          7112487,
+          53375079,
+          4045325,
+          0,
+          31156,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          26084226,
+          1057303,
+          7925377,
+          50489725,
+          3751916,
+          0,
+          420349,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          28202417,
+          1239172,
+          7112806,
+          53378285,
+          4045441,
+          0,
+          31161,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 28.18
+    },
+    {
+      "mode": "masked-progressive",
+      "elapsed_seconds": 452.57,
+      "cpu_seconds": 805.88,
+      "peak_rss_bytes": 159514624,
+      "cpu_before": {
+        "cpu0": [
+          26002785,
+          1057240,
+          7923481,
+          50484395,
+          3751616,
+          0,
+          420301,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          28119655,
+          1239071,
+          7112070,
+          53372458,
+          4045134,
+          0,
+          31146,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          26043669,
+          1057287,
+          7924489,
+          50487150,
+          3751781,
+          0,
+          420325,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          28161640,
+          1239141,
+          7112481,
+          53375025,
+          4045322,
+          0,
+          31156,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 38.51
+    }
+  ],
+  "output": {
+    "frames": 43201,
+    "width": 1280,
+    "height": 720,
+    "output_bytes": 877128852,
+    "psnr_db": "45.309214",
+    "ssim": 0.988208,
+    "frames_with_pixel_differences": 43129,
+    "first_pts_seconds": "1",
+    "max_relative_pts_deviation_seconds": "1/180000",
+    "method": "full transport digest matches independent decode",
+    "sha256": "66220ed097dda192f0dcc3ae515487c6d6d88cbbf5b83998572d1d2c69a9323f",
+    "strictly_increasing_dts": true
+  }
+}

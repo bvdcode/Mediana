@@ -10,7 +10,7 @@ namespace Mediana.Codecs.Jpeg2000
 {
     internal static class TileBuilder
     {
-        internal static Tile Build(Jpeg2000Component[] outputs, HeaderSettings settings, int x0, int y0, int x1, int y1, DecodeBudget budget)
+        internal static Tile Build(ComponentSize[] outputs, HeaderSettings settings, int x0, int y0, int x1, int y1, DecodeBudget budget)
         {
             CodingStyle coding = settings.DefaultCoding ?? throw new InvalidDataException("JPEG 2000 is missing COD.");
             TileComponent[]? components = new TileComponent[outputs.Length];
@@ -29,7 +29,7 @@ namespace Mediana.Codecs.Jpeg2000
             };
         }
 
-        private static TileComponent Component(Jpeg2000Component output, HeaderSettings settings, int c, int x0, int y0, int x1, int y1, DecodeBudget budget)
+        private static TileComponent Component(ComponentSize output, HeaderSettings settings, int c, int x0, int y0, int x1, int y1, DecodeBudget budget)
         {
             CodingStyle coding = settings.Coding.GetValueOrDefault(c) ?? settings.DefaultCoding!;
             Quantization quantization = settings.Quantization.GetValueOrDefault(c) ?? settings.DefaultQuantization ?? throw new InvalidDataException("JPEG 2000 is missing QCD.");
@@ -42,7 +42,7 @@ namespace Mediana.Codecs.Jpeg2000
             int cy0 = ByteReader.Ceil(y0, output.VerticalSampling);
             int cx1 = ByteReader.Ceil(x1, output.HorizontalSampling);
             int cy1 = ByteReader.Ceil(y1, output.VerticalSampling);
-            Jpeg2000Component? metadata = new Jpeg2000Component(cx0, cy0, cx1 - cx0, cy1 - cy0, output.BitDepth, output.IsSigned, output.HorizontalSampling, output.VerticalSampling, Array.Empty<int>());
+            ComponentSize metadata = output with { X0 = cx0, Y0 = cy0, Width = cx1 - cx0, Height = cy1 - cy0 };
             Resolution[]? resolutions = new Resolution[coding.Levels + 1];
             for (int r = 0; r < resolutions.Length; r++)
             {
@@ -51,14 +51,13 @@ namespace Mediana.Codecs.Jpeg2000
 
             return new TileComponent
             {
-                Output = metadata,
                 Coding = coding,
                 RoiShift = settings.Roi.GetValueOrDefault(c),
                 Resolutions = resolutions
             };
         }
 
-        private static Resolution Resolution(Jpeg2000Component component, CodingStyle coding, Quantization quantization, int r, int tileX, int tileY, DecodeBudget budget)
+        private static Resolution Resolution(ComponentSize component, CodingStyle coding, Quantization quantization, int r, int tileX, int tileY, DecodeBudget budget)
         {
             int scale = 1 << (coding.Levels - r);
             int x0 = ByteReader.Ceil(component.X0, scale);
@@ -110,7 +109,7 @@ namespace Mediana.Codecs.Jpeg2000
             return resolution;
         }
 
-        private static Subband Band(Jpeg2000Component component, CodingStyle coding, Quantization quantization, int r, int orientation)
+        private static Subband Band(ComponentSize component, CodingStyle coding, Quantization quantization, int r, int orientation)
         {
             int scale = 1 << (coding.Levels - r);
             int divisor = orientation == 0 ? scale : scale * 2;

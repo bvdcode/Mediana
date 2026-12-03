@@ -16,10 +16,12 @@ using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.Jpeg2000;
 using Mediana.Codecs.Png;
 using Mediana.Core.Video;
+using Mediana.Documents.CompoundOffice;
+using Mediana.Documents.OpenDocument;
+using Mediana.Documents.OpenXml;
 using Mediana.Documents.Pdf;
 using Mediana.Documents.Presentation;
 using Mediana.Documents.Word;
-using Mediana.Documents.OpenXml;
 using Mediana.Images.Heif;
 using Mediana.Images.Svg;
 using Mediana.Images.Tgs;
@@ -41,17 +43,11 @@ namespace Mediana.Cli
             .AddImageDecoder(CreateJbig2(SampleAspectRatio.Square))
             .AddImageDecoder(CreateTgs())
             .AddImageDecoder(new MeshImageDecoder())
-            .AddImageDecoder(new OpenXmlImageDecoder([new WordPageDecoder(new()
-            {
-                Package = CommandImageResources.PackageOptions,
-                AllowFractionalMeasurements = true,
-                DefaultPageSize = WordPageSize.A4
-            }, renderOptions: new()
-            {
-                MaximumWidth = MaximumDocumentPreviewDimension, MaximumHeight = MaximumDocumentPreviewDimension,
-                MaximumSamples = CommandImageResources.MaximumRgbaPixels, MaximumImagePixels = CommandImageResources.MaximumRgbaPixels,
-                ImageColorResolver = SdrPreviewColorPolicy.Resolve
-            }), new PresentationPageDecoder(new() { Package = CommandImageResources.PackageOptions }, new()
+            .AddImageDecoder(new CompoundOfficeImageDecoder(DocumentReaderOptions(), renderOptions: DocumentRenderOptions()))
+            .AddImageDecoder(new RtfImageDecoder(DocumentReaderOptions(), renderOptions: DocumentRenderOptions()))
+            .AddImageDecoder(new OpenDocumentImageDecoder(DocumentReaderOptions(), renderOptions: DocumentRenderOptions()))
+            .AddImageDecoder(new OpenXmlImageDecoder([new WordPageDecoder(DocumentReaderOptions(), renderOptions: DocumentRenderOptions()),
+                new PresentationPageDecoder(new() { Package = CommandImageResources.PackageOptions }, new()
             {
                 MaximumWidth = MaximumDocumentPreviewDimension, MaximumHeight = MaximumDocumentPreviewDimension,
                 MaximumSamples = CommandImageResources.MaximumRgbaPixels, MaximumImagePixels = CommandImageResources.MaximumRgbaPixels,
@@ -63,6 +59,21 @@ namespace Mediana.Cli
                 MaximumHeight = MaximumDocumentPreviewDimension
             }));
 
+        private static WordReaderOptions DocumentReaderOptions() => new()
+        {
+            Package = CommandImageResources.PackageOptions,
+            AllowFractionalMeasurements = true,
+            DefaultPageSize = WordPageSize.A4
+        };
+
+        private static WordRenderOptions DocumentRenderOptions() => new()
+        {
+            MaximumWidth = MaximumDocumentPreviewDimension,
+            MaximumHeight = MaximumDocumentPreviewDimension,
+            MaximumSamples = CommandImageResources.MaximumRgbaPixels,
+            MaximumImagePixels = CommandImageResources.MaximumRgbaPixels,
+            ImageColorResolver = SdrPreviewColorPolicy.Resolve
+        };
 
         internal static MediaEngineBuilder AddStillImageDecoders(MediaEngineBuilder builder) => builder
             .UseResources(CommandTextResources.Shared)

@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using Mediana.Documents.Pdf;
+using Mediana.Drawing;
 
 namespace Mediana.Tests
 {
@@ -48,6 +49,29 @@ namespace Mediana.Tests
                     Assert.True(image.Pixels.Span.Slice((y * width + x) * 4, 4).SequenceEqual(expected));
                 }
             }
+        }
+
+        [Fact]
+        public async Task PreviewReconstructsOnlyNeededWaveletLevelsWithinTheImageBudget()
+        {
+            const int width = 512, height = 384;
+            byte[] encoded = await File.ReadAllBytesAsync(Data("sparse-rgb-512x384.jp2"));
+            byte[] input = PdfTestDocument.Create("q 200 0 0 100 0 0 cm /I Do Q", resources: "/XObject << /I 5 0 R >>",
+                extraObjects: PdfTestDocument.Stream(encoded, $"/Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB /Filter /JPXDecode"));
+            PdfRenderOptions preview = new() { Dpi = 72, Supersampling = 1, MaximumWidth = 64 };
+            using PdfDocument document = PdfReader.Open(input, new() { MaximumImageBytes = 1024 * 1024 });
+            Assert.Throws<InvalidDataException>(() => document.GetPage(1));
+            using PixelBuffer pixels = PdfRenderer.Render(document, 1, preview);
+            Assert.Equal((64, 32), (pixels.Width, pixels.Height));
+            Assert.Equal(new Rgba32(128, 128, 128), pixels[4, 4]);
+            Rgba32 inside = pixels[25, 14];
+            Assert.InRange(inside.R, 25, 33);
+            Assert.InRange(inside.G, 206, 214);
+            Assert.InRange(inside.B, 74, 82);
+            using PdfDocument pixelLimited = PdfReader.Open(input, new() { MaximumImagePixels = width * height - 1 });
+            Assert.Throws<InvalidDataException>(() => PdfRenderer.Render(pixelLimited, 1, preview));
+            using PdfDocument memoryLimited = PdfReader.Open(input, new() { MaximumImageBytes = 8192 });
+            Assert.Throws<InvalidDataException>(() => PdfRenderer.Render(memoryLimited, 1, preview));
         }
 
         [Fact]

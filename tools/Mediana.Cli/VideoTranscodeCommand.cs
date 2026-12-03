@@ -35,6 +35,7 @@ namespace Mediana.Cli
                     MaximumHeight = maximumHeight,
                     InterlacedField = VideoFieldSelection.Leading,
                     OmitAudio = videoOnly,
+                    BufferPreparedFrames = Environment.ProcessorCount > 1,
                     OutputPixelFormat = VideoPixelFormat.Yuv420P8,
                     ColorResolver = VideoColorPolicy.ResolveForEncoding,
                     WarningHandler = message => logger.LogWarning("{Warning}", message),

@@ -116,6 +116,46 @@ QP26 and the encoder's default two-second keyframe interval.
 See the [complete CPU profile](../../docs/video-pipeline-profile.md) and
 [Runtime Async comparison](../../docs/runtime-async-performance.md).
 
+## Cold HLS transcoding
+
+Publish the benchmark as Native AOT and run the executable directly for
+each timed request. These commands produce the first six-second segment
+of a progressive AVC/AAC MP4 with the portrait comparison settings.
+
+```sh
+dotnet publish benchmarks/Mediana.ProcessingBenchmarks -c Release -r linux-x64 \
+  -p:PublishAot=true -p:IlcInstructionSet=x86-64-v3 -o artifacts/processing-bench
+
+DOTNET_PROCESSOR_COUNT=2 artifacts/processing-bench/Mediana.ProcessingBenchmarks \
+  hls input.mp4 out-buffered 720 1280 0 --segment-seconds 6 --cabac-qp 29 \
+  --audio-bitrate 192000 --audio-channels 2 --video-frame-capacity 60 --input-buffer-mib 320
+
+DOTNET_PROCESSOR_COUNT=2 artifacts/processing-bench/Mediana.ProcessingBenchmarks \
+  hls input.mp4 out-indexed 720 1280 0 --segment-seconds 6 --cabac-qp 29 \
+  --audio-bitrate 192000 --audio-channels 2 --video-frame-capacity 60 --input-buffer-mib 320 \
+  --video-groups 3
+```
+
+Use new output directories and pin both workloads to the same physical
+cores. The report includes physical input bytes and read calls, output
+bytes, video decoder instances, elapsed and CPU times, and peak RSS.
+The indexed case requires source GOP boundaries aligned with the output
+cadence. On the portrait input, the first segment opens three video
+decoders with indexing and one with buffering.
+
+Set `--segment-seconds` to choose another duration. The default is one
+second and uses the default encoder. `--cabac-qp` selects Fast CABAC
+with deblocking. `--temporal-quantization` enables the six-frame lookahead
+for Fast CABAC. With `--cabac-qp`, `--motion-search-range` sets the maximum
+luma motion displacement from 0 to 64 pixels. A range of zero selects colocated
+prediction for inter blocks. `--integer-motion-search` restricts the search to
+full-pixel luma displacements within the selected range. `--b-pictures` allows
+a single non-reference B picture between eligible anchors. Combine it with
+`--adaptive-b-transform` to use High Profile with adaptive B-picture luma transforms.
+Use `--b-qp-offset` to set a signed quantizer offset for B pictures.
+Pass `all` instead of
+the segment number to request every segment in reverse order.
+
 ## Packet I/O measurements
 
 `packets input.mp4 file|memory iterations` repeatedly opens the MP4 index and reads

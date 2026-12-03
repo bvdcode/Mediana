@@ -10,7 +10,79 @@ import json
 import re
 import subprocess
 import tempfile
+from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class VideoTimeline:
+    """Packet clocks for a single video stream, with PTS in presentation order."""
+
+    width: int
+    height: int
+    time_base: Fraction
+    pts: tuple[int, ...]
+    dts: tuple[int, ...]
+
+
+def read_video_timeline(path: Path) -> VideoTimeline:
+    """Inspect every video packet while the full output is still available."""
+    process = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_packets",
+            "-show_streams",
+            "-show_entries",
+            "packet=pts,dts:stream=width,height,time_base",
+            "-of",
+            "json",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    value = json.loads(process.stdout)
+    streams, packets = value.get("streams", []), value.get("packets", [])
+    if len(streams) != 1 or not packets or any("pts" not in packet for packet in packets):
+        raise ValueError("Expected one video stream with complete presentation timestamps")
+    stream = streams[0]
+    return VideoTimeline(
+        int(stream["width"]),
+        int(stream["height"]),
+        Fraction(stream["time_base"]),
+        tuple(sorted(int(packet["pts"]) for packet in packets)),
+        tuple(int(packet["dts"]) for packet in packets if "dts" in packet),
+    )
+
+
+def compare_video_timing(
+    source: VideoTimeline, candidate: VideoTimeline
+) -> dict[str, str]:
+    """Require monotonic output DTS and quantify shifts after removing the mux start."""
+    if len(candidate.pts) != len(source.pts):
+        raise ValueError("Encoded access-unit counts differ from source pictures")
+    if len(candidate.dts) != len(candidate.pts) or any(
+        before >= after for before, after in zip(candidate.dts, candidate.dts[1:])
+    ):
+        raise ValueError("Encoded video lacks strictly increasing decode timestamps")
+    source_origin, candidate_origin = source.pts[0], candidate.pts[0]
+    deviation = max(
+        abs(
+            (actual - candidate_origin) * candidate.time_base
+            - (expected - source_origin) * source.time_base
+        )
+        for expected, actual in zip(source.pts, candidate.pts, strict=True)
+    )
+    return {
+        "first_pts_seconds": str(candidate_origin * candidate.time_base),
+        "max_relative_pts_deviation_seconds": str(deviation),
+    }
 
 
 def probe(path: Path, selector: str) -> list[dict[str, str | int]]:
@@ -40,12 +112,14 @@ def probe(path: Path, selector: str) -> list[dict[str, str | int]]:
 
 def video_quality(
     source: Path, candidate: Path, stats: Path, expected: int
-) -> tuple[str, int]:
-    """Decode every frame and compare by presentation order with FFmpeg PSNR."""
+) -> tuple[str, float, int]:
+    """Measure PSNR and SSIM by presentation order after decoding each input once."""
+    ssim_stats = stats.with_name(f"{stats.stem}-ssim.txt")
     graph = (
-        "[0:v:0]settb=1/1,setpts=N[reference];"
-        "[1:v:0]settb=1/1,setpts=N[candidate];"
-        f"[reference][candidate]psnr=stats_file={stats}:shortest=1"
+        "[0:v:0]settb=1/1,setpts=N,split[psnr_ref][ssim_ref];"
+        "[1:v:0]settb=1/1,setpts=N,split[psnr_test][ssim_test];"
+        f"[psnr_ref][psnr_test]psnr=stats_file={stats}:shortest=1:repeatlast=0[p];"
+        f"[ssim_ref][ssim_test]ssim=stats_file={ssim_stats}:shortest=1:repeatlast=0[s]"
     )
     process = subprocess.run(
         [
@@ -67,6 +141,10 @@ def video_quality(
             "2",
             "-filter_complex",
             graph,
+            "-map",
+            "[p]",
+            "-map",
+            "[s]",
             "-an",
             "-fps_mode",
             "passthrough",
@@ -86,14 +164,18 @@ def video_quality(
             values = dict(part.split(":", 1) for part in line.split())
             differences += values["psnr_avg"] != "inf"
             frames += 1
-    if frames != expected:
+    with ssim_stats.open(encoding="utf-8") as stream:
+        ssim_frames = sum(1 for _ in stream)
+    if frames != expected or ssim_frames != expected:
         raise ValueError(
-            f"Incomplete quality comparison: {frames} of {expected} frames"
+            f"Incomplete quality comparison: expected {expected} frames, "
+            f"measured {frames} for PSNR and {ssim_frames} for SSIM"
         )
-    match = re.search(r"PSNR .* average:([0-9.inf]+)", process.stderr)
-    if match is None:
-        raise ValueError("Missing complete-stream PSNR summary")
-    return match[1], differences
+    psnr = re.search(r"PSNR .* average:([0-9.inf]+)", process.stderr)
+    ssim = re.search(r"SSIM .* All:(-?[0-9.]+)", process.stderr)
+    if psnr is None or ssim is None:
+        raise ValueError("Missing complete-stream quality summary")
+    return psnr[1], float(ssim[1]), differences
 
 
 def audio_hash(path: Path) -> str:
@@ -132,31 +214,27 @@ def audio_hash(path: Path) -> str:
 def compare_media(
     left: Path, right: Path, source: Path
 ) -> dict[str, int | float | str]:
-    """Check frame completeness, source quality and preservation of copied audio."""
-    original = probe(source, "v:0")
-    if len(original) != 1:
-        raise ValueError("Expected exactly one selected source video stream")
-    expected = int(original[0]["nb_read_packets"])
-    width, height = int(original[0]["width"]), int(original[0]["height"])
+    """Check frame clocks, decoded quality and preservation of copied audio."""
+    original = read_video_timeline(source)
+    expected = len(original.pts)
     metrics: dict[str, int | float | str] = {
         "frames": expected,
-        "width": width,
-        "height": height,
-        "representation": "full AVC decode; source PSNR by frame order; copied AAC access units",
+        "width": original.width,
+        "height": original.height,
+        "representation": "full AVC decode; source PSNR and SSIM by frame order; packet clocks; copied AAC access units",
     }
     with tempfile.TemporaryDirectory() as directory:
         for engine, candidate in (("mediana", left), ("alternative", right)):
-            video = probe(candidate, "v:0")
-            if len(video) != 1 or int(video[0]["nb_read_packets"]) != expected:
-                raise ValueError(
-                    "Encoded access-unit counts differ from source pictures"
-                )
-            if int(video[0]["width"]) != width or int(video[0]["height"]) != height:
+            video = read_video_timeline(candidate)
+            if (video.width, video.height) != (original.width, original.height):
                 raise ValueError("Encoded dimensions differ from the source")
-            quality, differences = video_quality(
+            for field, setting in compare_video_timing(original, video).items():
+                metrics[f"{engine}_{field}"] = setting
+            psnr, ssim, differences = video_quality(
                 source, candidate, Path(directory) / (engine + ".txt"), expected
             )
-            metrics[engine + "_source_psnr_db"] = quality
+            metrics[engine + "_source_psnr_db"] = psnr
+            metrics[engine + "_source_ssim"] = ssim
             metrics[engine + "_frames_with_pixel_differences"] = differences
     left_audio, right_audio = probe(left, "a:0"), probe(right, "a:0")
     if len(left_audio) != len(right_audio):

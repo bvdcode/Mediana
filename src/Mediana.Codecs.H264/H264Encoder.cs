@@ -10,9 +10,9 @@ using Mediana.Formats;
 
 namespace Mediana.Codecs.H264
 {
-    /// <summary>Progressive Baseline CAVLC or Main CABAC I/P encoding with fixed QP or constrained variable rate and bounded reference storage.
+    /// <summary>Progressive AVC encoding with bounded reference storage. Supports Constrained Baseline CAVLC and Main or High CABAC.
     /// Borrows input frames; returns owned length-prefixed AVC packets. Calls and disposal must not overlap.</summary>
-    public class H264Encoder : IIndependentVideoEncoder
+    public partial class H264Encoder : IIndependentVideoEncoder
     {
         private readonly MediaBufferAllocator allocator;
         private readonly H264EncoderOptions options;
@@ -45,6 +45,7 @@ namespace Mediana.Codecs.H264
             this.format = format;
             color = format.GetColorInterpretation();
             Stream = stream;
+            DecodeTimeLead = GetDecodeTimeLead(options.BidirectionalPrediction, stream.TimeBase);
             this.sequence = sequence;
             this.parameters = parameters;
             this.allocator = allocator;
@@ -54,13 +55,16 @@ namespace Mediana.Codecs.H264
         }
 
         public EncodedStreamInfo Stream { get; }
+        /// <summary>Duration subtracted from the decode timeline to allow reordered pictures without changing presentation times.</summary>
+        public MediaDuration DecodeTimeLead { get; }
 
         TimeSpan IIndependentVideoEncoder.GroupInterval =>
             options.EntropyCoding == H264EntropyCoding.Cabac &&
             options.MacroblockAnalysis == H264MacroblockAnalysis.Fast && rateController is null
                 ? options.KeyFrameInterval : TimeSpan.Zero;
 
-        int IIndependentVideoEncoder.MinimumBufferedFrames => options.TemporalQuantization ? H264TemporalQuantization.Capacity : 1;
+        int IIndependentVideoEncoder.MinimumBufferedFrames => (options.TemporalQuantization ? H264TemporalQuantization.Capacity : 1) +
+            (options.BidirectionalPrediction is null ? 0 : 1);
 
         void IIndependentVideoEncoder.StartGroup(long index)
         {
@@ -138,7 +142,7 @@ namespace Mediana.Codecs.H264
                 }
                 else
                 {
-                    EncodePicture(input, timestamp, durationTicks, RequiresKeyFrame(timestamp), options.Quantizer, [], cancellationToken);
+                    SubmitPicture(input, timestamp, durationTicks, RequiresKeyFrame(timestamp), options.Quantizer, [], cancellationToken);
                 }
                 previousTimestamp = timestamp;
                 previousEnd = endTime;
@@ -158,17 +162,18 @@ namespace Mediana.Codecs.H264
         {
             MediaTimestamp timestamp = window.OpeningTime.Rescale(Stream.TimeBase, TimestampRounding.TowardZero);
             bool keyFrame = RequiresKeyFrame(timestamp);
-            ReadOnlySpan<sbyte> offsets = window.SelectOffsets(keyFrame ? timestamp : lastKeyFrame!.Value, options.KeyFrameInterval, cancellationToken);
+            ReadOnlySpan<sbyte> offsets = !keyFrame && IsQueuedBidirectionalPicture(window, timestamp)
+                ? [] : window.SelectOffsets(keyFrame ? timestamp : lastKeyFrame!.Value, options.KeyFrameInterval, cancellationToken);
             int quantizer = keyFrame ? H264TemporalQuantization.KeyFrameQuantizer(options.Quantizer) : options.Quantizer;
             using VideoFrame frame = window.Take();
-            EncodePicture(frame, timestamp, DurationTicks(frame.Duration!.Value), keyFrame, quantizer, offsets, cancellationToken);
+            SubmitPicture(frame, timestamp, DurationTicks(frame.Duration!.Value), keyFrame, quantizer, offsets, cancellationToken);
         }
 
         private void EncodePicture(VideoFrame input, MediaTimestamp timestamp, long durationTicks, bool keyFrame, int sliceQuantizer,
-            ReadOnlySpan<sbyte> offsets, CancellationToken cancellationToken)
+            ReadOnlySpan<sbyte> offsets, CancellationToken cancellationToken, MediaTimestamp decodeTime, int? pictureOrder = null)
         {
             int number = keyFrame ? 0 : (frameNumber + 1) & 15;
-            int levelBytes = levelBudget.MaximumPacketBytes(timestamp.Value, keyFrame);
+            int levelBytes = levelBudget.MaximumPacketBytes(decodeTime.Value, keyFrame);
             if (levelBytes < 8)
             {
                 throw new NotSupportedException("The H.264 level 4.1 access-unit or coded-picture buffer budget cannot fit the picture.");
@@ -183,7 +188,8 @@ namespace Mediana.Codecs.H264
             }
             if (!keyFrame && options.MotionSearchRange != 0)
             {
-                motionReference ??= new(reference!, options.MotionSearchRange, allocator);
+                motionReference ??= new(reference!, options.MotionSearchRange, allocator,
+                    options.ParallelSliceEncoding && sequence.HeightInMapUnits > 1, options.IntegerMotionSearch);
                 motionReference.Prepare(reference!, cancellationToken);
                 motionReference.RequireIntegerGain = requireIntegerGain;
             }
@@ -193,10 +199,10 @@ namespace Mediana.Codecs.H264
                 stationary ??= new(sequence.WidthInMbs, sequence.HeightInMapUnits, allocator);
             }
             using H264EncodedPicture encoded = H264PictureEncoder.Encode(input, sequence, parameters, reference, keyFrame, number, idrId,
-                allocator, options, budget, ref workspace, cancellationToken, motionReference, keyFrame ? null : stationary, offsets);
+                allocator, options, budget, ref workspace, cancellationToken, motionReference, keyFrame ? null : stationary, offsets, pictureOrder);
             if (keyFrame) { stationary?.Reset(); }
-            levelBudget.Commit(timestamp.Value, keyFrame, encoded.Data.Memory.Length);
-            pending = new MediaPacket(Stream.StreamIndex, encoded.Data, timestamp, timestamp, input.Duration, isKeyFrame: keyFrame);
+            levelBudget.Commit(decodeTime.Value, keyFrame, encoded.Data.Memory.Length);
+            AppendPacket(new MediaPacket(Stream.StreamIndex, encoded.Data, timestamp, decodeTime, input.Duration, isKeyFrame: keyFrame));
             rateController?.Commit(timestamp, encoded.Quantizer, encoded.Data.Memory.Length, keyFrame);
             frameNumber = number;
             if (keyFrame)
@@ -224,16 +230,13 @@ namespace Mediana.Codecs.H264
             {
                 EnsureAvailable();
                 cancellationToken.ThrowIfCancellationRequested();
-                if (pending is null && completed && temporalQuantization is { Count: > 0 } window)
+                if (pending is null && completed)
                 {
-                    EncodePrepared(window, cancellationToken);
-                    if (window.Count == 0)
-                    {
-                        ReleasePictures();
-                    }
+                    DrainPictures(cancellationToken);
                 }
                 MediaPacket? packet = pending;
-                pending = null;
+                pending = nextPacket;
+                nextPacket = null;
                 CodecOutput<MediaPacket> result = packet is not null ? CodecOutput<MediaPacket>.Available(packet)
                     : completed ? CodecOutput<MediaPacket>.EndOfStream : CodecOutput<MediaPacket>.InputRequired;
                 succeeded = true;
@@ -252,7 +255,7 @@ namespace Mediana.Codecs.H264
             {
                 EnsureAvailable();
                 completed = true;
-                if (temporalQuantization is null or { Count: 0 })
+                if (heldPicture is null && (temporalQuantization is null or { Count: 0 }))
                 {
                     ReleasePictures();
                 }
@@ -276,6 +279,7 @@ namespace Mediana.Codecs.H264
                 lastKeyFrame = null;
                 sourceTrend = null;
                 frameNumber = 0;
+                displayOrder = 0;
                 idrId = 0;
                 levelBudget.Reset();
                 rateController?.Reset();
@@ -375,6 +379,8 @@ namespace Mediana.Codecs.H264
         {
             pending?.Dispose();
             pending = null;
+            nextPacket?.Dispose();
+            nextPacket = null;
         }
 
         private void ReleasePictures()
@@ -389,6 +395,7 @@ namespace Mediana.Codecs.H264
             stationary = null;
             temporalQuantization?.Dispose();
             temporalQuantization = null;
+            ReleaseReorderedPictures();
         }
 
         private void Enter()

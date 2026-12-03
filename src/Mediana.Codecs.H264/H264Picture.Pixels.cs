@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.H264
@@ -15,7 +16,7 @@ namespace Mediana.Codecs.H264
 
         public Span<byte> Plane(int index)
         {
-            ObjectDisposedException.ThrowIf(lumaPixels.IsEmpty, this);
+            EnsurePixelsAvailable();
             if (writablePixels is null)
             {
                 throw new InvalidOperationException("Published H.264 picture pixels cannot be modified.");
@@ -25,19 +26,29 @@ namespace Mediana.Codecs.H264
 
         public ReadOnlySpan<byte> ReadPlane(int index)
         {
-            ObjectDisposedException.ThrowIf(lumaPixels.IsEmpty, this);
+            EnsurePixelsAvailable();
             return GetPlane(index).Span;
         }
 
         public MediaBuffer PublishPixels()
         {
-            ObjectDisposedException.ThrowIf(lumaPixels.IsEmpty, this);
+            EnsurePixelsAvailable();
             if (publishedPixels is null)
             {
                 publishedPixels = writablePixels!.Publish();
                 writablePixels = null;
             }
             return publishedPixels.Retain();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void EnsurePixelsAvailable()
+        {
+            if (lumaPixels.IsEmpty)
+            {
+                ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
+                throw new InvalidOperationException("The H.264 syntax workspace has no reconstructed pixels.");
+            }
         }
 
         private Memory<byte> GetPlane(int index) => index switch

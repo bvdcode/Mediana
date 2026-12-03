@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.H264;
+using Mediana.Core.Memory;
 
 namespace Mediana.Tests
 {
@@ -71,6 +72,10 @@ namespace Mediana.Tests
                     H264BitReader bits = new(payload);
                     H264SliceKind kind = selection == 0 ? H264SliceKind.I : H264SliceKind.P;
                     H264SliceHeader blockHeader = header with { Qp = qp, Kind = kind, CabacInitIdc = Math.Max(0, selection - 1) };
+                    if (selection == 1)
+                    {
+                        VerifyEncodedBResiduals(blockHeader with { Kind = H264SliceKind.B }, blocks);
+                    }
                     H264CabacReader reader = new(ref bits, blockHeader);
                     foreach (int[] block in blocks)
                     {
@@ -90,6 +95,37 @@ namespace Mediana.Tests
                         VerifyPrepared(payload, blockHeader, blocks, bits.BitPosition);
                     }
                 }
+            }
+        }
+
+        private static void VerifyEncodedBResiduals(H264SliceHeader header, List<int[]> blocks)
+        {
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            using H264Picture picture = H264Picture.CreateForCoding(header.Sequence, allocator, H264SliceKind.B);
+            using H264CabacMacroblockState state = new(picture, allocator);
+            using H264BitWriter writer = new(allocator, 8192, 0x01);
+            H264CabacEncoder arithmetic = new(writer);
+            H264CabacEncodingSyntax syntax = new(arithmetic, state, picture, H264SliceKind.B, header.Qp, transform8x8: true);
+            foreach (int[] block in blocks)
+            {
+                syntax.WriteLuma8x8(block);
+            }
+            arithmetic.WriteTermination(true);
+            using MediaBuffer packet = writer.TryFinishCompletedRbsp() ?? throw new InvalidDataException("The encoded 8x8 blocks do not fit.");
+            H264BitReader bits = new(packet.Memory.Span[1..]);
+            H264CabacReader reader = new(ref bits, header);
+            Span<int> actual = stackalloc int[64];
+            foreach (int[] expected in blocks)
+            {
+                int count = H264CabacResidual.Read(ref bits, reader, H264ResidualCategory.Luma8x8, 0, actual);
+                if (count != expected.Count(level => level != 0) || !actual.SequenceEqual(expected))
+                {
+                    throw new InvalidDataException($"The encoded 8x8 B residual differs at QP {header.Qp}.");
+                }
+            }
+            if (!reader.Termination(ref bits))
+            {
+                throw new InvalidDataException("The encoded 8x8 B residual interval did not terminate.");
             }
         }
 

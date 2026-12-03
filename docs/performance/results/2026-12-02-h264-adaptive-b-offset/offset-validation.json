@@ -1,0 +1,9 @@
+{
+  "default_sha256": "1b6ab44bd0fe58f2595471bc4965fff4b3174c708be1d0bf2833b5e160383ba0",
+  "negative_offset_sha256": "78d95b4e55ca3de2295211566df6ae05cf01a5e397c87d9110ad97a75a03e8c3",
+  "default_offset": 4,
+  "explicit_default_matches": true,
+  "negative_offset": -1,
+  "rejects_out_of_range": true,
+  "requires_b_pictures": true
+}

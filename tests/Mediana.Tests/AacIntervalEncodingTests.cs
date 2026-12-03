@@ -88,6 +88,20 @@ namespace Mediana.Tests
             Assert.Throws<ArgumentException>(() => AacEncodingInterval.Create(requested, new(new(0, new(1, 1)), new(1, new(1, 7))), 48000));
         }
 
+        [Theory]
+        [InlineData(21_333_333, 42_666_666, 1024, 2048)]
+        [InlineData(21_333_334, 42_666_667, 2048, 3072)]
+        public void IntervalBoundariesCanUseAnIndependentNanosecondClock(long start, long end, long first, long exclusiveEnd)
+        {
+            TimeBase samples = new(1, 48000);
+            TimeBase nanoseconds = new(1, 1_000_000_000);
+            MediaTimeRange source = new(new(0, samples), new(48000, samples));
+            AacEncodingInterval plan = AacEncodingInterval.Create(new(new(start, nanoseconds), new(end, nanoseconds)), source, 48000);
+            Assert.True(plan.HasPackets);
+            Assert.Equal(new MediaTimestamp(first, samples), plan.Output.Start);
+            Assert.Equal(new MediaTimestamp(exclusiveEnd, samples), plan.Output.End);
+        }
+
         private static ProcessingPacket[] Encode(AudioFormat format, MediaTimeRange requested, MediaTimeRange source,
             AacEncoderOptions options, bool bounded)
         {

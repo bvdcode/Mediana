@@ -113,7 +113,9 @@ namespace Mediana.Streaming.Hls
             EncodedStreamInfo encoded = encoder.Stream;
             EncodedStreamInfo output = new(encoded.StreamIndex, encoded.Kind, encoded.CodecId, encoded.Format,
                 encoded.TimeBase, encoded.Configuration.Span, VideoDisplayMatrix.Identity);
-            Mp4VideoTrackDefinition track = new(output, prepared.OutputFormat);
+            long videoOffset = checked(encoder.DecodeTimeLead.Value * output.TimeBase.Numerator);
+            Mp4VideoTrackDefinition track = new(output, prepared.OutputFormat, timestampOffset: videoOffset,
+                presentationEnd: videoOffset == 0 ? null : windows[^1].End);
             IHlsAudioTrack? audio = null;
             if (copyAudioStreamIndex is int audioIndex)
             {
@@ -167,7 +169,12 @@ namespace Mediana.Streaming.Hls
             {
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
             }
-            bool overlap = segmentOptions.ParallelVideoFrameCapacity.HasValue || Environment.ProcessorCount > 1;
+            if (segmentOptions.ParallelVideoGroupLimit is int groups)
+            {
+                ArgumentOutOfRangeException.ThrowIfLessThan(groups, 2, nameof(segmentOptions.ParallelVideoGroupLimit));
+            }
+            bool overlap = segmentOptions.ParallelVideoFrameCapacity.HasValue ||
+                segmentOptions.ParallelVideoGroupLimit.HasValue || Environment.ProcessorCount > 1;
             return WriteSegmentCoreAsync(number, destination, overlap, segmentOptions, cancellationToken);
         }
 
@@ -189,7 +196,8 @@ namespace Mediana.Streaming.Hls
                     {
                         BufferPreparedFrames = overlapVideoPreparation,
                         IndependentGroupFrameCapacity = segmentOptions?.ParallelVideoFrameCapacity,
-                        DiscardUnusedPreroll = true
+                        DiscardUnusedPreroll = true,
+                        IndexedGroups = GetIndexedGroups(segmentOptions)
                     }];
                 if (audio?.CreateRequest(window) is MediaTrackRequest audioRequest) { requests.Add(audioRequest); }
                 await using MediaProcessingSession processing = await engine.OpenProcessingAsync(reader, requests, allocator,
@@ -206,6 +214,16 @@ namespace Mediana.Streaming.Hls
                 return new(number, window.Start, window.Duration, output.BytesWritten);
             }
             finally { Volatile.Write(ref busy, 0); }
+        }
+
+        private IndexedVideoEncodingOptions? GetIndexedGroups(AvcHlsSegmentOptions? segmentOptions)
+        {
+            if (segmentOptions?.ParallelVideoGroupLimit is not int limit || reader is not Mp4Reader mp4 ||
+                mp4.Tracks[inputStream.StreamIndex].SampleEntry != "avc1")
+            {
+                return null;
+            }
+            return new(track.Format, limit);
         }
 
         private static void ValidateWindows(HlsVideoWindow[] windows)

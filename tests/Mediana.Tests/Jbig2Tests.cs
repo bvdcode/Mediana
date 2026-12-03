@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using static Mediana.Tests.Jbig2TestInput;
+using System.Buffers.Binary;
 using Mediana.Codecs.Jbig2;
 using Mediana.Codecs.Png;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
 using Mediana.Processing;
+using static Mediana.Tests.Jbig2TestInput;
 
 namespace Mediana.Tests
 {
@@ -118,6 +119,35 @@ namespace Mediana.Tests
                 }
             }
             Assert.Throws<InvalidDataException>(() => Jbig2Decoder.Decode(data, options: new() { MaximumPages = 1 }));
+        }
+
+        [Theory]
+        [InlineData("mmr-one", true, false)]
+        [InlineData("mmr-one", true, true)]
+        [InlineData("generic-t3-tp1-at1", false, false)]
+        [InlineData("generic-t3-tp1-at1", false, true)]
+        public async Task UnknownLengthImmediateRegionEndsAtItsRowCount(string name, bool mmr, bool randomAccess)
+        {
+            byte[] source = await File.ReadAllBytesAsync(Path.Combine(Root, name + ".jb2"));
+            List<byte[]> parts = Parts(source);
+            uint rows = BinaryPrimitives.ReadUInt32BigEndian(parts[1].AsSpan(4));
+            byte[] unknown = Segment(2, 38, 1, [.. parts[1], .. (mmr ? new byte[2] : []), 0, 0, 0, 0]);
+            BinaryPrimitives.WriteUInt32BigEndian(unknown.AsSpan(10), uint.MaxValue);
+            BinaryPrimitives.WriteUInt32BigEndian(unknown.AsSpan(18), 200_000_000);
+            BinaryPrimitives.WriteUInt32BigEndian(unknown.AsSpan(unknown.Length - 4), rows);
+            byte[] page = Segment(1, 48, 1, parts[0]);
+            byte[] endPage = Segment(3, 49, 1, []), endFile = Segment(4, 51, 0, []);
+            byte[] input = randomAccess
+                ? [.. source.AsSpan(0, 8), 2, .. page.AsSpan(0, 14), .. unknown.AsSpan(0, 14), .. endPage, .. endFile, .. page.AsSpan(14), .. unknown.AsSpan(14)]
+                : [.. page, .. unknown, .. endPage, .. endFile];
+            Jbig2Page bitmap = Assert.Single(Jbig2Decoder.Decode(input).Pages);
+            byte[] expected = await File.ReadAllBytesAsync(Path.Combine(Root, name + ".bin"));
+            Assert.Equal(expected, bitmap.Data.ToArray());
+
+            BinaryPrimitives.WriteUInt32BigEndian(unknown.AsSpan(18), rows + 2);
+            BinaryPrimitives.WriteUInt32BigEndian(unknown.AsSpan(unknown.Length - 4), rows + 3);
+            Assert.Throws<InvalidDataException>(() => Jbig2Decoder.Decode((byte[])[.. page, .. unknown]));
+            Assert.Throws<InvalidDataException>(() => Jbig2Decoder.Decode((byte[])[.. page, .. unknown.AsSpan(0, unknown.Length - 1)]));
         }
 
         [Fact]

@@ -1,0 +1,99 @@
+{
+  "case": "avc-fast-cabac-adaptive-b-30m",
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    0,
+    6
+  ],
+  "physical_cores": "P cores",
+  "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+  "source_resolution": [
+    1280,
+    720
+  ],
+  "source_frame_rate": "24/1",
+  "nb_frames": 43201,
+  "ffmpeg": "6.1.1",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "mediana_codec_revision": "b0c34019",
+  "mediana_executable_sha256": "938a7ebb118dfef40e8ba054bbb82899ecbaaa3465a0cee165dae767da42dfdf",
+  "arguments": {
+    "mediana": [
+      "h264-fast-cabac-transcode",
+      "{input}",
+      "{output}",
+      "25",
+      "groups",
+      "40",
+      "--b-pictures",
+      "--b-qp-offset",
+      "5",
+      "--adaptive-b-transform"
+    ],
+    "alternative": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-xerror",
+      "-threads",
+      "2",
+      "-i",
+      "{input}",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "2",
+      "-preset",
+      "veryfast",
+      "-profile:v",
+      "high",
+      "-level:v",
+      "4.1",
+      "-pix_fmt",
+      "yuv420p",
+      "-crf",
+      "18.58",
+      "-g",
+      "48",
+      "-keyint_min",
+      "48",
+      "-sc_threshold",
+      "0",
+      "-fps_mode",
+      "passthrough",
+      "-mpegts_copyts",
+      "1",
+      "-output_ts_offset",
+      "1",
+      "-muxdelay",
+      "0",
+      "-f",
+      "mpegts",
+      "{output}"
+    ]
+  },
+  "environment": {
+    "DOTNET_PROCESSOR_COUNT": "2",
+    "DOTNET_TieredCompilation": "0"
+  },
+  "storage": "tmpfs",
+  "resource_accounting": "GNU time elapsed, user plus system CPU, and peak RSS.",
+  "other_cpu_estimate": "Pinned core user, nice, system, IRQ, softIRQ and steal seconds less measured process CPU.",
+  "orders": [
+    [
+      "mediana",
+      "alternative"
+    ],
+    [
+      "mediana",
+      "alternative"
+    ],
+    [
+      "alternative",
+      "mediana"
+    ]
+  ]
+}

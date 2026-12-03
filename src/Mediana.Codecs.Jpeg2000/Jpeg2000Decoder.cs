@@ -12,6 +12,10 @@ namespace Mediana.Codecs.Jpeg2000
     {
         /// <summary>Decodes a JP2 container or raw J2K codestream. Unsupported extensions are rejected.</summary>
         public static Jpeg2000Image Decode(ReadOnlyMemory<byte> encoded, Jpeg2000DecodeOptions? options = null, CancellationToken cancellationToken = default)
+            => Decode(encoded, options, 0, 0, cancellationToken);
+
+        internal static Jpeg2000Image Decode(ReadOnlyMemory<byte> encoded, Jpeg2000DecodeOptions? options,
+            int maximumDiscardedLevels, int outputBytesPerPixel, CancellationToken cancellationToken)
         {
             DecodeBudget? budget = new DecodeBudget(options ?? new Jpeg2000DecodeOptions(), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -21,7 +25,7 @@ namespace Mediana.Codecs.Jpeg2000
             }
 
             (ReadOnlyMemory<byte> Stream, ContainerInfo Info) container = Jp2Container.Read(encoded);
-            return new CodestreamDecoder(container.Stream, container.Info, budget).Decode();
+            return new CodestreamDecoder(container.Stream, container.Info, budget).Decode(maximumDiscardedLevels, outputBytesPerPixel);
         }
     }
 }

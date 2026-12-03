@@ -68,7 +68,7 @@ namespace Mediana.Codecs.H264
             int qp = header.Qp;
             H264Picture? stationaryReference = header.Kind == H264SliceKind.P
                 ? H264InterPrediction.FindStationaryReference(result, header, references.L0) : null;
-            H264CabacSpatialSkipRun spatialRun = new(result, header, references, order);
+            H264SpatialSkipRun spatialRun = new(result, header, references, order);
             Span<byte> types = state.Types;
             Span<byte> quantizers = result.Quantizers;
             Span<byte> prediction = stackalloc byte[result.MacroblockBytes];
@@ -99,7 +99,7 @@ namespace Mediana.Codecs.H264
                         continue;
                     }
                 }
-                if (skipped && spatialRun.Enabled && spatialRun.TryRead(ref bits, reader, types, quantizers,
+                if (skipped && spatialRun.Enabled && spatialRun.TryReadCabac(ref bits, reader, types,
                     address, endMacroblock, qp, cancellationToken, out int nextAddress, out nonSkippedFlagRead))
                 {
                     syntax.ResetQuantizerDelta();

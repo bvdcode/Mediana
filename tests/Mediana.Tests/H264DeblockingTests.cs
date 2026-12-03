@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
 
@@ -80,6 +81,59 @@ namespace Mediana.Tests
                     int expected = H264Deblocking.BoundaryStrength(picture, x, y, vertical, edge == 0, references);
                     Assert.Equal(expected, strengths[edge + segment]);
                 }
+            }
+        }
+
+        [Theory]
+        [InlineData(false, 4)]
+        [InlineData(false, 8)]
+        [InlineData(true, 4)]
+        [InlineData(true, 8)]
+        public void ProgressiveMasksMatchScalarAcrossBordersAndTransformModes(bool packed, int step)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, FrameMbsOnly = true };
+            MediaBufferAllocator allocator = new(64 * 1024);
+            using H264Picture picture = H264Picture.CreateForCoding(sequence, allocator, H264SliceKind.B, packedResiduals: packed);
+            using H264Picture first = new(sequence, allocator, H264SliceKind.P);
+            using H264Picture second = new(sequence, allocator, H264SliceKind.P);
+            H264ReferencePicture[] past = [new(first, 0, new(0, 0)), new(second, 1, new(2, 2))];
+            H264ReferencePicture[] future = [past[1], past[0]];
+            picture.Set8x8Transform(1, true);
+            picture.Set8x8Transform(3, step == 8);
+            for (int y = 0; y < 32; y += 4)
+            {
+                for (int x = 0; x < 32; x += 4)
+                {
+                    int index = picture.BlockIndex(0, x, y);
+                    int reference = index % 3 == 0 ? 1 : 0;
+                    picture.SetMotion(H264ReferenceList.L0, x, y, 4, 4, reference, x / 4, -y / 4);
+                    picture.SetMotion(H264ReferenceList.L1, x, y, 4, 4, 1 - reference, x / 4, -y / 4);
+                    picture.Modes[index] = index % 11 == 2 ? (byte)2 : H264Picture.InterMode;
+                    if (!packed && index % 9 == 3)
+                    {
+                        picture.Counts(0)[index] = 1;
+                    }
+                }
+            }
+            if (packed)
+            {
+                Span<uint> flags = MemoryMarshal.Cast<byte, uint>(picture.PackedResidualStorage.Span);
+                flags[1] = 0xcc00;
+                flags[2] = 0x1088;
+                flags[3] = step == 8 ? 0x0033u : 0x2110u;
+            }
+
+            Span<byte> scalar = stackalloc byte[32];
+            Span<byte> masks = stackalloc byte[32];
+            foreach (int firstEdge in new[] { 0, step })
+            {
+                H264DeblockingContext context = new(picture, past, future);
+                context.BeginMacroblock(3);
+                context.FillStrengths(16, 16, true, firstEdge, step, scalar[..16]);
+                context.FillStrengths(16, 16, false, firstEdge, step, scalar[16..]);
+                context.BeginMacroblock(3);
+                context.FillProgressiveStrengths(16, 16, firstEdge, firstEdge, step, masks[..16], masks[16..]);
+                Assert.Equal(scalar.ToArray(), masks.ToArray());
             }
         }
 

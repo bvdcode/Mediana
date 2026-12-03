@@ -1,0 +1,32 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    10,
+    11
+  ],
+  "physical_cores": "E cores",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "mediana_codec_revision": "5da8cc30",
+  "mediana_executable_sha256": "6fdfa2fe57beca285c83d0faaebe1b6617be8070b57db18b37fe8da3a5e1adff",
+  "ffmpeg": "6.1.1",
+  "ffmpeg_executable_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "ffmpeg_encoder": "libx264 veryfast",
+  "ffmpeg_video_threads": 2,
+  "ffmpeg_filter_threads": 1,
+  "ffmpeg_gop_seconds": 2,
+  "segment_seconds": 6,
+  "hls_container": "fMP4",
+  "storage": "tmpfs",
+  "audio_bitrate": 192000,
+  "audio_sample_rate": 48000,
+  "audio_channels": 2,
+  "mediana_settings": {
+    "b_quantizer_offset": 5,
+    "adaptive_b_transform": true,
+    "temporal_quantization": true,
+    "video_groups": 3,
+    "video_frame_capacity": 60,
+    "input_buffer_mib": 320
+  },
+  "repetitions_per_case": 3
+}

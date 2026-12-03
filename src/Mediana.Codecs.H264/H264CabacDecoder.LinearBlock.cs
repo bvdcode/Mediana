@@ -14,7 +14,7 @@ namespace Mediana.Codecs.H264
         {
             EnsureActive();
             int currentRange = range;
-            uint currentDistance = distance;
+            ulong currentDistance = distance;
             try
             {
                 if (!ReadActiveBin(ref bits, ref currentRange, ref currentDistance, ref contexts[coded]))

@@ -10,6 +10,70 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
+            if (arguments.Length is 4 or 5 && arguments[0] == "h264-baseline-transcode")
+            {
+                int bitRate = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                bool parallelSlices = arguments.Length == 5 && (arguments[4] switch
+                {
+                    "slices" => true,
+                    _ => throw new ArgumentException("Expected slices as the optional Baseline scheduling mode.")
+                });
+                return H264EncodingComparison.TranscodeBaselineAsync(arguments[1], arguments[2], bitRate, parallelSlices);
+            }
+            if (arguments.Length >= 5 && arguments[0] == "h264-fast-cabac-transcode")
+            {
+                (bool Buffered, int? FrameCapacity, int FirstOption) scheduling = arguments[4] switch
+                {
+                    "serial" => (false, null, 5),
+                    "buffered" => (true, null, 5),
+                    "groups" when arguments.Length >= 6 =>
+                        (false, int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture), 6),
+                    _ => throw new ArgumentException("Expected serial, buffered or groups followed by a frame capacity.")
+                };
+                bool integerMotionSearch = false;
+                bool bidirectionalPrediction = false;
+                bool adaptiveTransform = false;
+                int? bidirectionalQuantizerOffset = null;
+                for (int index = scheduling.FirstOption; index < arguments.Length; index++)
+                {
+                    switch (arguments[index])
+                    {
+                        case "--integer-motion-search" when !integerMotionSearch:
+                            integerMotionSearch = true;
+                            break;
+                        case "--b-pictures" when !bidirectionalPrediction:
+                            bidirectionalPrediction = true;
+                            break;
+                        case "--adaptive-b-transform" when !adaptiveTransform:
+                            adaptiveTransform = true;
+                            break;
+                        case "--b-qp-offset" when bidirectionalQuantizerOffset is null && index + 1 < arguments.Length:
+                            bidirectionalQuantizerOffset = int.Parse(arguments[++index], System.Globalization.CultureInfo.InvariantCulture);
+                            ArgumentOutOfRangeException.ThrowIfLessThan(bidirectionalQuantizerOffset.Value, -51);
+                            ArgumentOutOfRangeException.ThrowIfGreaterThan(bidirectionalQuantizerOffset.Value, 51);
+                            break;
+                        default:
+                            throw new ArgumentException($"Unexpected Fast CABAC option '{arguments[index]}'.");
+                    }
+                }
+                if (adaptiveTransform && !bidirectionalPrediction)
+                {
+                    throw new ArgumentException("--adaptive-b-transform requires --b-pictures.");
+                }
+                H264BidirectionalEncodingOptions? reordering = bidirectionalPrediction
+                    ? new() { AdaptiveLumaTransform = adaptiveTransform } : null;
+                if (bidirectionalQuantizerOffset is int offset)
+                {
+                    if (reordering is null)
+                    {
+                        throw new ArgumentException("--b-qp-offset requires --b-pictures.");
+                    }
+                    reordering = reordering with { QuantizerOffset = offset };
+                }
+                return H264EncodingComparison.TranscodeFastCabacAsync(arguments[1], arguments[2],
+                    int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered,
+                    scheduling.FrameCapacity, integerMotionSearch, reordering);
+            }
             if (arguments.Length is >= 6 and <= 10 && arguments[0] == "h264-encode")
             {
                 H264EntropyCoding entropy = H264EntropyCoding.Cavlc;
@@ -55,6 +119,10 @@ namespace Mediana.OperationComparison
                 return H264EncodingComparison.RunAsync(arguments[1], arguments[2], int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture),
                     int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture),
                     int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture), entropy, analysis, deblocking, bufferPool);
+            }
+            if (arguments.Length == 2 && arguments[0] == "video-decode-count")
+            {
+                return VideoComparison.RunAsync(arguments[1], null, pooled: true);
             }
             if (arguments.Length != 3)
             {

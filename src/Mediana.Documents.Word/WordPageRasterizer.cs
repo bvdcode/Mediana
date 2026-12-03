@@ -23,10 +23,11 @@ namespace Mediana.Documents.Word
                 switch (item)
                 {
                     case WordFootnotePaint or WordAnchorPaint: break;
+                    case WordUnsupportedPaint unsupported: throw new NotSupportedException(unsupported.Reason);
                     case WordShapePaint shape:
                         if (shape.Fill is Rgba32 shapeFill) { canvas.FillPath(shape.Path, shapeFill, transform, cancellationToken: token); }
                         if (shape.Stroke is Rgba32 shapeStroke)
-                        { canvas.StrokePath(shape.Path, shapeStroke, new StrokeStyle { Width = (float)shape.StrokeWidth }, transform, cancellationToken: token); }
+                        { canvas.StrokePath(shape.Path, shapeStroke, shape.Pen ?? new StrokeStyle { Width = (float)shape.StrokeWidth }, transform, cancellationToken: token); }
                         break;
                     case WordGlyphPaint glyph:
                         Matrix3x2 glyphTransform = Matrix3x2.CreateScale((float)glyph.Scale, (float)-glyph.Scale)
@@ -42,6 +43,9 @@ namespace Mediana.Documents.Word
                         break;
                     case WordImagePaint image:
                         await DrawPictureAsync(image, transform);
+                        break;
+                    case WordTransformPaint transformed:
+                        await DrawAsync(transformed.Children, transformed.Transform * transform);
                         break;
                     case WordInlineGraphicPaint graphic:
                         graphic.Graphic.Draw(canvas, Matrix3x2.CreateScale((float)graphic.Size)

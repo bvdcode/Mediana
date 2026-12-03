@@ -35,6 +35,13 @@ namespace Mediana.Codecs.H264
         public int Count { get; private set; }
         public MediaTimestamp OpeningTime => At(0).Frame!.Timestamp!.Value;
 
+        internal VideoFrame Peek(int index)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            return At(index).Frame!;
+        }
+
         public H264TemporalQuantization(int columns, int rows, MediaBufferAllocator allocator)
         {
             this.columns = columns;

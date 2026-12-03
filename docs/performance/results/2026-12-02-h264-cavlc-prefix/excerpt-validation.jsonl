@@ -1,0 +1,5 @@
+{"case":"film","phase":"validation","frames":865,"picture_sha256":"aadf5326a9a315aa8851c4c81bc532447d36d72bc59febc5cdd79f8061697cf9","all_input_frame_sha256_match_ffmpeg":true}
+{"case":"chapter","phase":"validation","frames":4321,"picture_sha256":"684cd3b0b4125ca267961322f5b436313a6356e3b734879bc02f0e3ea3098aa5","all_input_frame_sha256_match_ffmpeg":true}
+{"case":"join","phase":"validation","frames":913,"picture_sha256":"3fcc8088067da165a4281623c20984d70f838f6c7c042b2629ad2bbea3b697e8","all_input_frame_sha256_match_ffmpeg":true}
+{"case":"phone","phase":"validation","frames":180,"picture_sha256":"cde5dff68cb6eaa362d1f37fe07cb2a6de6b83c59d926f41a7d02527ee63864e","all_input_frame_sha256_match_ffmpeg":true}
+{"case":"synthetic","phase":"validation","frames":432,"picture_sha256":"3c73d1c811ff9be5aac6cdbc3098170b580358a8dbd3a9608d561c4ff401d7ec","all_input_frame_sha256_match_ffmpeg":true}

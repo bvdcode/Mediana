@@ -19,6 +19,34 @@ namespace Mediana.Tests
 {
     public class MatroskaVideoPresentationTests
     {
+        [Theory]
+        [InlineData(33_333_333ul, 33, 67, true)]
+        [InlineData(33_366_666ul, 33, 67, true)]
+        [InlineData(41_708_333ul, 42, 83, true)]
+        [InlineData(33_333_333ul, 33, 87, false)]
+        public async Task RestoresDeclaredCadenceOnlyWhenTheWholeTrackMatches(ulong period, short second, short third, bool regular)
+        {
+            byte[] frame = (await Vp8PayloadsAsync())[0];
+            short[] times = [21, (short)(21 + second), (short)(21 + third)];
+            byte[] data = MatroskaVideoTestData.Document("V_VP8", period,
+                times.Select(time => Block(timestamp: time, payload: frame)).ToArray());
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(data);
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator))
+            {
+                for (int i = times.Length - 1; i >= 0; i--)
+                {
+                    long value = regular ? times[0] * 1_000_000L + (long)period * i : times[i] * 1_000_000L;
+                    MediaTimestamp expected = new(value, new(1, 1_000_000_000));
+                    Assert.Equal(expected, reader.GetPacketTiming(0, i).PresentationTime);
+                    Assert.Equal(expected, reader.GetPresentationUnit(0, i).PresentationTime);
+                    using MediaPacket packet = await reader.ReadPacketAtAsync(0, i);
+                    Assert.Equal(expected, packet.PresentationTime);
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Fact]
         public async Task IndexedAvcDecodeClockOrdersBFramesWithoutAlteringStoredPacketTiming()
         {

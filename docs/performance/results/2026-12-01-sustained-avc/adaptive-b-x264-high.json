@@ -1,0 +1,137 @@
+{
+  "metadata": {
+    "cpu_affinity": [
+      0,
+      6
+    ],
+    "cpu_stat_ticks_per_second": 100,
+    "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "ffmpeg": "6.1.1",
+    "storage": "tmpfs",
+    "source_resolution": [
+      1280,
+      720
+    ],
+    "source_frame_rate": "24/1",
+    "nb_frames": 43201,
+    "resource_accounting": "GNU time elapsed, user plus system CPU, and peak RSS.",
+    "arguments": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-xerror",
+      "-threads",
+      "2",
+      "-i",
+      "{input}",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "2",
+      "-preset",
+      "veryfast",
+      "-profile:v",
+      "high",
+      "-level:v",
+      "4.1",
+      "-pix_fmt",
+      "yuv420p",
+      "-crf",
+      "18.58",
+      "-g",
+      "48",
+      "-keyint_min",
+      "48",
+      "-sc_threshold",
+      "0",
+      "-fps_mode",
+      "passthrough",
+      "-mpegts_copyts",
+      "1",
+      "-output_ts_offset",
+      "1",
+      "-muxdelay",
+      "0",
+      "-f",
+      "mpegts",
+      "{output}"
+    ],
+    "mediana_reference_file": "adaptive-b-offset-full.json",
+    "other_cpu_estimate": "Pinned core user, nice, system, IRQ, softIRQ and steal seconds less measured process CPU."
+  },
+  "measurement": {
+    "role": "x264-high",
+    "elapsed": 378.16,
+    "cpu": 630.1899999999999,
+    "peak_rss_bytes": 180051968,
+    "output_bytes": 656588308,
+    "sha256": "10a649ef54d7fd5ceb18448b4a142c55c821fc05602dba66eba2995da7ccd933",
+    "cpu_before": {
+      "cpu0": [
+        25782197,
+        1057038,
+        7918690,
+        50463852,
+        3750336,
+        0,
+        420153,
+        0,
+        18262,
+        0
+      ],
+      "cpu6": [
+        27902059,
+        1238813,
+        7109053,
+        53344762,
+        4043878,
+        0,
+        31131,
+        0,
+        31021,
+        0
+      ]
+    },
+    "cpu_after": {
+      "cpu0": [
+        25815573,
+        1057078,
+        7919792,
+        50466538,
+        3750393,
+        0,
+        420165,
+        0,
+        18262,
+        0
+      ],
+      "cpu6": [
+        27935206,
+        1238862,
+        7109566,
+        53348474,
+        4044020,
+        0,
+        31133,
+        0,
+        31021,
+        0
+      ]
+    },
+    "output_validation": {
+      "frames": 43201,
+      "width": 1280,
+      "height": 720,
+      "output_bytes": 656588308,
+      "psnr_db": "45.270483",
+      "ssim": 0.990636,
+      "frames_with_pixel_differences": 43047,
+      "first_pts_seconds": "1",
+      "max_relative_pts_deviation_seconds": "1/800",
+      "method": "independent complete decode"
+    }
+  }
+}

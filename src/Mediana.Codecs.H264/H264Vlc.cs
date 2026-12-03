@@ -5,7 +5,12 @@ namespace Mediana.Codecs.H264
 {
     internal class H264Vlc
     {
+        private const int MaximumPrefixWidth = 9;
+        private const int LengthBits = 4;
+        private const int LengthMask = (1 << LengthBits) - 1;
         private readonly int[] branches;
+        private readonly int[] prefixes;
+        private readonly int prefixWidth;
         private readonly (ulong Bits, int Length)[] codes;
 
         public H264Vlc(string[] codes, int[]? symbols = null)
@@ -19,6 +24,7 @@ namespace Mediana.Codecs.H264
             }
             this.codes = new (ulong Bits, int Length)[checked(maximumSymbol + 1)];
             List<int> nodes = [0, 0];
+            int longestCode = 0;
             for (int index = 0; index < codes.Length; index++)
             {
                 string code = codes[index];
@@ -29,6 +35,7 @@ namespace Mediana.Codecs.H264
                     throw new ArgumentException("The H.264 VLC table contains a duplicate symbol.", nameof(symbols));
                 }
                 this.codes[symbol] = entry;
+                longestCode = Math.Max(longestCode, code.Length);
                 int node = 0;
                 for (int bit = 0; bit < code.Length; bit++)
                 {
@@ -58,11 +65,33 @@ namespace Mediana.Codecs.H264
                 }
             }
             branches = nodes.ToArray();
+            prefixWidth = Math.Min(MaximumPrefixWidth, longestCode);
+            prefixes = BuildPrefixes(branches, prefixWidth);
         }
 
         public int Read(ref H264BitReader bits)
         {
-            int node = 0;
+            int prefix = bits.PeekVlcPrefix(prefixWidth, out int bufferedBits);
+            int entry = prefixes[prefix];
+            if (entry > 0)
+            {
+                int length = entry & LengthMask;
+                if (length <= bufferedBits)
+                {
+                    bits.ConsumeVlcPrefix(length);
+                    return entry >> LengthBits;
+                }
+            }
+            else if (entry < 0 && bufferedBits == prefixWidth)
+            {
+                bits.ConsumeVlcPrefix(prefixWidth);
+                return ReadTree(ref bits, -entry);
+            }
+            return ReadTree(ref bits, 0);
+        }
+
+        private int ReadTree(ref H264BitReader bits, int node)
+        {
             while (true)
             {
                 int next = branches[node * 2 + bits.ReadBit()];
@@ -76,6 +105,32 @@ namespace Mediana.Codecs.H264
                 }
                 node = next;
             }
+        }
+
+        private static int[] BuildPrefixes(int[] branches, int width)
+        {
+            int[] table = new int[1 << width];
+            for (int prefix = 0; prefix < table.Length; prefix++)
+            {
+                int node = 0;
+                for (int length = 1; length <= width; length++)
+                {
+                    node = branches[node * 2 + ((prefix >> (width - length)) & 1)];
+                    if (node <= 0)
+                    {
+                        if (node < 0)
+                        {
+                            table[prefix] = ((-node - 1) << LengthBits) | length;
+                        }
+                        break;
+                    }
+                }
+                if (node > 0)
+                {
+                    table[prefix] = -node;
+                }
+            }
+            return table;
         }
 
         public void Write(H264BitWriter bits, int symbol)

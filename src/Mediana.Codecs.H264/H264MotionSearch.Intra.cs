@@ -32,7 +32,7 @@ namespace Mediana.Codecs.H264
 
             int x = Math.Clamp(predicted.X, -limit, limit);
             int y = Math.Clamp(predicted.Y, -limit, limit);
-            if (((x | y) & 3) != 0)
+            if (((x | y) & 3) != 0 && interpolation?.IntegerMotionSearch != true)
             {
                 H264MotionSearch fractional = this;
                 fractional.IncludeChroma();

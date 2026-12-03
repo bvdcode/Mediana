@@ -1,8 +1,9 @@
 The managed H.264 encoder accepts progressive, even-sized 8-bit planar YUV 4:2:0
-and writes level 4.1 AVC: Constrained Baseline with CAVLC or Main with CABAC.
+and writes level 4.1 AVC. CAVLC uses Constrained Baseline. CABAC uses Main by
+default and High with adaptive B-picture transforms.
 Each input becomes one access unit.
 IDR pictures start independently decodable groups; P pictures reference the
-preceding reconstructed picture. DTS equals PTS, with no picture reordering.
+preceding reconstructed picture. The default I/P sequence uses identical DTS and PTS.
 
 ## Stream contract
 
@@ -36,20 +37,45 @@ the previous IDR, including on variable-cadence input. The first input at or
 after the interval starts the next group. Its default is two seconds; zero
 selects an IDR for every input. Negative intervals fail creation. P pictures use
 one short-term reference, sliding reference marking and modulo-16 `frame_num`.
-IDR resets reference numbering and picture order. SPS/VUI declares one reference,
-no reordered pictures and the configured motion-vector range. All-IDR mode
-declares no retained reference.
+IDR resets reference numbering and picture order. The default SPS/VUI declares one
+reference and the configured motion-vector range. All-IDR mode declares no retained
+reference.
 
-The encoder borrows input only during `TrySend`. It retains one reconstructed
-reference and at most one owned output packet. Encoding allocates a current
-reconstruction while the previous reference remains live; storage is bounded by
-picture dimensions and `MaximumPacketBytes`. All pictures and packets use the
-caller's allocator. Receive pending output before sending more input.
-`CompleteInput` releases the reference and permits draining the final packet.
+The encoder borrows input during `TrySend` and takes its own lease for any
+frame retained by optional lookahead or reordering. The default encoder
+retains one reconstructed reference and at most one owned output packet.
+Encoding allocates a current reconstruction while the reference remains live.
+Storage is bounded by picture dimensions and `MaximumPacketBytes`. All
+pictures and packets use the caller's allocator. Receive pending output before
+sending more input. After `CompleteInput`, drain until `EndOfStream`.
 `Reset` discards pending output, reference state and timing; the next accepted
 frame starts a new IDR sequence. Cancellation/failure releases retained state
 and requires reset or disposal. Returned packets survive both operations.
 Calls and disposal must not overlap.
+
+## Bidirectional prediction
+
+Set `H264EncoderOptions.BidirectionalPrediction` on fixed-quantizer Fast CABAC
+with a positive IDR interval. The encoder can place one non-reference B picture
+between two reconstructed anchors in a closed GOP. It reorders adjacent
+equal-duration frames up to `MaximumFrameDuration`, which defaults to 100 ms.
+Variable-duration pairs, gaps and GOP boundaries use predictive anchors.
+`QuantizerOffset` adjusts the base QP of B pictures.
+`AdaptiveLumaTransform` signals High Profile and samples prediction residuals
+to select the luma transform for each non-reference B picture. It selects
+8×8 when the samples estimate fewer coded bits at equal or lower reconstruction
+error. I and P pictures use their existing 4×4 transforms.
+
+Packets arrive in decode order. Presentation timestamps and durations retain
+their input values. `H264Encoder.DecodeTimeLead` gives the exact stream-clock
+offset to allow up to one picture of reorder, including an initial negative DTS
+for a stream starting at zero. Containers can shift stored timestamps and map
+them back to the presentation timeline. MPEG-TS writers need an offset that
+covers the decode lead and their PCR allowance.
+
+One additional input slot covers picture reordering. Independent GOP encoding
+requires at least two slots, or eight with temporal quantization. After submitting
+a frame, receive every available packet before submitting the next frame.
 
 ## Prediction and residual coding
 
@@ -124,6 +150,9 @@ One bounded luma neighborhood shares half-sample interpolation between candidate
 quarter positions average the required clipped samples. SIMD processes 16 differences together. A candidate is
 discarded when its partial luma error already exceeds the best complete error.
 This search does not promise a global optimum or a rate/distortion optimum.
+`H264EncoderOptions.IntegerMotionSearch` considers full-pixel luma candidates
+and retains the integer reference and coarse level only. Chroma interpolation
+still follows the selected displacement.
 
 `RateDistortion` additionally checks distinct integer search seeds from the left,
 top, top-right and top-left macroblocks of the current picture and the colocated,
@@ -156,8 +185,7 @@ bits. NAL accounting reserves Annex B delimiters and repeated IDR parameter sets
 A picture may exceed the bitrate multiplied by its own duration when the buffer
 has room. Fixed QP remains fixed; an exhausted level budget rejects the picture.
 These admission bounds do not supply a complete Annex C HRD timing schedule or
-a target bitrate. The encoder uses one past reference; it does not produce B
-pictures or multiple-reference prediction.
+a target bitrate. Predictive anchors use one past reference.
 
 [Fractional motion search](h264-fractional-motion.md) describes scratch storage,
 independent selection checks and complete CPU/quality measurements.

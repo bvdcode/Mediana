@@ -8,6 +8,8 @@
     <ProjectReference Include="../../src/Mediana.Documents.Excel/Mediana.Documents.Excel.csproj" />
     <ProjectReference Include="../../src/Mediana.Documents.Xls/Mediana.Documents.Xls.csproj" />
     <ProjectReference Include="../../src/Mediana.Documents.Xlsx/Mediana.Documents.Xlsx.csproj" />
+    <ProjectReference Include="../../src/Mediana.Documents.OpenDocument/Mediana.Documents.OpenDocument.csproj" />
+    <ProjectReference Include="../../src/Mediana.Images.Tgs/Mediana.Images.Tgs.csproj" />
     <ProjectReference Include="../../src/Mediana.Documents.Word/Mediana.Documents.Word.csproj" />
     <ProjectReference Include="../../src/Mediana.Documents.Pdf/Mediana.Documents.Pdf.csproj" />
     <Compile Include="../Shared/DocumentPackageTestData.cs" Link="DocumentPackageTestData.cs" />

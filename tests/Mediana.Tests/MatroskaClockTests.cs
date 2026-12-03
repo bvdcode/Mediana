@@ -51,6 +51,46 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(44100)]
+        [InlineData(48000)]
+        [InlineData(64000)]
+        [InlineData(96000)]
+        public async Task CodecDelayBetweenClockTicksKeepsExactAudioStepsAndPreservesGaps(int rate)
+        {
+            const int codecDelay = 333333;
+            const int samples = 1024;
+            TimeBase milliseconds = new(1, 1000);
+            TimeBase nanoseconds = new(1, 1_000_000_000);
+            byte[] configuration = AacConfiguration.Create(rate, 1).ToAudioSpecificConfig();
+            byte[] track = Field(0xAE, [.. TrackFields(), .. Field(0xE1, [.. Float(0xB5, rate), .. Unsigned(0x9F, 1)]),
+                .. Unsigned(0x56AA, codecDelay), .. Field(0x63A2, configuration)]);
+            short[] times = Enumerable.Range(0, 10).Select(i => (short)(i * samples * 1000 / rate + (i >= 5 ? 20 : 0))).ToArray();
+            byte[] cluster = Cluster([Unsigned(0xE7, 0), .. times.Select(time => Block(timestamp: time))]);
+            byte[] data = Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, track), cluster);
+            MediaBufferAllocator allocator = new(131072);
+            await using EbmlElementTestSource source = new(data);
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator))
+            {
+                MediaTimestamp origin = default;
+                for (int i = 0; i < times.Length; i++)
+                {
+                    using MediaPacket packet = await reader.ReadPacketAtAsync(0, i);
+                    MediaTimestamp time = packet.PresentationTime!.Value;
+                    if (i is 0 or 5)
+                    {
+                        origin = time;
+                        long declared = new MediaTimestamp(times[i], milliseconds).Rescale(nanoseconds, TimestampRounding.TowardZero).Value - codecDelay;
+                        Assert.Equal(new MediaTimestamp(declared, nanoseconds), time.Rescale(nanoseconds, TimestampRounding.NearestEven));
+                    }
+                    Assert.Equal(0, time.TimeBase.Denominator % rate);
+                    Assert.Equal(origin.Value + (long)(i % 5) * samples * (time.TimeBase.Denominator / rate), time.Value);
+                    Assert.Equal(time, reader.GetPacketTiming(0, i).PresentationTime);
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Fact]
         public Task SegmentDurationUsesExactFloatScaleAndNearestEvenNanoseconds() => MatroskaClockTestInput.VerifySegmentDurationsAsync();
 

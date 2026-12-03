@@ -17,6 +17,46 @@ namespace Mediana.Tests
         public void PairedByteResidualsMatchIndependentMatrixAndQuantization() => H264BlockPairTestInput.Verify();
 
         [Fact]
+        public void InterLumaGroupsMatchPairQuantizationAndPreserveTheCodedPattern()
+        {
+            Random random = new(143928);
+            byte[] source = new byte[256];
+            byte[] prediction = new byte[256];
+            int[] expected = new int[256];
+            int[] actual = new int[256];
+            for (int qp = 0; qp <= 51; qp++)
+            {
+                for (int changedGroup = 0; changedGroup < 4; changedGroup++)
+                {
+                    random.NextBytes(source);
+                    source.CopyTo(prediction, 0);
+                    (int x, int y) = H264Picture.LumaBlockPosition(changedGroup * 4);
+                    for (int row = 0; row < 8; row++)
+                    {
+                        random.NextBytes(prediction.AsSpan((y + row) * 16 + x, 8));
+                    }
+
+                    int expectedPattern = 0;
+                    for (int block = 0; block < 16; block += 2)
+                    {
+                        (int blockX, int blockY) = H264Picture.LumaBlockPosition(block);
+                        int offset = blockY * 16 + blockX;
+                        Span<int> levels = expected.AsSpan(block * 16, 32);
+                        H264ForwardTransform.QuantizePair(source.AsSpan(offset), 16, prediction.AsSpan(offset), 16,
+                            qp, levels[..16], levels[16..]);
+                        if (levels.ContainsAnyExcept(0))
+                        {
+                            expectedPattern |= 1 << (block / 4);
+                        }
+                    }
+
+                    Assert.Equal(expectedPattern, H264InterEncoder.AnalyzeLuma(source, qp, prediction, actual));
+                    Assert.Equal(expected, actual);
+                }
+            }
+        }
+
+        [Fact]
         public void QuantizationMatchesScalarEquationsAtAllQuantizersAndRoundingBoundaries() => H264ForwardQuantizationTestInput.Verify();
 
         [Fact]

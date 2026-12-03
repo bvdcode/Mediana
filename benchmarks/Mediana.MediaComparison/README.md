@@ -36,6 +36,7 @@ API definitions are in the
 
 Install validation dependencies with
 `python3 -m pip install -r benchmarks/Mediana.MediaComparison/requirements.txt`.
+The runner checks that its validation process starts before timing either engine.
 Install GNU time as the `time` executable, or supply its absolute path through
 `--variable resource_timer=<executable>`.
 
@@ -71,6 +72,8 @@ its imports and buffers out of subsequent measured children. Every repeat hashes
 the complete output. A byte-identical pair reuses its first full sample comparison
 within the same case and immutable input; changed output requires a new comparison.
 The validation record identifies the source repetition and method.
+Transport validation checks every video packet for strictly increasing DTS and
+reports the maximum PTS deviation from the source after normalizing the start.
 
 CPU is Linux `wait4` user + system time for the specific child, including the
 GNU time launcher and descendants it waits for. Peak RSS is GNU time's child
@@ -122,10 +125,11 @@ and a finalized VOD playlist is required. Use `soffice.bin` directly, with a fre
 `UserInstallation` profile per invocation, for LibreOffice comparisons.
 
 Image validation converts declared ICC profiles to sRGB outside timing. Encoding
-comparisons also measure decoded error against the common source image. Transport
-validation decodes every picture against the original by frame order, checks
-access-unit counts and records source PSNR in dB. Copied AAC is fingerprinted with
-canonical ADTS headers. Frame-order PSNR does not establish timestamp equality.
+comparisons also measure decoded error against the common source image.
+Transport validation decodes every picture against the original by frame order,
+checks access-unit counts and records source PSNR in dB and SSIM. Copied AAC is
+fingerprinted with canonical ADTS headers. Timestamp equality requires a
+separate packet comparison.
 
 Input preparation is separate from timing. Install `requirements-inputs.txt` for
 the authored Office fixtures. `prepare_images.py` creates photograph variants,
@@ -133,6 +137,19 @@ a dense MMR page and a vector scene; `prepare_documents.py` creates fixed-geomet
 DOCX/PPTX and a 400,000-cell XLSX with 80,000 cached formulas.
 `prepare_webp_animation.py` encodes complete reference RGBA frames. Input geometry,
 reference versions, preparation options and hashes belong in each result report.
+## Video decode through EOF
+
+The count-only operation reads the first video track, releases each decoded
+frame and reports frame count, CPU, elapsed time, peak RSS and retained
+allocator bytes. The separate pooled operation records per-frame SHA-256
+for pixel validation. See the
+[decode-only measurements](../../docs/performance/results/2026-12-01-sustained-avc/README.md#decode-to-end-of-stream).
+
+```sh
+Mediana.OperationComparison video-decode-count input.mp4
+Mediana.OperationComparison video-pooled input.mp4 output.sha256
+```
+
 ## H.264 encoder comparison input
 
 The operation consumer accepts progressive, even-sized 8-bit YUV420 YUV4MPEG2 input
@@ -158,6 +175,31 @@ EOF, checks encoder completion and reports CPU, elapsed time, process peak RSS,
 managed allocation totals and encoded packet bytes. It checks that all owned
 media storage has been released. This separates encoding from source decoding;
 whole-operation transcode measurements remain a separate workload.
+
+The complete video-only MP4 comparisons write MPEG-TS with two-second IDR
+intervals. Baseline/CAVLC uses buffered preparation, a target bitrate in bits
+per second and a two-second rate-control buffer. The optional `slices` mode
+allows two independent row slices per Baseline picture. Fast CABAC uses deblocking
+and temporal quantization with a fixed base QP. Its `groups` mode takes the
+maximum number of queued and encoder-held input frames. Append
+`--integer-motion-search` to measure Fast CABAC using full-pixel luma
+motion displacements. Append `--b-pictures` to allow a single non-reference
+B picture between eligible anchors. The options can be used together. With
+`--b-pictures`, `--adaptive-b-transform` uses High Profile with adaptive B-picture luma transforms.
+Use `--b-qp-offset` with `--b-pictures` to vary the B-picture quantizer
+independently for calibrated size and quality comparisons. The offset defaults to 4.
+
+```sh
+Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000
+Mediana.OperationComparison h264-baseline-transcode input.mp4 output.ts 10000000 slices
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 buffered
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 26 groups 40 --integer-motion-search
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --integer-motion-search
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --adaptive-b-transform
+Mediana.OperationComparison h264-fast-cabac-transcode input.mp4 output.ts 25 groups 40 --b-pictures --b-qp-offset 5
+```
 
 The operation client also measures complete ALAC/M4A and DTS Core/MKV audio:
 

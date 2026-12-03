@@ -222,6 +222,12 @@ bytes; existing-output and failed-export checks preserve destination ownership.
 
 ## Encoding HLS video variants
 
+For indexed Matroska, a video track follows its declared frame duration when
+all picture timestamps agree with that cadence within one native track tick.
+Explicit block durations and timestamps outside that tolerance retain their
+container timing. Audio processing advances by decoded samples and uses a
+sample-compatible clock. Segment boundaries can use a separate video clock.
+
 ```sh
 mediana hls encode input.mp4 output-hls --video-only --segment-ms 6000 --qp 26 --widths 1280 640
 mediana hls encode input.mp4 output-av --audio-stream 1 --segment-ms 6000 --qp 26 --widths 1280 640

@@ -1,0 +1,147 @@
+{
+  "metadata": {
+    "revision": "8b9e17759c171d87bda9112e688746160a9171ce",
+    "mediana_sha256": "40beaeb5ede6e2315e521685c4cbfb1909fb627fecb47c2b3b9f0a403bc20d8a",
+    "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpus": [
+      0,
+      6
+    ],
+    "repeats": 1,
+    "scope": "fresh process, complete command, warm filesystem cache",
+    "output_storage": "temporary decoded pair, validation and removal outside timing",
+    "resource_accounting": {
+      "cpu": "wait4 user + system, including GNU time and waited descendants",
+      "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+      "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+    },
+    "manifest": [
+      {
+        "id": "avc-fast-cabac-transcode-30m",
+        "input": "video-30m.mp4",
+        "output_extension": ".ts",
+        "description": "Complete 30-minute Fast CABAC transcode, fixed QP26 and 40-frame independent group queue, compared with x264 veryfast CRF 18.45.",
+        "mediana": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "mediana",
+          "arguments": [
+            "h264-fast-cabac-transcode",
+            "{input}",
+            "{output}",
+            "26",
+            "groups",
+            "40"
+          ]
+        },
+        "alternative": {
+          "environment": {},
+          "output": "{output}",
+          "tool": "ffmpeg",
+          "arguments": [
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-threads",
+            "2",
+            "-i",
+            "{input}",
+            "-map",
+            "0:v:0",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-threads",
+            "2",
+            "-preset",
+            "veryfast",
+            "-profile:v",
+            "main",
+            "-level:v",
+            "4.1",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "18.45",
+            "-g",
+            "48",
+            "-keyint_min",
+            "48",
+            "-sc_threshold",
+            "0",
+            "-fps_mode",
+            "passthrough",
+            "-mpegts_copyts",
+            "1",
+            "-output_ts_offset",
+            "1",
+            "-muxdelay",
+            "0",
+            "-f",
+            "mpegts",
+            "{output}"
+          ]
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "case": "avc-fast-cabac-transcode-30m",
+        "filename": "video-30m.mp4",
+        "bytes": 1259053613,
+        "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313"
+      }
+    ]
+  },
+  "measurements": [
+    {
+      "case": "avc-fast-cabac-transcode-30m",
+      "engine": "mediana",
+      "repetition": 1,
+      "elapsed_seconds": 517.9902531990083,
+      "cpu_seconds": 973.824391,
+      "peak_rss_bytes": 173801472,
+      "exit_code": 0,
+      "timed_out": false,
+      "output_bytes": 907384256,
+      "output_sha256": "1667325c5d24070af3871044cdaa432d67d3c1f65c3c7f0f580877322901dc77"
+    },
+    {
+      "case": "avc-fast-cabac-transcode-30m",
+      "engine": "alternative",
+      "repetition": 1,
+      "elapsed_seconds": 408.35648489999585,
+      "cpu_seconds": 678.9139690000001,
+      "peak_rss_bytes": 180813824,
+      "exit_code": 0,
+      "timed_out": false,
+      "output_bytes": 674805884,
+      "output_sha256": "384887cc6c00a6f22392dc8fa7b9ef518f6f0d924aa7afae0ef7666ef4b7bfc9"
+    }
+  ],
+  "validation": [
+    {
+      "case": "avc-fast-cabac-transcode-30m",
+      "repetition": 1,
+      "validation_succeeded": true,
+      "frames": 43201,
+      "width": 1280,
+      "height": 720,
+      "representation": "Full video-only AVC decode, source PSNR and SSIM by frame order, and packet clocks",
+      "mediana_first_pts_seconds": "1",
+      "mediana_max_relative_pts_deviation_seconds": "1/180000",
+      "mediana_source_psnr_db": "45.404394",
+      "mediana_source_ssim": 0.9878,
+      "mediana_frames_with_pixel_differences": 43129,
+      "alternative_first_pts_seconds": "1",
+      "alternative_max_relative_pts_deviation_seconds": "1/800",
+      "alternative_source_psnr_db": "45.403264",
+      "alternative_source_ssim": 0.990958,
+      "alternative_frames_with_pixel_differences": 43047,
+      "validation_method": "complete output comparison",
+      "source_validation_repetition": 1
+    }
+  ]
+}

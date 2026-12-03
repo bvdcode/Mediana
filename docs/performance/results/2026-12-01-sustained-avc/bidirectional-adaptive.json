@@ -1,0 +1,314 @@
+{
+  "metadata": {
+    "cpus": [
+      0,
+      6
+    ],
+    "cpu_stat_ticks_per_second": 100,
+    "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+    "runtime": "Release .NET 11 Native AOT x86-64-v3",
+    "ffmpeg": "6.1.1",
+    "environment": {
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "DOTNET_TieredCompilation": "0"
+    },
+    "storage": "tmpfs",
+    "mediana_executable_sha256": "2fa09e2bde32a040e8f669ad2ba5e859b540d5f9dd542257ff9b2a8b0ab9addc",
+    "arguments": {
+      "mediana-b": [
+        "h264-fast-cabac-transcode",
+        "{input}",
+        "{output}",
+        "25",
+        "groups",
+        "40",
+        "--b-pictures"
+      ],
+      "mediana-adaptive": [
+        "h264-fast-cabac-transcode",
+        "{input}",
+        "{output}",
+        "25",
+        "groups",
+        "40",
+        "--b-pictures"
+      ],
+      "ffmpeg": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-threads",
+        "2",
+        "-i",
+        "{input}",
+        "-map",
+        "0:v:0",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-threads",
+        "2",
+        "-preset",
+        "veryfast",
+        "-profile:v",
+        "main",
+        "-level:v",
+        "4.1",
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        "18.45",
+        "-g",
+        "48",
+        "-keyint_min",
+        "48",
+        "-sc_threshold",
+        "0",
+        "-fps_mode",
+        "passthrough",
+        "-mpegts_copyts",
+        "1",
+        "-output_ts_offset",
+        "1",
+        "-muxdelay",
+        "0",
+        "-f",
+        "mpegts",
+        "{output}"
+      ]
+    },
+    "mediana_transform_selection": {
+      "mediana-b": "4x4",
+      "mediana-adaptive": "4x4 or 8x8 selected per non-reference B picture from up to 48 macroblocks"
+    },
+    "execution_order": [
+      "mediana-b",
+      "mediana-adaptive",
+      "ffmpeg"
+    ],
+    "resource_accounting": "GNU time elapsed, user plus system CPU, and peak RSS."
+  },
+  "measurements": [
+    {
+      "engine": "mediana-b",
+      "elapsed_seconds": 461.02,
+      "cpu_seconds": 878.3100000000001,
+      "peak_rss_bytes": 196345856,
+      "output_bytes": 906216212,
+      "output_sha256": "a29cd0a702cfe8aa85c35d39a5c8c5b913ac7aaa7258f392a4962def26bbb8fb",
+      "cpu_before": {
+        "cpu0": [
+          24704984,
+          1038096,
+          7856310,
+          50240720,
+          3710726,
+          0,
+          416926,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26810044,
+          1215707,
+          7055180,
+          53116213,
+          4003239,
+          0,
+          30959,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24749188,
+          1038353,
+          7857044,
+          50241520,
+          3710752,
+          0,
+          416936,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26854767,
+          1215979,
+          7055584,
+          53116861,
+          4003259,
+          0,
+          30959,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 27.73,
+      "output_validation": {
+        "frames": 43201,
+        "psnr_db": "45.295282",
+        "ssim": 0.987919,
+        "frames_with_pixel_differences": 43129,
+        "strictly_increasing_dts": true,
+        "first_pts_seconds": "1",
+        "max_relative_pts_deviation_seconds": "1/180000",
+        "width": 1280,
+        "height": 720,
+        "method": "full transport digest matches independent decode"
+      }
+    },
+    {
+      "engine": "mediana-adaptive",
+      "elapsed_seconds": 536.26,
+      "cpu_seconds": 991.01,
+      "peak_rss_bytes": 180355072,
+      "output_bytes": 892484692,
+      "output_sha256": "5efc1bc5dec311669c5ebc1dd98ad15807384f083d9f9aeafc609977eefe64d5",
+      "cpu_before": {
+        "cpu0": [
+          24749207,
+          1038356,
+          7857047,
+          50241565,
+          3710752,
+          0,
+          416936,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26854772,
+          1215986,
+          7055586,
+          53116919,
+          4003259,
+          0,
+          30959,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24799345,
+          1038991,
+          7858460,
+          50242670,
+          3710986,
+          0,
+          416953,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26905809,
+          1216746,
+          7056125,
+          53117899,
+          4003528,
+          0,
+          30960,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 54.39,
+      "output_validation": {
+        "frames": 43201,
+        "width": 1280,
+        "height": 720,
+        "output_bytes": 892484692,
+        "psnr_db": "45.356625",
+        "ssim": 0.988095,
+        "frames_with_pixel_differences": 43129,
+        "first_pts_seconds": "1",
+        "max_relative_pts_deviation_seconds": "1/180000",
+        "method": "independent complete decode",
+        "strictly_increasing_dts": true
+      }
+    },
+    {
+      "engine": "ffmpeg",
+      "elapsed_seconds": 444.14,
+      "cpu_seconds": 714.5600000000001,
+      "peak_rss_bytes": 183418880,
+      "output_bytes": 674805884,
+      "output_sha256": "384887cc6c00a6f22392dc8fa7b9ef518f6f0d924aa7afae0ef7666ef4b7bfc9",
+      "cpu_before": {
+        "cpu0": [
+          24815686,
+          1039992,
+          7861071,
+          50245104,
+          3711083,
+          0,
+          416968,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26922091,
+          1218030,
+          7058911,
+          53120113,
+          4003633,
+          0,
+          30964,
+          0,
+          31021,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu0": [
+          24853214,
+          1041556,
+          7863385,
+          50247599,
+          3711194,
+          0,
+          416983,
+          0,
+          18262,
+          0
+        ],
+        "cpu6": [
+          26959587,
+          1219878,
+          7060568,
+          53123073,
+          4003798,
+          0,
+          30969,
+          0,
+          31021,
+          0
+        ]
+      },
+      "estimated_other_cpu_seconds_on_pinned_cores": 109.71,
+      "output_validation": {
+        "frames": 43201,
+        "width": 1280,
+        "height": 720,
+        "psnr_db": "45.403264",
+        "ssim": 0.990958,
+        "frames_with_pixel_differences": 43047,
+        "first_pts_seconds": "1",
+        "max_relative_pts_deviation_seconds": "1/800",
+        "strictly_increasing_dts": true,
+        "method": "full transport digest matches independent decode"
+      }
+    }
+  ]
+}

@@ -31,6 +31,7 @@ namespace Mediana.Cli
         };
         internal static PdfReaderOptions PdfReaderOptions { get; } = new()
         {
+            AllowTrailingJpegData = true,
             MaximumInputBytes = Array.MaxLength,
             MaximumDecodedBytes = Array.MaxLength,
             MaximumImageBytes = Array.MaxLength,

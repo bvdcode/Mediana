@@ -57,15 +57,22 @@ namespace Mediana.Tests
             Assert.Equal(375, controller.Prepare(new(long.MinValue, clock), 1, true).MaximumBytes);
         }
 
-        [Fact]
-        public void AnImpossibleBudgetFaultsWithoutPublishingOrRetainingInput()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnImpossibleBudgetFaultsWithoutPublishingOrRetainingInput(bool parallelSlices)
         {
             MediaBufferAllocator allocator = new(65536);
             VideoFormat format = H264EncoderTests.Format(32, 32);
             using VideoFrame frame = H264EncoderTests.Frame(format, allocator, 0);
             long inputBytes = allocator.AllocatedBytes;
             using H264Encoder encoder = H264Encoder.Create(format, new(1, 1000), allocator,
-                new() { Quantizer = 0, RateControl = new() { BitRate = 64, BufferDuration = TimeSpan.FromSeconds(1) } });
+                new()
+                {
+                    Quantizer = 0,
+                    ParallelSliceEncoding = parallelSlices,
+                    RateControl = new() { BitRate = 64, BufferDuration = TimeSpan.FromSeconds(1) }
+                });
             NotSupportedException failure = Assert.Throws<NotSupportedException>(() => encoder.TrySend(frame));
             Assert.Contains("QP51", failure.Message);
             Assert.Throws<InvalidOperationException>(() => encoder.Receive());

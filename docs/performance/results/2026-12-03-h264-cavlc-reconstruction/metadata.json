@@ -1,0 +1,21 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    2,
+    4
+  ],
+  "physical_cores": "P cores",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "repetitions_per_case": 3,
+  "mediana_codec_revision": "284c8c93",
+  "reference_codec_revision": "4cce08da",
+  "shared_cabac_revision": "4cce08da",
+  "transcode_sha256": {
+    "control": "d4413652e5d9aed1e0dc84c78853d24e4ef0d1b3f8a088f460e38a4545a9d01c",
+    "local": "8344329d9f08e86e7a928a1fc8a01053926fc8b945f8f7bb538f8a721abcbab5"
+  },
+  "hls_sha256": {
+    "control": "182b82495a1afa1bb7888aa83173a41975ea79f10c588f8efccf91e351b7e492",
+    "local": "2fdd908277d676e45729451e2b3b7ce8f007b86688ddc49568a2344636e22a7d"
+  }
+}

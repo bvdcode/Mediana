@@ -46,10 +46,14 @@ namespace Mediana.Codecs.H264
             => TryWrite(new H264CavlcEncodingSyntax(bits, target), target, x, y, qp, pattern, prediction, coefficients);
 
         public static bool TryWrite<TSyntax>(TSyntax syntax, H264Picture target, int x, int y, int qp, int pattern,
-            ReadOnlySpan<byte> prediction, ReadOnlySpan<int> coefficients) where TSyntax : IH264EncodingSyntax
+            ReadOnlySpan<byte> prediction, ReadOnlySpan<int> coefficients, bool reconstruct = true) where TSyntax : IH264EncodingSyntax
         {
             if (pattern == 0)
             {
+                if (!reconstruct)
+                {
+                    return true;
+                }
                 for (int plane = 1; plane <= 2; plane++)
                 {
                     target.WriteZeroResidualBlock(plane, x, y, 8, prediction.Slice((plane - 1) * 64, 64), 8);
@@ -61,11 +65,18 @@ namespace Mediana.Codecs.H264
             {
                 return false;
             }
-            int chromaQp = H264InverseTransform.ChromaQp(qp, 0);
+            if (pattern == 1 && !reconstruct)
+            {
+                return true;
+            }
+            int chromaQp = reconstruct ? H264InverseTransform.ChromaQp(qp, 0) : 0;
             Span<int> scaledDc = stackalloc int[4];
             for (int plane = 1; plane <= 2; plane++)
             {
-                H264InverseTransform.ChromaDc(coefficients.Slice(120 + (plane - 1) * 4, 4), chromaQp, scaledDc);
+                if (reconstruct)
+                {
+                    H264InverseTransform.ChromaDc(coefficients.Slice(120 + (plane - 1) * 4, 4), chromaQp, scaledDc);
+                }
                 for (int index = 0; index < 4; index++)
                 {
                     int blockX = index % 2 * 4;
@@ -76,6 +87,11 @@ namespace Mediana.Codecs.H264
                         plane, x + blockX, y + blockY, levels, out count))
                     {
                         return false;
+                    }
+                    if (!reconstruct)
+                    {
+                        target.StoreCount(plane, x + blockX, y + blockY, count);
+                        continue;
                     }
                     if (count == 0 && scaledDc[index] == 0)
                     {

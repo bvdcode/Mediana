@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Mediana.Documents.Word/Mediana.Documents.Word.csproj" />
+  </ItemGroup>
+</Project>

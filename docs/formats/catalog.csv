@@ -174,9 +174,9 @@ basis-etc1s,GPU texture coding,Basis Universal,ETC1S / BasisLZ,texture-codec,.ba
 basis-uastc,GPU texture coding,Basis Universal,UASTC,texture-codec,.basis .ktx2,B,ktx;gltf,
 avc-constrained-baseline,Video codecs and substantial profiles,H.264 / AVC,Constrained Baseline,video-codec,.h264 .264,A,h264,Current decoder subset and fixed-QP I/P encoder; complete profile coverage remains open.
 avc-baseline,Video codecs and substantial profiles,H.264 / AVC,Baseline,video-codec,.h264 .264,A,h264,Includes tools beyond the constrained profile; do not inherit its completion.
-avc-main,Video codecs and substantial profiles,H.264 / AVC,Main,video-codec,.h264 .264,A,h264,CABAC/CAVLC I/P/B decoding and CABAC I/P encoding. [API](../video-guide.md).
+avc-main,Video codecs and substantial profiles,H.264 / AVC,Main,video-codec,.h264 .264,A,h264,"CABAC/CAVLC I/P/B decoding, CABAC I/P encoding and optional single non-reference B pictures. [API](../video-guide.md)."
 avc-extended,Video codecs and substantial profiles,H.264 / AVC,Extended,video-codec,.h264 .264,B,h264,
-avc-high,Video codecs and substantial profiles,H.264 / AVC,High,video-codec,.h264 .264,A,h264,Progressive 8-bit 4:2:0 reconstruction supports flat defaults and custom SPS/PPS scaling lists.
+avc-high,Video codecs and substantial profiles,H.264 / AVC,High,video-codec,.h264 .264,A,h264,Progressive 8-bit 4:2:0 decoding supports flat defaults and custom scaling lists. CABAC encoding supports adaptive 8×8 luma transforms on non-reference B pictures. [API](../h264-encoding.md).
 avc-high10,Video codecs and substantial profiles,H.264 / AVC,High 10 / High 10 Intra,video-codec,.h264 .264,B,h264,10-bit 4:2:0 CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-high10.md).
 avc-high422,Video codecs and substantial profiles,H.264 / AVC,High 4:2:2 / High 4:2:2 Intra,video-codec,.h264 .264,B,h264,8-bit and 10-bit CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-chroma-422.md).
 avc-high444,Video codecs and substantial profiles,H.264 / AVC,High 4:4:4 Predictive / Intra,video-codec,.h264 .264,B,h264,"8/10-bit YUV and RGB CABAC/CAVLC I/P/B and MBAFF decoding with SPS/PPS scaling lists. Separate planes and transform bypass remain open. [API](../h264-chroma-444.md)."
@@ -332,13 +332,14 @@ pptx-strict,"Documents, spreadsheets and presentations",PresentationML,OOXML Str
 pptm,"Documents, spreadsheets and presentations",PresentationML,"Macro-enabled presentation, static content",document,.pptm .potm,B,office,
 potx,"Documents, spreadsheets and presentations",PresentationML,Templates and slideshow packages,document,.potx .ppsx,B,office,
 pptx-animation,"Documents, spreadsheets and presentations",PresentationML,Slide transitions and animation timing,document,.pptx,B,office,Static slide rendering does not close timed presentation rendering.
-doc-binary,"Documents, spreadsheets and presentations",Word binary,Legacy DOC revisions,document,.doc .dot,B,office,
+doc-binary,"Documents, spreadsheets and presentations",Word binary,Legacy DOC revisions,document,.doc .dot,B,office,"Word 97–2003 pages with formatted text, tables, lists, headers, footers, JPEG/PNG pictures and floating drawings. Complex text wrapping remains open."
 xls-binary,"Documents, spreadsheets and presentations",Excel binary,BIFF5 / BIFF8 workbooks,document,.xls .xlt,B,office,Current reader covers a bounded OLE/BIFF8 workbook subset; earlier BIFF revisions and styled rendering remain open.
 ppt-binary,"Documents, spreadsheets and presentations",PowerPoint binary,Legacy presentation revisions,document,.ppt .pps .pot,B,office,
-rtf,"Documents, spreadsheets and presentations",Rich Text Format,Formatted text and embedded resources,document,.rtf,B,office;discovery,
-odt,"Documents, spreadsheets and presentations",OpenDocument Text,ODF text documents,document,.odt .ott .fodt,B,odf,
-ods,"Documents, spreadsheets and presentations",OpenDocument Spreadsheet,ODF workbooks,document,.ods .ots .fods,B,odf,
-odp,"Documents, spreadsheets and presentations",OpenDocument Presentation,ODF presentations,document,.odp .otp .fodp,B,odf,
+publisher,"Documents, spreadsheets and presentations",Microsoft Publisher,Quill and OfficeArt publications,document,.pub,B,office;publisher,Static pages with text frames and supported simple geometry.
+rtf,"Documents, spreadsheets and presentations",Rich Text Format,Formatted text and embedded resources,document,.rtf,B,office;discovery,Styled paragraphs and inline PNG/JPEG pictures.
+odt,"Documents, spreadsheets and presentations",OpenDocument Text,ODF text documents,document,.odt .ott .fodt,B,odf,Packaged text and inline pictures with page dimensions and styles.
+ods,"Documents, spreadsheets and presentations",OpenDocument Spreadsheet,ODF workbooks,document,.ods .ots .fods,B,odf,Packaged sheets with cached values and basic cell formatting.
+odp,"Documents, spreadsheets and presentations",OpenDocument Presentation,ODF presentations,document,.odp .otp .fodp,B,odf,"Packaged static slides with text, supported vector shapes and images."
 odg,"Documents, spreadsheets and presentations",OpenDocument Graphics,ODF drawings,document,.odg .otg .fodg,B,odf,
 xps,"Documents, spreadsheets and presentations",XPS,Microsoft XPS document packages,document,.xps,B,xps;discovery,
 openxps,"Documents, spreadsheets and presentations",OpenXPS,ECMA-388 packages,document,.oxps,B,xps,

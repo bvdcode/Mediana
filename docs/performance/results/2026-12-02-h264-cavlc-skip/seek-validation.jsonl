@@ -1,0 +1,8 @@
+{"kind":"replay","width":1280,"height":720,"segment":2,"digest":"b9f3ba54d2ee95be495fbc5e6ae83301e769b4cdaa902e10ede396d184686559","video":{"samples":144,"start":"12"},"audio":{"samples":281,"start":"4504/375"}}
+{"kind":"replay","width":1280,"height":720,"segment":0,"digest":"89e760ecf7f208615edc7c96df86323f8d36e361cf034500bb075399c33b84be","video":{"samples":144,"start":"0"},"audio":{"samples":283,"start":"-8/375"}}
+{"kind":"replay","width":1280,"height":720,"segment":1,"digest":"3e2c517bbc9650039a31247014b9381a7ecfa957bb969e29f84fd9c8827e153d","video":{"samples":144,"start":"6"},"audio":{"samples":281,"start":"752/125"}}
+{"kind":"replay","width":1280,"height":720,"segment":2,"digest":"b9f3ba54d2ee95be495fbc5e6ae83301e769b4cdaa902e10ede396d184686559","video":{"samples":144,"start":"12"},"audio":{"samples":281,"start":"4504/375"}}
+{"kind":"replay","width":960,"height":540,"segment":2,"digest":"82c7a9c94ab3f3615a42ba4402abede0be302d3f37e93d63326b454b181d8f20","video":{"samples":144,"start":"12"},"audio":{"samples":281,"start":"4504/375"}}
+{"kind":"replay","width":960,"height":540,"segment":0,"digest":"2d49468877d57ccfcc5d62c98217821231444a25a3485da9b1ac61e15edcb1ad","video":{"samples":144,"start":"0"},"audio":{"samples":283,"start":"-8/375"}}
+{"kind":"replay","width":960,"height":540,"segment":1,"digest":"1b1da74842adfc70204eeb3c11bf7c6ec10d6d568d708f52e1411e3a12caca95","video":{"samples":144,"start":"6"},"audio":{"samples":281,"start":"752/125"}}
+{"kind":"replay","width":960,"height":540,"segment":2,"digest":"82c7a9c94ab3f3615a42ba4402abede0be302d3f37e93d63326b454b181d8f20","video":{"samples":144,"start":"12"},"audio":{"samples":281,"start":"4504/375"}}

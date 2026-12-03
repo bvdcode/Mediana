@@ -1,0 +1,330 @@
+{
+  "metadata": {
+    "cpu_model": "Intel Core i5-12450H",
+    "ffmpeg": "6.1.1-3ubuntu5",
+    "mediana_runtime": "Release .NET 11 Native AOT x86-64-v3",
+    "mediana_decoder_revision": "cdf139f4",
+    "mediana_executable_sha256": "a095a93728393e4a94e0eaaee0a62e2c190cf31b6646c41e57eaf7737b3fbf0b",
+    "environment": {
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "DOTNET_TieredCompilation": "0"
+    },
+    "input": {
+      "sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+      "width": 1280,
+      "height": 720,
+      "rate": "24/1",
+      "frames": 43201,
+      "entropy": "CAVLC"
+    },
+    "cpu_affinity": [
+      2,
+      4
+    ],
+    "cores": "physical P cores",
+    "orders": [
+      [
+        "mediana",
+        "ffmpeg"
+      ],
+      [
+        "ffmpeg",
+        "mediana"
+      ]
+    ],
+    "resource_accounting": "GNU time elapsed, user plus kernel CPU, peak RSS",
+    "arguments": {
+      "mediana": [
+        "video-decode-count",
+        "{input}"
+      ],
+      "ffmpeg": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-nostats",
+        "-progress",
+        "pipe:1",
+        "-threads",
+        "2",
+        "-i",
+        "{input}",
+        "-map",
+        "0:v:0",
+        "-an",
+        "-fps_mode",
+        "passthrough",
+        "-f",
+        "null",
+        "-"
+      ]
+    }
+  },
+  "observations": [
+    {
+      "stage": "complete",
+      "engine": "mediana",
+      "repetition": 1,
+      "frames": 43201,
+      "elapsed_seconds": 221.68,
+      "cpu_seconds": 224.26,
+      "peak_rss_bytes": 40894464,
+      "cpu_before": {
+        "cpu2": [
+          26690621,
+          1231082,
+          8013309,
+          53740706,
+          4215291,
+          0,
+          45386,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28170852,
+          1188402,
+          7621167,
+          52920134,
+          4055226,
+          0,
+          32675,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26702987,
+          1231130,
+          8013756,
+          53749223,
+          4215930,
+          0,
+          45404,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28181883,
+          1188436,
+          7621720,
+          52929825,
+          4055926,
+          0,
+          32689,
+          0,
+          29548,
+          0
+        ]
+      }
+    },
+    {
+      "stage": "complete",
+      "engine": "ffmpeg",
+      "repetition": 1,
+      "frames": 43201,
+      "elapsed_seconds": 58.38,
+      "cpu_seconds": 78.66,
+      "peak_rss_bytes": 81952768,
+      "cpu_before": {
+        "cpu2": [
+          26702987,
+          1231130,
+          8013756,
+          53749223,
+          4215930,
+          0,
+          45404,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28181883,
+          1188436,
+          7621720,
+          52929825,
+          4055926,
+          0,
+          32689,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26707120,
+          1231142,
+          8013953,
+          53750568,
+          4216002,
+          0,
+          45405,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28185960,
+          1188442,
+          7621957,
+          52931196,
+          4055988,
+          0,
+          32690,
+          0,
+          29548,
+          0
+        ]
+      }
+    },
+    {
+      "stage": "complete",
+      "engine": "ffmpeg",
+      "repetition": 2,
+      "frames": 43201,
+      "elapsed_seconds": 61.54,
+      "cpu_seconds": 81.36999999999999,
+      "peak_rss_bytes": 85098496,
+      "cpu_before": {
+        "cpu2": [
+          26707120,
+          1231142,
+          8013953,
+          53750568,
+          4216002,
+          0,
+          45405,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28185960,
+          1188442,
+          7621957,
+          52931196,
+          4055988,
+          0,
+          32690,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26711608,
+          1231151,
+          8014186,
+          53751791,
+          4216113,
+          0,
+          45408,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28190598,
+          1188466,
+          7622160,
+          52932362,
+          4056057,
+          0,
+          32692,
+          0,
+          29548,
+          0
+        ]
+      }
+    },
+    {
+      "stage": "complete",
+      "engine": "mediana",
+      "repetition": 2,
+      "frames": 43201,
+      "elapsed_seconds": 251.09,
+      "cpu_seconds": 236.26,
+      "peak_rss_bytes": 41287680,
+      "cpu_before": {
+        "cpu2": [
+          26711608,
+          1231151,
+          8014186,
+          53751791,
+          4216113,
+          0,
+          45408,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28190598,
+          1188466,
+          7622160,
+          52932362,
+          4056057,
+          0,
+          32692,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          26729075,
+          1231236,
+          8014677,
+          53758235,
+          4216623,
+          0,
+          45420,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28205257,
+          1188599,
+          7622842,
+          52941088,
+          4056826,
+          0,
+          32703,
+          0,
+          29548,
+          0
+        ]
+      }
+    }
+  ],
+  "median": {
+    "mediana": {
+      "elapsed_seconds": 236.385,
+      "cpu_seconds": 230.26,
+      "peak_rss_bytes": 41091072.0
+    },
+    "ffmpeg": {
+      "elapsed_seconds": 59.96,
+      "cpu_seconds": 80.01499999999999,
+      "peak_rss_bytes": 83525632.0
+    }
+  },
+  "validation": {
+    "independently_decoded_pictures": 43201,
+    "comparison": "ordered SHA-256 of each YUV420P8 displayed picture",
+    "aggregate": "SHA-256 of concatenated lowercase hexadecimal picture digests",
+    "mediana_sha256": "7062e9401f1608fe52595e2fd14879cd0e442199cd9d7a3d100f588f69f4e26d",
+    "ffmpeg_sha256": "7062e9401f1608fe52595e2fd14879cd0e442199cd9d7a3d100f588f69f4e26d",
+    "matches": true
+  }
+}

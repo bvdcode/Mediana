@@ -8,8 +8,9 @@ namespace Mediana.Processing.Audio
     internal class AudioSampleClock
     {
         private readonly MediaTimestamp? origin;
-        private readonly TimeBase timeBase;
-        private readonly long originTicks;
+        private readonly MediaTimestamp inputOrigin;
+        private readonly MediaTimestamp outputOrigin;
+        private readonly bool roundedInputOrigin;
         private readonly int inputStep;
         private readonly int outputStep;
         private readonly int inputRate;
@@ -20,12 +21,11 @@ namespace Mediana.Processing.Audio
             this.inputRate = inputRate;
             if (origin is MediaTimestamp timestamp)
             {
-                timestamp = timestamp.ReduceClock();
-                int denominator = LeastCommonMultiple(LeastCommonMultiple(inputRate, outputRate), timestamp.TimeBase.Denominator);
-                timeBase = new TimeBase(1, denominator);
-                originTicks = timestamp.Rescale(timeBase, TimestampRounding.TowardZero).Value;
-                inputStep = denominator / inputRate;
-                outputStep = denominator / outputRate;
+                inputOrigin = timestamp.AlignToTickRate(inputRate);
+                outputOrigin = inputRate == outputRate ? inputOrigin : timestamp.AlignToTickRate(outputRate);
+                roundedInputOrigin = inputOrigin != timestamp;
+                inputStep = inputOrigin.TimeBase.Denominator / inputRate;
+                outputStep = outputOrigin.TimeBase.Denominator / outputRate;
             }
         }
 
@@ -35,14 +35,17 @@ namespace Mediana.Processing.Audio
             {
                 return null;
             }
-            return new MediaTimestamp(checked(originTicks + position * outputStep), timeBase);
+            return AddSamples(outputOrigin, position, outputStep);
         }
 
         public long PositionAtOrAfter(MediaTimestamp timestamp)
         {
             timestamp.TimeBase.Validate();
-            MediaTimestamp first = origin
-                ?? throw new NotSupportedException("Time-based audio selection requires known PCM timestamps.");
+            if (origin is null)
+            {
+                throw new NotSupportedException("Time-based audio selection requires known PCM timestamps.");
+            }
+            MediaTimestamp first = inputOrigin;
             Int128 difference = (Int128)timestamp.Value * timestamp.TimeBase.Numerator * first.TimeBase.Denominator
                 - (Int128)first.Value * first.TimeBase.Numerator * timestamp.TimeBase.Denominator;
             if (difference <= 0)
@@ -66,18 +69,22 @@ namespace Mediana.Processing.Audio
                 }
                 return;
             }
-            MediaTimestamp expected = new(checked(originTicks + position * inputStep), timeBase);
             if (timestamp is not MediaTimestamp actual)
             {
                 throw new InvalidDataException($"The PCM timestamp is missing at input sample {position}.");
             }
-            if (actual != expected)
+            MediaTimestamp expected = AddSamples(inputOrigin, position, inputStep);
+            if (actual != expected && !(roundedInputOrigin &&
+                (position == 0 && actual == origin || expected.Rescale(actual.TimeBase, TimestampRounding.NearestEven) == actual)))
             {
                 throw new InvalidDataException($"PCM timestamp discontinuity at input sample {position}: " +
                     $"expected {expected.Value} ticks at {expected.TimeBase.Numerator}/{expected.TimeBase.Denominator} seconds, " +
                     $"received {actual.Value} ticks at {actual.TimeBase.Numerator}/{actual.TimeBase.Denominator} seconds.");
             }
         }
+
+        private static MediaTimestamp AddSamples(MediaTimestamp initial, long position, int step) =>
+            new(checked(initial.Value + position * step), initial.TimeBase);
 
         public long LocateWaveformFrame(MediaTimestamp? timestamp, long position)
         {
@@ -104,7 +111,6 @@ namespace Mediana.Processing.Audio
                 (magnitude % denominator * inputRate + denominator / 2) / denominator;
             return checked((long)(position + nearest * Int128.Sign(error)));
         }
-
         internal static int GreatestCommonDivisor(int a, int b)
         {
             while (b != 0)
@@ -114,14 +120,5 @@ namespace Mediana.Processing.Audio
             return a;
         }
 
-        private static int LeastCommonMultiple(int a, int b)
-        {
-            long result = (long)(a / GreatestCommonDivisor(a, b)) * b;
-            if (result > int.MaxValue)
-            {
-                throw new NotSupportedException("The audio rates and timestamp cannot share an exact supported time base.");
-            }
-            return (int)result;
-        }
     }
 }

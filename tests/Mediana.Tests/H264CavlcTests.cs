@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.H264;
+using Mediana.Core.Memory;
 
 namespace Mediana.Tests
 {
@@ -78,6 +79,28 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void ShortRunWithPartiallyBufferedCodePreservesEmulationPreventionBytes()
+        {
+            H264BitReader bits = new([0xff, 0, 0, 3, 1, 0x80]);
+            Assert.Equal(31u, bits.ReadBits(5));
+            Assert.Equal(0, H264CavlcTables.RunBefore[6].Read(ref bits));
+            Assert.Equal(8, bits.BitPosition);
+            Assert.Equal(1u, bits.ReadBits(24));
+            bits.ReadTrailingBits();
+        }
+
+        [Fact]
+        public void ShortRunWithPrefetchedWordPreservesFollowingSyntaxPosition()
+        {
+            H264BitReader bits = new([0xff, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77]);
+            bits.ReadBits(29);
+            Assert.Equal(4, H264CavlcTables.RunBefore[6].Read(ref bits));
+            Assert.Equal(32, bits.BitPosition);
+            Assert.Equal(0x44556677u, bits.ReadBits(32));
+            Assert.Equal(64, bits.BitPosition);
+        }
+
+        [Fact]
         public void ReadsChromaDcWithItsOwnCoefficientAndZeroTables()
         {
             H264BitReader bits = new(H264TestBits.Rbsp("001 01 01 0"));
@@ -85,6 +108,62 @@ namespace Mediana.Tests
             Assert.Equal(2, H264Cavlc.Read(ref bits, coefficients, -1));
             Assert.Equal(new[] { -1, 0, 1, 0 }, coefficients);
             bits.ReadTrailingBits();
+        }
+
+        [Theory]
+        [InlineData(4, -1)]
+        [InlineData(15, 0)]
+        [InlineData(15, 2)]
+        [InlineData(16, 4)]
+        [InlineData(16, 8)]
+        public void WritesSparseAndDenseBlocksInReverseScanOrder(int length, int context)
+        {
+            int[] expected = new int[length];
+            int[] actual = new int[length];
+            int all = (1 << length) - 1;
+            MediaBufferAllocator allocator = new(4096);
+            for (int index = 0; index <= length; index++)
+            {
+                int single = (1 << index) & all;
+                foreach (int mask in new[] { single, all ^ single, (1 << index) - 1 })
+                {
+                    for (int position = 0; position < length; position++)
+                    {
+                        expected[position] = (mask & (1 << position)) == 0 ? 0 : ((position + index) % 6) switch
+                        {
+                            0 => 1,
+                            1 => -1,
+                            2 => 2,
+                            3 => -7,
+                            4 => 16,
+                            _ => -1
+                        };
+                    }
+                    using H264BitWriter writer = new(allocator, 128, 0x41);
+                    Assert.True(H264CavlcWriter.TryWrite(writer, expected, context, out int count));
+                    using MediaBuffer packet = writer.Finish();
+                    H264BitReader reader = new(packet.Memory.Span[1..]);
+                    Assert.Equal(expected.Count(value => value != 0), count);
+                    Assert.Equal(count, H264Cavlc.Read(ref reader, actual, context));
+                    Assert.Equal(expected, actual);
+                    reader.ReadTrailingBits();
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void RejectsUnrepresentableCoefficientsBeforeWritingToken()
+        {
+            MediaBufferAllocator allocator = new(4096);
+            using H264BitWriter writer = new(allocator, 128, 0x41);
+            int[] coefficients = new int[15];
+            coefficients[0] = short.MinValue - 1;
+            coefficients[^1] = 1;
+            Assert.Throws<ArgumentOutOfRangeException>(() => H264CavlcWriter.TryWrite(writer, coefficients, 0, out _));
+            Assert.Equal(0, writer.BitPosition);
+            coefficients[0] = short.MinValue;
+            Assert.False(H264CavlcWriter.TryWrite(writer, coefficients, 0, out _));
         }
 
         [Theory]

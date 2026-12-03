@@ -1,0 +1,6 @@
+{"width":1280,"height":720,"segment":0,"sha256":"6749b963bbfaa91d219e3fbbbac607df82edf5d7af74e17c20aaa33eb629d0b5","video":144,"b":69,"audio":283,"video_start":"0","av_gap":"8/375"}
+{"width":1280,"height":720,"segment":1,"sha256":"bb7138e713d200e15bde5a5da4f687513032c8b7364e98c8296cd0baca558b25","video":144,"b":69,"audio":281,"video_start":"6","av_gap":"-2/125"}
+{"width":1280,"height":720,"segment":2,"sha256":"079cada916294db0ea27e0174741f01acec9e42ce2ee547eb58ff5a23615836c","video":144,"b":69,"audio":281,"video_start":"12","av_gap":"-4/375"}
+{"width":960,"height":540,"segment":0,"sha256":"3561d2bf3b3180daf51eaab653d20072acd4f58edb6a1ace458ebf9de437802b","video":144,"b":69,"audio":283,"video_start":"0","av_gap":"8/375"}
+{"width":960,"height":540,"segment":1,"sha256":"be8e9b77ed2796b7979eefbaf8fc17570b28e929785b831c55b61026484ba446","video":144,"b":69,"audio":281,"video_start":"6","av_gap":"-2/125"}
+{"width":960,"height":540,"segment":2,"sha256":"0fe00b2145b2c046aeb120d1de80f6f57879115b9623ffce04adc1b8c590da8a","video":144,"b":69,"audio":281,"video_start":"12","av_gap":"-4/375"}

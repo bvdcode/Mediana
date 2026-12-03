@@ -32,19 +32,19 @@
   {
     "case": "Cavlc-Fast-1-qp26-a0-b0",
     "decodedBytes": 187680,
-    "transportSha256": "882b62fb4ae500f45efa6529757906cee7d0115c899c7fdc27da4b9fce2068d5",
-    "decodedSha256": "847d7daac0fb8dd662a73442f504e14018d75ed3d6c1dd8fe91acd9224e47d54"
+    "transportSha256": "486514ab87c9ea895263a75d7217e2d142d2feeb50c89db28b5fb43fc58b8272",
+    "decodedSha256": "1c26ba5c8ce2d42cfd4da43eb1b96fa428a08aac0222caec83db6ad5f64d9457"
   },
   {
     "case": "Cavlc-Fast-1-qp51-a6-b6",
     "decodedBytes": 187680,
-    "transportSha256": "ba8576fbe7c1da6696f9e2cd3ad36e2c00ae7aa3a49021c8a03c05d6e588533a",
-    "decodedSha256": "2d04679684a441b61342b2c5ba7486f2256c0003e7814ec49be88d4a6e065039"
+    "transportSha256": "c41b138bf686b63e7df7c79787b00428a5f0ec463d0234238837724a9c65d9c0",
+    "decodedSha256": "b6b4f8ccd332a20feb89cc9a9d17bbc28f747c6306017fea7b8dee5fa61fe647"
   },
   {
     "case": "Cavlc-Fast-3-qp38-a6-b-6",
     "decodedBytes": 204000,
-    "transportSha256": "2daf45ccbf062cdc47c310dbe9386e7b7188c8e6327a36584faf553b68d6d26e",
-    "decodedSha256": "3fbdf9fc3ed8492c9bb52a8c637a1f7b91ba91068e6c7836227799217e2951aa"
+    "transportSha256": "1f1cc978f74e9cfb201804aa491c0c859bdf6ea8f7099ac162e94c86856fb8f7",
+    "decodedSha256": "dae4b2d3a4e77402799411efe130d95a9eb95fbffdd480d78348c6a97f804d9a"
   }
 ]

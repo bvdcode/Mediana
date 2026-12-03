@@ -1,0 +1,118 @@
+{
+  "cpu_affinity": [
+    10,
+    11
+  ],
+  "physical_cores": "E cores",
+  "sample_interval_ms": 5,
+  "source_frames": 4321,
+  "source_resolution": [
+    1280,
+    720
+  ],
+  "source_rate": "24/1",
+  "source_crop": {
+    "start_seconds": 900.45875,
+    "duration_seconds": 180
+  },
+  "executable_sha256": "18a45320f68eb43557f3ea5091cb5206b71355c91c9de913056a5124ab859876",
+  "codec_base_revision": "b0c34019",
+  "operation_arguments": {
+    "decode": [
+      "video-decode-count",
+      "{input}"
+    ],
+    "transcode": [
+      "h264-fast-cabac-transcode",
+      "{input}",
+      "{output}",
+      "25",
+      "groups",
+      "40",
+      "--b-pictures"
+    ]
+  },
+  "transcode_output_sha256": "9322edca66560803607727bd489cf8adda787ca536bd127e209760fb8a059628",
+  "samples": [
+    {
+      "operation": "decode",
+      "mode": "control",
+      "functions": {
+        "stage_total": {
+          "exclusive_cpu_seconds": 34.805,
+          "inclusive_cpu_seconds": 34.805
+        },
+        "scalar_strengths": {
+          "exclusive_cpu_seconds": 0.4,
+          "inclusive_cpu_seconds": 1.845
+        },
+        "progressive_deblocking": {
+          "exclusive_cpu_seconds": 0.09,
+          "inclusive_cpu_seconds": 3.02
+        }
+      }
+    },
+    {
+      "operation": "decode",
+      "mode": "mask",
+      "functions": {
+        "stage_total": {
+          "exclusive_cpu_seconds": 34.63,
+          "inclusive_cpu_seconds": 34.63
+        },
+        "grid_strengths": {
+          "exclusive_cpu_seconds": 0.31,
+          "inclusive_cpu_seconds": 0.94
+        },
+        "progressive_deblocking": {
+          "exclusive_cpu_seconds": 0.07,
+          "inclusive_cpu_seconds": 2.365
+        },
+        "scalar_strengths": {
+          "exclusive_cpu_seconds": 0.005,
+          "inclusive_cpu_seconds": 0.045
+        }
+      }
+    },
+    {
+      "operation": "transcode",
+      "mode": "control",
+      "functions": {
+        "stage_total": {
+          "exclusive_cpu_seconds": 106.52,
+          "inclusive_cpu_seconds": 106.52
+        },
+        "scalar_strengths": {
+          "exclusive_cpu_seconds": 0.37,
+          "inclusive_cpu_seconds": 1.915
+        },
+        "progressive_deblocking": {
+          "exclusive_cpu_seconds": 0.095,
+          "inclusive_cpu_seconds": 3.19
+        }
+      }
+    },
+    {
+      "operation": "transcode",
+      "mode": "mask",
+      "functions": {
+        "stage_total": {
+          "exclusive_cpu_seconds": 105.21,
+          "inclusive_cpu_seconds": 105.21
+        },
+        "grid_strengths": {
+          "exclusive_cpu_seconds": 0.375,
+          "inclusive_cpu_seconds": 1.05
+        },
+        "progressive_deblocking": {
+          "exclusive_cpu_seconds": 0.06,
+          "inclusive_cpu_seconds": 2.315
+        },
+        "scalar_strengths": {
+          "exclusive_cpu_seconds": 0.01,
+          "inclusive_cpu_seconds": 0.055
+        }
+      }
+    }
+  ]
+}

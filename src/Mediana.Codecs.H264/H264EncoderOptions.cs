@@ -7,7 +7,7 @@ namespace Mediana.Codecs.H264
     {
         /// <summary>Base QP, from 0 through 51. Macroblocks may increase QP to satisfy Baseline syntax and bit limits.</summary>
         public int Quantizer { get; init; } = 26;
-        /// <summary>CAVLC uses Baseline profile; CABAC uses Main profile and supports intra prediction in P pictures.</summary>
+        /// <summary>CAVLC uses Constrained Baseline. CABAC uses Main by default and High with adaptive B-picture transforms.</summary>
         public H264EntropyCoding EntropyCoding { get; init; } = H264EntropyCoding.Cavlc;
         /// <summary>Prediction analysis policy. Rate-distortion analysis requires CABAC; quality, compression and cost depend on the content.</summary>
         public H264MacroblockAnalysis MacroblockAnalysis { get; init; } = H264MacroblockAnalysis.Fast;
@@ -18,10 +18,17 @@ namespace Mediana.Codecs.H264
         public TimeSpan KeyFrameInterval { get; init; } = TimeSpan.FromSeconds(2);
         /// <summary>Maximum absolute motion displacement in luma pixels, from zero to 64. Zero disables motion refinement. Ranges above one macroblock use hierarchical luma search.</summary>
         public int MotionSearchRange { get; init; } = H264MotionReference.LocalSearchRange;
+        /// <summary>Limits luma motion search to full-pixel displacements. This can change compression and decoded quality.</summary>
+        public bool IntegerMotionSearch { get; init; }
         public H264RateControlOptions? RateControl { get; init; }
+        /// <summary>Encodes Baseline/CAVLC pictures as up to two independent row slices in parallel.
+        /// Slice boundaries affect prediction and can change the compressed output.</summary>
+        public bool ParallelSliceEncoding { get; init; }
         /// <summary>Distributes the fixed Fast CABAC quantizer across blocks using six future frames.
         /// Delays output and retains those frames until encoding or completion. Requires a positive IDR interval.</summary>
         public bool TemporalQuantization { get; init; }
+        /// <summary>Enables bidirectional prediction for eligible frame pairs with fixed-quantizer Fast CABAC.</summary>
+        public H264BidirectionalEncodingOptions? BidirectionalPrediction { get; init; }
 
         internal void Validate()
         {
@@ -56,6 +63,19 @@ namespace Mediana.Codecs.H264
                 MacroblockAnalysis != H264MacroblockAnalysis.Fast || RateControl is not null || KeyFrameInterval == TimeSpan.Zero))
             {
                 throw new NotSupportedException("Temporal quantization requires fixed-quantizer Fast CABAC with a positive IDR interval.");
+            }
+            if (ParallelSliceEncoding && EntropyCoding != H264EntropyCoding.Cavlc)
+            {
+                throw new NotSupportedException("Parallel slice encoding requires Baseline/CAVLC.");
+            }
+            if (BidirectionalPrediction is H264BidirectionalEncodingOptions bidirectional)
+            {
+                if (EntropyCoding != H264EntropyCoding.Cabac || MacroblockAnalysis != H264MacroblockAnalysis.Fast ||
+                    RateControl is not null || KeyFrameInterval == TimeSpan.Zero)
+                {
+                    throw new NotSupportedException("Bidirectional prediction requires fixed-quantizer Fast CABAC with a positive IDR interval.");
+                }
+                bidirectional.Validate();
             }
             RateControl?.Validate();
             Deblocking?.Validate();

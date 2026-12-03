@@ -50,13 +50,22 @@ namespace Mediana.Codecs.H264
             result.SetScaling(header.Picture);
             int qp = header.Qp;
             H264AdaptiveReferences? adaptive = header.Layout.MacroblockAdaptiveFrameField ? new(references) : null;
+            H264SpatialSkipRun spatialRun = new(result, header, references, order);
             H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock);
             while (cursor.MoveNext(ref bits, result.Grid, out int address, out bool skipped))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                (int x, int y) = result.Grid.Position(address);
-                H264BidirectionalReferences selected = adaptive is null ? references
-                    : adaptive.Get(H264MacroblockPredictionContext.Create(result, x, y).Structure);
+                if (skipped && spatialRun.Enabled && cursor.RemainingSkip > 0 &&
+                    spatialRun.TryWriteCavlc(ref cursor, address, qp))
+                {
+                    continue;
+                }
+                H264BidirectionalReferences selected = references;
+                if (adaptive is not null)
+                {
+                    (int x, int y) = result.Grid.Position(address);
+                    selected = adaptive.Get(H264MacroblockPredictionContext.Create(result, x, y).Structure);
+                }
                 ReadMacroblock(ref bits, result, header, selected, order, address, ref qp, skipped);
             }
             bits.ReadTrailingBits();

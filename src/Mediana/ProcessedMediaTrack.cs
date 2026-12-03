@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
+using Mediana.Core.Timing;
 using Mediana.Execution;
 
 namespace Mediana
@@ -12,8 +13,11 @@ namespace Mediana
         private long bytes;
         public EncodedStreamInfo Stream => source.Stream;
         public MediaTrackResult Result => describe() with { Packets = packets, PayloadBytes = bytes };
-        internal MediaOperationProgress GetProgress(bool complete) =>
-            new(inputProgress?.Frames ?? 0, packets, bytes, inputProgress?.Duration, complete);
+        internal MediaOperationProgress GetProgress(bool complete)
+        {
+            (long frames, MediaDuration? duration) = inputProgress?.GetSnapshot() ?? default;
+            return new(frames, packets, bytes, duration, complete);
+        }
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
         {

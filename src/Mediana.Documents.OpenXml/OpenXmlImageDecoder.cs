@@ -35,9 +35,10 @@ namespace Mediana.Documents.OpenXml
         }
 
         public string ImplementationId => "openxml.managed.image";
-        public int ProbeLength => 4;
+        public int ProbeLength => OfficeZipMediaType.ProbeLength;
         public ImageDecoderFeatures Features => ImageDecoderFeatures.Pages;
-        public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) => OpenXmlPackage.HasZipSignature(prefix);
+        public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) =>
+            OpenXmlPackage.HasZipSignature(prefix) && OfficeZipMediaType.OpenDocument(prefix).IsEmpty;
 
         public ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
         {

@@ -1,0 +1,345 @@
+{
+  "cpu_affinity": [
+    2,
+    4
+  ],
+  "sample_period_ms": 5,
+  "measurements": [
+    {
+      "phase": "decode",
+      "mode": "aot",
+      "frames": 4321,
+      "cpu_before": {
+        "cpu2": [
+          27059471,
+          1232681,
+          8024235,
+          53895762,
+          4235649,
+          0,
+          45507,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28528711,
+          1189897,
+          7632402,
+          53085681,
+          4075878,
+          0,
+          32771,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          27061633,
+          1232689,
+          8024314,
+          53896194,
+          4235699,
+          0,
+          45508,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28530608,
+          1189898,
+          7632455,
+          53086203,
+          4076131,
+          0,
+          32772,
+          0,
+          29548,
+          0
+        ]
+      },
+      "scopes": {
+        "total": {
+          "exclusive_cpu_seconds": 22.225,
+          "inclusive_cpu_seconds": 22.225
+        },
+        "decode_submit": {
+          "exclusive_cpu_seconds": 0.0,
+          "inclusive_cpu_seconds": 17.985
+        },
+        "cavlc_residual_reader": {
+          "exclusive_cpu_seconds": 3.365,
+          "inclusive_cpu_seconds": 5.075
+        },
+        "runtime_spin_wait": {
+          "exclusive_cpu_seconds": 0.195,
+          "inclusive_cpu_seconds": 0.195
+        }
+      },
+      "output_sha256": null
+    },
+    {
+      "phase": "decode",
+      "mode": "profile",
+      "frames": 4321,
+      "cpu_before": {
+        "cpu2": [
+          27061637,
+          1232689,
+          8024318,
+          53896199,
+          4235702,
+          0,
+          45508,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28530608,
+          1189898,
+          7632455,
+          53086218,
+          4076131,
+          0,
+          32772,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          27062747,
+          1232690,
+          8024348,
+          53896996,
+          4235910,
+          0,
+          45508,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28531715,
+          1189913,
+          7632487,
+          53087205,
+          4076131,
+          0,
+          32772,
+          0,
+          29548,
+          0
+        ]
+      },
+      "scopes": {
+        "total": {
+          "exclusive_cpu_seconds": 21.8,
+          "inclusive_cpu_seconds": 21.8
+        },
+        "decode_submit": {
+          "exclusive_cpu_seconds": 0.0,
+          "inclusive_cpu_seconds": 18.745
+        },
+        "cavlc_residual_reader": {
+          "exclusive_cpu_seconds": 3.15,
+          "inclusive_cpu_seconds": 4.53
+        },
+        "runtime_spin_wait": {
+          "exclusive_cpu_seconds": 0.225,
+          "inclusive_cpu_seconds": 0.23
+        }
+      },
+      "output_sha256": null
+    },
+    {
+      "phase": "transcode",
+      "mode": "aot",
+      "frames": 4321,
+      "cpu_before": {
+        "cpu2": [
+          27066444,
+          1232690,
+          8024368,
+          53897370,
+          4235916,
+          0,
+          45508,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28534865,
+          1189919,
+          7632516,
+          53088008,
+          4076236,
+          0,
+          32773,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          27070756,
+          1232692,
+          8024394,
+          53897632,
+          4235927,
+          0,
+          45509,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28538625,
+          1189921,
+          7632581,
+          53088760,
+          4076263,
+          0,
+          32774,
+          0,
+          29548,
+          0
+        ]
+      },
+      "scopes": {
+        "total": {
+          "exclusive_cpu_seconds": 75.855,
+          "inclusive_cpu_seconds": 75.855
+        },
+        "decode_submit": {
+          "exclusive_cpu_seconds": 0.0,
+          "inclusive_cpu_seconds": 20.41
+        },
+        "cavlc_residual_reader": {
+          "exclusive_cpu_seconds": 3.335,
+          "inclusive_cpu_seconds": 5.025
+        },
+        "encode_submit": {
+          "exclusive_cpu_seconds": 0.01,
+          "inclusive_cpu_seconds": 43.06
+        },
+        "cabac_anchor_encode": {
+          "exclusive_cpu_seconds": 0.005,
+          "inclusive_cpu_seconds": 34.815
+        },
+        "cabac_bidirectional_encode": {
+          "exclusive_cpu_seconds": 0.19,
+          "inclusive_cpu_seconds": 10.685
+        },
+        "cabac_bin_writer": {
+          "exclusive_cpu_seconds": 6.46,
+          "inclusive_cpu_seconds": 7.355
+        },
+        "runtime_spin_wait": {
+          "exclusive_cpu_seconds": 0.06,
+          "inclusive_cpu_seconds": 0.06
+        }
+      },
+      "output_sha256": "4365ffa046c35e3eef57145c5195f819da36aaa2e675b7a4a3ba492aef945b07"
+    },
+    {
+      "phase": "transcode",
+      "mode": "profile",
+      "frames": 4321,
+      "cpu_before": {
+        "cpu2": [
+          27062747,
+          1232690,
+          8024348,
+          53897014,
+          4235910,
+          0,
+          45508,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28531716,
+          1189913,
+          7632487,
+          53087223,
+          4076131,
+          0,
+          32772,
+          0,
+          29548,
+          0
+        ]
+      },
+      "cpu_after": {
+        "cpu2": [
+          27066432,
+          1232690,
+          8024363,
+          53897354,
+          4235916,
+          0,
+          45508,
+          0,
+          25852,
+          0
+        ],
+        "cpu4": [
+          28534862,
+          1189919,
+          7632513,
+          53087982,
+          4076236,
+          0,
+          32773,
+          0,
+          29548,
+          0
+        ]
+      },
+      "scopes": {
+        "total": {
+          "exclusive_cpu_seconds": 68.125,
+          "inclusive_cpu_seconds": 68.125
+        },
+        "decode_submit": {
+          "exclusive_cpu_seconds": 0.0,
+          "inclusive_cpu_seconds": 19.185
+        },
+        "cavlc_residual_reader": {
+          "exclusive_cpu_seconds": 3.295,
+          "inclusive_cpu_seconds": 4.73
+        },
+        "encode_submit": {
+          "exclusive_cpu_seconds": 0.01,
+          "inclusive_cpu_seconds": 39.07
+        },
+        "cabac_anchor_encode": {
+          "exclusive_cpu_seconds": 0.0,
+          "inclusive_cpu_seconds": 31.44
+        },
+        "cabac_bidirectional_encode": {
+          "exclusive_cpu_seconds": 0.15,
+          "inclusive_cpu_seconds": 9.71
+        },
+        "cabac_bin_writer": {
+          "exclusive_cpu_seconds": 5.67,
+          "inclusive_cpu_seconds": 6.54
+        },
+        "runtime_spin_wait": {
+          "exclusive_cpu_seconds": 0.06,
+          "inclusive_cpu_seconds": 0.06
+        }
+      },
+      "output_sha256": "4365ffa046c35e3eef57145c5195f819da36aaa2e675b7a4a3ba492aef945b07"
+    }
+  ]
+}

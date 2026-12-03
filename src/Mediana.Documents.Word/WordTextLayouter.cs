@@ -12,7 +12,8 @@ namespace Mediana.Documents.Word
             WordParagraphFormat format = paragraph.Format;
             WordAtom mark = fonts.Mark(paragraph.MarkFormat);
             WordAnchorLayout anchors = new(new WordFlowBuilder(this, token));
-            List<WordAtom> atoms = new WordTextAtoms(fonts, token, anchors).Build(paragraph.Content, mark);
+            List<WordAtom> atoms = new WordTextAtoms(fonts, token, anchors).Build(paragraph.Content, mark,
+                out List<WordAnchorPaint>? paragraphAnchors);
             List<WordLine> lines = [];
             int cursor = 0;
             bool emptyAfterBreak = false;
@@ -57,14 +58,15 @@ namespace Mediana.Documents.Word
                 {
                     while (cursor < atoms.Count && atoms[cursor].Space) { cursor++; }
                 }
-                lines.Add(Line(atoms, start, end, mark, left, available, format, cursor >= atoms.Count || explicitBreak, page));
+                lines.Add(Line(atoms, start, end, mark, left, available, format, cursor >= atoms.Count || explicitBreak, page,
+                    lines.Count == 0 ? paragraphAnchors : null));
             }
             return new(lines.AsReadOnly(), format.Before, format.After, format.PageBreakBefore,
                 format.KeepLines, format.KeepNext, format.WidowControl);
         }
 
         private static WordLine Line(List<WordAtom> atoms, int start, int end, WordAtom mark, double left, double width,
-            WordParagraphFormat format, bool last, bool page)
+            WordParagraphFormat format, bool last, bool page, IReadOnlyList<WordAnchorPaint>? paragraphAnchors)
         {
             double ascent = mark.Ascent, descent = mark.Descent, advance = 0;
             int visibleEnd = end;
@@ -100,6 +102,7 @@ namespace Mediana.Documents.Word
             };
             double spaceExtra = format.Alignment == WordAlignment.Justify && !last && spaces > 0 ? Math.Max(0, width - advance) / spaces : 0;
             List<WordPaint> background = [], foreground = [];
+            if (paragraphAnchors is not null) { foreground.AddRange(paragraphAnchors); }
             if (format.Shading is Rgba32 shading) { background.Add(new WordRectanglePaint(left, 0, width, height, shading)); }
             double x = left + offset;
             for (int i = start; i < end; i++)

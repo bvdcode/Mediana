@@ -24,6 +24,7 @@ namespace Mediana.Codecs.H264
                 }
                 H264ChromaDcReconstruction.WriteConstants(top, left, dc.IsEmpty ? [] : dc.Slice((plane - 1) * 4, 4),
                     pixels[start..], stride);
+                ClearBlockCounts(plane, x, y, 8, 8);
             }
         }
 
@@ -35,6 +36,8 @@ namespace Mediana.Codecs.H264
             int stride = Stride(1);
             int start = y * stride + x;
             H264ChromaDcReconstruction.WritePair(prediction, dc, Plane(1)[start..], Plane(2)[start..], stride);
+            ClearBlockCounts(1, x, y, 8, 8);
+            ClearBlockCounts(2, x, y, 8, 8);
         }
     }
 }

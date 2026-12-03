@@ -3,6 +3,8 @@
 
 using Mediana.Documents.Spreadsheets;
 
+using Mediana.Documents.Compound;
+
 namespace Mediana.Documents.Xls
 {
     public partial class XlsWorkbook : SpreadsheetWorkbook
@@ -19,7 +21,7 @@ namespace Mediana.Documents.Xls
         {
             _file = file;
             _options = options;
-            using Stream stream = file.OpenWorkbookStream(token);
+            using Stream stream = file.OpenStream("Workbook", token);
             using BiffRecordReader reader = new(stream, options.MaximumRecords, token);
             reader.Bof(0x0005);
             List<SpreadsheetSheet> sheets = [];
@@ -115,7 +117,7 @@ namespace Mediana.Documents.Xls
             ArgumentOutOfRangeException.ThrowIfNegative(sheetIndex);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(sheetIndex, Sheets.Count);
             if (Sheets[sheetIndex].Kind != SpreadsheetSheetKind.Worksheet) { throw new NotSupportedException("The selected XLS sheet is not a worksheet."); }
-            using Stream stream = file.OpenWorkbookStream(cancellationToken);
+            using Stream stream = file.OpenStream("Workbook", cancellationToken);
             stream.Position = _positions[sheetIndex];
             using BiffRecordReader reader = new(stream, _options.MaximumRecords, cancellationToken);
             reader.Bof(0x0010);

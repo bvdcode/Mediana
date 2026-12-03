@@ -1,0 +1,183 @@
+{
+  "input_sha256": "1607828bbff97a88273555201127ff8d87df8f596327a352cbc5aad615eb6ef4",
+  "environment": {
+    "mediana": ".NET 11.0.0 Native AOT, linux-x64, x86-64-v3",
+    "reference": "FFmpeg 6.1.1 / libx264 veryfast",
+    "hardware": "Intel Core i5-12450H"
+  },
+  "executables": {
+    "mediana": {
+      "revision": "7360b73fc9ac859fd578c2490c8291b6e00e5a38",
+      "sha256": "f8bad88a103c5d47cf092c626b037611f02def267c9489114bf89d3d9824c5d3"
+    }
+  },
+  "outputs": "fresh processes write initialization and the first segment to tmpfs; quality and playback checks follow timing",
+  "controls": {
+    "affinity_native": [
+      [
+        0,
+        6
+      ],
+      [
+        10,
+        11
+      ]
+    ],
+    "affinity_scaled": [
+      0,
+      6
+    ],
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "fps": 30,
+    "video": "Fast CABAC with deblocking and fixed QP, independent-frame limit 60, indexed group limit 3 for the indexed arm",
+    "mediana_native_qp": 27,
+    "mediana_scaled_qp": 29,
+    "reference_native_crf": 23.08,
+    "reference_scaled_crf": 23.21,
+    "reference_scaler": "FFmpeg area (720\u00d71280), one filter thread",
+    "reference_decode_threads": 2,
+    "reference_video_threads": 2,
+    "quality_reference": "independent source decode, area scaled for the scaled output",
+    "input_budget_bytes": 335544320,
+    "aac_bitrate": 192000,
+    "aac_channels": 2,
+    "measurement_order": [
+      [
+        "mediana_before",
+        "mediana",
+        "alternative"
+      ],
+      [
+        "alternative",
+        "mediana",
+        "mediana_before"
+      ],
+      [
+        "mediana",
+        "mediana_before",
+        "alternative"
+      ]
+    ],
+    "repeat_p_core_affinity": [
+      2,
+      4
+    ]
+  },
+  "zero_motion_range": {
+    "benchmark_revision": "8cf80103",
+    "native_aot_executable_sha256": "13605ca70c087566c3ed449e8c4fe53d3b4b1aabf5e233b5d40d685ecc813aac",
+    "cpu_affinity": [
+      10,
+      11
+    ],
+    "output_width": 1080,
+    "output_height": 1920,
+    "mediana_motion_search_ranges": [
+      16,
+      0
+    ],
+    "settings": "Three indexed closed GOPs; same Fast CABAC QP27 and AAC options in both Mediana arms",
+    "reference_native_crf": 23.08,
+    "reference_filter_threads": 1,
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "measured_processes_per_arm": 3
+  },
+  "integer_motion_search": {
+    "benchmark_revision": "8cbf48823e00b02b6ac11e9b9e8330c61cc7e5ed",
+    "native_aot_executable_sha256": "0d065bce5ee18858d5391fc2e5d65aaa5573d389d90d0c284f8c37436928400a",
+    "cpu_affinity": [
+      10,
+      11
+    ],
+    "motion_search_range": 16,
+    "mediana_search_precision": [
+      "quarter pixel",
+      "full pixel"
+    ],
+    "settings": "Three indexed closed GOPs; same Fast CABAC and AAC options in both Mediana arms at each size",
+    "output_settings": [
+      {
+        "width": 1080,
+        "height": 1920,
+        "mediana_qp": 27,
+        "reference_crf": 23.08
+      },
+      {
+        "width": 720,
+        "height": 1280,
+        "mediana_qp": 29,
+        "reference_crf": 23.21
+      }
+    ],
+    "segment_seconds": 6,
+    "gop_seconds": 2,
+    "measured_processes_per_arm": 3
+  },
+  "integer_motion_storage": {
+    "candidate_revision": "533db0636d533acf764af065d4c61c1b1ae77a4e",
+    "control_revision": "8cbf48823e00b02b6ac11e9b9e8330c61cc7e5ed",
+    "executables": {
+      "candidate_sha256": "476984e3ebe7f7376f94074aac475dbc83e382d5f05bcc50900804f54e1f8bf6",
+      "control_sha256": "0d065bce5ee18858d5391fc2e5d65aaa5573d389d90d0c284f8c37436928400a"
+    },
+    "cpu_affinity": [
+      8,
+      9
+    ],
+    "controls": "Both Mediana arms use full-pixel search, range 16 and three indexed closed GOPs.",
+    "output_settings": [
+      {
+        "width": 1080,
+        "height": 1920,
+        "mediana_qp": 27,
+        "reference_crf": 23.08
+      },
+      {
+        "width": 720,
+        "height": 1280,
+        "mediana_qp": 29,
+        "reference_crf": 23.21
+      }
+    ],
+    "measured_processes_per_arm": 3
+  },
+  "same_build_motion_search": {
+    "executable_sha256": "744f03a8be01ae05ad0a9e938575382efb47b160cfc5dda46494e7ff5a29cd79",
+    "revision": "3f3f857f8a3bc2bf3055857f10c688ddab9a1caa",
+    "input_sha256": "1607828bbff97a88273555201127ff8d87df8f596327a352cbc5aad615eb6ef4",
+    "cpu_affinity": [
+      8,
+      9
+    ],
+    "cpu_stat_ticks_per_second": 100,
+    "segment_seconds": 6,
+    "pictures_per_second": 30,
+    "indexed_video_groups": 3,
+    "storage": "tmpfs",
+    "aac_bitrate": 192000,
+    "aac_channels": 2,
+    "ffmpeg": "6.1.1",
+    "variants": [
+      {
+        "output": [
+          1080,
+          1920
+        ],
+        "mediana_qp": 27,
+        "ffmpeg_crf": 23.08,
+        "case": "hls-cold-transcode-portrait-fullpixel-1080x1920-ecores"
+      },
+      {
+        "output": [
+          720,
+          1280
+        ],
+        "mediana_qp": 29,
+        "ffmpeg_crf": 23.21,
+        "case": "hls-cold-transcode-portrait-fullpixel-720x1280-ecores"
+      }
+    ]
+  }
+}

@@ -54,7 +54,7 @@ namespace Mediana.Formats.Video
             return (int)(buffer >> --available) & 1;
         }
 
-        internal uint ReadCabacLookahead(int required, int maximum, out int count)
+        internal ulong ReadCabacLookahead(int required, int maximum, out int count)
         {
             if (required > available)
             {
@@ -62,32 +62,57 @@ namespace Mediana.Formats.Video
             }
             count = Math.Min(maximum, available);
             available -= count;
-            return (uint)(buffer >> available) & ((1u << count) - 1);
+            return (buffer >> available) & ((1UL << count) - 1);
         }
 
         internal void ReturnCabacLookahead(int count) => available += count;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal int PeekVlcPrefix(int width, out int bufferedBits)
+        {
+            if (available < width)
+            {
+                TryFillNonzeroWord();
+            }
+            bufferedBits = Math.Min(available, width);
+            return bufferedBits == 0 ? 0 : (int)((buffer << (64 - available)) >> (64 - width));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void ConsumeVlcPrefix(int length) => available -= length;
 
         private void Fill(int count)
         {
             do
             {
-                if (data.Length - offset >= sizeof(uint) && zeros < 2)
+                if (TryFillNonzeroWord())
                 {
-                    uint word = BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
-                    // A run of nonzero bytes cannot contain or start an emulation-prevention sequence.
-                    if ((unchecked(word - 0x01010101u) & ~word & 0x80808080u) == 0)
-                    {
-                        buffer = (buffer << 32) | word;
-                        available += 32;
-                        offset += sizeof(uint);
-                        zeros = 0;
-                        return;
-                    }
+                    return;
                 }
                 buffer = (buffer << 8) | (uint)ReadByte();
                 available += 8;
             }
             while (available < count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TryFillNonzeroWord()
+        {
+            if (data.Length - offset < sizeof(uint) || zeros >= 2)
+            {
+                return false;
+            }
+            uint word = BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
+            // Nonzero bytes cannot contain or start an emulation-prevention sequence.
+            if ((unchecked(word - 0x01010101u) & ~word & 0x80808080u) != 0)
+            {
+                return false;
+            }
+            buffer = (buffer << 32) | word;
+            available += 32;
+            offset += sizeof(uint);
+            zeros = 0;
+            return true;
         }
 
         public bool ReadFlag() => ReadBit() != 0;

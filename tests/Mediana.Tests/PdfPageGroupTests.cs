@@ -12,7 +12,7 @@ namespace Mediana.Tests
 
         [Theory]
         [InlineData("/Group << /S /Transparency /K true >>")]
-        [InlineData("/Group << /S /Transparency /CS [/CalRGB << >>] >>")]
+        [InlineData("/Group << /S /Transparency /CS [/Lab << /WhitePoint [0.95047 1 1.08883] >>] >>")]
         public async Task UnsupportedGroupSemanticsRemainExplicit(string group)
         {
             using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(PdfPageGroupTestInput.Create(group)));

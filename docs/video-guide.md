@@ -362,11 +362,18 @@ Unit tests and Native AOT execute the same preview checks.
 writes Constrained Baseline AVC with CAVLC or Main profile AVC with CABAC.
 Set `H264EncoderOptions.EntropyCoding` to `H264EntropyCoding.Cabac` to select Main.
 IDR groups use a media-time interval. P pictures can copy or predict from the
-preceding reconstruction. With CABAC they can also use Intra16 prediction. Defaults are
+preceding reconstruction or use Intra16 prediction when spatial prediction has
+a lower estimated cost. Defaults are
 QP26, a two-second IDR interval and a 16-pixel motion-search range. An explicit
 zero interval selects all-IDR encoding. Input timing, SAR and source color are
 preserved; output packet ownership and reconstructed storage are bounded.
 Optional rate control adapts slice QP within a media-time packet budget.
+Fixed-quantizer Fast CABAC can use one reordered non-reference B picture between
+eligible anchors. See the [bidirectional timing contract](h264-encoding.md#bidirectional-prediction).
+For Constrained Baseline, `H264EncoderOptions.ParallelSliceEncoding` allows
+the encoder to divide each picture into two independent row slices. Both slices
+share the picture's rate-control budget. The slice boundary affects prediction
+and can change the output bytes and compression efficiency.
 Private reconstruction storage is reused between pictures and rate-control
 attempts, and released on input completion, reset, failure or disposal. Retained
 output packets remain independent. See the measured
@@ -377,6 +384,16 @@ output packets remain independent. See the measured
 mediana -i input.mp4 output.ts --video-codec H264 --video-only --qp 26
 mediana -i input.mp4 output.ts --video-codec H264 --video-only --video-bit-rate 1500000
 ```
+
+The CLI overlaps decoding and encoding when more than one logical processor
+is available. Library callers can select the same scheduling with
+`VideoTranscodeOptions.BufferPreparedFrames`. The queues retain up to two
+frames and eight encoded packets against the supplied allocator budget.
+For fixed-quantizer Fast CABAC at the source geometry,
+`VideoTranscodeOptions.ParallelVideoFrameCapacity` also allows a second encoder
+to work on the next independently decodable GOP. The capacity bounds the total
+number of queued and encoder-held input frames. Retained input frames count
+against `VideoTranscodeOptions.Input.BufferBudgetBytes` and the shared allocator.
 
 Optional `--width`/`--height` bounds apply YUV area filtering before encoding;
 [HLS variants](hls-encoding.md) share video decoding and align IDRs with the

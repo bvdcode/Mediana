@@ -119,6 +119,8 @@ Discovery entries identify targets; they do not establish conformance requiremen
 - **pdf** — [PDF specifications archive](https://pdfa.org/resource/pdf-specification-archive/), [ISO 32000-2](https://pdfa.org/resource/iso-32000-2); select the applicable PDF revision and profile.
 <a id="office"></a>
 - **office** — [ECMA-376 OOXML](https://ecma-international.org/publications-and-standards/standards/ecma-376/), [Microsoft Office standards and binary specifications](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-offstandlp/).
+<a id="publisher"></a>
+- **publisher** — [Document Liberation Publisher reader](https://github.com/LibreOffice/libmspub).
 <a id="odf"></a>
 - **odf** — [OASIS OpenDocument 1.3](https://docs.oasis-open.org/office/v1.3/os/).
 <a id="xps"></a>

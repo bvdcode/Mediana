@@ -86,6 +86,7 @@ namespace Mediana.Documents.Word
                         items.Add(new WordBreak(page, format));
                         break;
                     case "drawing": items.Add(Drawing(item, part, format)); break;
+                    case "pict": ReadVmlPictures(item, part, format, items); break;
                     case "endnoteReference": AddMark(endnotes.Reference(item, part)); break;
                     case "endnoteRef": AddMark(endnotes.Mark(item, part)); break;
                     case "footnoteReference":
@@ -121,8 +122,7 @@ namespace Mediana.Documents.Word
                     throw new NotSupportedException("Rotated or reflected Word pictures are not supported.");
                 }
             }
-            string name = context.RelationshipPart(part, id);
-            return new(name, context.Image(name), width, height, format, crop);
+            return LinkedPicture(part, id, width, height, format, crop);
         }
     }
 }

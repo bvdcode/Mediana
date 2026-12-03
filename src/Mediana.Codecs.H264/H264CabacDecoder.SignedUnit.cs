@@ -14,21 +14,21 @@ namespace Mediana.Codecs.H264
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int ReadSignedUnitOrMagnitude(ref H264BitReader bits, ref int range, ref uint distance,
+        private static int ReadSignedUnitOrMagnitude(ref H264BitReader bits, ref int range, ref ulong distance,
             ref H264CabacContext context)
         {
             int packed = context.Packed;
-            uint decision = Decisions[(packed << 2) | ((range >> 6) & 3)];
+            uint decision = H264CabacDecisionTable.Read(packed, range);
             int lpsRange = (byte)decision;
-            uint lpsWidth = (uint)lpsRange << FractionBits;
+            ulong lpsWidth = (ulong)lpsRange << FractionBits;
             int mpsRange = range - lpsRange;
-            int lpsMask = unchecked((int)(distance - 1 - lpsWidth)) >> 31;
+            int lpsMask = (int)(unchecked((long)(distance - 1 - lpsWidth)) >> 63);
             int mpsShift = 1 ^ (mpsRange >> 8);
             int lpsShift = (int)(decision >> 24);
             int shift = mpsShift + (lpsMask & (lpsShift - mpsShift));
             context = new((byte)(decision >> (8 + (lpsMask & 8))));
             int selected = (mpsRange & ~lpsMask) | (lpsRange & lpsMask);
-            uint remaining = distance - (lpsWidth & ~(uint)lpsMask);
+            ulong remaining = distance - (lpsWidth & (ulong)~(long)lpsMask);
             range = selected << shift;
             if (((packed ^ lpsMask) & 1) != 0)
             {
@@ -38,12 +38,12 @@ namespace Mediana.Codecs.H264
             }
 
             // A zero decision is followed by a bypass sign. Resolve both shifts before normalization when the input permits.
-            uint width = (uint)selected << FractionBits;
-            uint beforeSign = unchecked((remaining << 1) - width);
+            ulong width = (ulong)selected << FractionBits;
+            ulong beforeSign = unchecked((remaining << 1) - width);
             if (((beforeSign << shift) & (Fraction - 1)) != 0)
             {
-                int signMask = unchecked((int)(beforeSign - 1)) >> 31;
-                distance = unchecked(beforeSign + (width & (uint)signMask)) << shift;
+                int signMask = (int)(unchecked((long)(beforeSign - 1)) >> 63);
+                distance = unchecked(beforeSign + (width & (ulong)(long)signMask)) << shift;
                 return signMask | 1;
             }
 

@@ -28,6 +28,16 @@ namespace Mediana.Core.Timing
             return new(Value / divisor, new(TimeBase.Numerator, TimeBase.Denominator / (int)divisor));
         }
 
+        /// <summary>Places a timeline origin on a clock that represents every tick at the specified rate.
+        /// If the exact common clock exceeds the supported range, rounds the origin once on the finest compatible clock.</summary>
+        public MediaTimestamp AlignToTickRate(int ticksPerSecond)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
+            long exact = TimeBase.CommonDenominator(ReduceClock().TimeBase.Denominator, ticksPerSecond);
+            int denominator = exact <= int.MaxValue ? (int)exact : int.MaxValue / ticksPerSecond * ticksPerSecond;
+            return Rescale(new(1, denominator), TimestampRounding.NearestEven);
+        }
+
         public MediaTimestamp Rescale(TimeBase target, TimestampRounding rounding)
         {
             TimeBase.Validate();

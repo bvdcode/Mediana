@@ -1,0 +1,8 @@
+{"width": 1280, "height": 720, "segment": 2, "digest": "821bc107cb06afbc871fa2c2d311fd72fac51e0fe448137fd5f73f72370e836b", "video": {"samples": 144, "start": "12"}, "audio": {"samples": 281, "start": "4504/375"}}
+{"width": 1280, "height": 720, "segment": 0, "digest": "01122d382af0173dbc693f547001e8e9a89c7cb5a9f2809fd5a848e937078d2f", "video": {"samples": 144, "start": "0"}, "audio": {"samples": 283, "start": "-8/375"}}
+{"width": 1280, "height": 720, "segment": 1, "digest": "edf1b2b7c521b14597779debc972ac4f240c222038386b65818a31b9a55002bc", "video": {"samples": 144, "start": "6"}, "audio": {"samples": 281, "start": "752/125"}}
+{"width": 1280, "height": 720, "segment": 2, "digest": "821bc107cb06afbc871fa2c2d311fd72fac51e0fe448137fd5f73f72370e836b", "video": {"samples": 144, "start": "12"}, "audio": {"samples": 281, "start": "4504/375"}}
+{"width": 960, "height": 540, "segment": 2, "digest": "3448c9b74ec282d4e83a98a0d82ab0126b2cd7c06b5f9e9611423c1fe6c2c0e1", "video": {"samples": 144, "start": "12"}, "audio": {"samples": 281, "start": "4504/375"}}
+{"width": 960, "height": 540, "segment": 0, "digest": "4a33ceadca2c36243c4912314a8ab860d8b82c40c22f63ab95eadc34d398c36b", "video": {"samples": 144, "start": "0"}, "audio": {"samples": 283, "start": "-8/375"}}
+{"width": 960, "height": 540, "segment": 1, "digest": "348492a3140d26636d18a214a5478ce02236dea0f4dc39d21633f51b8fa8708e", "video": {"samples": 144, "start": "6"}, "audio": {"samples": 281, "start": "752/125"}}
+{"width": 960, "height": 540, "segment": 2, "digest": "3448c9b74ec282d4e83a98a0d82ab0126b2cd7c06b5f9e9611423c1fe6c2c0e1", "video": {"samples": 144, "start": "12"}, "audio": {"samples": 281, "start": "4504/375"}}
