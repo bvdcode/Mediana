@@ -158,6 +158,50 @@ elapsed and +2.7% CPU with the stock profile. The default build policy stays.
 [Individual full-length measurements](dotnet-aot-full.jsonl) ·
 [Independent full output validation](../2026-12-02-sustained-avc-high/validation.jsonl)
 
+### Native AOT CPU attribution
+
+Four separate 5 ms samples use the same 4,321-picture chapter and physical
+P cores 2 and 4. Both transcode profiles reproduce the independently checked
+transport digest. Scopes below are inclusive. The encoder and decoder
+function rows can overlap their descendants.
+
+| Scope | Default AOT CPU (s) | Stock runtime profile CPU (s) |
+| --- | ---: | ---: |
+| Decoder-only process | 22.225 | 21.800 |
+| Decoder-only submit | 17.985 | 18.745 |
+| Complete transcode process | 75.855 | 68.125 |
+| Decoder submit in transcode | 20.410 | 19.185 |
+| Encoder submit in transcode | 43.060 | 39.070 |
+| CABAC bin writing in transcode | 7.355 | 6.540 |
+| Runtime spin waits in transcode | 0.060 | 0.060 |
+
+The sampled full-transcode reduction is spread across decode and encode.
+Runtime spin waits stay at 0.060 s. Estimated other activity on the same
+cores is 5.84 / 0.67 CPU s during default/profile transcode sampling.
+
+[Sampled scopes, CPU counters and output hashes](dotnet-aot-stage-profile.json)
+
+### Cold HLS requests
+
+Two x86-64-v3 Native AOT builds run on P cores 0 and 6. Each uses the same
+Fast CABAC and audio settings, six-second segments, QP25, temporal
+quantization, adaptive B transforms and B offset +5. The table shows
+medians of three fresh six-second requests per mode. The playlists and all 13
+initialization-plus-fragment payloads match byte for byte. FFmpeg independently
+decodes the media and checks both clocks. Two film variants also contain a
+short video-only tail. All 12 out-of-order replays reproduce their expected
+fragments and clocks.
+
+| Output | Elapsed (s), default / profile | CPU (s), default / profile | Peak RSS (MiB), default / profile |
+| --- | ---: | ---: | ---: |
+| 720p film | 1.47 / 1.30 | 2.58 / 2.32 | 114.75 / 115.50 |
+| 540p film | 0.97 / 0.97 | 1.74 / 1.73 | 90.88 / 90.63 |
+| 1080p synthetic | 1.89 / 2.10 | 3.37 / 3.44 | 166.88 / 200.25 |
+| 1080×1920 portrait | 5.14 / 5.11 | 9.19 / 9.77 | 216.25 / 210.25 |
+| 540×960 portrait | 2.98 / 2.96 | 5.61 / 5.49 | 131.38 / 132.50 |
+
+[Cold timings, complete fragment hashes and clock checks](dotnet-aot-hls.jsonl)
+
 ## Local CAVLC intra 4×4 reconstruction
 
 A progressive 8-bit CAVLC trial binds the luma pixels, block counts and
