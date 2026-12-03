@@ -224,3 +224,26 @@ Peak RSS changes direction between the two capacities. At the original
 compared with 52.50 MiB in the first cohort.
 
 [Per-process timings, allocations and output fingerprints](b-rate-hls-memory.jsonl)
+
+### Complete 30-minute B-picture rate comparison
+
+Two reversed pairs use the 43,201-picture 720p24 source and physical
+P cores 0 and 6. Both arms keep High adaptive B pictures, QP25 and a
+B offset of +5. Each arm reproduces its MPEG-TS fingerprint. The
+candidate independently decodes in full with increasing DTS. Its maximum
+normalized PTS deviation from the source remains 1/180,000 second.
+
+| Mode | Median elapsed (s) | Median CPU (s) | Median peak RSS (MiB) | MPEG-TS bytes | PSNR (dB) | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Existing B selection | 440.65 | 794.86 | 162.88 | 877,128,852 | 45.309214 | 0.988208 |
+| Vector-priced B selection | 427.80 | 763.37 | 163.52 | 862,536,856 | 45.302062 | 0.988237 |
+
+The vector estimate saves 1.66% of transport bytes at a PSNR change of
+−0.007 dB and an SSIM change of +0.000029. In the first pair CPU rises
+from 747.39 to 770.79 s. In the reversed pair it falls from 842.32 to
+755.94 s. The runs with the least other CPU activity in each arm take
+747.39 and 755.94 CPU seconds. The first pair and reversed pair give
+different estimates of the CPU effect.
+
+[Whole-input samples and quality](b-rate-full.jsonl) ·
+[Matched x264 High profile reference](../2026-12-02-sustained-avc-high/README.md)
