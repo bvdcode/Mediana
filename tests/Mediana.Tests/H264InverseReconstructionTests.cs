@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.H264;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Tests
 {
@@ -70,6 +71,57 @@ namespace Mediana.Tests
                     Assert.Equal(expected, actual);
                 }
             }
+        }
+
+        [Theory]
+        [InlineData(8, 8)]
+        [InlineData(13, 19)]
+        public void PairedFourByFourReconstructionMatchesIndependentTransforms(int predictionStride, int stride)
+        {
+            if (!Avx2.IsSupported)
+            {
+                return;
+            }
+
+            const byte padding = 117;
+            Random random = new(92821);
+            int[] levels = new int[32];
+            int[] residual = new int[16];
+            byte[] prediction = new byte[3 * predictionStride + 8];
+            byte[] actual = new byte[3 * stride + 13];
+            byte[] expected = new byte[actual.Length];
+            for (int qp = 0; qp <= 51; qp++)
+            {
+                random.NextBytes(prediction);
+                actual.AsSpan().Fill(padding);
+                expected.AsSpan().Fill(padding);
+                for (int index = 0; index < levels.Length; index++)
+                {
+                    levels[index] = random.Next(-16384, 16385);
+                }
+
+                for (int block = 0; block < 2; block++)
+                {
+                    H264InverseTransform.Residual4x4(levels.AsSpan(block * 16, 16), qp, residual);
+                    for (int y = 0; y < 4; y++)
+                    {
+                        for (int x = 0; x < 4; x++)
+                        {
+                            int column = block * 4 + x;
+                            int predicted = prediction[y * predictionStride + column];
+                            expected[3 + y * stride + column] = (byte)Math.Clamp(predicted + residual[y * 4 + x], 0, 255);
+                        }
+                    }
+                }
+
+                Assert.True(H264InverseTransform.TryReconstructFramePair(levels, qp, prediction, predictionStride, actual.AsSpan(3), stride));
+                Assert.Equal(expected, actual);
+            }
+
+            levels[19] = 16385;
+            actual.AsSpan().Fill(padding);
+            Assert.False(H264InverseTransform.TryReconstructFramePair(levels, 51, prediction, predictionStride, actual.AsSpan(3), stride));
+            Assert.All(actual, sample => Assert.Equal(padding, sample));
         }
 
         [Theory]
