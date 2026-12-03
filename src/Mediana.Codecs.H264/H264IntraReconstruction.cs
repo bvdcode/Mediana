@@ -44,6 +44,12 @@ namespace Mediana.Codecs.H264
             }
             bool field = target.IsFieldMacroblock(x, y);
             ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: true);
+            if (reader is H264CavlcResidualReader cavlc && plane == 0 && scaling.IsEmpty &&
+                H264CavlcResidualReader.SupportsRaster420(target))
+            {
+                H264CavlcIntra4x4.Read(ref bits, target, x, y, pattern, qp, constrained, cavlc.LumaMaximumPrefix);
+                return;
+            }
             Span<int> coefficients = stackalloc int[16];
             Span<byte> prediction = stackalloc byte[16 * target.SampleBytes];
             Span<byte> counts = target.HasPackedResiduals ? [] : target.Counts(plane);
@@ -82,7 +88,9 @@ namespace Mediana.Codecs.H264
                 H264IntraChromaAcReconstruction.Read(ref bits, reader, target, picture, x, y, qp);
                 return;
             }
-            if (mode == 0 && pattern <= 1 && target.HasPackedResiduals)
+            bool localCavlc = typeof(TReader) == typeof(H264CavlcResidualReader) &&
+                H264CavlcResidualReader.SupportsRaster420(target);
+            if (mode == 0 && pattern <= 1 && (target.HasPackedResiduals || localCavlc))
             {
                 Span<int> dc = pattern == 0 ? [] : stackalloc int[8];
                 if (pattern == 1)
