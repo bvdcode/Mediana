@@ -133,6 +133,31 @@ this four-source comparison.
 [All timings and frame fingerprints](dotnet-codegen-h264.jsonl) ·
 [Native AOT profile build integration](https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.targets)
 
+### Complete 30-minute transcode
+
+Two reversed pairs of the Native AOT builds run on physical P cores 2
+and 4. Each run encodes all 43,201 frames with Fast CABAC, QP25, adaptive
+B luma and B offset +5. Every transport matches the independently scored
+877,128,852-byte output at PSNR 45.309214 dB and SSIM 0.988208. The
+dimensions, picture order, clocks and output quality are identical.
+
+| Pair | Native AOT mode | Elapsed (s) | CPU (s) | Peak RSS (MiB) | Other activity on measured cores (CPU s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Default | 412.45 | 748.63 | 171.00 | 19.82 |
+| 1 | Stock runtime profile | 429.56 | 676.02 | 162.75 | 123.78 |
+| 2 | Stock runtime profile | 423.24 | 768.87 | 161.88 | 17.78 |
+| 2 | Default | 457.82 | 760.21 | 157.88 | 102.52 |
+
+Across both pairs, default/profile medians are 435.14 / 426.40 s elapsed,
+754.42 / 722.45 CPU s and 164.44 / 162.31 MiB peak RSS. Timing differences
+reverse across pairs. Estimated background activity differs by 85–104
+CPU seconds between the two members of each pair. Comparing the two
+lowest-contention observations gives +2.6%
+elapsed and +2.7% CPU with the stock profile. The default build policy stays.
+
+[Individual full-length measurements](dotnet-aot-full.jsonl) ·
+[Independent full output validation](../2026-12-02-sustained-avc-high/validation.jsonl)
+
 ## Local CAVLC intra 4×4 reconstruction
 
 A progressive 8-bit CAVLC trial binds the luma pixels, block counts and
