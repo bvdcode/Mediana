@@ -8,11 +8,7 @@ namespace Mediana.Cli
 {
     internal static class CommandMediaResources
     {
-        internal static MediaOpenOptions OpenOptions { get; } = new()
-        {
-            MaxImageInputBytes = Array.MaxLength,
-            BufferBudgetBytes = long.MaxValue
-        };
+        internal static MediaOpenOptions OpenOptions { get; } = new();
 
         internal static MediaBufferAllocator CreateAllocator() => new(long.MaxValue, MemoryPool<byte>.Shared);
     }

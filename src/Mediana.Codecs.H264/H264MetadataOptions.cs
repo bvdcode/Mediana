@@ -6,8 +6,8 @@ namespace Mediana.Codecs.H264
     /// <summary>Bounds encoded header parsing. Inspection allocates no decoded picture or reference surfaces.</summary>
     public record H264MetadataOptions
     {
-        public int MaxConfigurationBytes { get; init; } = H264ConfigurationRecord.DefaultMaxConfigurationBytes;
-        public int MaxParameterSetBytes { get; init; } = H264ConfigurationRecord.DefaultMaxParameterSetBytes;
+        public int MaxConfigurationBytes { get; init; } = int.MaxValue;
+        public int MaxParameterSetBytes { get; init; } = int.MaxValue;
 
         internal void Validate()
         {

@@ -8,7 +8,7 @@ namespace Mediana.Containers.Avi
     internal class AviAvcParameterSets
     {
         private const int AviNalLengthBytes = 4;
-        private static H264HeaderLimits Limits { get; } = H264HeaderLimits.Default with { MaxPicturePixels = null };
+        private static H264HeaderLimits Limits { get; } = H264HeaderLimits.Default;
         private readonly Dictionary<int, byte[]> sequences = [];
         private readonly Dictionary<int, byte[]> pictures = [];
         private H264Configuration? opening;
@@ -16,10 +16,6 @@ namespace Mediana.Containers.Avi
 
         public AviAvcParameterSets(ReadOnlyMemory<byte> extra)
         {
-            if (extra.Length > Limits.MaxConfigurationBytes)
-            {
-                throw new NotSupportedException("The AVI AVC configuration exceeds the configured byte limit.");
-            }
             Configuration = H264Configuration.EmptyAnnexB;
             if (extra.IsEmpty) { return; }
             if (extra.Span[0] == 1)
@@ -34,7 +30,7 @@ namespace Mediana.Containers.Avi
             else
             {
                 LengthSize = H264NalReader.StartsWithAnnexB(extra.Span) ? 0 : AviNalLengthBytes;
-                H264NalReader units = new(extra, LengthSize, H264HeaderLimits.DefaultMaxNalsPerPacket);
+                H264NalReader units = new(extra, LengthSize, int.MaxValue);
                 while (units.TryRead(out ReadOnlyMemory<byte> nal)) { Add(nal.Span); }
             }
         }

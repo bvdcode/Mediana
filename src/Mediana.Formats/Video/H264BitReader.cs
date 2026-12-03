@@ -30,6 +30,7 @@ namespace Mediana.Formats.Video
 
         public bool ByteAligned => (available & 7) == 0;
         public int BitPosition => checked((int)(((long)offset - preventionBytes) * 8 - available));
+        internal bool NeedsMoreInput { get; private set; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public uint ReadBits(int count)
@@ -231,6 +232,7 @@ namespace Mediana.Formats.Video
             if (offset == data.Length)
             {
                 available = 0;
+                NeedsMoreInput = true;
                 throw new InvalidDataException("The H.264 bitstream is truncated.");
             }
             int value = data[offset++];
@@ -241,6 +243,7 @@ namespace Mediana.Formats.Video
                     if (offset == data.Length || data[offset] > 3)
                     {
                         available = 0;
+                        NeedsMoreInput = offset == data.Length;
                         throw new InvalidDataException($"Invalid H.264 emulation prevention byte at EBSP offset {offset - 1}.");
                     }
                     value = data[offset++];
@@ -250,6 +253,7 @@ namespace Mediana.Formats.Video
                 else if (value < 3)
                 {
                     available = 0;
+                    NeedsMoreInput = value == 0 && offset == data.Length;
                     throw new InvalidDataException($"Missing H.264 emulation prevention byte at EBSP offset {offset - 1}.");
                 }
             }

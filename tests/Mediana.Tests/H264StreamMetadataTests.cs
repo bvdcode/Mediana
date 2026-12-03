@@ -31,13 +31,15 @@ namespace Mediana.Tests
         }
 
         [Fact]
-        public async Task MetadataHasByteLimitsInsteadOfDecoderPictureAllocationLimits()
+        public async Task LargePictureMetadataAndDecodingHonorTheirExplicitLimits()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Data", "Metadata", "avc-8k.mp4");
             await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
             MediaInfo info = await VideoStreamMetadataTestInput.CreateEngine().ProbeAsync(source, new MediaOpenOptions { BufferBudgetBytes = 32 * 1024 });
             Assert.Equal(7680, Assert.IsType<VideoStreamMetadata>(info.StreamMetadata[0]).Configurations[0].Width);
-            Assert.Throws<NotSupportedException>(() => new H264DecoderFactory().GetUnsupportedReason(info.Streams[0]));
+            Assert.Null(new H264DecoderFactory().GetUnsupportedReason(info.Streams[0]));
+            H264DecoderFactory bounded = new(new() { MaxPicturePixels = 4096 * 4096 });
+            Assert.Throws<NotSupportedException>(() => bounded.GetUnsupportedReason(info.Streams[0]));
             Assert.Throws<NotSupportedException>(() => new H264StreamMetadataReader(new H264MetadataOptions { MaxConfigurationBytes = 7 }).Read(info.Streams[0]));
             Assert.Throws<NotSupportedException>(() => new H264StreamMetadataReader(new H264MetadataOptions { MaxParameterSetBytes = 2 }).Read(info.Streams[0]));
         }

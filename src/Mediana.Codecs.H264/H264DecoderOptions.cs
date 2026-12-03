@@ -5,11 +5,11 @@ namespace Mediana.Codecs.H264
 {
     public record H264DecoderOptions
     {
-        public int MaxPicturePixels { get; init; } = H264HeaderLimits.DefaultMaxPicturePixels;
-        public int MaxConfigurationBytes { get; init; } = H264HeaderLimits.DefaultMaxConfigurationBytes;
-        public int MaxParameterSetBytes { get; init; } = H264HeaderLimits.DefaultMaxParameterSetBytes;
-        public int MaxNalsPerPacket { get; init; } = H264HeaderLimits.DefaultMaxNalsPerPacket;
-        public int MaxReferenceOperations { get; init; } = H264HeaderLimits.DefaultMaxReferenceOperations;
+        public int MaxPicturePixels { get; init; } = int.MaxValue;
+        public int MaxConfigurationBytes { get; init; } = int.MaxValue;
+        public int MaxParameterSetBytes { get; init; } = int.MaxValue;
+        public int MaxNalsPerPacket { get; init; } = int.MaxValue;
+        public int MaxReferenceOperations { get; init; } = int.MaxValue;
 
         /// <summary>Ignore optional picture-timing hints that contradict coded picture structure or order.
         /// Presentation is inferred from the coded picture; the decoder reports the first occurrence through its warning handler.</summary>

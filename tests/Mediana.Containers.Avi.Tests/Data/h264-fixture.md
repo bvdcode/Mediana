@@ -20,3 +20,12 @@ ffmpeg -i h264.mp4 -map 0:v -c:v copy \
 ffmpeg -i h264-annexb.avi -map 0:v:0 -fps_mode passthrough \
   -pix_fmt yuv420p -f rawvideo - | gzip -n > h264-display.yuv.gz
 ```
+
+`h264-5472x3648.avi` contains one level 6.0 YUV420p frame. The regression
+test compares the visible samples with the SHA-256 from FFmpeg framehash.
+
+```sh
+ffmpeg -f lavfi -i color=c=royalblue:s=5472x3648:r=12 -frames:v 1 -an \
+  -c:v libx264 -threads:v 1 -profile:v baseline -level:v 6.0 -pix_fmt yuv420p h264-5472x3648.avi
+ffmpeg -threads 1 -i h264-5472x3648.avi -threads:v 1 -f framehash -
+```
