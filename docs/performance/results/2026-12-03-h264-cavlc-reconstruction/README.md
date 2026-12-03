@@ -41,6 +41,26 @@ sources quantify variation outside the changed decoding path.
 The Release H.264 and HLS suite passes 1,671 checks. A further 101
 checks pass with hardware intrinsics disabled.
 
+## Decode-only runs on the complete source
+
+Two reversed orders decode all 43,201 displayed pictures of the 30-minute
+720p24 source on P cores 2 and 4. The timed processes count the pictures.
+Separate hash runs confirm every decoded YUV picture against FFmpeg and
+reproduce the same ordered aggregate hash for all three executables.
+
+| Decoder | Elapsed (s) | CPU (s) | Peak RSS (MiB) | Estimated other CPU (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Mediana before local reconstruction | 260.10 | 243.21 | 42.06 | 118.33 |
+| Mediana with local reconstruction | 237.36 | 207.54 | 40.63 | 125.63 |
+| FFmpeg 6.1.1 | 91.59 | 96.65 | 78.41 | 70.38 |
+
+Local reconstruction reduces CPU from 224.10 to 219.68 s in the first
+order and from 262.31 to 195.39 s in the second. Background CPU activity
+varies from 16.86 to 234.39 s across the Mediana runs, affecting elapsed
+time and the size of the observed gain.
+
+[Full-source timings and frame hashes](full-decode.jsonl)
+
 ## CPU attribution after both codec changes
 
 Separate 5 ms samples on E cores 10 and 11 cover the same 4,321-picture
