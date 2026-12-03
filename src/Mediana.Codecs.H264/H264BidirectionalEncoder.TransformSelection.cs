@@ -12,7 +12,7 @@ namespace Mediana.Codecs.H264
         private const int MaximumTransformSamples = 48;
 
         private static bool ChoosePictureTransform(H264SourcePicture input, H264Picture past, H264Picture future,
-            int quantizer, int order, CancellationToken token)
+            int quantizer, int order, int motionBitWeight, CancellationToken token)
         {
             Span<byte> samples = stackalloc byte[H264SourceMacroblock.ByteCount];
             Span<byte> predictedPast = stackalloc byte[H264SourceMacroblock.ByteCount];
@@ -36,9 +36,9 @@ namespace Mediana.Codecs.H264
                 int x = address % columns * 16;
                 int y = address / columns * 16;
                 H264SourceMacroblock source = new(input, x, y, samples);
-                (_, _, _, _, bool both, bool usePast) = FindPrediction(source.Samples, past, future, x, y,
-                    predictedPast, predictedFuture, predictedBoth);
-                ReadOnlySpan<byte> prediction = (both ? predictedBoth : usePast ? predictedPast : predictedFuture)[..256];
+                H264BidirectionalModeDecision decision = FindPrediction(source.Samples, past, future, x, y,
+                    predictedPast, predictedFuture, predictedBoth, motionBitWeight);
+                ReadOnlySpan<byte> prediction = decision.SelectPrediction(predictedPast, predictedFuture, predictedBoth)[..256];
                 if (source.Luma.SequenceEqual(prediction))
                 {
                     continue;

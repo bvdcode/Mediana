@@ -30,7 +30,9 @@ namespace Mediana.Codecs.H264
             Span<byte> predictedBoth = stackalloc byte[H264SourceMacroblock.ByteCount];
             Span<int> coefficients = stackalloc int[256 + H264ChromaEncoder.CoefficientCount];
             int macroblocks = target.Quantizers.Length;
-            bool transform8x8 = adaptiveTransform && ChoosePictureTransform(sourcePicture, past, future, quantizer, order, token);
+            int motionBitWeight = 1 << Math.Max(0, (quantizer - 12) / 6);
+            bool transform8x8 = adaptiveTransform &&
+                ChoosePictureTransform(sourcePicture, past, future, quantizer, order, motionBitWeight, token);
             int address = 0;
             for (int y = 0; y < target.Height; y += 16)
             {
@@ -39,17 +41,26 @@ namespace Mediana.Codecs.H264
                     token.ThrowIfCancellationRequested();
                     motion.BeginMacroblock(address);
                     H264SourceMacroblock source = new(sourcePicture, x, y, samples);
-                    (int pastX, int pastY, int futureX, int futureY, bool both, bool usePast) =
-                        FindPrediction(source.Samples, past, future, x, y, predictedPast, predictedFuture, predictedBoth);
-                    ReadOnlySpan<byte> prediction = both ? predictedBoth : usePast ? predictedPast : predictedFuture;
+                    H264BidirectionalModeDecision decision = FindPrediction(source.Samples, past, future, x, y,
+                        predictedPast, predictedFuture, predictedBoth, motionBitWeight, target);
+                    ReadOnlySpan<byte> prediction = decision.SelectPrediction(predictedPast, predictedFuture, predictedBoth);
                     int pattern = transform8x8
                         ? H264ForwardTransform8x8.Analyze(source.Luma, prediction[..256], quantizer, coefficients[..256])
                         : H264InterEncoder.AnalyzeLuma(source.Luma, quantizer, prediction[..256], coefficients[..256]);
                     int chroma = H264ChromaEncoder.Analyze(source.Chroma, quantizer, prediction[256..], coefficients[256..]);
-                    if (both)
+                    if (decision.SingleList is H264ReferenceList list)
                     {
-                        target.SetMotion(H264ReferenceList.L0, x, y, 16, 16, 0, pastX, pastY);
-                        target.SetMotion(H264ReferenceList.L1, x, y, 16, 16, 0, futureX, futureY);
+                        syntax.WriteSkip(address, false);
+                        syntax.WriteBidirectionalSingleListType(address, list);
+                        WriteMotion(syntax, motion, target, H264ReferenceList.L0, x, y,
+                            decision.Past, decision.Difference, list == H264ReferenceList.L0);
+                        WriteMotion(syntax, motion, target, H264ReferenceList.L1, x, y,
+                            decision.Future, decision.Difference, list == H264ReferenceList.L1);
+                    }
+                    else
+                    {
+                        target.SetMotion(H264ReferenceList.L0, x, y, 16, 16, 0, decision.Past.X, decision.Past.Y);
+                        target.SetMotion(H264ReferenceList.L1, x, y, 16, 16, 0, decision.Future.X, decision.Future.Y);
                         bool skip = pattern == 0 && chroma == 0;
                         syntax.WriteSkip(address, skip);
                         if (skip)
@@ -58,14 +69,6 @@ namespace Mediana.Codecs.H264
                             continue;
                         }
                         syntax.WriteBidirectionalDirectType(address);
-                    }
-                    else
-                    {
-                        syntax.WriteSkip(address, false);
-                        H264ReferenceList list = usePast ? H264ReferenceList.L0 : H264ReferenceList.L1;
-                        syntax.WriteBidirectionalSingleListType(address, list);
-                        WriteMotion(syntax, motion, target, H264ReferenceList.L0, x, y, pastX, pastY, usePast);
-                        WriteMotion(syntax, motion, target, H264ReferenceList.L1, x, y, futureX, futureY, !usePast);
                     }
                     syntax.WritePattern(address, pattern | (chroma << 4));
                     if (adaptiveTransform && pattern != 0)
@@ -93,22 +96,6 @@ namespace Mediana.Codecs.H264
             token.ThrowIfCancellationRequested();
             return bits.TryFinishCabac(arithmetic.BinCount, macroblocks, H264SourceMacroblock.ByteCount * 8)
                 ?? throw new NotSupportedException("The H.264 B picture exceeds the packet size limit.");
-        }
-
-        private static (int PastX, int PastY, int FutureX, int FutureY, bool Both, bool UsePast) FindPrediction(
-            ReadOnlySpan<byte> source, H264Picture past, H264Picture future, int x, int y,
-            Span<byte> predictedPast, Span<byte> predictedFuture, Span<byte> predictedBoth)
-        {
-            H264MotionSample anchor = future.MotionAt(H264ReferenceList.L0, x + 8, y + 8);
-            (int pastX, int pastY, int futureX, int futureY) = ProjectMidpoint(anchor);
-            Predict(past, x, y, pastX, pastY, predictedPast);
-            Predict(future, x, y, futureX, futureY, predictedFuture);
-            H264BiPredictionWeights.Average.Apply(predictedPast, predictedFuture, predictedBoth);
-            int pastCost = H264SampleDifference.SumPackedMacroblock(source, predictedPast);
-            int futureCost = H264SampleDifference.SumPackedMacroblock(source, predictedFuture);
-            int combinedCost = H264SampleDifference.SumPackedMacroblock(source, predictedBoth);
-            bool both = combinedCost <= Math.Min(pastCost, futureCost);
-            return (pastX, pastY, futureX, futureY, both, both || pastCost <= futureCost);
         }
 
         private static void WriteLuma8x8(H264CabacEncodingSyntax syntax, H264Picture target, int x, int y,
@@ -158,14 +145,13 @@ namespace Mediana.Codecs.H264
         }
 
         private static void WriteMotion(H264CabacEncodingSyntax syntax, H264CabacPredictionWindow motion,
-            H264Picture target, H264ReferenceList list, int x, int y, int dx, int dy, bool used)
+            H264Picture target, H264ReferenceList list, int x, int y, (int X, int Y) vector, (int X, int Y) difference, bool used)
         {
             if (used)
             {
-                (int px, int py) = H264MotionPrediction.Predict(target, list, x, y, 16, 16, 0, 0);
-                H264CabacPictureEncoder.WriteMotion(syntax, motion, target, x, y, dx - px, false, list);
-                H264CabacPictureEncoder.WriteMotion(syntax, motion, target, x, y, dy - py, true, list);
-                target.SetMotion(list, x, y, 16, 16, 0, dx, dy);
+                H264CabacPictureEncoder.WriteMotion(syntax, motion, target, x, y, difference.X, false, list);
+                H264CabacPictureEncoder.WriteMotion(syntax, motion, target, x, y, difference.Y, true, list);
+                target.SetMotion(list, x, y, 16, 16, 0, vector.X, vector.Y);
             }
             else
             {
