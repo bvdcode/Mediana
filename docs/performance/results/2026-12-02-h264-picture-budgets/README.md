@@ -93,3 +93,33 @@ and maximum normalized PTS deviation of 1/180,000 s. The chapter uses
 size reduction comes with higher CPU on every input.
 
 [Native AOT timing, reconstruction and output validation](mediana-partitions.jsonl)
+
+## Early quantized P-skip in Fast CABAC
+
+Before motion search, test the predicted P-skip vector when a neighbouring
+P block already skipped. The early decision applies when the predicted luma
+and chroma residuals quantize to zero. The moving arm probes eligible nonzero
+vectors. The all arm also probes a zero vector when the existing stationary
+check declines. The analysis reuses the quantized-residual check from the
+rate-distortion mode.
+
+All 45 measurements use physical P cores 0 and 6, with Fast CABAC,
+adaptive B pictures, B offset +5 and base QPs 24 to 26. Every transport
+decodes independently at the expected frame count and clocks. Control
+files reproduce their previously verified digests. Matched size uses
+logarithmic interpolation between measured quality points.
+
+| Input | Moving vectors, matched PSNR / SSIM | All vectors, matched PSNR / SSIM | QP25 CPU change, moving / all |
+| --- | ---: | ---: | ---: |
+| Film | +0.03% / +0.06% | +0.40% / +0.09% | −2.0% / −4.7% |
+| Scene join | −0.42% / −0.26% | +0.65% / +0.74% | −4.6% / +4.7% |
+| Portrait | +0.20% / +0.24% | +0.59% / +0.29% | +1.7% / −1.2% |
+| Synthetic | +0.05% / +0.15% | +0.23% / +1.07% | −3.1% / −3.7% |
+| Chapter | −0.03% / −0.01% | +0.10% / +0.07% | −1.5% / −1.6% |
+
+The QP25 column compares one observation per mode. On the chapter the
+control, moving and all arms consume 79.25 / 78.06 / 77.95 CPU s,
+43.90 / 43.86 / 43.55 elapsed s, and 138.25 / 136.88 / 142.38 MiB peak RSS.
+The ordinary Fast CABAC path retains its existing decision policy.
+
+[Measurements, quality curves and clocks](early-p-skip.jsonl)

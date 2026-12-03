@@ -132,3 +132,29 @@ this four-source comparison.
 
 [All timings and frame fingerprints](dotnet-codegen-h264.jsonl) ·
 [Native AOT profile build integration](https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.targets)
+
+## Local CAVLC intra 4×4 reconstruction
+
+A progressive 8-bit CAVLC trial binds the luma pixels, block counts and
+mode spans once per macroblock. It gathers only the neighbours referenced
+by the selected intra mode and uses the existing coefficient and inverse
+transform implementations. One x86-64-v3 Native AOT build runs both arms on
+physical E cores 10 and 11. Each timing cell is the median of three fresh
+processes.
+
+| Input | Isolated decode CPU (s), control / trial | Complete transcode CPU (s), control / trial |
+| --- | ---: | ---: |
+| Film, 865 frames | 4.26 / 3.99 | 15.57 / 15.34 |
+| Chapter, 4,321 frames | 32.96 / 31.37 | 104.02 / 100.94 |
+| Scene join, 913 frames | 5.70 / 5.55 | 17.52 / 17.83 |
+| Portrait, 180 frames | 5.52 / 5.69 | 11.97 / 12.05 |
+| Synthetic 1080p, 432 frames | 4.96 / 5.05 | 12.33 / 12.24 |
+
+The last two inputs use CABAC and exercise the existing route in both
+arms. Every source picture matches the independent FFmpeg frame hash and
+the complete TS reproduces its previous digest. On the chapter, transcode
+elapsed time is 54.89 / 51.54 s and peak RSS is 141.38 / 140.00 MiB. This
+isolated experiment uses 4.8% less CPU in the chapter decoder and 3.0% less
+in the full transcode.
+
+[All timings and source frame fingerprints](cavlc-local-intra4.jsonl)
