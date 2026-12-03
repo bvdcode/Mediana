@@ -43,6 +43,8 @@
     <Project Path="src/Mediana.Formats/Mediana.Formats.csproj" />
     <Project Path="src/Mediana.Containers.Aiff/Mediana.Containers.Aiff.csproj" />
     <Project Path="src/Mediana.Documents.Pdf/Mediana.Documents.Pdf.csproj" />
+    <Project Path="src/Mediana.Documents.OpenDocument/Mediana.Documents.OpenDocument.csproj" />
+    <Project Path="src/Mediana.Documents.CompoundOffice/Mediana.Documents.CompoundOffice.csproj" />
     <Project Path="src/Mediana.Documents.OpenXml/Mediana.Documents.OpenXml.csproj" />
     <Project Path="src/Mediana.Images.Tgs/Mediana.Images.Tgs.csproj" />
     <Project Path="src/Mediana.Documents.Word/Mediana.Documents.Word.csproj" />
