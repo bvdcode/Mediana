@@ -49,10 +49,12 @@ namespace Mediana.Images.Apk
 
         public ResourceValue Resolve(ResourceValue value)
         {
-            for (int depth = 0; value.Type == ResourceValue.Reference; depth++)
+            if (value.Type != ResourceValue.Reference) { return value; }
+            HashSet<uint> visited = [];
+            while (value.Type == ResourceValue.Reference)
             {
-                if (depth >= 32) { throw new InvalidDataException("Android resource reference chain is cyclic or too deep."); }
                 uint id = value.Data;
+                if (!visited.Add(id)) { throw new InvalidDataException("Cyclic Android resource reference."); }
                 if (!values.TryGetValue(id, out value))
                 {
                     value = Lookup(id);

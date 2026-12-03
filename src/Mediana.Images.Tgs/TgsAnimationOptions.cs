@@ -16,6 +16,6 @@ namespace Mediana.Images.Tgs
         /// <summary>Gets the output frame rate; null uses the source frame rate.</summary>
         public double? FrameRate { get; init; }
         /// <summary>Gets the maximum output frame count.</summary>
-        public int MaximumFrames { get; init; } = 10_000;
+        public int MaximumFrames { get; init; } = int.MaxValue;
     }
 }

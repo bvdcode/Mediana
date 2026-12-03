@@ -12,6 +12,7 @@ namespace Mediana.Images.Heif.Container
     {
         public ImageDecodePath(uint itemId, ImageDecodePath? parent, int maximumDepth)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             Depth = (parent?.Depth ?? 0) + 1;
             if (Depth > maximumDepth)
             {

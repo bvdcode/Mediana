@@ -42,7 +42,6 @@ namespace Mediana.Images.Apk
                     if (!parents.TryPop(out AndroidElement? last) || last.Name != name) { throw ResourceChunk.Invalid(); }
                     continue;
                 }
-                if (parents.Count >= 64) { throw ResourceChunk.Invalid(); }
                 AndroidElement element = new(name);
                 if (parents.TryPeek(out AndroidElement? parent)) { parent.Children.Add(element); }
                 else if (root is null) { root = element; }

@@ -17,18 +17,18 @@ namespace Mediana.Images.Svg
         /// <summary>Ignores SVG script elements and CSS transitions when rendering the authored initial state.</summary>
         public bool StaticPreview { get; init; }
 
-        /// <summary>Gets the maximum encoded and expanded input length; strings are counted as UTF-8. Defaults to 16 MiB.</summary>
-        public int MaximumInputBytes { get; init; } = 16 * 1024 * 1024;
+        /// <summary>Gets the maximum encoded and expanded input length; strings are counted as UTF-8.</summary>
+        public int MaximumInputBytes { get; init; } = int.MaxValue;
         /// <summary>Gets the maximum XML element and expanded-reference count.</summary>
-        public int MaximumElements { get; init; } = 100_000;
+        public int MaximumElements { get; init; } = int.MaxValue;
         /// <summary>Gets the maximum stored path commands across expanded nodes.</summary>
-        public int MaximumPathCommands { get; init; } = 1_000_000;
-        /// <summary>Gets the maximum XML/reference nesting depth, up to 64.</summary>
-        public int MaximumDepth { get; init; } = 64;
+        public int MaximumPathCommands { get; init; } = int.MaxValue;
+        /// <summary>Gets the maximum XML/reference nesting depth.</summary>
+        public int MaximumDepth { get; init; } = int.MaxValue;
         /// <summary>Gets the decoded pixel budget per embedded or resolved image.</summary>
-        public int MaximumImagePixels { get; init; } = 16_777_216;
+        public int MaximumImagePixels { get; init; } = int.MaxValue;
         /// <summary>Live decoded image and decoder scanline budget when ImageAllocator is absent.</summary>
-        public long MaximumImageBytes { get; init; } = 256L * 1024 * 1024;
+        public long MaximumImageBytes { get; init; } = long.MaxValue;
         /// <summary>Optional budget for retained images and decode workspace. Registered decoding requires a scope of its operation budget.</summary>
         public MediaBufferAllocator? ImageAllocator { get; init; }
         /// <summary>Decoders shared by embedded resources. Registered decoding uses the engine's context.</summary>

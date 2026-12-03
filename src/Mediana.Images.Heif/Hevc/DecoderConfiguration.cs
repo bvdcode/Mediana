@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using Mediana.Formats.Video;
 
 using Mediana.Codecs.Hevc;
@@ -12,7 +11,6 @@ namespace Mediana.Images.Heif.Hevc
 {
     internal class DecoderConfiguration
     {
-        private const int MaxConfigurationUnits = 256;
         private DecoderConfiguration(HevcDecoderConfiguration configuration, IReadOnlyList<NalPayload> units)
         {
             LengthSize = configuration.LengthSize;
@@ -44,10 +42,6 @@ namespace Mediana.Images.Heif.Hevc
             {
                 foreach (ReadOnlyMemory<byte> bytes in array.Units)
                 {
-                    if (units.Count >= MaxConfigurationUnits)
-                    {
-                        throw new InvalidDataException("HEVC configuration parameter set limit exceeded.");
-                    }
                     units.Add(new NalPayload(bytes));
                 }
             }

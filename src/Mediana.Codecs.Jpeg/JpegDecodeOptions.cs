@@ -10,9 +10,9 @@ namespace Mediana.Codecs.Jpeg
         public JpegColorSpace? ContainerColorSpace { get; init; }
         /// <summary>TIFF orientation of the containing image, used only when the JPEG has no orientation tag.</summary>
         public int ContainerExifOrientation { get; init; } = 1;
-        public int MaximumEncodedBytes { get; init; } = 64 * 1024 * 1024;
-        public int MaximumPixels { get; init; } = 16 * 1024 * 1024;
-        public int MaximumMarkers { get; init; } = 100_000;
+        public int MaximumEncodedBytes { get; init; } = int.MaxValue;
+        public int MaximumPixels { get; init; } = Array.MaxLength / 4;
+        public int MaximumMarkers { get; init; } = int.MaxValue;
         public JpegChromaConflictPolicy ChromaConflictPolicy { get; init; }
         /// <summary>Allows byte-aligned Exif directories and rational values that violate TIFF word alignment.
         /// Bounds, tag types, counts and values remain validated. Decoding reports a warning through ImageDecodeRequest.</summary>
