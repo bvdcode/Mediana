@@ -42,7 +42,7 @@ namespace Mediana.Drawing.Fonts
             if (!_outlines.TryGetValue(glyph, out VectorPath? path))
             {
                 if (_cff is not null) { path = _cff.Outline(glyph); }
-                else { path = Path(ReadGlyph(glyph, new HashSet<int>(), 0)); }
+                else { path = Path(ReadGlyph(glyph, new HashSet<int>())); }
                 _outlines.Add(glyph, path);
             }
             return path;

@@ -38,9 +38,9 @@ namespace Mediana.Drawing.Fonts
 
         private static byte[] CopyProgram(ReadOnlyMemory<byte> source)
         {
-            if (source.Length > 32 * 1024 * 1024 || source.Length < 12)
+            if (source.Length > Array.MaxLength || source.Length < 12)
             {
-                throw new InvalidDataException("Invalid font length (maximum 32 MiB).");
+                throw new InvalidDataException("The font does not fit in a managed buffer or is missing its header.");
             }
             return source.ToArray();
         }
@@ -51,9 +51,9 @@ namespace Mediana.Drawing.Fonts
 
         private FontProgram(byte[] source, bool glyphIndexed = false)
         {
-            if (source.Length > 32 * 1024 * 1024 || source.Length < 12)
+            if (source.Length > Array.MaxLength || source.Length < 12)
             {
-                throw new InvalidDataException("Invalid font length (maximum 32 MiB).");
+                throw new InvalidDataException("The font does not fit in a managed buffer or is missing its header.");
             }
 
             _data = DecodeWoff(source);
@@ -88,10 +88,7 @@ namespace Mediana.Drawing.Fonts
         private void ReadTables(int start)
         {
             int count = U16(start + 4);
-            if (count > 256)
-            {
-                throw new InvalidDataException("Too many OpenType tables.");
-            }
+            Check(start, 12 + count * 16);
 
             for (int i = 0; i < count; i++)
             {
@@ -303,7 +300,7 @@ namespace Mediana.Drawing.Fonts
             int count = Read16();
             input.Position = 16;
             uint length = Read32();
-            if (length > 32 * 1024 * 1024 || count > 256 || length < 12 + (count * 16))
+            if (length > Array.MaxLength || data.Length < 44 + count * 20 || length < 12 + count * 16)
             {
                 throw new InvalidDataException("Invalid WOFF font size.");
             }

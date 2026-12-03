@@ -13,9 +13,10 @@ namespace Mediana.Drawing.Fonts
     {
 
 
-        private GlyphShape ReadGlyph(int glyph, HashSet<int> active, int depth)
+        private GlyphShape ReadGlyph(int glyph, HashSet<int> active)
         {
-            if ((uint)glyph >= _glyphs || depth >= 32 || !active.Add(glyph))
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+            if ((uint)glyph >= _glyphs || !active.Add(glyph))
             {
                 throw new InvalidDataException("Invalid or cyclic TrueType composite glyph.");
             }
@@ -39,7 +40,7 @@ namespace Mediana.Drawing.Fonts
                 FontGlyphReader reader = new(_data.AsSpan(data.Start + start, end - start));
                 int contours = reader.ReadInt16();
                 reader.Skip(8);
-                return contours >= 0 ? Simple(contours, ref reader) : Composite(ref reader, active, depth);
+                return contours >= 0 ? Simple(contours, ref reader) : Composite(ref reader, active);
             }
             finally
             {
@@ -130,7 +131,7 @@ namespace Mediana.Drawing.Fonts
             return reader.ReadInt16();
         }
 
-        private GlyphShape Composite(ref FontGlyphReader reader, HashSet<int> active, int depth)
+        private GlyphShape Composite(ref FontGlyphReader reader, HashSet<int> active)
         {
             GlyphShape? result = new GlyphShape(new List<FontPoint>(), new List<int>());
             int flags;
@@ -143,7 +144,7 @@ namespace Mediana.Drawing.Fonts
                 bool xy = (flags & 2) != 0;
                 int a = CompositeArgument(flags, ref reader), b = CompositeArgument(flags, ref reader);
                 Matrix3x2 transform = CompositeTransform(flags, ref reader);
-                GlyphShape component = ReadGlyph(glyph, active, depth + 1);
+                GlyphShape component = ReadGlyph(glyph, active);
                 Vector2 offset;
                 if (xy)
                 {
@@ -169,9 +170,9 @@ namespace Mediana.Drawing.Fonts
                 }
 
                 int previous = result.Points.Count;
-                if (previous + component.Points.Count > 100_000)
+                if (component.Points.Count > Array.MaxLength - previous)
                 {
-                    throw new InvalidDataException("TrueType composite exceeds 100,000 points.");
+                    throw new InvalidDataException("TrueType composite points do not fit in a managed collection.");
                 }
 
                 foreach (FontPoint point in component.Points)

@@ -39,8 +39,7 @@ immutable `FontProgram` or font bytes. Parse a program once and return it throug
 owns its mutable font readers and caches and has one consumer. Separate operations
 can share programs and the same `TextOptions` concurrently when its providers support
 concurrency. Font-face count, total decoded font bytes, outline
-commands and distinct inline graphics have explicit limits. Default limits are
-64 faces, 64 MiB of font programs, 2 million outline commands and 256 graphics.
+commands and distinct inline graphics can be limited through the text options.
 
 `TextRenderer.ResolveGlyph` resolves Unicode characters to font glyphs. `Outline`
 returns an independent mutable path. `DrawGlyph` draws directly into an existing

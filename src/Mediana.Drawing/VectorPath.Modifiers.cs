@@ -166,7 +166,7 @@ namespace Mediana.Drawing
                     Add(p);
                     if (join == StrokeJoin.Round)
                     {
-                        OffsetArc(p, q, current, distance, Add);
+                        OffsetArc(p, q, current, distance, Add, token);
                     }
 
                     Add(q);
@@ -187,7 +187,7 @@ namespace Mediana.Drawing
             }
         }
 
-        private static void OffsetArc(Vector2 p, Vector2 q, Vector2 current, float distance, Action<Vector2> Add)
+        private static void OffsetArc(Vector2 p, Vector2 q, Vector2 current, float distance, Action<Vector2> Add, CancellationToken token)
         {
             float start = MathF.Atan2(p.Y - current.Y, p.X - current.X), end = MathF.Atan2(q.Y - current.Y, q.X - current.X);
             float sweep = end - start;
@@ -201,14 +201,16 @@ namespace Mediana.Drawing
                 sweep -= 2 * MathF.PI;
             }
 
-            int count = Math.Max(1, (int)MathF.Ceiling(Math.Abs(sweep) * Math.Max(2, MathF.Sqrt(Math.Abs(distance) * 4))));
-            if (count > 4096)
+            double subdivisions = Math.Ceiling(Math.Abs(sweep) * Math.Max(2, Math.Sqrt(Math.Abs(distance) * 4d)));
+            if (subdivisions > Array.MaxLength)
             {
-                throw new InvalidDataException("Path offset exceeds its arc subdivision budget.");
+                throw new InvalidDataException("Path offset subdivisions do not fit in a managed collection.");
             }
+            int count = Math.Max(1, (int)subdivisions);
 
             for (int step = 1; step < count; step++)
             {
+                if ((step & 255) == 0) { token.ThrowIfCancellationRequested(); }
                 float angle = start + ((sweep * step) / count);
                 Add(current + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * Math.Abs(distance)));
             }

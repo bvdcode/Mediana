@@ -15,7 +15,7 @@ namespace Mediana.Drawing.Fonts
         {
             if (!_tables.TryGetValue("name", out (int Start, int Length) table) || table.Length < 6) { return null; }
             int count = U16(table.Start + 2), storage = U16(table.Start + 4);
-            if (count > 4096 || 6 + count * 12 > table.Length || storage > table.Length) { throw new InvalidDataException("Invalid OpenType name table."); }
+            if (6 + count * 12 > table.Length || storage > table.Length) { throw new InvalidDataException("Invalid OpenType name table."); }
             string? family = null;
             int selected = -1;
             for (int i = 0; i < count; i++)

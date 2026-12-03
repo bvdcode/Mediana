@@ -54,8 +54,7 @@ namespace Mediana.Drawing
                     _element = new RasterCanvas(buffer)
                     {
                         _coverage = new byte[_target.Width * _target.Height],
-                        _shape = new byte[_target.Width * _target.Height],
-                        _layerDepth = _layerDepth
+                        _shape = new byte[_target.Width * _target.Height]
                     };
                     retained = true;
                 }
