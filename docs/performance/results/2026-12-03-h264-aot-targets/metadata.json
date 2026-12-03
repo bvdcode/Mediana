@@ -1,0 +1,20 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    2,
+    4
+  ],
+  "physical_cores": "P cores",
+  "runtime": "Release .NET 11 Native AOT",
+  "mediana_codec_revision": "5da8cc30",
+  "default_isa_probe": "Vector128=True, Vector256=False, AVX2=False",
+  "repetitions_per_case": 3,
+  "default": {
+    "operation_binary_sha256": "0856c347e97a4bc19d74a9253f980dc831f792fd1ab0e18a22614c05a2522117",
+    "hls_binary_sha256": "a849320120ae24788fc2e6bd3b2b1dd5cf539b34d4d4b2c331463f333e73d8f7"
+  },
+  "x86_64_v3": {
+    "operation_binary_sha256": "6bc3674becb67e56f29006d0bb8ca1c268cea7f88d702cc6f1e20c25ce15bdff",
+    "hls_binary_sha256": "6fdfa2fe57beca285c83d0faaebe1b6617be8070b57db18b37fe8da3a5e1adff"
+  }
+}

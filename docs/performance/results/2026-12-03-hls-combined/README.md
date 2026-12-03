@@ -38,4 +38,5 @@ no more than one AAC frame. The native portrait rendition takes 6.40 s
 in Mediana. The other four outputs take less than six seconds.
 
 [Configuration](metadata.json) · [Timings](measurements.jsonl) ·
-[Independent playback](validation.jsonl) · [Quality calibration](calibration.jsonl)
+[Independent playback](validation.jsonl) · [Quality calibration](calibration.jsonl) ·
+[Default and v3 Native AOT targets](../2026-12-03-h264-aot-targets/README.md)
