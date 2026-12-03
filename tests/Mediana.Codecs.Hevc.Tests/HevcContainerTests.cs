@@ -79,11 +79,11 @@ namespace Mediana.Codecs.Hevc.Tests
         }
 
         [Theory]
-        [InlineData("main8.mp4", 8)]
-        [InlineData("main10.mp4", 10)]
-        [InlineData("main8.mkv", 8)]
-        [InlineData("main10.mkv", 10)]
-        public async Task MainAndMain10KeepIndependentPacketBytesPresentationOrderAndProfiles(string name, int depth)
+        [InlineData("main8.mp4", 8, null)]
+        [InlineData("main10.mp4", 10, null)]
+        [InlineData("main8.mkv", 8, 83_333_333)]
+        [InlineData("main10.mkv", 10, 83_333_333)]
+        public async Task MainAndMain10KeepIndependentPacketBytesPresentationOrderAndProfiles(string name, int depth, int? frameDurationNanoseconds)
         {
             string root = Path.Combine(AppContext.BaseDirectory, "Data");
             using JsonDocument reference = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(root, name + ".json")));
@@ -112,11 +112,25 @@ namespace Mediana.Codecs.Hevc.Tests
                 TimeBase timeBase = new(int.Parse(clock[0], CultureInfo.InvariantCulture), int.Parse(clock[1], CultureInfo.InvariantCulture));
                 JsonElement packets = reference.RootElement.GetProperty("packets");
                 Assert.Equal(packets.GetArrayLength(), reader.GetPacketCount(0));
+                long[] presentationOrder = frameDurationNanoseconds.HasValue
+                    ? packets.EnumerateArray().Select(packet => packet.GetProperty("pts").GetInt64()).Order().ToArray()
+                    : [];
+                TimeBase nanoseconds = new(1, 1_000_000_000);
                 for (int index = packets.GetArrayLength() - 1; index >= 0; index--)
                 {
                     JsonElement expected = packets[index];
                     using MediaPacket packet = await reader.ReadPacketAtAsync(0, index);
-                    Assert.Equal(new MediaTimestamp(expected.GetProperty("pts").GetInt64(), timeBase), packet.PresentationTime);
+                    MediaTimestamp containerTime = new(expected.GetProperty("pts").GetInt64(), timeBase);
+                    MediaTimestamp presentationTime = containerTime;
+                    if (frameDurationNanoseconds is int duration)
+                    {
+                        int rank = Array.BinarySearch(presentationOrder, containerTime.Value);
+                        Assert.InRange(rank, 0, presentationOrder.Length - 1);
+                        MediaTimestamp origin = new MediaTimestamp(presentationOrder[0], timeBase).Rescale(nanoseconds, TimestampRounding.NearestEven);
+                        presentationTime = new(origin.Value + (long)rank * duration, nanoseconds);
+                        Assert.Equal(containerTime, presentationTime.Rescale(timeBase, TimestampRounding.NearestEven));
+                    }
+                    Assert.Equal(presentationTime, packet.PresentationTime);
                     if (mp4)
                     {
                         Assert.Equal(new MediaTimestamp(expected.GetProperty("dts").GetInt64(), timeBase), packet.DecodeTime);
