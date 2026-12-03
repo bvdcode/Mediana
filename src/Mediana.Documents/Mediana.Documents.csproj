@@ -1,1 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mediana.Documents.CompoundOffice" />
+    <InternalsVisibleTo Include="Mediana.Documents.Word" />
+    <InternalsVisibleTo Include="Mediana.Documents.Xls" />
+  </ItemGroup>
+</Project>

@@ -3,6 +3,8 @@
 
 using System.Buffers.Binary;
 
+using Mediana.Documents.Compound;
+
 namespace Mediana.Documents.Xls
 {
     internal class BiffRecordReader(Stream source, int maximumRecords, CancellationToken token) : IDisposable

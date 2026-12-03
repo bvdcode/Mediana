@@ -4,7 +4,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace Mediana.Documents.Xls
+namespace Mediana.Documents.Compound
 {
     internal class CompoundFile : IDisposable
     {
@@ -13,15 +13,16 @@ namespace Mediana.Documents.Xls
         private readonly int _sectorSize;
         private readonly uint[] _fat;
         private readonly List<CompoundEntry> _entries = [];
+        private Dictionary<string, CompoundEntry>? _rootChildren;
         private uint[]? _miniFat;
         private int[]? _miniRoot;
         private bool _disposed;
 
-        internal CompoundFile(ReadOnlyMemory<byte> data, XlsReaderOptions options, CancellationToken token)
+        internal CompoundFile(ReadOnlyMemory<byte> data, int maximumDirectoryEntries, CancellationToken token)
         {
             _data = data;
             ReadOnlySpan<byte> header = data.Span;
-            if (data.Length < 512 || !XlsReader.HasCompoundFileSignature(header))
+            if (data.Length < 512 || !HasSignature(header))
             { throw new InvalidDataException("Missing CFB compound-file signature."); }
             int version = U16(header, 26), shift = U16(header, 30);
             if (U16(header, 28) != 0xFFFE || U16(header, 32) != 6 || !((version == 3 && shift == 9) || (version == 4 && shift == 12))
@@ -31,7 +32,7 @@ namespace Mediana.Documents.Xls
             if (data.Length % _sectorSize != 0 || data.Length < _sectorSize * 2) { throw new InvalidDataException("Invalid CFB physical length."); }
             int sectors = data.Length / _sectorSize - 1;
             uint fatCount = U32(header, 44), difatCount = U32(header, 72), difat = U32(header, 68);
-            if (fatCount == 0 || fatCount > sectors || difatCount > sectors || options.MaximumDirectoryEntries <= 0)
+            if (fatCount == 0 || fatCount > sectors || difatCount > sectors || maximumDirectoryEntries <= 0)
             { throw new InvalidDataException("Invalid CFB allocation-table bounds."); }
             List<int> fatSectors = [];
             HashSet<uint> used = [];
@@ -66,7 +67,7 @@ namespace Mediana.Documents.Xls
                 while (directory.Position < directory.Length)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (_entries.Count >= options.MaximumDirectoryEntries) { throw new InvalidDataException("CFB exceeds its directory-entry limit."); }
+                    if (_entries.Count >= maximumDirectoryEntries) { throw new InvalidDataException("CFB exceeds its directory-entry limit."); }
                     directory.ReadExactly(entry);
                     byte type = entry[66];
                     if (type is not (0 or 1 or 2 or 5)) { throw new InvalidDataException("Invalid CFB directory object type."); }
@@ -112,39 +113,97 @@ namespace Mediana.Documents.Xls
             }
         }
 
-        internal Stream OpenWorkbookStream(CancellationToken token)
+        internal static bool HasSignature(ReadOnlySpan<byte> prefix) =>
+            prefix.StartsWith<byte>([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+
+        internal bool HasStream(string name, CancellationToken token) =>
+            RootChildren(token).GetValueOrDefault(name)?.Type == 2;
+
+        internal bool HasStorage(string name, CancellationToken token) =>
+            RootChildren(token).GetValueOrDefault(name)?.Type == 1;
+
+        private Dictionary<string, CompoundEntry> RootChildren(CancellationToken token)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            token.ThrowIfCancellationRequested();
+            return _rootChildren ??= Children(_entries[0], token);
+        }
+
+        private Dictionary<string, CompoundEntry> Children(CompoundEntry storage, CancellationToken token)
+        {
+            Dictionary<string, CompoundEntry> result = new(StringComparer.OrdinalIgnoreCase);
             Stack<uint> pending = new();
             HashSet<uint> visited = [];
-            pending.Push(_entries[0].Child);
-            CompoundEntry? result = null;
-            bool encryptionInfo = false, encryptedPackage = false;
+            pending.Push(storage.Child);
             while (pending.TryPop(out uint id))
             {
                 token.ThrowIfCancellationRequested();
                 if (id == Free) { continue; }
                 if (id >= _entries.Count || !visited.Add(id)) { throw new InvalidDataException("Cyclic or invalid CFB directory tree."); }
                 CompoundEntry entry = _entries[(int)id];
-                if (entry.Type is not (1 or 2)) { throw new InvalidDataException("Invalid CFB root child."); }
-                pending.Push(entry.Left); pending.Push(entry.Right);
-                if (entry.Type != 2) { continue; }
-                if (entry.Name.Equals("Workbook", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (result is not null) { throw new InvalidDataException("Duplicate CFB workbook streams."); }
-                    result = entry;
-                }
-                else if (entry.Name.Equals("EncryptionInfo", StringComparison.OrdinalIgnoreCase)) { encryptionInfo = true; }
-                else if (entry.Name.Equals("EncryptedPackage", StringComparison.OrdinalIgnoreCase)) { encryptedPackage = true; }
+                if (entry.Type is not (1 or 2)) { throw new InvalidDataException("Invalid CFB storage child."); }
+                pending.Push(entry.Left);
+                pending.Push(entry.Right);
+                if (!result.TryAdd(entry.Name, entry)) { throw new InvalidDataException("Duplicate CFB directory entry: " + entry.Name); }
             }
-            if (result is null)
+            return result;
+        }
+
+        internal Stream OpenStream(string name, CancellationToken token)
+        {
+            Dictionary<string, CompoundEntry> streams = RootChildren(token);
+            if (streams.TryGetValue(name, out CompoundEntry? entry) && entry.Type == 2) { return OpenStream(entry, token); }
+            bool info = HasStream("EncryptionInfo", token), package = HasStream("EncryptedPackage", token);
+            if (info && package) { throw new NotSupportedException("The CFB container holds an encrypted Office Open XML package."); }
+            if (info || package)
+            { throw new InvalidDataException("Incomplete encrypted Office Open XML envelope in CFB. Both EncryptionInfo and EncryptedPackage are required."); }
+            throw new InvalidDataException("CFB root stream is missing: " + name);
+        }
+
+        internal Stream OpenStream(ReadOnlySpan<string> path, CancellationToken token)
+        {
+            Dictionary<string, CompoundEntry> entries = RootChildren(token);
+            if (path.Length == 0) { throw new ArgumentException("A CFB stream path requires a name.", nameof(path)); }
+            foreach (string folder in path[..^1])
             {
-                if (encryptionInfo && encryptedPackage)
-                { throw new NotSupportedException("The CFB container holds an encrypted Office Open XML package."); }
-                if (encryptionInfo || encryptedPackage)
-                { throw new InvalidDataException("Incomplete encrypted Office Open XML envelope in CFB. Both EncryptionInfo and EncryptedPackage are required."); }
-                throw new InvalidDataException("CFB root stream is missing: Workbook");
+                if (!entries.TryGetValue(folder, out CompoundEntry? storage) || storage.Type != 1)
+                { throw new InvalidDataException("CFB storage is missing: " + folder); }
+                entries = Children(storage, token);
             }
+            if (!entries.TryGetValue(path[^1], out CompoundEntry? stream) || stream.Type != 2)
+            { throw new InvalidDataException("CFB stream is missing: " + path[^1]); }
+            return OpenStream(stream, token);
+        }
+
+        internal byte[] ReadStream(string name, int maximumBytes, CancellationToken token)
+        {
+            using Stream stream = OpenStream(name, token);
+            return Read(stream, maximumBytes, name, token);
+        }
+
+        internal byte[] ReadStream(ReadOnlySpan<string> path, int maximumBytes, CancellationToken token)
+        {
+            using Stream stream = OpenStream(path, token);
+            return Read(stream, maximumBytes, path[^1], token);
+        }
+
+        private static byte[] Read(Stream stream, int maximumBytes, string name, CancellationToken token)
+        {
+            if (stream.Length > maximumBytes || stream.Length > Array.MaxLength)
+            { throw new InvalidDataException("CFB stream exceeds MaximumPartBytes: " + name); }
+            byte[] data = new byte[(int)stream.Length];
+            for (int offset = 0; offset < data.Length;)
+            {
+                token.ThrowIfCancellationRequested();
+                int length = Math.Min(64 * 1024, data.Length - offset);
+                stream.ReadExactly(data.AsSpan(offset, length));
+                offset += length;
+            }
+            return data;
+        }
+
+        private Stream OpenStream(CompoundEntry result, CancellationToken token)
+        {
             if (result.Length == 0) { return new CompoundStream(0, _sectorSize, [], Sector); }
             if (result.Length < 4096)
             {

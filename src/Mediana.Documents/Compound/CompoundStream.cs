@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-namespace Mediana.Documents.Xls
+namespace Mediana.Documents.Compound
 {
     internal class CompoundStream(long length, int sectorSize, int[] chain, Func<int, ReadOnlyMemory<byte>> sector) : Stream
     {
