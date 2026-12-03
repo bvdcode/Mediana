@@ -11,6 +11,8 @@ namespace Mediana.Formats.Audio
     {
         public const string CodecId = "mp3";
         public const int HeaderBytes = 4;
+        /// <summary>Largest indexed Layer III frame, including the optional padding byte.</summary>
+        public const int MaximumIndexedFrameBytes = 144 * 320_000 / 32_000 + 1;
 
         private static ReadOnlySpan<int> Mpeg1BitRates => [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
         private static ReadOnlySpan<int> LowRateBitRates => [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];

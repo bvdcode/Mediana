@@ -16,16 +16,16 @@ namespace Mediana.Documents.Pdf
         /// <summary>Accepts bytes after EOI in a complete JPEG image carried by a PDF stream.</summary>
         public bool AllowTrailingJpegData { get; init; }
 
-        public int MaximumInputBytes { get; init; } = 64 * 1024 * 1024;
-        public int MaximumDecodedBytes { get; init; } = 128 * 1024 * 1024;
-        public int MaximumObjects { get; init; } = 100_000;
-        public int MaximumValues { get; init; } = 2_000_000;
-        public int MaximumDepth { get; init; } = 64;
-        public int MaximumPages { get; init; } = 10_000;
-        public int MaximumOperations { get; init; } = 1_000_000;
+        public int MaximumInputBytes { get; init; } = int.MaxValue;
+        public int MaximumDecodedBytes { get; init; } = int.MaxValue;
+        public int MaximumObjects { get; init; } = int.MaxValue;
+        public int MaximumValues { get; init; } = int.MaxValue;
+        public int MaximumDepth { get; init; } = int.MaxValue;
+        public int MaximumPages { get; init; } = int.MaxValue;
+        public int MaximumOperations { get; init; } = int.MaxValue;
         /// <summary>Maximum encoded pixel count per source image. Rendering may reduce JPEG samples before allocation.</summary>
-        public int MaximumImagePixels { get; init; } = 64 * 1024 * 1024;
-        public int MaximumImageBytes { get; init; } = 128 * 1024 * 1024;
+        public int MaximumImagePixels { get; init; } = int.MaxValue;
+        public int MaximumImageBytes { get; init; } = int.MaxValue;
         /// <summary>Optional shared budget for retained image pixels and JPEG workspace.</summary>
         public MediaBufferAllocator? ImageAllocator { get; init; }
     }

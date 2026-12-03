@@ -9,7 +9,7 @@ namespace Mediana.Streaming.Hls
     {
         /// <summary>Choose the first eligible IDR at or after this interval from each segment's presentation start.</summary>
         public MediaDuration TargetDuration { get; init; } = new(6, new TimeBase(1, 1));
-        public int MaximumSegments { get; init; } = 100_000;
+        public int MaximumSegments { get; init; } = int.MaxValue;
 
         internal void Validate()
         {

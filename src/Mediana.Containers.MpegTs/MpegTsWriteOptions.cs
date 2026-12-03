@@ -8,16 +8,16 @@ namespace Mediana.Containers.MpegTs
     /// <summary>Limits and common timeline shift for a single-program transport stream.</summary>
     public class MpegTsWriteOptions
     {
-        public int MaximumPacketBytes { get; init; } = 16 * 1024 * 1024;
-        public int MaximumConfigurationBytes { get; init; } = 1024 * 1024;
+        public int MaximumPacketBytes { get; init; } = int.MaxValue - MpegTsWriter.MaximumPesHeaderBytes;
+        public int MaximumConfigurationBytes { get; init; } = int.MaxValue;
         /// <summary>Added to all PTS/DTS. The default one second accommodates ordinary decoder priming.</summary>
         public MediaDuration TimestampOffset { get; init; } = new(1, new TimeBase(1, 1));
-        public MediaDuration MaximumTimestampGap { get; init; } = new(60, new TimeBase(1, 1));
+        public MediaDuration MaximumTimestampGap { get; init; } = new(long.MaxValue, MpegTsWriter.Clock);
 
         internal void Validate()
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaximumPacketBytes);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(MaximumPacketBytes, int.MaxValue - 19);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(MaximumPacketBytes, int.MaxValue - MpegTsWriter.MaximumPesHeaderBytes);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaximumConfigurationBytes);
             TimestampOffset.TimeBase.Validate();
             MaximumTimestampGap.TimeBase.Validate();

@@ -31,13 +31,13 @@ namespace Mediana.Images.Apk
                 return;
             }
             if (value.Text is not string path) { throw new NotSupportedException("Expected an Android drawable file or color."); }
-            byte[] bytes = await ApkIconReader.ReadEntryAsync(archive, path, 32 << 20, token).ConfigureAwait(false);
+            byte[] bytes = await ApkIconReader.ReadEntryAsync(archive, path, token).ConfigureAwait(false);
             if (bytes is [3, 0, ..])
             {
                 await DrawElementAsync(AndroidElement.Parse(bytes, token), adaptiveLayer).ConfigureAwait(false);
                 return;
             }
-            ImageDecodeRequest request = new() { MaximumPixels = 16 * 1024 * 1024 };
+            ImageDecodeRequest request = new();
             using VideoFrame frame = await ImageResources.DecodeAsync(bytes, RasterDecoders, request, allocator, AndroidBitmapColor, token).ConfigureAwait(false);
             float width = frame.Format.Width, height = frame.Format.Height;
             Matrix3x2 transform = Viewport(width, height, adaptiveLayer);

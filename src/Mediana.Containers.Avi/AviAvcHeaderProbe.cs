@@ -35,16 +35,16 @@ namespace Mediana.Containers.Avi
             }
             int lengthSize = parameters.LengthSize;
             long position = entry.Offset;
-            for (int index = 0; index < H264HeaderLimits.DefaultMaxNalsPerPacket; index++)
+            while (position < end)
             {
                 token.ThrowIfCancellationRequested();
                 long nalStart;
                 int nalLength;
                 if (lengthSize == 0)
                 {
-                    nalStart = await FindAnnexBUnitAsync(position, requireLeadingZeros: index == 0, token).ConfigureAwait(false);
+                    nalStart = await FindAnnexBUnitAsync(position, requireLeadingZeros: position == entry.Offset, token).ConfigureAwait(false);
                     if (nalStart == end) { break; }
-                    nalLength = (int)Math.Min(HeaderBytes, end - nalStart);
+                    nalLength = (int)(end - nalStart);
                 }
                 else
                 {
@@ -63,13 +63,10 @@ namespace Mediana.Containers.Avi
                 int type = H264Nal.Type(header.Span);
                 if (type is 1 or 5)
                 {
-                    if (lengthSize == 0)
-                    {
-                        int next = header.Span.IndexOf(H264NalReader.StartCode);
-                        if (next >= 0) { header = header[..next]; }
-                    }
-                    H264BitReader bits = H264Nal.Payload(header.Span, type);
-                    H264SliceHeader picture = H264SliceHeaderReader.Read(ref bits, parameters.Configuration, header.Span[0]);
+                    bool annexB = lengthSize == 0;
+                    H264Configuration configuration = parameters.Configuration;
+                    H264SliceHeader picture = ReadSlicePrefix(header.Span, type, configuration, annexB, header.Length == nalLength)
+                        ?? await ReadLongSliceAsync(nalStart, header.Length, nalLength, annexB, type, configuration, token).ConfigureAwait(false);
                     if (picture.FirstMacroblock != 0)
                     {
                         throw new InvalidDataException("An AVI AVC chunk must begin with the first slice of its picture.");
@@ -90,13 +87,48 @@ namespace Mediana.Containers.Avi
             throw new InvalidDataException("The AVI AVC chunk does not contain a complete opening slice header.");
         }
 
+        private async ValueTask<H264SliceHeader> ReadLongSliceAsync(long start, int read, int length, bool annexB, int type,
+            H264Configuration configuration, CancellationToken token)
+        {
+            H264SliceHeader? picture = null;
+            while (picture is null)
+            {
+                token.ThrowIfCancellationRequested();
+                read = (int)Math.Min((long)read * 2, length);
+                using WritableMediaBuffer bytes = allocator.Allocate(read);
+                await source.ReadExactlyAtAsync(start, bytes.Memory[..read], token).ConfigureAwait(false);
+                picture = ReadSlicePrefix(bytes.Span[..read], type, configuration, annexB, read == length);
+            }
+            return picture;
+        }
+
+        private static H264SliceHeader? ReadSlicePrefix(ReadOnlySpan<byte> bytes, int type, H264Configuration configuration,
+            bool annexB, bool complete)
+        {
+            int boundary = annexB ? bytes.IndexOf(H264NalReader.StartCode) : -1;
+            if (boundary >= 0)
+            {
+                bytes = bytes[..boundary];
+                complete = true;
+            }
+            H264BitReader bits = H264Nal.Payload(bytes, type);
+            try
+            {
+                return H264SliceHeaderReader.Read(ref bits, configuration, bytes[0]);
+            }
+            catch (InvalidDataException) when (!complete && bits.NeedsMoreInput)
+            {
+                return null;
+            }
+        }
+
         private async ValueTask<long> ReadParameterSetAsync(long start, int length, int lengthSize,
             AviAvcParameterSets parameters, CancellationToken token)
         {
-            int limit = H264HeaderLimits.DefaultMaxParameterSetBytes;
+            const int limit = ushort.MaxValue;
             if (lengthSize != 0)
             {
-                if (length > limit) { throw new NotSupportedException("The AVI AVC parameter set exceeds the configured byte limit."); }
+                if (length > limit) { throw new NotSupportedException("The AVI AVC parameter set cannot fit in an avcC length field."); }
                 ReadOnlyMemory<byte> payload = await PeekAsync(start, length, token).ConfigureAwait(false);
                 parameters.Add(payload.Span);
                 return start + length;
@@ -113,7 +145,7 @@ namespace Mediana.Containers.Avi
             ReadOnlySpan<byte> nal = bytes.Span[..count].TrimEnd((byte)0);
             if (nal.Length > limit || prefix < 0 && start + bytes.Length != end)
             {
-                throw new NotSupportedException("The AVI AVC parameter set exceeds the configured byte limit.");
+                throw new NotSupportedException("The AVI AVC parameter set cannot fit in an avcC length field.");
             }
             parameters.Add(nal);
             return start + count;

@@ -7,7 +7,7 @@ namespace Mediana.Documents.Word
 {
     internal class WordTableLayout(WordFlowBuilder flow, CancellationToken token)
     {
-        internal IReadOnlyList<WordFlowBlock> Build(WordTable table, double available, int depth)
+        internal IReadOnlyList<WordFlowBlock> Build(WordTable table, double available)
         {
             double[] columns = Offsets(table.Columns);
             double tableWidth = columns[^1];
@@ -33,7 +33,7 @@ namespace Mediana.Documents.Word
                     double innerWidth = width - cell.Left - cell.Right;
                     if (innerWidth <= 0 && cell.Blocks.Any(block => block is not WordParagraph { Content.Count: 0 }))
                     { throw new InvalidDataException("Word cell margins leave no content width."); }
-                    (IReadOnlyList<WordPaint> paint, double height) = WordFlowBuilder.Stack(flow.Build(cell.Blocks, Math.Max(0, innerWidth), depth));
+                    (IReadOnlyList<WordPaint> paint, double height) = WordFlowBuilder.Stack(flow.Build(cell.Blocks, Math.Max(0, innerWidth)));
                     WordLaidOutTableCell placed = new(cell, rowIndex, indent + start, width, height, paint);
                     if (!row.ExactHeight && cell.RowSpan == 1) { heights[rowIndex] = Math.Max(heights[rowIndex], placed.RequiredHeight); }
                     cells.Add(placed);

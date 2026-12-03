@@ -41,11 +41,6 @@ namespace Mediana.Drawing
                     Vector2 a = contour.Points[i], b = contour.Points[(i + 1) % contour.Points.Count];
                     if (Vector2.DistanceSquared(a, b) > 1e-16)
                     {
-                        if (_edges.Count >= 16_384)
-                        {
-                            throw new InvalidDataException("Path boolean operation exceeds 16,384 edges.");
-                        }
-
                         _edges.Add(new ArrangementEdge(a, b, operand));
                     }
                 }
@@ -97,21 +92,20 @@ namespace Mediana.Drawing
         {
             ArrangementEdge[] sorted = _edges.OrderBy(e => e.Left).ToArray();
             var active = new List<ArrangementEdge>();
-            int work = 0;
+            int checkedPairs = 0;
             foreach (ArrangementEdge next in sorted)
             {
                 _token.ThrowIfCancellationRequested();
                 active.RemoveAll(edge => edge.Right < next.Left - _epsilon);
                 foreach (ArrangementEdge previous in active)
                 {
+                    if ((checkedPairs++ & 255) == 0)
+                    {
+                        _token.ThrowIfCancellationRequested();
+                    }
                     if (previous.Bottom < next.Top - _epsilon || previous.Top > next.Bottom + _epsilon)
                     {
                         continue;
-                    }
-
-                    if (++work > 2_000_000)
-                    {
-                        throw new InvalidDataException("Path boolean operation exceeds its intersection budget.");
                     }
 
                     Intersect(previous, next);

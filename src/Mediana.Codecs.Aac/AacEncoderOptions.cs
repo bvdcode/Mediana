@@ -7,7 +7,7 @@ namespace Mediana.Codecs.Aac
     public record AacEncoderOptions
     {
         public int BitRate { get; init; } = 128000;
-        public int MaximumInputSamplesPerChannel { get; init; } = 65536;
+        public int MaximumInputSamplesPerChannel { get; init; } = int.MaxValue;
 
         internal void Validate(int sampleRate, int channels, int minimumFrameBits)
         {

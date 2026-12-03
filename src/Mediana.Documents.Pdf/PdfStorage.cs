@@ -38,6 +38,7 @@ namespace Mediana.Documents.Pdf
         }
         private PdfValue ReadSection(int offset, CancellationToken token, bool hybrid = false)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (_sections.Count >= Budget.Options.MaximumDepth || !_sections.Add(offset)) { throw new InvalidDataException("Cyclic or excessive PDF cross-reference history."); }
             PdfSyntax syntax = Syntax(offset, token);
             int start = syntax.Position;
@@ -115,10 +116,19 @@ namespace Mediana.Documents.Pdf
         internal PdfValue Resolve(PdfValue value, CancellationToken token)
         {
             int depth = 0;
+            HashSet<int>? visited = null;
             while (value.Kind == PdfValueKind.Reference)
             {
-                if (++depth > Budget.Options.MaximumDepth) { throw new InvalidDataException("Cyclic PDF reference."); }
-                value = Object(value, token).Value;
+                if (++depth > Budget.Options.MaximumDepth)
+                {
+                    throw new InvalidDataException("PDF reference chain exceeds the configured depth.");
+                }
+                PdfValue target = Object(value, token).Value;
+                if (target.Kind == PdfValueKind.Reference && !(visited ??= []).Add(value.ObjectNumber))
+                {
+                    throw new InvalidDataException("Cyclic PDF reference.");
+                }
+                value = target;
             }
             return value;
         }
@@ -130,6 +140,7 @@ namespace Mediana.Documents.Pdf
             if (!_xref.TryGetValue(number, out PdfXrefEntry entry) || entry.Kind == 0 || reference.Generation != (entry.Kind == 2 ? 0 : entry.GenerationOrIndex))
             { throw new InvalidDataException("Missing or invalid PDF object reference."); }
             if (_objects.TryGetValue(number, out PdfObject? cached)) { return cached; }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (_active.Count >= Budget.Options.MaximumDepth || !_active.Add(number)) { throw new InvalidDataException("Cyclic PDF object dependency."); }
             try
             {

@@ -34,8 +34,8 @@ contain one complete access unit with explicit PTS and DTS. Decode timestamps
 must increase within each track and must not decrease across calls. The writer
 rescales to the 90 kHz clock with nearest-even rounding and adds the same
 configurable offset to all timestamps; the default is one second. Timestamps
-must leave a 100 ms lead for the program clock. Gaps above the configured limit
-(default sixty seconds) require a new writer.
+must leave a 100 ms lead for the program clock. Use `MaximumTimestampGap` to
+restrict the gap between consecutive packet decode timestamps.
 
 AVC requires a length-prefixed configuration and an initial IDR access unit on
 each video track. The writer converts NAL lengths to Annex B delimiters, writes

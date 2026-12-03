@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.IO.Compression;
+using System.Security.Cryptography;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Png;
 using Mediana.Containers;
@@ -25,6 +26,45 @@ namespace Mediana.Tests
         private const int PictureBytes = Width * Height * 3 / 2;
         private static TimeBase Clock { get; } = new(1, 12);
         private static string Directory { get; } = Path.Combine(AppContext.BaseDirectory, "Data", "Avi");
+
+        [Fact]
+        public async Task DefaultSessionDecodesLargeAvcPictureAndHonorsAnExplicitPixelBudget()
+        {
+            string input = Path.Combine(Directory, "h264-5472x3648.avi");
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new AviReaderFactory())
+                .AddVideoDecoder(new H264AnnexBDecoderFactory())
+                .Build();
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
+            await using (VideoSession session = await engine.OpenVideoAsync(source))
+            {
+                using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAsync());
+                Assert.Equal((5472, 3648), (frame.Format.Width, frame.Format.Height));
+                Assert.Equal(VideoPixelFormat.Yuv420P8, frame.Format.PixelFormat);
+                using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                for (int plane = 0; plane < frame.Planes.Count; plane++)
+                {
+                    for (int row = 0; row < frame.Planes[plane].Height; row++)
+                    {
+                        hash.AppendData(frame.GetRow(plane, row));
+                    }
+                }
+                byte[] expected = Convert.FromHexString("411f5fb7d3ac683111e847f3ddb6fc27de63497eaa6935a54e82b473abe73576");
+                Assert.Equal(expected, hash.GetHashAndReset());
+                Assert.Null(await session.ReadFrameAsync());
+            }
+
+            MediaEngine bounded = new MediaEngineBuilder()
+                .AddContainer(new AviReaderFactory())
+                .AddVideoDecoder(new H264AnnexBDecoderFactory(new() { MaxPicturePixels = 4096 * 4096 }))
+                .Build();
+            NotSupportedException error = await Assert.ThrowsAsync<NotSupportedException>(async () =>
+            {
+                await using VideoSession session = await bounded.OpenVideoAsync(source);
+                using VideoFrame? frame = await session.ReadFrameAsync();
+            });
+            Assert.Contains("pixel limit", error.Message);
+        }
 
         [Theory]
         [InlineData("h264-annexb.avi")]

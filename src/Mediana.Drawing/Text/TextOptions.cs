@@ -18,10 +18,10 @@ namespace Mediana.Drawing
         /// <summary>Bundled families consulted only for missing characters after custom fallback resolvers.
         /// Requires SubstituteMissingFonts. Programs are loaded only when a character needs them.</summary>
         public IReadOnlyList<string> FallbackFamilies { get; init; } = ["Noto Sans Symbols 2", "Mediana Punctuation"];
-        public int MaximumFontFaces { get; init; } = 64;
-        public long MaximumFontBytes { get; init; } = 64L * 1024 * 1024;
-        public int MaximumInlineGraphics { get; init; } = 256;
+        public int MaximumFontFaces { get; init; } = int.MaxValue;
+        public long MaximumFontBytes { get; init; } = long.MaxValue;
+        public int MaximumInlineGraphics { get; init; } = int.MaxValue;
         /// <summary>Bounds retained outline commands, prepared contour points and cached coverage pixels independently within one renderer.</summary>
-        public int MaximumPathCommands { get; init; } = 2_000_000;
+        public int MaximumPathCommands { get; init; } = int.MaxValue;
     }
 }

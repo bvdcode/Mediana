@@ -15,7 +15,7 @@ namespace Mediana.Codecs.Pcm
     {
         private readonly int maxSamplesPerFrame;
 
-        public PcmDecoderFactory(int maxSamplesPerFrame = 65536)
+        public PcmDecoderFactory(int maxSamplesPerFrame = int.MaxValue)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSamplesPerFrame);
             this.maxSamplesPerFrame = maxSamplesPerFrame;

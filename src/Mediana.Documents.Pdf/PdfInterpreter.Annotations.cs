@@ -85,10 +85,11 @@ namespace Mediana.Documents.Pdf
             { return false; }
             PdfValue kind = PdfValue.Null, value = PdfValue.Null, rich = PdfValue.Null;
             PdfValue field = annotation;
+            HashSet<PdfValue> visited = [];
             for (int depth = 0; field.Kind != PdfValueKind.Null; depth++)
             {
                 ChargeOperations(1);
-                if (depth >= storage.Budget.Options.MaximumDepth || field.Kind != PdfValueKind.Dictionary)
+                if (depth >= storage.Budget.Options.MaximumDepth || field.Kind != PdfValueKind.Dictionary || !visited.Add(field))
                 { throw new InvalidDataException("Invalid PDF widget field inheritance."); }
                 if (kind.Kind == PdfValueKind.Null) { kind = Get(field, "FT"); }
                 if (value.Kind == PdfValueKind.Null) { value = Get(field, "V"); }

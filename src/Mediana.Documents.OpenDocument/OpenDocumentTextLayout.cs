@@ -15,6 +15,7 @@ namespace Mediana.Documents.OpenDocument
 
         internal IReadOnlyList<WordBlock> Blocks(IEnumerable<XElement> nodes, WordRunFormat? inherited = null, int depth = 0)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= options.Package.MaximumXmlDepth) { throw new InvalidDataException("Excessive OpenDocument block nesting."); }
             List<WordBlock> result = [];
             foreach (XElement node in nodes)
@@ -102,6 +103,7 @@ namespace Mediana.Documents.OpenDocument
 
         private void Inlines(XElement parent, WordRunFormat inherited, List<WordInline> result, int depth)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= options.Package.MaximumXmlDepth) { throw new InvalidDataException("Excessive OpenDocument text nesting."); }
             foreach (XNode node in parent.Nodes())
             {

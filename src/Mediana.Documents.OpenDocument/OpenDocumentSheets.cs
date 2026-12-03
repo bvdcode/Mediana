@@ -9,8 +9,8 @@ namespace Mediana.Documents.OpenDocument
 {
     internal class OpenDocumentSheets(OpenDocumentPackage package, OpenDocumentTextLayout text, WordReaderOptions options)
     {
-        private const int MaximumColumns = 16384;
-        private const int MaximumRows = 1_048_576;
+        private static int MaximumColumns => Array.MaxLength;
+        private static int MaximumRows => Array.MaxLength;
         private int _renderedCells;
 
         internal WordDocument Read()
@@ -63,7 +63,7 @@ namespace Mediana.Documents.OpenDocument
                             cells.Add(new(blocks, column + offset, span, padding, padding, padding, padding,
                                 background is null or "transparent" ? null : Color(background), borders));
                         }
-                        lastContentColumn = Math.Max(lastContentColumn, column + repetitions + span - 1);
+                        lastContentColumn = Math.Max(lastContentColumn, column + Math.Max(repetitions, span));
                     }
                     column += repetitions;
                 }

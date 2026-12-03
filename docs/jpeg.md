@@ -222,8 +222,8 @@ The exact 1×1 grayscale working budgets are 68 bytes for sequential and 320 byt
 for progressive. Small bounded tables/metadata and stack transform workspace are
 outside the media byte-array budget. This budget is not whole-process memory.
 
-`JpegDecodeOptions` defaults to 64 MiB encoded data, 16,777,216 output pixels and
-100,000 markers. Cancellation is checked while parsing, at MCU/output-row
+`JpegDecodeOptions` accepts application limits for encoded bytes, pixels and
+marker count. Cancellation is checked while parsing, at MCU/output-row
 boundaries and during progressive reconstruction. Failure releases all
 component/output leases; the returned frame remains valid after the encoded input and container are released.
 

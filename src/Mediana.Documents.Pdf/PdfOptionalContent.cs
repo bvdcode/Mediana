@@ -45,34 +45,54 @@ namespace Mediana.Documents.Pdf
         }
 
         internal bool IsVisible(PdfValue reference, CancellationToken token, ref int operations) =>
-            Visible(reference, token, 0, ref operations);
+            Visible(reference, token, 0, ref operations, null);
 
-        private bool Visible(PdfValue reference, CancellationToken token, int depth, ref int operations)
+        private bool Visible(PdfValue reference, CancellationToken token, int depth, ref int operations, HashSet<PdfValue>? active)
         {
             token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= _storage.Budget.Options.MaximumDepth || ++operations > _storage.Budget.Options.MaximumOperations)
             {
                 throw new InvalidDataException("PDF optional content exceeds its evaluation limit.");
             }
             PdfValue value = _storage.Resolve(reference, token);
-            if (value.Kind == PdfValueKind.Array) { return Expression(value, token, depth, ref operations); }
-            RequireDictionary(value);
-            string type = Get(value, "Type", token).Name();
-            if (type == "OCG")
+            if (value.Kind != PdfValueKind.Array)
             {
-                return _states.TryGetValue(value, out bool state) ? state
-                    : throw new InvalidDataException("An optional content group is absent from the document catalog.");
+                RequireDictionary(value);
+                string type = Get(value, "Type", token).Name();
+                if (type == "OCG")
+                {
+                    return _states.TryGetValue(value, out bool state) ? state
+                        : throw new InvalidDataException("An optional content group is absent from the document catalog.");
+                }
+                if (type != "OCMD") { throw new InvalidDataException("Invalid PDF optional content membership type."); }
             }
-            if (type != "OCMD") { throw new InvalidDataException("Invalid PDF optional content membership type."); }
+
+            active ??= [];
+            if (!active.Add(value)) { throw new InvalidDataException("Cyclic PDF optional content membership."); }
+            try
+            {
+                return value.Kind == PdfValueKind.Array
+                    ? Expression(value, token, depth, ref operations, active)
+                    : Membership(value, token, depth, ref operations, active);
+            }
+            finally
+            {
+                active.Remove(value);
+            }
+        }
+
+        private bool Membership(PdfValue value, CancellationToken token, int depth, ref int operations, HashSet<PdfValue> active)
+        {
             PdfValue expression = Get(value, "VE", token);
-            if (expression.Kind != PdfValueKind.Null) { return Visible(expression, token, depth + 1, ref operations); }
+            if (expression.Kind != PdfValueKind.Null) { return Visible(expression, token, depth + 1, ref operations, active); }
             PdfValue members = Get(value, "OCGs", token);
             if (members.Kind == PdfValueKind.Null) { return true; }
             PdfValue[] groups = members.Kind == PdfValueKind.Array ? members.Items : [members];
             bool any = false, all = true;
             foreach (PdfValue group in groups)
             {
-                bool visible = Visible(group, token, depth + 1, ref operations);
+                bool visible = Visible(group, token, depth + 1, ref operations, active);
                 any |= visible; all &= visible;
             }
             PdfValue policy = Get(value, "P", token);
@@ -86,14 +106,14 @@ namespace Mediana.Documents.Pdf
             };
         }
 
-        private bool Expression(PdfValue expression, CancellationToken token, int depth, ref int operations)
+        private bool Expression(PdfValue expression, CancellationToken token, int depth, ref int operations, HashSet<PdfValue> active)
         {
             if (expression.Items.Length < 2) { throw new InvalidDataException("Invalid optional content expression."); }
             string operation = _storage.Resolve(expression.Items[0], token).Name();
             bool any = false, all = true;
             foreach (PdfValue member in expression.Items.Skip(1))
             {
-                bool visible = Visible(member, token, depth + 1, ref operations);
+                bool visible = Visible(member, token, depth + 1, ref operations, active);
                 any |= visible; all &= visible;
             }
             return operation switch

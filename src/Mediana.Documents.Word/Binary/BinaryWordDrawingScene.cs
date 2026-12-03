@@ -42,7 +42,7 @@ namespace Mediana.Documents.Word
                 OfficeArtRecord page = OfficeArtRecord.Read(drawings, ref position);
                 if (label > 1 || !stories.Add(label) || (page.Type, page.Version) != (Drawing, 15))
                 { throw new InvalidDataException("Invalid binary Word drawing story."); }
-                Index(page.Data, 0);
+                Index(page.Data);
             }
         }
 
@@ -52,13 +52,13 @@ namespace Mediana.Documents.Word
             { throw new InvalidDataException("Missing binary Word drawing shape."); }
             IReadOnlyList<WordPaint> commands = found.Group.Data.IsEmpty
                 ? PaintShape(found.Shape, placement.Width, placement.Height, format)
-                : PaintGroup(found.Group, placement.Width, placement.Height, format, 0);
+                : PaintGroup(found.Group, placement.Width, placement.Height, format);
             return (commands, found.Order);
         }
 
-        private void Index(ReadOnlyMemory<byte> container, int depth)
+        private void Index(ReadOnlyMemory<byte> container)
         {
-            if (depth > 32) { throw new InvalidDataException("Binary Word drawing groups are nested too deeply."); }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             foreach (OfficeArtRecord shape in Children(container))
             {
                 switch (shape.Type)
@@ -67,7 +67,7 @@ namespace Mediana.Documents.Word
                     case ShapeGroup:
                         OfficeArtRecord leader = Find(shape.Data, Shape);
                         IndexShape(leader, shape);
-                        Index(shape.Data, depth + 1);
+                        Index(shape.Data);
                         break;
                 }
             }
@@ -83,9 +83,9 @@ namespace Mediana.Documents.Word
             { throw new InvalidDataException("Duplicate or excessive binary Word shapes."); }
         }
 
-        private IReadOnlyList<WordPaint> PaintGroup(OfficeArtRecord group, double width, double height, WordRunFormat format, int depth)
+        private IReadOnlyList<WordPaint> PaintGroup(OfficeArtRecord group, double width, double height, WordRunFormat format)
         {
-            if (depth > 32) { throw new InvalidDataException("Binary Word drawing groups are nested too deeply."); }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             OfficeArtRecord leader = Find(group.Data, Shape);
             OfficeArtRecord coordinates = Find(leader.Data, GroupBounds);
             (double left, double top, double groupWidth, double groupHeight) = Box(coordinates.Data.Span);
@@ -103,7 +103,7 @@ namespace Mediana.Documents.Word
                 if (anchor.Data.Length != 16) { throw new NotSupportedException("Unsupported binary Word nested drawing placement."); }
                 (double x, double y, double w, double h) = Box(anchor.Data.Span);
                 IReadOnlyList<WordPaint> local = child.Type == ShapeGroup
-                    ? PaintGroup(child, w * sx, h * sy, format, depth + 1) : PaintShape(child, w * sx, h * sy, format);
+                    ? PaintGroup(child, w * sx, h * sy, format) : PaintShape(child, w * sx, h * sy, format);
                 paint.Add(new WordGroupPaint(local, (x - left) * sx, (y - top) * sy));
             }
             return paint.AsReadOnly();

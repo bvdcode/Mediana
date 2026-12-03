@@ -7,9 +7,6 @@ namespace Mediana.Formats.Video
 {
     internal ref struct H264ConfigurationRecord
     {
-        internal const int DefaultMaxConfigurationBytes = 64 * 1024;
-        internal const int DefaultMaxParameterSetBytes = 16 * 1024;
-
         private readonly ReadOnlySpan<byte> data;
         private readonly int maxParameterSetBytes;
         private int offset;
@@ -94,10 +91,6 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("The AVC configuration cannot represent these parameter sets.");
             }
             int length = checked(7 + sequences.Sum(set => set.Length + 2) + pictures.Sum(set => set.Length + 2));
-            if (length > DefaultMaxConfigurationBytes)
-            {
-                throw new NotSupportedException("The AVC configuration exceeds the configured byte limit.");
-            }
             byte[] result = new byte[length];
             result[0] = 1;
             sequences.First().AsSpan(1, 3).CopyTo(result.AsSpan(1));

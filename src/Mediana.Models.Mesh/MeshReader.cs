@@ -6,8 +6,6 @@ namespace Mediana.Models.Mesh
     /// <summary>Loads geometry using bounded content recognition, independently of the filename extension.</summary>
     public static class MeshReader
     {
-        private const int MaximumInputBytes = 128 * 1024 * 1024;
-
         public static async Task<TriangleMesh> ReadFileAsync(string path, CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -18,7 +16,7 @@ namespace Mediana.Models.Mesh
         /// <summary>Consumes the source from its current position, leaving it open. Use format-specific readers for custom limits.</summary>
         public static async Task<TriangleMesh> ReadAsync(Stream source, CancellationToken cancellationToken = default)
         {
-            using MemoryStream input = await BoundedInput.ReadAsync(source, MaximumInputBytes, cancellationToken).ConfigureAwait(false);
+            using MemoryStream input = await BoundedInput.ReadAsync(source, Array.MaxLength, cancellationToken).ConfigureAwait(false);
             return await ReadAsync(input.GetBuffer().AsMemory(0, checked((int)input.Length)), cancellationToken).ConfigureAwait(false);
         }
 
@@ -26,7 +24,6 @@ namespace Mediana.Models.Mesh
         public static async Task<TriangleMesh> ReadAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (encoded.Length > MaximumInputBytes) { throw new InvalidDataException("The model exceeds the input byte limit."); }
             MeshFormat format = MeshRecognition.Recognize(encoded.Span[..Math.Min(encoded.Length, MeshRecognition.ProbeBytes)], encoded.Length);
             switch (format)
             {

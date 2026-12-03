@@ -120,6 +120,7 @@ namespace Mediana.Images.Svg
         private void Count(int depth)
         {
             _token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (++_elements > _limits.MaximumElements || depth >= _limits.MaximumDepth)
             {
                 throw new InvalidDataException("SVG exceeds element/reference nesting limits.");

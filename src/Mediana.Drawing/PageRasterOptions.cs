@@ -10,6 +10,6 @@ namespace Mediana.Drawing
         public int? MaximumWidth { get; init; }
         public int? MaximumHeight { get; init; }
         public int Supersampling { get; init; } = 2;
-        public int MaximumSamples { get; init; } = 16_777_216;
+        public int MaximumSamples { get; init; } = int.MaxValue;
     }
 }

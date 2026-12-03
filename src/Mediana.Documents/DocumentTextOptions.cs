@@ -12,8 +12,8 @@ namespace Mediana.Documents
         public Action<string>? WarningHandler { get; init; }
         public int StartPartIndex { get; init; }
         public int? PartCount { get; init; }
-        public int MaximumBlocks { get; init; } = 1_000_000;
-        public long MaximumCharacters { get; init; } = 64L * 1024 * 1024;
+        public int MaximumBlocks { get; init; } = int.MaxValue;
+        public long MaximumCharacters { get; init; } = long.MaxValue;
 
         public void Validate()
         {

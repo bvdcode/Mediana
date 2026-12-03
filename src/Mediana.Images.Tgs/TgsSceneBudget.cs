@@ -16,6 +16,7 @@ namespace Mediana.Images.Tgs
         internal void Visit(int depth, VectorPath? path)
         {
             token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (++items > limits.MaximumItems || depth >= limits.MaximumDepth)
             {
                 throw new InvalidDataException("Lottie expanded scene exceeds limits.");

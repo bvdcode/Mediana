@@ -34,7 +34,7 @@ namespace Mediana
 
         public IReadOnlyList<ContainerImageSource> Sources { get; }
         /// <summary>Maximum inspected declarations, including external picture references. Exceeding it is an error.</summary>
-        public int MaxCandidates { get; init; } = 256;
+        public int MaxCandidates { get; init; } = int.MaxValue;
         public ImageOpenOptions Image { get; init; } = new();
 
         internal void Validate()

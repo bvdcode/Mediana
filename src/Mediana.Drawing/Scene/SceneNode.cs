@@ -24,6 +24,7 @@ namespace Mediana.Drawing
 
         internal void Draw(RasterCanvas canvas, Matrix3x2 parent, SceneRenderContext context)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             CancellationToken token = context.Token;
             token.ThrowIfCancellationRequested();
             if (Opacity == 0)
@@ -145,6 +146,7 @@ namespace Mediana.Drawing
         internal (float X, float Y, float Width, float Height) Bounds(CancellationToken token) => Outline(Matrix3x2.Identity).GetBounds(token);
         internal void ClipShapes(Matrix3x2 parent, List<SceneClipShape> result)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (Graphic is not null) { throw new NotSupportedException("Inline artwork inside clipPath"); }
             if (Clip is not null)
             {
@@ -164,6 +166,7 @@ namespace Mediana.Drawing
 
         internal VectorPath Outline(Matrix3x2 parent)
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             VectorPath? result = new VectorPath();
             if (Graphic is not null)
             {

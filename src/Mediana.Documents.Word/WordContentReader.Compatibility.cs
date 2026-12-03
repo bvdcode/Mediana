@@ -9,9 +9,9 @@ namespace Mediana.Documents.Word
     {
         private static readonly XNamespace Compatibility = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
-        private IEnumerable<XElement> SelectContent(IEnumerable<XElement> elements, int depth = 0)
+        private IEnumerable<XElement> SelectContent(IEnumerable<XElement> elements)
         {
-            if (depth >= 32) { throw new InvalidDataException("Word compatibility markup exceeds its nesting limit."); }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             foreach (XElement item in elements)
             {
                 context.Token.ThrowIfCancellationRequested();
@@ -33,7 +33,7 @@ namespace Mediana.Documents.Word
                 }
                 selected ??= item.Element(Compatibility + "Fallback");
                 if (selected is null) { continue; }
-                foreach (XElement child in SelectContent(selected.Elements(), depth + 1)) { yield return child; }
+                foreach (XElement child in SelectContent(selected.Elements())) { yield return child; }
             }
         }
     }

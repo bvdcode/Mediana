@@ -7,7 +7,7 @@ namespace Mediana.Documents.Xls
 {
     public record XlsReaderOptions : SpreadsheetReaderOptions
     {
-        public int MaximumDirectoryEntries { get; init; } = 16_384;
-        public int MaximumSubstreamDepth { get; init; } = 32;
+        public int MaximumDirectoryEntries { get; init; } = int.MaxValue;
+        public int MaximumSubstreamDepth { get; init; } = int.MaxValue;
     }
 }

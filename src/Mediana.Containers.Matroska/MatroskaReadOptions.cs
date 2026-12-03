@@ -5,23 +5,23 @@ namespace Mediana.Containers.Matroska
 {
     public record MatroskaReadOptions
     {
-        public int MaxHeaderBytes { get; init; } = 64 * 1024;
+        public int MaxHeaderBytes { get; init; } = int.MaxValue;
         /// <summary>Aggregate Info/Tracks payloads and attachment declarations, excluding FileData bytes.</summary>
-        public int MaxMetadataBytes { get; init; } = 32 * 1024 * 1024;
-        public int MaxIndexBytes { get; init; } = 64 * 1024 * 1024;
-        public int MaxCodecConfigurationBytes { get; init; } = 64 * 1024;
-        public int MaxTotalCodecConfigurationBytes { get; init; } = 4 * 1024 * 1024;
-        public int MaxTracks { get; init; } = 128;
-        public int MaxAttachments { get; init; } = 128;
+        public int MaxMetadataBytes { get; init; } = int.MaxValue;
+        public int MaxIndexBytes { get; init; } = int.MaxValue;
+        public int MaxCodecConfigurationBytes { get; init; } = int.MaxValue;
+        public int MaxTotalCodecConfigurationBytes { get; init; } = int.MaxValue;
+        public int MaxTracks { get; init; } = int.MaxValue;
+        public int MaxAttachments { get; init; } = int.MaxValue;
         /// <summary>Maximum bytes returned by one attachment read. Larger files can still be indexed.</summary>
-        public int MaxAttachmentBytes { get; init; } = 32 * 1024 * 1024;
-        public int MaxTextBytes { get; init; } = 1024 * 1024;
+        public int MaxAttachmentBytes { get; init; } = int.MaxValue;
+        public int MaxTextBytes { get; init; } = int.MaxValue;
         /// <summary>Maximum elements visited by each metadata or indexing pass.</summary>
-        public int MaxElements { get; init; } = 10_000_000;
-        public int MaxBlocks { get; init; } = 10_000_000;
-        public long MaxPacketsPerTrack { get; init; } = 10_000_000;
-        public int MaxBlockHeaderBytes { get; init; } = 64 * 1024;
-        public int MaxFrameBytes { get; init; } = 32 * 1024 * 1024;
+        public int MaxElements { get; init; } = int.MaxValue;
+        public int MaxBlocks { get; init; } = int.MaxValue;
+        public long MaxPacketsPerTrack { get; init; } = long.MaxValue;
+        public int MaxBlockHeaderBytes { get; init; } = int.MaxValue;
+        public int MaxFrameBytes { get; init; } = int.MaxValue;
         /// <summary>Also verify Segment, Cluster and attachment CRCs, which reads their complete payloads.
         /// EBML header and parsed Info/Tracks metadata CRCs are always checked.</summary>
         public bool VerifyMediaChecksums { get; init; }

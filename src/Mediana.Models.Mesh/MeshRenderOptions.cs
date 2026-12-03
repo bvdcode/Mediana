@@ -68,7 +68,7 @@ namespace Mediana.Models.Mesh
         public bool AmbientOcclusion { get; init; } = true;
 
         /// <summary>Gets the live render-buffer budget when no allocator is supplied. Source model and parser storage have separate reader limits.</summary>
-        public long MaximumWorkingBytes { get; init; } = 512 * 1024 * 1024;
+        public long MaximumWorkingBytes { get; init; } = long.MaxValue;
 
         /// <summary>Gets the parallel row limit, or -1 for the runtime default.</summary>
         public int MaximumDegreeOfParallelism { get; init; } = -1;
@@ -84,9 +84,10 @@ namespace Mediana.Models.Mesh
                 throw new ArgumentOutOfRangeException(nameof(Supersampling));
             }
 
-            if ((long)Width * Height > 16_777_216 / (Supersampling * Supersampling))
+            int bytesPerNormal = System.Runtime.CompilerServices.Unsafe.SizeOf<Vector3>();
+            if ((long)Width * Height > Array.MaxLength / bytesPerNormal / (Supersampling * Supersampling))
             {
-                throw new ArgumentOutOfRangeException(nameof(Width), "The internal raster may contain at most 16,777,216 samples.");
+                throw new ArgumentOutOfRangeException(nameof(Width), "The raster normals do not fit in a managed buffer.");
             }
 
             ValidateDirection(CameraDirection, nameof(CameraDirection));

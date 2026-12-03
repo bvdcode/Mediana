@@ -24,7 +24,6 @@ namespace Mediana.Drawing
         private int _paintTop = int.MaxValue;
         private int _paintRight;
         private int _paintBottom;
-        private int _layerDepth;
 
         /// <summary>Creates a canvas over an existing image.</summary>
         public RasterCanvas(PixelBuffer target)
@@ -37,7 +36,7 @@ namespace Mediana.Drawing
         public PixelBuffer Buffer => _target;
 
         /// <summary>Composites a group once, with its own opacity, blend mode, isolation, and optional alpha mask.
-        /// Non-isolated layers retain the backdrop for internal blend modes. At most eight nested layers are supported.</summary>
+        /// Non-isolated layers retain the backdrop for internal blend modes.</summary>
         public void DrawLayer(Action<RasterCanvas> draw, float opacity = 1, ColorBlendMode blendMode = ColorBlendMode.Normal,
             bool isolated = true, PixelBuffer? alphaMask = null, CancellationToken cancellationToken = default)
             => DrawLayer(draw, false, opacity, blendMode, isolated, alphaMask, cancellationToken);
@@ -55,9 +54,10 @@ namespace Mediana.Drawing
             bool isolated, PixelBuffer? alphaMask, byte[]? shapeMask, CancellationToken cancellationToken, PixelBuffer? storage = null)
         {
             ArgumentNullException.ThrowIfNull(draw);
-            if (!float.IsFinite(opacity) || opacity < 0 || opacity > 1 || _layerDepth >= 8)
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+            if (!float.IsFinite(opacity) || opacity < 0 || opacity > 1)
             {
-                throw new ArgumentOutOfRangeException(nameof(opacity), "Invalid opacity or more than eight nested layers.");
+                throw new ArgumentOutOfRangeException(nameof(opacity), "Opacity must be finite and between 0 and 1.");
             }
 
             if (alphaMask is not null && (alphaMask.Width != _target.Width || alphaMask.Height != _target.Height))
@@ -80,8 +80,7 @@ namespace Mediana.Drawing
                 _coverage = trackShape ? new byte[_target.Width * _target.Height] : null,
                 _shape = trackShape ? new byte[_target.Width * _target.Height] : null,
                 _knockoutBackdrop = !isolated ? _target : null,
-                _knockout = knockout,
-                _layerDepth = _layerDepth + 1
+                _knockout = knockout
             };
             try
             {
@@ -169,16 +168,8 @@ namespace Mediana.Drawing
             }
         }
 
-        /// <summary>Saves the clipping region. At most 64 nested saves are supported.</summary>
-        public void Save()
-        {
-            if (_clips.Count >= 64)
-            {
-                throw new InvalidOperationException("The canvas state stack exceeds 64 entries.");
-            }
-
-            _clips.Push(_clip);
-        }
+        /// <summary>Saves the clipping region.</summary>
+        public void Save() => _clips.Push(_clip);
 
         /// <summary>Restores the most recently saved clipping region.</summary>
         public void Restore() => _clip = _clips.Pop();

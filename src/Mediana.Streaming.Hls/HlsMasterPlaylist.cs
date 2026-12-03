@@ -11,11 +11,11 @@ namespace Mediana.Streaming.Hls
     /// common target durations and measured metadata; this formatter does not read media playlists.</summary>
     public static partial class HlsMasterPlaylist
     {
-        public static string Create(IReadOnlyList<HlsVariant> variants, int maximumUriCharacters = 4096) =>
+        public static string Create(IReadOnlyList<HlsVariant> variants, int maximumUriCharacters = int.MaxValue) =>
             Create(variants, [], maximumUriCharacters);
 
         public static string Create(IReadOnlyList<HlsVariant> variants, IReadOnlyList<HlsAudioRendition> audio,
-            int maximumUriCharacters = 4096)
+            int maximumUriCharacters = int.MaxValue)
         {
             ArgumentNullException.ThrowIfNull(variants);
             ArgumentNullException.ThrowIfNull(audio);

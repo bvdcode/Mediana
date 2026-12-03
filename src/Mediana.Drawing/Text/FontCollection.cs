@@ -19,8 +19,8 @@ namespace Mediana.Drawing
         }
 
         /// <summary>Loads bounded static TrueType outline programs. Bitmap-only, variable, CFF and collection formats are excluded.</summary>
-        public static async Task<FontCollection> LoadAsync(IEnumerable<string> files, int maximumBytes = 64 * 1024 * 1024,
-            int maximumFonts = 256, CancellationToken cancellationToken = default)
+        public static async Task<FontCollection> LoadAsync(IEnumerable<string> files, int maximumBytes = int.MaxValue,
+            int maximumFonts = int.MaxValue, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(files);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBytes);
@@ -33,7 +33,7 @@ namespace Mediana.Drawing
                 cancellationToken.ThrowIfCancellationRequested();
                 await using FileStream source = new(file, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 long length = source.Length;
-                if (length < 12 || length > 32 * 1024 * 1024) { continue; }
+                if (length < 12 || length > Array.MaxLength) { continue; }
                 if (length > maximumBytes - total || fonts.Count == maximumFonts) { break; }
                 byte[] bytes = new byte[(int)length];
                 await source.ReadExactlyAsync(bytes, cancellationToken);
@@ -80,7 +80,7 @@ namespace Mediana.Drawing
         {
             if (!(bytes[..4].SequenceEqual("OTTO"u8) || BinaryPrimitives.ReadUInt32BigEndian(bytes) == 0x10000)) { return false; }
             int count = BinaryPrimitives.ReadUInt16BigEndian(bytes[4..]);
-            if (count > 256 || 12 + count * 16 > bytes.Length) { throw new InvalidDataException("Invalid installed OpenType table directory."); }
+            if (12 + count * 16 > bytes.Length) { throw new InvalidDataException("Invalid installed OpenType table directory."); }
             bool outlines = false, dynamicOrCff = false;
             for (int i = 0; i < count; i++)
             {

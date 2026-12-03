@@ -7,8 +7,8 @@ namespace Mediana.Documents.Presentation
     public record PresentationReaderOptions
     {
         public OpenXmlPackageOptions Package { get; init; } = new();
-        public int MaximumSlides { get; init; } = 4096;
-        public int MaximumShapes { get; init; } = 100_000;
-        public int MaximumGlyphs { get; init; } = 1_000_000;
+        public int MaximumSlides { get; init; } = int.MaxValue;
+        public int MaximumShapes { get; init; } = int.MaxValue;
+        public int MaximumGlyphs { get; init; } = int.MaxValue;
     }
 }

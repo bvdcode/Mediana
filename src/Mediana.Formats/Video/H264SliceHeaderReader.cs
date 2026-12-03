@@ -6,7 +6,7 @@ namespace Mediana.Formats.Video
     internal static class H264SliceHeaderReader
     {
         public static H264SliceHeader Read(ref H264BitReader bits, H264Configuration configuration, byte nalHeader,
-            int maxReferenceOperations = H264HeaderLimits.DefaultMaxReferenceOperations)
+            int maxReferenceOperations = int.MaxValue)
         {
             int nalType = nalHeader & 31;
             int referenceIndicator = (nalHeader >> 5) & 3;

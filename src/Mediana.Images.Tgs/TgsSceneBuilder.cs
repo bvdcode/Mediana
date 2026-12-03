@@ -149,6 +149,7 @@ namespace Mediana.Images.Tgs
             if (parent.ValueKind == JsonValueKind.Number)
             {
                 double index = TgsJson.Number(parent);
+                System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
                 if (!active.Add(index) || active.Count > _document.Limits.MaximumDepth)
                 {
                     throw new InvalidDataException("Cyclic/deep Lottie parent chain.");
@@ -233,6 +234,7 @@ namespace Mediana.Images.Tgs
         private void Count(int depth)
         {
             _token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (++_items > _document.Limits.MaximumItems || depth >= _document.Limits.MaximumDepth)
             {
                 throw new InvalidDataException("Lottie expanded scene exceeds limits.");

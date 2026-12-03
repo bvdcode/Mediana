@@ -31,11 +31,6 @@ namespace Mediana.Drawing
                 {
                     Dashed(outline, contour, radius, style, cancellationToken);
                 }
-
-                if (outline.CommandCount > 1_000_000)
-                {
-                    throw new InvalidOperationException("A stroke outline exceeds one million commands.");
-                }
             }
 
             return outline;
@@ -49,11 +44,6 @@ namespace Mediana.Drawing
             if (!float.IsFinite(style.Width) || style.Width < 0 || !float.IsFinite(style.MiterLimit) || style.MiterLimit < 1 || !float.IsFinite(style.DashOffset))
             {
                 throw new ArgumentOutOfRangeException(nameof(style));
-            }
-
-            if (style.Dashes.Count > 10_000)
-            {
-                throw new ArgumentOutOfRangeException(nameof(style), "A dash pattern exceeds 10,000 entries.");
             }
 
             float total = 0;
@@ -105,33 +95,37 @@ namespace Mediana.Drawing
         {
             List<float> pattern = DashPattern(style, out int index, out float remaining);
             List<Vector2>? run = null;
-            int pieces = 0;
             int segments = contour.Closed ? contour.Points.Count : contour.Points.Count - 1;
             for (int i = 0; i < segments; i++)
             {
                 Vector2 start = contour.Points[i];
                 Vector2 end = contour.Points[(i + 1) % contour.Points.Count];
                 float length = Vector2.Distance(start, end);
-                float distance = 0;
+                if (!float.IsFinite(length))
+                {
+                    throw new InvalidOperationException("A dashed stroke requires finite segment lengths.");
+                }
+                double distance = 0;
                 while (distance < length)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (++pieces > 100_000 || !float.IsFinite(length))
+                    double step = Math.Min(remaining, length - distance);
+                    double next = distance + step;
+                    if (step > 0 && next == distance)
                     {
-                        throw new InvalidOperationException("A dashed stroke exceeds its segment budget.");
+                        throw new InvalidOperationException("The dash length cannot advance along the segment at the available precision.");
                     }
 
-                    float step = Math.Min(remaining, length - distance);
-                    Vector2 a = Vector2.Lerp(start, end, distance / length);
-                    Vector2 b = Vector2.Lerp(start, end, (distance + step) / length);
+                    Vector2 a = Vector2.Lerp(start, end, (float)(distance / length));
+                    Vector2 b = Vector2.Lerp(start, end, (float)(next / length));
                     if (index % 2 == 0)
                     {
                         run ??= new List<Vector2> { a };
                         run.Add(b);
                     }
 
-                    distance += step;
-                    remaining -= step;
+                    distance = next;
+                    remaining -= (float)step;
                     if (remaining <= 0.000001f)
                     {
                         if (run is not null)

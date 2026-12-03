@@ -38,7 +38,7 @@ values, types, counts or truncated TIFF data are rejected before pixel allocatio
 The eXIf layout follows [PNG section 11.3.4.5](https://www.w3.org/TR/png-3/#eXIf).
 
 `PngDecodeOptions` bounds encoded bytes, pixel count and chunk count before
-decoding. Defaults are 64 MiB, 16,777,216 pixels and 100,000 chunks. Encoded bytes
+decoding when the caller configures those limits. Encoded bytes
 are borrowed during the decoder call. The supplied allocator accounts for one
 output array and two scanlines; there is no concatenated IDAT buffer or complete
 filtered-image buffer. BCL zlib workspace and bounded metadata objects are outside

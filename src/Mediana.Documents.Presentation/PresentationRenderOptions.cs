@@ -9,7 +9,7 @@ namespace Mediana.Documents.Presentation
 {
     public record PresentationRenderOptions : PageRasterOptions
     {
-        public int MaximumImagePixels { get; init; } = 67_108_864;
+        public int MaximumImagePixels { get; init; } = int.MaxValue;
         /// <summary>Source pixel resolution for tiled fills without a nonzero DrawingML dpi attribute.</summary>
         public double ImageDpi { get; init; } = 96;
         public TextOptions Text { get; init; } = new();

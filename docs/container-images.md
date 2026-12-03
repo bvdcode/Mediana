@@ -59,12 +59,11 @@ JPEG decoding still requires the source interpretation described in the
 - The required source list is copied and validated: at least one source, no
   repeated or unknown values. Entries retain their original container order.
   There is no implicit preference for a front cover, dimensions or file size.
-- `MaxCandidates` bounds inspected declarations, including external references;
-  its default is 256. Exceeding it throws rather than returning a false absence.
+- `MaxCandidates` bounds inspected declarations, including external references.
+  Exceeding it throws an exception.
 - `Image.MaxProbeBytes` bounds the registered recognition requirement.
   `Image.MaxInputBytes` bounds a recognized payload before it is fully read.
-  The defaults are 64 KiB and 64 MiB respectively. A recognized oversized image
-  fails explicitly instead of silently selecting a later image.
+  An image larger than the configured input budget fails explicitly.
 - Probe storage uses the container session's allocator and is released before
   acquiring the selected payload. Container metadata/index/read limits still
   apply. This bounds the additional search buffer, not total process memory.

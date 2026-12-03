@@ -12,21 +12,21 @@ namespace Mediana.Codecs.Jbig2
     public class Jbig2DecodeOptions
     {
         /// <summary>Maximum combined size of the image and global streams.</summary>
-        public int MaximumEncodedBytes { get; init; } = 128 * 1024 * 1024;
+        public int MaximumEncodedBytes { get; init; } = int.MaxValue;
         /// <summary>Maximum pixels in an individual bitmap.</summary>
-        public int MaximumPixels { get; init; } = 16_000_000;
+        public int MaximumPixels { get; init; } = int.MaxValue;
         /// <summary>Maximum cumulative bitmap and context allocations.</summary>
-        public long MaximumWorkingBytes { get; init; } = 512L * 1024 * 1024;
+        public long MaximumWorkingBytes { get; init; } = long.MaxValue;
         /// <summary>Maximum cumulative decoded or composed pixels, including intermediate images.</summary>
-        public long MaximumDecodedPixels { get; init; } = 512_000_000;
+        public long MaximumDecodedPixels { get; init; } = long.MaxValue;
         /// <summary>Maximum segment count across both streams.</summary>
-        public int MaximumSegments { get; init; } = 100_000;
+        public int MaximumSegments { get; init; } = int.MaxValue;
         /// <summary>Maximum symbols in a dictionary.</summary>
-        public int MaximumSymbols { get; init; } = 1_000_000;
+        public int MaximumSymbols { get; init; } = int.MaxValue;
         /// <summary>Maximum symbol placements or integer runs in a region.</summary>
-        public int MaximumInstances { get; init; } = 1_000_000;
+        public int MaximumInstances { get; init; } = int.MaxValue;
         /// <summary>Maximum decoded page count.</summary>
-        public int MaximumPages { get; init; } = 100;
+        public int MaximumPages { get; init; } = int.MaxValue;
         /// <summary>Optional required width, checked before allocating each page.</summary>
         public int? ExpectedWidth { get; init; }
         /// <summary>Optional required height, checked before allocating each page.</summary>

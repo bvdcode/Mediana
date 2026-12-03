@@ -137,8 +137,9 @@ frames and 7350 Hz are unsupported. Standalone ADTS input uses
 ADIF input is not implemented.
 Unsupported tools and malformed input fail explicitly; failure or cancellation
 requires reset or disposal. Reset clears overlap and noise state, so continuous
-output requires decoding the preceding packets. The default access-unit byte
-limit is 8192 and can be configured in the factory.
+output requires decoding the preceding packets. Applications can set an
+access-unit byte budget on the decoder factory. ADTS frame sizes are constrained
+by the container's 13-bit length field.
 
 Three complete real M4A sequences run through the same managed and Linux Native
 AOT checks with a 128 KiB media-buffer budget. Two PNS-disabled sequences match
@@ -345,8 +346,8 @@ blocks are supported; when drained, known STREAMINFO sample totals must match.
 Changing rate/channel count/precision mid-stream is unsupported. STREAMINFO MD5
 verification, seeking and encoding remain open.
 
-`FlacDecoderFactory(maxFrameBytes)` bounds individual encoded frames (default
-4 MiB); nonzero STREAMINFO frame limits also apply. Input packets retain their original leases. Encoded storage, prediction
+`FlacDecoderFactory(maxFrameBytes)` can bound individual encoded frames. A
+nonzero STREAMINFO frame limit also applies. Input packets retain their original leases. Encoded storage, prediction
 workspace and returned PCM use the supplied media allocator. Calls must not
 overlap. Failure/cancellation requires reset or disposal. Reset starts again at
 frame zero; returned frames retain independent leases.

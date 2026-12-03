@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Pcm
         private readonly EncodedStreamFormat format;
         private readonly int maxSamplesPerFrame;
 
-        public WaveCompressedAudioCodec(WaveCompressedAudioEncoding encoding, int maxSamplesPerFrame = 65536)
+        public WaveCompressedAudioCodec(WaveCompressedAudioEncoding encoding, int maxSamplesPerFrame = int.MaxValue)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSamplesPerFrame);
             this.encoding = encoding;

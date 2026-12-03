@@ -10,7 +10,6 @@ namespace Mediana.Streaming.Hls
 {
     internal class HlsAacPacketBuffer(AacEncoder encoder) : IContainerWriter
     {
-        private const int MaximumPackets = 128;
         private readonly Queue<MediaPacket> packets = [];
         private MediaTimestamp? lastTimestamp;
         private bool completed;
@@ -22,9 +21,9 @@ namespace Mediana.Streaming.Hls
         {
             cancellationToken.ThrowIfCancellationRequested();
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (completed || packets.Count == MaximumPackets)
+            if (completed)
             {
-                throw new InvalidOperationException("The AAC output is complete or its pending packet budget is exhausted.");
+                throw new InvalidOperationException("The AAC output is complete.");
             }
             if (packet.StreamIndex != Encoder.Stream.StreamIndex || packet.DecodeTime is not MediaTimestamp timestamp
                 || (lastTimestamp is MediaTimestamp previous && timestamp.CompareTo(previous) <= 0))

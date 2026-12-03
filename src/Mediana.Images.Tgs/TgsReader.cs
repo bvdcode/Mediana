@@ -91,7 +91,7 @@ namespace Mediana.Images.Tgs
 
         private static void Validate(TgsReaderOptions o)
         {
-            if (o.MaximumInputBytes <= 0 || o.MaximumJsonBytes <= 0 || o.MaximumItems <= 0 || o.MaximumPathCommands <= 0 || o.MaximumDepth < 1 || o.MaximumDepth > 64)
+            if (o.MaximumInputBytes <= 0 || o.MaximumJsonBytes <= 0 || o.MaximumItems <= 0 || o.MaximumPathCommands <= 0 || o.MaximumDepth < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(o));
             }

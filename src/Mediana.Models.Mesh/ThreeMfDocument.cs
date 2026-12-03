@@ -93,6 +93,7 @@ namespace Mediana.Models.Mesh
         private void Expand(ObjectKey key, Matrix4x4 transform, List<Vector3> vertices, List<int> indices, ref int visits, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (++visits > _options.MaxInstanceCount)
             {
                 throw new InvalidDataException("3MF assembly expansion exceeds MaxInstanceCount.");
@@ -144,6 +145,7 @@ namespace Mediana.Models.Mesh
                 return known;
             }
 
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (ancestors.Count >= _options.MaxComponentDepth || !ancestors.Add(key) || !_resources.TryGetValue(key, out ObjectResource? resource))
             {
                 throw new InvalidDataException("3MF contains a missing, cyclic, or excessively nested component reference.");

@@ -21,9 +21,9 @@ namespace Mediana.Drawing
         /// <summary>Gets whether to permit rendering with known unsupported features.</summary>
         public bool AllowPartialRendering { get; init; }
         /// <summary>Gets the output sample budget, including supersampling.</summary>
-        public int MaximumSamples { get; init; } = 16_777_216;
-        /// <summary>Gets the retained temporary RGBA buffer and filter scratch budget, default 256 MiB.
+        public int MaximumSamples { get; init; } = int.MaxValue;
+        /// <summary>Gets the retained temporary RGBA buffer and filter scratch budget.
         /// Includes masks, effects and opacity groups; excludes the output image, clipping arrays and runtime memory.</summary>
-        public long MaximumEffectBytes { get; init; } = 256L * 1024 * 1024;
+        public long MaximumEffectBytes { get; init; } = long.MaxValue;
     }
 }

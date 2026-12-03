@@ -213,8 +213,8 @@ that same request handler to its logger. Callback exceptions propagate to the
 caller and release owned temporary buffers.
 
 Output, supersampling surfaces, transparency layers and cached masks share the
-supplied MediaBufferAllocator. Without an allocator, MaximumWorkingBytes defaults
-to 256 MiB. Masks are cached for one render, charged to that budget and disposed
+supplied MediaBufferAllocator. When the renderer creates its own allocator, it
+uses MaximumWorkingBytes. Masks are cached for one render, charged to that budget and disposed
 before returning the output. Source image pixels have the reader's
 MaximumImageBytes budget. Registered page decoding also charges those pixels and
 JPEG workspace to the operation allocator; direct readers can share a budget
@@ -421,9 +421,8 @@ placement cannot reuse an undersized cached image. `GetPage` and image extractio
 retain full source resolution. Masks and stencils retain their existing sample
 semantics.
 
-The default source image limit is 64 Mi pixels; it does not allocate that many
-samples in advance. The default 128 MiB image budget still accounts for retained
-RGBA images and live JPEG samples/coefficient workspace. Progressive coefficients
+MaximumImagePixels can bound source dimensions. MaximumImageBytes and the image
+allocator account for retained RGBA images and live JPEG samples/coefficient workspace. Progressive coefficients
 remain at source resolution. A synthetic 35 MP sequential grayscale scan renders
 within a 3 MiB image budget. Exact budget boundaries, larger repeated placements
 and independent output ownership have regression checks.

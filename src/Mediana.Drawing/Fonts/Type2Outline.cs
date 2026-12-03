@@ -12,7 +12,6 @@ namespace Mediana.Drawing.Fonts
         private readonly VectorPath _path = new();
         private int _count;
         private int _hints;
-        private int _operations;
         private bool _widthRead;
         private bool _open;
         private double _x;
@@ -30,7 +29,6 @@ namespace Mediana.Drawing.Fonts
             int position = 0;
             while (position < program.Length)
             {
-                if (++_operations > 100_000) { throw new InvalidDataException("CFF glyph operation limit exceeded."); }
                 int code = program[position++];
                 if (code >= 32 || code == 28)
                 {

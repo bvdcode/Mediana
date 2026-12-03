@@ -6,6 +6,7 @@ namespace Mediana.IO
     internal class BoundedByteBuffer(int maximumBytes)
     {
         private const int SegmentBytes = 64 * 1024;
+        private readonly int capacity = Math.Min(maximumBytes, Array.MaxLength);
         private readonly List<byte[]> segments = [];
         private byte[]? current;
         private int used;
@@ -13,13 +14,13 @@ namespace Mediana.IO
 
         internal Memory<byte> GetMemory()
         {
-            if (length == maximumBytes)
+            if (length == capacity)
             {
                 return Memory<byte>.Empty;
             }
             if (current is null || used == current.Length)
             {
-                current = new byte[Math.Min(SegmentBytes, maximumBytes - length)];
+                current = new byte[Math.Min(SegmentBytes, capacity - length)];
                 segments.Add(current);
                 used = 0;
             }

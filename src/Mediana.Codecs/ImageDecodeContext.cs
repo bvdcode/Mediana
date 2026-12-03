@@ -16,7 +16,7 @@ namespace Mediana.Codecs
         private readonly int remainingDepth;
         private readonly MediaResourceSet resources;
 
-        public ImageDecodeContext(IEnumerable<IImageDecoder> decoders, int maximumDepth = 16, MediaResourceSet? resources = null)
+        public ImageDecodeContext(IEnumerable<IImageDecoder> decoders, int maximumDepth = int.MaxValue, MediaResourceSet? resources = null)
         {
             ArgumentNullException.ThrowIfNull(decoders);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDepth);
@@ -112,6 +112,7 @@ namespace Mediana.Codecs
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(allocator);
             token.ThrowIfCancellationRequested();
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             if (remainingDepth == 0) { throw new InvalidDataException("Embedded images exceed the configured decoding depth."); }
             IImageDecoder decoder = implementationId is not null ? GetDecoder(implementationId) :
                 FindDecoder(encoded.Span, encoded.Length) ?? throw new NotSupportedException("No registered image decoder recognizes the input.");

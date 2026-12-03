@@ -8,6 +8,7 @@ Compose an engine from the modules you need. See [packages](packages.md) for mod
 - [Connecting modules](#connecting-modules)
 - [Random access sources](#random-access-sources)
 - [Buffer ownership](#buffer-ownership)
+- [Resource budgets](#resource-budgets)
 - [Time, frames and execution](#time-frames-and-execution)
 
 ## Inspect an MP4 file
@@ -93,6 +94,15 @@ and preserve the caller's sequential cursor. A session owns its reader, decoder
 and input cursor or probe replay state.
 The source is disposed separately by its caller. Session operations and disposal
 must not overlap. Frames already returned remain valid after the session is disposed.
+
+## Resource budgets
+
+Use `MediaOpenOptions.BufferBudgetBytes` or a supplied `MediaBufferAllocator`
+to cap live media-buffer storage. `MaxPacketReads` and `MaxFrameReads` are
+optional operation counts. Container and codec options expose more specific
+budgets for applications that need them. Allocation grows with the data being
+processed. Format field widths, managed buffer sizes and available memory
+still determine whether an input can be represented.
 
 ## Random access sources
 
