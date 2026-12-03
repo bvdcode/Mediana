@@ -41,5 +41,27 @@ sources quantify variation outside the changed decoding path.
 The Release H.264 and HLS suite passes 1,671 checks. A further 101
 checks pass with hardware intrinsics disabled.
 
+## CPU attribution after both codec changes
+
+Separate 5 ms samples on E cores 10 and 11 cover the same 4,321-picture
+chapter with the local CAVLC reconstruction, packed CABAC decisions and
+B-picture motion pricing. FFmpeg uses libx264 `veryfast`, CRF19.145 and
+two video threads. Both transcodes reproduce their independently validated
+transport and clocks. Mediana and FFmpeg score 45.167 and 45.131 dB PSNR,
+with SSIM .987727 and .989590 and 91,920,344 and 66,900,552 bytes respectively.
+
+| Sampled CPU scope | Mediana (s) | FFmpeg / libx264 (s) |
+| --- | ---: | ---: |
+| Decoder-only process | 28.525 | 10.620 |
+| CAVLC residual reader in decoder-only process | 6.820 | 3.495 |
+| Complete transcode process | 94.750 | 85.255 |
+| CABAC residual writer in complete transcode | 10.545 | |
+| CABAC macroblock writer in complete transcode | | 6.420 |
+
+The scopes are inclusive. The two CABAC writer rows cover different
+amounts of macroblock syntax. Decoder-only media packet reads account for
+0.035 s of Mediana's sampled CPU.
+
 [Configuration](metadata.json) · [Timings](measurements.jsonl) ·
-[Decoded output](validation.jsonl) · [HLS fragment playback](hls-validation.jsonl)
+[Decoded output](validation.jsonl) · [HLS fragment playback](hls-validation.jsonl) ·
+[CPU attribution](cpu-profile.json)
