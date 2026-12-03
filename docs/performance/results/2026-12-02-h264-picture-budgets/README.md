@@ -205,3 +205,22 @@ the established prediction mode in these comparisons.
 
 [Matched-quality rate curves](b-mode-cost.jsonl) ·
 [HLS timings, playback, and transport fingerprints](b-rate-hls.jsonl)
+
+### 1080p memory repeat
+
+A separate cold-process comparison pins E cores 10 and 11 and rotates the
+same two builds and two video queue capacities. Each cell gives the
+median of four runs per arm. Every run reproduces its previously verified
+segment. The HLS client reports cumulative managed allocations as well
+as external peak RSS.
+
+| Video queue capacity | Elapsed (s), control / vector | CPU (s), control / vector | Peak RSS (MiB), control / vector | Managed allocations (MiB), control / vector |
+| --- | ---: | ---: | ---: | ---: |
+| 40 | 2.83 / 2.68 | 4.90 / 4.79 | 215.12 / 188.12 | 269.02 / 227.98 |
+| 60 | 2.75 / 2.66 | 4.81 / 4.77 | 208.00 / 214.38 | 256.41 / 267.34 |
+
+Peak RSS changes direction between the two capacities. At the original
+60-frame setting the second cohort shows a 6.38 MiB median increase,
+compared with 52.50 MiB in the first cohort.
+
+[Per-process timings, allocations and output fingerprints](b-rate-hls-memory.jsonl)
