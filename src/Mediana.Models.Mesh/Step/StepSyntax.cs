@@ -7,7 +7,6 @@ namespace Mediana.Models.Mesh
 {
     internal ref struct StepSyntax(ReadOnlySpan<byte> data, CancellationToken cancellationToken, int fileOffset = 0)
     {
-        private const int MaximumNesting = 32;
         private readonly ReadOnlySpan<byte> _data = data;
         private int _position;
         internal readonly int Position => _position;
@@ -183,24 +182,24 @@ namespace Mediana.Models.Mesh
             return _position - start;
         }
 
-        internal void SkipList(int depth = 0)
+        internal void SkipList()
         {
-            if (depth >= MaximumNesting) { throw Error("Parameter nesting exceeds the STEP limit."); }
+            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             Require((byte)'(');
             if (Take((byte)')')) { return; }
-            do { SkipValue(depth + 1); }
+            do { SkipValue(); }
             while (Take((byte)','));
             Require((byte)')');
         }
 
-        internal void SkipValue(int depth = 0)
+        internal void SkipValue()
         {
             cancellationToken.ThrowIfCancellationRequested();
             byte value = Peek();
             switch (value)
             {
                 case (byte)'(':
-                    SkipList(depth);
+                    SkipList();
                     return;
                 case (byte)'\'':
                     String();
@@ -226,7 +225,7 @@ namespace Mediana.Models.Mesh
                     return;
                 default:
                     Word();
-                    SkipList(depth);
+                    SkipList();
                     return;
             }
         }

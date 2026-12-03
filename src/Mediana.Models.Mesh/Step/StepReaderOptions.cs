@@ -7,16 +7,16 @@ namespace Mediana.Models.Mesh
     public class StepReaderOptions
     {
         /// <summary>Gets the maximum encoded input size in bytes.</summary>
-        public int MaxInputBytes { get; init; } = 64 * 1024 * 1024;
+        public int MaxInputBytes { get; init; } = Array.MaxLength;
 
         /// <summary>Gets the maximum number of entity instances in the DATA section.</summary>
-        public int MaxEntityCount { get; init; } = 500_000;
+        public int MaxEntityCount { get; init; } = int.MaxValue;
 
         /// <summary>Gets the maximum number of positions loaded into the preview mesh.</summary>
-        public int MaxVertexCount { get; init; } = 3_000_000;
+        public int MaxVertexCount { get; init; } = Array.MaxLength;
 
         /// <summary>Gets the maximum number of emitted triangles.</summary>
-        public int MaxTriangleCount { get; init; } = 1_000_000;
+        public int MaxTriangleCount { get; init; } = Array.MaxLength / 3;
 
         internal void Validate()
         {

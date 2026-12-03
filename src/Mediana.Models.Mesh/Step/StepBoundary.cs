@@ -7,7 +7,6 @@ namespace Mediana.Models.Mesh
 {
     internal class StepBoundary(StepDocument document, StepMeshBuilder mesh, CancellationToken token)
     {
-        private const int MaxFaceEdges = 256;
         private const byte ForwardUse = 1;
         private const byte ReverseUse = 2;
         private readonly Dictionary<int, int> _positions = [];
@@ -62,7 +61,6 @@ namespace Mediana.Models.Mesh
             (Vector3 origin, Vector3 axis) = ReadPlane(plane);
             Vector3 normal = sameSense ? axis : -axis;
             List<int[]> loops = [];
-            int edgeCount = 0;
             int outer = -1;
             foreach (int bound in bounds)
             {
@@ -76,16 +74,14 @@ namespace Mediana.Models.Mesh
                 {
                     throw face.Error("Unexpected face bound.");
                 }
-                int[] loop = ReadLoop(bound, entity, MaxFaceEdges - edgeCount);
-                edgeCount += loop.Length;
+                int[] loop = ReadLoop(bound, entity);
                 loops.Add(loop);
             }
             new StepPlanarRegion(mesh, origin, normal, token).Triangulate(loops, outer);
         }
 
-        private int[] ReadLoop(int id, StepEntity entry, int maximumEdges)
+        private int[] ReadLoop(int id, StepEntity entry)
         {
-            if (maximumEdges < 3) { throw new NotSupportedException("STEP planar face exceeds the preview edge limit."); }
             StepSyntax bound = document.Parameters(entry);
             bound.Require((byte)'(');
             bound.String();
@@ -96,7 +92,7 @@ namespace Mediana.Models.Mesh
             bound.Require((byte)')');
             loop.String();
             loop.Require((byte)',');
-            List<int> edgeIds = loop.References(maximumEdges);
+            List<int> edgeIds = loop.References();
             loop.Require((byte)')');
             if (edgeIds.Count < 3) { throw loop.Error($"STEP face bound #{id} requires at least three edges."); }
 

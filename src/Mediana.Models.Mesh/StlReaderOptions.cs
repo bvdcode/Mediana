@@ -9,11 +9,11 @@ namespace Mediana.Models.Mesh
     /// <summary>Limits the resources used to import STL files.</summary>
     public class StlReaderOptions
     {
-        /// <summary>Gets the maximum input length in bytes. Defaults to 128 MiB.</summary>
-        public int MaxInputBytes { get; init; } = 128 * 1024 * 1024;
+        /// <summary>Gets the maximum input length in bytes.</summary>
+        public int MaxInputBytes { get; init; } = Array.MaxLength;
 
-        /// <summary>Gets the maximum triangle count. Defaults to one million.</summary>
-        public int MaxTriangleCount { get; init; } = 1_000_000;
+        /// <summary>Gets the maximum triangle count.</summary>
+        public int MaxTriangleCount { get; init; } = Array.MaxLength / 3;
 
         internal void Validate()
         {
