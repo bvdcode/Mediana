@@ -1,0 +1,20 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "runtime": "Release .NET 11 Native AOT x86-64-v3",
+  "mediana_codec_revision": "5da8cc30",
+  "profile": "High adaptive B",
+  "hls_cpus": [
+    8,
+    9
+  ],
+  "quality_curve_cpus": [
+    10,
+    11
+  ],
+  "hls_repetitions_per_case": 3,
+  "hls_sha256": {
+    "control": "66ecb34826340db30ba583d9df9bdb68b32a9aedd27fdc799d675afd4b834e10",
+    "priced": "61eaec4bc3c684919406ac3f65defb1120db17f8dfc825ce95da77414e115d3b"
+  },
+  "transcode_proof_sha256": "fb92e68eed26da44cbdaf0ddcb7f1b2a5ff13b8ebbe85e1cebe5a45c22811e77"
+}
