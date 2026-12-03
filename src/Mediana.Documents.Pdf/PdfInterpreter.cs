@@ -51,14 +51,21 @@ namespace Mediana.Documents.Pdf
             _pageResources = page.Resources;
             PdfValue annotations = Get(page.Dictionary, "Annots");
             if (annotations.Kind is not (PdfValueKind.Null or PdfValueKind.Array)) { throw new InvalidDataException("PDF annotations must be an array."); }
-            PageGroup(Get(page.Dictionary, "Group"));
+            PageGroup(Get(page.Dictionary, "Group"), page.Resources);
             ReadOnlyMemory<byte> contents = PdfPageContents.Read(storage, page.Dictionary.Get("Contents"), token);
             if (!contents.IsEmpty)
             {
                 _commands.Add(new StateCommand(true));
                 Execute(contents, page.Resources, 0);
                 _commands.Add(new StateCommand(false));
+                if (InGrayGroup)
+                {
+                    GroupCommand gray = new(_commands.ToArray(), 1, ColorBlendMode.Normal, true, false, true);
+                    _commands.Clear();
+                    _commands.Add(gray);
+                }
             }
+            _groupColor = PdfBlendSpace.Rgb;
             _state = new PdfGraphicsState { Transform = page.Transform };
             Annotations(annotations.Items);
             return new(page.Info, _commands, _unsupported, _images, _warnings);
@@ -245,7 +252,7 @@ namespace Mediana.Documents.Pdf
                     case "BM":
                         if (value.Kind == PdfValueKind.Array) { _unsupported.Add("Blend mode preference array"); break; }
                         ColorBlendMode blend = Blend(value.Name());
-                        if (_grayGroup && blend != ColorBlendMode.Normal) { _unsupported.Add("Non-normal blend in a grayscale group"); }
+                        if (InGrayGroup && blend != ColorBlendMode.Normal) { _unsupported.Add("Non-normal blend in a grayscale group"); }
                         _state = _state with { Blend = blend }; break;
                     case "SMask":
                         _state = _state with { SoftMask = ReadSoftMask(value, resources, depth) };

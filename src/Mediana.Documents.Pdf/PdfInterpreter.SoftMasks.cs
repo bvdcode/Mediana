@@ -3,6 +3,7 @@
 
 using System.Numerics;
 using Mediana.Drawing;
+using Mediana.Formats.Color;
 
 namespace Mediana.Documents.Pdf
 {
@@ -22,14 +23,19 @@ namespace Mediana.Documents.Pdf
             if (!form.HasStream || Get(form.Value, "Subtype").Name() != "Form")
             { throw new InvalidDataException("PDF soft mask requires a Form stream."); }
             PdfValue group = Get(form.Value, "Group");
-            bool gray = GroupUsesGray(group);
+            PdfValue local = form.Value.Get("Resources").Kind == PdfValueKind.Null ? resources : Get(form.Value, "Resources");
+            PdfBlendSpace color = GroupColor(group, local);
             Rgba32 background = new(0, 0, 0);
             PdfValue declared = Get(dictionary, "BC");
             if (declared.Kind != PdfValueKind.Null && luminosity)
             {
-                double[] colors = Numbers(declared, gray ? 1 : 3);
-                if (gray) { background = new(Channel(colors[0]), Channel(colors[0]), Channel(colors[0])); }
-                else { background = new(Channel(colors[0]), Channel(colors[1]), Channel(colors[2])); }
+                background = color switch
+                {
+                    PdfBlendSpace.Gray => DeviceColor("DeviceGray", Numbers(declared, 1), 255),
+                    PdfBlendSpace.Rgb => DeviceColor("DeviceRGB", Numbers(declared, 3), 255),
+                    PdfBlendSpace.Cmyk => CmykBackground(Numbers(declared, 4)),
+                    _ => throw new InvalidDataException("Unknown PDF soft mask blending color space.")
+                };
             }
             byte[] transfer = new byte[256];
             PdfValue mapping = Get(dictionary, "TR");
@@ -48,10 +54,14 @@ namespace Mediana.Documents.Pdf
             {
                 Matrix3x2 transform = _state.Transform;
                 if (form.Value.Get("Matrix").Kind != PdfValueKind.Null) { transform = Matrix(form.Value.Get("Matrix")) * transform; }
-                PdfValue local = form.Value.Get("Resources").Kind == PdfValueKind.Null ? resources : Get(form.Value, "Resources");
-                return new PdfSoftMask(CaptureGroup(form, local, transform, depth, group, true), luminosity, background, transfer);
+                return new PdfSoftMask(CaptureGroup(form, local, transform, depth, group, maskColor: color), luminosity, background, transfer);
             }
             finally { _forms.Remove(form); }
+        }
+        private static Rgba32 CmykBackground(double[] colors)
+        {
+            (byte r, byte g, byte b) = DeviceCmyk.ToRgb(Channel(colors[0]), Channel(colors[1]), Channel(colors[2]), Channel(colors[3]));
+            return new(r, g, b);
         }
     }
 }
