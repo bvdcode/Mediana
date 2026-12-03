@@ -18,7 +18,7 @@ namespace Mediana.Codecs.H264
             ref H264CabacContext context)
         {
             int packed = context.Packed;
-            uint decision = Decisions[(packed << 2) | ((range >> 6) & 3)];
+            uint decision = H264CabacDecisionTable.Read(packed, range);
             int lpsRange = (byte)decision;
             ulong lpsWidth = (ulong)lpsRange << FractionBits;
             int mpsRange = range - lpsRange;

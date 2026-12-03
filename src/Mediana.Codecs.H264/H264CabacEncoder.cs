@@ -56,22 +56,20 @@ namespace Mediana.Codecs.H264
         public void WriteBin(bool value, ref H264CabacContext context)
         {
             EnsureActive();
-            int lps = H264CabacTables.LpsRange(context.State, range);
-            range -= lps;
-            if (value != context.MostProbableSymbol)
-            {
-                low += (uint)range;
-                range = lps;
-                context = context.NextLeastProbable();
-            }
-            else
-            {
-                context = context.NextMostProbable();
-            }
-            if (range < 256)
-            {
-                Normalize();
-            }
+            int packed = context.Packed;
+            int currentRange = range;
+            uint decision = H264CabacDecisionTable.Read(packed, currentRange);
+            int leastProbableMask = -(((value ? 1 : 0) ^ packed) & 1);
+            int leastRange = (byte)decision;
+            int mostRange = currentRange - leastRange;
+            // The most probable interval has width 128 to 510 and needs at most one shift.
+            int mostShift = 1 ^ (mostRange >> 8);
+            int leastShift = (int)(decision >> 24);
+            int shift = mostShift + (leastProbableMask & (leastShift - mostShift));
+            context = new((byte)(decision >> (8 + (leastProbableMask & 8))));
+            range = (mostRange + (leastProbableMask & (leastRange - mostRange))) << shift;
+            low = (low + (uint)(leastProbableMask & mostRange)) << shift;
+            Advance(shift);
             BinCount = checked(BinCount + 1);
         }
 

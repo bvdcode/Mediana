@@ -12,7 +12,6 @@ namespace Mediana.Codecs.H264
     {
         private const int FractionBits = 54;
         private const ulong Fraction = 1UL << FractionBits;
-        private static readonly uint[] Decisions = CreateDecisions();
         private int range = 510;
         // Distance from the upper end of the interval to the input word with its lookahead marker.
         private ulong distance;
@@ -52,7 +51,7 @@ namespace Mediana.Codecs.H264
             ref H264CabacContext context)
         {
             int packed = context.Packed;
-            uint decision = Decisions[(packed << 2) | ((range >> 6) & 3)];
+            uint decision = H264CabacDecisionTable.Read(packed, range);
             int lpsRange = (byte)decision;
             ulong lpsWidth = (ulong)lpsRange << FractionBits;
             int mpsRange = range - lpsRange;
@@ -66,22 +65,6 @@ namespace Mediana.Codecs.H264
             distance = (distance - (lpsWidth & ~(ulong)lpsMask)) << shift;
             RefillIfNeeded(ref bits, range, ref distance);
             return ((packed ^ lpsMask) & 1) != 0;
-        }
-
-        private static uint[] CreateDecisions()
-        {
-            uint[] decisions = new uint[128 * 4];
-            for (int packed = 0; packed < 128; packed++)
-            {
-                H264CabacContext context = new((byte)packed);
-                uint transitions = ((uint)context.NextMostProbable().Packed << 8) | ((uint)context.NextLeastProbable().Packed << 16);
-                for (int group = 0; group < 4; group++)
-                {
-                    int lps = H264CabacTables.LpsRange(context.State, 256 + group * 64);
-                    decisions[(packed << 2) | group] = (uint)lps | transitions | ((uint)(8 - BitOperations.Log2((uint)lps)) << 24);
-                }
-            }
-            return decisions;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
