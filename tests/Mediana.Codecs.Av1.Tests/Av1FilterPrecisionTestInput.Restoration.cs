@@ -13,6 +13,7 @@ namespace Mediana.Codecs.Av1.Tests
             using GZipStream source = new(File.OpenRead(Path.Combine(root, "restoration-precision.bin.gz")), CompressionMode.Decompress);
             using BinaryReader reader = new(source);
             Require(reader.ReadBytes(8).AsSpan().SequenceEqual("AV1HLRES"u8) && reader.ReadInt32() == 6144);
+            using AllocationCheckScope allocation = new(64L * 1024 * 1024);
             Span<ushort> pixels = stackalloc ushort[256];
             Span<ushort> output = stackalloc ushort[256];
             Span<ushort> scratch = stackalloc ushort[160];
@@ -75,6 +76,7 @@ namespace Mediana.Codecs.Av1.Tests
                 verified++;
             }
             Require(verified == 2048 && source.ReadByte() == -1);
+            AllocationCheckScope.VerifyCounter();
         }
 
         private static void Restore<T>(Av1RestorationSource<T> input, Span<T> output, int kind, int x, int y,

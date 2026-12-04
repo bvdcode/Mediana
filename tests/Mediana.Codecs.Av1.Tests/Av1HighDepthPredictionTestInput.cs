@@ -16,6 +16,7 @@ namespace Mediana.Codecs.Av1.Tests
             Require(reader.ReadBytes(8).AsSpan().SequenceEqual("AV1HIN01"u8));
             int count = reader.ReadInt32();
             Require(count == 2336);
+            using AllocationCheckScope allocation = new(64L * 1024 * 1024);
             int verified = 0;
             for (int index = 0; index < count; index++)
             {
@@ -48,6 +49,7 @@ namespace Mediana.Codecs.Av1.Tests
                 verified++;
             }
             Require(verified == 1168 && source.ReadByte() == -1);
+            AllocationCheckScope.VerifyCounter();
         }
 
         internal static void VerifyDirections(string root, int bitDepth)
@@ -57,6 +59,7 @@ namespace Mediana.Codecs.Av1.Tests
             Require(reader.ReadBytes(8).AsSpan().SequenceEqual("AV1HDIR1"u8));
             int count = reader.ReadInt32();
             Require(count == 8512);
+            using AllocationCheckScope allocation = new(64L * 1024 * 1024);
             int verified = 0;
             for (int index = 0; index < count; index++)
             {
@@ -97,6 +100,7 @@ namespace Mediana.Codecs.Av1.Tests
                 verified++;
             }
             Require(verified == 4256 && source.ReadByte() == -1);
+            AllocationCheckScope.VerifyCounter();
         }
 
         private static void Predict(Span<ushort> output, int kind, int width, int height, int visibleWidth, int visibleHeight,
