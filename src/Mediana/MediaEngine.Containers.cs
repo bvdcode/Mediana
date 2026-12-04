@@ -30,8 +30,17 @@ namespace Mediana
             return OpenContainerCoreAsync(source, allocator.CreateScope(options.BufferBudgetBytes), options, cancellationToken);
         }
 
+        private ValueTask<ContainerSession> OpenContainerForStreamAsync(IByteSource source, MediaBufferAllocator? allocator,
+            MediaOpenOptions? options, ContainerStreamSelection selection, CancellationToken cancellationToken)
+        {
+            options ??= new();
+            options.Validate();
+            MediaBufferAllocator scope = allocator?.CreateScope(options.BufferBudgetBytes) ?? new(options.BufferBudgetBytes);
+            return OpenContainerCoreAsync(source, scope, options, cancellationToken, selection);
+        }
+
         private async ValueTask<ContainerSession> OpenContainerCoreAsync(IByteSource source, MediaBufferAllocator allocator,
-            MediaOpenOptions options, CancellationToken cancellationToken)
+            MediaOpenOptions options, CancellationToken cancellationToken, ContainerStreamSelection? selection = null)
         {
             ArgumentNullException.ThrowIfNull(source);
             cancellationToken.ThrowIfCancellationRequested();
@@ -53,7 +62,9 @@ namespace Mediana
             bool transferred = false;
             try
             {
-                reader = await factory.OpenAsync(replay, allocator, cancellationToken).ConfigureAwait(false);
+                reader = selection is null
+                    ? await factory.OpenAsync(replay, allocator, cancellationToken).ConfigureAwait(false)
+                    : await factory.OpenSelectedAsync(replay, allocator, selection, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 ContainerSession session = new(reader, replay, allocator, options);
                 transferred = true;

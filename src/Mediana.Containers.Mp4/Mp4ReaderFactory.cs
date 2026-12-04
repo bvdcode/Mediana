@@ -22,15 +22,25 @@ namespace Mediana.Containers.Mp4
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.Length >= 8 &&
             Mp4Binary.FourCc(prefix, 4) is "ftyp" or "moov" or "mdat" or "wide" or "free" or "skip";
 
-        public async ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
-            CancellationToken cancellationToken = default)
+        public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
+            CancellationToken cancellationToken = default) => OpenCoreAsync(source, allocator, null, cancellationToken);
+
+        public ValueTask<IContainerReader> OpenSelectedAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection selection, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(selection);
+            return OpenCoreAsync(source, allocator, selection, cancellationToken);
+        }
+
+        private async ValueTask<IContainerReader> OpenCoreAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             if (source is not IRandomAccessByteSource randomAccess)
             {
                 throw new NotSupportedException("MP4 reading requires a random access source.");
             }
-            return await Mp4Reader.OpenAsync(randomAccess, allocator, options, cancellationToken).ConfigureAwait(false);
+            return await Mp4Reader.OpenAsync(randomAccess, allocator, options, selection, cancellationToken).ConfigureAwait(false);
         }
     }
 }

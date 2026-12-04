@@ -11,7 +11,9 @@ namespace Mediana.Containers.Mp4
 {
     internal static class Mp4SampleDescriptionParser
     {
-        public static Mp4SampleDescription Parse(Mp4Box box, MediaKind kind, Mp4ParseBudget budget, bool quickTime)
+        private static EncodedStreamFormat OpaqueFormat { get; } = new("mp4.unconfigured", "mp4.sample", EncodedPacketBoundary.SampleBlock);
+
+        public static Mp4SampleDescription Parse(Mp4Box box, MediaKind kind, Mp4ParseBudget budget, bool quickTime, bool configure)
         {
             Mp4Binary.FullBox(box.Payload.Span);
             uint count = Mp4Binary.UInt32(box.Payload.Span, 4);
@@ -28,6 +30,10 @@ namespace Mediana.Containers.Mp4
             if (Mp4Binary.UInt16(entry.Payload.Span, 6) != 1)
             {
                 throw new NotSupportedException("MP4 requires the first self-contained data reference.");
+            }
+            if (!configure)
+            {
+                return new(entry.Type, $"mp4.{Mp4Binary.FormatFourCc(entry.Type)}", OpaqueFormat, ReadOnlyMemory<byte>.Empty);
             }
             return (kind, entry.Type) switch
             {

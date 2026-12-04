@@ -32,7 +32,9 @@ namespace Mediana
             {
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity, nameof(options.ParallelVideoFrameCapacity));
             }
-            await using ContainerSession container = await OpenContainerAsync(source, allocator, options.Input, cancellationToken).ConfigureAwait(false);
+            await using ContainerSession container = options.OmitAudio
+                ? await OpenContainerForStreamAsync(source, allocator, options.Input, new(MediaKind.Video, options.StreamIndex), cancellationToken).ConfigureAwait(false)
+                : await OpenContainerAsync(source, allocator, options.Input, cancellationToken).ConfigureAwait(false);
             if (!options.OmitAudio && container.Streams.Any(stream => stream.Kind == MediaKind.Audio))
             { throw new NotSupportedException("The input contains audio. Video-only encoding requires explicitly omitting audio tracks."); }
             if (container.Reader is not IIndexedContainerReader indexed)

@@ -395,7 +395,19 @@ to work on the next independently decodable GOP. The capacity bounds the total
 number of queued and encoder-held input frames. Retained input frames count
 against `VideoTranscodeOptions.Input.BufferBudgetBytes` and the shared allocator.
 
-Optional `--width`/`--height` bounds apply YUV area filtering before encoding;
+Optional `--width`/`--height` bounds apply YUV area filtering before encoding.
+Use `H264VideoPlanner.Plan` with the oriented source geometry and exact output
+frame rate to check a profile before encoding. For variable cadence, supply the
+fastest output rate. A successful plan provides the expected storage size and
+the bounds to pass to `VideoPreparationOptions.MaximumWidth` and
+`MaximumHeight`, including for on-demand HLS. A rejected plan provides
+`UnsupportedReason`.
+
+`OpenVideoAsync`, preview stream selection, and `VideoTranscodeOptions.OmitAudio`
+open MP4 for the selected video track. These operations only require codec
+configuration for that track. Full container opening and probing still inspect
+the original track configurations.
+
 [HLS variants](hls-encoding.md) share video decoding and align IDRs with the
 requested segment duration. See [H.264 contracts, algorithms and verification](h264-encoding.md)
 for the public API, I/P and adaptive-rate verification, and performance measurements.
