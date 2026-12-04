@@ -5,6 +5,11 @@ namespace Mediana.Documents.Pdf
 {
     internal static class PdfImageSamples
     {
+        internal static void ValidateDimensions(int width, int height, int maximumPixels)
+        {
+            if (width <= 0 || height <= 0 || (long)width * height > maximumPixels)
+            { throw new InvalidDataException("PDF image exceeds its pixel limit."); }
+        }
         internal static int DeviceComponents(string space) => space switch
         {
             "DeviceGray" or "G" => 1,

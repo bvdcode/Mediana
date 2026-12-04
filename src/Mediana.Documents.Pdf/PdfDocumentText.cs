@@ -4,7 +4,8 @@
 using System.Text;
 namespace Mediana.Documents.Pdf
 {
-    internal class PdfDocumentText(PdfStorage storage, PdfPageSource[] pages, PdfOptionalContent optionalContent, DocumentTextOptions options, CancellationToken token)
+    internal class PdfDocumentText(PdfStorage storage, PdfPageSource[] pages, PdfOptionalContent optionalContent, DocumentTextOptions options, CancellationToken token,
+        int pageOffset = 0, bool singlePage = false)
     {
         private readonly DocumentTextBudget _budget = new(options);
         private readonly Dictionary<int, IReadOnlyList<PdfTextRun>> _runs = [];
@@ -21,7 +22,7 @@ namespace Mediana.Documents.Pdf
                 _roles = Get(structure, "RoleMap");
                 foreach (DocumentTextBlock block in Tagged(structure.Get("K"), PdfValue.Null, [], 0, 0)) { yield return block; }
             }
-            for (int page = options.StartPartIndex; page < pages.Length && options.IncludesPart(page); page++)
+            for (int page = Math.Max(options.StartPartIndex, pageOffset); page - pageOffset < pages.Length && options.IncludesPart(page); page++)
             {
                 IReadOnlyList<PdfTextRun> all = Runs(page);
                 List<PdfTextRun> ordered = all.Where(item => !_used.Contains(item)).OrderByDescending(item => item.Position.Y).ThenBy(item => item.Position.X).ThenBy(item => item.Sequence).ToList();
@@ -67,7 +68,7 @@ namespace Mediana.Documents.Pdf
             if (node.Kind != PdfValueKind.Dictionary || !_active.Add(node)) { throw new InvalidDataException("Invalid or cyclic PDF text structure."); }
             try
             {
-                PdfValue page = node.Get("Pg").Kind == PdfValueKind.Null ? inheritedPage : Get(node, "Pg");
+                PdfValue page = PageValue(node.Get("Pg"), inheritedPage);
                 string type = node.Get("Type").Kind == PdfValueKind.Null ? "StructElem" : Get(node, "Type").Name();
                 if (type == "MCR")
                 {
@@ -113,7 +114,7 @@ namespace Mediana.Documents.Pdf
             try
             {
                 if (node.Kind == PdfValueKind.Array) { foreach (PdfValue child in node.Items) { MarkReplaced(child, inheritedPage, depth + 1); } return; }
-                PdfValue page = node.Get("Pg").Kind == PdfValueKind.Null ? inheritedPage : Get(node, "Pg");
+                PdfValue page = PageValue(node.Get("Pg"), inheritedPage);
                 if (node.Kind == PdfValueKind.Number || node.Get("MCID").Kind != PdfValueKind.Null)
                 {
                     int index = PageIndex(page);
@@ -142,13 +143,22 @@ namespace Mediana.Documents.Pdf
         private IReadOnlyList<PdfTextRun> Runs(int index)
         {
             if (!_runs.TryGetValue(index, out IReadOnlyList<PdfTextRun>? result))
-            { result = new PdfTextCollector(storage, optionalContent, options.MaximumCharacters, options.WarningHandler, token).Read(pages[index]); _runs.Add(index, result); }
+            { result = new PdfTextCollector(storage, optionalContent, options.MaximumCharacters, options.WarningHandler, token).Read(pages[index - pageOffset]); _runs.Add(index, result); }
             return result;
         }
         private int PageIndex(PdfValue page)
         {
-            for (int i = 0; i < pages.Length; i++) { if (ReferenceEquals(pages[i].Dictionary, page)) { return i; } }
+            for (int i = 0; i < pages.Length; i++) { if (ReferenceEquals(pages[i].Dictionary, page)) { return pageOffset + i; } }
+            if (singlePage && page.Kind == PdfValueKind.Reference) { return -1; }
             throw new InvalidDataException("PDF structure references a page outside its page tree.");
+        }
+        private PdfValue PageValue(PdfValue value, PdfValue inherited)
+        {
+            if (value.Kind == PdfValueKind.Null) { return inherited; }
+            if (!singlePage || value.Kind != PdfValueKind.Reference) { return Resolve(value); }
+            PdfValue selected = pages[0].Reference;
+            return selected.Kind == PdfValueKind.Reference && value.ObjectNumber == selected.ObjectNumber && value.Generation == selected.Generation
+                ? pages[0].Dictionary : value;
         }
         private PdfValue Resolve(PdfValue value) => storage.Resolve(value, token);
         private PdfValue Get(PdfValue value, string name) => Resolve(value.Get(name));

@@ -11,7 +11,7 @@ namespace Mediana.Documents.Pdf
         {
             options ??= new(); options.Validate();
             PdfDocumentText source;
-            lock (_sync) { source = new(RequireOpen(), _pages.ToArray(), _optionalContent, options, cancellationToken); }
+            lock (_sync) { RequireMemory(); source = new(RequireOpen(), _pages.ToArray(), OptionalContent, options, cancellationToken); }
             using IEnumerator<DocumentTextBlock> enumerator = source.Read().GetEnumerator();
             while (true)
             {

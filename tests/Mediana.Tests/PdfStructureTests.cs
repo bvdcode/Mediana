@@ -25,8 +25,21 @@ namespace Mediana.Tests
             string entry = freed ? "0000000000 00001 f" : replacement.ToString("D10", CultureInfo.InvariantCulture) + " 00000 n";
             output.Write(PdfTestDocument.Bytes($"xref\n4 1\n{entry} \ntrailer\n<< /Size 5 /Root 1 0 R /Prev {previous} >>\nstartxref\n{xref}\n%%EOF\n"));
             using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(output.ToArray()));
-            if (freed) { Assert.Throws<InvalidDataException>(() => document.GetPage(1)); }
-            else { Assert.Equal(new Rgba32(0, 0, 255), PdfRenderer.Render(document.GetPage(1), new() { Dpi = 72, Supersampling = 1 })[15, 85]); }
+            await using TrackingRandomAccessSource source = new(output.ToArray(), 71);
+            using PdfDocument streamed = await PdfReader.OpenAsync(source);
+            if (freed)
+            {
+                Assert.Throws<InvalidDataException>(() => document.GetPage(1));
+                await Assert.ThrowsAsync<InvalidDataException>(() => streamed.LoadPageAsync(1).AsTask());
+            }
+            else
+            {
+                PdfRenderOptions options = new() { Dpi = 72, Supersampling = 1 };
+                using PixelBuffer memory = PdfRenderer.Render(document.GetPage(1), options);
+                using PixelBuffer range = await PdfRenderer.RenderPageAsync(streamed, 1, options);
+                Assert.Equal(new Rgba32(0, 0, 255), memory[15, 85]);
+                Assert.Equal(memory.Pixels.ToArray(), range.Pixels.ToArray());
+            }
         }
         [Fact]
         public async Task CyclicPageTreesAndExcessiveDecodedStreamsAreRejected()

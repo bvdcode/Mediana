@@ -13,7 +13,7 @@ namespace Mediana.Documents.Pdf
         private PdfImage Image(PdfObject obj, string name, int depth)
         {
             int width = Get(obj.Value, "Width").Integer(), height = Get(obj.Value, "Height").Integer();
-            if (width <= 0 || height <= 0 || (long)width * height > storage.Budget.Options.MaximumImagePixels) { throw new InvalidDataException("PDF image exceeds its pixel limit."); }
+            PdfImageSamples.ValidateDimensions(width, height, storage.Budget.Options.MaximumImagePixels);
             PdfValue filters = Get(obj.Value, "Filter");
             PdfValue terminal = filters.Kind == PdfValueKind.Array ? Resolve(filters.Items[^1]) : filters;
             string codec = terminal.Kind == PdfValueKind.Null ? string.Empty : terminal.Name();

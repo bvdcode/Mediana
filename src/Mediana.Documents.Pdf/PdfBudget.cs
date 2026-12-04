@@ -8,6 +8,9 @@ namespace Mediana.Documents.Pdf
         private int _values;
         private long _decoded;
         internal PdfReaderOptions Options { get; } = options;
+        internal int ValueCheckpoint => _values;
+        internal void RestoreValues(int checkpoint) => _values = checkpoint;
+        internal int RemainingDecodedBytes => checked((int)(Options.MaximumDecodedBytes - _decoded));
         internal void Value(int depth, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -16,8 +19,8 @@ namespace Mediana.Documents.Pdf
         }
         internal void Decoded(int count)
         {
-            _decoded = checked(_decoded + count);
-            if (_decoded > Options.MaximumDecodedBytes) { throw new InvalidDataException("PDF decoded streams exceed their byte limit."); }
+            if (count > RemainingDecodedBytes) { throw new InvalidDataException("PDF decoded streams exceed their byte limit."); }
+            _decoded += count;
         }
     }
 }
