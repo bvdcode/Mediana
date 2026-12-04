@@ -345,9 +345,7 @@ namespace Mediana.Codecs.H264
             {
                 Int128 elapsed = ((Int128)timestamp.Value - previous.Value) * Stream.TimeBase.Numerator;
                 int macroblocks = sequence.WidthInMbs * sequence.HeightInMapUnits;
-                if ((Int128)macroblocks * Stream.TimeBase.Denominator >
-                    elapsed * H264EncoderConfiguration.MaximumMacroblocksPerSecond ||
-                    Stream.TimeBase.Denominator > elapsed * H264EncoderConfiguration.MaximumFramesPerSecond)
+                if (!H264EncodingLevel.SupportsRate(macroblocks, Stream.TimeBase.Denominator, elapsed))
                 {
                     throw new NotSupportedException("The H.264 frame rate exceeds level 4.1.");
                 }

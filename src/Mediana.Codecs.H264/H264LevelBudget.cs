@@ -47,13 +47,13 @@ namespace Mediana.Codecs.H264
         {
             if (previous is not long last || keyFrame)
             {
-                long pictureLimit = Math.Max((long)macroblocks * H264EncoderConfiguration.MaximumFramesPerSecond,
-                    H264EncoderConfiguration.MaximumMacroblocksPerSecond);
+                long pictureLimit = Math.Max((long)macroblocks * H264EncodingLevel.MaximumFramesPerSecond,
+                    H264EncodingLevel.MaximumMacroblocksPerSecond);
                 return (Int128)384 * pictureLimit /
-                    (H264EncoderConfiguration.MaximumFramesPerSecond * H264EncoderConfiguration.MinimumCompressionRatio);
+                    (H264EncodingLevel.MaximumFramesPerSecond * H264EncoderConfiguration.MinimumCompressionRatio);
             }
             Int128 elapsed = (Int128)timestamp - last;
-            return 384 * H264EncoderConfiguration.MaximumMacroblocksPerSecond * elapsed * timeBase.Numerator /
+            return 384 * H264EncodingLevel.MaximumMacroblocksPerSecond * elapsed * timeBase.Numerator /
                 ((Int128)H264EncoderConfiguration.MinimumCompressionRatio * timeBase.Denominator);
         }
 
