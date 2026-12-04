@@ -45,7 +45,7 @@ namespace Mediana.Processing.Audio
                 if (pendingPosition > position)
                 {
                     int silence = (int)Math.Min(pendingPosition - position, Math.Min(pending.SamplesPerChannel, MaximumSilenceFrame));
-                    AudioFrame gap = CreateSilence(format!, silence, timestamp);
+                    AudioFrame gap = PcmSampleAccess.Silence(format!, silence, timestamp, allocator);
                     position += silence;
                     return gap;
                 }
@@ -68,14 +68,6 @@ namespace Mediana.Processing.Audio
                     return AudioTrimmer.Select(frame, offset, frame.SamplesPerChannel - offset, timestamp, allocator, cancellationToken);
                 }
             }
-        }
-
-        private AudioFrame CreateSilence(AudioFormat audioFormat, int samples, MediaTimestamp? timestamp)
-        {
-            using WritableMediaBuffer writable = allocator.Allocate(audioFormat.GetBufferSize(samples));
-            writable.Span.Fill(audioFormat.SampleFormat == AudioSampleFormat.Unsigned8 ? (byte)128 : (byte)0);
-            using MediaBuffer buffer = writable.Publish();
-            return new(audioFormat, samples, buffer, timestamp);
         }
 
         public void Dispose()

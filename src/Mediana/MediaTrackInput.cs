@@ -37,6 +37,11 @@ namespace Mediana
             MediaTimeRange? declared = (Reader as IContainerPresentationReader)?.GetPresentationRange(streamIndex, token);
             if (declared is not MediaTimeRange source) { return Selection; }
             if (Selection is not MediaTimeRange requested) { return source; }
+            return Intersect(source, requested);
+        }
+
+        internal static MediaTimeRange Intersect(MediaTimeRange source, MediaTimeRange requested)
+        {
             MediaTimestamp start = source.Start.CompareTo(requested.Start) > 0 ? source.Start : requested.Start;
             MediaTimestamp end = source.End.CompareTo(requested.End) < 0 ? source.End : requested.End;
             if (end.CompareTo(start) < 0) { end = start; }

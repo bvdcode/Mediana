@@ -3,11 +3,21 @@
 
 using System.Runtime.InteropServices;
 using Mediana.Core.Audio;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
 
 namespace Mediana.Processing.Audio
 {
     internal static class PcmSampleAccess
     {
+        public static AudioFrame Silence(AudioFormat format, int samples, MediaTimestamp? timestamp, MediaBufferAllocator allocator)
+        {
+            using WritableMediaBuffer writable = allocator.Allocate(format.GetBufferSize(samples));
+            writable.Span.Fill(format.SampleFormat == AudioSampleFormat.Unsigned8 ? (byte)128 : (byte)0);
+            using MediaBuffer buffer = writable.Publish();
+            return new(format, samples, buffer, timestamp);
+        }
+
         public static double Read(AudioFrame frame, int sample, int channel)
         {
             AudioFormat format = frame.Format;

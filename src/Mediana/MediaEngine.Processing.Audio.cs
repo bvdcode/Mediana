@@ -17,13 +17,40 @@ namespace Mediana
             if (request.Selection is MediaTimeRange overrideSelection) { input = input.WithSelection(overrideSelection); }
             EncodedStreamInfo stream = input.Select(request.InputStreamIndex, MediaKind.Audio);
             MediaDecodePipeline<AudioFrame> pipeline = CreateProcessingDecoder(stream, audioDecoders, input);
-            if (input.Selection is MediaTimeRange requested) { await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false); }
             MediaTimeRange? selection = input.GetSelection(stream.StreamIndex, token);
             Func<CancellationToken, ValueTask<AudioFrame?>> read = ReadDecodedAsync;
-            if (selection is MediaTimeRange range)
+            if (request.GapFill is AudioGapFillOptions gapFill)
             {
-                AudioTrimmer trimmer = input.Resources.OwnAsync(AudioTrimmer.CreateTimeWindow(read, range.Start, range.End, input.Allocator));
-                read = trimmer.ReadFrameAsync;
+                MediaTimeRange window = input.Selection ?? selection
+                    ?? throw new ArgumentException("Audio gap filling requires a finite presentation interval.", nameof(request));
+                MediaTimeRange available = selection ?? window;
+                if (gapFill.SourcePresentation is MediaTimeRange sourcePresentation)
+                {
+                    available = MediaTrackInput.Intersect(available, sourcePresentation);
+                }
+                if (input.Reader.GetPacketCount(stream.StreamIndex) == 0)
+                {
+                    available = new(window.Start, window.Start);
+                }
+                AudioSilenceWindow padded = input.Resources.Own(new AudioSilenceWindow(
+                    read, gapFill.InputFormat, window, available, input.Allocator));
+                if (padded.HasSourceWindow && input.Selection is not null)
+                {
+                    await pipeline.SeekAsync(available.Start, token).ConfigureAwait(false);
+                }
+                read = padded.ReadAsync;
+            }
+            else
+            {
+                if (input.Selection is MediaTimeRange requested)
+                {
+                    await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false);
+                }
+                if (selection is MediaTimeRange range)
+                {
+                    AudioTrimmer trimmer = input.Resources.OwnAsync(AudioTrimmer.CreateTimeWindow(read, range.Start, range.End, input.Allocator));
+                    read = trimmer.ReadFrameAsync;
+                }
             }
             using AudioFrame first = await read(token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The selected audio interval contains no samples.");

@@ -72,6 +72,13 @@ prepares mono/stereo interleaved Float32 for a registered audio encoder and muxe
 includes priming/padding when the encoder implements `IAudioEncoderTiming`. `RemuxAsync`
 copies selected compressed streams and lets the registered writer validate compatibility.
 
+For combined audio and video processing, set `AudioEncodingRequest.GapFill` to
+`new AudioGapFillOptions(decodedAudioFormat)` and select a finite interval.
+The declared format allows an interval with no decoded frames to produce silence
+on the selected sample clock. Decoded block starts map to the nearest sample on
+that clock. Existing samples are selected within container edits
+and the optional `SourcePresentation`. Read and decode failures propagate.
+
 `VideoPreparation` in `Mediana.Processing` shares native-YUV preparation between file
 encoding, complete HLS rendition packages and independently requested AVC HLS windows.
 
