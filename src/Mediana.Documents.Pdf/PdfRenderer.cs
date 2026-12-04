@@ -24,6 +24,18 @@ namespace Mediana.Documents.Pdf
             return Render(page, options, plan, cancellationToken, allocator);
         }
 
+        /// <summary>Renders a selected page with asynchronous reads when the document borrows a range source.</summary>
+        public static async ValueTask<PixelBuffer> RenderPageAsync(PdfDocument document, int pageNumber, PdfRenderOptions? options = null,
+            CancellationToken cancellationToken = default, MediaBufferAllocator? allocator = null)
+        {
+            ArgumentNullException.ThrowIfNull(document);
+            options ??= new();
+            PdfPageInfo info = await document.LoadPageInfoAsync(pageNumber, cancellationToken).ConfigureAwait(false);
+            PdfRenderPlan plan = PdfRenderPlan.Create(info, options);
+            using PdfPage page = await document.InterpretAsync(pageNumber, plan.Scale * options.Supersampling, cancellationToken).ConfigureAwait(false);
+            return Render(page, options, plan, cancellationToken, allocator);
+        }
+
         /// <summary>Renders the visible page, honoring its crop box and rotation. The allocator counts output and temporary raster storage.</summary>
         public static PixelBuffer Render(PdfPage page, PdfRenderOptions? options = null,
             CancellationToken cancellationToken = default, MediaBufferAllocator? allocator = null)

@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Mediana.Documents.Pdf
 {
-    internal class PdfSyntax(ReadOnlyMemory<byte> data, PdfBudget budget, CancellationToken token)
+    internal class PdfSyntax(ReadOnlyMemory<byte> data, PdfBudget budget, CancellationToken token, bool complete = true)
     {
         internal int Position { get; set; }
         internal ReadOnlyMemory<byte> Data { get; } = data;
@@ -28,6 +28,7 @@ namespace Mediana.Documents.Pdf
             Skip();
             int start = Position;
             while (Position < Data.Length && !Delimiter(Data.Span[Position])) { Position++; }
+            RequireLookahead();
             if (start == Position) { throw new InvalidDataException("Missing PDF token."); }
             return Encoding.ASCII.GetString(Data.Span[start..Position]);
         }
@@ -47,11 +48,13 @@ namespace Mediana.Documents.Pdf
                     byte c = Data.Span[Position++];
                     if (c == '#')
                     {
+                        RequireLookahead(2);
                         if (Position + 2 > Data.Length) { throw new InvalidDataException("Truncated PDF name escape."); }
                         c = (byte)((Hex(Data.Span[Position]) << 4) | Hex(Data.Span[Position + 1])); Position += 2;
                     }
                     name.Add(c);
                 }
+                RequireLookahead();
                 return new(PdfValueKind.Name) { Text = Encoding.Latin1.GetString(name.ToArray()) };
             }
             if (first == '(') { return new(PdfValueKind.String) { Bytes = Literal() }; }
@@ -70,6 +73,7 @@ namespace Mediana.Documents.Pdf
             }
             if (first == '<')
             {
+                RequireLookahead();
                 if (Position < Data.Length && Data.Span[Position] == '<')
                 {
                     System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
@@ -78,6 +82,7 @@ namespace Mediana.Documents.Pdf
                     while (true)
                     {
                         Skip();
+                        if (Position < Data.Length && Data.Span[Position] == '>') { RequireLookahead(2); }
                         if (Position + 1 < Data.Length && Data.Span[Position] == '>' && Data.Span[Position + 1] == '>') { Position += 2; break; }
                         string key = Read(depth + 1).Name();
                         if (!dictionary.TryAdd(key, Read(depth + 1))) { throw new InvalidDataException("Duplicate PDF dictionary key."); }
@@ -109,11 +114,13 @@ namespace Mediana.Documents.Pdf
                 { throw new InvalidDataException("Invalid PDF number."); }
                 int afterFirst = Position;
                 Skip();
+                RequireLookahead();
                 if (number >= 0 && number <= int.MaxValue && number == Math.Truncate(number) && Position < Data.Length && Data.Span[Position] is >= (byte)'0' and <= (byte)'9')
                 {
                     string generation = Word();
                     int afterSecond = Position;
                     Skip();
+                    if (Position < Data.Length && Data.Span[Position] == 'R') { RequireLookahead(2); }
                     if (Position < Data.Length && Data.Span[Position] == 'R' && (Position + 1 == Data.Length || Delimiter(Data.Span[Position + 1])))
                     {
                         Position++;
@@ -126,6 +133,11 @@ namespace Mediana.Documents.Pdf
                 return new(PdfValueKind.Number) { Number = number };
             }
             return new(PdfValueKind.Keyword) { Text = word };
+        }
+
+        internal void RequireLookahead(int count = 1)
+        {
+            if (!complete && count > Data.Length - Position) { throw new EndOfStreamException("PDF syntax needs more source bytes."); }
         }
         private byte[] Literal()
         {

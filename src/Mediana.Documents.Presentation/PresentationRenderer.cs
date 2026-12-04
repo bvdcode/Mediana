@@ -19,7 +19,7 @@ namespace Mediana.Documents.Presentation
             if (options.MaximumImagePixels <= 0 || !double.IsFinite(options.ImageDpi) || options.ImageDpi <= 0) { throw new ArgumentOutOfRangeException(nameof(options)); }
             PageRasterPlan plan = PageRasterPlan.Create(document.Width, document.Height, options);
             cancellationToken.ThrowIfCancellationRequested();
-            PresentationScene scene = new(document, slideIndex, cancellationToken);
+            PresentationScene scene = await PresentationScene.LoadAsync(document, slideIndex, cancellationToken).ConfigureAwait(false);
             allocator ??= new(long.MaxValue);
             PixelBuffer output = new(plan.Width, plan.Height, allocator);
             bool completed = false;

@@ -16,7 +16,8 @@ namespace Mediana.Documents.Pdf
         internal IReadOnlyList<PdfTextRun> Read(PdfPageSource page)
         {
             PdfTextState state = new() { Transform = page.Transform };
-            Walk(PdfPageContents.Read(storage, page.Dictionary.Get("Contents"), token), page.Resources, page.Dictionary, state, 0);
+            ReadOnlyMemory<byte> contents = page.Contents ?? PdfPageContents.Read(storage, page.Dictionary.Get("Contents"), token);
+            Walk(contents, page.Resources, page.Dictionary, state, 0);
             return _runs.AsReadOnly();
         }
         private void Charge(int count)

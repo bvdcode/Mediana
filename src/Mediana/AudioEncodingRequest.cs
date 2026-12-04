@@ -27,6 +27,9 @@ namespace Mediana
         /// <summary>Optional whole encoded-packet interval after encoding. Requires nondecreasing packet PTS.
         /// Input counters include warmup; output counters include only selected packets.</summary>
         public MediaTimeRange? PacketSelection { get; }
+        /// <summary>Fills missing PCM samples in the selected interval with silence. Null selects only available samples.
+        /// Requires a finite requested interval or a finite container presentation.</summary>
+        public AudioGapFillOptions? GapFill { get; init; }
         public IAudioEncoderFactory Encoder { get; }
         public int? Channels { get; }
         internal override ValueTask<ProcessedMediaTrack> OpenAsync(MediaEngine engine, MediaTrackInput input, CancellationToken token) =>

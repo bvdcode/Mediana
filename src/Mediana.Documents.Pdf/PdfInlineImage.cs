@@ -7,7 +7,8 @@ namespace Mediana.Documents.Pdf
 {
     internal static class PdfInlineImage
     {
-        internal static PdfObject? Read(PdfSyntax syntax, PdfStorage storage, PdfValue resources, bool retain, CancellationToken token)
+        internal static PdfObject? Read(PdfSyntax syntax, PdfStorage storage, PdfValue resources, bool retain, CancellationToken token,
+            bool accountDecoded = true)
         {
             Dictionary<string, PdfValue> fields = Dictionary(syntax);
             PdfValue dictionary = new(PdfValueKind.Dictionary) { Entries = fields };
@@ -66,7 +67,7 @@ namespace Mediana.Documents.Pdf
                     payload = PdfCcittImage.Decode(source, dictionary, outerParameters, storage, retain, out length, out int decoded, token);
                     fields["Filter"] = PdfValue.Null;
                     fields["DecodeParms"] = PdfValue.Null;
-                    if (!retain) { storage.Budget.Decoded(decoded); }
+                    if (!retain && accountDecoded) { storage.Budget.Decoded(decoded); }
                 }
                 else if (retain)
                 {
@@ -78,7 +79,7 @@ namespace Mediana.Documents.Pdf
                 else
                 {
                     length = PdfFilters.Measure(source.Span, outer, outerParameters, options.MaximumDecodedBytes, out int decoded, token);
-                    storage.Budget.Decoded(decoded);
+                    if (accountDecoded) { storage.Budget.Decoded(decoded); }
                 }
             }
 

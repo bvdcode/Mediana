@@ -85,7 +85,7 @@ namespace Mediana.Tests
                 Check(rows[1].Cells[0].Value.Text == "Unicode ● ▪ 😀" && rows[1].Cells[1].Value.Text == "", "XLSX inline and empty text");
                 Check(xlsx.ReadText(new() { PartCount = 1 }).Count() == 10, "XLSX bounded text selection");
                 using MemoryStream presentation = new(PresentationTestData.Create(badSecond: true, strict: strict));
-                using PresentationDocument deck = PresentationReader.Open(presentation);
+                await using PresentationDocument deck = await PresentationReader.OpenAsync(presentation);
                 DocumentTextBlock text = deck.ReadText().First();
                 Check(text.Text == "Привет ● ▪" && text.PartIndex == 0 && text.Structure == DocumentTextStructure.Declared, "PPTX selected text");
                 MediaBufferAllocator allocator = new(4 * 1024 * 1024);
@@ -116,22 +116,7 @@ namespace Mediana.Tests
             { Check(continued.ReadRows(0).First().Cells[0].Value.Text == "abcЖЕ一", "BIFF compressed/wide CONTINUE"); }
             byte[] word = WordTestInput.Create("<w:del><w:p><w:r><w:t>Deleted</w:t></w:r></w:p></w:del><w:p><w:r><w:t>Unicode 😀</w:t><w:tab/><w:t>● ▪</w:t><w:br/><w:t>Second line</w:t></w:r></w:p>", page: null);
             Check(WordTextReader.Read(word).Single().Text == "Unicode 😀\t● ▪\nSecond line", "DOCX text without layout metadata");
-            PdfReaderOptions noRendering = new() { Text = new() { FontResolver = _ => throw new InvalidOperationException("Font resolution is not part of text extraction.") }, ImageAllocator = new(4) };
-            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(badSecond: true), noRendering))
-            {
-                DocumentTextBlock[] blocks = pdf.ReadText(new() { PartCount = 1 }).ToArray();
-                Check(blocks.Length == 2 && blocks[0].Text == "Top" && blocks[1].Text == "Bottom" && blocks.All(item => item.Structure == DocumentTextStructure.Reconstructed), "PDF reconstructed order");
-                Check(noRendering.ImageAllocator.AllocatedBytes == 0, "PDF text without raster allocations");
-            }
-            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(tagged: true)))
-            {
-                DocumentTextBlock[] declared = pdf.ReadText(new() { PartCount = 1 }).ToArray();
-                Check(declared.Length == 2 && declared[0].Text == "Bottom" && declared[1].Text == "Top" && declared.All(item => item.Structure == DocumentTextStructure.Declared), "PDF declared tag order");
-            }
-            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(unicode: true)))
-            { Check(pdf.ReadText().First().Text == "😀fi", "PDF surrogate and multi-scalar ToUnicode"); }
-            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(tagged: true, actualText: true)))
-            { Check(pdf.ReadText().First().Text == "Привет 😀", "PDF ActualText without glyph decoding"); }
+            VerifyPdfText();
             VerifyCompactUnicode();
             VerifyOfficeStories();
             OpenXmlImageDecoder adapter = new([new PresentationPageDecoder(renderOptions: new() { Dpi = 72, Supersampling = 1 })]);
@@ -153,6 +138,26 @@ namespace Mediana.Tests
                 Check(decoded == 1 && pixels[125, 65] == new Rgba32(21, 43, 65), "PPTX shared embedded image registry");
             }
         }
+        private static void VerifyPdfText()
+        {
+            PdfReaderOptions noRendering = new() { Text = new() { FontResolver = _ => throw new InvalidOperationException("Font resolution is not part of text extraction.") }, ImageAllocator = new(4) };
+            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(badSecond: true), noRendering))
+            {
+                DocumentTextBlock[] blocks = pdf.ReadText(new() { PartCount = 1 }).ToArray();
+                Check(blocks.Length == 2 && blocks[0].Text == "Top" && blocks[1].Text == "Bottom" && blocks.All(item => item.Structure == DocumentTextStructure.Reconstructed), "PDF reconstructed order");
+                Check(noRendering.ImageAllocator.AllocatedBytes == 0, "PDF text without raster allocations");
+            }
+            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(tagged: true)))
+            {
+                DocumentTextBlock[] declared = pdf.ReadText(new() { PartCount = 1 }).ToArray();
+                Check(declared.Length == 2 && declared[0].Text == "Bottom" && declared[1].Text == "Top" && declared.All(item => item.Structure == DocumentTextStructure.Declared), "PDF declared tag order");
+            }
+            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(unicode: true)))
+            { Check(pdf.ReadText().First().Text == "😀fi", "PDF surrogate and multi-scalar ToUnicode"); }
+            using (PdfDocument pdf = PdfReader.Open(PdfTextTestData.Create(tagged: true, actualText: true)))
+            { Check(pdf.ReadText().First().Text == "Привет 😀", "PDF ActualText without glyph decoding"); }
+        }
+
         internal static async Task VerifyPresentationTextBoundsAsync(string properties, bool overflows, bool horizontal = false)
         {
             string text = horizontal ? "MMMMMMMMMMMMMMMM" : string.Join(" ", Enumerable.Repeat("MMMM", 32));

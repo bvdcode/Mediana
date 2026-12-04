@@ -23,7 +23,7 @@ namespace Mediana.Documents.Presentation
         public async ValueTask<VideoFrame> DecodeAsync(OpenXmlPackage package, string mainPart, ImageDecodeRequest request, MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
         {
             request.Validate(ImageDecoderFeatures.Pages);
-            using PresentationDocument document = new(package, mainPart, readerOptions ?? new(), false, cancellationToken);
+            await using PresentationDocument document = await PresentationDocument.OpenAsync(package, mainPart, readerOptions ?? new(), false, cancellationToken).ConfigureAwait(false);
             PresentationRenderOptions rendering = renderOptions ?? new();
             TextOptions? text = request.Resources is null ? null : await request.Resources.GetAsync<TextOptions>(cancellationToken).ConfigureAwait(false);
             rendering = rendering with { Text = text ?? rendering.Text, Images = request.Images ?? rendering.Images, WarningHandler = rendering.WarningHandler + request.WarningHandler };

@@ -32,6 +32,8 @@ namespace Mediana.Streaming.Hls
         public IAudioDecoderFactory Decoder { get; }
         public AudioFormat InputFormat { get; }
         public MediaTimeRange Presentation { get; }
+        /// <summary>Encode silence wherever the selected track has no samples within the video presentation.</summary>
+        public bool FillGapsWithSilence { get; init; }
         public AacEncoderOptions Options { get; }
         public int? Channels { get; }
     }

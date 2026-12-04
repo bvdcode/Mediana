@@ -8,7 +8,7 @@ namespace Mediana.Documents.OpenXml
 {
     /// <summary>A bounded, read-only OPC package borrowing input memory or a seekable stream until disposed.
     /// Instances have a single consumer. External relationships are never opened.</summary>
-    public class OpenXmlPackage : IDisposable
+    public class OpenXmlPackage : IDisposable, IAsyncDisposable
     {
         private static readonly XNamespace Relationships = "http://schemas.openxmlformats.org/package/2006/relationships";
         private static readonly XNamespace ContentTypes = "http://schemas.openxmlformats.org/package/2006/content-types";
@@ -40,14 +40,7 @@ namespace Mediana.Documents.OpenXml
         public static OpenXmlPackage Open(Stream input, OpenXmlPackageOptions? options = null, bool leaveOpen = true,
             CancellationToken cancellationToken = default)
         {
-            ArgumentNullException.ThrowIfNull(input);
-            options ??= new();
-            if (options.MaximumInputBytes <= 0 || options.MaximumParts <= 0 || options.MaximumPartBytes <= 0
-                || options.MaximumUncompressedBytes <= 0 || options.MaximumXmlDepth <= 0 || options.MaximumXmlElements <= 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(options));
-            }
-            if (!input.CanRead || !input.CanSeek) { throw new ArgumentException("OPC input must be readable and seekable.", nameof(input)); }
+            options = Validate(input, options);
             OpenXmlPackage package = new(input, options, !leaveOpen);
             bool completed = false;
             try
@@ -61,6 +54,38 @@ namespace Mediana.Documents.OpenXml
             {
                 if (!completed) { package.Dispose(); }
             }
+        }
+
+        /// <summary>Opens a seekable package using asynchronous reads. Parts remain in the source until requested.</summary>
+        public static async ValueTask<OpenXmlPackage> OpenAsync(Stream input, OpenXmlPackageOptions? options = null, bool leaveOpen = true,
+            CancellationToken cancellationToken = default)
+        {
+            options = Validate(input, options);
+            OpenXmlPackage package = new(input, options, !leaveOpen);
+            bool completed = false;
+            try
+            {
+                if (input.Length > options.MaximumInputBytes) { throw new InvalidDataException("OPC input exceeds MaximumInputBytes."); }
+                package._archive = await OfficeZipArchive.OpenAsync(input, options, "OPC", StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
+                package.ReadContentTypes(await package.ReadXmlAsync("[Content_Types].xml", cancellationToken).ConfigureAwait(false));
+                completed = true;
+                return package;
+            }
+            finally { if (!completed) { await package.DisposeAsync().ConfigureAwait(false); } }
+        }
+
+        internal static ValueTask<OpenXmlPackage> OpenAsync(ReadOnlyMemory<byte> input, OpenXmlPackageOptions options, CancellationToken cancellationToken) =>
+            OpenAsync(new ReadOnlyMemoryStream(input), options, leaveOpen: false, cancellationToken);
+
+        private static OpenXmlPackageOptions Validate(Stream input, OpenXmlPackageOptions? options)
+        {
+            ArgumentNullException.ThrowIfNull(input);
+            options ??= new();
+            if (options.MaximumInputBytes <= 0 || options.MaximumParts <= 0 || options.MaximumPartBytes <= 0
+                || options.MaximumUncompressedBytes <= 0 || options.MaximumXmlDepth <= 0 || options.MaximumXmlElements <= 0)
+            { throw new ArgumentOutOfRangeException(nameof(options)); }
+            if (!input.CanRead || !input.CanSeek) { throw new ArgumentException("OPC input must be readable and seekable.", nameof(input)); }
+            return options;
         }
 
         public static IReadOnlyList<string> OfficeDocumentRelationships { get; } = Array.AsReadOnly(new[]
@@ -77,10 +102,19 @@ namespace Mediana.Documents.OpenXml
             => MainPartInfo(relationshipTypes, cancellationToken).Name;
 
         internal (string Name, string RelationshipType) MainPartInfo(IEnumerable<string> relationshipTypes, CancellationToken cancellationToken)
+            => SelectMainPart(relationshipTypes, ReadRelationships("", cancellationToken));
+
+        public async ValueTask<string> MainPartAsync(CancellationToken cancellationToken = default)
+            => (await MainPartInfoAsync(OfficeDocumentRelationships, cancellationToken).ConfigureAwait(false)).Name;
+
+        internal async ValueTask<(string Name, string RelationshipType)> MainPartInfoAsync(IEnumerable<string> relationshipTypes, CancellationToken token)
+            => SelectMainPart(relationshipTypes, await ReadRelationshipsAsync("", token).ConfigureAwait(false));
+
+        private (string Name, string RelationshipType) SelectMainPart(IEnumerable<string> relationshipTypes, IReadOnlyList<OpenXmlRelationship> relationships)
         {
             ArgumentNullException.ThrowIfNull(relationshipTypes);
             HashSet<string> accepted = new(relationshipTypes, StringComparer.Ordinal);
-            OpenXmlRelationship[] matches = ReadRelationships("", cancellationToken).Where(relation => accepted.Contains(relation.Type)).ToArray();
+            OpenXmlRelationship[] matches = relationships.Where(relation => accepted.Contains(relation.Type)).ToArray();
             if (matches.Length != 1 || matches[0].External) { throw new InvalidDataException("OPC must have one internal main-part relationship of the registered types."); }
             string name = Resolve("", matches[0]);
             if (!ContainsPart(name)) { throw new InvalidDataException("OPC main part is missing."); }
@@ -106,9 +140,15 @@ namespace Mediana.Documents.OpenXml
         public byte[] ReadPart(string name, CancellationToken cancellationToken = default, int? maximumBytes = null) =>
             Archive.ReadPart(name, cancellationToken, maximumBytes);
 
+        public ValueTask<byte[]> ReadPartAsync(string name, CancellationToken cancellationToken = default, int? maximumBytes = null) =>
+            Archive.ReadPartAsync(name, cancellationToken, maximumBytes);
+
         /// <summary>Reads bounded XML with DTD and external entity resolution disabled.</summary>
         public XDocument ReadXml(string name, CancellationToken cancellationToken = default, int? maximumBytes = null) =>
             Archive.ReadXml(name, cancellationToken, maximumBytes);
+
+        public ValueTask<XDocument> ReadXmlAsync(string name, CancellationToken cancellationToken = default, int? maximumBytes = null) =>
+            Archive.ReadXmlAsync(name, cancellationToken, maximumBytes);
 
         /// <summary>Opens bounded streaming XML. Dispose the reader before its package. Early disposal does not drain the part.
         /// The declared part length is reserved against the cumulative read budget before decompression begins.</summary>
@@ -117,15 +157,31 @@ namespace Mediana.Documents.OpenXml
 
         public IReadOnlyList<OpenXmlRelationship> ReadRelationships(string sourcePart, CancellationToken cancellationToken = default)
         {
+            string name = RelationshipsPart(sourcePart);
+            return ContainsPart(name) ? ParseRelationships(ReadXml(name, cancellationToken), cancellationToken) : [];
+        }
+
+        public async ValueTask<IReadOnlyList<OpenXmlRelationship>> ReadRelationshipsAsync(string sourcePart, CancellationToken cancellationToken = default)
+        {
+            string name = RelationshipsPart(sourcePart);
+            return ContainsPart(name) ? ParseRelationships(await ReadXmlAsync(name, cancellationToken).ConfigureAwait(false), cancellationToken) : [];
+        }
+
+        private static string RelationshipsPart(string sourcePart)
+        {
             int slash = sourcePart.LastIndexOf('/') + 1;
-            string name = sourcePart.Length == 0 ? "_rels/.rels" : sourcePart[..slash] + "_rels/" + sourcePart[slash..] + ".rels";
-            if (!ContainsPart(name)) { return Array.Empty<OpenXmlRelationship>(); }
-            XElement root = ReadXml(name, cancellationToken).Root ?? throw new InvalidDataException("Empty OPC relationships.");
+            return sourcePart.Length == 0 ? "_rels/.rels" : sourcePart[..slash] + "_rels/" + sourcePart[slash..] + ".rels";
+        }
+
+        private static IReadOnlyList<OpenXmlRelationship> ParseRelationships(XDocument xml, CancellationToken token)
+        {
+            XElement root = xml.Root ?? throw new InvalidDataException("Empty OPC relationships.");
             if (root.Name != Relationships + "Relationships") { throw new InvalidDataException("Invalid OPC relationships root."); }
             List<OpenXmlRelationship> result = [];
             HashSet<string> ids = new(StringComparer.Ordinal);
             foreach (XElement element in root.Elements(Relationships + "Relationship"))
             {
+                token.ThrowIfCancellationRequested();
                 string id = Required(element, "Id"), type = Required(element, "Type"), target = Required(element, "Target");
                 bool external = (string?)element.Attribute("TargetMode") switch
                 {
@@ -153,11 +209,23 @@ namespace Mediana.Documents.OpenXml
             if (_ownsSource) { _source.Dispose(); }
         }
 
+        public async ValueTask DisposeAsync()
+        {
+            _archive?.Dispose();
+            _archive = null;
+            if (_ownsSource) { await _source.DisposeAsync().ConfigureAwait(false); }
+        }
+
         private void Initialize(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             _archive = new(_source, _options, "OPC", StringComparer.OrdinalIgnoreCase, token);
-            XElement types = ReadXml("[Content_Types].xml", token).Root ?? throw new InvalidDataException("Empty OPC content types.");
+            ReadContentTypes(ReadXml("[Content_Types].xml", token));
+        }
+
+        private void ReadContentTypes(XDocument xml)
+        {
+            XElement types = xml.Root ?? throw new InvalidDataException("Empty OPC content types.");
             if (types.Name != ContentTypes + "Types") { throw new InvalidDataException("Invalid OPC content types root."); }
             foreach (XElement element in types.Elements())
             {

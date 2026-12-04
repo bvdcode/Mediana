@@ -52,7 +52,7 @@ namespace Mediana.Documents.Pdf
             PdfValue annotations = Get(page.Dictionary, "Annots");
             if (annotations.Kind is not (PdfValueKind.Null or PdfValueKind.Array)) { throw new InvalidDataException("PDF annotations must be an array."); }
             PageGroup(Get(page.Dictionary, "Group"), page.Resources);
-            ReadOnlyMemory<byte> contents = PdfPageContents.Read(storage, page.Dictionary.Get("Contents"), token);
+            ReadOnlyMemory<byte> contents = page.Contents ?? PdfPageContents.Read(storage, page.Dictionary.Get("Contents"), token);
             if (!contents.IsEmpty)
             {
                 _commands.Add(new StateCommand(true));

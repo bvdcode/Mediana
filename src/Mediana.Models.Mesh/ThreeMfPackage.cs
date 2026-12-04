@@ -24,19 +24,15 @@ namespace Mediana.Models.Mesh
 
         internal string CanonicalPart(string path) => package.CanonicalPart(path);
 
-        internal Task<byte[]> ReadBytesAsync(string path, int maximum, CancellationToken token)
-        {
-            byte[] bytes = package.ReadPart(path, token, Math.Min(maximum, options.MaxPartBytes));
-            if (bytes.Length > maximum) { throw new InvalidDataException("3MF part exceeds its configured byte limit."); }
-            return Task.FromResult(bytes);
-        }
+        internal ValueTask<byte[]> ReadBytesAsync(string path, int maximum, CancellationToken token) =>
+            package.ReadPartAsync(path, token, Math.Min(maximum, options.MaxPartBytes));
 
-        internal Task<XDocument> ReadXmlAsync(string path, CancellationToken token)
+        internal async ValueTask<XDocument> ReadXmlAsync(string path, CancellationToken token)
         {
             if (package.ContentType(path) != ThreeMfReader.ModelContentType) { throw new InvalidDataException("Invalid 3MF model-part content type."); }
             try
             {
-                return Task.FromResult(package.ReadXml(path, token, options.MaxPartBytes));
+                return await package.ReadXmlAsync(path, token, options.MaxPartBytes).ConfigureAwait(false);
             }
             catch (XmlException exception)
             {
@@ -45,24 +41,25 @@ namespace Mediana.Models.Mesh
             }
         }
 
-        internal Task<string?> FindRootRelationshipAsync(string type, bool required, CancellationToken token)
+        internal async ValueTask<string?> FindRootRelationshipAsync(string type, bool required, CancellationToken token)
         {
-            OpenXmlRelationship[] matches = package.ReadRelationships("", token).Where(item => item.Type == type).ToArray();
-            if (matches.Length == 0 && !required) { return Task.FromResult<string?>(null); }
+            IReadOnlyList<OpenXmlRelationship> relationships = await package.ReadRelationshipsAsync("", token).ConfigureAwait(false);
+            OpenXmlRelationship[] matches = relationships.Where(item => item.Type == type).ToArray();
+            if (matches.Length == 0 && !required) { return null; }
             if (matches.Length != 1 || matches[0].External) { throw new InvalidDataException("3MF requires one internal relationship of the requested type."); }
-            return Task.FromResult<string?>(CanonicalPart(OpenXmlPackage.Resolve("", matches[0])));
+            return CanonicalPart(OpenXmlPackage.Resolve("", matches[0]));
         }
 
-        internal Task<HashSet<string>> ModelReferencesAsync(string part, CancellationToken token)
+        internal async ValueTask<HashSet<string>> ModelReferencesAsync(string part, CancellationToken token)
         {
             HashSet<string> references = new(StringComparer.OrdinalIgnoreCase);
-            foreach (OpenXmlRelationship relationship in package.ReadRelationships(part, token))
+            foreach (OpenXmlRelationship relationship in await package.ReadRelationshipsAsync(part, token).ConfigureAwait(false))
             {
                 if (relationship.Type != ModelRelationship) { continue; }
                 if (relationship.External) { throw new InvalidDataException("External 3MF model relationships are unsupported."); }
                 references.Add(CanonicalPart(OpenXmlPackage.Resolve(part, relationship)));
             }
-            return Task.FromResult(references);
+            return references;
         }
 
         internal static string Resolve(string sourcePart, string target) => OpenXmlPackage.Resolve(sourcePart, new("", "", target, false));

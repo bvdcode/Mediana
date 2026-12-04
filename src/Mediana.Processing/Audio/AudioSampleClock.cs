@@ -40,23 +40,57 @@ namespace Mediana.Processing.Audio
 
         public long PositionAtOrAfter(MediaTimestamp timestamp)
         {
-            timestamp.TimeBase.Validate();
-            if (origin is null)
-            {
-                throw new NotSupportedException("Time-based audio selection requires known PCM timestamps.");
-            }
-            MediaTimestamp first = inputOrigin;
-            Int128 difference = (Int128)timestamp.Value * timestamp.TimeBase.Numerator * first.TimeBase.Denominator
-                - (Int128)first.Value * first.TimeBase.Numerator * timestamp.TimeBase.Denominator;
+            (Int128 difference, Int128 denominator) = RelativeTime(timestamp);
+            return CountAtOrAfter(difference, denominator, inputRate);
+        }
+
+        internal static long PositionAtOrAfter(MediaTimestamp timestamp, MediaTimestamp firstSample, int sampleRate)
+        {
+            (Int128 difference, Int128 denominator) = RelativeTime(timestamp, firstSample);
+            return CountAtOrAfter(difference, denominator, sampleRate);
+        }
+
+        private static long CountAtOrAfter(Int128 difference, Int128 denominator, int rate)
+        {
             if (difference <= 0)
             {
                 return 0;
             }
-            Int128 denominator = (Int128)timestamp.TimeBase.Denominator * first.TimeBase.Denominator;
-            long whole = checked((long)(difference / denominator) * inputRate);
-            Int128 fraction = difference % denominator * inputRate;
+            long whole = checked((long)(difference / denominator) * rate);
+            Int128 fraction = difference % denominator * rate;
             long samples = checked(whole + (long)(fraction / denominator));
             return fraction % denominator == 0 ? samples : checked(samples + 1);
+        }
+
+        public long NearestInputPosition(MediaTimestamp timestamp)
+        {
+            (Int128 difference, Int128 denominator) = RelativeTime(timestamp);
+            Int128 distance = Int128.Abs(difference);
+            Int128 fraction = distance % denominator * inputRate;
+            Int128 samples = distance / denominator * inputRate + fraction / denominator;
+            Int128 twiceRemainder = (fraction % denominator) * 2;
+            if (twiceRemainder > denominator || (twiceRemainder == denominator && difference > 0))
+            {
+                samples++;
+            }
+            return checked((long)(samples * Int128.Sign(difference)));
+        }
+
+        private (Int128 Difference, Int128 Denominator) RelativeTime(MediaTimestamp timestamp)
+        {
+            if (origin is null)
+            {
+                throw new NotSupportedException("Time-based audio selection requires known PCM timestamps.");
+            }
+            return RelativeTime(timestamp, inputOrigin);
+        }
+
+        private static (Int128 Difference, Int128 Denominator) RelativeTime(MediaTimestamp timestamp, MediaTimestamp first)
+        {
+            timestamp.TimeBase.Validate();
+            Int128 difference = (Int128)timestamp.Value * timestamp.TimeBase.Numerator * first.TimeBase.Denominator
+                - (Int128)first.Value * first.TimeBase.Numerator * timestamp.TimeBase.Denominator;
+            return (difference, (Int128)timestamp.TimeBase.Denominator * first.TimeBase.Denominator);
         }
 
         public void Validate(MediaTimestamp? timestamp, long position)

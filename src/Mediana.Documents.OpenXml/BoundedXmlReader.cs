@@ -10,7 +10,19 @@ namespace Mediana.Documents.OpenXml
         public override bool Read()
         {
             cancellationToken.ThrowIfCancellationRequested();
-            bool found = reader.Read();
+            return Validate(reader.Read());
+        }
+
+        public override async Task<bool> ReadAsync()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Validate(await reader.ReadAsync().ConfigureAwait(false));
+        }
+
+        public override Task<string> GetValueAsync() => reader.GetValueAsync();
+
+        private bool Validate(bool found)
+        {
             if (!found) { return false; }
             if (reader.Depth > maximumDepth) { throw new InvalidDataException("OPC XML exceeds its depth budget."); }
             if (reader.NodeType == XmlNodeType.Element) { consumeElement(); }

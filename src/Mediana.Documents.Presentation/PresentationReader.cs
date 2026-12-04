@@ -25,6 +25,23 @@ namespace Mediana.Documents.Presentation
             return Open(package, options, cancellationToken);
         }
 
+        /// <summary>Opens a readable seekable stream through asynchronous reads. Keep it unchanged until disposal.</summary>
+        public static async ValueTask<PresentationDocument> OpenAsync(Stream input, PresentationReaderOptions? options = null, bool leaveOpen = true,
+            CancellationToken cancellationToken = default)
+        {
+            options ??= new();
+            OpenXmlPackage package = await OpenXmlPackage.OpenAsync(input, options.Package, leaveOpen, cancellationToken).ConfigureAwait(false);
+            bool completed = false;
+            try
+            {
+                string main = await package.MainPartAsync(cancellationToken).ConfigureAwait(false);
+                PresentationDocument document = await PresentationDocument.OpenAsync(package, main, options, true, cancellationToken).ConfigureAwait(false);
+                completed = true;
+                return document;
+            }
+            finally { if (!completed) { await package.DisposeAsync().ConfigureAwait(false); } }
+        }
+
         private static PresentationDocument Open(OpenXmlPackage package, PresentationReaderOptions options, CancellationToken cancellationToken)
         {
             bool completed = false;

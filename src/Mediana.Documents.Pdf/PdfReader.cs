@@ -12,6 +12,21 @@ namespace Mediana.Documents.Pdf
         public static PdfDocument Open(ReadOnlyMemory<byte> input, PdfReaderOptions? options = null, CancellationToken cancellationToken = default)
             => ReadBorrowed(input, options, cancellationToken);
 
+        /// <summary>Opens the index of a raw PDF using range reads. The source must expose its length.
+        /// Keep the borrowed source open and unchanged until the document is disposed. Finish asynchronous page and text operations before disposal.</summary>
+        public static async ValueTask<PdfDocument> OpenAsync(IRandomAccessByteSource input, PdfReaderOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(input);
+            options ??= new();
+            Validate(options);
+            cancellationToken.ThrowIfCancellationRequested();
+            long length = input.Length ?? throw new ArgumentException("Random-access PDF input requires a known length.", nameof(input));
+            if (length < 0 || length > options.MaximumInputBytes) { throw new InvalidDataException("PDF encoded input exceeds its byte limit."); }
+            PdfStorage storage = await PdfStorage.OpenAsync(input, (int)length, options, cancellationToken).ConfigureAwait(false);
+            return await PdfDocument.OpenAsync(storage, cancellationToken).ConfigureAwait(false);
+        }
+
         public static async Task<PdfDocument> ReadFileAsync(string path, PdfReaderOptions? options = null, CancellationToken cancellationToken = default)
         {
             await using FileStream input = File.OpenRead(path);

@@ -20,6 +20,101 @@ namespace Mediana.Tests
 {
     public class AvcHlsEncodedAudioTests
     {
+        [Fact]
+        public async Task GapFillKeepsAudioAndVideoContinuousAcrossEverySegment()
+        {
+            byte[] bytes = await Mp4TestData.ReadAsync("avc-aac-gaps.mp4");
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            TimeBase samples = new(1, 48000);
+            MediaTimestamp start = new(0, samples);
+            MediaTimestamp end = new(12 * 48000, samples);
+            Mp4ReadOptions inputOptions = new() { TimestampMode = Mp4TimestampMode.LinearMovie };
+            await using TrackingRandomAccessSource source = new(bytes);
+            using MemoryStream combined = new();
+            await using (Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, inputOptions))
+            {
+                MediaTimeRange presentation = ((IContainerPresentationReader)reader).GetPresentationRange(1)!.Value;
+                Assert.True(presentation.Start.CompareTo(new(48000, samples)) > 0);
+                Assert.True(presentation.End.CompareTo(end) < 0);
+                VideoFormat video = new(64, 48, VideoPixelFormat.Yuv420P8,
+                    new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left), new(1, 1));
+                AudioFormat audio = new(48000, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, "front-center");
+                await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), video,
+                    new MediaDuration(1, new(1, 1)), allocator,
+                    audioEncoding: new(1, new AacDecoderFactory(), audio, presentation, new() { BitRate = 64000 })
+                    {
+                        FillGapsWithSilence = true
+                    });
+                Assert.Equal(12, session.Windows.Count);
+                await session.WriteInitializationAsync(combined);
+                using MemoryStream coldGap = new();
+                await session.WriteSegmentAsync(4, coldGap);
+                long next = 0;
+                for (int number = 0; number < session.Windows.Count; number++)
+                {
+                    using MemoryStream output = new();
+                    await session.WriteSegmentAsync(number, output);
+                    byte[] fragment = output.ToArray();
+                    if (number == 4) { Assert.Equal(coldGap.ToArray(), fragment); }
+                    ReadOnlyMemory<byte> track = Mp4TestBoxes.GetAll(Mp4TestBoxes.Get(fragment, "moof"), "traf")
+                        .Single(item => Mp4TestBoxes.UInt32(Mp4TestBoxes.Get(item, "tfhd"), 4) == 2);
+                    Assert.Equal(next, (long)Mp4TestBoxes.UInt64(Mp4TestBoxes.Get(track, "tfdt"), 4));
+                    ReadOnlyMemory<byte> run = Mp4TestBoxes.Get(track, "trun");
+                    int count = checked((int)Mp4TestBoxes.UInt32(run, 4));
+                    Assert.True(count > 0);
+                    for (int index = 0; index < count; index++)
+                    {
+                        Assert.Equal(1024u, Mp4TestBoxes.UInt32(run, 12 + 16 * index));
+                        next += 1024;
+                    }
+                    await combined.WriteAsync(fragment);
+                }
+                Assert.InRange(next - 1024, end.Value, end.Value + 1023);
+            }
+
+            await using TrackingRandomAccessSource playback = new(combined.ToArray());
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory(inputOptions))
+                .AddVideoDecoder(new H264DecoderFactory()).AddAudioDecoder(new AacDecoderFactory()).Build();
+            await using (ContainerSession container = await engine.OpenContainerAsync(playback))
+            {
+                Assert.Equal(new MediaTimeRange(start, end), container.GetPresentationRange(1));
+            }
+            await using (VideoSession video = await engine.OpenVideoAsync(playback, 0))
+            {
+                for (int index = 0; index < 60; index++)
+                {
+                    using VideoFrame frame = Assert.IsType<VideoFrame>(await video.ReadFrameAsync());
+                    Assert.Equal(new MediaTimestamp(index, new(1, 5)), frame.Timestamp);
+                }
+                Assert.Null(await video.ReadFrameAsync());
+            }
+            await using (AudioSession audio = await engine.OpenAudioAsync(playback, 1))
+            {
+                List<float> signal = [];
+                long position = -1024;
+                while (await audio.ReadFrameAsync() is AudioFrame frame)
+                {
+                    using (frame)
+                    {
+                        Assert.Equal(new MediaTimestamp(position, samples), frame.Timestamp);
+                        Assert.Equal(48000, frame.Format.SampleRate);
+                        Assert.Equal("front-center", Assert.Single(frame.Format.Channels));
+                        signal.AddRange(MemoryMarshal.Cast<byte, float>(frame.GetPlane(0).Span).ToArray());
+                        position += frame.SamplesPerChannel;
+                    }
+                }
+                Assert.InRange(position, end.Value, end.Value + 1023);
+                Assert.InRange(Peak(24000), 0, 0.00001f);
+                Assert.InRange(Peak(96000), 0.03f, 1);
+                Assert.InRange(Peak(216000), 0, 0.00001f);
+                Assert.InRange(Peak(336000), 0.03f, 1);
+                Assert.InRange(Peak(528000), 0, 0.00001f);
+
+                float Peak(int offset) => signal.Skip(offset + 1024).Take(4800).Max(static sample => Math.Abs(sample));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

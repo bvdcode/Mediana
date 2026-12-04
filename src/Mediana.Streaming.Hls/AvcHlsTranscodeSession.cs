@@ -123,7 +123,11 @@ namespace Mediana.Streaming.Hls
                 { throw new NotSupportedException("HLS audio copy requires indexed packet clocks."); }
                 audio = new HlsCopiedAudioTrack(timing, audioIndex, 1, 2);
             }
-            if (audioEncoding is not null) { audio = new HlsEncodedAudioTrack(reader, audioEncoding, allocator, 1, 2); }
+            if (audioEncoding is not null)
+            {
+                MediaTimeRange video = new(windows[0].Start, windows[^1].End);
+                audio = new HlsEncodedAudioTrack(reader, audioEncoding, video, allocator, 1, 2);
+            }
             return new(reader, decoderFactory, allocator, options, preparation, source, windows, track, audio, audioEncoding?.Decoder);
         }
 

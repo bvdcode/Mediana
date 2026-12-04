@@ -28,7 +28,7 @@ namespace Mediana.Documents.Presentation
             XElement data = frame.Element(a + "graphic")?.Element(a + "graphicData") ?? throw new InvalidDataException("Empty presentation graphic frame.");
             XElement table = data.Element(a + "tbl") ?? throw new NotSupportedException("Only tables are supported in presentation graphic frames.");
             if (table.Element(a + "tblPr")?.Element(a + "tableStyleId") is XElement style)
-            { CheckTableStyle(style.Value, a); }
+            { await CheckTableStyleAsync(style.Value, a).ConfigureAwait(false); }
             double[] columns = (table.Element(a + "tblGrid")?.Elements(a + "gridCol") ?? []).Select(item => PresentationXml.Points(item, "w")).ToArray();
             double y = 0;
             foreach (XElement row in table.Elements(a + "tr"))
@@ -51,10 +51,10 @@ namespace Mediana.Documents.Presentation
             }
         }
 
-        private void CheckTableStyle(string value, XNamespace a)
+        private async ValueTask CheckTableStyleAsync(string value, XNamespace a)
         {
             if (!Guid.TryParse(value, out Guid id)) { throw new InvalidDataException("Invalid presentation table style identifier."); }
-            _tableStyleIds ??= (document.ReadTableStyles(token)?.Elements(a + "tblStyle") ?? [])
+            _tableStyleIds ??= ((await document.ReadTableStylesAsync(token).ConfigureAwait(false))?.Elements(a + "tblStyle") ?? [])
                 .Select(item => Guid.TryParse((string?)item.Attribute("styleId"), out Guid styleId)
                     ? styleId : throw new InvalidDataException("Invalid presentation table style definition identifier."))
                 .ToHashSet();
