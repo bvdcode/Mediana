@@ -17,11 +17,21 @@ namespace Mediana.Documents.OpenXml
         private long _readBytes;
 
         internal OfficeZipArchive(Stream source, OpenXmlPackageOptions options, string label, StringComparer comparer, CancellationToken token)
+            : this(new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true), options, label, comparer, token)
+        {
+        }
+
+        internal static async Task<OfficeZipArchive> OpenAsync(Stream source, OpenXmlPackageOptions options, string label, StringComparer comparer, CancellationToken token)
+        {
+            ZipArchive archive = await ZipArchive.CreateAsync(source, ZipArchiveMode.Read, leaveOpen: true, entryNameEncoding: null, token).ConfigureAwait(false);
+            return new(archive, options, label, comparer, token);
+        }
+
+        private OfficeZipArchive(ZipArchive archive, OpenXmlPackageOptions options, string label, StringComparer comparer, CancellationToken token)
         {
             _options = options;
             _label = label;
             _parts = new(comparer);
-            ZipArchive archive = new(source, ZipArchiveMode.Read, leaveOpen: true);
             bool completed = false;
             try
             {
@@ -61,12 +71,7 @@ namespace Mediana.Documents.OpenXml
 
         internal byte[] ReadPart(string name, CancellationToken cancellationToken = default, int? maximumBytes = null)
         {
-            ObjectDisposedException.ThrowIf(_archive is null, this);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!_parts.TryGetValue(name, out ZipArchiveEntry? part)) { throw new InvalidDataException($"{_label} part is missing: " + name); }
-            if (maximumBytes is <= 0) { throw new ArgumentOutOfRangeException(nameof(maximumBytes)); }
-            if (maximumBytes is int maximum && part.Length > maximum) { throw new InvalidDataException($"{_label} part exceeds the requested byte limit."); }
-            if (part.Length > _options.MaximumUncompressedBytes - _readBytes) { throw new InvalidDataException($"{_label} reads exceed MaximumUncompressedBytes."); }
+            ZipArchiveEntry part = CheckPart(name, cancellationToken, maximumBytes);
             _readBytes += part.Length;
             byte[] data = new byte[checked((int)part.Length)];
             using Stream stream = part.Open();
@@ -82,6 +87,17 @@ namespace Mediana.Documents.OpenXml
             return data;
         }
 
+        internal async ValueTask<byte[]> ReadPartAsync(string name, CancellationToken token, int? maximumBytes = null)
+        {
+            ZipArchiveEntry part = CheckPart(name, token, maximumBytes);
+            byte[] data = new byte[checked((int)part.Length)];
+            await using OpenXmlPartStream stream = new(await part.OpenAsync(token).ConfigureAwait(false), part.Length, token);
+            await stream.ReadExactlyAsync(data, token).ConfigureAwait(false);
+            await stream.VerifyEndAsync(token).ConfigureAwait(false);
+            _readBytes += part.Length;
+            return data;
+        }
+
         /// <summary>Reads bounded XML with DTD and external entity resolution disabled.</summary>
         internal XDocument ReadXml(string name, CancellationToken cancellationToken = default, int? maximumBytes = null)
         {
@@ -89,9 +105,41 @@ namespace Mediana.Documents.OpenXml
             return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
         }
 
+        internal async ValueTask<XDocument> ReadXmlAsync(string name, CancellationToken token, int? maximumBytes = null)
+        {
+            ZipArchiveEntry part = CheckPart(name, token, maximumBytes);
+            await using OpenXmlPartStream stream = new(await part.OpenAsync(token).ConfigureAwait(false), part.Length, token);
+            int previousElements = _xmlElements;
+            bool completed = false;
+            try
+            {
+                using XmlReader reader = CreateXmlReader(stream, token, asynchronous: true);
+                XDocument result = await XDocument.LoadAsync(reader, LoadOptions.PreserveWhitespace, token).ConfigureAwait(false);
+                _readBytes += part.Length;
+                completed = true;
+                return result;
+            }
+            finally { if (!completed) { _xmlElements = previousElements; } }
+        }
+
         /// <summary>Opens bounded streaming XML. Dispose the reader before its package. Early disposal does not drain the part.
         /// The declared part length is reserved against the cumulative read budget before decompression begins.</summary>
         internal XmlReader OpenXmlReader(string name, CancellationToken cancellationToken = default, int? maximumBytes = null)
+        {
+            ZipArchiveEntry part = CheckPart(name, cancellationToken, maximumBytes);
+            _readBytes += part.Length;
+            OpenXmlPartStream stream = new(part.Open(), part.Length, cancellationToken);
+            bool completed = false;
+            try
+            {
+                XmlReader reader = CreateXmlReader(stream, cancellationToken, asynchronous: false);
+                completed = true;
+                return reader;
+            }
+            finally { if (!completed) { stream.Dispose(); } }
+        }
+
+        private ZipArchiveEntry CheckPart(string name, CancellationToken cancellationToken, int? maximumBytes)
         {
             ObjectDisposedException.ThrowIf(_archive is null, this);
             cancellationToken.ThrowIfCancellationRequested();
@@ -99,24 +147,20 @@ namespace Mediana.Documents.OpenXml
             if (maximumBytes is <= 0) { throw new ArgumentOutOfRangeException(nameof(maximumBytes)); }
             if (maximumBytes is int maximum && part.Length > maximum) { throw new InvalidDataException($"{_label} part exceeds the requested byte limit."); }
             if (part.Length > _options.MaximumUncompressedBytes - _readBytes) { throw new InvalidDataException($"{_label} reads exceed MaximumUncompressedBytes."); }
-            _readBytes += part.Length;
-            OpenXmlPartStream stream = new(part.Open(), part.Length, cancellationToken);
-            bool completed = false;
-            try
+            return part;
+        }
+
+        private BoundedXmlReader CreateXmlReader(Stream stream, CancellationToken token, bool asynchronous)
+        {
+            XmlReaderSettings settings = new()
             {
-                XmlReaderSettings settings = new()
-                {
-                    DtdProcessing = DtdProcessing.Prohibit,
-                    XmlResolver = null,
-                    MaxCharactersInDocument = _options.MaximumPartBytes,
-                    CloseInput = true
-                };
-                XmlReader reader = XmlReader.Create(stream, settings);
-                BoundedXmlReader bounded = new(reader, _options.MaximumXmlDepth, ConsumeXmlElement, cancellationToken);
-                completed = true;
-                return bounded;
-            }
-            finally { if (!completed) { stream.Dispose(); } }
+                Async = asynchronous,
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                MaxCharactersInDocument = _options.MaximumPartBytes,
+                CloseInput = !asynchronous
+            };
+            return new(XmlReader.Create(stream, settings), _options.MaximumXmlDepth, ConsumeXmlElement, token);
         }
 
         private void ConsumeXmlElement()

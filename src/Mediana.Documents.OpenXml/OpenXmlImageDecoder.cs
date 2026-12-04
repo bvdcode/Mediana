@@ -40,11 +40,11 @@ namespace Mediana.Documents.OpenXml
         public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) =>
             OpenXmlPackage.HasZipSignature(prefix) && OfficeZipMediaType.OpenDocument(prefix).IsEmpty;
 
-        public ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
+        public async ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
         {
-            using OpenXmlPackage package = OpenXmlPackage.Open(encoded, _options, cancellationToken);
-            (string main, string rootType) = package.MainPartInfo(_relationshipTypes, cancellationToken);
-            return ValueTask.FromResult(Select(package, main, rootType).ReadInfo(package, main, cancellationToken));
+            await using OpenXmlPackage package = await OpenXmlPackage.OpenAsync(encoded, _options, cancellationToken).ConfigureAwait(false);
+            (string main, string rootType) = await package.MainPartInfoAsync(_relationshipTypes, cancellationToken).ConfigureAwait(false);
+            return Select(package, main, rootType).ReadInfo(package, main, cancellationToken);
         }
 
         public async ValueTask<VideoFrame> DecodeAsync(ReadOnlyMemory<byte> encoded, ImageDecodeRequest request,
@@ -53,8 +53,8 @@ namespace Mediana.Documents.OpenXml
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(allocator);
             request.Validate(Features);
-            using OpenXmlPackage package = OpenXmlPackage.Open(encoded, _options, cancellationToken);
-            (string main, string rootType) = package.MainPartInfo(_relationshipTypes, cancellationToken);
+            await using OpenXmlPackage package = await OpenXmlPackage.OpenAsync(encoded, _options, cancellationToken).ConfigureAwait(false);
+            (string main, string rootType) = await package.MainPartInfoAsync(_relationshipTypes, cancellationToken).ConfigureAwait(false);
             return await Select(package, main, rootType).DecodeAsync(package, main, request, allocator, cancellationToken);
         }
 

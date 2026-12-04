@@ -13,20 +13,30 @@ namespace Mediana.Documents.Presentation
         internal PresentationPart? Master { get; }
         internal PresentationTheme Theme { get; }
         internal XElement Defaults { get; }
-        internal PresentationScene(PresentationDocument document, int index, CancellationToken token)
+        private PresentationScene(PresentationPart slide, PresentationPart? layout, PresentationPart? master, PresentationPart? themePart, XElement defaults)
         {
-            Slide = document.ReadPart(document.Slides[index].PartName, "sld", token);
-            Layout = Related(Slide, "slideLayout", "sldLayout");
-            Master = Layout is null ? null : Related(Layout, "slideMaster", "sldMaster");
-            OpenXmlRelationship? theme = Master?.Relationships.SingleOrDefault(item => OpenXmlNamespaces.IsOfficeRelationship(item.Type, "theme"));
-            PresentationPart? themePart = theme is null ? null : document.ReadTheme(OpenXmlPackage.Resolve(Master!.Name, theme), token);
+            Slide = slide;
+            Layout = layout;
+            Master = master;
             Theme = new(themePart?.Root, Master?.Root, Slide.Root);
             _parts = new[] { Slide, Layout, Master, themePart }.OfType<PresentationPart>().ToArray();
-            Defaults = document.Defaults;
-            PresentationPart? Related(PresentationPart source, string relationship, string root)
+            Defaults = defaults;
+        }
+
+        internal static async ValueTask<PresentationScene> LoadAsync(PresentationDocument document, int index, CancellationToken token)
+        {
+            PresentationPart slide = await document.ReadPartAsync(document.Slides[index].PartName, "sld", token).ConfigureAwait(false);
+            PresentationPart? layout = await RelatedAsync(slide, "slideLayout", "sldLayout").ConfigureAwait(false);
+            PresentationPart? master = layout is null ? null : await RelatedAsync(layout, "slideMaster", "sldMaster").ConfigureAwait(false);
+            OpenXmlRelationship? theme = master?.Relationships.SingleOrDefault(item => OpenXmlNamespaces.IsOfficeRelationship(item.Type, "theme"));
+            PresentationPart? themePart = theme is null ? null : await document.ReadThemeAsync(OpenXmlPackage.Resolve(master!.Name, theme), token).ConfigureAwait(false);
+            return new(slide, layout, master, themePart, document.Defaults);
+
+            async ValueTask<PresentationPart?> RelatedAsync(PresentationPart source, string relationship, string root)
             {
                 OpenXmlRelationship? link = source.Relationships.SingleOrDefault(item => OpenXmlNamespaces.IsOfficeRelationship(item.Type, relationship));
-                return link is null ? null : document.ReadPart(OpenXmlPackage.Resolve(source.Name, link), root, token);
+                if (link is null) { return null; }
+                return await document.ReadPartAsync(OpenXmlPackage.Resolve(source.Name, link), root, token).ConfigureAwait(false);
             }
         }
         internal PresentationPart SourceOf(XElement element)

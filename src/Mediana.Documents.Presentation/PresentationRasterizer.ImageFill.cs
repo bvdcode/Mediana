@@ -78,7 +78,8 @@ namespace Mediana.Documents.Presentation
                 PreferredHeight = height == 0 ? null : height,
                 WarningHandler = options.WarningHandler
             };
-            VideoFrame image = await ImageResources.DecodeAsync(document.Package.ReadPart(part, token), options.Images, request, allocator, options.ImageColorResolver, token).ConfigureAwait(false);
+            byte[] encoded = await document.Package.ReadPartAsync(part, token).ConfigureAwait(false);
+            VideoFrame image = await ImageResources.DecodeAsync(encoded, options.Images, request, allocator, options.ImageColorResolver, token).ConfigureAwait(false);
             bool stored = false;
             try { _images.Add(key, image); stored = true; return image; }
             finally { if (!stored) { image.Dispose(); } }
