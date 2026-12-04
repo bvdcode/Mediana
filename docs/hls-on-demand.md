@@ -187,15 +187,23 @@ uses the same Float32 conversion and explicit mono/stereo downmix as file encodi
 The source decoder must support indexed restart or bounded container preroll.
 Creation validates these capabilities without reading source packets.
 
-Audio encoding requires continuous decoded PCM timestamps. Packet timestamps and
+By default, audio encoding requires continuous decoded PCM timestamps. Packet timestamps and
 packet durations alone do not prove this: a packet can declare one sample of
 time while its codec produces 1024 samples, causing the next decoded block to
 overlap it. The shared PCM clock reports the input sample position and exact
 expected/received timestamps. It does not implicitly discard, stretch or synthesize
 samples to reconcile a different timeline.
 
-AAC access units use one global 1024-sample grid anchored at the declared source
-origin. Each video window owns packets whose presentation starts lie within it;
+Set `HlsAacEncoding.FillGapsWithSilence` to fill missing PCM before encoding.
+This covers delays at the start, gaps within the track, and the interval after its
+last sample. The padded presentation spans the video windows and uses the
+declared sample rate and channel layout, with downmix only when requested.
+The source presentation still controls which decoded samples are audible.
+Read and decode failures, unknown timestamps and overlapping PCM remain errors.
+
+AAC access units use one global 1024-sample grid. It starts at the declared source
+origin by default and at the first video window with gap filling enabled.
+Each video window owns packets whose presentation starts lie within it;
 the source's initial priming packet belongs only to its opening window. Requests
 decode at most four preceding encoder blocks and two following blocks, in addition
 to the source decoder's own preroll. The fractional per-frame bitrate budget is

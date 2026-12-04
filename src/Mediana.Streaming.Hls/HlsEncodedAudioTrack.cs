@@ -16,8 +16,11 @@ namespace Mediana.Streaming.Hls
     internal class HlsEncodedAudioTrack : IHlsAudioTrack
     {
         private readonly HlsAacEncoding settings;
+        private readonly MediaTimeRange presentation;
+        private readonly AudioGapFillOptions? gapFill;
 
-        public HlsEncodedAudioTrack(IIndexedContainerReader reader, HlsAacEncoding settings, MediaBufferAllocator allocator, int outputStreamIndex, uint trackId)
+        public HlsEncodedAudioTrack(IIndexedContainerReader reader, HlsAacEncoding settings, MediaTimeRange video,
+            MediaBufferAllocator allocator, int outputStreamIndex, uint trackId)
         {
             this.settings = settings;
             EncodedStreamInfo input = reader.Streams.SingleOrDefault(stream => stream.StreamIndex == settings.SourceStreamIndex)
@@ -30,14 +33,20 @@ namespace Mediana.Streaming.Hls
                     !(reader is IIndexedPrerollReader && decoder is IPacketPrerollDecoder))
                 { throw new NotSupportedException("On-demand audio encoding requires indexed decoder restart or bounded preroll."); }
             }
-            AacEncodingInterval plan = AacEncodingInterval.Create(settings.Presentation, settings.Presentation, settings.InputFormat.SampleRate);
+            int sampleRate = settings.InputFormat.SampleRate;
+            presentation = settings.FillGapsWithSilence ? SampleWindow(video, sampleRate) : settings.Presentation;
+            if (settings.FillGapsWithSilence)
+            {
+                gapFill = new(settings.InputFormat) { SourcePresentation = settings.Presentation };
+            }
+            AacEncodingInterval plan = AacEncodingInterval.Create(presentation, presentation, sampleRate);
             if (!plan.HasPackets) { throw new ArgumentException("The audio presentation must contain samples.", nameof(settings)); }
             AudioFormat format = new AudioEncodingPcm(settings.InputFormat, settings.Channels).OutputFormat;
-            TimeBase clock = TimeBase.Common(settings.Presentation.Start.ReduceClock().TimeBase, new(1, format.SampleRate));
+            TimeBase clock = TimeBase.Common(presentation.Start.ReduceClock().TimeBase, new(1, format.SampleRate));
             using AacEncoder encoder = AacEncoder.Create(format, clock, allocator, settings.Options, outputStreamIndex);
-            long first = checked(settings.Presentation.Start.Rescale(clock, TimestampRounding.TowardZero).Value -
+            long first = checked(presentation.Start.Rescale(clock, TimestampRounding.TowardZero).Value -
                 encoder.PrimingSamples * (clock.Denominator / format.SampleRate));
-            Definition = new(encoder.Stream, trackId, first < 0 ? checked(-first) : 0, settings.Presentation.End)
+            Definition = new(encoder.Stream, trackId, first < 0 ? checked(-first) : 0, presentation.End)
             { Recovery = new(Mp4RecoveryKind.Roll, -1) };
         }
 
@@ -45,10 +54,24 @@ namespace Mediana.Streaming.Hls
 
         public MediaTrackRequest? CreateRequest(HlsVideoWindow window)
         {
-            AacEncodingInterval plan = AacEncodingInterval.Create(new(window.Start, window.End), settings.Presentation, settings.InputFormat.SampleRate);
+            MediaTimestamp start = gapFill is not null && window.Number == 0 ? presentation.Start : window.Start;
+            AacEncodingInterval plan = AacEncodingInterval.Create(new(start, window.End), presentation, settings.InputFormat.SampleRate);
             if (!plan.HasPackets) { return null; }
             return new AudioEncodingRequest(settings.SourceStreamIndex, Definition.Stream.StreamIndex,
-                new AacIntervalEncoderFactory(plan, settings.Options), settings.Channels, plan.Input, plan.Output);
+                new AacIntervalEncoderFactory(plan, settings.Options), settings.Channels, plan.Input, plan.Output)
+            {
+                GapFill = gapFill
+            };
+        }
+
+        private static MediaTimeRange SampleWindow(MediaTimeRange video, int rate)
+        {
+            MediaTimestamp start = video.Start.AlignToTickRate(rate);
+            MediaDuration duration = video.Duration;
+            long samples = new MediaTimestamp(duration.Value, duration.TimeBase)
+                .Rescale(new(1, rate), TimestampRounding.Ceiling).Value;
+            long end = checked(start.Value + samples * (start.TimeBase.Denominator / rate));
+            return new(start, new(end, start.TimeBase));
         }
     }
 }
