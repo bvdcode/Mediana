@@ -34,8 +34,11 @@ namespace Mediana.Documents.Pdf
                 {
                     if (remaining != 1) { throw new InvalidDataException("PDF page count disagrees with its page tree."); }
                     PdfValue unit = await ReadAsync(node, "UserUnit").ConfigureAwait(false);
-                    page = PdfDocument.CreatePage(node, resources, media, crop, rotation, unit.Kind == PdfValueKind.Null ? 1 : unit.Numeric(), pageNumber)
-                        with { Reference = reference };
+                    page = PdfDocument.CreatePage(node, resources, media, crop, rotation,
+                        unit.Kind == PdfValueKind.Null ? 1 : unit.Numeric(), pageNumber) with
+                    {
+                        Reference = reference
+                    };
                     _pages.Add(pageNumber, page);
                     return page;
                 }

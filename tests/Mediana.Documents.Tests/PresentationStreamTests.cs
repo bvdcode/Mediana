@@ -30,7 +30,9 @@ namespace Mediana.Documents.Tests
             using PresentationDocument memory = PresentationReader.Open(input);
             PresentationRenderOptions options = new()
             {
-                Dpi = 72, Supersampling = 1, Text = new() { SubstituteMissingFonts = true },
+                Dpi = 72,
+                Supersampling = 1,
+                Text = new() { SubstituteMissingFonts = true },
                 Images = new ImageDecodeContext([new EmbeddedTestImageDecoder()])
             };
             using PixelBuffer actual = await PresentationRenderer.RenderAsync(streamed, 0, options);
