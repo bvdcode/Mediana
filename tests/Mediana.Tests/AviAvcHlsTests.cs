@@ -14,6 +14,7 @@ using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
 using Mediana.IO;
+using Mediana.Processing;
 using Mediana.Streaming.Hls;
 
 namespace Mediana.Tests
@@ -26,6 +27,48 @@ namespace Mediana.Tests
         private const int PictureBytes = Width * Height * 3 / 2;
         private static TimeBase Clock { get; } = new(1, 12);
         private static string Directory { get; } = Path.Combine(AppContext.BaseDirectory, "Data", "Avi");
+
+        [Fact]
+        public async Task LargeAviProducesAnHlsSegmentAtThePlannedSize()
+        {
+            MediaBufferAllocator allocator = new(long.MaxValue);
+            H264AnnexBDecoderFactory annexB = new();
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new AviReaderFactory())
+                .AddContainer(new Mp4ReaderFactory())
+                .AddVideoDecoder(annexB)
+                .AddVideoDecoder(new H264DecoderFactory())
+                .Build();
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(Directory, "h264-5472x3648.avi")));
+            VideoFormat format;
+            await using (VideoSession input = await engine.OpenVideoAsync(source))
+            {
+                using VideoFrame frame = Assert.IsType<VideoFrame>(await input.ReadFrameAsync());
+                format = frame.Format;
+            }
+            H264VideoPlan plan = H264VideoPlanner.Plan(format, new(12, 1), 1920, 1080);
+            Assert.True(plan.IsSupported, plan.UnsupportedReason);
+            Assert.Equal((1620, 1080), (plan.Width, plan.Height));
+
+            await using AviReader reader = await AviReader.OpenAsync(source, allocator);
+            await using AvcHlsTranscodeSession hls = AvcHlsTranscodeSession.Create(reader, 0, annexB, format, new MediaDuration(1, Clock),
+                allocator, preparation: new()
+                {
+                    MaximumWidth = plan.MaximumWidth,
+                    MaximumHeight = plan.MaximumHeight,
+                    ColorResolver = VideoColorPolicy.ResolveForEncoding
+                });
+            using MemoryStream output = new();
+            await hls.WriteInitializationAsync(output);
+            HlsMediaSegment segment = await hls.WriteSegmentAsync(0, output, overlapVideoPreparation: false, CancellationToken.None);
+            Assert.Equal(new MediaDuration(1, Clock), segment.Duration);
+            output.Position = 0;
+            await using RandomAccessStreamByteSource encoded = new(output);
+            await using VideoSession decoded = await engine.OpenVideoAsync(encoded);
+            using VideoFrame picture = Assert.IsType<VideoFrame>(await decoded.ReadFrameAsync());
+            Assert.Equal((plan.Width, plan.Height), (picture.Format.Width, picture.Format.Height));
+            Assert.Null(await decoded.ReadFrameAsync());
+        }
 
         [Fact]
         public async Task DefaultSessionDecodesLargeAvcPictureAndHonorsAnExplicitPixelBudget()

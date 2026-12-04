@@ -14,5 +14,11 @@ namespace Mediana.Containers
         /// <summary>Borrows the source for the reader lifetime. Failure must release all internal resources.</summary>
         ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default);
+
+        /// <summary>Opens for a single-stream operation. Implementations may leave other codec configurations
+        /// opaque while preserving original stream indices. The caller still selects the requested stream.</summary>
+        ValueTask<IContainerReader> OpenSelectedAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection selection, CancellationToken cancellationToken = default) =>
+            OpenAsync(source, allocator, cancellationToken);
     }
 }

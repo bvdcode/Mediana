@@ -119,9 +119,14 @@ namespace Mediana.Containers.Mp4
         /// <summary>Packet stream configurations in the selected time base. Tracks preserve original declarations.</summary>
         public IReadOnlyList<EncodedStreamInfo> Streams { get; }
 
-        public static async ValueTask<Mp4Reader> OpenAsync(IRandomAccessByteSource source,
+        public static ValueTask<Mp4Reader> OpenAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, Mp4ReadOptions? options = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default) =>
+            OpenAsync(source, allocator, options, null, cancellationToken);
+
+        internal static async ValueTask<Mp4Reader> OpenAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, Mp4ReadOptions? options, ContainerStreamSelection? selection,
+            CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -137,7 +142,7 @@ namespace Mediana.Containers.Mp4
                 calendarKind = DateTimeKind.Utc;
             }
             Mp4Movie movie = Mp4MovieParser.Parse(layout.Movie, layout.Fragments, layout.DataRanges,
-                options, budget, layout.QuickTimeCompatible, calendarKind, cancellationToken);
+                options, budget, layout.QuickTimeCompatible, calendarKind, selection, cancellationToken);
             await Mp4AudioConfiguration.ReadAsync(movie, source, allocator, options, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return new Mp4Reader(source, allocator, layout.Metadata, movie, options.TimestampMode, layout.MajorBrand);

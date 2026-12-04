@@ -1,2 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mediana.Codecs.H264" />
+    <InternalsVisibleTo Include="Mediana.Processing" />
+  </ItemGroup>
 </Project>

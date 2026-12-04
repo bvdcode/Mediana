@@ -10,15 +10,10 @@ namespace Mediana.Codecs.H264
 {
     internal static class H264EncoderConfiguration
     {
-        private const int Level = 41;
-        private const int MaximumFrameMacroblocks = 8192;
-        private const int MaximumDimensionMacroblocks = 256;
-        internal const int MaximumMacroblocksPerSecond = 245760;
         internal const int MaximumBitsPerSecond = 50000000;
         internal const int MaximumCpbBits = 62500000;
         internal const int MaximumNalBitsPerSecond = MaximumBitsPerSecond / 5 * 6;
         internal const int MaximumNalCpbBits = MaximumCpbBits / 5 * 6;
-        internal const int MaximumFramesPerSecond = 172;
         internal const int MinimumCompressionRatio = 2;
         internal const uint WeightedPictureId = 1;
         internal const uint BidirectionalTransformPictureId = 2;
@@ -31,10 +26,9 @@ namespace Mediana.Codecs.H264
             {
                 throw new NotSupportedException("H.264 encoding requires even-sized 8-bit planar YUV 4:2:0.");
             }
-            int width = checked((int)(((long)format.Width + 15) / 16));
-            int height = checked((int)(((long)format.Height + 15) / 16));
-            if ((long)width * height > MaximumFrameMacroblocks ||
-                width > MaximumDimensionMacroblocks || height > MaximumDimensionMacroblocks)
+            int width = H264EncodingLevel.InMacroblocks(format.Width);
+            int height = H264EncodingLevel.InMacroblocks(format.Height);
+            if (!H264EncodingLevel.SupportsPicture(width, height))
             {
                 throw new NotSupportedException("The H.264 picture exceeds level 4.1 dimensions.");
             }
@@ -49,7 +43,7 @@ namespace Mediana.Codecs.H264
             };
             sequence.WriteBits(profile, 8);
             sequence.WriteBits(constraints, 8);
-            sequence.WriteBits(Level, 8);
+            sequence.WriteBits(H264EncodingLevel.Idc, 8);
             sequence.WriteUnsigned(0);
             if (adaptiveTransform)
             {
@@ -160,7 +154,7 @@ namespace Mediana.Codecs.H264
             bits.WriteFlag(format.SampleAspectRatio is not null);
             if (format.SampleAspectRatio is SampleAspectRatio aspect)
             {
-                if (aspect.Numerator > ushort.MaxValue || aspect.Denominator > ushort.MaxValue)
+                if (!H264EncodingLevel.SupportsAspectRatio(aspect))
                 {
                     throw new NotSupportedException("The H.264 sample aspect ratio exceeds its 16-bit fields.");
                 }

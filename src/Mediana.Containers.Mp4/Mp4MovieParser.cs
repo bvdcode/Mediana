@@ -10,7 +10,8 @@ namespace Mediana.Containers.Mp4
     internal static class Mp4MovieParser
     {
         public static Mp4Movie Parse(ReadOnlyMemory<byte> metadata, IReadOnlyList<Mp4MovieFragment> fragments, IReadOnlyList<Mp4DataRange> dataRanges,
-            Mp4ReadOptions options, Mp4ParseBudget budget, bool quickTime, DateTimeKind calendarKind, CancellationToken cancellationToken)
+            Mp4ReadOptions options, Mp4ParseBudget budget, bool quickTime, DateTimeKind calendarKind,
+            ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             Mp4BoxCollection movie = new(metadata, budget);
             if (movie.Optional("cmov") is not null)
@@ -25,6 +26,7 @@ namespace Mediana.Containers.Mp4
             List<IMp4SampleIndex> tables = [];
             Mp4Box? fragmentDefaults = movie.Optional("mvex");
             HashSet<uint> trackIds = [];
+            int? selectedIndex = selection?.StreamIndex;
             foreach (Mp4Box box in movie.Boxes.Where(box => box.Type == "trak"))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -58,12 +60,19 @@ namespace Mediana.Containers.Mp4
                     "vide" => MediaKind.Video,
                     "soun" => MediaKind.Audio,
                     "tmcd" or "meta" => MediaKind.Data,
+                    _ when selection is { Kind: MediaKind.Video or MediaKind.Audio } => MediaKind.Data,
                     _ => throw new NotSupportedException($"MP4 track handler '{Mp4Binary.FormatFourCc(handlerType)}' is not supported.")
                 };
+                int streamIndex = tracks.Count;
+                if (selection?.Kind == kind)
+                {
+                    selectedIndex ??= streamIndex;
+                }
+                bool configure = selection is null || (selection.Kind == kind && selectedIndex == streamIndex);
                 Mp4BoxCollection mediaInfo = new(media.Required("minf").Payload, budget);
                 ValidateDataReference(mediaInfo, budget);
                 Mp4BoxCollection sampleBoxes = new(mediaInfo.Required("stbl").Payload, budget);
-                Mp4SampleDescription description = Mp4SampleDescriptionParser.Parse(sampleBoxes.Required("stsd"), kind, budget, quickTime);
+                Mp4SampleDescription description = Mp4SampleDescriptionParser.Parse(sampleBoxes.Required("stsd"), kind, budget, quickTime, configure);
                 if (description.Configuration.Length > options.MaxCodecConfigurationBytes)
                 {
                     throw new NotSupportedException("The MP4 codec configuration exceeds the configured limit.");
@@ -82,7 +91,7 @@ namespace Mediana.Containers.Mp4
                     MediaKind.Data => null,
                     _ => throw new InvalidDataException("Unsupported MP4 track kind.")
                 };
-                EncodedStreamInfo stream = new(tracks.Count, kind, description.CodecId, description.Format,
+                EncodedStreamInfo stream = new(streamIndex, kind, description.CodecId, description.Format,
                     trackTimeBase, description.Configuration.Span, displayMatrix, codedDuration: packetIndex.DecodeDuration,
                     colorDescription: Mp4ColorDescriptionParser.Select(description.ColorDescriptions),
                     aspectRatioDescription: description.AspectRatioDescription);
