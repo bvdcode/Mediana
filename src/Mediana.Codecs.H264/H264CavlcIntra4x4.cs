@@ -44,7 +44,7 @@ namespace Mediana.Codecs.H264
                 {
                     H264BlockRows.Copy(predicted, BlockSize, output, stride, BlockSize, BlockSize);
                 }
-                else if (!H264InverseTransform.TryReconstructFrame4x4(coefficients, qp, null, predicted, BlockSize, output, stride))
+                else if (!H264InverseTransform.TryReconstructFrame4x4(coefficients, qp, null, predicted, BlockSize, output, stride, hasAc: count > 1))
                 {
                     picture.Reconstruct4x4(0, column, row, predicted, BlockSize, coefficients, qp);
                 }

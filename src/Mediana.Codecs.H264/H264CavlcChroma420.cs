@@ -52,7 +52,7 @@ namespace Mediana.Codecs.H264
                         H264BlockRows.Copy(predicted, Side, pixels, stride, BlockSide, BlockSide);
                     }
                     else if (!scaling.IsEmpty || !H264InverseTransform.TryReconstructFrame4x4(
-                        coefficients, chromaQp, scaledDc, predicted, Side, pixels, stride))
+                        coefficients, chromaQp, scaledDc, predicted, Side, pixels, stride, hasAc: count > 0))
                     {
                         target.Reconstruct4x4(plane, x + bx, y + by, predicted, Side, coefficients, chromaQp, scaledDc, scaling: scaling);
                     }

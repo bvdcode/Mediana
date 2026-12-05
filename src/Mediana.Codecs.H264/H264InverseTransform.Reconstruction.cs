@@ -14,9 +14,9 @@ namespace Mediana.Codecs.H264
         private const int MaximumVectorInput = 1 << 27;
 
         internal static bool TryReconstructFrame4x4(ReadOnlySpan<int> scanned, int qp, int? scaledDc,
-            ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> pixels, int stride)
+            ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> pixels, int stride, bool hasAc = false)
         {
-            if (!TryReconstructVector(scanned, qp, scaledDc, prediction, predictionStride, out Vector128<byte> result))
+            if (!TryReconstructVector(scanned, qp, scaledDc, prediction, predictionStride, hasAc, out Vector128<byte> result))
             {
                 return false;
             }
@@ -32,7 +32,7 @@ namespace Mediana.Codecs.H264
             {
                 result = LoadRows(prediction, stride);
             }
-            else if (!TryReconstructVector(scanned, qp, scaledDc, prediction, stride, out result))
+            else if (!TryReconstructVector(scanned, qp, scaledDc, prediction, stride, false, out result))
             {
                 error = 0;
                 return false;
@@ -43,14 +43,14 @@ namespace Mediana.Codecs.H264
         }
 
         private static bool TryReconstructVector(ReadOnlySpan<int> scanned, int qp, int? scaledDc,
-            ReadOnlySpan<byte> prediction, int predictionStride, out Vector128<byte> result)
+            ReadOnlySpan<byte> prediction, int predictionStride, bool hasAc, out Vector128<byte> result)
         {
             ReadOnlySpan<int> ac = scaledDc.HasValue ? scanned : scanned[1..];
             int index = qp % 6;
             int shift = qp / 6;
             int even = ScaleEven[index] << shift;
             long dc = scaledDc ?? (long)scanned[0] * even;
-            if (!ac.ContainsAnyExcept(0))
+            if (!hasAc && !ac.ContainsAnyExcept(0))
             {
                 int delta = checked((int)((dc + 32) >> 6));
                 Vector128<byte> predicted = LoadRows(prediction, predictionStride);
@@ -110,10 +110,14 @@ namespace Mediana.Codecs.H264
         private static void DeinterleaveScan(ReadOnlySpan<int> scanned, out Vector128<int> a, out Vector128<int> b,
             out Vector128<int> c, out Vector128<int> d)
         {
-            Vector128<int> scan0 = Vector128.Create(scanned);
-            Vector128<int> scan1 = Vector128.Create(scanned[4..]);
-            Vector128<int> scan2 = Vector128.Create(scanned[8..]);
-            Vector128<int> scan3 = Vector128.Create(scanned[12..]);
+            DeinterleaveScan(Vector128.Create(scanned), Vector128.Create(scanned[4..]), Vector128.Create(scanned[8..]),
+                Vector128.Create(scanned[12..]), out a, out b, out c, out d);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void DeinterleaveScan(Vector128<int> scan0, Vector128<int> scan1, Vector128<int> scan2, Vector128<int> scan3,
+            out Vector128<int> a, out Vector128<int> b, out Vector128<int> c, out Vector128<int> d)
+        {
             a = Sse41.Blend(Sse2.Shuffle(scan0, 0x38).AsInt16(), Sse2.Shuffle(scan2, 0x40).AsInt16(), 0xc0).AsInt32();
             b = Sse41.Blend(Sse2.Shuffle(scan0, 0x01).AsInt16(), Sse2.Shuffle(scan1, 0x00).AsInt16(), 0x0c).AsInt32();
             b = Sse41.Blend(b.AsInt16(), Sse2.Shuffle(scan2, 0x80).AsInt16(), 0xf0).AsInt32();
