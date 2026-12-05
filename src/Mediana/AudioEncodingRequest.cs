@@ -32,6 +32,8 @@ namespace Mediana
         public AudioGapFillOptions? GapFill { get; init; }
         public IAudioEncoderFactory Encoder { get; }
         public int? Channels { get; }
+        public bool DownmixSurroundToStereo { get; init; }
+        public Action<string>? WarningHandler { get; init; }
         internal override ValueTask<ProcessedMediaTrack> OpenAsync(MediaEngine engine, MediaTrackInput input, CancellationToken token) =>
             engine.OpenAudioTrackAsync(this, input, token);
     }

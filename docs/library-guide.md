@@ -5,6 +5,7 @@
 Compose an engine from the modules you need. See [packages](packages.md) for module selection and [media operations](media-operations.md) for higher-level entry points.
 
 - [Inspect an MP4 file](#inspect-an-mp4-file)
+- [Write a faststart MP4](#write-a-faststart-mp4)
 - [Connecting modules](#connecting-modules)
 - [Random access sources](#random-access-sources)
 - [Buffer ownership](#buffer-ownership)
@@ -35,6 +36,29 @@ Console.WriteLine(info.Streams.Count);
 The container reader reports stream metadata without a decoder. See
 [stream inspection](video-guide.md#inspecting-streams-and-metadata) for codec
 metadata readers and sample access.
+
+## Write a faststart MP4
+
+For a whole-file copy, pass a random-access source and a separate writable
+destination to `Mp4FastStart.CopyAsync(source, destination, allocator, token)`.
+No codec registration is required. The operation preserves the compressed
+samples, track descriptions, edits and metadata of a self-contained classic MP4.
+
+For transcoding, register the source reader and decoders, an
+`H264EncoderFactory`, an `AacEncoderFactory`, and an `Mp4WriterFactory` on the
+engine. Use `MovieTranscodeOptions` to configure video preparation and audio
+channel selection. For example, with an indexed Matroska source:
+
+```csharp
+MediaProcessingResult result = await engine.TranscodeMovieAsync(
+    source, destination, "h264", "aac", "mp4", allocator,
+    new MovieTranscodeOptions { OutputPixelFormat = VideoPixelFormat.Yuv420P8 },
+    cancellationToken: token);
+```
+
+This selects the first video and all available audio tracks. Encoder factories
+supply the quality and bitrate settings. The MP4 writer stores AAC on its sample
+clock and expresses priming, padding and delayed track starts using edit lists.
 
 ## Connecting modules
 

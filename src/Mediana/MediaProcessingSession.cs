@@ -43,8 +43,22 @@ namespace Mediana
                 ObjectDisposedException.ThrowIf(disposed, this);
                 if (written) { throw new InvalidOperationException("The processing session has already been consumed."); }
                 written = true;
-                long packets = await MediaPacketMerge.WriteAsync(tracks, writer, packetWritten, cancellationToken).ConfigureAwait(false);
+                long packets = await MediaPacketMerge.WriteAsync(tracks, writer, packetWritten, ReportAudioTrim, cancellationToken).ConfigureAwait(false);
                 return new(packets, Array.AsReadOnly(tracks.Select(track => track.Result).ToArray()));
+
+                void ReportAudioTrim()
+                {
+                    if (writer is not IContainerAudioTrimWriter trimming) { return; }
+                    foreach (ProcessedMediaTrack track in tracks)
+                    {
+                        if (!track.HasCompleteEncodedAudio) { continue; }
+                        MediaTrackResult result = track.Result;
+                        if (result.PrimingSamples is int priming && result.PaddingSamples is int padding)
+                        {
+                            trimming.SetAudioTrim(result.Stream.StreamIndex, priming, padding);
+                        }
+                    }
+                }
             }
             finally { Volatile.Write(ref busy, 0); }
         }
