@@ -37,37 +37,8 @@ namespace Mediana.Containers.Mp4
             while (offset < length)
             {
                 budget.TakeBox();
-                if (length - offset < 8)
-                {
-                    throw new InvalidDataException("The final MP4 box header is truncated.");
-                }
-                await source.ReadExactlyAtAsync(offset, header.Memory[..8], cancellationToken).ConfigureAwait(false);
-                uint shortSize = Mp4Binary.UInt32(header.Memory.Span, 0);
-                string type = Mp4Binary.FourCc(header.Memory.Span, 4);
-                int headerSize = 8;
-                long size;
-                if (shortSize == 1)
-                {
-                    if (length - offset < 16)
-                    {
-                        throw new InvalidDataException("The extended MP4 box header is truncated.");
-                    }
-                    await source.ReadExactlyAtAsync(offset + 8, header.Memory[8..], cancellationToken).ConfigureAwait(false);
-                    size = Mp4Binary.Offset64(Mp4Binary.UInt64(header.Memory.Span, 8));
-                    headerSize = 16;
-                }
-                else
-                {
-                    size = shortSize == 0 ? length - offset : shortSize;
-                }
-                if (type == "uuid")
-                {
-                    headerSize += 16;
-                }
-                if (size < headerSize || size > length - offset)
-                {
-                    throw new InvalidDataException($"Invalid MP4 '{Mp4Binary.FormatFourCc(type)}' box at offset {offset}.");
-                }
+                Mp4FileBox box = await Mp4FileBox.ReadAsync(source, offset, length, header.Memory, cancellationToken).ConfigureAwait(false);
+                (string type, long size, int headerSize) = box;
                 switch (type)
                 {
                     case "ftyp":
