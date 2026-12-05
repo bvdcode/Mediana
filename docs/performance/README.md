@@ -140,6 +140,7 @@ revision and CPU affinity to group rows when calculating an average.
 | Workload | Compared with | Results |
 | --- | --- | --- |
 | Complete MKV to faststart MP4 with adaptive H.264 and AAC | Mediana 0.1.75 and FFmpeg/libx264 `veryfast` at matched PSNR | [Elapsed time, CPU, peak RSS, file size and decoded quality](results/2026-12-04-mp4-adaptive/README.md) |
+| Repeated six-second MKV to MPEG-TS transcodes | Reopening the input versus using one indexed session | [Source bytes, seeks, CPU and elapsed time](results/2026-12-05-matroska-indexed-intervals/README.md) |
 | H.264 CABAC decode, 180 seconds and 4,323 YUV frames | FFmpeg 6.1.1 | [CPU, elapsed time, peak RSS and frame hashes](../h264-cabac-performance.md#sustained-external-decoder-comparison) |
 | H.264 CABAC encode, 720p and 1080p across 12 clips | FFmpeg 6.1.1 with libx264 `veryfast`, at matched video payload size | [CPU, elapsed time, peak RSS, output size, PSNR and SSIM](results/2026-12-01-h264-matrix/README.md) |
 | H.264 Fast/CABAC encode at measured PSNR points | FFmpeg 6.1.1 with libx264 Main/CABAC and default `veryfast` | [CPU, elapsed time, peak RSS, output size and PSNR](results/2026-12-01-cabac/README.md) |

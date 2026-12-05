@@ -1,0 +1,820 @@
+{
+  "configuration": {
+    "product_revision": "4bf31355",
+    "benchmark_revision": "d7e1dd77",
+    "cpu": "Intel Core i5-12450H",
+    "affinity": [
+      2,
+      4
+    ],
+    "runtime": ".NET 11.0.100 Linux x64 Native AOT",
+    "input": {
+      "bytes": 536279049,
+      "sha256": "3f670ea74775ba746e246169b56fed99126dc9889bb9d6acca97e239148038f4",
+      "duration_seconds": 737.04,
+      "video": "H.264 1920x1080 at 25 fps",
+      "audio": "AAC-LC"
+    },
+    "output": "MPEG-TS, H.264 CABAC QP26, AAC-LC, full resolution, one overlapped preparation frame",
+    "requests": [
+      0,
+      1,
+      2,
+      100,
+      1
+    ]
+  },
+  "samples": {
+    "reopen": [
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 110.976,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 5.983,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 788.758,
+          "cpu_ms": 982.812,
+          "bytes": 6950498,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 5588.228,
+          "cpu_ms": 6087.094,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 4002.031,
+          "cpu_ms": 5353.906,
+          "bytes": 11174556,
+          "seeks": 97456,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 3098.91,
+          "cpu_ms": 4083.875,
+          "bytes": 11992977,
+          "seeks": 97498,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4231.336,
+          "cpu_ms": 6158.082,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 122.36,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 5.956,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 839.566,
+          "cpu_ms": 1047.806,
+          "bytes": 6950498,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4716.909,
+          "cpu_ms": 6316.416,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 3858.268,
+          "cpu_ms": 5236.0,
+          "bytes": 11174556,
+          "seeks": 97456,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 3390.894,
+          "cpu_ms": 4273.225,
+          "bytes": 11992977,
+          "seeks": 97498,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 5113.778,
+          "cpu_ms": 5895.097,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 115.445,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 6.08,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 893.677,
+          "cpu_ms": 1101.603,
+          "bytes": 6950498,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4681.949,
+          "cpu_ms": 5944.664,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 3700.705,
+          "cpu_ms": 5182.964,
+          "bytes": 11174556,
+          "seeks": 97456,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 3501.646,
+          "cpu_ms": 4149.957,
+          "bytes": 11992977,
+          "seeks": 97498,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4075.112,
+          "cpu_ms": 5967.648,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 104.062,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 5.924,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 748.723,
+          "cpu_ms": 936.08,
+          "bytes": 6950498,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 3815.23,
+          "cpu_ms": 5786.732,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 4223.395,
+          "cpu_ms": 5275.011,
+          "bytes": 11174556,
+          "seeks": 97456,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 3158.856,
+          "cpu_ms": 4109.367,
+          "bytes": 11992977,
+          "seeks": 97498,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 3748.145,
+          "cpu_ms": 5765.001,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 112.746,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 5.936,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 791.974,
+          "cpu_ms": 1030.568,
+          "bytes": 6950498,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 5082.804,
+          "cpu_ms": 5889.139,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 4106.158,
+          "cpu_ms": 5223.086,
+          "bytes": 11174556,
+          "seeks": 97456,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 3311.493,
+          "cpu_ms": 3907.72,
+          "bytes": 11992977,
+          "seeks": 97498,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 5351.953,
+          "cpu_ms": 5758.203,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 100.388,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 5.895,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 726.605,
+          "cpu_ms": 947.897,
+          "bytes": 6950498,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4535.005,
+          "cpu_ms": 5812.726,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 3897.066,
+          "cpu_ms": 5134.064,
+          "bytes": 11174556,
+          "seeks": 97456,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 2748.794,
+          "cpu_ms": 3928.042,
+          "bytes": 11992977,
+          "seeks": 97498,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4395.291,
+          "cpu_ms": 5791.199,
+          "bytes": 13790860,
+          "seeks": 97452,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ]
+    ],
+    "reuse": [
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 170.679,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 6.726,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 873.874,
+          "cpu_ms": 972.74,
+          "bytes": 788089,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4227.268,
+          "cpu_ms": 6212.088,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 6313.828,
+          "cpu_ms": 6468.406,
+          "bytes": 5012147,
+          "seeks": 1508,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 13389.488,
+          "cpu_ms": 4523.457,
+          "bytes": 5830568,
+          "seeks": 1550,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4017.714,
+          "cpu_ms": 5871.786,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 111.76,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 6.013,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 735.999,
+          "cpu_ms": 886.412,
+          "bytes": 788089,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4313.788,
+          "cpu_ms": 5763.111,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 5058.147,
+          "cpu_ms": 5309.856,
+          "bytes": 5012147,
+          "seeks": 1508,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 3383.883,
+          "cpu_ms": 4209.398,
+          "bytes": 5830568,
+          "seeks": 1550,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4069.231,
+          "cpu_ms": 5767.703,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 109.901,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 6.251,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 843.512,
+          "cpu_ms": 868.959,
+          "bytes": 788089,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4568.903,
+          "cpu_ms": 5796.451,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 3474.534,
+          "cpu_ms": 5081.469,
+          "bytes": 5012147,
+          "seeks": 1508,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 2896.729,
+          "cpu_ms": 3972.69,
+          "bytes": 5830568,
+          "seeks": 1550,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 3918.093,
+          "cpu_ms": 5745.06,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 131.172,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 5.919,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 707.685,
+          "cpu_ms": 851.969,
+          "bytes": 788089,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4002.699,
+          "cpu_ms": 5869.358,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 4367.675,
+          "cpu_ms": 5036.796,
+          "bytes": 5012147,
+          "seeks": 1508,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 4201.358,
+          "cpu_ms": 3993.725,
+          "bytes": 5830568,
+          "seeks": 1550,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 3910.664,
+          "cpu_ms": 5581.857,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 112.307,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 6.168,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 648.144,
+          "cpu_ms": 865.339,
+          "bytes": 788089,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 4465.148,
+          "cpu_ms": 5846.329,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 4250.706,
+          "cpu_ms": 5235.449,
+          "bytes": 5012147,
+          "seeks": 1508,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 3806.647,
+          "cpu_ms": 3805.346,
+          "bytes": 5830568,
+          "seeks": 1550,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 3772.059,
+          "cpu_ms": 5546.752,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ],
+      [
+        {
+          "phase": "open",
+          "elapsed_ms": 112.828,
+          "bytes": 6162409,
+          "seeks": 95948,
+          "live_bytes": 4003576
+        },
+        {
+          "phase": "plan",
+          "elapsed_ms": 5.952,
+          "bytes": 0,
+          "segments": 123
+        },
+        {
+          "phase": "segment",
+          "index": 0,
+          "elapsed_ms": 778.56,
+          "cpu_ms": 903.684,
+          "bytes": 788089,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 3956.339,
+          "cpu_ms": 5752.7,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 2,
+          "elapsed_ms": 4258.44,
+          "cpu_ms": 5166.36,
+          "bytes": 5012147,
+          "seeks": 1508,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 100,
+          "elapsed_ms": 2831.743,
+          "cpu_ms": 4125.084,
+          "bytes": 5830568,
+          "seeks": 1550,
+          "video_frames": 150,
+          "audio_samples": 288000
+        },
+        {
+          "phase": "segment",
+          "index": 1,
+          "elapsed_ms": 3972.968,
+          "cpu_ms": 5613.791,
+          "bytes": 7628451,
+          "seeks": 1504,
+          "video_frames": 150,
+          "audio_samples": 288000
+        }
+      ]
+    ]
+  },
+  "output_sha256_by_request": {
+    "0": "3f15d237f14f6a8dabda531fc60d1a31847743c0aa68349d0fce2cd4b322685f",
+    "1": "bbfa2e820ea24d7a333a86e9e8acfc5946838966cdadcc4a2542a324fa39cc24",
+    "2": "85116a1b5d64dc21976d1824d2b33a5736ca596ab3f3433c6bb128b142fbd920",
+    "3": "b0f863d103ca74d05d0dbae116913560a8ee31c88e0fad53896668621a47949e",
+    "4": "bbfa2e820ea24d7a333a86e9e8acfc5946838966cdadcc4a2542a324fa39cc24"
+  }
+}
