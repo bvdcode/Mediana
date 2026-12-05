@@ -13,6 +13,21 @@ namespace Mediana.Tests
 {
     public class AacEncoderTests
     {
+        [Fact]
+        public void LowRateMonoMayClampItsFrameBudgetWithAnExplicitWarning()
+        {
+            const int sampleRate = 16000;
+            AudioFormat format = new(sampleRate, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, "mono");
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            AacEncoderOptions requested = new() { BitRate = 128000 };
+            Assert.Throws<ArgumentOutOfRangeException>(() => AacEncoder.Create(format, new(1, sampleRate), allocator, requested));
+            List<string> warnings = [];
+            using AacEncoder encoder = AacEncoder.Create(format, new(1, sampleRate), allocator,
+                requested with { ClampBitRateToMaximum = true, WarningHandler = warnings.Add });
+            Assert.Contains("96000", Assert.Single(warnings));
+            Assert.Equal(128000, requested.BitRate);
+        }
+
         [Theory]
         [InlineData(48000, 1, 64000)]
         [InlineData(44100, 2, 128000)]

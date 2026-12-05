@@ -17,7 +17,7 @@ namespace Mediana.Codecs.Aac
     /// Retains at most one input lease; returned packets belong to the caller. Calls must not overlap.</summary>
     public partial class AacEncoder : IMediaEncoder<AudioFrame>, IAudioEncoderTiming
     {
-        private const int FrameSamples = 1024;
+        internal const int FrameSamples = 1024;
         private readonly AudioFormat format;
         private readonly AacConfiguration configuration;
         private readonly MediaBufferAllocator allocator;
@@ -84,7 +84,7 @@ namespace Mediana.Codecs.Aac
             AacConfiguration configuration = AacConfiguration.Create(format.SampleRate, format.Channels.Count);
             _ = AacBandTables.Get(configuration.FrequencyIndex, false);
             options ??= new();
-            options.Validate(format.SampleRate, format.Channels.Count, AacPacketEncoder.MinimumFrameBits(configuration.FrequencyIndex, format.Channels.Count));
+            options = options.Resolve(format.SampleRate, format.Channels.Count, AacPacketEncoder.MinimumFrameBits(configuration.FrequencyIndex, format.Channels.Count));
             EncodedStreamInfo stream = new(streamIndex, MediaKind.Audio, AacConfiguration.CodecId, StreamFormats.Aac, clock, configuration.ToAudioSpecificConfig());
             return new(format, configuration, stream, allocator, options, frameOffset);
         }
