@@ -33,6 +33,12 @@ It reads the selected region and necessary decoder warmup, without reading all
 preceding media. The optional read limits are cumulative across selected tracks,
 including inspection, discarded frames and EOF checks.
 
+Open the container once with `OpenContainerAsync` when processing several
+intervals from the same input. Use `ProcessIndexedAsync` to write each
+interval with that container. The index and source remain open between calls.
+Each call creates its own processing state and writer. See
+[indexed video intervals](video-intervals.md) for an example.
+
 Encoded audio selects PCM sample instants in the interval, rounding both bounds
 toward the next input sample. Encoded video selects frames whose starts lie in
 the interval. Known display durations are clipped at overlapping subsequent frame

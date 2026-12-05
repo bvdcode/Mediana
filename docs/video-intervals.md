@@ -15,12 +15,22 @@ The final interval uses the last unit's known presentation duration. Missing fin
 duration or duplicate/missing presentation timestamps are rejected.
 
 ```csharp
-await using ContainerSession input = await engine.OpenContainerAsync(source);
+await using ContainerSession input = await engine.OpenContainerAsync(source, allocator, new());
 using VideoSegmentPlan plan = input.PlanVideoSegments(videoStreamIndex,
-    new MediaDuration(6, new TimeBase(1, 1)), workspaceAllocator);
+    new MediaDuration(6, new TimeBase(1, 1)), allocator);
 
-MediaTimeRange interval = plan[requestedSegment];
+foreach (int index in requestedSegments)
+{
+    await using Stream destination = OpenDestination(index);
+    await engine.ProcessIndexedAsync(input, destination, "mpegts", tracks, allocator,
+        new MediaProcessingOptions { Selection = plan[index] }, cancellationToken);
+}
 ```
+
+Keep the container open for the lifetime of the requests. Calls on one container
+run serially and may request intervals in any order. Cancellation releases that
+request's processing state, so a later call can reuse the index. Discard incomplete
+output from an interrupted call.
 
 `MediaTimeRange` is an exact half-open interval. It allows negative presentation
 times and does not change the timeline origin. Its bounds share one clock, and its
