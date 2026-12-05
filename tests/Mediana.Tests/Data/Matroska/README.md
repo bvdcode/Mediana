@@ -175,3 +175,10 @@ ffmpeg -f lavfi -i testsrc2=s=160x90:r=24000/1001:d=1.25 \
   -map 0:v -map 1:a -map 2:a -c:v libx264 -threads 1 -g 8 -c:a aac \
   -metadata:s:a:0 language=eng -metadata:s:a:1 language=rus movie-two-audio.mkv
 ```
+
+`mpeg2-pcm.mkv` has 12 MPEG-2 pictures including B-pictures, and
+7,680 samples of 16-bit big-endian PCM audio at 16 kHz.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=s=64x48:r=25:d=0.48 -f lavfi -i sine=frequency=637:sample_rate=16000:duration=0.48 -c:v mpeg2video -bf 2 -g 6 -threads 1 -c:a pcm_s16be mpeg2-pcm.mkv
+```
