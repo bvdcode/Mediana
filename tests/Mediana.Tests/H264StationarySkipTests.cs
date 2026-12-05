@@ -9,6 +9,28 @@ namespace Mediana.Tests
 {
     public class H264StationarySkipTests
     {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void LowLumaBoundsCheckEverySampleAndIgnoreStridePadding(byte limit)
+        {
+            const int sourceStride = 19, referenceStride = 23;
+            byte[] source = new byte[16 * sourceStride];
+            byte[] reference = new byte[16 * referenceStride];
+            Array.Fill(source, (byte)128);
+            for (int row = 0; row < 16; row++)
+            {
+                for (int column = 0; column < 16; column++)
+                {
+                    reference[row * referenceStride + column] = (byte)(128 + (((row + column) & 1) == 0 ? limit : -limit));
+                }
+            }
+            H264SkipResidualBounds bounds = new(limit, 0);
+            Assert.True(bounds.MatchesLuma(source, sourceStride, reference, referenceStride));
+            reference[15 * referenceStride + 15]++;
+            Assert.False(bounds.MatchesLuma(source, sourceStride, reference, referenceStride));
+        }
+
         [Fact]
         public void StridedReferenceRunStopsAtChromaMismatchAndCroppedEdges()
         {

@@ -16,7 +16,21 @@ namespace Mediana.Codecs.H264
         private static ReadOnlySpan<int> Mixed => [8066, 7490, 6554, 5825, 5243, 4559];
         private static ReadOnlySpan<int> Odd => [5243, 4660, 4194, 3647, 3355, 2893];
 
-        public static H264SkipResidualBounds GetSkipBounds(int qp)
+        private static readonly H264SkipResidualBounds[] SkipBounds = CreateSkipBounds();
+
+        public static H264SkipResidualBounds GetSkipBounds(int qp) => SkipBounds[qp];
+
+        private static H264SkipResidualBounds[] CreateSkipBounds()
+        {
+            H264SkipResidualBounds[] bounds = new H264SkipResidualBounds[52];
+            for (int qp = 0; qp < bounds.Length; qp++)
+            {
+                bounds[qp] = CalculateSkipBounds(qp);
+            }
+            return bounds;
+        }
+
+        private static H264SkipResidualBounds CalculateSkipBounds(int qp)
         {
             int chromaQp = H264InverseTransform.ChromaQp(qp, 0);
             int chromaStep = 1 << (16 + chromaQp / 6);
