@@ -147,6 +147,8 @@ for pixel validation. See the
 
 ```sh
 Mediana.OperationComparison video-decode-count input.mp4
+Mediana.OperationComparison video-decode-count input.avi 33
+Mediana.OperationComparison video-decode-count input.avi 33 frames.sha256
 Mediana.OperationComparison video-pooled input.mp4 output.sha256
 ```
 
