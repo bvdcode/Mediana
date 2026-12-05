@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs;
+using Mediana.Codecs.H264;
 using Mediana.Codecs.Vp8;
 using Mediana.Codecs.Vp9;
 using Mediana.Containers.Matroska;
@@ -19,6 +20,22 @@ namespace Mediana.Tests
 {
     public class MatroskaVideoPresentationTests
     {
+        [Fact]
+        public async Task UnknownDisplayUnitPreservesAvcWithUnspecifiedAspectRatio()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", "avc-unknown-display-unit.mkv");
+            await using TrackingRandomAccessSource source = new(await File.ReadAllBytesAsync(path));
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new MatroskaReaderFactory())
+                .AddVideoDecoder(new H264DecoderFactory()).Build();
+            await using VideoSession video = await engine.OpenVideoAsync(source);
+            Assert.Equal("h264", video.Stream.CodecId);
+            Assert.Null(video.Stream.AspectRatioDescription);
+            using VideoFrame? frame = await video.ReadFrameAsync();
+            Assert.NotNull(frame);
+            Assert.Equal((64, 48), (frame.Format.Width, frame.Format.Height));
+            Assert.Null(frame.Format.SampleAspectRatio);
+        }
+
         [Theory]
         [InlineData(33_333_333ul, 33, 67, true)]
         [InlineData(33_366_666ul, 33, 67, true)]

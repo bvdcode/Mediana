@@ -9,6 +9,28 @@ namespace Mediana.Tests
 {
     public class H264StationarySkipTests
     {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void LowLumaBoundsCheckEverySampleAndIgnoreStridePadding(byte limit)
+        {
+            const int sourceStride = 19, referenceStride = 23;
+            byte[] source = new byte[16 * sourceStride];
+            byte[] reference = new byte[16 * referenceStride];
+            Array.Fill(source, (byte)128);
+            for (int row = 0; row < 16; row++)
+            {
+                for (int column = 0; column < 16; column++)
+                {
+                    reference[row * referenceStride + column] = (byte)(128 + (((row + column) & 1) == 0 ? limit : -limit));
+                }
+            }
+            H264SkipResidualBounds bounds = new(limit, 0);
+            Assert.True(bounds.MatchesLuma(source, sourceStride, reference, referenceStride));
+            reference[15 * referenceStride + 15]++;
+            Assert.False(bounds.MatchesLuma(source, sourceStride, reference, referenceStride));
+        }
+
         [Fact]
         public void StridedReferenceRunStopsAtChromaMismatchAndCroppedEdges()
         {
@@ -29,6 +51,24 @@ namespace Mediana.Tests
             reference.Plane(2)[7 * reference.Stride(2) + 16] += 20;
             Assert.Equal(2, source.MatchingStationaryRun(reference, 0, 0, bounds));
             Assert.Equal(0, source.MatchingStationaryRun(reference, 32, 0, bounds));
+        }
+
+        [Fact]
+        public void ReferenceRunsRespectEachMacroblocksAdaptiveQuantizer()
+        {
+            MediaBufferAllocator allocator = new(65536);
+            VideoFormat format = H264EncoderTests.Format(48, 16);
+            using H264Encoder encoder = H264Encoder.Create(format, new(1, 1000), allocator);
+            H264Configuration configuration = H264Configuration.Parse(encoder.Stream.Configuration.Span);
+            using H264Picture reference = new(configuration.Sequences[0], allocator, H264SliceKind.P);
+            using VideoFrame frame = H264EncoderTests.Frame(format, allocator, 0);
+            CopyFrameToReference(frame, reference);
+            reference.Plane(0)[16] ^= 1;
+            H264SourcePicture source = new(frame);
+            H264SkipResidualBounds bounds = H264ForwardTransform.GetSkipBounds(30);
+
+            Assert.Equal(1, source.MatchingStationaryRun(reference, 0, 0, bounds, [0, -30, 0], sliceQp: 30));
+            Assert.Equal(3, source.MatchingStationaryRun(reference, 0, 0, bounds, [-30, 0, -30], sliceQp: 30));
         }
 
         [Theory]

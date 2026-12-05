@@ -30,6 +30,8 @@ namespace Mediana.Codecs.H264
         /// <summary>Enables bidirectional prediction for eligible frame pairs with fixed-quantizer Fast CABAC.</summary>
         public H264BidirectionalEncodingOptions? BidirectionalPrediction { get; init; }
 
+        internal bool UsesReconstructedSkipReference => Deblocking is not null || TemporalQuantization;
+
         internal void Validate()
         {
             ArgumentOutOfRangeException.ThrowIfNegative(Quantizer);

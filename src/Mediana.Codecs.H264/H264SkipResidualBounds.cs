@@ -24,6 +24,21 @@ namespace Mediana.Codecs.H264
 
         internal bool MatchesLuma(ReadOnlySpan<byte> source, int sourceStride, ReadOnlySpan<byte> reference, int referenceStride)
         {
+            if (Luma <= 1)
+            {
+                // A block with every difference at most one already satisfies the RMS bound.
+                Vector128<byte> limit = Vector128.Create(Luma);
+                for (int row = 0; row < 16; row++)
+                {
+                    Vector128<byte> original = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source), (nuint)(row * sourceStride));
+                    Vector128<byte> previous = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(reference), (nuint)(row * referenceStride));
+                    if (Vector128.GreaterThanAny(Vector128.Max(original, previous) - Vector128.Min(original, previous), limit))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
             // An RMS error of one permits at most one block width of error in any single sample.
             Vector128<byte> bound = Vector128.Create(Math.Min(Luma, (byte)16));
             Vector128<ushort> energy = Vector128<ushort>.Zero;

@@ -182,3 +182,10 @@ ffmpeg -f lavfi -i testsrc2=s=160x90:r=24000/1001:d=1.25 \
 ```sh
 ffmpeg -f lavfi -i testsrc2=s=64x48:r=25:d=0.48 -f lavfi -i sine=frequency=637:sample_rate=16000:duration=0.48 -c:v mpeg2video -bf 2 -g 6 -threads 1 -c:a pcm_s16be mpeg2-pcm.mkv
 ```
+
+`avc-unknown-display-unit.mkv` contains eight AVC frames, Matroska DisplayUnit 4
+and no declared display dimensions.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=64x48:rate=12 -vf setsar=0 -frames:v 8 -c:v libx264 -preset veryfast -threads 1 -pix_fmt yuv420p -an -map_metadata -1 avc-unknown-display-unit.mkv
+```

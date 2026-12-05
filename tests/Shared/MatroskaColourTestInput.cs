@@ -83,11 +83,13 @@ namespace Mediana.Tests
             MatroskaVideoSettings video = new() { PixelWidth = 720, PixelHeight = 576, DisplayUnit = 3, DisplayWidth = 4, DisplayHeight = 3 };
             Require(MatroskaVideoMapping.TryGetAspectRatio(video, out VideoAspectRatioDescription? aspect));
             Require(aspect!.Value == new SampleAspectRatio(16, 15));
+            Require(MatroskaVideoMapping.TryGetAspectRatio(video with { DisplayUnit = 4 }, out aspect) && aspect is null);
+            Require(MatroskaVideoMapping.TryGetAspectRatio(video with { DisplayWidth = null }, out aspect) && aspect is null);
             foreach (MatroskaVideoSettings unsupported in new[]
             {
-                video with { CropLeft = 1 }, video with { Interlaced = 1 }, video with { DisplayUnit = 4 },
+                video with { CropLeft = 1 }, video with { Interlaced = 1 }, video with { DisplayUnit = 5 },
                 video with { StereoMode = 1 }, video with { AlphaMode = 1 },
-                video with { Projection = new(0x7670, 0, 0) }, video with { DisplayWidth = null },
+                video with { Projection = new(0x7670, 0, 0) },
                 video with { Colour = new() { BitsPerChannel = 10 } },
                 video with { Colour = new() { ChromaSubsamplingVert = 0 } },
                 video with { Colour = new() { CbSubsamplingHorz = 1 } }

@@ -29,7 +29,8 @@ namespace Mediana.Codecs.H264
                     WriteBlocks<H264FastMacroblockAnalysis>(input, target, reference, keyFrame, quantizer,
                         options.MotionSearchRange, syntax, arithmetic, motion, token, interpolation, null, stationary,
                         lumaFirst: options.RateControl is null, lumaOffset: lumaOffset,
-                        offsets: offsets, coalesceReferenceRuns: !keyFrame && options.Deblocking is not null && options.RateControl is null && lumaOffset == 0);
+                        offsets: offsets, coalesceReferenceRuns: !keyFrame && options.UsesReconstructedSkipReference &&
+                            options.RateControl is null && lumaOffset == 0);
                     break;
                 case H264MacroblockAnalysis.RateDistortion when keyFrame:
                     WriteBlocks<H264FastMacroblockAnalysis>(input, target, reference, true, quantizer,
@@ -98,6 +99,8 @@ namespace Mediana.Codecs.H264
             Span<byte> intraPrediction = !keyFrame && !TAnalysis.Enabled ? stackalloc byte[H264SourceMacroblock.ByteCount] : [];
             Span<int> coefficients = stackalloc int[256 + H264ChromaEncoder.CoefficientCount];
             H264SkipResidualBounds bounds = H264ForwardTransform.GetSkipBounds(quantizer);
+            Span<byte> quantizers = target.Quantizers;
+            ReadOnlySpan<H264MacroblockFlags> targetFlags = target.MacroblockFlags;
             ReadOnlySpan<H264MacroblockFlags> referenceFlags = coalesceReferenceRuns ? reference!.MacroblockFlags : [];
             bool varying = !offsets.IsEmpty;
             int previousQuantizer = quantizer;
@@ -109,7 +112,9 @@ namespace Mediana.Codecs.H264
                     token.ThrowIfCancellationRequested();
                     int run = !varying && lumaOffset == 0 ? stationary?.MatchingRun(sourcePicture, address, x, y) ?? 0 : 0;
                     bool useReference = !referenceFlags.IsEmpty && (referenceFlags[address] & H264MacroblockFlags.StationarySkip) != 0;
-                    if ((run != 0 || useReference) && IsStationaryPredictor(target, stationary, address, x, y))
+                    bool skipAtOrigin = !keyFrame && (x == 0 || y == 0 || (targetFlags[address - 1] & H264MacroblockFlags.StationarySkip) != 0);
+                    if ((run != 0 || useReference) &&
+                        (skipAtOrigin || H264MotionPrediction.Skip(target, x, y) == (0, 0)))
                     {
                         if (useReference)
                         {
@@ -134,16 +139,13 @@ namespace Mediana.Codecs.H264
                         H264SkipResidualBounds localBounds = selected == quantizer ? bounds : H264ForwardTransform.GetSkipBounds(selected);
                         WriteInter<TAnalysis>(syntax, source, target, reference!, motion!, address, x, y, selected,
                             searchRange, prediction, intraPrediction, coefficients, token, interpolation, analysis, localBounds, stationary,
-                            lumaFirst, lumaOffset, rasterMotion, ref previousQuantizer);
+                            lumaFirst, lumaOffset, rasterMotion, skipAtOrigin, ref previousQuantizer);
                     }
-                    target.Quantizers[address] = (byte)previousQuantizer;
-                    arithmetic.WriteTermination(address == target.Quantizers.Length - 1);
+                    quantizers[address] = (byte)previousQuantizer;
+                    arithmetic.WriteTermination(address == quantizers.Length - 1);
                 }
             }
         }
-
-        private static bool IsStationaryPredictor(H264Picture target, H264StationaryHistory? history, int address, int x, int y) =>
-            x == 0 || y == 0 || history?.HasStationaryLeft(address) == true || H264MotionPrediction.Skip(target, x, y) == (0, 0);
 
         private static void WriteStationaryRun(H264CabacEncodingSyntax syntax, H264CabacEncoder arithmetic,
             H264CabacPredictionWindow motion, H264Picture target, H264Picture reference, int x, int y,
@@ -198,11 +200,10 @@ namespace Mediana.Codecs.H264
             int searchRange, Span<byte> prediction, Span<byte> intraPrediction, Span<int> coefficients,
             CancellationToken token, H264MotionReference? interpolation,
             H264RateDistortionAnalysis? analysis, H264SkipResidualBounds bounds, H264StationaryHistory? stationary, bool lumaFirst,
-            int lumaOffset, scoped H264RasterMotion rasterMotion, ref int previousQuantizer)
+            int lumaOffset, scoped H264RasterMotion rasterMotion, bool skipAtOrigin, ref int previousQuantizer)
             where TAnalysis : struct, IH264MacroblockAnalysisStrategy
         {
             motion.BeginMacroblock(address);
-            bool skipAtOrigin = x == 0 || y == 0 || stationary?.HasStationaryLeft(address) == true;
             (int X, int Y) predictor = default;
             int skipX = 0;
             int skipY = 0;
