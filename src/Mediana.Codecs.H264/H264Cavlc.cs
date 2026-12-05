@@ -15,7 +15,6 @@ namespace Mediana.Codecs.H264
             {
                 throw new ArgumentException("The H.264 residual block configuration is invalid.");
             }
-            coefficients.Clear();
             int token = ReadToken(ref bits, neighborCount);
             int total = token >> 2;
             int trailing = token & 3;
@@ -23,90 +22,44 @@ namespace Mediana.Codecs.H264
             {
                 throw new InvalidDataException("The H.264 coefficient count exceeds the residual block size.");
             }
+            if (total == maximum)
+            {
+                H264CavlcLevels.Read(ref bits, coefficients, trailing, maximumPrefix);
+                return total;
+            }
+            coefficients.Clear();
             if (total == 0)
             {
                 return 0;
             }
             Span<int> levels = stackalloc int[16];
-            Span<int> runs = stackalloc int[16];
-            for (int index = 0; index < trailing; index++)
+            H264CavlcLevels.Read(ref bits, levels[..total], trailing, maximumPrefix);
+            H264Vlc table = maximum switch
             {
-                levels[index] = bits.ReadFlag() ? -1 : 1;
+                4 => H264CavlcTables.ChromaZeros[total - 1],
+                8 => H264CavlcTables.Chroma422Zeros[total - 1],
+                15 or 16 => H264CavlcTables.TotalZeros[total - 1],
+                _ => throw new InvalidOperationException()
+            };
+            int zeros = table.Read(ref bits);
+            if (zeros > maximum - total)
+            {
+                throw new InvalidDataException("The H.264 zero run exceeds the residual block size.");
             }
-            int suffixLength = total > 10 && trailing < 3 ? 1 : 0;
-            for (int index = trailing; index < total; index++)
+            int position = total + zeros;
+            int index = total;
+            while (index > 1 && zeros != 0)
             {
-                int prefix = 0;
-                while (bits.ReadBit() == 0)
-                {
-                    if (++prefix > maximumPrefix)
-                    {
-                        throw new InvalidDataException("The H.264 coefficient level prefix exceeds the permitted range.");
-                    }
-                }
-                int suffixSize = prefix switch
-                {
-                    14 when suffixLength == 0 => 4,
-                    >= 15 => prefix - 3,
-                    _ => suffixLength
-                };
-                int levelCode = (Math.Min(15, prefix) << suffixLength) + (int)bits.ReadBits(suffixSize);
-                if (prefix >= 15 && suffixLength == 0)
-                {
-                    levelCode += 15;
-                }
-                if (prefix >= 16)
-                {
-                    levelCode += (1 << (prefix - 3)) - 4096;
-                }
-                if (index == trailing && trailing < 3)
-                {
-                    levelCode += 2;
-                }
-                int level = (levelCode & 1) == 0 ? (levelCode + 2) >> 1 : (-levelCode - 1) >> 1;
-                levels[index] = level;
-                if (suffixLength == 0)
-                {
-                    suffixLength = 1;
-                }
-                if (suffixLength < 6 && Math.Abs(level) > (3 << (suffixLength - 1)))
-                {
-                    suffixLength++;
-                }
-            }
-            int zeros = 0;
-            if (total < maximum)
-            {
-                H264Vlc table = maximum switch
-                {
-                    4 => H264CavlcTables.ChromaZeros[total - 1],
-                    8 => H264CavlcTables.Chroma422Zeros[total - 1],
-                    15 or 16 => H264CavlcTables.TotalZeros[total - 1],
-                    _ => throw new InvalidOperationException()
-                };
-                zeros = table.Read(ref bits);
-                if (zeros > maximum - total)
-                {
-                    throw new InvalidDataException("The H.264 zero run exceeds the residual block size.");
-                }
-            }
-            for (int index = 0; index < total - 1; index++)
-            {
-                int run = zeros == 0 ? 0 : H264CavlcTables.RunBefore[Math.Min(zeros, 7) - 1].Read(ref bits);
+                coefficients[--position] = levels[--index];
+                int run = H264CavlcTables.RunBefore[Math.Min(zeros, 7) - 1].Read(ref bits);
                 if (run > zeros)
                 {
                     throw new InvalidDataException("The H.264 coefficient run exceeds the remaining zeros.");
                 }
-                runs[index] = run;
+                position -= run;
                 zeros -= run;
             }
-            runs[total - 1] = zeros;
-            int position = -1;
-            for (int index = total - 1; index >= 0; index--)
-            {
-                position += runs[index] + 1;
-                coefficients[position] = levels[index];
-            }
+            levels[..index].CopyTo(coefficients[(position - index)..]);
             return total;
         }
 

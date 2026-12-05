@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace Mediana.Formats.Video
@@ -75,7 +76,7 @@ namespace Mediana.Formats.Video
             {
                 TryFillNonzeroWord();
             }
-            bufferedBits = Math.Min(available, width);
+            bufferedBits = available;
             return bufferedBits == 0 ? 0 : (int)((buffer << (64 - available)) >> (64 - width));
         }
 
@@ -99,9 +100,22 @@ namespace Mediana.Formats.Video
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool TryFillNonzeroWord()
         {
-            if (data.Length - offset < sizeof(uint) || zeros >= 2)
+            int remaining = data.Length - offset;
+            if (remaining < sizeof(uint) || zeros >= 2)
             {
                 return false;
+            }
+            if (available <= 7 && remaining >= sizeof(ulong))
+            {
+                ulong wide = BinaryPrimitives.ReadUInt64BigEndian(data[offset..]);
+                if ((unchecked(wide - 0x0101010101010101UL) & ~wide & 0x8080808080808080UL) == 0)
+                {
+                    buffer = (buffer << 56) | (wide >> 8);
+                    available += 56;
+                    offset += 7;
+                    zeros = 0;
+                    return true;
+                }
             }
             uint word = BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
             // Nonzero bytes cannot contain or start an emulation-prevention sequence.
@@ -123,14 +137,7 @@ namespace Mediana.Formats.Video
 
         internal int ReadUe(int maximum, string? field)
         {
-            int leading = 0;
-            while (ReadBit() == 0)
-            {
-                if (++leading > 31)
-                {
-                    throw new InvalidDataException("An H.264 Exp-Golomb value exceeds the supported range.");
-                }
-            }
+            int leading = ReadZeroPrefix(31, "An H.264 Exp-Golomb value exceeds the supported range.");
             uint value = ((1u << leading) - 1) + ReadBits(leading);
             if (value > maximum)
             {
@@ -139,6 +146,35 @@ namespace Mediana.Formats.Video
                     : $"H.264 {field} value {value} exceeds the permitted range 0..{maximum}.");
             }
             return (int)value;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal int ReadZeroPrefix(int maximum, string diagnostic)
+        {
+            if (available != 0)
+            {
+                int leading = BitOperations.LeadingZeroCount(buffer << (64 - available));
+                if (leading < available && leading <= maximum)
+                {
+                    available -= leading + 1;
+                    return leading;
+                }
+            }
+            return ReadLongZeroPrefix(maximum, diagnostic);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ReadLongZeroPrefix(int maximum, string diagnostic)
+        {
+            int leading = 0;
+            while (ReadBit() == 0)
+            {
+                if (++leading > maximum)
+                {
+                    throw new InvalidDataException(diagnostic);
+                }
+            }
+            return leading;
         }
 
         public int ReadSe(int minimum = int.MinValue + 1, int maximum = int.MaxValue)
@@ -152,16 +188,27 @@ namespace Mediana.Formats.Video
             return value;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool MoreRbspData()
         {
-            H264BitReader remaining = this;
-            if (remaining.available == 0 && remaining.offset == remaining.data.Length)
-            {
-                return false;
-            }
-            if (remaining.ReadBit() == 0)
+            if (available != 0 && (buffer << (64 - available)) != 1UL << 63)
             {
                 return true;
+            }
+            return offset < data.Length && ReadMoreRbspData();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool ReadMoreRbspData()
+        {
+            H264BitReader remaining = this;
+            if (available == 0 && remaining.ReadBit() == 0)
+            {
+                return true;
+            }
+            if (available != 0)
+            {
+                remaining.available = 0;
             }
             while (remaining.available != 0 || remaining.offset < remaining.data.Length)
             {
