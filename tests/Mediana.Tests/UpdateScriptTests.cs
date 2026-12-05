@@ -43,7 +43,7 @@ namespace Mediana.Tests
             Task<string> error = helper.StandardError.ReadToEndAsync();
             try
             {
-                Assert.Equal("ready", await helper.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10)));
+                Assert.Equal("ready", await helper.StandardOutput.ReadLineAsync().WaitAsync(UpdateScript.StartupTimeout));
                 Assert.False(parent.HasExited);
                 Assert.Equal("installed executable", await File.ReadAllTextAsync(installed));
                 await parent.StandardInput.WriteLineAsync("exit");

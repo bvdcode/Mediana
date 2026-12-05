@@ -5,6 +5,8 @@ namespace Mediana.Cli.Updates
 {
     internal static class UpdateScript
     {
+        public static TimeSpan StartupTimeout { get; } = TimeSpan.FromSeconds(30);
+
         public const string Content = """
             param(
                 [int]$ParentProcessId,

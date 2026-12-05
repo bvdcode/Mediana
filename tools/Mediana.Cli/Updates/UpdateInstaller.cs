@@ -53,7 +53,7 @@ namespace Mediana.Cli.Updates
                 using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start the update helper.");
                 try
                 {
-                    string? ready = await process.StandardOutput.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), token);
+                    string? ready = await process.StandardOutput.ReadLineAsync(token).AsTask().WaitAsync(UpdateScript.StartupTimeout, token);
                     if (ready != "ready")
                     {
                         throw new InvalidOperationException("The update helper could not prepare the installation.");
