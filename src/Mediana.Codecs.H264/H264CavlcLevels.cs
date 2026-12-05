@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -12,10 +13,13 @@ namespace Mediana.Codecs.H264
         private const int LookupSize = 1 << LookupBits;
         private const int SuffixCount = 7;
         private const int AdjustedSuffixCount = 2;
-        private static readonly short[] Levels = CreateLevels();
+        private const int SuffixOffsetMask = 7 << LookupBits;
+        private const int LevelShift = LookupBits + 3;
+        private static readonly int[] Levels = CreateLevels();
 
         public static void Read(ref H264BitReader bits, scoped Span<int> levels, int trailing, int maximumPrefix)
         {
+            Debug.Assert(maximumPrefix >= LookupBits - 1);
             int remaining = levels.Length;
             int signs = (int)bits.ReadBits(trailing);
             for (int index = trailing - 1; index >= 0; index--)
@@ -27,29 +31,51 @@ namespace Mediana.Codecs.H264
                 return;
             }
 
-            int suffix = levels.Length > 10 && trailing < 3 ? 1 : 0;
+            int initialOffset = levels.Length > 10 && trailing < 3 ? LookupSize : 0;
             int adjustment = trailing < 3 ? 2 : 0;
-            (int level, suffix) = ReadLevel(ref bits, suffix, adjustment, maximumPrefix);
+            (int level, int offset) = ReadLevel(ref bits, initialOffset, adjustment, maximumPrefix);
             levels[--remaining] = level;
             while (remaining > 0)
             {
-                (level, suffix) = ReadLevel(ref bits, suffix, 0, maximumPrefix);
+                ulong window = bits.PeekBitWindow(LookupBits, out int buffered);
+                int available = buffered;
+                while (remaining > 0 && available >= LookupBits)
+                {
+                    int lookahead = (int)(window >> (64 - LookupBits));
+                    int packed = Levels[offset + lookahead];
+                    int length = packed & 15;
+                    if (length == 0)
+                    {
+                        break;
+                    }
+                    levels[--remaining] = packed >> LevelShift;
+                    offset = packed & SuffixOffsetMask;
+                    window <<= length;
+                    available -= length;
+                }
+                bits.ConsumeVlcPrefix(buffered - available);
+                if (remaining == 0)
+                {
+                    break;
+                }
+                (level, offset) = ReadLevel(ref bits, offset, 0, maximumPrefix);
                 levels[--remaining] = level;
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static (int Level, int Suffix) ReadLevel(ref H264BitReader bits, int suffix, int adjustment, int maximumPrefix)
+        private static (int Level, int Offset) ReadLevel(ref H264BitReader bits, int offset, int adjustment, int maximumPrefix)
         {
-            int index = (suffix + (adjustment == 0 ? 0 : SuffixCount)) * LookupSize;
+            int index = offset + (adjustment == 0 ? 0 : SuffixCount * LookupSize);
             int packed = Levels[index + bits.PeekVlcPrefix(LookupBits, out int available)];
             int length = packed & 15;
-            if ((uint)(length - 1) < (uint)available && length - suffix - 1 <= maximumPrefix)
+            if ((uint)(length - 1) < (uint)available)
             {
                 bits.ConsumeVlcPrefix(length);
-                return (packed >> 8, (packed >> 4) & 7);
+                return (packed >> LevelShift, packed & SuffixOffsetMask);
             }
-            return ReadLongLevel(ref bits, suffix, adjustment, maximumPrefix);
+            (int level, int suffix) = ReadLongLevel(ref bits, offset >> LookupBits, adjustment, maximumPrefix);
+            return (level, suffix << LookupBits);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -75,9 +101,9 @@ namespace Mediana.Codecs.H264
             return (level, NextSuffix(suffix, level));
         }
 
-        private static short[] CreateLevels()
+        private static int[] CreateLevels()
         {
-            short[] table = new short[(SuffixCount + AdjustedSuffixCount) * LookupSize];
+            int[] table = new int[(SuffixCount + AdjustedSuffixCount) * LookupSize];
             for (int adjustment = 0; adjustment <= 1; adjustment++)
             {
                 int suffixCount = adjustment == 0 ? SuffixCount : AdjustedSuffixCount;
@@ -95,7 +121,7 @@ namespace Mediana.Codecs.H264
                         int code = (prefix << suffix) + ((bits >> (LookupBits - length)) & ((1 << suffix) - 1)) + adjustment * 2;
                         int level = SignedLevel(code);
                         // Signed level, next suffix length and number of consumed bits.
-                        table[start + bits] = (short)((level << 8) | (NextSuffix(suffix, level) << 4) | length);
+                        table[start + bits] = (level << LevelShift) | (NextSuffix(suffix, level) << LookupBits) | length;
                     }
                 }
             }

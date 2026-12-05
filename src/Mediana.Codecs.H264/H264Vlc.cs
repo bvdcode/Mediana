@@ -8,8 +8,8 @@ namespace Mediana.Codecs.H264
     internal class H264Vlc
     {
         private const int MaximumPrefixWidth = 9;
-        private const int LengthBits = 4;
-        private const int LengthMask = (1 << LengthBits) - 1;
+        internal const int LengthBits = 4;
+        internal const int LengthMask = (1 << LengthBits) - 1;
         private readonly int[] branches;
         private readonly int[] prefixes;
         private readonly int prefixWidth;
@@ -146,5 +146,7 @@ namespace Mediana.Codecs.H264
             (ulong Bits, int Length) code = codes[symbol];
             bits.WriteBits(code.Bits, code.Length);
         }
+
+        internal int[] BuildPrefixTable(int width) => BuildPrefixes(branches, width);
     }
 }

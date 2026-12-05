@@ -42,6 +42,17 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void WideRefillPreservesAnIsolatedZeroAndTheNextPreventionSequence()
+        {
+            H264BitReader bits = new([0xa5, 0, 0x34, 0x7b, 0x64, 0x5e, 0x89, 0, 0, 3, 2, 0x80]);
+            Assert.Equal(0xa500347bu, bits.ReadBits(32));
+            Assert.Equal(0x645e8900u, bits.ReadBits(32));
+            Assert.Equal(2u, bits.ReadBits(16));
+            Assert.Equal(80, bits.BitPosition);
+            bits.ReadTrailingBits();
+        }
+
+        [Fact]
         public void PrefetchedBytesRemainVisibleToEndOfPayloadValidation()
         {
             Assert.Throws<InvalidDataException>(() => ReadTrailing([0x80, 0x11, 0x22, 0x33]));

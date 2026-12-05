@@ -5,6 +5,10 @@ namespace Mediana.Codecs.H264
 {
     internal static class H264Cavlc
     {
+        private const int RunLookupBits = 3;
+        private const int RunLookupSize = 1 << RunLookupBits;
+        private static readonly int[] RunPrefixes = CreateRunPrefixes();
+
         public static int Read(ref H264BitReader bits, scoped Span<int> coefficients, int neighborCount,
             int maximumPrefix = 19)
         {
@@ -50,6 +54,29 @@ namespace Mediana.Codecs.H264
             int index = total;
             while (index > 1 && zeros != 0)
             {
+                ulong window = bits.PeekBitWindow(RunLookupBits, out int buffered);
+                int available = buffered;
+                while (index > 1 && zeros != 0 && available >= RunLookupBits)
+                {
+                    int entry = RunPrefixes[(zeros << RunLookupBits) + (int)(window >> (64 - RunLookupBits))];
+                    if (entry <= 0)
+                    {
+                        break;
+                    }
+                    int length = entry & H264Vlc.LengthMask;
+                    // With seven or more zeros left, the three-bit codes cover runs of zero through six.
+                    int shortRun = entry >> H264Vlc.LengthBits;
+                    coefficients[--position] = levels[--index];
+                    position -= shortRun;
+                    zeros -= shortRun;
+                    window <<= length;
+                    available -= length;
+                }
+                bits.ConsumeVlcPrefix(buffered - available);
+                if (index == 1 || zeros == 0)
+                {
+                    break;
+                }
                 coefficients[--position] = levels[--index];
                 int run = H264CavlcTables.RunBefore[Math.Min(zeros, 7) - 1].Read(ref bits);
                 if (run > zeros)
@@ -61,6 +88,17 @@ namespace Mediana.Codecs.H264
             }
             levels[..index].CopyTo(coefficients[(position - index)..]);
             return total;
+        }
+
+        private static int[] CreateRunPrefixes()
+        {
+            int[] prefixes = new int[16 * RunLookupSize];
+            int[][] tables = H264CavlcTables.RunBefore.Select(table => table.BuildPrefixTable(RunLookupBits)).ToArray();
+            for (int zeros = 1; zeros < 16; zeros++)
+            {
+                tables[Math.Min(zeros, 7) - 1].CopyTo(prefixes, zeros * RunLookupSize);
+            }
+            return prefixes;
         }
 
         private static int ReadToken(ref H264BitReader bits, int neighborCount)

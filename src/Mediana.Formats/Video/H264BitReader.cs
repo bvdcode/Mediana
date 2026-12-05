@@ -71,13 +71,17 @@ namespace Mediana.Formats.Video
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal int PeekVlcPrefix(int width, out int bufferedBits)
+            => (int)(PeekBitWindow(width, out bufferedBits) >> (64 - width));
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ulong PeekBitWindow(int minimum, out int bufferedBits)
         {
-            if (available < width)
+            if (available < minimum)
             {
-                TryFillNonzeroWord();
+                TryFillWord();
             }
             bufferedBits = available;
-            return bufferedBits == 0 ? 0 : (int)((buffer << (64 - available)) >> (64 - width));
+            return bufferedBits == 0 ? 0 : buffer << (64 - available);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -87,7 +91,7 @@ namespace Mediana.Formats.Video
         {
             do
             {
-                if (TryFillNonzeroWord())
+                if (TryFillWord())
                 {
                     return;
                 }
@@ -98,7 +102,7 @@ namespace Mediana.Formats.Video
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private bool TryFillNonzeroWord()
+        private bool TryFillWord()
         {
             int remaining = data.Length - offset;
             if (remaining < sizeof(uint) || zeros >= 2)
@@ -108,25 +112,27 @@ namespace Mediana.Formats.Video
             if (available <= 7 && remaining >= sizeof(ulong))
             {
                 ulong wide = BinaryPrimitives.ReadUInt64BigEndian(data[offset..]);
-                if ((unchecked(wide - 0x0101010101010101UL) & ~wide & 0x8080808080808080UL) == 0)
+                // A zero pair inside the word or across its start needs byte-wise emulation-prevention checks.
+                ulong zeroBytes = unchecked(wide - 0x0101010101010101UL) & ~wide & 0x8080808080808080UL;
+                if ((zeroBytes & (zeroBytes << 8)) == 0 && (zeros == 0 || (wide >> 56) != 0))
                 {
                     buffer = (buffer << 56) | (wide >> 8);
                     available += 56;
                     offset += 7;
-                    zeros = 0;
+                    zeros = (wide & 0xff00) == 0 ? 1 : 0;
                     return true;
                 }
             }
             uint word = BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
-            // Nonzero bytes cannot contain or start an emulation-prevention sequence.
-            if ((unchecked(word - 0x01010101u) & ~word & 0x80808080u) != 0)
+            uint wordZeros = unchecked(word - 0x01010101u) & ~word & 0x80808080u;
+            if ((wordZeros & (wordZeros << 8)) != 0 || (zeros != 0 && (word >> 24) == 0))
             {
                 return false;
             }
             buffer = (buffer << 32) | word;
             available += 32;
             offset += sizeof(uint);
-            zeros = 0;
+            zeros = (word & 0xff) == 0 ? 1 : 0;
             return true;
         }
 
