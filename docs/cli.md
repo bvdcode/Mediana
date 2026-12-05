@@ -58,6 +58,8 @@ From the download or extraction directory on Linux/macOS:
 ./mediana -i artwork.svg out.png
 ./mediana -i report.pdf page.png --page 1
 ./mediana -i input.mp4 frame.png --time-ms 250
+./mediana -i input.mp4 ready.mp4
+./mediana -i input.mkv ready.mp4 --video-codec H264 --video-quality 20 --audio-bit-rate 128000
 ./mediana -i input.mp4 output.ts
 ./mediana -i input.mp4 encoded.ts --video-codec H264 --video-only --qp 26
 ./mediana -i input.mp4 small.ts --video-codec H264 --video-only --width 640 --height 360
@@ -74,6 +76,21 @@ image, first-page or animation-canvas dimensions without rendering. PDF and DOCX
 are points (1/72 inch); animation metadata includes duration and frame rate. Image
 inspection reads bounded input and does not decode pixel data. Conversion options
 require an output path.
+
+For a self-contained classic MP4, the default MP4 output copies all tracks and
+metadata and places the movie index before the media data for progressive
+download. This includes subtitles and preserves compressed packets. Fragmented
+input and external media references are outside the relocation path.
+
+With `--video-codec H264`, MP4 output encodes the first video track to 8-bit
+4:2:0 and each available audio track to AAC-LC. Use `--stream` to select a
+different video or `--video-only` to omit audio. Mono and stereo retain their
+channel count. Surround sources are mixed to stereo with a warning. The default
+AAC bit budget is 128000 bits/s per track. The managed encoder's adaptive
+`--video-quality` scale is 0–51, lower for finer quantization, with a default
+of 20. It uses six-frame lookahead and has its own quality/size curve.
+The MP4 writer spools the encoded payload to a temporary file so the final
+index can precede the media even on sequential output streams.
 
 CLI inspection, audio/video conversion and HLS commands use shared resource
 settings without fixed megabyte or megapixel budgets. Individual buffers must

@@ -164,3 +164,14 @@ The three repeated PNS units differ from the independent decoder by about
 0.1-percent whole-sequence bound used by the existing longer AAC quality fixtures;
 those existing checks retain their original bounds. This container integration
 check establishes packet and decode-path identity, not complete AAC quality.
+
+`movie-two-audio.mkv` contains synthetic H.264 video at 24000/1001 fps and
+separate English and Russian mono tones on 48 kHz and 44.1 kHz sample clocks.
+It exercises language selection, AAC priming and track ordering during MP4 export.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=s=160x90:r=24000/1001:d=1.25 \
+  -f lavfi -i sine=f=440:r=48000:d=1.2 -f lavfi -i sine=f=990:r=44100:d=1.25 \
+  -map 0:v -map 1:a -map 2:a -c:v libx264 -threads 1 -g 8 -c:a aac \
+  -metadata:s:a:0 language=eng -metadata:s:a:1 language=rus movie-two-audio.mkv
+```

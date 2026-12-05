@@ -19,7 +19,9 @@ namespace Mediana.Cli
     {
         public static MediaEngine Create(Mp4TimestampMode timestampMode = Mp4TimestampMode.Media) => CreateBuilder(timestampMode).Build();
 
-        public static MediaEngineBuilder CreateBuilder(Mp4TimestampMode timestampMode = Mp4TimestampMode.Media) => ContainerEngineFactory.CreateBuilder(timestampMode)
+        public static MediaEngineBuilder CreateBuilder(Mp4TimestampMode timestampMode = Mp4TimestampMode.Media) => AddDecoders(ContainerEngineFactory.CreateBuilder(timestampMode));
+
+        public static MediaEngineBuilder AddDecoders(MediaEngineBuilder builder) => builder
             .AddAudioDecoder(new FlacDecoderFactory())
             .AddAudioDecoder(new AlacDecoderFactory())
             .AddAudioDecoder(new DtsDecoderFactory())
