@@ -59,11 +59,22 @@ namespace Mediana.Processing
             {
                 options.WarningHandler($"Source sample precision is reduced from {source.BitDepth} to {output.BitDepth} bits using rounded conversion for the selected output pixel format.");
             }
-            if (options.MaximumWidth is not null || options.MaximumHeight is not null)
+            VideoFormat geometry = transform.OutputFormat;
+            bool align = options.FitEvenDimensions && ((geometry.Width | geometry.Height) & 1) != 0;
+            if (align || options.MaximumWidth is not null || options.MaximumHeight is not null)
             {
-                resizer = Yuv420AreaResizer.CreateFit(transform.OutputFormat,
-                    options.MaximumWidth ?? transform.OutputFormat.Width,
-                    options.MaximumHeight ?? transform.OutputFormat.Height, allocator);
+                (int width, int height) = options.MaximumWidth is null && options.MaximumHeight is null
+                    ? (geometry.Width & ~1, geometry.Height & ~1)
+                    : ResizeGeometry.FitEven(geometry, options.MaximumWidth ?? geometry.Width, options.MaximumHeight ?? geometry.Height);
+                if (width < 2 || height < 2)
+                {
+                    throw new NotSupportedException("Even output dimensions require at least two samples per axis.");
+                }
+                if (align)
+                {
+                    options.WarningHandler?.Invoke($"Fitting {geometry.Width}x{geometry.Height} to {width}x{height} for even output dimensions.");
+                }
+                resizer = Yuv420AreaResizer.Create(geometry, width, height, allocator);
             }
             OutputFormat = resizer?.OutputFormat ?? transform.OutputFormat;
         }

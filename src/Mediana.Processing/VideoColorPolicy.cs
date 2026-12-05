@@ -42,14 +42,15 @@ namespace Mediana.Processing
             return declared;
         }
 
-        /// <summary>Preserves native YUV colorimetry, including HDR labels, while resolving missing siting.
+        /// <summary>Preserves native YUV colorimetry, including HDR labels, while resolving missing siting and using limited range for unlabelled YUV.
         /// RGB input uses the explicit SDR interpretation needed before RGB-to-YUV conversion.</summary>
         public static VideoColorInfo ResolveForEncoding(VideoFormat format)
         {
             ArgumentNullException.ThrowIfNull(format);
             if (format.PixelFormat is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Yuv })
             {
-                return ResolveChromaLocation(format);
+                VideoColorInfo color = ResolveChromaLocation(format);
+                return color.Range == ColorRange.Unspecified ? color with { Range = ColorRange.Limited } : color;
             }
             return SdrPreviewColorPolicy.Resolve(format);
         }
