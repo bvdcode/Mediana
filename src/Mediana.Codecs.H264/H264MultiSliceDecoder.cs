@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.ExceptionServices;
 using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.H264
 {
     internal static class H264MultiSliceDecoder
     {
+        private const int MinimumParallelMacroblocks = 1024;
+
         public static H264Picture Decode(IReadOnlyList<H264SliceRegion> slices,
             H264ReferenceBuffer references, H264PictureOrder order, MediaBufferAllocator allocator,
             CancellationToken cancellationToken)
@@ -28,25 +31,18 @@ namespace Mediana.Codecs.H264
                     sliceReferences[index] = lists;
                     picture.CaptureReferences(header.FirstMacroblock, lists.L0, lists.L1);
                 }
-                for (int index = 0; index < slices.Count; index++)
+                if (SupportsParallelReconstruction(slices, first))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    H264SliceRegion region = slices[index];
-                    H264SliceHeader header = region.Header;
-                    H264BitReader bits = region.CreatePayloadReader();
-                    H264BidirectionalReferences lists = sliceReferences[index];
-                    picture.FirstMacroblock = header.FirstMacroblock;
-                    if (header.Picture.Cabac)
+                    DecodeInParallel(slices, sliceReferences, picture, order, allocator, cancellationToken);
+                }
+                else
+                {
+                    for (int index = 0; index < slices.Count; index++)
                     {
-                        H264CabacPictureDecoder.DecodeSlice(ref bits, header, lists, order, picture, region.EndMacroblock, allocator, cancellationToken);
-                    }
-                    else if (header.Kind == H264SliceKind.B)
-                    {
-                        H264BidirectionalPictureDecoder.DecodeSlice(ref bits, header, lists, order, picture, region.EndMacroblock, cancellationToken);
-                    }
-                    else
-                    {
-                        H264PictureDecoder.DecodeSlice(ref bits, header, lists.L0, picture, region.EndMacroblock, cancellationToken);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        H264SliceRegion region = slices[index];
+                        picture.FirstMacroblock = region.Header.FirstMacroblock;
+                        DecodeSlice(region, sliceReferences[index], order, picture, allocator, cancellationToken);
                     }
                 }
                 picture.FirstMacroblock = 0;
@@ -60,6 +56,71 @@ namespace Mediana.Codecs.H264
                 {
                     picture.Dispose();
                 }
+            }
+        }
+
+        private static bool SupportsParallelReconstruction(IReadOnlyList<H264SliceRegion> slices, H264SliceHeader first)
+        {
+            if (slices.Count < 2 || Environment.ProcessorCount < 2 || first.Structure != H264PictureStructure.Frame ||
+                !first.Sequence.FrameMbsOnly || first.Layout.MacroblockCount < MinimumParallelMacroblocks)
+            {
+                return false;
+            }
+            int columns = first.Sequence.WidthInMbs;
+            // Each worker owns complete rows of pixels and macroblock metadata.
+            return slices.All(slice => !slice.Header.Picture.Cabac && (slice.Header.Kind is H264SliceKind.I or H264SliceKind.P) &&
+                slice.Header.FirstMacroblock % columns == 0);
+        }
+
+        private static void DecodeInParallel(IReadOnlyList<H264SliceRegion> slices, H264BidirectionalReferences[] references,
+            H264Picture picture, H264PictureOrder order, MediaBufferAllocator allocator, CancellationToken token)
+        {
+            int[] queue = Enumerable.Range(0, slices.Count).OrderByDescending(index => slices[index].Payload.Length).ToArray();
+            int workers = Math.Min(Environment.ProcessorCount, slices.Count);
+            int next = -1;
+            try
+            {
+                Parallel.For(0, workers, new ParallelOptions
+                {
+                    CancellationToken = token,
+                    MaxDegreeOfParallelism = workers
+                }, _ =>
+                {
+                    int position;
+                    while ((position = Interlocked.Increment(ref next)) < queue.Length)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        int index = queue[position];
+                        H264SliceRegion region = slices[index];
+                        using H264Picture view = picture.BorrowSlice(region.Header.FirstMacroblock);
+                        DecodeSlice(region, references[index], order, view, allocator, token);
+                    }
+                });
+            }
+            catch (AggregateException failure) when (failure.InnerExceptions.Count == 1 ||
+                failure.InnerExceptions.All(static error => error is InvalidDataException))
+            {
+                ExceptionDispatchInfo.Throw(failure.InnerExceptions[0]);
+                throw;
+            }
+        }
+
+        private static void DecodeSlice(H264SliceRegion region, H264BidirectionalReferences lists, H264PictureOrder order,
+            H264Picture picture, MediaBufferAllocator allocator, CancellationToken token)
+        {
+            H264SliceHeader header = region.Header;
+            H264BitReader bits = region.CreatePayloadReader();
+            if (header.Picture.Cabac)
+            {
+                H264CabacPictureDecoder.DecodeSlice(ref bits, header, lists, order, picture, region.EndMacroblock, allocator, token);
+            }
+            else if (header.Kind == H264SliceKind.B)
+            {
+                H264BidirectionalPictureDecoder.DecodeSlice(ref bits, header, lists, order, picture, region.EndMacroblock, token);
+            }
+            else
+            {
+                H264PictureDecoder.DecodeSlice(ref bits, header, lists.L0, picture, region.EndMacroblock, token);
             }
         }
 

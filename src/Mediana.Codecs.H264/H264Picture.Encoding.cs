@@ -5,24 +5,6 @@ namespace Mediana.Codecs.H264
 {
     internal partial class H264Picture
     {
-        private bool borrowedEncodingSlice;
-
-        internal H264Picture BorrowEncodingSlice(int firstMacroblock)
-        {
-            ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
-            ArgumentOutOfRangeException.ThrowIfNegative(firstMacroblock);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(firstMacroblock, macroblocks);
-            if (borrowedEncodingSlice || writablePixels is null || referenceLists != 1)
-            {
-                throw new InvalidOperationException("Only an owned unpublished I/P picture can supply encoding slices.");
-            }
-
-            H264Picture slice = (H264Picture)MemberwiseClone();
-            slice.FirstMacroblock = firstMacroblock;
-            slice.borrowedEncodingSlice = true;
-            return slice;
-        }
-
         public void ResetForEncoding() => ResetEncodingWorkspace(1);
 
         internal void ResetForBidirectionalEncoding() => ResetEncodingWorkspace(2);
@@ -30,7 +12,7 @@ namespace Mediana.Codecs.H264
         private void ResetEncodingWorkspace(int lists)
         {
             ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
-            if (borrowedEncodingSlice || publishedPixels is not null || referenceLists != lists)
+            if (borrowedSlice || publishedPixels is not null || referenceLists != lists)
             {
                 throw new InvalidOperationException("Encoding requires owned, unpublished storage with the matching reference lists.");
             }
