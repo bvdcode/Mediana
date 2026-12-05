@@ -106,7 +106,7 @@ namespace Mediana.Codecs.H264
             options.Validate();
             byte[] configuration = H264EncoderConfiguration.Create(format, allocator, options, out int parameterSetBytes);
             H264Configuration parsed = H264Configuration.Parse(configuration);
-            EncodedStreamInfo stream = new(streamIndex, MediaKind.Video, "h264", StreamFormats.Avc, timeBase, configuration, VideoDisplayMatrix.Identity);
+            EncodedStreamInfo stream = new(streamIndex, MediaKind.Video, "h264", StreamFormats.Avc, timeBase, configuration, VideoDisplayMatrix.Identity) { VideoFormat = format };
             return new(format, stream, parsed.Sequences[0], parsed.Pictures[0], allocator, options, parameterSetBytes);
         }
 
