@@ -33,7 +33,20 @@ namespace Mediana.Formats.Audio
         public int ValidBitsPerSample { get; }
         public bool IsBigEndian { get; }
         public bool IsSigned8Bit { get; }
-        public int BlockAlignment => Format.Channels.Count * SourceBitsPerSample / 8;
+        public int BlockAlignment => checked(Format.Channels.Count * (SourceBitsPerSample / 8));
+
+        public static PcmConfiguration FromSampleBlocks(PcmSampleBlockFormat storage)
+        {
+            ArgumentNullException.ThrowIfNull(storage);
+            string[] channels = storage.ChannelCount switch
+            {
+                1 => ["mono"],
+                2 => ["front-left", "front-right"],
+                _ => Enumerable.Range(1, storage.ChannelCount).Select(index => $"discrete-{index}").ToArray()
+            };
+            AudioFormat format = new(storage.SampleRate, storage.SampleFormat, AudioStorageLayout.Interleaved, channels);
+            return new(format, storage.BitsPerSample, storage.BitsPerSample, storage.IsBigEndian);
+        }
 
         /// <summary>Selects interleaved storage with named speakers in WAVE mask order.
         /// Unassigned channels retain their input order; unknown or mixed speaker labels are rejected.</summary>
