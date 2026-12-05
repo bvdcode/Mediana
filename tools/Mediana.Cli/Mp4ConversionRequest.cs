@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
 using Mediana.Containers.Mp4;
 using Mediana.Core.Memory;
@@ -51,14 +50,16 @@ namespace Mediana.Cli
             }
             MediaEngine engine = AudioEngineFactory.AddDecoders(ContainerEngineFactory.CreateVideoBuilder(logger, Mp4TimestampMode.LinearMovie))
                 .AddVideoEncoder(new H264EncoderFactory(Encoder))
-                .AddAudioEncoder(new AacEncoderFactory(new() { BitRate = Audio.BitRate ?? 128000 }))
+                .AddAudioEncoder(AudioEngineFactory.CreateAacEncoder(Audio.BitRate ?? 128000, logger))
                 .AddContainerWriter(new Mp4WriterFactory()).Build();
             MovieTranscodeOptions options = new()
             {
                 AudioChannels = Audio.Channels,
                 DownmixSurroundToStereo = true,
+                AssumeConventionalSurroundOrder = true,
                 StreamIndex = stream,
                 OmitAudio = Video.VideoOnly,
+                FitEvenDimensions = true,
                 MaximumWidth = Video.Width,
                 MaximumHeight = Video.Height,
                 Input = CommandMediaResources.OpenOptions,

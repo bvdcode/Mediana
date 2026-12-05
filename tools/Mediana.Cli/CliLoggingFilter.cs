@@ -29,6 +29,10 @@ namespace Mediana.Cli
                 {
                     throw new ArgumentException("Input arguments are required. Run mediana " + context.CommandName + " --help.");
                 }
+                if (settings.UsesLibx264Name)
+                {
+                    logger.LogInformation("Using the Mediana H.264 encoder for the libx264 option. CRF values select Mediana adaptive quality.");
+                }
                 string name = context.CommandName.Trim();
                 if (name.Length != 0)
                 {

@@ -13,10 +13,19 @@ using Mediana.Codecs.Pcm;
 using Mediana.Containers.Mp4;
 using Mediana.Formats.Audio;
 
+using Microsoft.Extensions.Logging;
+
 namespace Mediana.Cli
 {
     internal static class AudioEngineFactory
     {
+        internal static AacEncoderFactory CreateAacEncoder(int bitRate, ILogger logger) => new(new()
+        {
+            BitRate = bitRate,
+            ClampBitRateToMaximum = true,
+            WarningHandler = message => logger.LogWarning("{Warning}", message)
+        });
+
         public static MediaEngine Create(Mp4TimestampMode timestampMode = Mp4TimestampMode.Media) => CreateBuilder(timestampMode).Build();
 
         public static MediaEngineBuilder CreateBuilder(Mp4TimestampMode timestampMode = Mp4TimestampMode.Media) => AddDecoders(ContainerEngineFactory.CreateBuilder(timestampMode));

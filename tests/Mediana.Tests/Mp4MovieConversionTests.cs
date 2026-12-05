@@ -11,18 +11,55 @@ namespace Mediana.Tests
     [Collection("CommandLine")]
     public class Mp4MovieConversionTests
     {
+        [Fact]
+        public async Task WholeFileMapAndCopyProducesTheNativeFaststartOutput()
+        {
+            DirectoryInfo temporary = Directory.CreateTempSubdirectory();
+            try
+            {
+                string input = Path.Combine(AppContext.BaseDirectory, "Data", "Mp4", "avc-aac.mp4");
+                string first = Path.Combine(temporary.FullName, "native.mp4");
+                string second = Path.Combine(temporary.FullName, "compatible.mp4");
+                Assert.Equal(0, (await CliTests.RunAsync(["-i", input, first])).Code);
+                (int code, _, string error) = await CliTests.RunAsync(["-i", input, "-map", "0", "-c", "copy", "-movflags", "+faststart", second]);
+                Assert.True(code == 0, error);
+                Assert.Equal(await File.ReadAllBytesAsync(first), await File.ReadAllBytesAsync(second));
+            }
+            finally { temporary.Delete(true); }
+        }
+
         [Theory]
-        [InlineData("Matroska", "avc-aac-attachment.mkv", 2)]
-        [InlineData("Matroska", "movie-two-audio.mkv", 3)]
-        [InlineData("Mp4", "avc-cabac-b-1.mp4", 1)]
-        public async Task MovieEncodingSelectsVideoAndAvailableAudio(string folder, string file, int count)
+        [InlineData("-pix_fmt", "yuv444p")]
+        [InlineData("-profile:a", "aac_he")]
+        [InlineData("-movflags", "frag_keyframe")]
+        public async Task UnsupportedOutputOptionsFailAtParsing(string option, string value)
+        {
+            (int code, _, string error) = await CliTests.RunAsync(["-i", "input.mkv", "-map", "0:V:0", "-c:v", "h264", option, value, "out.mp4"]);
+            Assert.Equal(Mediana.Cli.CliExitCodes.Usage, code);
+            Assert.Contains(option == "-movflags" ? "flag" : option, error);
+        }
+
+        [Theory]
+        [InlineData("Matroska", "mpeg2-pcm.mkv", 2, true)]
+        [InlineData("ReadSupport", "ffv1-small.avi", 1, true)]
+        [InlineData("Mp4", "avc-444-8-cavlc-i.mp4", 1, true)]
+        [InlineData("Matroska", "avc-aac-attachment.mkv", 2, false)]
+        [InlineData("Matroska", "movie-two-audio.mkv", 3, false)]
+        [InlineData("Matroska", "movie-two-audio.mkv", 3, true)]
+        [InlineData("Mp4", "avc-cabac-b-1.mp4", 1, false)]
+        [InlineData("Mp4", "avc-cabac-b-1.mp4", 1, true)]
+        public async Task MovieEncodingSelectsVideoAndAvailableAudio(string folder, string file, int count, bool ffmpegOptions)
         {
             DirectoryInfo temporary = Directory.CreateTempSubdirectory();
             try
             {
                 string output = Path.Combine(temporary.FullName, "ready.mp4");
                 string input = Path.Combine(AppContext.BaseDirectory, "Data", folder, file);
-                (int code, _, string error) = await CliTests.RunAsync(["-i", input, output, "--video-codec", "H264", "--video-quality", "20"]);
+                string[] arguments = ffmpegOptions
+                    ? ["-i", input, "-map", "0:V:0", "-map", "0:a?", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                        "-crf", "20", "-c:a", "aac", "-profile:a", "aac_low", "-b:a", "128k", "-movflags", "+faststart", output]
+                    : ["-i", input, output, "--video-codec", "H264", "--video-quality", "20"];
+                (int code, _, string error) = await CliTests.RunAsync(arguments);
                 Assert.True(code == 0, error);
                 byte[] data = await File.ReadAllBytesAsync(output);
                 Assert.True(Mp4TestData.PayloadOffset(data, "moov") < Mp4TestData.PayloadOffset(data, "mdat"));
