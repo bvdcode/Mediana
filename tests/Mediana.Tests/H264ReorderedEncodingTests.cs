@@ -14,6 +14,32 @@ namespace Mediana.Tests
     public class H264ReorderedEncodingTests
     {
         [Fact]
+        public void CoarseClockEncodesInPresentationOrderWhenNoFrameFitsReordering()
+        {
+            MediaBufferAllocator allocator = new(2 * 1024 * 1024);
+            VideoFormat format = H264EncoderTests.Format(32, 32);
+            TimeBase clock = new(1, 5);
+            using H264Encoder encoder = H264Encoder.Create(format, clock, allocator, new()
+            {
+                EntropyCoding = H264EntropyCoding.Cabac,
+                BidirectionalPrediction = new()
+            });
+            Assert.Equal(new MediaDuration(0, clock), encoder.DecodeTimeLead);
+            for (int i = 0; i < 4; i++)
+            {
+                MediaTimestamp timestamp = new(i, clock);
+                using VideoFrame pixels = H264EncoderTests.Frame(format, allocator, i);
+                using VideoFrame frame = pixels.WithTiming(timestamp, new(1, clock));
+                Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(frame));
+                using MediaPacket packet = encoder.Receive().Value;
+                Assert.Equal(timestamp, packet.PresentationTime);
+                Assert.Equal(timestamp, packet.DecodeTime);
+            }
+            encoder.CompleteInput();
+            Assert.Equal(CodecOutputStatus.EndOfStream, encoder.Receive().Status);
+        }
+
+        [Fact]
         public void BidirectionalWorkspaceRetainsSyntaxWithoutAllocatingPixels()
         {
             MediaBufferAllocator allocator = new(2 * 1024 * 1024);

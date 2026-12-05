@@ -26,10 +26,6 @@ namespace Mediana.Codecs.H264
             }
             MediaDuration maximum = reordering.MaximumFrameDuration;
             MediaTimestamp lead = new MediaTimestamp(maximum.Value, maximum.TimeBase).Rescale(clock, TimestampRounding.Floor);
-            if (lead.Value == 0)
-            {
-                throw new ArgumentException("The H.264 reorder duration is smaller than one stream tick.", nameof(reordering));
-            }
             return new(lead.Value, clock);
         }
 
