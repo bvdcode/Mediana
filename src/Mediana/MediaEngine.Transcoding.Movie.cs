@@ -44,6 +44,7 @@ namespace Mediana
                     tracks.Add(new AudioEncodingRequest(audio.StreamIndex, tracks.Count, FindOutput(audioEncoders, audioCodecId), options.AudioChannels)
                     {
                         DownmixSurroundToStereo = options.DownmixSurroundToStereo,
+                        AssumeConventionalSurroundOrder = options.AssumeConventionalSurroundOrder,
                         WarningHandler = options.WarningHandler
                     });
                 }

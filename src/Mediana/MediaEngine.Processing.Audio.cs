@@ -60,7 +60,13 @@ namespace Mediana
                 channels = 2;
                 request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: mixing {first.Format.Channels.Count} channels to stereo.");
             }
-            AudioEncodingPcm converter = new(first.Format, channels);
+            IReadOnlyList<string>? order = channels.HasValue && request.AssumeConventionalSurroundOrder
+                ? AudioDownmix.GetConventionalSurroundOrder(first.Format) : null;
+            if (order is not null)
+            {
+                request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: assuming channel order {string.Join(", ", order)} for downmix.");
+            }
+            AudioEncodingPcm converter = new(first.Format, channels, order);
             AudioFrame? opening = input.Resources.Own(converter.Apply(first, input.Allocator, token));
             MediaTimestamp timestamp = opening.Timestamp ?? throw new NotSupportedException("Audio encoding requires known sample timestamps.");
             TimeBase clock = TimeBase.Common(timestamp.ReduceClock().TimeBase, new(1, opening.Format.SampleRate));

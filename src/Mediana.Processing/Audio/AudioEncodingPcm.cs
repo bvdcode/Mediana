@@ -12,13 +12,20 @@ namespace Mediana.Processing.Audio
     {
         private readonly AudioChannelMixer? mixer;
 
-        public AudioEncodingPcm(AudioFormat input, int? channels)
+        public AudioEncodingPcm(AudioFormat input, int? channels) : this(input, channels, null) { }
+
+        public AudioEncodingPcm(AudioFormat input, int? channels, IReadOnlyList<string>? speakerOrder)
         {
+            ArgumentNullException.ThrowIfNull(input);
+            if (speakerOrder is not null && (channels is null || speakerOrder.Count != input.Channels.Count))
+            {
+                throw new ArgumentException("An explicit downmix requires one speaker assignment per input channel.", nameof(speakerOrder));
+            }
             mixer = channels switch
             {
                 null => null,
-                1 => AudioDownmix.CreateMono(input, AudioSampleFormat.Float32),
-                2 => AudioDownmix.CreateStereo(input, AudioSampleFormat.Float32),
+                1 => AudioDownmix.Create(input, false, AudioSampleFormat.Float32, speakerOrder),
+                2 => AudioDownmix.Create(input, true, AudioSampleFormat.Float32, speakerOrder),
                 _ => throw new ArgumentOutOfRangeException(nameof(channels), "Select one or two output audio channels.")
             };
             if ((mixer?.OutputFormat ?? input).Channels.Count > 2)

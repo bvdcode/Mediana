@@ -33,6 +33,8 @@ namespace Mediana
         public IAudioEncoderFactory Encoder { get; }
         public int? Channels { get; }
         public bool DownmixSurroundToStereo { get; init; }
+        /// <summary>Allows conventional 2.1, 5.0 or 5.1 speaker order for otherwise unassigned channels during downmix.</summary>
+        public bool AssumeConventionalSurroundOrder { get; init; }
         public Action<string>? WarningHandler { get; init; }
         internal override ValueTask<ProcessedMediaTrack> OpenAsync(MediaEngine engine, MediaTrackInput input, CancellationToken token) =>
             engine.OpenAudioTrackAsync(this, input, token);
