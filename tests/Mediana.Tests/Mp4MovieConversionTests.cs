@@ -41,6 +41,7 @@ namespace Mediana.Tests
 
         [Theory]
         [InlineData("Matroska", "mpeg2-pcm.mkv", 2, true)]
+        [InlineData("Matroska", "avc-unknown-display-unit.mkv", 1, true)]
         [InlineData("ReadSupport", "ffv1-small.avi", 1, true)]
         [InlineData("Mp4", "avc-444-8-cavlc-i.mp4", 1, true)]
         [InlineData("Matroska", "avc-aac-attachment.mkv", 2, false)]

@@ -7,13 +7,15 @@ namespace Mediana.Containers.Matroska
 {
     internal static class MatroskaVideoMapping
     {
+        private const ulong UnknownDisplayUnit = 4;
+
         public static bool TryGetAspectRatio(MatroskaVideoSettings video, out VideoAspectRatioDescription? aspectRatio,
             bool requireYuv420 = true, int maximumBitDepth = 8)
         {
             aspectRatio = null;
             if (video.PixelWidth == 0 || video.PixelHeight == 0 || video.CropLeft != 0 || video.CropRight != 0 ||
                 video.CropTop != 0 || video.CropBottom != 0 || video.Interlaced == 1 ||
-                video.Projection is not null || video.DisplayUnit > 3 || video.StereoMode != 0 || video.AlphaMode != 0)
+                video.Projection is not null || video.DisplayUnit > UnknownDisplayUnit || video.StereoMode != 0 || video.AlphaMode != 0)
             {
                 return false;
             }
@@ -31,7 +33,11 @@ namespace Mediana.Containers.Matroska
                 width ??= video.PixelWidth;
                 height ??= video.PixelHeight;
             }
-            if (width is not ulong displayWidth || height is not ulong displayHeight || displayWidth == 0 || displayHeight == 0)
+            if (video.DisplayUnit == UnknownDisplayUnit || width is not ulong displayWidth || height is not ulong displayHeight)
+            {
+                return true;
+            }
+            if (displayWidth == 0 || displayHeight == 0)
             {
                 return false;
             }
