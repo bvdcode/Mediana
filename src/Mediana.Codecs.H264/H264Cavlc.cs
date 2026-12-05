@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.Intrinsics.X86;
+
 namespace Mediana.Codecs.H264
 {
     internal static class H264Cavlc
@@ -31,9 +33,9 @@ namespace Mediana.Codecs.H264
                 H264CavlcLevels.Read(ref bits, coefficients, trailing, maximumPrefix);
                 return total;
             }
-            coefficients.Clear();
             if (total == 0)
             {
+                coefficients.Clear();
                 return 0;
             }
             Span<int> levels = stackalloc int[16];
@@ -50,6 +52,12 @@ namespace Mediana.Codecs.H264
             {
                 throw new InvalidDataException("The H.264 zero run exceeds the residual block size.");
             }
+            if (Ssse3.IsSupported && maximum >= 15 && zeros != 0)
+            {
+                H264CavlcRunPlacement.Place(ref bits, levels, coefficients, total, zeros);
+                return total;
+            }
+            coefficients.Clear();
             int position = total + zeros;
             int index = total;
             while (index > 1 && zeros != 0)

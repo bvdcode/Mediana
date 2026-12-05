@@ -152,6 +152,32 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(15, 4, 1)]
+        [InlineData(16, 8, 3)]
+        public void RunsPreserveTheNextBlocksCoefficientToken(int length, int context, int zeros)
+        {
+            int[] first = Enumerable.Range(0, length).Select(index => (index & 1) == 0 ? -(index + 1) : index + 1).ToArray();
+            for (int index = 0; index < zeros; index++)
+            {
+                first[index * 4 + 1] = 0;
+            }
+            int[] second = new int[length];
+            second[^1] = -2;
+            MediaBufferAllocator allocator = new(4096);
+            using H264BitWriter writer = new(allocator, 128, 0x41);
+            Assert.True(H264CavlcWriter.TryWrite(writer, first, context, out int firstCount));
+            Assert.True(H264CavlcWriter.TryWrite(writer, second, context, out int secondCount));
+            using MediaBuffer packet = writer.Finish();
+            H264BitReader reader = new(packet.Memory.Span[1..]);
+            int[] actual = new int[length];
+            Assert.Equal(firstCount, H264Cavlc.Read(ref reader, actual, context));
+            Assert.Equal(first, actual);
+            Assert.Equal(secondCount, H264Cavlc.Read(ref reader, actual, context));
+            Assert.Equal(second, actual);
+            reader.ReadTrailingBits();
+        }
+
         [Fact]
         public void RejectsUnrepresentableCoefficientsBeforeWritingToken()
         {
