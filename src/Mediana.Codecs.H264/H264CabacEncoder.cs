@@ -180,12 +180,17 @@ namespace Mediana.Codecs.H264
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void EnsureActive()
         {
             if (terminated)
             {
-                throw new InvalidOperationException("The H.264 CABAC encoding process has terminated.");
+                ThrowTerminated();
             }
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ThrowTerminated() =>
+            throw new InvalidOperationException("The H.264 CABAC encoding process has terminated.");
     }
 }

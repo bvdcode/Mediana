@@ -13,8 +13,6 @@ namespace Mediana.Codecs.H264
 
         public void Reset() => storage.Span[..count].Clear();
 
-        public bool HasStationaryLeft(int address) => storage.Span[address - 1] != 0;
-
         public int MatchingRun(H264SourcePicture picture, int address, int x, int y)
         {
             if (storage.Span[address] == 0) { return 0; }

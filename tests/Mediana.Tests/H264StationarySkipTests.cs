@@ -53,6 +53,24 @@ namespace Mediana.Tests
             Assert.Equal(0, source.MatchingStationaryRun(reference, 32, 0, bounds));
         }
 
+        [Fact]
+        public void ReferenceRunsRespectEachMacroblocksAdaptiveQuantizer()
+        {
+            MediaBufferAllocator allocator = new(65536);
+            VideoFormat format = H264EncoderTests.Format(48, 16);
+            using H264Encoder encoder = H264Encoder.Create(format, new(1, 1000), allocator);
+            H264Configuration configuration = H264Configuration.Parse(encoder.Stream.Configuration.Span);
+            using H264Picture reference = new(configuration.Sequences[0], allocator, H264SliceKind.P);
+            using VideoFrame frame = H264EncoderTests.Frame(format, allocator, 0);
+            CopyFrameToReference(frame, reference);
+            reference.Plane(0)[16] ^= 1;
+            H264SourcePicture source = new(frame);
+            H264SkipResidualBounds bounds = H264ForwardTransform.GetSkipBounds(30);
+
+            Assert.Equal(1, source.MatchingStationaryRun(reference, 0, 0, bounds, [0, -30, 0], sliceQp: 30));
+            Assert.Equal(3, source.MatchingStationaryRun(reference, 0, 0, bounds, [-30, 0, -30], sliceQp: 30));
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(1)]

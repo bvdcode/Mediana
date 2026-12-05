@@ -194,7 +194,7 @@ namespace Mediana.Codecs.H264
                 motionReference.RequireIntegerGain = requireIntegerGain;
             }
             if (!keyFrame && options.EntropyCoding == H264EntropyCoding.Cabac &&
-                options.MacroblockAnalysis == H264MacroblockAnalysis.Fast && options.Deblocking is null && rateController is null)
+                options.MacroblockAnalysis == H264MacroblockAnalysis.Fast && !options.UsesReconstructedSkipReference && rateController is null)
             {
                 stationary ??= new(sequence.WidthInMbs, sequence.HeightInMapUnits, allocator);
             }
