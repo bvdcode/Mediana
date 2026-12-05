@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
 {
@@ -67,10 +69,26 @@ namespace Mediana.Codecs.H264
                 int odd = ScaleOdd[index] << shift;
                 Vector128<int> evenColumn = Vector128.Create(even, mixed, even, mixed);
                 Vector128<int> oddColumn = Vector128.Create(mixed, odd, mixed, odd);
-                Vector128<int> a = (Vector128.Create(0, ac[1], ac[2], ac[8]) * evenColumn).WithElement(0, (int)dc);
-                Vector128<int> b = Vector128.Create(ac[0], ac[3], ac[7], ac[9]) * oddColumn;
-                Vector128<int> c = Vector128.Create(ac[4], ac[6], ac[10], ac[13]) * evenColumn;
-                Vector128<int> d = Vector128.Create(ac[5], ac[11], ac[12], ac[14]) * oddColumn;
+                Vector128<int> a, b, c, d;
+                if (Sse41.IsSupported && scaledDc is null)
+                {
+                    DeinterleaveScan(scanned, out a, out b, out c, out d);
+                }
+                else
+                {
+                    a = Vector128.Create(scaledDc.HasValue ? 0 : scanned[0], ac[1], ac[2], ac[8]);
+                    b = Vector128.Create(ac[0], ac[3], ac[7], ac[9]);
+                    c = Vector128.Create(ac[4], ac[6], ac[10], ac[13]);
+                    d = Vector128.Create(ac[5], ac[11], ac[12], ac[14]);
+                }
+                a *= evenColumn;
+                b *= oddColumn;
+                c *= evenColumn;
+                d *= oddColumn;
+                if (scaledDc.HasValue)
+                {
+                    a = a.WithElement(0, (int)dc);
+                }
                 InverseButterfly(ref a, ref b, ref c, ref d);
                 H264TransformMatrix.Transpose(ref a, ref b, ref c, ref d);
                 InverseButterfly(ref a, ref b, ref c, ref d);
@@ -80,10 +98,28 @@ namespace Mediana.Codecs.H264
                 Vector128<byte> predicted = LoadRows(prediction, predictionStride);
                 top = Vector128.AddSaturate(top, Vector128.WidenLower(predicted).AsInt16());
                 bottom = Vector128.AddSaturate(bottom, Vector128.WidenUpper(predicted).AsInt16());
-                result = Vector128.NarrowWithSaturation(Vector128.Max(top, Vector128<short>.Zero).AsUInt16(),
-                    Vector128.Max(bottom, Vector128<short>.Zero).AsUInt16());
+                result = Sse2.IsSupported
+                    ? Sse2.PackUnsignedSaturate(top, bottom)
+                    : Vector128.NarrowWithSaturation(Vector128.Max(top, Vector128<short>.Zero).AsUInt16(),
+                        Vector128.Max(bottom, Vector128<short>.Zero).AsUInt16());
             }
             return true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void DeinterleaveScan(ReadOnlySpan<int> scanned, out Vector128<int> a, out Vector128<int> b,
+            out Vector128<int> c, out Vector128<int> d)
+        {
+            Vector128<int> scan0 = Vector128.Create(scanned);
+            Vector128<int> scan1 = Vector128.Create(scanned[4..]);
+            Vector128<int> scan2 = Vector128.Create(scanned[8..]);
+            Vector128<int> scan3 = Vector128.Create(scanned[12..]);
+            a = Sse41.Blend(Sse2.Shuffle(scan0, 0x38).AsInt16(), Sse2.Shuffle(scan2, 0x40).AsInt16(), 0xc0).AsInt32();
+            b = Sse41.Blend(Sse2.Shuffle(scan0, 0x01).AsInt16(), Sse2.Shuffle(scan1, 0x00).AsInt16(), 0x0c).AsInt32();
+            b = Sse41.Blend(b.AsInt16(), Sse2.Shuffle(scan2, 0x80).AsInt16(), 0xf0).AsInt32();
+            c = Sse41.Blend(Sse2.Shuffle(scan1, 0x0d).AsInt16(), Sse2.Shuffle(scan2, 0x30).AsInt16(), 0x30).AsInt32();
+            c = Sse41.Blend(c.AsInt16(), Sse2.Shuffle(scan3, 0x80).AsInt16(), 0xc0).AsInt32();
+            d = Sse41.Blend(Sse2.Shuffle(scan1, 0x02).AsInt16(), Sse2.Shuffle(scan3, 0xd0).AsInt16(), 0xfc).AsInt32();
         }
 
         private static void StoreRows(Vector128<byte> result, Span<byte> pixels, int stride)
