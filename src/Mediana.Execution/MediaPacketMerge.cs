@@ -17,8 +17,12 @@ namespace Mediana.Execution
 
         /// <summary>Invokes the observer after each successful packet write. The packet is borrowed only
         /// for the callback; retain it explicitly to extend its lifetime. Cancellation aborts without completing the writer.</summary>
-        public static async Task<long> WriteAsync(IReadOnlyList<IEncodedPacketSource> sources, IContainerWriter writer,
-            Action<MediaPacket>? packetWritten, CancellationToken cancellationToken)
+        public static Task<long> WriteAsync(IReadOnlyList<IEncodedPacketSource> sources, IContainerWriter writer,
+            Action<MediaPacket>? packetWritten, CancellationToken cancellationToken) =>
+            WriteAsync(sources, writer, packetWritten, null, cancellationToken);
+
+        internal static async Task<long> WriteAsync(IReadOnlyList<IEncodedPacketSource> sources, IContainerWriter writer,
+            Action<MediaPacket>? packetWritten, Action? beforeCompletion, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(sources);
             ArgumentNullException.ThrowIfNull(writer);
@@ -69,6 +73,7 @@ namespace Mediana.Execution
                     }
                     if (selected < 0)
                     {
+                        beforeCompletion?.Invoke();
                         await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
                         return written;
                     }

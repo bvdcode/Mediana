@@ -185,6 +185,9 @@ namespace Mediana.Containers.Matroska
                         throw new InvalidDataException("The Matroska Opus packet no longer matches its timing index.");
                     }
                     return;
+                case "A_PCM/INT/LIT":
+                case "A_PCM/INT/BIG":
+                case "A_PCM/FLOAT/IEEE":
                 case "A_VORBIS":
                 case "A_FLAC":
                     if (data.Length != timing.FrameBytes)

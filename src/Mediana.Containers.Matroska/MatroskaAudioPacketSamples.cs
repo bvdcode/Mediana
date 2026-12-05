@@ -14,6 +14,7 @@ namespace Mediana.Containers.Matroska
         private readonly string codecId;
         private readonly FlacConfiguration? flac;
         private readonly VorbisSetupInfo? vorbis;
+        private readonly int blockAlignment;
         private int previousBlockSize;
 
         public MatroskaAudioPacketSamples(EncodedStreamInfo stream, MatroskaTrack track, CancellationToken token)
@@ -21,6 +22,10 @@ namespace Mediana.Containers.Matroska
             codecId = stream.CodecId;
             switch (codecId)
             {
+                case PcmConfiguration.CodecId when stream.Format is PcmSampleBlockFormat pcm:
+                    blockAlignment = pcm.BlockAlignment;
+                    Metadata = pcm.GetMetadata();
+                    break;
                 case OpusConfiguration.CodecId:
                     OpusConfiguration opus = OpusConfiguration.Read(stream.Configuration.Span);
                     ulong delay = track.Timing.CodecDelayNanoseconds;
@@ -52,18 +57,24 @@ namespace Mediana.Containers.Matroska
         }
 
         public AudioStreamMetadata Metadata { get; }
-        public int PrefixBytes => flac is null ? 2 : FlacFrameHeader.MaximumHeaderBytes;
+        public int PrefixBytes => blockAlignment != 0 ? 0 : flac is null ? 2 : FlacFrameHeader.MaximumHeaderBytes;
 
         public static bool HasNativeSampleCounts(EncodedStreamFormat format) =>
-            format == StreamFormats.Opus || format == StreamFormats.Vorbis || format == StreamFormats.FlacFrame;
+            format is PcmSampleBlockFormat || format == StreamFormats.Opus || format == StreamFormats.Vorbis || format == StreamFormats.FlacFrame;
 
         public static bool SupportsEndTrimming(EncodedStreamFormat format) =>
             format == StreamFormats.Opus || format == StreamFormats.Vorbis;
 
-        public int Read(ReadOnlySpan<byte> prefix)
+        public int Read(ReadOnlySpan<byte> prefix, int frameBytes)
         {
             switch (codecId)
             {
+                case PcmConfiguration.CodecId:
+                    if (frameBytes == 0 || frameBytes % blockAlignment != 0)
+                    {
+                        throw new InvalidDataException("A Matroska PCM packet must contain whole interleaved sample blocks.");
+                    }
+                    return frameBytes / blockAlignment;
                 case OpusConfiguration.CodecId:
                     return OpusPacketInfo.ReadTiming(prefix).SampleCount;
                 case FlacConfiguration.CodecId:

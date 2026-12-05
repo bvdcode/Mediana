@@ -21,7 +21,7 @@ namespace Mediana.Codecs.Mpeg2
             {
                 return "The stream is not MPEG-2 video.";
             }
-            return StreamFormats.Mpeg2Video.GetUnsupportedReason(stream.Format);
+            return stream.Format == StreamFormats.Mpeg2Picture ? null : StreamFormats.Mpeg2Video.GetUnsupportedReason(stream.Format);
         }
 
         public IMediaCodec<MediaPacket, VideoFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)

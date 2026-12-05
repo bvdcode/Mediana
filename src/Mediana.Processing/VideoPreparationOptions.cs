@@ -9,6 +9,8 @@ namespace Mediana.Processing
     {
         public int? MaximumWidth { get; init; }
         public int? MaximumHeight { get; init; }
+        /// <summary>Fits an odd-sized picture to even YUV420P8 dimensions for encoders requiring aligned geometry.</summary>
+        public bool FitEvenDimensions { get; init; }
         /// <summary>Explicit single-field spatial interpolation before resizing or encoding. Null preserves strict scan handling.
         /// Produces one progressive frame per input at unchanged timing; it does not double the output frame rate.</summary>
         public VideoFieldSelection? InterlacedField { get; init; }

@@ -31,7 +31,12 @@ namespace Mediana.Containers.Mp4
 
         public void End(int start)
         {
-            if (!Measuring) { BinaryPrimitives.WriteUInt32BigEndian(storage.Span[start..], checked((uint)(Position - start))); }
+            SetUInt32(start, checked((uint)(Position - start)));
+        }
+
+        public void SetUInt32(int offset, uint value)
+        {
+            if (!Measuring) { BinaryPrimitives.WriteUInt32BigEndian(storage.Span[offset..], value); }
         }
 
         public void Byte(byte value)

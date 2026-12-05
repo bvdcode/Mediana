@@ -35,8 +35,11 @@ namespace Mediana.Containers.Matroska
                 }
                 MatroskaFrameRange frame = blocks.GetFrame(address.FrameIndex);
                 Memory<byte> packetHeader = prefix[..Math.Min(frame.Length, clock.PrefixBytes)];
-                await source.ReadExactlyAtAsync(frame.Offset, packetHeader, token).ConfigureAwait(false);
-                int samples = clock.Read(packetHeader.Span);
+                if (!packetHeader.IsEmpty)
+                {
+                    await source.ReadExactlyAtAsync(frame.Offset, packetHeader, token).ConfigureAwait(false);
+                }
+                int samples = clock.Read(packetHeader.Span, frame.Length);
                 bool last = address.FrameIndex == block.FrameCount - 1;
                 Entries(stream)[packet] = new(rate, samples, preceding, frame.Length, 0, last);
                 preceding = checked(preceding + samples);

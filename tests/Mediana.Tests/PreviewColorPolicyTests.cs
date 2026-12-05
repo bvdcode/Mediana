@@ -147,7 +147,7 @@ namespace Mediana.Tests
         {
             VideoColorInfo declared = new(ColorPrimaries.Bt2020, transfer, MatrixCoefficients.Bt2020NonConstant);
             VideoColorInfo resolved = VideoColorPolicy.ResolveForEncoding(new(1920, 1080, VideoPixelFormat.Yuv420P10, declared));
-            Assert.Equal(declared with { ChromaLocation = ChromaLocation.Left }, resolved);
+            Assert.Equal(declared with { Range = ColorRange.Limited, ChromaLocation = ChromaLocation.Left }, resolved);
         }
 
         [Fact]
@@ -157,8 +157,8 @@ namespace Mediana.Tests
             List<string> warnings = [];
             VideoColorInfo resolved = VideoColorPolicy.Resolve(new(96, 64, VideoPixelFormat.Yuv420P8, declared),
                 VideoColorPolicy.ResolveForEncoding, warnings.Add);
-            Assert.Equal(declared with { ChromaLocation = ChromaLocation.Left }, resolved);
-            Assert.Contains("(chroma location)", Assert.Single(warnings), StringComparison.Ordinal);
+            Assert.Equal(declared with { Range = ColorRange.Limited, ChromaLocation = ChromaLocation.Left }, resolved);
+            Assert.Contains("range", Assert.Single(warnings), StringComparison.Ordinal);
         }
 
         [Theory]

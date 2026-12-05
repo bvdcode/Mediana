@@ -90,6 +90,14 @@ namespace Mediana.Containers.Mp4
             writer.UInt16(0x55c4);
             writer.UInt16(0);
             writer.End(mdhd);
+            WriteHandler(writer, track);
+            WriteMediaInfo(writer, track);
+            writer.End(mdia);
+            writer.End(trak);
+        }
+
+        internal static void WriteHandler(Mp4BoxWriter writer, Mp4TrackDefinition track)
+        {
             int hdlr = writer.Full("hdlr");
             writer.UInt32(0);
             switch (track.Stream.Kind)
@@ -110,12 +118,9 @@ namespace Mediana.Containers.Mp4
                     throw new ArgumentOutOfRangeException(nameof(track));
             }
             writer.End(hdlr);
-            WriteMediaInfo(writer, track);
-            writer.End(mdia);
-            writer.End(trak);
         }
 
-        private static void WriteMediaInfo(Mp4BoxWriter writer, Mp4TrackDefinition track)
+        internal static void WriteMediaInfo(Mp4BoxWriter writer, Mp4TrackDefinition track, Action<Mp4BoxWriter>? sampleTables = null)
         {
             int minf = writer.Begin("minf");
             track.WriteMediaHeader(writer);
@@ -128,20 +133,27 @@ namespace Mediana.Containers.Mp4
             writer.UInt32(1);
             track.WriteSampleEntry(writer);
             writer.End(stsd);
-            foreach (string type in new[] { "stts", "stsc", "stsz", "stco" })
+            if (sampleTables is not null)
             {
-                int box = writer.Full(type);
-                writer.UInt32(0);
-                if (type == "stsz") { writer.UInt32(0); }
-                writer.End(box);
+                sampleTables(writer);
             }
-            if (track.Recovery is Mp4RecoveryDescription recovery)
-            { Mp4RecoveryGroupWriter.WriteDescription(writer, recovery); }
+            else
+            {
+                foreach (string type in new[] { "stts", "stsc", "stsz", "stco" })
+                {
+                    int box = writer.Full(type);
+                    writer.UInt32(0);
+                    if (type == "stsz") { writer.UInt32(0); }
+                    writer.End(box);
+                }
+                if (track.Recovery is Mp4RecoveryDescription recovery)
+                { Mp4RecoveryGroupWriter.WriteDescription(writer, recovery); }
+            }
             writer.End(stbl);
             writer.End(minf);
         }
 
-        private static void Matrix(Mp4BoxWriter writer, VideoDisplayMatrix matrix)
+        internal static void Matrix(Mp4BoxWriter writer, VideoDisplayMatrix matrix)
         {
             Fixed(writer, matrix.M11, 16);
             Fixed(writer, matrix.M12, 16);

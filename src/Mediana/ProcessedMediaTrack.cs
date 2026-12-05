@@ -12,6 +12,7 @@ namespace Mediana
         private long packets;
         private long bytes;
         public EncodedStreamInfo Stream => source.Stream;
+        internal bool HasCompleteEncodedAudio { get; init; }
         public MediaTrackResult Result => describe() with { Packets = packets, PayloadBytes = bytes };
         internal MediaOperationProgress GetProgress(bool complete)
         {

@@ -30,6 +30,13 @@ namespace Mediana.Cli
             Environment.ExitCode = CliExitCodes.Success;
             try
             {
+                bool usesLibx264Name;
+                try { args = FfmpegMp4Arguments.Normalize(args, out usesLibx264Name); }
+                catch (ArgumentException exception)
+                {
+                    ConsoleApp.LogError(exception.Message);
+                    return CliExitCodes.Usage;
+                }
                 ConsoleApp.ConsoleAppBuilder app = ConsoleApp.Create();
                 app.ConfigureGlobalOptions((ref builder) =>
                 {
@@ -39,7 +46,7 @@ namespace Mediana.Cli
                     bool noColor = builder.AddGlobalOption<bool>("--no-color", "Disable colored diagnostic output.");
                     bool overwrite = builder.AddGlobalOption<bool>("--overwrite", "Overwrite existing output files without asking.");
                     bool assumeYes = builder.AddGlobalOption<bool>("-y|--yes", "Answer yes to all confirmation prompts.");
-                    return new CliSettings(level, noColor, overwrite, assumeYes);
+                    return new CliSettings(level, noColor, overwrite, assumeYes, usesLibx264Name);
                 });
                 app.UseFilter<CliLoggingFilter>();
                 app.ConfigureServices((context, configuration, services) =>

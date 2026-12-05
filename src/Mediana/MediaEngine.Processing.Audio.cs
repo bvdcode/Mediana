@@ -54,7 +54,19 @@ namespace Mediana
             }
             using AudioFrame first = await read(token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The selected audio interval contains no samples.");
-            AudioEncodingPcm converter = new(first.Format, request.Channels);
+            int? channels = request.Channels;
+            if (channels is null && request.DownmixSurroundToStereo && first.Format.Channels.Count > 2)
+            {
+                channels = 2;
+                request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: mixing {first.Format.Channels.Count} channels to stereo.");
+            }
+            IReadOnlyList<string>? order = channels.HasValue && request.AssumeConventionalSurroundOrder
+                ? AudioDownmix.GetConventionalSurroundOrder(first.Format) : null;
+            if (order is not null)
+            {
+                request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: assuming channel order {string.Join(", ", order)} for downmix.");
+            }
+            AudioEncodingPcm converter = new(first.Format, channels, order);
             AudioFrame? opening = input.Resources.Own(converter.Apply(first, input.Allocator, token));
             MediaTimestamp timestamp = opening.Timestamp ?? throw new NotSupportedException("Audio encoding requires known sample timestamps.");
             TimeBase clock = TimeBase.Common(timestamp.ReduceClock().TimeBase, new(1, opening.Format.SampleRate));
@@ -64,7 +76,8 @@ namespace Mediana
             IEncodedPacketSource source = new MediaEncodeSource<AudioFrame>(ReadPreparedAsync, encoder);
             if (request.PacketSelection is MediaTimeRange packetSelection) { source = new PresentationPacketWindow(source, packetSelection); }
             return new(source, () => new(stream.StreamIndex, encoder.Stream, frames, samples, 0, 0,
-                (encoder as IAudioEncoderTiming)?.PrimingSamples, (encoder as IAudioEncoderTiming)?.PaddingSamples));
+                (encoder as IAudioEncoderTiming)?.PrimingSamples, (encoder as IAudioEncoderTiming)?.PaddingSamples))
+            { HasCompleteEncodedAudio = request.PacketSelection is null };
 
             async ValueTask<AudioFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
             {

@@ -24,6 +24,10 @@ namespace Mediana.Codecs.Pcm
             {
                 throw new ArgumentException("The stream is not the expected PCM encoding.", nameof(stream));
             }
+            if (CodecId == PcmConfiguration.CodecId && stream.Format is PcmSampleBlockFormat storage)
+            {
+                return storage.GetMetadata();
+            }
             ExpectedFormat.Require(stream.Format);
             PcmConfiguration? configuration = ReadConfiguration(stream.Configuration.Span);
             if (configuration is null)

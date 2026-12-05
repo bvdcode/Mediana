@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs;
-using Mediana.Codecs.Aac;
 using Mediana.Codecs.Mp3;
 using Mediana.Containers;
 using Mediana.Containers.Mp3;
@@ -21,7 +20,7 @@ namespace Mediana.Cli
         {
             (IAudioEncoderFactory Encoder, IContainerWriterFactory Muxer) format = codec switch
             {
-                AudioCodecMode.Aac => (new AacEncoderFactory(new() { BitRate = bitRate }), new MpegTsWriterFactory()),
+                AudioCodecMode.Aac => (AudioEngineFactory.CreateAacEncoder(bitRate, logger), new MpegTsWriterFactory()),
                 AudioCodecMode.Mp3 => (new Mp3EncoderFactory(new() { BitRate = bitRate }), new Mp3WriterFactory()),
                 _ => throw new ArgumentOutOfRangeException(nameof(codec))
             };

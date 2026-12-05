@@ -58,6 +58,8 @@ From the download or extraction directory on Linux/macOS:
 ./mediana -i artwork.svg out.png
 ./mediana -i report.pdf page.png --page 1
 ./mediana -i input.mp4 frame.png --time-ms 250
+./mediana -i input.mp4 ready.mp4
+./mediana -i input.mkv ready.mp4 --video-codec H264 --video-quality 20 --audio-bit-rate 128000
 ./mediana -i input.mp4 output.ts
 ./mediana -i input.mp4 encoded.ts --video-codec H264 --video-only --qp 26
 ./mediana -i input.mp4 small.ts --video-codec H264 --video-only --width 640 --height 360
@@ -74,6 +76,46 @@ image, first-page or animation-canvas dimensions without rendering. PDF and DOCX
 are points (1/72 inch); animation metadata includes duration and frame rate. Image
 inspection reads bounded input and does not decode pixel data. Conversion options
 require an output path.
+
+For a self-contained classic MP4, the default MP4 output copies all tracks and
+metadata and places the movie index before the media data for progressive
+download. This includes subtitles and preserves compressed packets. Fragmented
+input and external media references are outside the relocation path.
+
+With `--video-codec H264`, MP4 output encodes the first video track to 8-bit
+4:2:0 and each available audio track to AAC-LC. Use `--stream` to select a
+different video or `--video-only` to omit audio. Mono and stereo retain their
+channel count. Surround sources are mixed to stereo with a warning. The default
+AAC bit budget is 128000 bits/s per track. If it exceeds the AAC-LC frame
+capacity for the output sample rate and channel count, the CLI uses the
+largest representable budget and reports the change. The managed encoder's adaptive
+`--video-quality` scale is 0–51, lower for finer quantization, with a default
+of 20. It uses six-frame lookahead and has its own quality/size curve.
+For Matroska PCM, integer samples may be 8, 16, 24 or 32 bits in either byte
+order, and IEEE floating-point samples may be 32 or 64 bits in little-endian
+order. During downmix the CLI interprets unassigned three-, five- and
+six-channel layouts as 2.1, 5.0 and 5.1 respectively and logs the assumed
+speaker order. Decoding PCM through the library preserves the original
+channels. Applications can opt into the same assumption for movie transcoding
+with `MovieTranscodeOptions.AssumeConventionalSurroundOrder`.
+
+The following single-input FFmpeg spellings also select these operations:
+
+```sh
+mediana -i "input.mp4" -map 0 -c copy -movflags +faststart "ready.mp4"
+mediana -i "input.mkv" -map 0:V:0 -map "0:a?" -c:v libx264 -pix_fmt yuv420p -crf 20 -c:a aac -profile:a aac_low -b:a 128k -movflags +faststart "ready.mp4"
+```
+
+`0:a?` includes every audio track that exists and permits a silent movie.
+`-c:v libx264` selects Mediana’s managed H.264 encoder. `-crf` selects its
+adaptive quality setting, with a different bitrate and quality curve from x264.
+
+The CLI fits odd picture dimensions to even 4:2:0 dimensions, preserves
+declared display aspect through pixel aspect ratio and reports the new size.
+YUV sources with unspecified range use limited range with a warning.
+
+The MP4 writer spools the encoded payload to a temporary file so the final
+index can precede the media even on sequential output streams.
 
 CLI inspection, audio/video conversion and HLS commands use shared resource
 settings without fixed megabyte or megapixel budgets. Individual buffers must

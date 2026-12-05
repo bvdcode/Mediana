@@ -19,8 +19,6 @@ namespace Mediana.Containers.Mp4
             StreamFormats.Aac.Require(stream.Format);
             Configuration = AacConfiguration.ReadAudioSpecificConfig(stream.Configuration.Span, out string? reason)
                 ?? throw new NotSupportedException(reason);
-            if (Configuration.SampleRate > ushort.MaxValue)
-            { throw new NotSupportedException("This audio sample entry requires a sampling frequency at most 65535 Hz."); }
         }
 
         public AacConfiguration Configuration { get; }
@@ -41,7 +39,8 @@ namespace Mediana.Containers.Mp4
             writer.UInt16((ushort)Configuration.ChannelCount);
             writer.UInt16(16);
             writer.Zeros(4);
-            writer.UInt32((uint)Configuration.SampleRate << 16);
+            // Frequencies outside the 16.16 field are conveyed by AudioSpecificConfig.
+            writer.UInt32(Configuration.SampleRate <= ushort.MaxValue ? (uint)Configuration.SampleRate << 16 : 0);
             int esds = writer.Full("esds");
             int configBytes = Stream.Configuration.Length;
             int decoderBytes = checked(13 + DescriptorBytes(configBytes));

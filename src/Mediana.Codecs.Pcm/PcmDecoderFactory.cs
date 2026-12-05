@@ -10,7 +10,7 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Pcm
 {
-    /// <summary>Decodes little-endian PCM with a WAVEFORMATEX or WAVEFORMATEXTENSIBLE configuration.</summary>
+    /// <summary>Decodes interleaved PCM described by container parameters or a WAVE format header.</summary>
     public class PcmDecoderFactory : IAudioDecoderFactory, IRandomAccessDecoderFactory
     {
         private readonly int maxSamplesPerFrame;
@@ -27,40 +27,38 @@ namespace Mediana.Codecs.Pcm
 
         public string? GetUnsupportedReason(EncodedStreamInfo stream)
         {
-            ArgumentNullException.ThrowIfNull(stream);
-            if (stream.Kind != MediaKind.Audio || stream.CodecId != CodecId)
-            {
-                return "The stream is not PCM audio.";
-            }
-            string? formatReason = ExpectedFormat.GetUnsupportedReason(stream.Format);
-            if (formatReason is not null)
-            {
-                return formatReason;
-            }
-            ReadConfiguration(stream.Configuration.Span, out string? reason);
+            Resolve(stream, out string? reason);
             return reason;
         }
 
         public IMediaCodec<MediaPacket, AudioFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)
         {
             ArgumentNullException.ThrowIfNull(allocator);
-            string? reason = GetUnsupportedReason(stream);
-            if (reason is not null)
-            {
-                throw new NotSupportedException(reason);
-            }
-            PcmConfiguration configuration = ReadConfiguration(stream.Configuration.Span, out reason)
-                ?? throw new NotSupportedException(reason);
+            PcmConfiguration configuration = Resolve(stream, out string? reason) ?? throw new NotSupportedException(reason);
             return new PcmDecoder(stream.StreamIndex, configuration, allocator, maxSamplesPerFrame);
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
         {
-            string? reason = GetUnsupportedReason(stream);
-            if (reason is not null) { throw new NotSupportedException(reason); }
-            PcmConfiguration configuration = ReadConfiguration(stream.Configuration.Span, out reason)
-                ?? throw new NotSupportedException(reason);
+            PcmConfiguration configuration = Resolve(stream, out string? reason) ?? throw new NotSupportedException(reason);
             return new PcmRandomAccessInspector(stream.StreamIndex, configuration.BlockAlignment);
+        }
+
+        private PcmConfiguration? Resolve(EncodedStreamInfo stream, out string? reason)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            if (stream.Kind != MediaKind.Audio || stream.CodecId != CodecId)
+            {
+                reason = "The stream is not PCM audio.";
+                return null;
+            }
+            if (CodecId == PcmConfiguration.CodecId && stream.Format is PcmSampleBlockFormat storage)
+            {
+                reason = null;
+                return PcmConfiguration.FromSampleBlocks(storage);
+            }
+            reason = ExpectedFormat.GetUnsupportedReason(stream.Format);
+            return reason is null ? ReadConfiguration(stream.Configuration.Span, out reason) : null;
         }
 
         protected virtual PcmConfiguration? ReadConfiguration(ReadOnlySpan<byte> bytes, out string? unsupportedReason) =>

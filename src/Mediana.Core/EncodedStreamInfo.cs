@@ -50,6 +50,8 @@ namespace Mediana.Core
 
         public int StreamIndex { get; }
         public MediaKind Kind { get; }
+        /// <summary>Declared output geometry and sample format when supplied by the video encoder.</summary>
+        public VideoFormat? VideoFormat { get; init; }
         public string CodecId { get; }
         public EncodedStreamFormat Format { get; }
         public TimeBase TimeBase { get; }

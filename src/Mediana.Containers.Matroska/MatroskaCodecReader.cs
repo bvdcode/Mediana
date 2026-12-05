@@ -128,8 +128,8 @@ namespace Mediana.Containers.Matroska
                 17 => MediaKind.Subtitle,
                 _ => MediaKind.Data
             };
-            if (((track.CodecId is "V_MPEG4/ISO/AVC" or "V_MPEGH/ISO/HEVC" or "V_MJPEG" or "V_VP8" or "V_VP9" or "V_AV1") && track.Type != 1) ||
-                ((track.CodecId is "A_AAC" or "A_MPEG/L3" or "A_AC3" or "A_EAC3" or "A_DTS" or "A_OPUS" or "A_FLAC" or "A_VORBIS") && track.Type != 2))
+            if (((track.CodecId is "V_MPEG4/ISO/AVC" or "V_MPEGH/ISO/HEVC" or "V_MJPEG" or "V_VP8" or "V_VP9" or "V_AV1" or "V_MPEG2") && track.Type != 1) ||
+                ((track.CodecId is "A_AAC" or "A_MPEG/L3" or "A_AC3" or "A_EAC3" or "A_DTS" or "A_OPUS" or "A_FLAC" or "A_VORBIS" or "A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") && track.Type != 2))
             {
                 throw new InvalidDataException("The Matroska codec and track type disagree.");
             }
@@ -154,9 +154,13 @@ namespace Mediana.Containers.Matroska
                 (1, "V_VP8") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect) =>
                     (kind, "vp8", StreamFormats.Vp8, aspect),
                 (1, "V_VP8") => (kind, track.CodecId, MatroskaStreamFormats.StoredFrames, null),
+                (1, "V_MPEG2") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect) =>
+                    (kind, "mpeg2video", StreamFormats.Mpeg2Picture, aspect),
                 (1, "V_MJPEG") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect, requireYuv420: false) =>
                     (kind, "mjpeg", StreamFormats.Mjpeg, aspect),
                 (1, "V_MJPEG") => (kind, track.CodecId, MatroskaStreamFormats.StoredFrames, null),
+                (2, "A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") when GetPcmStorage(track) is PcmSampleBlockFormat storage =>
+                    (kind, PcmConfiguration.CodecId, storage, null),
                 (2, "A_AAC") => (kind, AacConfiguration.CodecId, StreamFormats.Aac, null),
                 (2, "A_MPEG/L3") => (kind, Mp3FrameHeader.CodecId, StreamFormats.Mp3, null),
                 (2, "A_DTS") => (kind, DtsFrameHeader.CodecId, StreamFormats.Dts, null),
@@ -169,6 +173,19 @@ namespace Mediana.Containers.Matroska
                     throw new InvalidDataException("The Matroska codec and track type disagree."),
                 _ => (kind, track.CodecId, MatroskaStreamFormats.StoredFrames, null)
             };
+        }
+
+        private static PcmSampleBlockFormat? GetPcmStorage(MatroskaTrack track)
+        {
+            MatroskaAudioSettings audio = track.Audio!.Value;
+            bool floating = track.CodecId == "A_PCM/FLOAT/IEEE";
+            if (audio.BitDepth is not ulong bits || (floating ? bits is not (32 or 64) : bits is not (8 or 16 or 24 or 32)) ||
+                audio.SamplingFrequency is < 1 or > int.MaxValue || audio.SamplingFrequency != Math.Truncate(audio.SamplingFrequency) ||
+                audio.OutputSamplingFrequency != audio.SamplingFrequency || audio.Channels > int.MaxValue / (bits / 8))
+            {
+                return null;
+            }
+            return new((int)audio.SamplingFrequency, (int)audio.Channels, (int)bits, floating, track.CodecId == "A_PCM/INT/BIG");
         }
 
         private static int GetConfigurationSize(EbmlElement? element, long? sourceLength, bool required)

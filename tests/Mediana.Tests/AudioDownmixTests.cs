@@ -54,6 +54,20 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void UnassignedSurroundChannelsNeedAnExplicitSpeakerInterpretation()
+        {
+            AudioFormat discrete = new(96000, AudioSampleFormat.Signed32, AudioStorageLayout.Interleaved,
+                Enumerable.Range(1, 6).Select(index => $"discrete-{index}").ToArray());
+            Assert.Throws<NotSupportedException>(() => new AudioEncodingPcm(discrete, 2));
+            IReadOnlyList<string>? order = AudioDownmix.GetConventionalSurroundOrder(discrete);
+            Assert.Equal(new[] { "front-left", "front-right", "front-center", "low-frequency", "back-left", "back-right" }, order);
+            AudioEncodingPcm preparation = new(discrete, 2, order);
+            Assert.Equal(new[] { "front-left", "front-right" }, preparation.OutputFormat.Channels);
+            Assert.Equal("discrete-1", discrete.Channels[0]);
+            Assert.Null(AudioDownmix.GetConventionalSurroundOrder(preparation.OutputFormat));
+        }
+
+        [Fact]
         public void DuplicateSurroundRolesRequireExplicitMatrix()
         {
             AudioFormat input = new(48000, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, "side-left", "back-left");

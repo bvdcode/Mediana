@@ -17,7 +17,26 @@ namespace Mediana.Processing.Audio
         public static AudioChannelMixer CreateStereo(AudioFormat input, AudioSampleFormat outputSampleFormat = AudioSampleFormat.Float64) =>
             Create(input, true, outputSampleFormat);
 
-        private static AudioChannelMixer Create(AudioFormat input, bool stereo, AudioSampleFormat outputSampleFormat)
+        /// <summary>Returns conventional 2.1, 5.0 or 5.1 speaker assignments for ordered, unassigned channels.</summary>
+        public static IReadOnlyList<string>? GetConventionalSurroundOrder(AudioFormat input)
+        {
+            ArgumentNullException.ThrowIfNull(input);
+            int first = input.Channels[0] == "discrete-0" ? 0 : 1;
+            for (int index = 0; index < input.Channels.Count; index++)
+            {
+                if (input.Channels[index] != $"discrete-{index + first}") { return null; }
+            }
+            return input.Channels.Count switch
+            {
+                3 => ["front-left", "front-right", "low-frequency"],
+                5 => ["front-left", "front-right", "front-center", "back-left", "back-right"],
+                6 => ["front-left", "front-right", "front-center", "low-frequency", "back-left", "back-right"],
+                _ => null
+            };
+        }
+
+        internal static AudioChannelMixer Create(AudioFormat input, bool stereo, AudioSampleFormat outputSampleFormat,
+            IReadOnlyList<string>? speakerOrder = null)
         {
             ArgumentNullException.ThrowIfNull(input);
             string[] channels = stereo ? ["front-left", "front-right"] : ["front-center"];
@@ -26,7 +45,7 @@ namespace Mediana.Processing.Audio
             HashSet<string> roles = new(StringComparer.Ordinal);
             for (int index = 0; index < count; index++)
             {
-                string speaker = input.Channels[index];
+                string speaker = (speakerOrder ?? input.Channels)[index];
                 (string Role, double Mono, double Left, double Right) contribution = speaker switch
                 {
                     "front-left" => ("L", MinusThreeDecibels, 1, 0),
