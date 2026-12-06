@@ -53,6 +53,52 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void CavlcWindowResumesTheCheckedReaderAcrossPreventionBytes()
+        {
+            byte[] payload = Enumerable.Range(1, 160).Select(value => (byte)value).ToArray();
+            payload[56] = 0;
+            payload[57] = 0;
+            payload[58] = 3;
+            payload[59] = 2;
+            payload[^1] = 0x80;
+            H264BitReader expected = new(payload);
+            H264BitReader actual = new(payload);
+            Assert.Equal(expected.ReadBits(5), actual.ReadBits(5));
+            CompareDirect(ref expected, ref actual);
+
+            while (actual.BitPosition < 60 * 8)
+            {
+                Assert.Equal(expected.ReadBit(), actual.ReadBit());
+                if (actual.BitPosition == 55 * 8)
+                {
+                    Assert.False(actual.TryOpenCavlcWindow(out _, out _, out _));
+                }
+            }
+            CompareDirect(ref expected, ref actual);
+
+            const int contentBits = 158 * 8;
+            while (actual.BitPosition < contentBits)
+            {
+                Assert.Equal(expected.ReadBit(), actual.ReadBit());
+            }
+            actual.ReadTrailingBits();
+            expected.ReadTrailingBits();
+        }
+
+        private static void CompareDirect(ref H264BitReader expected, ref H264BitReader actual)
+        {
+            Assert.True(actual.TryOpenCavlcWindow(out ReadOnlySpan<byte> source, out int start, out int prefix));
+            H264CavlcDirectWindow window = new(source, prefix);
+            for (int index = 0; index < 4; index++)
+            {
+                window.Ensure(19);
+                Assert.Equal(expected.ReadBits(19), (uint)window.Read(19));
+            }
+            window.Commit(ref actual, start);
+            Assert.Equal(expected.BitPosition, actual.BitPosition);
+        }
+
+        [Fact]
         public void PrefetchedBytesRemainVisibleToEndOfPayloadValidation()
         {
             Assert.Throws<InvalidDataException>(() => ReadTrailing([0x80, 0x11, 0x22, 0x33]));

@@ -21,6 +21,35 @@ namespace Mediana.Codecs.H264
         private static readonly uint[] Groups = CreateGroups();
         private static readonly Vector128<byte>[] ShuffleMasks = CreateShuffleMasks();
 
+        internal static bool PlaceDirect(ref H264CavlcDirectWindow window, scoped ReadOnlySpan<int> levels,
+            scoped Span<int> output, int remaining, int zeros)
+        {
+            uint occupied = 0;
+            int position = remaining + zeros;
+            while (remaining > 1 && zeros != 0)
+            {
+                if (zeros == 1)
+                {
+                    window.Ensure(remaining - 1);
+                    occupied |= ReadSingleZero(window.Value, remaining, out int consumed);
+                    window.Skip(consumed);
+                    WriteCoefficients(levels, output, occupied);
+                    return true;
+                }
+                window.Ensure(LookupBits);
+                uint packed = LookupGroup(window.Value, remaining, zeros);
+                if (packed == 0)
+                {
+                    return false;
+                }
+                AddGroup(packed, ref occupied, ref position, ref remaining, ref zeros);
+                window.Skip((int)((packed >> 4) & 15));
+            }
+            occupied |= ((1u << remaining) - 1) << (position - remaining);
+            WriteCoefficients(levels, output, occupied);
+            return true;
+        }
+
         internal static void Place(ref H264BitReader bits, scoped ReadOnlySpan<int> levels, scoped Span<int> output, int remaining, int zeros)
         {
             Debug.Assert(levels.Length == Coefficients && output.Length is 15 or 16);
@@ -35,28 +64,18 @@ namespace Mediana.Codecs.H264
                 {
                     if (zeros == 1 && available >= remaining - 1)
                     {
-                        // With one zero left, the first zero bit gives its position among the remaining levels.
-                        int unchanged = Math.Min(remaining - 1, BitOperations.LeadingZeroCount(~window));
-                        int gap = remaining - 1 - unchanged;
-                        occupied |= ((1u << (remaining + 1)) - 1) ^ (1u << gap);
-                        int consumed = Math.Min(unchanged + 1, remaining - 1);
+                        occupied |= ReadSingleZero(window, remaining, out int consumed);
                         bits.ConsumeVlcPrefix(buffered - available + consumed);
                         WriteCoefficients(levels, output, occupied);
                         return;
                     }
-                    int start = (zeros << LookupBits) + (int)(window >> (64 - LookupBits));
-                    // The final level's run is implicit across all remaining zeros.
-                    uint packed = Groups[(start << GroupCountBits) + Math.Min(remaining - 2, MaximumGroupCount - 1)];
+                    uint packed = LookupGroup(window, remaining, zeros);
                     if (packed == 0)
                     {
                         break;
                     }
                     int length = (int)((packed >> 4) & 15);
-                    int count = (int)(packed & 15);
-                    occupied |= (packed >> 16) >> (Coefficients - position);
-                    position -= ((int)(packed >> 12) & 15) + 1;
-                    zeros = (int)(packed >> 8) & 15;
-                    remaining -= count;
+                    AddGroup(packed, ref occupied, ref position, ref remaining, ref zeros);
                     window <<= length;
                     available -= length;
                 }
@@ -77,6 +96,33 @@ namespace Mediana.Codecs.H264
             }
             occupied |= ((1u << remaining) - 1) << (position - remaining);
             WriteCoefficients(levels, output, occupied);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static uint ReadSingleZero(ulong window, int remaining, out int consumed)
+        {
+            // With one zero left, the first zero bit gives its position among the remaining levels.
+            int unchanged = Math.Min(remaining - 1, BitOperations.LeadingZeroCount(~window));
+            int gap = remaining - 1 - unchanged;
+            consumed = Math.Min(unchanged + 1, remaining - 1);
+            return ((1u << (remaining + 1)) - 1) ^ (1u << gap);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static uint LookupGroup(ulong window, int remaining, int zeros)
+        {
+            int start = (zeros << LookupBits) + (int)(window >> (64 - LookupBits));
+            // The final level's run is implicit across all remaining zeros.
+            return Groups[(start << GroupCountBits) + Math.Min(remaining - 2, MaximumGroupCount - 1)];
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void AddGroup(uint packed, ref uint occupied, ref int position, ref int remaining, ref int zeros)
+        {
+            occupied |= (packed >> 16) >> (Coefficients - position);
+            position -= ((int)(packed >> 12) & 15) + 1;
+            zeros = (int)(packed >> 8) & 15;
+            remaining -= (int)(packed & 15);
         }
 
         private static uint[] CreateGroups()
