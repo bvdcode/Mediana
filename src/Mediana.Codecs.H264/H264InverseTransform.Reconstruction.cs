@@ -12,6 +12,8 @@ namespace Mediana.Codecs.H264
     {
         // Two inverse butterflies amplify a coefficient by at most (7/2)^2 before rounding.
         private const int MaximumVectorInput = 1 << 27;
+        private const int MaximumVectorLevel = 16384;
+        private static readonly (Vector128<int> Even, Vector128<int> Odd)[] FrameScales = CreateFrameScales();
 
         internal static bool TryReconstructFrame4x4(ReadOnlySpan<int> scanned, int qp, int? scaledDc,
             ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> pixels, int stride, bool hasAc = false)
@@ -46,12 +48,10 @@ namespace Mediana.Codecs.H264
             ReadOnlySpan<byte> prediction, int predictionStride, bool hasAc, out Vector128<byte> result)
         {
             ReadOnlySpan<int> ac = scaledDc.HasValue ? scanned : scanned[1..];
-            int index = qp % 6;
-            int shift = qp / 6;
-            int even = ScaleEven[index] << shift;
-            long dc = scaledDc ?? (long)scanned[0] * even;
+            ref readonly (Vector128<int> Even, Vector128<int> Odd) scale = ref FrameScales[qp];
             if (!hasAc && !ac.ContainsAnyExcept(0))
             {
+                long dc = scaledDc ?? (long)scanned[0] * scale.Even.GetElement(0);
                 int delta = checked((int)((dc + 32) >> 6));
                 Vector128<byte> predicted = LoadRows(prediction, predictionStride);
                 result = delta >= 0 ? Vector128.AddSaturate(predicted, Vector128.Create((byte)Math.Min(255, delta)))
@@ -59,35 +59,41 @@ namespace Mediana.Codecs.H264
             }
             else
             {
-                // Even the largest 8-bit scale (29 << 8) keeps these levels inside the butterfly bound.
-                if (dc is < -MaximumVectorInput or > MaximumVectorInput || ac.ContainsAnyExceptInRange(-16384, 16384))
+                if (scaledDc is < -MaximumVectorInput or > MaximumVectorInput)
                 {
                     result = default;
                     return false;
                 }
-                int mixed = ScaleMixed[index] << shift;
-                int odd = ScaleOdd[index] << shift;
-                Vector128<int> evenColumn = Vector128.Create(even, mixed, even, mixed);
-                Vector128<int> oddColumn = Vector128.Create(mixed, odd, mixed, odd);
                 Vector128<int> a, b, c, d;
-                if (Sse41.IsSupported && scaledDc is null)
+                if (Sse41.IsSupported && scanned.Length == (scaledDc.HasValue ? 15 : 16))
                 {
-                    DeinterleaveScan(scanned, out a, out b, out c, out d);
+                    if (!TryDeinterleaveBoundedScan(scanned, scaledDc.HasValue, out a, out b, out c, out d))
+                    {
+                        result = default;
+                        return false;
+                    }
                 }
                 else
                 {
+                    long dc = scaledDc ?? (long)scanned[0] * scale.Even.GetElement(0);
+                    if (dc is < -MaximumVectorInput or > MaximumVectorInput ||
+                        ac.ContainsAnyExceptInRange(-MaximumVectorLevel, MaximumVectorLevel))
+                    {
+                        result = default;
+                        return false;
+                    }
                     a = Vector128.Create(scaledDc.HasValue ? 0 : scanned[0], ac[1], ac[2], ac[8]);
                     b = Vector128.Create(ac[0], ac[3], ac[7], ac[9]);
                     c = Vector128.Create(ac[4], ac[6], ac[10], ac[13]);
                     d = Vector128.Create(ac[5], ac[11], ac[12], ac[14]);
                 }
-                a *= evenColumn;
-                b *= oddColumn;
-                c *= evenColumn;
-                d *= oddColumn;
+                a *= scale.Even;
+                b *= scale.Odd;
+                c *= scale.Even;
+                d *= scale.Odd;
                 if (scaledDc.HasValue)
                 {
-                    a = a.WithElement(0, (int)dc);
+                    a = a.WithElement(0, scaledDc.Value);
                 }
                 InverseButterfly(ref a, ref b, ref c, ref d);
                 H264TransformMatrix.Transpose(ref a, ref b, ref c, ref d);
@@ -107,11 +113,44 @@ namespace Mediana.Codecs.H264
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void DeinterleaveScan(ReadOnlySpan<int> scanned, out Vector128<int> a, out Vector128<int> b,
-            out Vector128<int> c, out Vector128<int> d)
+        private static bool TryDeinterleaveBoundedScan(ReadOnlySpan<int> scanned, bool separateDc,
+            out Vector128<int> a, out Vector128<int> b, out Vector128<int> c, out Vector128<int> d)
         {
-            DeinterleaveScan(Vector128.Create(scanned), Vector128.Create(scanned[4..]), Vector128.Create(scanned[8..]),
-                Vector128.Create(scanned[12..]), out a, out b, out c, out d);
+            ref int input = ref MemoryMarshal.GetReference(scanned);
+            Vector128<int> scan0 = Vector128.LoadUnsafe(ref input);
+            nuint start = separateDc ? 3u : 4u;
+            if (separateDc)
+            {
+                scan0 = Sse2.ShiftLeftLogical128BitLane(scan0.AsByte(), 4).AsInt32();
+            }
+            Vector128<int> scan1 = Vector128.LoadUnsafe(ref input, start);
+            Vector128<int> scan2 = Vector128.LoadUnsafe(ref input, start + 4);
+            Vector128<int> scan3 = Vector128.LoadUnsafe(ref input, start + 8);
+            Vector128<uint> largest = Sse41.Max(Sse41.Max(Ssse3.Abs(scan0), Ssse3.Abs(scan1)),
+                Sse41.Max(Ssse3.Abs(scan2), Ssse3.Abs(scan3)));
+            if (largest != Sse41.Min(largest, Vector128.Create((uint)MaximumVectorLevel)))
+            {
+                a = b = c = d = default;
+                return false;
+            }
+            DeinterleaveScan(scan0, scan1, scan2, scan3, out a, out b, out c, out d);
+            return true;
+        }
+
+        private static (Vector128<int> Even, Vector128<int> Odd)[] CreateFrameScales()
+        {
+            int count = new H264Quantizer(8).Maximum + 1;
+            (Vector128<int> Even, Vector128<int> Odd)[] factors = new (Vector128<int>, Vector128<int>)[count];
+            for (int qp = 0; qp < factors.Length; qp++)
+            {
+                int index = qp % 6;
+                int shift = qp / 6;
+                int even = ScaleEven[index] << shift;
+                int mixed = ScaleMixed[index] << shift;
+                int odd = ScaleOdd[index] << shift;
+                factors[qp] = (Vector128.Create(even, mixed, even, mixed), Vector128.Create(mixed, odd, mixed, odd));
+            }
+            return factors;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
