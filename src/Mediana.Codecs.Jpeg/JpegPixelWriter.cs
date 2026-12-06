@@ -45,6 +45,11 @@ namespace Mediana.Codecs.Jpeg
                 throw new ArgumentException("The JPEG pixel destination is too short.", nameof(pixels));
             }
             token.ThrowIfCancellationRequested();
+            if (!preserveCmyk && color == JpegColorSpace.YCbCr && orientation == OrthogonalTransform.Identity && centered &&
+                JpegYcbcrWriter.TryWriteCentered(image, pixels, token))
+            {
+                return;
+            }
             int width = orientation.SwapsAxes ? image.Height : image.Width;
             int height = orientation.SwapsAxes ? image.Width : image.Height;
             for (int y = 0; y < height; y++)
@@ -87,11 +92,7 @@ namespace Mediana.Codecs.Jpeg
                         }
                         else if (color is JpegColorSpace.YCbCr or JpegColorSpace.Ycck)
                         {
-                            int cb = second - 128;
-                            int cr = third - 128;
-                            pixel[0] = Clamp(first + ((91881 * cr + 32768) >> 16));
-                            pixel[1] = Clamp(first - ((22554 * cb + 46802 * cr + 32768) >> 16));
-                            pixel[2] = Clamp(first + ((116130 * cb + 32768) >> 16));
+                            JpegYcbcrWriter.WriteRgb(pixel, first, second, third);
                         }
                         else if (color is JpegColorSpace.Cmyk or JpegColorSpace.InvertedCmyk)
                         {
@@ -130,7 +131,5 @@ namespace Mediana.Codecs.Jpeg
             }
             token.ThrowIfCancellationRequested();
         }
-
-        private static byte Clamp(int value) => (byte)Math.Clamp(value, 0, 255);
     }
 }
