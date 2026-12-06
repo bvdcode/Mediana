@@ -67,8 +67,10 @@ The FFmpeg reference for `CVFC1_Sony_C` requires `-flags +unaligned` to
 preserve the native 300 × 168 crop. The complete 50-picture decode then
 matches Mediana and the archive's `CVFC1_Sony_C_nogray.yuv`.
 
-`CAMACI3_Sony_C` is the remaining sample mismatch. It decodes 17 MBAFF
-pictures. FFmpeg matches the packaged YUV and all Mediana luma planes
-are identical to it. Chroma differs on 13 pictures.
+`CAMACI3_Sony_C` was the sole sample mismatch in this run. FFmpeg and
+the packaged YUV matched on all 17 pictures. Mediana's luma matched on
+all 17, with chroma differences on 13. The following
+[MBAFF chroma DC comparison](../2026-12-06-avc-mbaff-chroma-dc/README.md)
+records the fix and the complete inventory recheck.
 
 [Inventory by archive member](inventory.jsonl)

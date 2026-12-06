@@ -1,0 +1,60 @@
+{
+  "revision": "ec1246de",
+  "mediana_sha256": "621a40eccb9395dba7f92865aa3a35fd3060fe9a21fd452e25b023eb172f67e7",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "avc-decode-bosphorus-mbaff-720p",
+      "input": "bosphorus-mbaff-720p.h264",
+      "output_extension": ".framehash",
+      "description": "UVG Bosphorus \u00b7 bosphorus-mbaff-720p.h264 \u00b7 stream 0 \u00b7 h264 High yuv420p 1280x720",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "e3521b88a0cfa4ed7b0758007ec9a6c7e74f299f2a3a565de44cd0484bc497f1",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "avc-decode-bosphorus-mbaff-720p",
+      "filename": "bosphorus-mbaff-720p.h264",
+      "bytes": 1346742,
+      "sha256": "e3521b88a0cfa4ed7b0758007ec9a6c7e74f299f2a3a565de44cd0484bc497f1"
+    }
+  ],
+  "alternative_revision": "dbf8f0d1"
+}
