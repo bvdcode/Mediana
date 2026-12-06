@@ -29,6 +29,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 | VP9 Profile 0 on all 214 FATE WebM inputs | Mediana and FFmpeg 6.1.1 with two segmentation regressions measured separately | [Inventory, timing checks and paired measurements](results/2026-12-06-vp9-fate-profile0/README.md) |
 | Complete ITU AVC Annex B vectors from Constrained Baseline through High 4:2:2 | FFmpeg 6.1.1 and packaged reconstructed YUV | [CPU, elapsed time, peak RSS and native frame checks](results/2026-12-06-avc-itu/README.md) |
 | ITU AVC Professional Profiles | FFmpeg 6.1.1 | [38-stream inventory and four paired High 10 / High 4:2:2 Intra measurements](results/2026-12-06-avc-itu-professional/README.md) |
+| ITU AVC 14-bit 4:4:4 with jointly coded planes | FFmpeg 6.1.1 | [CAVLC Intra, High 4:4:4 Intra and Predictive decode](results/2026-12-06-avc-itu-444-14bit/README.md) |
 | H.264 MBAFF with constrained intra chroma DC | Mediana before and after the correction, plus FFmpeg 6.1.1 and ITU YUV | [Timing, native frame validation and AVC inventory recheck](results/2026-12-06-avc-mbaff-chroma-dc/README.md) |
 | Complete MPEG-4 Visual quarter-sample decode | Mediana before and after vector filtering, plus FFmpeg 6.1.1 | [CPU profiles, elapsed time, peak RSS and output validation](results/2026-12-06-mpeg4-quarter-sample/README.md) |
 | HEVC motion-field storage and AV1 reconstruction kernels | Mediana builds before and after codec changes | [HEVC decode allocations](../hevc-decoding.md) · [AV1 kernel timings](../av1-sample-precision.md) |

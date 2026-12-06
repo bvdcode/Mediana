@@ -1,7 +1,8 @@
 # H.264 Annex B decoding on ITU Professional Profiles
 
 [H.264 Annex B comparisons](../../video-avc-annexb.md) ·
-[AVCv1 and Fidelity Range Extensions](../2026-12-06-avc-itu/README.md)
+[AVCv1 and Fidelity Range Extensions](../2026-12-06-avc-itu/README.md) ·
+[14-bit 4:4:4 follow-up](../2026-12-06-avc-itu-444-14bit/README.md)
 
 The [ITU Professional Profiles collection](https://www.itu.int/wftp3/av-arch/jvt-site/draft_conformance/Professional_profiles/)
 contains 38 Annex B streams. The inventory identifies each original stream by
@@ -19,7 +20,7 @@ Comparisons use native visible samples from FFmpeg 6.1.1.
 | High 4:4:4 Intra | 7 | — | 14-bit samples. Four streams also use separate colour planes |
 | High 4:4:4 Predictive | 10 | — | 14-bit samples. Five streams also use separate colour planes |
 
-Mediana rejects the 24 14-bit streams. The first diagnostic is the unsupported
+Mediana `ec1246de` rejects the 24 14-bit streams. The first diagnostic is the unsupported
 sample depth in 21 streams and unsupported slice groups in three. The latter
 three also signal transform bypass in their opening SPS. FFmpeg decodes all 11
 streams that code the colour components jointly. Its decoder reports that it

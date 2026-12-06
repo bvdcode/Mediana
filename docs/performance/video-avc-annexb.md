@@ -7,7 +7,8 @@ Annex B workloads decode elementary streams. Frame hashes validate native
 samples in display order. These streams carry no container timestamps.
 
 [ITU AVCv1 and FRExt](results/2026-12-06-avc-itu/README.md) ·
-[ITU Professional Profiles](results/2026-12-06-avc-itu-professional/README.md)
+[ITU Professional Profiles](results/2026-12-06-avc-itu-professional/README.md) ·
+[ITU 14-bit 4:4:4](results/2026-12-06-avc-itu-444-14bit/README.md)
 
 <!-- comparisons:start -->
 
@@ -29,5 +30,8 @@ samples in display order. These streams carry no container timestamps.
 | <a id="avc-decode-itu-professional-high10-1080p"></a>`avc-decode-itu-professional-high10-1080p` | decode: Complete 10-picture 1080p ITU Annex B High 10 Intra input | Partial | ordinary | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 563 ms / 495 ms / 83 MB | 1,439 ms / 1,437 ms / 45 MB | +190.3% | +155.5% | [Measurements](results/2026-12-06-avc-itu-professional/README.md) · All 10 native frame hashes match FFmpeg. No container timestamps |
 | <a id="avc-decode-itu-professional-high422-720p"></a>`avc-decode-itu-professional-high422-720p` | decode: Complete 10-picture 720p ITU Annex B High 4:2:2 Intra, 10-bit input | Partial | ordinary | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 446 ms / 412 ms / 75 MB | 521 ms / 521 ms / 34 MB | +26.4% | +16.9% | [Measurements](results/2026-12-06-avc-itu-professional/README.md) · All 10 native frame hashes match FFmpeg. No container timestamps |
 | <a id="avc-decode-itu-professional-high422-1080p"></a>`avc-decode-itu-professional-high422-1080p` | decode: Complete 10-picture 1080p ITU Annex B High 4:2:2 Intra, 10-bit input | Partial | ordinary | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 701 ms / 578 ms / 94 MB | 1,720 ms / 1,730 ms / 63 MB | +199.2% | +145.4% | [Measurements](results/2026-12-06-avc-itu-professional/README.md) · All 10 native frame hashes match FFmpeg. No container timestamps |
+| <a id="avc-decode-itu-ppcv444i3-2008"></a>`avc-decode-itu-ppcv444i3-2008` | decode: 120-picture 1080p ITU Annex B 14-bit RGB CAVLC 4:4:4 Intra | Partial | heavy | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 9,126 ms / 4,938 ms / 140 MB | 16,427 ms / 12,033 ms / 94 MB | +143.7% | +80.0% | [Measurements](results/2026-12-06-avc-itu-444-14bit/README.md) · All 120 native frame hashes match. No container timestamps |
+| <a id="avc-decode-itu-pph444i3-2008"></a>`avc-decode-itu-pph444i3-2008` | decode: 120-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Intra | Partial | heavy | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 9,736 ms / 6,910 ms / 114 MB | 16,862 ms / 16,868 ms / 80 MB | +144.1% | +73.2% | [Measurements](results/2026-12-06-avc-itu-444-14bit/README.md) · All 120 native frame hashes match. No container timestamps |
+| <a id="avc-decode-itu-pph444p3-2008"></a>`avc-decode-itu-pph444p3-2008` | decode: 118-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Predictive | Partial | heavy | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 11,732 ms / 9,092 ms / 136 MB | 23,872 ms / 21,754 ms / 255 MB | +139.3% | +103.5% | [Measurements](results/2026-12-06-avc-itu-444-14bit/README.md) · All 118 native frame hashes match. No container timestamps |
 
 <!-- comparisons:end -->
