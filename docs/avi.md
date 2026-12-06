@@ -57,8 +57,9 @@ removed. Uncoded pictures that advance presentation are rejected explicitly.
 Every split packet retains the original physical chunk extent for validation
 when read. Ordinary MPEG-4 AVI retains prefix-only clock indexing.
 
-Field-subdivided indexes and MJPEG packets containing several pictures are
-rejected. The decoder's [JPEG picture requirements](mjpeg.md) also apply.
+Complete-chunk indexes can carry a paired-field [AVI1 Motion JPEG picture](mjpeg.md).
+Field-subdivided indexes and packets containing multiple complete pictures
+remain outside the supported mapping.
 
 The independent interleaved MJPEG/PCM corpus verifies every packet's bytes,
 stream, offset, timestamp and duration against FFprobe. The complete public

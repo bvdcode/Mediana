@@ -7,17 +7,26 @@ tracks with progressive display geometry map to this representation without
 requiring `CodecPrivate`, following the
 [Matroska codec mapping](https://www.matroska.org/technical/codec_specs.html#v_mjpeg).
 
-Each packet carries one complete JPEG picture with its own quantization and
+Ordinary packets carry one complete JPEG picture with its own quantization and
 Huffman tables. Baseline, extended sequential and progressive eight-bit Huffman
 pictures reuse the existing grayscale/RGB/YCbCr JPEG decoding path. The output is
 straight RGBA8 with the packet's timestamp and duration. JPEG image orientation,
 density and application metadata do not override video container presentation.
 Explicit container SAR, primaries and transfer labels are retained. YCbCr-to-RGB
 output currently requires the full-range BT.601 JPEG interpretation; other native
-component matrices, interlaced field pairs, arithmetic/lossless JPEG and abbreviated
-table-dependent pictures are rejected.
+component matrices and arithmetic/lossless JPEG are outside this decoder's scope.
 
-Random-access inspection verifies complete picture markers and self-contained
+[OpenDML AVI1](https://www.jmcgowan.com/odmlff2.pdf#page=37) packets may contain one
+baseline picture or two equal-height baseline fields. Both the original APP0
+layout and the layout with field lengths are supported. AVI1 supplies the
+standard Huffman tables when they are absent from the packet. Each field retains
+its own quantization tables. Two fields write directly into alternate rows of
+the same RGBA frame. Unlabelled AVI1 pairs use bottom-field-first row order, as
+in the [FATE AVI1 reference](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/tests/ref/fate/mjpeg-ticket3229).
+An explicit top-field-first stream description supplies the other order.
+Single-field capture and field-subdivided AVI indexes remain open.
+
+Random-access inspection verifies complete picture or field-pair framing and
 JPEG header/table declarations without reconstructing samples. No previous
 picture or entropy state is retained. Backpressure permits one pending output;
 returned frames survive codec reset/disposal. Component planes share one owned

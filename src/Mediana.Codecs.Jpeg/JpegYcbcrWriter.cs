@@ -17,7 +17,7 @@ namespace Mediana.Codecs.Jpeg
         private const int ChromaRound = 8;
         private const int ChromaLanes = 8;
 
-        internal static bool TryWriteCentered(in JpegSampleLayout image, Span<byte> pixels, CancellationToken token)
+        internal static bool TryWriteCentered(in JpegSampleLayout image, Span<byte> pixels, int stride, CancellationToken token)
         {
             if (image.Components.Count != 3)
             {
@@ -34,14 +34,14 @@ namespace Mediana.Codecs.Jpeg
             }
 
             bool verticallySubsampled = cb.Vertical != luma.Vertical;
-            int outputStride = image.Width * 4;
+            int rowBytes = image.Width * 4;
             for (int y = 0; y < image.Height; y++)
             {
                 token.ThrowIfCancellationRequested();
                 ReadOnlySpan<byte> samples = luma.Samples.Span.Slice(y * luma.SampleStride, image.Width);
                 JpegChromaRow cbRow = new(cb, y, verticallySubsampled);
                 JpegChromaRow crRow = new(cr, y, verticallySubsampled);
-                WriteRow(samples, cbRow, crRow, pixels.Slice(y * outputStride, outputStride));
+                WriteRow(samples, cbRow, crRow, pixels.Slice(y * stride, rowBytes));
             }
             token.ThrowIfCancellationRequested();
             return true;

@@ -25,9 +25,19 @@ namespace Mediana.Codecs.Jpeg
         {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Format != StreamFormats.Mjpeg) { return null; }
+            Avi1JpegHeader? avi1 = Avi1JpegHeader.Read(prefix);
+            if (avi1?.FieldNumber == 2) { throw new InvalidDataException("AVI1 Motion JPEG is missing its first field."); }
+            if (avi1?.EncodedLength > 0)
+            {
+                prefix = prefix[..Math.Min(avi1.Value.EncodedLength, prefix.Length)];
+            }
             using JpegDocument document = new(prefix.ToArray(), new JpegDecodeOptions(), null, null, CancellationToken.None);
             byte? marker = document.ReadFramePrefix();
             if (marker is null || document.Components.Count is not (1 or 3)) { return null; }
+            if (avi1 is not null && marker != 192)
+            {
+                throw new NotSupportedException("AVI1 Motion JPEG requires baseline sequential JPEG.");
+            }
             VideoChromaSampling sampling = VideoChromaSampling.Monochrome;
             VideoPixelFormat? format = null;
             if (document.Components.Count == 3)
@@ -59,8 +69,11 @@ namespace Mediana.Codecs.Jpeg
                 194 => "Progressive",
                 _ => throw new InvalidOperationException("Unexpected JPEG start of frame.")
             };
-            VideoStreamConfiguration description = new(document.Width, document.Height, sampling, 8,
+            bool interleaved = avi1?.FieldNumber == 1;
+            int height = interleaved ? document.Height * 2 : document.Height;
+            VideoStreamConfiguration description = new(document.Width, height, sampling, 8,
                 sampling == VideoChromaSampling.Monochrome ? null : 8,
+                isProgressive: avi1 is null ? null : !interleaved,
                 sampleAspectRatio: stream.AspectRatioDescription?.Resolve(null),
                 color: new(Range: ColorRange.Full))
             {

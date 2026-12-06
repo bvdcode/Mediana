@@ -34,27 +34,30 @@ namespace Mediana.Codecs.Jpeg
         }
 
         internal static void Write(in JpegSampleLayout image, Span<byte> pixels, JpegColorSpace color, CancellationToken token,
-            bool preserveCmyk = false) =>
-            Write(image, pixels, color, token, OrthogonalTransform.Identity, true, preserveCmyk);
+            bool preserveCmyk = false, int? destinationStride = null) =>
+            Write(image, pixels, color, token, OrthogonalTransform.Identity, true, preserveCmyk, destinationStride);
 
         private static void Write(in JpegSampleLayout image, Span<byte> pixels, JpegColorSpace color, CancellationToken token,
-            OrthogonalTransform orientation, bool centered, bool preserveCmyk = false)
+            OrthogonalTransform orientation, bool centered, bool preserveCmyk, int? destinationStride = null)
         {
-            if (pixels.Length < (long)image.Width * image.Height * 4)
+            int width = orientation.SwapsAxes ? image.Height : image.Width;
+            int height = orientation.SwapsAxes ? image.Width : image.Height;
+            int rowBytes = checked(width * 4);
+            int stride = destinationStride ?? rowBytes;
+            if (stride < rowBytes || pixels.Length < (long)(height - 1) * stride + rowBytes)
             {
                 throw new ArgumentException("The JPEG pixel destination is too short.", nameof(pixels));
             }
             token.ThrowIfCancellationRequested();
             if (!preserveCmyk && color == JpegColorSpace.YCbCr && orientation == OrthogonalTransform.Identity && centered &&
-                JpegYcbcrWriter.TryWriteCentered(image, pixels, token))
+                JpegYcbcrWriter.TryWriteCentered(image, pixels, stride, token))
             {
                 return;
             }
-            int width = orientation.SwapsAxes ? image.Height : image.Width;
-            int height = orientation.SwapsAxes ? image.Width : image.Height;
             for (int y = 0; y < height; y++)
             {
                 token.ThrowIfCancellationRequested();
+                Span<byte> row = pixels.Slice(y * stride, rowBytes);
                 int sourceX = orientation.SourceX(0, y, image.Width);
                 int sourceY = orientation.SourceY(0, y, image.Height);
                 JpegSampleCursor firstSamples = new(image, image.Components[0], sourceX, sourceY, orientation, centered);
@@ -73,7 +76,7 @@ namespace Mediana.Codecs.Jpeg
                 for (int x = 0; x < width; x++)
                 {
                     int first = firstSamples.ReadNext();
-                    Span<byte> pixel = pixels.Slice((y * width + x) * 4, 4);
+                    Span<byte> pixel = row.Slice(x * 4, 4);
                     if (image.Components.Count == 1)
                     {
                         pixel[0] = (byte)first;

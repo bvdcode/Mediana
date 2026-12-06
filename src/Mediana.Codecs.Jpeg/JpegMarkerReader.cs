@@ -8,6 +8,7 @@ namespace Mediana.Codecs.Jpeg
     internal class JpegMarkerReader(ReadOnlyMemory<byte> encoded, int maximumMarkers, CancellationToken token)
     {
         private int markers;
+        internal int MarkersRead => markers;
         internal int Position { get; set; }
         internal ReadOnlyMemory<byte> Encoded { get; } = encoded;
 
