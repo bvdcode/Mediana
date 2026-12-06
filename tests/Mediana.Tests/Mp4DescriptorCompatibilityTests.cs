@@ -14,6 +14,36 @@ namespace Mediana.Tests
     public class Mp4DescriptorCompatibilityTests
     {
         [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        [InlineData(6)]
+        public async Task DecoderWrapperMayOverlapTheFollowingSlDescriptor(int overlap)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp4", "avc-aac.mp4"));
+            int esds = bytes.AsSpan().IndexOf("esds"u8);
+            byte[] header = [4, 0x80, 0x80, 0x80, 23];
+            int decoder = bytes.AsSpan(esds, 46).IndexOf(header);
+            Assert.True(decoder >= 0);
+            bytes[esds + decoder + header.Length - 1] += (byte)overlap;
+            List<string> warnings = [];
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Mp4ReaderFactory(new() { WarningHandler = warnings.Add }))
+                .AddAudioDecoder(new AacDecoderFactory()).Build();
+            await using RandomAccessStreamByteSource source = new(new MemoryStream(bytes));
+            await using AudioSession audio = await engine.OpenAudioAsync(source, 1);
+            Assert.Equal(Convert.FromHexString("118856E500"), audio.Stream.Configuration.ToArray());
+            using AudioFrame frame = Assert.IsType<AudioFrame>(await audio.ReadFrameAsync());
+            Assert.Equal(48000, frame.Format.SampleRate);
+            Assert.Contains("esds", Assert.Single(warnings), StringComparison.Ordinal);
+
+            MediaEngine strict = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Strict
+            })).Build();
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await strict.OpenContainerAsync(source));
+        }
+
+        [Theory]
         [InlineData(3)]
         [InlineData(4)]
         [InlineData(5)]
