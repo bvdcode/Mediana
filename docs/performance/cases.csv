@@ -201,3 +201,7 @@ vp9-decode-fate-p3-12bit-yuv444,webm-file;vp9-p3,decode,"Complete 10-picture FAT
 vp9-encode-profile1,webm-file;vp9-p1,encode,Source sequence to 8-bit 4:4:4 VP9 Profile 1 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
 vp9-encode-profile2,webm-file;vp9-p2,encode,Source sequence to 10-bit 4:2:0 VP9 Profile 2 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
 vp9-encode-profile3,webm-file;vp9-p3,encode,Source sequence to 10-bit 4:4:4 VP9 Profile 3 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
+vp9-decode-foreman-p1,webm-file;vp9-p1,decode,"300-picture 352×288 Foreman VP9 Profile 1 WebM, 8-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-bosphorus-p1,webm-file;vp9-p1,decode,"120-picture 1280×720 UVG Bosphorus VP9 Profile 1 WebM, 8-bit 4:4:4",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-bosphorus-p2,webm-file;vp9-p2,decode,"120-picture 1920×1080 UVG Bosphorus VP9 Profile 2 WebM, 10-bit 4:2:0",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-bosphorus-p3,webm-file;vp9-p3,decode,"120-picture 960×540 UVG Bosphorus VP9 Profile 3 WebM, 12-bit 4:4:4",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
