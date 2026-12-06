@@ -22,6 +22,16 @@ namespace Mediana.Codecs.Av1.Tests
         public void RectangularTransformsKeepIndependentRowAndColumnPrecision(int bitDepth) =>
             Av1TransformPrecisionTestInput.VerifyTwoDimensions(Data, bitDepth);
 
+        [Fact]
+        public void Adst4ChecksTheAccumulatorBeforeRounding()
+        {
+            int[] values = [0, 6030, 29990, 0];
+            Av1InverseTransform.Transform(values, type: 1, precision: 16);
+            Assert.Equal([32768, -4749, -24484, 13250], values);
+            values = [0, 6031, 29990, 0];
+            Assert.Throws<InvalidDataException>(() => Av1InverseTransform.Transform(values, type: 1, precision: 16));
+        }
+
         [Theory]
         [InlineData(8)]
         [InlineData(10)]
