@@ -682,5 +682,63 @@
       "output": "{output}"
     },
     "input_sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+  },
+  {
+    "id": "vp9-decode-fate-p0-retained-map",
+    "input": "vp9-test-vectors/vp90-2-trac4359.webm",
+    "output_extension": ".framehash",
+    "description": "FATE VP9 Profile 0 retains its segmentation map across blocks of different sizes",
+    "mediana": {
+      "tool": "mediana_operations",
+      "arguments": [
+        "video-corpus",
+        "{input}",
+        "{output}",
+        "0"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "alternative": {
+      "tool": "ffmpeg",
+      "arguments": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-threads",
+        "2",
+        "-copyts",
+        "-noautorotate",
+        "-i",
+        "{input}",
+        "-map",
+        "0:0",
+        "-an",
+        "-sn",
+        "-dn",
+        "-c:v",
+        "rawvideo",
+        "-pix_fmt",
+        "yuv420p",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "-1",
+        "-threads",
+        "1",
+        "-f",
+        "framehash",
+        "-hash",
+        "sha256",
+        "{output}"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "input_sha256": "890ce25e55364c533f9e86991f4091574c17684881d10416be95030a3036240d",
+    "reference_pcm_order": []
   }
 ]

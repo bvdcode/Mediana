@@ -154,10 +154,11 @@ Mediana.OperationComparison video-pooled input.mp4 output.sha256
 
 ## External video corpus
 
-The FATE regression manifest pins 12 tracks by input SHA-256. It covers AVC in
+The FATE regression manifest pins 13 tracks by input SHA-256. It covers AVC in
 MP4, QuickTime and Matroska, including High 10, 4:4:4, signed composition offsets,
 fragmented MP4 and a 5,401-frame sequence. It also covers HEVC and AV1 in MP4,
-ProRes in QuickTime, Theora in Ogg and VP8 in WebM.
+ProRes in QuickTime, Theora in Ogg and VP8 and VP9 in WebM. The VP9 input
+checks segmentation maps retained across pictures with different block sizes.
 Obtain the files from the [FFmpeg FATE suite](https://fate-suite.ffmpeg.org/).
 Keep the original directory structure in the input root and create the scratch directory.
 
