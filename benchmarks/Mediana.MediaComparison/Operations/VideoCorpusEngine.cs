@@ -27,7 +27,7 @@ namespace Mediana.OperationComparison
 {
     internal static class VideoCorpusEngine
     {
-        internal static MediaEngine Create() => new MediaEngineBuilder()
+        internal static MediaEngine Create(Av1DecoderOptions? av1 = null) => new MediaEngineBuilder()
             .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
             .AddContainer(new MatroskaReaderFactory())
             .AddContainer(new AviReaderFactory(new()
@@ -46,7 +46,7 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new H264DecoderFactory())
             .AddVideoDecoder(new H264AnnexBDecoderFactory())
             .AddVideoDecoder(new HevcDecoderFactory())
-            .AddVideoDecoder(new Av1DecoderFactory())
+            .AddVideoDecoder(new Av1DecoderFactory(av1 ?? new()))
             .AddVideoDecoder(new Vp8DecoderFactory())
             .AddVideoDecoder(new Vp9DecoderFactory())
             .AddVideoDecoder(new Mpeg2DecoderFactory())

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers;
+using Mediana.Codecs.Av1;
 using Mediana.Codecs.H264;
 using Mediana.Containers.Av1;
 using Mediana.Containers.Ogg;
@@ -132,12 +133,21 @@ namespace Mediana.OperationComparison
                     _ => throw new ArgumentException("Use video-decode-count input [frames [hash-output]].")
                 };
             }
-            if (arguments.Length == 4 && arguments[0] is "video-corpus" or "video-corpus-yuv")
+            if (arguments.Length is 4 or 6 && arguments[0] is "video-corpus" or "video-corpus-yuv")
             {
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
+                Av1DecoderOptions? av1 = null;
+                if (arguments.Length == 6)
+                {
+                    av1 = new()
+                    {
+                        OperatingPointIndex = int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture),
+                        OutputAllSpatialLayers = bool.Parse(arguments[5])
+                    };
+                }
                 return VideoComparison.RunAsync(arguments[1], arguments[2], pooled: true, streamIndex: streamIndex,
-                    budget: long.MaxValue, engine: VideoCorpusEngine.Create(), allowUnknownDuration: true,
+                    budget: long.MaxValue, engine: VideoCorpusEngine.Create(av1), allowUnknownDuration: true,
                     allowUnknownPresentationTime: true, writePixels: arguments[0] == "video-corpus-yuv");
             }
             if (arguments.Length == 4 && arguments[0] == "audio-corpus")

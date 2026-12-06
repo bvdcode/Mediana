@@ -200,6 +200,8 @@ The framehash writer uses an exact common clock for each presentation timestamp
 and duration. A `#tb 0:` record applies to frames up to the next clock record.
 Use `Mediana.OperationComparison video-corpus-yuv input output.yuv stream-index`
 to compare native sample values outside the timed framehash runs.
+For scalable AV1, append the operating-point index and `true` to emit every
+shown spatial layer, or `false` to emit the last shown layer of each unit.
 
 ### Argon AV1 regression
 
