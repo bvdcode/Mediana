@@ -71,6 +71,7 @@ low-background pairs on performance cores.
 | --- | --- |
 | Choose a NuGet module | [Package catalog](https://github.com/bvdcode/Mediana/blob/main/docs/packages.md) |
 | Check which formats and operations work | [Format coverage](https://github.com/bvdcode/Mediana/blob/main/docs/formats/README.md) |
+| Configure input validation and warnings | [Input compatibility](https://github.com/bvdcode/Mediana/blob/main/docs/input-compatibility.md) |
 | Decode or convert media and create HLS streams | [Audio](https://github.com/bvdcode/Mediana/blob/main/docs/audio-guide.md) · [Video](https://github.com/bvdcode/Mediana/blob/main/docs/video-guide.md) · [Streaming](https://github.com/bvdcode/Mediana/blob/main/docs/streaming-guide.md) |
 | Work with images, documents, or 3D models | [Images and APK icons](https://github.com/bvdcode/Mediana/blob/main/docs/image-guide.md) · [Documents](https://github.com/bvdcode/Mediana/blob/main/docs/documents.md) · [3D models](https://github.com/bvdcode/Mediana/blob/main/docs/mesh.md) |
 | Build from source or read the architecture | [Build and test](https://github.com/bvdcode/Mediana/blob/main/docs/building.md) · [Architecture](https://github.com/bvdcode/Mediana/blob/main/docs/architecture.md) |

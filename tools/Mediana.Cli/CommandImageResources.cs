@@ -15,18 +15,11 @@ namespace Mediana.Cli
         internal static int MaximumBufferLength => Array.MaxLength;
         internal static int MaximumRgbaPixels => Array.MaxLength / 4;
         internal static ImageOpenOptions OpenOptions { get; } = new();
-        internal static VisualExportOptions ExportOptions { get; } = new()
-        {
-            ColorResolver = PreviewColorPolicy.Resolve,
-            ToneMapping = new(),
-            InterlacedField = VideoFieldSelection.Leading,
-            UnspecifiedSampleAspectRatio = SampleAspectRatio.Square
-        };
+        internal static VisualExportOptions ExportOptions { get; } = new();
         internal static MediaOpenOptions ProbeOptions => CommandMediaResources.OpenOptions;
         internal static OpenXmlPackageOptions PackageOptions { get; } = new();
         internal static PdfReaderOptions PdfReaderOptions { get; } = new()
         {
-            AllowTrailingJpegData = true,
             MaximumInputBytes = Array.MaxLength,
             MaximumDecodedBytes = Array.MaxLength,
             MaximumImageBytes = Array.MaxLength,

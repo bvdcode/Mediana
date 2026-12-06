@@ -37,10 +37,10 @@ namespace Mediana.Cli
             ArgumentNullException.ThrowIfNull(logger);
             Action<string> warningHandler = message => logger.LogWarning("{Warning}", message);
             return CreateBuilder(timestampMode)
-                .AddVideoDecoder(new H264DecoderFactory(new() { IgnoreInconsistentPictureTiming = true }, warningHandler))
-                .AddVideoDecoder(new H264AnnexBDecoderFactory(new() { IgnoreInconsistentPictureTiming = true }, warningHandler))
+                .AddVideoDecoder(new H264DecoderFactory(null, warningHandler))
+                .AddVideoDecoder(new H264AnnexBDecoderFactory(null, warningHandler))
                 .AddVideoDecoder(new HevcDecoderFactory())
-                .AddVideoDecoder(new ProResDecoderFactory(new() { RecoverLegacyAlpha = true }, warningHandler))
+                .AddVideoDecoder(new ProResDecoderFactory(null, warningHandler))
                 .AddVideoDecoder(new DvDecoderFactory())
                 .AddVideoDecoder(new Ffv1DecoderFactory())
                 .AddVideoDecoder(new MjpegDecoderFactory(warningHandler: warningHandler))
@@ -63,7 +63,6 @@ namespace Mediana.Cli
             .AddContainer(new AiffReaderFactory())
             .AddContainer(new MatroskaReaderFactory(new()
             {
-                AllowTrailingZeroPadding = true,
                 WarningHandler = LogContainerWarning
             }))
             .AddContainer(new AviReaderFactory())
@@ -71,9 +70,9 @@ namespace Mediana.Cli
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new OggReaderFactory())
-            .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode }));
+            .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = LogContainerWarning }));
 
-        private static void LogContainerWarning(string message)
+        internal static void LogContainerWarning(string message)
         {
             if (ConsoleAppFramework.ConsoleApp.ServiceProvider?.GetService(typeof(ILogger)) is ILogger logger)
             {

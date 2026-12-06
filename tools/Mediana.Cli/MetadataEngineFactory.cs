@@ -49,7 +49,7 @@ namespace Mediana.Cli
             .AddStreamMetadataReader(new MicrosoftMpeg4StreamMetadataReader(MicrosoftMpeg4Configuration.Version3CodecId))
             .AddStreamMetadataReader(new MicrosoftMpeg4StreamMetadataReader(MicrosoftMpeg4Configuration.Wmv2CodecId))
             .AddStreamMetadataReader(new MjpegStreamMetadataReader())
-            .AddStreamMetadataReader(new H264StreamMetadataReader())
+            .AddStreamMetadataReader(new H264StreamMetadataReader(new() { WarningHandler = ContainerEngineFactory.LogContainerWarning }))
             .Build();
     }
 }
