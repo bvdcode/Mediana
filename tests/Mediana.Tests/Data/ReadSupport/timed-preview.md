@@ -42,3 +42,10 @@ ffmpeg -f lavfi -i testsrc2=size=96x64:rate=50:duration=0.32 -an \
 ffmpeg -threads 1 -i mpeg2-422-interlaced.m2v -map 0:v:0 -pix_fmt yuv422p \
   -fps_mode passthrough -threads 1 -f rawvideo - | gzip -n -9 > mpeg2-422-interlaced.yuv.gz
 ```
+
+`mpeg2-field-pairs.m2v` is a synthetic 16×32 MPEG-2 Main sequence at 25 Hz.
+The first pair has an I top field and P bottom field predicted from it with
+zero motion. The second has distinct I fields in bottom-first order. The
+last picture is progressive with its first field repeated. All intra blocks
+use DC coefficients only. FFmpeg 6.1.1 decodes the three surfaces to native
+`yuv420p` SHA-256 `ec2fe50a5a869c87bae5d98353d97a0f9e72d4db16a73c3fa555bb718b4d3684`.

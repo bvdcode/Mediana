@@ -3,10 +3,11 @@
 
 namespace Mediana.Codecs.Mpeg2
 {
-    internal enum Mpeg2FrameMotion
+    internal enum Mpeg2MotionMode
     {
         Field,
         Frame,
-        DualPrime
+        DualPrime,
+        SplitField
     }
 }

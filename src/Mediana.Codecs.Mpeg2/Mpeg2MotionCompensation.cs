@@ -28,23 +28,30 @@ namespace Mediana.Codecs.Mpeg2
         public static void ApplyField(Span<byte> target, ReadOnlySpan<byte> source, Mpeg2Sequence sequence,
             int macroblock, Mpeg2MotionVector vector, int targetParity, int referenceParity, bool average)
         {
+            int x = macroblock % sequence.Columns * 16;
+            int y = macroblock / sequence.Columns * 8;
+            ApplyFieldRegion(target, source, sequence, x, y, 8, vector, targetParity, referenceParity, average);
+        }
+
+        public static void ApplyFieldRegion(Span<byte> target, ReadOnlySpan<byte> source, Mpeg2Sequence sequence,
+            int x, int y, int height, Mpeg2MotionVector vector, int targetParity, int referenceParity, bool average)
+        {
             if (source.IsEmpty) { throw new InvalidDataException("An MPEG-2 predicted picture has no reference."); }
-            int x = macroblock % sequence.Columns;
-            int y = macroblock / sequence.Columns;
             int luma = sequence.LumaBytes;
             int chroma = sequence.ChromaBytes;
             int lumaStride = sequence.LumaStride;
             int chromaStride = sequence.ChromaStride;
-            int chromaHeight = sequence.ChromaBlockHeight >> 1;
+            int chromaHeight = height >> sequence.ChromaVerticalShift;
+            int chromaY = y >> sequence.ChromaVerticalShift;
             int chromaVertical = vector.Y / (1 << sequence.ChromaVerticalShift);
             int targetChromaRow = targetParity * chromaStride;
             int referenceChromaRow = referenceParity * chromaStride;
             WriteBlock(target[(targetParity * lumaStride)..luma], source[(referenceParity * lumaStride)..luma], lumaStride,
-                x * 16, y * 8, 16, 8, vector.X, vector.Y, average, rowStep: 2);
+                x, y, 16, height, vector.X, vector.Y, average, rowStep: 2);
             WriteBlock(target[(luma + targetChromaRow)..(luma + chroma)], source[(luma + referenceChromaRow)..(luma + chroma)], chromaStride,
-                x * 8, y * chromaHeight, 8, chromaHeight, vector.X / 2, chromaVertical, average, rowStep: 2);
+                x / 2, chromaY, 8, chromaHeight, vector.X / 2, chromaVertical, average, rowStep: 2);
             WriteBlock(target[(luma + chroma + targetChromaRow)..], source[(luma + chroma + referenceChromaRow)..], chromaStride,
-                x * 8, y * chromaHeight, 8, chromaHeight, vector.X / 2, chromaVertical, average, rowStep: 2);
+                x / 2, chromaY, 8, chromaHeight, vector.X / 2, chromaVertical, average, rowStep: 2);
         }
 
         private static void WriteBlock(Span<byte> target, ReadOnlySpan<byte> source, int stride,

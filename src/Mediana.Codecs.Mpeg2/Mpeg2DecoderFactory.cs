@@ -8,7 +8,7 @@ using Mediana.Formats;
 
 namespace Mediana.Codecs.Mpeg2
 {
-    /// <summary>Decodes progressive and interlaced MPEG-2 frame pictures in Simple, Main and 4:2:2 profiles.</summary>
+    /// <summary>Decodes MPEG-2 frame pictures and complementary field pictures in Simple, Main and 4:2:2 profiles.</summary>
     public class Mpeg2DecoderFactory : IVideoDecoderFactory
     {
         public string ImplementationId => "mediana.mpeg2video";

@@ -15,6 +15,7 @@ namespace Mediana.Codecs.Mpeg2
         private VideoFrame? past;
         private VideoFrame? future;
         private VideoFrame? output;
+        private Mpeg2PendingField? pendingField;
         private MediaTimestamp? nextTime = stream.PresentationOrigin;
         private bool complete;
 
@@ -24,7 +25,8 @@ namespace Mediana.Codecs.Mpeg2
             {
                 return CodecInputStatus.OutputRequired;
             }
-            VideoFrame frame = DecodePicture(input, cancellationToken, out Mpeg2PictureKind kind);
+            VideoFrame? frame = DecodePicture(input, cancellationToken, out Mpeg2PictureKind kind);
+            if (frame is null) { return CodecInputStatus.Accepted; }
             if (kind == Mpeg2PictureKind.Bidirectional)
             {
                 using (frame)
@@ -58,6 +60,12 @@ namespace Mediana.Codecs.Mpeg2
 
         public void CompleteInput()
         {
+            if (pendingField is not null)
+            {
+                pendingField.Surface.Dispose();
+                pendingField = null;
+                throw new InvalidDataException("The MPEG-2 stream ends before the complementary field.");
+            }
             if (!complete && future is not null)
             {
                 Emit(future);
@@ -78,14 +86,18 @@ namespace Mediana.Codecs.Mpeg2
             output?.Dispose();
             past?.Dispose();
             future?.Dispose();
+            pendingField?.Surface.Dispose();
+            pendingField = null;
             output = past = future = null;
         }
 
-        private VideoFrame DecodePicture(MediaPacket packet, CancellationToken token, out Mpeg2PictureKind kind)
+        private VideoFrame? DecodePicture(MediaPacket packet, CancellationToken token, out Mpeg2PictureKind kind)
         {
             Mpeg2StartCodes units = new(packet.Data.Span);
             Mpeg2PictureHeader? picture = null;
-            WritableMediaBuffer? surface = null;
+            Mpeg2PendingField? firstField = pendingField;
+            WritableMediaBuffer? surface = firstField?.Surface;
+            pendingField = null;
             int nextMacroblock = 0;
             try
             {
@@ -95,12 +107,15 @@ namespace Mediana.Codecs.Mpeg2
                     switch (code)
                     {
                         case 0xb3 when picture is null:
+                            if (firstField is not null) { throw new InvalidDataException("An MPEG-2 sequence begins between paired fields."); }
                             sequence = Mpeg2Sequence.Read(payload);
                             break;
+                        case 0xb8 when picture is null && firstField is not null:
+                            throw new InvalidDataException("An MPEG-2 GOP begins between paired fields.");
                         case 0x00 when picture is null:
                             picture = Mpeg2PictureHeader.Read(payload);
                             break;
-                        case 0xb5 when surface is null:
+                        case 0xb5 when nextMacroblock == 0:
                             ReadExtension(payload, picture);
                             break;
                         case >= 0x01 and <= 0xaf:
@@ -109,21 +124,30 @@ namespace Mediana.Codecs.Mpeg2
                             {
                                 throw new InvalidDataException("The MPEG-2 slice has no picture coding extension.");
                             }
+                            if (nextMacroblock == 0 && firstField is not null)
+                            {
+                                ValidatePair(firstField.Picture, picture, configuration.LowDelay);
+                            }
                             surface ??= allocator.Allocate(configuration.SurfaceBytes);
-                            nextMacroblock = ReadSlice(configuration, picture, surface, code, payload, nextMacroblock, token);
+                            nextMacroblock = ReadSlice(configuration, picture, surface, firstField is not null, code, payload, nextMacroblock, token);
                             break;
                     }
                 }
 
                 Mpeg2Sequence decoded = RequireSequence();
-                if (picture is null || surface is null || nextMacroblock != decoded.Columns * decoded.Rows)
+                if (picture is null || surface is null || nextMacroblock != decoded.Columns * decoded.PictureRows(picture.Field is not null))
                 {
-                    throw new InvalidDataException("The MPEG-2 picture does not cover the entire frame.");
+                    throw new InvalidDataException("The MPEG-2 slices do not cover the entire picture.");
                 }
                 kind = picture.Kind;
+                if (picture.Field is not null && firstField is null)
+                {
+                    pendingField = new(picture, surface, packet.PresentationTime);
+                    surface = null;
+                    return null;
+                }
                 using MediaBuffer pixels = surface.Publish();
-                VideoFormat format = decoded.Format(stream, picture.ScanMode);
-                return new(format, pixels, decoded.Planes(format), packet.PresentationTime, decoded.FrameDuration);
+                return PublishPicture(decoded, picture, pixels, firstField, packet.PresentationTime);
             }
             finally
             {
@@ -131,7 +155,7 @@ namespace Mediana.Codecs.Mpeg2
             }
         }
 
-        private int ReadSlice(Mpeg2Sequence configuration, Mpeg2PictureHeader picture, WritableMediaBuffer surface,
+        private int ReadSlice(Mpeg2Sequence configuration, Mpeg2PictureHeader picture, WritableMediaBuffer surface, bool secondField,
             byte code, ReadOnlySpan<byte> payload, int nextMacroblock, CancellationToken token)
         {
             VideoFrame? forward = picture.Kind switch
@@ -143,7 +167,7 @@ namespace Mediana.Codecs.Mpeg2
             };
             VideoFrame? backward = picture.Kind == Mpeg2PictureKind.Bidirectional ? future : null;
             Mpeg2SliceDecoder slices = new(configuration, picture, surface.Span,
-                ReferencePixels(forward, configuration), ReferencePixels(backward, configuration));
+                ReferencePixels(forward, configuration), ReferencePixels(backward, configuration), secondField);
             return slices.Read(code, payload, nextMacroblock, token);
         }
 
@@ -178,13 +202,72 @@ namespace Mediana.Codecs.Mpeg2
                 case 5 or 9 or 10:
                     throw new NotSupportedException("MPEG-2 scalable video is not supported.");
                 case 8 when picture is not null:
-                    picture.ReadCodingExtension(ref bits);
+                    picture.ReadCodingExtension(ref bits, RequireSequence().Progressive);
                     break;
             }
         }
 
         private Mpeg2Sequence RequireSequence() => sequence is { Extended: true } current
             ? current : throw new InvalidDataException("The MPEG-2 picture has no extended sequence header.");
+
+        private static void ValidatePair(Mpeg2PictureHeader first, Mpeg2PictureHeader second, bool lowDelay)
+        {
+            if (second.Field is null || first.Field == second.Field ||
+                first.Kind != second.Kind && !(first.Kind == Mpeg2PictureKind.Intra && second.Kind == Mpeg2PictureKind.Predictive))
+            {
+                throw new InvalidDataException("The MPEG-2 field pair has incompatible picture types or parity.");
+            }
+            if (first.TemporalReference != second.TemporalReference)
+            {
+                if (lowDelay) { throw new NotSupportedException("MPEG-2 low-delay field pairs with variable display periods are not supported."); }
+                throw new InvalidDataException("The MPEG-2 field pair has inconsistent temporal references.");
+            }
+        }
+
+        private VideoFrame PublishPicture(Mpeg2Sequence sequence, Mpeg2PictureHeader picture, MediaBuffer pixels,
+            Mpeg2PendingField? firstField, MediaTimestamp? timestamp)
+        {
+            VideoScanMode scanMode = picture.ScanMode;
+            MediaDuration duration = sequence.FrameDuration;
+            VideoFramePresentation? presentation = null;
+            if (firstField is not null)
+            {
+                VideoFieldParity parity = firstField.Picture.Field!.Value;
+                scanMode = parity switch
+                {
+                    VideoFieldParity.Top => VideoScanMode.TopFieldFirst,
+                    VideoFieldParity.Bottom => VideoScanMode.BottomFieldFirst,
+                    _ => throw new InvalidOperationException("Unexpected MPEG-2 field parity.")
+                };
+                presentation = VideoFramePresentation.Fields(parity, 2, VideoSourceScan.Interlaced);
+                timestamp = firstField.Timestamp ?? StartOfFieldPair(timestamp, sequence.FieldClock);
+            }
+            else if (picture.RepeatFirstField)
+            {
+                if (sequence.Progressive)
+                {
+                    int count = picture.TopFieldFirst ? 3 : 2;
+                    presentation = VideoFramePresentation.Frames(count, VideoSourceScan.Progressive);
+                    duration = new(count, duration.TimeBase);
+                }
+                else
+                {
+                    VideoFieldParity parity = picture.TopFieldFirst ? VideoFieldParity.Top : VideoFieldParity.Bottom;
+                    presentation = VideoFramePresentation.Fields(parity, 3, VideoSourceScan.Progressive);
+                    duration = new(3, sequence.FieldClock);
+                }
+            }
+            VideoFormat format = sequence.Format(stream, scanMode);
+            return new(format, pixels, sequence.Planes(format), timestamp, duration, presentation);
+        }
+
+        private static MediaTimestamp? StartOfFieldPair(MediaTimestamp? second, TimeBase fieldClock)
+        {
+            if (second is not MediaTimestamp end) { return null; }
+            TimeBase clock = TimeBase.Common(end.TimeBase, fieldClock);
+            long field = new MediaTimestamp(1, fieldClock).Rescale(clock, TimestampRounding.TowardZero).Value;
+            return new(checked(end.Rescale(clock, TimestampRounding.TowardZero).Value - field), clock);
+        }
 
         private void Emit(VideoFrame frame)
         {

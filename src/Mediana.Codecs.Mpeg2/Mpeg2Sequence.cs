@@ -12,12 +12,14 @@ namespace Mediana.Codecs.Mpeg2
         private int aspectCode;
         private int rateNumerator;
         private int rateDenominator;
-        private bool progressiveSequence;
         private VideoColorInfo color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
         public int Width { get; private set; }
         public int Height { get; private set; }
         public int Columns => (Width + 15) / 16;
-        public int Rows => progressiveSequence ? (Height + 15) / 16 : 2 * ((Height + 31) / 32);
+        public bool Progressive { get; private set; }
+        public bool LowDelay { get; private set; }
+        public int Rows => Progressive ? (Height + 15) / 16 : 2 * ((Height + 31) / 32);
+        public int PictureRows(bool field) => field ? Rows / 2 : Rows;
         public int LumaStride => Columns * 16;
         public int ChromaStride => Columns * 8;
         public int ChromaVerticalShift { get; private set; } = 1;
@@ -29,6 +31,7 @@ namespace Mediana.Codecs.Mpeg2
         public bool Extended { get; private set; }
         public Mpeg2Quantization Quantization { get; } = new();
         public MediaDuration FrameDuration => new(1, new(rateDenominator, rateNumerator));
+        public TimeBase FieldClock => new(rateDenominator, checked(2 * rateNumerator));
 
         public static Mpeg2Sequence Read(ReadOnlySpan<byte> payload)
         {
@@ -62,13 +65,14 @@ namespace Mediana.Codecs.Mpeg2
         {
             if (Extended) { throw new InvalidDataException("Duplicate MPEG-2 sequence extension."); }
             int profile = bits.Read(8);
-            progressiveSequence = bits.Flag();
+            Progressive = bits.Flag();
             int chroma = bits.Read(2);
             Width |= bits.Read(2) << 12;
             Height |= bits.Read(2) << 12;
             bits.Skip(12);
             bits.ReadMarker();
-            bits.Skip(9);
+            bits.Skip(8);
+            LowDelay = bits.Flag();
             rateNumerator *= bits.Read(2) + 1;
             rateDenominator *= bits.Read(5) + 1;
             if (Width == 0 || Height == 0) { throw new InvalidDataException("Invalid MPEG-2 sequence dimensions."); }
