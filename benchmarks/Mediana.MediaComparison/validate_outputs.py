@@ -9,6 +9,7 @@ import argparse
 import io
 import json
 import math
+import re
 import wave
 from collections.abc import Callable
 from pathlib import Path
@@ -63,6 +64,27 @@ def compare_samples(
     }
 
 
+def compare_audio_hashes(left: Path, right: Path) -> dict[str, int | str]:
+    """Verify the complete native PCM stream using the same SHA-256 digest."""
+    mediana = re.fullmatch(
+        r"frames=([1-9][0-9]*); samples=([1-9][0-9]*); bytes=([1-9][0-9]*); sha256=([0-9a-f]{64})",
+        left.read_text(encoding="ascii").strip(),
+    )
+    reference = re.fullmatch(
+        r"SHA256=([0-9a-f]{64})", right.read_text(encoding="ascii").strip()
+    )
+    if mediana is None or reference is None:
+        raise ValueError("Expected a complete audio SHA-256 record for each decoder")
+    if mediana[4] != reference[1]:
+        raise ValueError("Decoded audio SHA-256 differs")
+    return {
+        "representation": "native PCM SHA-256",
+        "samples_per_channel": int(mediana[2]),
+        "decoded_bytes": int(mediana[3]),
+        "pcm_sha256": mediana[4],
+    }
+
+
 def validate_pair(
     left: Path, right: Path, source: Path | None = None
 ) -> dict[str, int | float | str]:
@@ -101,6 +123,8 @@ def validate_pair(
             return metrics
     if left.suffix == ".framehash":
         return {**compare_frames(left, right)}
+    if left.suffix == ".audiohash":
+        return compare_audio_hashes(left, right)
     if left.suffix in {".ts", ".m3u8"}:
         if source is None:
             raise ValueError("Original input is required for transport validation")

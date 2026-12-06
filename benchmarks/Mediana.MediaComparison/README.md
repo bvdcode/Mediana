@@ -254,3 +254,8 @@ and retained allocator bytes. Compare complete fresh processes, with identical
 sample representation and explicit reference threading. ALAC output is signed32;
 DTS Core output is float32 in coded speaker order. Hashes across different lossy
 reconstructions require a separate numerical PCM comparison.
+
+For lossless packed audio, a paired workload can use the `.audiohash` output
+extension. The operation client provides the native PCM digest and sample count.
+FFmpeg provides the digest with `-f hash -hash sha256` after decoding to the
+same PCM format. The validator checks the full digest for equality.

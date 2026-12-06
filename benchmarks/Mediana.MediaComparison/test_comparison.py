@@ -94,6 +94,26 @@ class ProcessMeasurementTests(unittest.TestCase):
 class SampleValidationTests(unittest.TestCase):
     """Compare decoded data rather than file-container identity."""
 
+    def test_audio_hash_requires_a_complete_matching_digest(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "mediana.audiohash"
+            right = Path(directory) / "reference.audiohash"
+            digest = "a" * 64
+            left.write_text(f"frames=4; samples=44100; bytes=352800; sha256={digest}\n")
+            right.write_text(f"SHA256={digest}\n")
+            result = validate_pair(left, right)
+            self.assertEqual(44100, result["samples_per_channel"])
+            self.assertEqual(352800, result["decoded_bytes"])
+            self.assertEqual(digest, result["pcm_sha256"])
+
+            right.write_text(f"SHA256={'b' * 64}\n")
+            with self.assertRaisesRegex(ValueError, "Decoded audio SHA-256 differs"):
+                validate_pair(left, right)
+
+            right.write_text(f"SHA256={digest[:63]}\n")
+            with self.assertRaisesRegex(ValueError, "Expected a complete audio"):
+                validate_pair(left, right)
+
     def test_signed_pcm_subtraction_does_not_overflow(self) -> None:
         result = compare_samples(
             io.BytesIO(struct.pack("<hh", -32768, 32767)).read,
