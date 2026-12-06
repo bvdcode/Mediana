@@ -12,10 +12,11 @@ namespace Mediana.Images.Metadata
     public class TiffImageMetadataReader : ImageMetadataReader
     {
         public override string ImplementationId => "tiff.managed.metadata";
-        public override int ProbeLength => 4;
-        public override bool CanRead(ReadOnlySpan<byte> prefix, long? encodedLength = null) => prefix.Length >= 4
-            && ((prefix.StartsWith("II"u8) && IsIdentifier(BinaryPrimitives.ReadUInt16LittleEndian(prefix[2..])))
-                || (prefix.StartsWith("MM"u8) && IsIdentifier(BinaryPrimitives.ReadUInt16BigEndian(prefix[2..]))));
+        public override int ProbeLength => TiffDirectoryReader.StandardProbeLength;
+        public override bool CanRead(ReadOnlySpan<byte> prefix, long? encodedLength = null) =>
+            TiffDirectoryReader.RecognizesImage(prefix, encodedLength) || prefix.Length >= 4
+            && ((prefix.StartsWith("II"u8) && IsRawIdentifier(BinaryPrimitives.ReadUInt16LittleEndian(prefix[2..])))
+                || (prefix.StartsWith("MM"u8) && IsRawIdentifier(BinaryPrimitives.ReadUInt16BigEndian(prefix[2..]))));
 
         public override ImageInspection Inspect(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default) =>
             InspectTiff(encoded, false, cancellationToken);
@@ -69,6 +70,6 @@ namespace Mediana.Images.Metadata
             { ContainerExifOrientation = document.Orientation };
         }
 
-        private static bool IsIdentifier(ushort identifier) => identifier is 42 or 43 or 0x4f52 or 0x5352 or 0x55;
+        private static bool IsRawIdentifier(ushort identifier) => identifier is 0x4f52 or 0x5352 or 0x55;
     }
 }

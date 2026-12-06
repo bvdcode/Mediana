@@ -3,10 +3,12 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Mediana.Codecs.Tiff;
 using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
 using Mediana.Core.Video;
 using Mediana.Images.Dicom;
+using Mediana.Images.Metadata;
 
 namespace Mediana.Codecs.Raster.Tests
 {
@@ -53,6 +55,21 @@ namespace Mediana.Codecs.Raster.Tests
             Assert.Equal(new SampleAspectRatio(1, 2), frame.Format.SampleAspectRatio);
             Assert.Equal(Rgba(255, 128, 0), frame.Data.ToArray());
             Assert.Throws<NotSupportedException>(() => decoder.Decode(input, new() { PageIndex = 1 }, allocator));
+        }
+
+        [Fact]
+        public async Task TiffPreambleWithAnOutOfBoundsDirectoryDoesNotInterfereWithDicomRecognition()
+        {
+            byte[] input = Image(true, "MONOCHROME2", 2, 8, [0, 254]);
+            "II*\0"u8.CopyTo(input);
+            BinaryPrimitives.WriteUInt32LittleEndian(input.AsSpan(4), (uint)input.Length);
+            TiffImageDecoder tiff = new();
+            DicomImageDecoder dicom = new();
+            TiffImageMetadataReader inspector = new();
+            Assert.False(inspector.CanRead(input.AsSpan(0, inspector.ProbeLength), input.Length));
+            ImageDecodeContext context = new([tiff, dicom]);
+            using VideoFrame preview = await context.DecodeAsync(input, new(), new(8));
+            Assert.Equal(Rgba(0, 254), preview.Data.ToArray());
         }
 
         [Theory]

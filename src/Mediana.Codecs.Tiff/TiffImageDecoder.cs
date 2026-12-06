@@ -17,10 +17,10 @@ namespace Mediana.Codecs.Tiff
     public partial class TiffImageDecoder : ISynchronousImageDecoder, IImageInfoReader
     {
         public string ImplementationId => "tiff.managed.image";
-        public int ProbeLength => 4;
+        public int ProbeLength => TiffDirectoryReader.StandardProbeLength;
         public ImageDecoderFeatures Features => ImageDecoderFeatures.Pages;
-        public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) => prefix.StartsWith("II*\0"u8)
-            || prefix.StartsWith("MM\0*"u8) || prefix.StartsWith("II+\0"u8) || prefix.StartsWith("MM\0+"u8);
+        public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) =>
+            TiffDirectoryReader.RecognizesImage(prefix, encodedLength);
         public ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
         {
             return ValueTask.FromResult(TiffMetadataReader.Read(encoded, cancellationToken));

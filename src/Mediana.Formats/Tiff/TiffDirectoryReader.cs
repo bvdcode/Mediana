@@ -9,6 +9,36 @@ namespace Mediana.Formats.Tiff
     /// <summary>Shared borrowed TIFF directory structure for image decoding and Exif metadata.</summary>
     internal class TiffDirectoryReader
     {
+        internal const int StandardProbeLength = 16;
+        internal static bool RecognizesImage(ReadOnlySpan<byte> prefix, long? encodedLength)
+        {
+            bool littleEndian = prefix.StartsWith("II"u8);
+            if (prefix.Length < 4 || !littleEndian && !prefix.StartsWith("MM"u8)) { return false; }
+            ushort version = littleEndian ? BinaryPrimitives.ReadUInt16LittleEndian(prefix[2..]) :
+                BinaryPrimitives.ReadUInt16BigEndian(prefix[2..]);
+            if (version is not (42 or 43)) { return false; }
+            bool bigTiff = version == 43;
+            int headerLength = bigTiff ? StandardProbeLength : 8;
+            int minimumDirectory = bigTiff ? 16 : 6;
+            if (encodedLength < headerLength + minimumDirectory) { return false; }
+            if (prefix.Length < headerLength) { return true; }
+            ulong offset;
+            if (bigTiff)
+            {
+                ReadOnlySpan<byte> offsetHeader = littleEndian ? [8, 0, 0, 0] : [0, 8, 0, 0];
+                if (!prefix.Slice(4, 4).SequenceEqual(offsetHeader)) { return false; }
+                offset = littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(prefix[8..]) :
+                    BinaryPrimitives.ReadUInt64BigEndian(prefix[8..]);
+            }
+            else
+            {
+                offset = littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(prefix[4..]) :
+                    BinaryPrimitives.ReadUInt32BigEndian(prefix[4..]);
+            }
+            return offset >= (uint)headerLength &&
+                (encodedLength is not long length || offset <= (ulong)(length - minimumDirectory));
+        }
+
         private readonly ReadOnlyMemory<byte> data;
         private readonly Func<ushort, bool>? includeField;
         private readonly Dictionary<ulong, TiffDirectory> directories = [];
