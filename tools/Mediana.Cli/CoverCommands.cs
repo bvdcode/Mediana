@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using ConsoleAppFramework;
+using Mediana.Documents.OpenDocument;
 
 namespace Mediana.Cli
 {
@@ -49,6 +50,20 @@ namespace Mediana.Cli
         {
             return ExtractAsync(input, output, index, "flac", cancellationToken);
         }
+
+        /// <summary>Extract the saved PNG thumbnail from an OpenDocument package.</summary>
+        /// <param name="input">Existing ODT, ODS, ODP or ODG file.</param>
+        /// <param name="output">Output file for the original PNG bytes.</param>
+        public Task<int> Odf([Argument] string input, [Argument] string output, CancellationToken cancellationToken = default) =>
+            ExecuteFileAsync(input, output, async file =>
+            {
+                await using FileStream source = File.OpenRead(input);
+                byte[] png = await OpenDocumentThumbnailReader.ReadAsync(source, CommandImageResources.PackageOptions,
+                    cancellationToken: cancellationToken) ?? throw new NotSupportedException("The OpenDocument package has no saved thumbnail.");
+                await file.WriteAsync(stream => stream.WriteAsync(png, cancellationToken).AsTask(), cancellationToken);
+                await writer.WriteLineAsync($"Embedded PNG thumbnail: {png.Length} original bytes.");
+                return CliExitCodes.Success;
+            }, cancellationToken);
 
         private Task<int> ExtractAsync(string input, string destination, int index, string? requiredFormat, CancellationToken token)
         {

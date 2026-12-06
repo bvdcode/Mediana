@@ -12,5 +12,12 @@ namespace Mediana.Documents.OpenXml
         public long MaximumUncompressedBytes { get; init; } = long.MaxValue;
         public int MaximumXmlDepth { get; init; } = int.MaxValue;
         public int MaximumXmlElements { get; init; } = int.MaxValue;
+
+        internal void Validate(string parameterName)
+        {
+            if (MaximumInputBytes <= 0 || MaximumParts <= 0 || MaximumPartBytes <= 0
+                || MaximumUncompressedBytes <= 0 || MaximumXmlDepth <= 0 || MaximumXmlElements <= 0)
+            { throw new ArgumentOutOfRangeException(parameterName); }
+        }
     }
 }

@@ -81,9 +81,7 @@ namespace Mediana.Documents.OpenXml
         {
             ArgumentNullException.ThrowIfNull(input);
             options ??= new();
-            if (options.MaximumInputBytes <= 0 || options.MaximumParts <= 0 || options.MaximumPartBytes <= 0
-                || options.MaximumUncompressedBytes <= 0 || options.MaximumXmlDepth <= 0 || options.MaximumXmlElements <= 0)
-            { throw new ArgumentOutOfRangeException(nameof(options)); }
+            options.Validate(nameof(options));
             if (!input.CanRead || !input.CanSeek) { throw new ArgumentException("OPC input must be readable and seekable.", nameof(input)); }
             return options;
         }
