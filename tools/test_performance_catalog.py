@@ -71,6 +71,22 @@ class PerformanceCatalogTests(unittest.TestCase):
         self.assertEqual(groups["streaming-heavy.md"], [cases[3]])
         self.assertEqual(groups["containers.md"], [cases[4]])
 
+    def test_intraframe_video_decode_has_its_own_page(self) -> None:
+        cases = [
+            Comparison(case_id, formats, operation, "Test input", "FFmpeg", "ordinary", "")
+            for case_id, formats, operation in (
+                ("prores-decode", "mov;prores-422", "decode"),
+                ("prores-encode", "mov;prores-422", "encode"),
+                ("mixed-decode", "av1;prores-422", "decode"),
+            )
+        ]
+        groups = group_comparisons(
+            cases, {"mov": "container", "prores-422": "video-codec", "av1": "video-codec"}
+        )
+        self.assertEqual(groups["video-intra.md"], [cases[0]])
+        self.assertEqual(groups["video-encoding.md"], [cases[1]])
+        self.assertEqual(groups["video.md"], [cases[2]])
+
     def test_published_medians_match_individual_measurements(self) -> None:
         with (self.root / "formats/catalog.csv").open(newline="") as stream:
             identifiers = {item["id"] for item in csv.DictReader(stream)}

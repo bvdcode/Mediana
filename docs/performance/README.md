@@ -9,6 +9,7 @@ show an empty result.
 ## Workloads
 
 - [Video decoding](video.md)
+- [Intra-frame video decoding](video-intra.md)
 - [Video encoding and transcoding](video-encoding.md)
 - [Audio codecs and processing](audio.md)
 - [Images and animation](images.md)

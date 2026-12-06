@@ -16,10 +16,21 @@ PERFORMANCE_PAGES = {
     "streaming-heavy.md": set(),
     "containers.md": set(),
     "video.md": {"video-codec"},
+    "video-intra.md": set(),
     "video-encoding.md": set(),
     "audio.md": {"audio-codec"},
     "images.md": {"image-codec", "vector-animation"},
     "rendering.md": set(),
+}
+
+INTRAFRAME_VIDEO_FORMATS = {
+    "dv",
+    "ffv1-v1",
+    "ffv1-v3",
+    "mjpeg",
+    "mjpeg2000",
+    "prores-422",
+    "prores-4444",
 }
 
 
@@ -136,7 +147,8 @@ def group_comparisons(
     """Route each workload to its primary category, including mixed-format cases."""
     groups: dict[str, list[Comparison]] = {page: [] for page in PERFORMANCE_PAGES}
     for item in cases:
-        kinds = {format_kinds[identifier] for identifier in item.format_ids.split(";")}
+        formats = item.format_ids.split(";")
+        kinds = {format_kinds[identifier] for identifier in formats}
         kinds -= {"container", "framing"}
         page = next(
             (
@@ -148,8 +160,15 @@ def group_comparisons(
         )
         if page == "streaming.md" and item.track == "heavy":
             page = "streaming-heavy.md"
-        if page == "video.md" and item.operation == "encode":
-            page = "video-encoding.md"
+        if page == "video.md":
+            if item.operation == "encode":
+                page = "video-encoding.md"
+            elif item.operation == "decode" and all(
+                identifier in INTRAFRAME_VIDEO_FORMATS
+                for identifier in formats
+                if format_kinds[identifier] == "video-codec"
+            ):
+                page = "video-intra.md"
         groups[page].append(item)
     return groups
 

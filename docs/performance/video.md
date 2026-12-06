@@ -2,7 +2,7 @@
 
 [Performance index](README.md) · [Measurement contract](methodology.md)
 
-[Video encoding and transcoding](video-encoding.md)
+[Intra-frame video decoding](video-intra.md) · [Video encoding and transcoding](video-encoding.md)
 
 <!-- comparisons:start -->
 
@@ -27,7 +27,6 @@
 | <a id="vp8-decode-dash-webm"></a>`vp8-decode-dash-webm` | decode: Complete 812-frame 320×240 VP8 WebM to native frame hashes | Partial | ordinary | FFmpeg 6.1.1 VP8 | Intel Core i5-12450H | 436 ms / 306 ms / 57 MB | 1,369 ms / 1,345 ms / 26 MB | +340.4% | +213.9% | [Measurements](results/2026-12-06-video-corpus/README.md) · All 812 native frame hashes and timings match |
 | <a id="vp9-decode-profile0"></a>`vp9-decode-profile0` | decode: Whole VP9 Profile 0 WebM to native frame hashes | Partial | ordinary | FFmpeg VP9 | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 | <a id="theora-decode-video"></a>`theora-decode-video` | decode: Whole Theora Ogg video to native frame hashes | Partial | ordinary | FFmpeg Theora | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
-| <a id="prores-decode-422"></a>`prores-decode-422` | decode: Whole ProRes 422 MOV to native frame hashes | Partial | ordinary | FFmpeg ProRes | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 | <a id="mpeg2-decode-video"></a>`mpeg2-decode-video` | decode: Complete FATE MatrixBench MPEG-2 Main program stream to native frame hashes | Partial | ordinary | FFmpeg 6.1.1 MPEG-2 | Intel Core i5-12450H | 57 ms / 55 ms / 58 MB | 36 ms / 35 ms / 19 MB | -36.4% | -36.5% | [Measurements](results/2026-12-06-mpeg2-corpus/README.md) · 25 frames with matching clocks. Native YUV PSNR 69.50 dB, max error 2 |
 | <a id="mpeg2-decode-fate-dvd"></a>`mpeg2-decode-fate-dvd` | decode: Complete FATE single-picture DVD VOB to native frame hashes | Partial | ordinary | FFmpeg 6.1.1 MPEG-2 | Intel Core i5-12450H | 36 ms / 37 ms / 57 MB | 14 ms / 14 ms / 19 MB | -62.5% | -61.2% | [Measurements](results/2026-12-06-mpeg2-corpus/README.md) · 1 frames with matching clocks. Native YUV PSNR 72.68 dB, max error 1 |
 | <a id="mpeg2-decode-fate-dvd-still"></a>`mpeg2-decode-fate-dvd-still` | decode: Complete FATE still-picture DVD VOB to native frame hashes | Partial | ordinary | FFmpeg 6.1.1 MPEG-2 | Intel Core i5-12450H | 37 ms / 38 ms / 58 MB | 18 ms / 17 ms / 20 MB | -56.3% | -51.4% | [Measurements](results/2026-12-06-mpeg2-corpus/README.md) · 1 frames with matching clocks. Native YUV PSNR 68.57 dB, max error 1 |
@@ -38,8 +37,5 @@
 | <a id="mpeg2-es-decode-fate-hhi-fields"></a>`mpeg2-es-decode-fate-hhi-fields` | decode: Complete FATE HHI 720×608 MPEG-2 4:2:2 with a separately coded B-field pair | Partial | ordinary | FFmpeg 6.1.1 MPEG-2 | Intel Core i5-12450H | 63 ms / 59 ms / 61 MB | 57 ms / 57 ms / 23 MB | -4.3% | -8.8% | [Measurements](results/2026-12-06-mpeg2-fields/README.md) · 4 frames with matching clocks. Native YUV PSNR 66.28 dB, max error 2 |
 | <a id="mpeg2-es-decode-fate-sony-fields"></a>`mpeg2-es-decode-fate-sony-fields` | decode: Complete FATE Sony CT3 MPEG-2 Main with field pairs and repeat-field cadence | Partial | ordinary | FFmpeg 6.1.1 MPEG-2 | Intel Core i5-12450H | 47 ms / 47 ms / 57 MB | 22 ms / 22 ms / 20 MB | -53.6% | -54.1% | [Measurements](results/2026-12-06-mpeg2-fields/README.md) · 7 frames with matching clocks. Native YUV PSNR 69.37 dB, max error 2 |
 | <a id="mpeg4-visual-decode-avi"></a>`mpeg4-visual-decode-avi` | decode: Whole MPEG-4 Visual AVI with B-pictures to native frame hashes | Partial | ordinary | FFmpeg MPEG-4 | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
-| <a id="dv-decode-dv25"></a>`dv-decode-dv25` | decode: Whole DV25 Type-2 AVI to native frame hashes | Partial | ordinary | FFmpeg DV | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
-| <a id="ffv1-decode-v3"></a>`ffv1-decode-v3` | decode: Whole FFV1 v3 AVI to native frame hashes | Partial | ordinary | FFmpeg FFV1 | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
-| <a id="mjpeg-decode-avi"></a>`mjpeg-decode-avi` | decode: Whole Motion JPEG AVI to native frame hashes | Partial | ordinary | FFmpeg MJPEG | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 
 <!-- comparisons:end -->

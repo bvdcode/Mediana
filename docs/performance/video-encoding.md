@@ -2,7 +2,7 @@
 
 [Performance index](README.md) · [Measurement contract](methodology.md)
 
-[Video decoding](video.md)
+[Video decoding](video.md) · [Intra-frame video decoding](video-intra.md)
 
 <!-- comparisons:start -->
 
