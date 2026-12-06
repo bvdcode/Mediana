@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Transforms;
+
 namespace Mediana.Codecs.Mpeg2
 {
     internal static class Mpeg2MotionCompensation
@@ -35,34 +37,10 @@ namespace Mediana.Codecs.Mpeg2
                 throw new InvalidDataException("An MPEG-2 motion vector references samples outside its reconstructed picture.");
             }
 
-            int mode = halfX | (halfY << 1);
             int from = top * stride + left;
             int to = y * stride + x;
-            if (mode == 0 && !average)
-            {
-                for (int row = 0; row < height; row++, from += stride, to += stride)
-                {
-                    source.Slice(from, width).CopyTo(target[to..]);
-                }
-                return;
-            }
-            for (int row = 0; row < height; row++, from += stride, to += stride)
-            {
-                for (int column = 0; column < width; column++)
-                {
-                    int offset = from + column;
-                    int value = mode switch
-                    {
-                        0 => source[offset],
-                        1 => (source[offset] + source[offset + 1] + 1) >> 1,
-                        2 => (source[offset] + source[offset + stride] + 1) >> 1,
-                        3 => (source[offset] + source[offset + 1] + source[offset + stride] + source[offset + stride + 1] + 2) >> 2,
-                        _ => throw new InvalidOperationException("Invalid MPEG-2 half-sample filter.")
-                    };
-                    int pixel = to + column;
-                    target[pixel] = (byte)(average ? (target[pixel] + value + 1) >> 1 : value);
-                }
-            }
+            HalfSampleMotionCompensation.Predict(target[to..], source[from..], stride,
+                width, height, halfX, halfY, roundingBias: 1, average);
         }
     }
 }
