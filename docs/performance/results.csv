@@ -103,3 +103,4 @@ hevc-decode-main,0.2544482609955594,0.322704,69869568,1.0364762249810155,1.05429
 hevc-decode-main10,0.3196205429849215,0.45448,72622080,1.00451537797926,1.017227,25821184,results/2026-12-06-hevc-corpus/README.md,All 300 native frame hashes and timings match,Intel Core i5-12450H
 av1-decode-foreman-cdef,0.31524847901891917,0.476515,58761216,3.4391911209968384,3.359434,24641536,results/2026-12-06-av1-cdef-vector/README.md,All 300 native frame hashes and timings match,Intel Core i5-12450H
 av1-decode-motion-main10-cdef,0.6773573009995744,0.9267839999999999,93945856,2.9943234710081015,2.9966619999999997,39976960,results/2026-12-06-av1-cdef-vector/README.md,All 144 native frame hashes and timings match,Intel Core i5-12450H
+alac-decode-m4a,0.06780609401175752,0.07460499999999999,55693312,0.05701892499928363,0.058938,17563648,results/2026-12-06-alac-fate/README.md,"524,277 samples per channel; identical PCM32 SHA-256",Intel Core i5-12450H

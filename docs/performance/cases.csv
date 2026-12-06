@@ -133,8 +133,8 @@ opus-decode-ogg,ogg;opus-silk;opus-celt;opus-hybrid,decode,Whole Opus Ogg track 
 opus-encode-ogg,ogg;opus-silk;opus-celt;opus-hybrid,encode,Source track to Ogg Opus at comparable bitrate and decoded quality,FFmpeg / libopus,ordinary,results/2026-12-06-video-corpus/README.md
 vorbis-decode-ogg,ogg;vorbis,decode,Whole Vorbis Ogg track to PCM with sample count and alignment checks,FFmpeg Vorbis,ordinary,results/2026-12-06-video-corpus/README.md
 vorbis-encode-ogg,ogg;vorbis,encode,Source track to Ogg Vorbis at comparable bitrate and decoded quality,FFmpeg / libvorbis,ordinary,results/2026-12-06-video-corpus/README.md
-alac-decode-m4a,mp4-classic;alac,decode,Whole ALAC M4A track to PCM with exact sample checks,FFmpeg ALAC,ordinary,results/2026-12-06-video-corpus/README.md
-alac-encode-m4a,mp4-classic;alac,encode,Source track to ALAC M4A with exact PCM round trip,FFmpeg ALAC,ordinary,results/2026-12-06-video-corpus/README.md
+alac-decode-m4a,mp4-classic;alac,decode,Complete stereo FATE inside.m4a to native PCM32 SHA-256,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
+alac-encode-m4a,mp4-classic;alac,encode,FATE inside stereo PCM16 to ALAC M4A with exact PCM round trip,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
 ac3-decode-track,ac3,decode,Whole AC-3 track to channel-aligned PCM,FFmpeg AC-3,ordinary,results/2026-12-06-video-corpus/README.md
 ac3-encode-track,ac3,encode,Source track to AC-3 at comparable bitrate and decoded quality,FFmpeg AC-3,ordinary,results/2026-12-06-video-corpus/README.md
 eac3-decode-track,eac3,decode,Whole E-AC-3 track to channel-aligned PCM,FFmpeg E-AC-3,ordinary,results/2026-12-06-video-corpus/README.md
