@@ -14,6 +14,7 @@ from pathlib import Path
 PERFORMANCE_PAGES = {
     "streaming.md": {"streaming"},
     "streaming-heavy.md": set(),
+    "streaming-optimizations.md": set(),
     "containers.md": set(),
     "video.md": {"video-codec"},
     "video-av1.md": set(),
@@ -164,8 +165,11 @@ def group_comparisons(
             ),
             "rendering.md" if kinds else "containers.md",
         )
-        if page == "streaming.md" and item.track == "heavy":
-            page = "streaming-heavy.md"
+        if page == "streaming.md":
+            if item.alternative.partition(" ")[0] == "Mediana":
+                page = "streaming-optimizations.md"
+            elif item.track == "heavy":
+                page = "streaming-heavy.md"
         if page == "video.md":
             if item.operation == "encode":
                 page = "video-encoding.md"

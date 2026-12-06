@@ -2,7 +2,8 @@
 
 [Performance index](README.md) · [Measurement contract](methodology.md)
 
-[Ordinary streaming workloads](streaming.md) · [Containers and packet framing](containers.md)
+[Ordinary streaming workloads](streaming.md) · [Optimization measurements](streaming-optimizations.md) ·
+[Containers and packet framing](containers.md)
 
 <!-- comparisons:start -->
 

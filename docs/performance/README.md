@@ -14,8 +14,8 @@ show an empty result.
 - [Audio codecs and processing](audio.md)
 - [Images and animation](images.md)
 - [Containers and packet framing](containers.md)
-- [Streaming, ordinary workloads](streaming.md)
-- [Streaming, heavy workloads](streaming-heavy.md)
+- Streaming · [Ordinary comparisons](streaming.md) ·
+  [Heavy comparisons](streaming-heavy.md) · [Optimization measurements](streaming-optimizations.md)
 - [Documents and graphics](rendering.md)
 
 ## Additional benchmark reports

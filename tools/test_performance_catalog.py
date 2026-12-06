@@ -53,13 +53,14 @@ class PerformanceCatalogTests(unittest.TestCase):
 
     def test_streaming_cases_keep_their_track_in_mixed_workloads(self) -> None:
         cases = [
-            Comparison(case_id, formats, operation, "Test input", "FFmpeg", track, "")
-            for case_id, formats, operation, track in (
-                ("decode", "mp4;av1", "decode", "ordinary"),
-                ("encode", "mp4;av1", "encode", "heavy"),
-                ("segment", "mp4;av1;hls", "process", "ordinary"),
-                ("segment-large", "mp4;av1;hls", "process", "heavy"),
-                ("inspect", "mp4", "read", "ordinary"),
+            Comparison(case_id, formats, operation, "Test input", reference, track, "")
+            for case_id, formats, operation, reference, track in (
+                ("decode", "mp4;av1", "decode", "FFmpeg", "ordinary"),
+                ("encode", "mp4;av1", "encode", "FFmpeg", "heavy"),
+                ("segment", "mp4;av1;hls", "process", "FFmpeg", "ordinary"),
+                ("segment-large", "mp4;av1;hls", "process", "FFmpeg", "heavy"),
+                ("inspect", "mp4", "read", "FFmpeg", "ordinary"),
+                ("optimize", "mp4;av1;hls", "process", "Mediana baseline", "heavy"),
             )
         ]
         groups = group_comparisons(
@@ -72,6 +73,7 @@ class PerformanceCatalogTests(unittest.TestCase):
         self.assertEqual(groups["streaming.md"], [cases[2]])
         self.assertEqual(groups["streaming-heavy.md"], [cases[3]])
         self.assertEqual(groups["containers.md"], [cases[4]])
+        self.assertEqual(groups["streaming-optimizations.md"], [cases[5]])
 
     def test_video_decode_pages_follow_codec_families(self) -> None:
         cases = [
