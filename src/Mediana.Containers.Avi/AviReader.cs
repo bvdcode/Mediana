@@ -163,16 +163,18 @@ namespace Mediana.Containers.Avi
         public async ValueTask<MediaPacket> ReadPacketAtAsync(int streamIndex, long packetIndex, CancellationToken cancellationToken = default)
         {
             Enter();
-            bool succeeded = false;
             try
             {
                 EnsureReadable();
                 cancellationToken.ThrowIfCancellationRequested();
-                MediaPacket packet = await ReadPacketCoreAsync(Track(streamIndex), packetIndex, cancellationToken).ConfigureAwait(false);
-                succeeded = true;
-                return packet;
+                return await ReadPacketCoreAsync(Track(streamIndex), packetIndex, cancellationToken).ConfigureAwait(false);
             }
-            finally { if (!succeeded) { faulted = true; } Volatile.Write(ref busy, 0); }
+            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                faulted = true;
+                throw;
+            }
+            finally { Volatile.Write(ref busy, 0); }
         }
 
         private async ValueTask<MediaPacket> ReadPacketCoreAsync(AviTrack track, long packetIndex, CancellationToken cancellationToken)
