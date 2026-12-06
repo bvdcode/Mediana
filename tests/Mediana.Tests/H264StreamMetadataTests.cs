@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs;
 using Mediana.Codecs.H264;
 using Mediana.Core;
+using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
@@ -28,6 +30,29 @@ namespace Mediana.Tests
             byte[] bytes = H264MetadataTestInput.Configuration([H264MetadataTestInput.Sequence()], [H264MetadataTestInput.Picture(groups: true)]);
             Assert.IsType<VideoStreamMetadata>(new H264StreamMetadataReader().Read(H264MetadataTestInput.Stream(bytes)));
             Assert.Throws<NotSupportedException>(() => H264Configuration.Parse(bytes));
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(8)]
+        public void MetadataAndDecoderAcceptOnlyZeroBytesAfterSpsTrailingBits(int paddingLength)
+        {
+            byte[] sequence = H264MetadataTestInput.Sequence(widthMbs: 6, heightMapUnits: 4);
+            byte[] picture = H264MetadataTestInput.Picture();
+            byte[] padded = [.. sequence, .. new byte[paddingLength]];
+            EncodedStreamInfo stream = H264MetadataTestInput.Stream(H264MetadataTestInput.Configuration([padded], [picture]));
+            H264StreamMetadataReader metadataReader = new();
+            H264DecoderFactory factory = new();
+            VideoStreamMetadata metadata = Assert.IsType<VideoStreamMetadata>(metadataReader.Read(stream));
+            VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
+            Assert.Equal((96, 64), (configuration.Width, configuration.Height));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = factory.Create(stream, allocator);
+
+            padded[^1] = 1;
+            EncodedStreamInfo invalid = H264MetadataTestInput.Stream(H264MetadataTestInput.Configuration([padded], [picture]));
+            Assert.Throws<InvalidDataException>(() => metadataReader.Read(invalid));
+            Assert.Throws<InvalidDataException>(() => factory.Create(invalid, allocator));
         }
 
         [Fact]

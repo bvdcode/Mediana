@@ -278,17 +278,28 @@ namespace Mediana.Formats.Video
             return false;
         }
 
-        public void ReadTrailingBits()
+        public void ReadTrailingBits() => ReadTrailingBits(allowZeroPadding: false);
+
+        internal void ReadSpsTrailingBits() => ReadTrailingBits(allowZeroPadding: true);
+
+        private void ReadTrailingBits(bool allowZeroPadding)
         {
             if (ReadBit() != 1)
             {
                 throw new InvalidDataException("The H.264 RBSP stop bit is missing.");
             }
             AlignZero();
-            if (available != 0 || offset != data.Length)
+            if (available == 0 && offset == data.Length)
+            {
+                return;
+            }
+            if (!allowZeroPadding || (available != 0 && (buffer << (64 - available)) != 0) ||
+                data[offset..].ContainsAnyExcept((byte)0))
             {
                 throw new InvalidDataException("Unexpected bytes follow the H.264 RBSP trailing bits.");
             }
+            available = 0;
+            offset = data.Length;
         }
 
         public void AlignOne()

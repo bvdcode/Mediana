@@ -139,6 +139,30 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(false, 4)]
+        [InlineData(true, 2)]
+        public void ExplicitAspectRatioAppliesOnlyToFramesWithoutSar(bool declared, int width)
+        {
+            MediaBufferAllocator allocator = new(256);
+            SampleAspectRatio? original = declared ? new SampleAspectRatio(1, 2) : null;
+            VideoFormat format = new(4, 2, VideoPixelFormat.Rgba32, Srgb, original);
+            using VideoFrame input = Frame(allocator, format, 32, format.CreateTightLayout());
+            using VideoFrame preview = SrgbPreview.Fit(input, VideoDisplayMatrix.Identity, 4, 2, SampleAspectRatio.Square, allocator);
+            using VideoFrame withColor = SrgbPreview.Fit(input, Srgb, VideoDisplayMatrix.Identity, 4, 2, SampleAspectRatio.Square, allocator);
+            using VideoFrame withPolicy = SrgbPreview.FitWithColorPolicy(input, _ => Srgb, VideoDisplayMatrix.Identity, 4, 2,
+                SampleAspectRatio.Square, allocator);
+            using VideoFrame withToneMapping = SrgbPreview.FitWithColorPolicy(input, _ => Srgb, new HdrToneMappingOptions(),
+                VideoDisplayMatrix.Identity, 4, 2, SampleAspectRatio.Square, allocator);
+
+            Assert.Equal((width, 2), (preview.Format.Width, preview.Format.Height));
+            Assert.Equal(SampleAspectRatio.Square, preview.Format.SampleAspectRatio);
+            Assert.Equal(original, input.Format.SampleAspectRatio);
+            Assert.Equal(preview.Data.ToArray(), withColor.Data.ToArray());
+            Assert.Equal(preview.Data.ToArray(), withPolicy.Data.ToArray());
+            Assert.Equal(preview.Data.ToArray(), withToneMapping.Data.ToArray());
+        }
+
         private static VideoFrame Frame(MediaBufferAllocator allocator, VideoFormat format, int length, PlaneLayout[] planes)
         {
             using WritableMediaBuffer writable = allocator.Allocate(length);

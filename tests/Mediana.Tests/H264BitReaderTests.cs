@@ -101,6 +101,7 @@ namespace Mediana.Tests
         [Fact]
         public void PrefetchedBytesRemainVisibleToEndOfPayloadValidation()
         {
+            Assert.Throws<InvalidDataException>(() => ReadTrailing([0x80, 0x00]));
             Assert.Throws<InvalidDataException>(() => ReadTrailing([0x80, 0x11, 0x22, 0x33]));
             Assert.Throws<InvalidDataException>(ReadBufferedCabacPadding);
         }
