@@ -50,6 +50,13 @@ or in the opening packet. MP4 maps the `mp4v` sample entry and validates the
 FourCCs to this same stream representation; unrelated FourCCs retain their
 original stored representation.
 
+Legacy Xvid bitstream versions that extend references from the visible picture
+edge are decoded with that boundary. For an unversioned AVI, the combination
+of the Xvid FourCC and an early object-layer header identifies this case.
+The decoder fills the unused part of each reference plane in place. Pass a
+warning handler to `Mpeg4DecoderFactory` to receive a diagnostic when this
+rule applies. [Xvid reference edge handling](https://github.com/arthenica/xvidcore/blob/master/xvidcore/src/image/image.c#L130-L159)
+
 The public codec follows the shared send/receive protocol, including output
 backpressure, end-of-input draining and reset. A failed or cancelled codec releases
 its buffers and requires reset before further use. Returned frames retain their
@@ -74,6 +81,10 @@ prefixes without reconstructing pictures. Declared packed DivX/Xvid transport
 structurally scans reference chunks, splits multiple VOPs and removes validated
 transport placeholders; clients receive the same complete access-unit contract. MP4 retains its indexed composition offsets and explicit
 movie edits.
+
+Compatible AVI reads use the container timeline for an unpacked I/P track
+whose VOP times are all equal. The reader emits a diagnostic through
+`AviReadOptions.WarningHandler`. Strict AVI reads reject the conflict.
 
 `Mpeg4RandomAccessInspector` validates a coded intra VOP against the applicable
 layer configuration. Indexed decoding restarts from that point and consumes the

@@ -53,6 +53,8 @@ namespace Mediana.Core
         /// <summary>Declared output geometry and sample format when supplied by the video encoder.</summary>
         public VideoFormat? VideoFormat { get; init; }
         public string CodecId { get; }
+        /// <summary>Original codec FourCC when supplied by the container, packed in little-endian byte order.</summary>
+        public uint? CodecFourCc { get; init; }
         public EncodedStreamFormat Format { get; }
         public TimeBase TimeBase { get; }
         /// <summary>Native timestamp corresponding to elapsed zero when a container keeps an offset presentation clock.</summary>

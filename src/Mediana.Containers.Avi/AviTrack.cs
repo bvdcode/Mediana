@@ -20,7 +20,10 @@ namespace Mediana.Containers.Avi
         public void SetRepresentation(EncodedStreamFormat format, ReadOnlySpan<byte> configuration)
         {
             Stream = new(Stream.StreamIndex, Stream.Kind, Stream.CodecId, format, Stream.TimeBase, configuration,
-                Stream.DisplayMatrix, Stream.CodedDuration, Stream.ColorDescription, Stream.AspectRatioDescription);
+                Stream.DisplayMatrix, Stream.CodedDuration, Stream.ColorDescription, Stream.AspectRatioDescription)
+            {
+                CodecFourCc = Stream.CodecFourCc
+            };
         }
         public uint SampleSize { get; } = sampleSize;
         public long Start { get; private set; } = start;

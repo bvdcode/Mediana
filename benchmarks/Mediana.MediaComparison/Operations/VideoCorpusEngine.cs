@@ -46,7 +46,7 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new Vp8DecoderFactory())
             .AddVideoDecoder(new Vp9DecoderFactory())
             .AddVideoDecoder(new Mpeg2DecoderFactory())
-            .AddVideoDecoder(new Mpeg4DecoderFactory())
+            .AddVideoDecoder(new Mpeg4DecoderFactory(Console.Error.WriteLine))
             .AddVideoDecoder(new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Version3CodecId))
             .AddVideoDecoder(new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Wmv2CodecId))
             .AddVideoDecoder(new DvDecoderFactory())

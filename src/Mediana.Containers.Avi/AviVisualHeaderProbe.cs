@@ -19,6 +19,7 @@ namespace Mediana.Containers.Avi
         private WritableMediaBuffer? buffer;
         private byte[] openingLayer = [];
         private byte[] openingSignal = [];
+        private byte[] openingEncoder = [];
         internal Mpeg4VisualConfiguration? Configuration { get; private set; }
         private bool firstPicture = true;
         internal bool IsPackedBitstream { get; private set; }
@@ -36,14 +37,16 @@ namespace Mediana.Containers.Avi
                     byte code = header[3];
                     if (code is >= 0x20 and <= 0x2f) { Configuration = Mpeg4VisualConfiguration.Read(header); openingLayer = header.ToArray(); }
                     else if (code == 0xb5) { _ = Mpeg4VisualSignal.Read(header[4..]); openingSignal = header.ToArray(); }
-                    else if (code == 0xb2 && IsPacked(header[4..])) { IsPackedBitstream = true; }
+                    else if (code == 0xb2) { ReadUserData(header); }
                 }
             }
         }
         internal byte[] OpeningConfiguration()
         {
-            byte[] result = new byte[checked(openingSignal.Length + openingLayer.Length)];
-            openingSignal.CopyTo(result, 0); openingLayer.CopyTo(result, openingSignal.Length);
+            byte[] result = new byte[checked(openingSignal.Length + openingLayer.Length + openingEncoder.Length)];
+            openingSignal.CopyTo(result, 0);
+            openingLayer.CopyTo(result, openingSignal.Length);
+            openingEncoder.CopyTo(result, openingSignal.Length + openingLayer.Length);
             return result;
         }
         internal async ValueTask<Mpeg4VopTiming> ReadAsync(AviPacketEntry entry, Mpeg4VisualClock clock, CancellationToken token)
@@ -75,8 +78,7 @@ namespace Mediana.Containers.Avi
                     if (firstPicture) { openingSignal = buffer.Span[..count].ToArray(); }
                 }
                 else if (code == 0xb3) { clock.ReadGroup(buffer.Span.Slice(4, count - 4)); }
-                else if (code == 0xb2 && IsPacked(buffer.Span.Slice(4, count - 4)))
-                { IsPackedBitstream = true; }
+                else if (code == 0xb2) { ReadUserData(buffer.Span[..count]); }
                 else if (code == 0xb6)
                 {
                     Mpeg4VisualConfiguration config = Configuration ?? throw new InvalidDataException("The AVI MPEG-4 Visual layer header is missing.");
@@ -93,6 +95,17 @@ namespace Mediana.Containers.Avi
             }
             throw new InvalidDataException("The AVI MPEG-4 Visual packet contains no complete VOP header.");
         }
+
+        private void ReadUserData(ReadOnlySpan<byte> header)
+        {
+            ReadOnlySpan<byte> data = header[4..];
+            IsPackedBitstream |= IsPacked(data);
+            if (firstPicture && Mpeg4VisualXvidVersion.TryRead(data, out _))
+            {
+                openingEncoder = header.ToArray();
+            }
+        }
+
         internal async ValueTask AppendPackedRangesAsync(AviPacketEntry entry, long pictureOffset, AviPacketIndex index, CancellationToken token)
         {
             index.Add(entry);

@@ -19,6 +19,7 @@ namespace Mediana.Formats.Video
         public int? FixedTimeIncrement { get; private set; }
         public int AspectNumerator { get; private set; } = 1;
         public int AspectDenominator { get; private set; } = 1;
+        public bool HasControlParameters { get; private set; }
         public bool LowDelay { get; private set; }
         public bool Interlaced { get; private set; }
         public int SpriteMode { get; private set; }
@@ -67,7 +68,8 @@ namespace Mediana.Formats.Video
                 _ => throw new InvalidDataException("The MPEG-4 Visual aspect ratio identifier is reserved.")
             };
             if (result.AspectNumerator == 0 || result.AspectDenominator == 0) { throw new InvalidDataException("The MPEG-4 Visual aspect ratio must be positive."); }
-            if (bits.Flag())
+            result.HasControlParameters = bits.Flag();
+            if (result.HasControlParameters)
             {
                 if (bits.Read(2) != 1) { throw new NotSupportedException("The MPEG-4 Visual chroma format is not 4:2:0."); }
                 result.LowDelay = bits.Flag();

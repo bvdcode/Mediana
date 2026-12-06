@@ -78,6 +78,12 @@ padded samples from clipping each 8×8 prediction's origin to the visible image
 boundary. Decoder-specific numerical differences are evaluated against the
 stated reconstruction tolerance.
 
+The same fixture checks Xvid bitstream versions 12 and 69 by substituting the
+opening encoder identification. At luma column 72, row 70 of picture 26
+(zero-based), FFmpeg 6.1.1 with `-idct xvid` gives 90 with `-bug edge` and 109
+with `-bug 0`. The version-12 stream must use the visible edge and emit a
+diagnostic. Version 69 must retain macroblock edge reconstruction.
+
 The `xvid.avi` fixture retains the original DivX packed transport declaration.
 Its 24 AVI transport ticks contain 22 coded pictures, two initial empty chunks
 and uncoded transport placeholders. Decoding the original AVI with FFmpeg

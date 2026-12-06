@@ -81,5 +81,31 @@ namespace Mediana.Codecs.Mpeg4Visual
                 Mpeg4MotionCompensation.PredictHalf(target[offset..], reference[offset..], Width / 2, Height / 2, x / 2, y / 2, 8, 8, mx, my, rounding, average);
             }
         }
+
+        private void ExtendVisibleEdges(Span<byte> picture)
+        {
+            ExtendPlane(picture, Width, Height, config.Width, config.Height);
+            int chromaWidth = (config.Width + 1) / 2;
+            int chromaHeight = (config.Height + 1) / 2;
+            ExtendPlane(picture[lumaSize..], Width / 2, Height / 2, chromaWidth, chromaHeight);
+            ExtendPlane(picture[(lumaSize + lumaSize / 4)..], Width / 2, Height / 2, chromaWidth, chromaHeight);
+        }
+
+        private static void ExtendPlane(Span<byte> plane, int stride, int paddedHeight, int width, int height)
+        {
+            if (width != stride)
+            {
+                for (int row = 0; row < height; row++)
+                {
+                    Span<byte> samples = plane.Slice(row * stride, stride);
+                    samples[width..].Fill(samples[width - 1]);
+                }
+            }
+            ReadOnlySpan<byte> last = plane.Slice((height - 1) * stride, stride);
+            for (int row = height; row < paddedHeight; row++)
+            {
+                last.CopyTo(plane.Slice(row * stride, stride));
+            }
+        }
     }
 }

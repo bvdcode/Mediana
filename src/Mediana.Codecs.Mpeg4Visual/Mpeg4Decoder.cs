@@ -11,9 +11,16 @@ namespace Mediana.Codecs.Mpeg4Visual
 {
     internal class Mpeg4Decoder : IMediaCodec<MediaPacket, VideoFrame>
     {
+        private const uint XvidFourCc = 0x44495658;
+        private const uint XvidLowercaseFourCc = 0x64697678;
+        private const int XvidMacroblockEdgesIntroduced = 18;
+        private const int XvidVisibleEdgesReintroduced = 57;
+        private const int XvidMacroblockEdgesRestored = 63;
         private readonly EncodedStreamInfo stream;
         private readonly MediaBufferAllocator allocator;
+        private readonly Action<string>? warningHandler;
         private Mpeg4VisualConfiguration? configuration;
+        private int? xvidVersion;
         private ReadOnlyMemory<byte> layer;
         private VideoColorInfo color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
         private Mpeg4PictureDecoder? pictures;
@@ -22,9 +29,12 @@ namespace Mediana.Codecs.Mpeg4Visual
         private VideoFrameReorderQueue<MediaTimestamp> frames = new();
         private bool completed, disposed, faulted;
         private int busy;
-        internal Mpeg4Decoder(EncodedStreamInfo stream, MediaBufferAllocator allocator)
+        internal Mpeg4Decoder(EncodedStreamInfo stream, MediaBufferAllocator allocator, Action<string>? warningHandler)
         {
-            this.stream = stream; this.allocator = allocator; ReadConfiguration(stream.Configuration);
+            this.stream = stream;
+            this.allocator = allocator;
+            this.warningHandler = warningHandler;
+            ReadConfiguration(stream.Configuration);
         }
         public CodecInputStatus TrySend(MediaPacket packet, CancellationToken cancellationToken = default)
         {
@@ -68,6 +78,10 @@ namespace Mediana.Codecs.Mpeg4Visual
                 int next = Mpeg4VisualStartCodes.Find(data.Span, at + 4), end = next < 0 ? data.Length : next;
                 if (data.Span[at + 3] == 0xb6) { return; }
                 if (data.Span[at + 3] == 0xb5) { color = Mpeg4VisualSignal.Read(data.Span[(at + 4)..end]); format = null; }
+                if (data.Span[at + 3] == 0xb2 && Mpeg4VisualXvidVersion.TryRead(data.Span[(at + 4)..end], out int version))
+                {
+                    xvidVersion = version;
+                }
                 if (data.Span[at + 3] is not (>= 0x20 and <= 0x2f)) { continue; }
                 ReadOnlyMemory<byte> incoming = data[at..end];
                 if (!incoming.Span.SequenceEqual(layer.Span))
@@ -80,7 +94,16 @@ namespace Mediana.Codecs.Mpeg4Visual
         private void EnsurePictures()
         {
             Mpeg4VisualConfiguration config = configuration!;
-            pictures ??= new(config, allocator);
+            if (pictures is null)
+            {
+                bool partialMacroblocks = (config.Width & 15) != 0 || (config.Height & 15) != 0;
+                bool visibleReferenceEdges = partialMacroblocks && UsesVisibleReferenceEdges(config);
+                pictures = new(config, allocator, visibleReferenceEdges);
+                if (visibleReferenceEdges)
+                {
+                    warningHandler?.Invoke($"MPEG-4 Visual stream {stream.StreamIndex} uses legacy Xvid reference edges at the visible picture boundary.");
+                }
+            }
             if (format is not null) { return; }
             SampleAspectRatio aspect = new(config.AspectNumerator, config.AspectDenominator);
             format = new(config.Width, config.Height, VideoPixelFormat.Yuv420P8, color,
@@ -89,6 +112,16 @@ namespace Mediana.Codecs.Mpeg4Visual
             planes = [new(0, pictures.Width, config.Width, config.Height),
                 new(luma, pictures.Width / 2, (config.Width + 1) / 2, (config.Height + 1) / 2),
                 new(luma + luma / 4, pictures.Width / 2, (config.Width + 1) / 2, (config.Height + 1) / 2)];
+        }
+
+        private bool UsesVisibleReferenceEdges(Mpeg4VisualConfiguration config)
+        {
+            if (xvidVersion is int version)
+            {
+                return version is < XvidMacroblockEdgesIntroduced or >= XvidVisibleEdgesReintroduced and < XvidMacroblockEdgesRestored;
+            }
+            return stream.CodecFourCc is XvidFourCc or XvidLowercaseFourCc &&
+                config is { Version: 1, ObjectType: 0, HasControlParameters: false };
         }
         public CodecOutput<VideoFrame> Receive(CancellationToken cancellationToken = default)
         {
@@ -114,7 +147,7 @@ namespace Mediana.Codecs.Mpeg4Visual
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this); Release(); frames = new(); completed = faulted = false;
-                configuration = null; layer = default; color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
+                configuration = null; xvidVersion = null; layer = default; color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
                 ReadConfiguration(stream.Configuration);
             }
             finally { Volatile.Write(ref busy, 0); }

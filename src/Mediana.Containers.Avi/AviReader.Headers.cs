@@ -307,7 +307,10 @@ namespace Mediana.Containers.Avi
                         ReadOnlySpan<byte> configuration = extension.ContainsAnyExcept((byte)0) ? extension : [];
                         return new(streamIndex, MediaKind.Video, Mpeg4VisualConfiguration.CodecId, StreamFormats.Mpeg4Visual, clock,
                             configuration, VideoDisplayMatrix.Identity, duration,
-                            aspectRatioDescription: aspectRatio);
+                            aspectRatioDescription: aspectRatio)
+                        {
+                            CodecFourCc = compression
+                        };
                     }
                     if (compression is 0x3334504d or 0x33564944 or 0x32564d57)
                     {

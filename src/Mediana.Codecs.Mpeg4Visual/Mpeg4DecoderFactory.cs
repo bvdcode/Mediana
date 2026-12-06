@@ -11,8 +11,10 @@ namespace Mediana.Codecs.Mpeg4Visual
 {
     /// <summary>Managed MPEG-4 Visual I/P/B decoding into native 8-bit YUV 4:2:0 frames.
     /// Each packet contains one complete VOP and optional preceding headers. Frames have independent leases and display order.</summary>
-    public class Mpeg4DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
+    public class Mpeg4DecoderFactory(Action<string>? warningHandler) : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
+        public Mpeg4DecoderFactory() : this(null) { }
+
         public string ImplementationId => "mediana.mpeg4-visual";
         public string CodecId => Mpeg4VisualConfiguration.CodecId;
         public string? GetUnsupportedReason(EncodedStreamInfo stream)
@@ -25,7 +27,7 @@ namespace Mediana.Codecs.Mpeg4Visual
         {
             ArgumentNullException.ThrowIfNull(allocator);
             if (GetUnsupportedReason(stream) is string reason) { throw new NotSupportedException(reason); }
-            return new Mpeg4Decoder(stream, allocator);
+            return new Mpeg4Decoder(stream, allocator, warningHandler);
         }
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
         {

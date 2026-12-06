@@ -13,6 +13,7 @@ namespace Mediana.Codecs.Mpeg4Visual
         private const int SkippedMacroblockMode = 16;
         private readonly Mpeg4VisualConfiguration config;
         private readonly MediaBufferAllocator allocator;
+        private readonly bool visibleReferenceEdges;
         private readonly int mbWidth, mbHeight, lumaSize, blockCount;
         private WritableMediaBuffer? predictionStorage, motionStorage, referenceMotion;
         private MediaBuffer? previous, future;
@@ -23,9 +24,10 @@ namespace Mediana.Codecs.Mpeg4Visual
         private Span<int> Predictions => MemoryMarshal.Cast<byte, int>(predictionStorage!.Span);
         private Span<int> Motion => MemoryMarshal.Cast<byte, int>(motionStorage!.Span);
         private Span<int> ReferenceMotion => MemoryMarshal.Cast<byte, int>(referenceMotion!.Span);
-        internal Mpeg4PictureDecoder(Mpeg4VisualConfiguration configuration, MediaBufferAllocator allocator)
+        internal Mpeg4PictureDecoder(Mpeg4VisualConfiguration configuration, MediaBufferAllocator allocator, bool visibleReferenceEdges)
         {
             config = configuration; this.allocator = allocator;
+            this.visibleReferenceEdges = visibleReferenceEdges;
             mbWidth = (config.Width + 15) / 16; mbHeight = (config.Height + 15) / 16;
             Width = mbWidth * 16; Height = mbHeight * 16; lumaSize = checked(Width * Height); blockCount = checked(mbWidth * mbHeight * 6);
             if (config.DataPartitioned || config.NewPrediction || config.QuantizerBits != 5)
@@ -59,6 +61,10 @@ namespace Mediana.Codecs.Mpeg4Visual
             using WritableMediaBuffer picture = allocator.Allocate(checked(lumaSize + lumaSize / 2));
             if (header.Type == Mpeg4VopType.Bidirectional) { DecodeBidirectional(ref bits, header, picture.Span, pictureTime, token); }
             else { DecodeMacroblocks(ref bits, header, picture.Span, pictureTime, token); }
+            if (header.Type != Mpeg4VopType.Bidirectional && visibleReferenceEdges)
+            {
+                ExtendVisibleEdges(picture.Span);
+            }
             MediaBuffer result = picture.Publish();
             if (header.Type != Mpeg4VopType.Bidirectional)
             {
