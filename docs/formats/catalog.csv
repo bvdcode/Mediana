@@ -50,6 +50,7 @@ hevc-length,Elementary streams and packet representations,HEVC,Length-prefixed N
 vvc-annexb,Elementary streams and packet representations,VVC,Annex B byte stream,framing,.h266 .266 .vvc,C,h266,
 av1-obu,Elementary streams and packet representations,AV1,Low-overhead OBU stream,framing,.obu,A,av1,
 av1-annexb,Elementary streams and packet representations,AV1,Annex B framing,framing,.av1,B,av1,
+mpeg2-elementary,Elementary streams and packet representations,MPEG-2 Video,H.262 elementary byte stream,framing,.m2v,B,mpeg-video,Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps.
 ivf,Elementary streams and packet representations,IVF,Framed VP8/VP9/AV1 video,framing,.ivf,B,webm;discovery,
 aac-adts,Elementary streams and packet representations,AAC,ADTS framing,framing,.aac .adts,A,mpeg-audio,Standalone single-block streaming reader; CRC verification and multiple-block separation remain open.
 aac-adif,Elementary streams and packet representations,AAC,ADIF framing,framing,.aac,C,mpeg-audio,
@@ -207,8 +208,8 @@ av1-professional,Video codecs and substantial profiles,AV1,Professional profile,
 av1-scalable,Video codecs and substantial profiles,AV1,Operating points and scalable streams,video-codec,.obu .ivf,B,av1,"Film grain, super-resolution and temporal/spatial layers need explicit tool coverage."
 av2,Video codecs and substantial profiles,AV2,Versioned AOM bitstream,video-codec,.obu,C,av2,Pin the published bitstream revision and profile before implementation.
 mpeg1-video,Video codecs and substantial profiles,MPEG-1 Video,ISO/IEC 11172-2,video-codec,.m1v .mpg,B,mpeg-video,
-mpeg2-main,Video codecs and substantial profiles,MPEG-2 Video,Simple/Main profiles,video-codec,.m2v .mpg,B,mpeg-video,Managed 4:2:0 frame-picture decoding with frame-based DCT and motion compensation.
-mpeg2-422,Video codecs and substantial profiles,MPEG-2 Video,4:2:2 profile,video-codec,.m2v .ts,C,mpeg-video,Frame-picture decoding with frame-based DCT and motion compensation.
+mpeg2-main,Video codecs and substantial profiles,MPEG-2 Video,Simple/Main profiles,video-codec,.m2v .mpg,B,mpeg-video,Managed progressive and interlaced 4:2:0 frame-picture decoding.
+mpeg2-422,Video codecs and substantial profiles,MPEG-2 Video,4:2:2 profile,video-codec,.m2v .ts,C,mpeg-video,Managed progressive and interlaced 4:2:2 frame-picture decoding.
 mpeg2-high,Video codecs and substantial profiles,MPEG-2 Video,High / scalable profiles,video-codec,.m2v,C,mpeg-video,
 mpeg4-simple,Video codecs and substantial profiles,MPEG-4 Visual,Simple profile,video-codec,.m4v,B,mpeg-video,"Managed progressive I/P decoding, spatial prediction, resynchronization and AVI/MP4 mappings. [API](../mpeg4-visual.md)."
 mpeg4-asp,Video codecs and substantial profiles,MPEG-4 Visual,Advanced Simple profile,video-codec,.m4v,B,mpeg-video,"Managed progressive I/P/B and quarter-pixel motion; interlace, sprites and partitioned layers remain separate tools. [API](../mpeg4-visual.md)."

@@ -70,11 +70,12 @@ and the mean squared error across all native samples.
 
 ## Remaining cases
 
-`hhi_burst_422_short.bits`, `sony-ct3.bs` and `tcela-6.bits` contain elementary
-streams for which the engine lacks a reader. `mpeg2_field_encoding.ts` ends
-with 60 bytes of an incomplete 188-byte transport packet. `t.mpg` uses
-separately coded top and bottom field pictures, which the decoder does not
-support. Encoding remains a separate open operation for Main and 4:2:2.
+This revision lacks an elementary stream reader for `hhi_burst_422_short.bits`,
+`sony-ct3.bs` and `tcela-6.bits`. [Later elementary stream results](../2026-12-06-mpeg2-elementary/README.md)
+verify Tcela to EOF. `mpeg2_field_encoding.ts` ends with 60 bytes of an
+incomplete 188-byte transport packet. `t.mpg` uses separately coded top and
+bottom field pictures. Encoding remains a separate open operation for Main
+and 4:2:2.
 
 ## Aerial input preparation
 

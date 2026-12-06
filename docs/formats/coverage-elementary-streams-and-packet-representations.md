@@ -13,6 +13,7 @@
 | <a id="vvc-annexb"></a>`vvc-annexb` | VVC — Annex B byte stream | .h266 .266 .vvc | R □ · W □ | C | [h266](sources.md#h266) | — |
 | <a id="av1-obu"></a>`av1-obu` | AV1 — Low-overhead OBU stream | .obu | R □ · W □ | A | [av1](sources.md#av1) | [av1-obu-read](../performance/containers.md#av1-obu-read) |
 | <a id="av1-annexb"></a>`av1-annexb` | AV1 — Annex B framing | .av1 | R □ · W □ | B | [av1](sources.md#av1) | [av1-annexb-read](../performance/containers.md#av1-annexb-read) |
+| <a id="mpeg2-elementary"></a>`mpeg2-elementary` | MPEG-2 Video — H.262 elementary byte stream | .m2v | R ◐ · W □ | B | Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps. [mpeg-video](sources.md#mpeg-video) | [mpeg2-es-decode-aerial](../performance/video.md#mpeg2-es-decode-aerial), [mpeg2-es-decode-fate-tcela](../performance/video.md#mpeg2-es-decode-fate-tcela) |
 | <a id="ivf"></a>`ivf` | IVF — Framed VP8/VP9/AV1 video | .ivf | R □ · W □ | B | [webm](sources.md#webm), [discovery](sources.md#discovery) | [ivf-read-video](../performance/containers.md#ivf-read-video) |
 | <a id="aac-adts"></a>`aac-adts` | AAC — ADTS framing | .aac .adts | R ◐ · W ◐ | A | Standalone single-block streaming reader; CRC verification and multiple-block separation remain open. [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="aac-adif"></a>`aac-adif` | AAC — ADIF framing | .aac | R □ · W □ | C | [mpeg-audio](sources.md#mpeg-audio) | — |
