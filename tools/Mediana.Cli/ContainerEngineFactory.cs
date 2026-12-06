@@ -76,7 +76,11 @@ namespace Mediana.Cli
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new H264ElementaryReaderFactory())
-            .AddContainer(new Av1AnnexBReaderFactory())
+            .AddContainer(new Av1AnnexBReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = LogContainerWarning
+            }))
             .AddContainer(new Av1ObuReaderFactory())
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new OggReaderFactory())

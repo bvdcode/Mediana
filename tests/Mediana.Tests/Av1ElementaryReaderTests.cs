@@ -98,5 +98,64 @@ namespace Mediana.Tests
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task AnnexBRestartsAtFrameUnitWithDelimiterAndSequence(bool readRemaining)
+        {
+            ReadOnlySpan<byte> frame = AnnexBBlackPicture[4..];
+            byte[] input = [(byte)(3 * frame.Length), .. frame, .. frame, .. frame, .. AnnexBBlackPicture];
+            MediaBufferAllocator allocator = new(64 * 1024);
+            await using (ShortReadSource strictSource = new(input))
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(async () =>
+                    await new Av1AnnexBReaderFactory().OpenAsync(strictSource, allocator));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            List<string> warnings = [];
+            Av1AnnexBReaderFactory factory = new(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = warnings.Add
+            });
+            Assert.True(factory.CanRead(input));
+            await using ShortReadSource source = new(input);
+            await using (IContainerReader reader = await factory.OpenAsync(source, allocator))
+            {
+                int count = readRemaining ? 4 : 1;
+                for (int index = 0; index < count; index++)
+                {
+                    using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                    Assert.True(packet.Data.Span.SequenceEqual(ObuBlackPicture));
+                }
+                if (readRemaining) { Assert.Null(await reader.ReadPacketAsync()); }
+            }
+            Assert.Single(warnings);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CompatibleAnnexBRejectsAdditionalDelimiterWithoutUnambiguousBoundary(bool startsFrameUnit)
+        {
+            ReadOnlySpan<byte> payload = AnnexBBlackPicture[5..];
+            byte[] input = startsFrameUnit
+                ? [(byte)(payload.Length + 4), (byte)payload.Length, .. payload, 2, 1, 0x10]
+                : [(byte)(2 * payload.Length + 1), (byte)(2 * payload.Length), .. payload, .. payload];
+            List<string> warnings = [];
+            Av1AnnexBReaderFactory factory = new(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = warnings.Add
+            });
+            await using ShortReadSource source = new(input);
+            MediaBufferAllocator allocator = new(64 * 1024);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await factory.OpenAsync(source, allocator));
+            Assert.Empty(warnings);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
     }
 }

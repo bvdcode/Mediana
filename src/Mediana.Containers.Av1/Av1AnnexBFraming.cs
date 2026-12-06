@@ -33,30 +33,57 @@ namespace Mediana.Containers.Av1
             return false;
         }
 
-        internal static int Normalize(Span<byte> temporalUnit, CancellationToken cancellationToken)
+        internal static int Normalize(Span<byte> temporalUnit, bool allowRecovery, CancellationToken cancellationToken, out int firstPacketBytes)
         {
             ReadOnlySpan<byte> frames = temporalUnit;
-            bool firstObu = true;
             int written = 0;
+            firstPacketBytes = 0;
             while (!frames.IsEmpty)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ReadOnlySpan<byte> frame = TakeUnit(ref frames, "frame unit");
+                bool frameStart = true;
                 while (!frame.IsEmpty)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     ReadOnlySpan<byte> obu = TakeUnit(ref frame, "OBU");
                     Av1ObuReader reader = new(obu, allowImplicitFinalSize: true);
                     _ = reader.TryRead(out int type, out ReadOnlySpan<byte> payload);
-                    if (reader.ByteOffset != obu.Length || firstObu != (type == 2))
+                    if (reader.ByteOffset != obu.Length)
                     {
-                        throw new InvalidDataException("The AV1 Annex B OBU extent or temporal delimiter placement is invalid.");
+                        throw new InvalidDataException("The AV1 Annex B OBU length disagrees with its payload size.");
                     }
-                    firstObu = false;
+                    if (written == 0 && type != 2)
+                    {
+                        throw new InvalidDataException("An AV1 Annex B temporal unit must start with a temporal delimiter.");
+                    }
+                    if (written != 0 && type == 2)
+                    {
+                        ReadOnlySpan<byte> following = frame;
+                        if (!allowRecovery || !frameStart || !TryTakeObu(ref following, out ReadOnlySpan<byte> sequence) || !HasSequencePayload(sequence))
+                        {
+                            throw new InvalidDataException("The AV1 Annex B temporal delimiter placement is invalid.");
+                        }
+                        if (firstPacketBytes == 0) { firstPacketBytes = written; }
+                    }
+                    frameStart = false;
                     written += WriteSizedObu(obu, payload, temporalUnit[written..]);
                 }
             }
             return written;
+        }
+
+        internal static int FindNextPacket(ReadOnlySpan<byte> normalized, CancellationToken cancellationToken)
+        {
+            Av1ObuReader reader = new(normalized);
+            int start = 0;
+            while (reader.TryRead(out int type, out _))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (start != 0 && type == 2) { return start; }
+                start = reader.ByteOffset;
+            }
+            return start;
         }
 
         private static ReadOnlySpan<byte> TakeUnit(ref ReadOnlySpan<byte> input, string unit)

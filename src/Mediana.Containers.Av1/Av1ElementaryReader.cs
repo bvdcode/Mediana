@@ -86,6 +86,10 @@ namespace Mediana.Containers.Av1
 
         protected abstract ValueTask<MediaBuffer?> ReadUnitAsync(CancellationToken cancellationToken);
 
+        protected virtual void ReleasePendingUnits()
+        {
+        }
+
         protected void Advance(int bytes) => offset += bytes;
 
         protected async ValueTask<bool> RefillAsync(CancellationToken cancellationToken)
@@ -129,7 +133,11 @@ namespace Mediana.Containers.Av1
             MediaBuffer? unit = openingUnit;
             openingUnit = null;
             try { unit?.Dispose(); }
-            finally { staging.Dispose(); }
+            finally
+            {
+                try { ReleasePendingUnits(); }
+                finally { staging.Dispose(); }
+            }
         }
 
         private void Enter()

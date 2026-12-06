@@ -4,7 +4,7 @@ MP4 `av01` and Matroska `V_AV1` expose the same `av1.codec-configuration-record`
 
 `Av1CodecConfigurationRecord` validates the four-byte record, profile/depth/chroma relationships, reserved fields and configuration OBU boundaries. It accepts Main, High and Professional configurations. The reconstruction module applies its own profile and tool coverage afterward. Sequence-header consistency is checked by the decoder.
 
-The shared `Av1ObuReader` preserves temporal and spatial extension identifiers. Configuration OBUs require explicit sizes. Access units may omit the final OBU's size, in which case that OBU consumes the rest of the packet. The decoder still rejects unsupported scalability explicitly.
+The shared `Av1ObuReader` preserves temporal and spatial extension identifiers. Configuration OBUs require explicit sizes. Access units may omit the final OBU's size, in which case that OBU consumes the rest of the packet. The decoder selects a sequence operating point and can return the last shown picture or every shown spatial layer in each temporal unit.
 
 The binding follows [AV1 ISOBMFF 1.3.0](https://aomediacodec.github.io/av1-isobmff/), [Matroska codec mappings](https://www.matroska.org/technical/codec_specs.html#av1) and the [AV1 specification](https://aomediacodec.github.io/av1-spec/).
 
@@ -16,6 +16,10 @@ their opening temporal delimiter and sequence header. Both readers accept
 forward-only sources and expose one packet per temporal unit. The low-overhead
 reader preserves the input OBU bytes, including the explicit sizes. The Annex B
 reader normalizes OBUs with external lengths to the same packet representation.
+`Av1AnnexBReadOptions` defaults to strict temporal-delimiter placement. Compatible
+mode splits a declared temporal unit when a subsequent frame unit begins with
+an empty delimiter followed by a sequence header. It preserves the OBUs and
+reports the split through `WarningHandler`. The CLI uses this mode.
 
 Elementary packets carry neither timestamps nor durations. They use
 `StreamFormats.Av1Elementary` with the opening sequence-header payload.
