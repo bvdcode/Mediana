@@ -11,10 +11,10 @@ Output is planar YUV422 at 10 bits or YUV444 at 12 bits. Alpha retains its full
 from a bounded opening-packet header, without reconstructing pixels. The MP4
 reader supplies the common indexed packet-prefix interface for all codecs.
 
-Library decoding is strict by default. `RecoverLegacyAlpha` explicitly accepts
+Compatible decoding accepts alpha streams from
 older encoders that pad the last alpha slice to sixteen rows or omit the final
 single-sample run marker. Recovery reports a warning through the factory callback.
-CLI enables this option and logs warnings. Normative alpha streams need no recovery.
+The CLI logs this diagnostic. Strict mode or `RecoverLegacyAlpha = false` rejects these encodings.
 
 Seven independent MOV encodings cover the six profiles and interlaced HQ.
 Complete sequences and reverse seeks are checked against independent decoded
