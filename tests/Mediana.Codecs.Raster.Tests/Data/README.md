@@ -49,6 +49,11 @@ thumbnail (`metadata-preview.jpg`), and an EXIF resource with example camera,
 orientation and date values. Pillow independently decodes the complete PSD
 merged image to the source RGB bytes. PSB exercises 64-bit layer-section lengths.
 
+`xcf-legacy-raw.xcf`, `xcf-modern-rle.xcf` and `xcf-modern-zlib.xcf` store an
+ordinary 67×5 layered image across tile boundaries. They exercise alpha, masks,
+opacity, clipping, hidden layers and both linear and legacy source-over
+compositing. The complete RGBA references match exports by GIMP 2.10.36.
+
 `metadata-sensor-*` and `metadata-maker-*` are procedural metadata-only RAW
 fixtures. They declare distinct 4032×3024 sensor and 7×5 preview sizes; the
 preview bytes are the existing Pillow-produced `metadata-preview.jpg`.

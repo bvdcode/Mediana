@@ -3,9 +3,9 @@
 Mediana's target formats and independently tracked operations. This is a development map,
 not a claim that every listed format is currently supported. Priorities and scope may evolve.
 
-**472 variants · 1073 operations · 19 groups.**
+**473 variants · 1076 operations · 19 groups.**
 
-**Existing implementations: 165 variants · 213 operations.** These counts include implemented subsets; exact scope is recorded below.
+**Existing implementations: 168 variants · 221 operations.** These counts include implemented subsets; exact scope is recorded below.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -27,7 +27,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | [Elementary streams and packet representations](#elementary-streams-and-packet-representations) | 4 | 15 | 8 | 30 |
 | [JPEG families and monochrome coding](#jpeg-families-and-monochrome-coding) | 10 | 23 | 11 | 46 |
 | [Web images and modern still-image coding](#web-images-and-modern-still-image-coding) | 12 | 26 | 17 | 52 |
-| [Raster files, archives and camera images](#raster-files-archives-and-camera-images) | 26 | 35 | 26 | 71 |
+| [Raster files, archives and camera images](#raster-files-archives-and-camera-images) | 28 | 36 | 32 | 74 |
 | [HDR, scientific images and raw sample layouts](#hdr-scientific-images-and-raw-sample-layouts) | 2 | 16 | 3 | 33 |
 | [GPU texture coding](#gpu-texture-coding) | 0 | 14 | 0 | 28 |
 | [Video codecs and substantial profiles](#video-codecs-and-substantial-profiles) | 25 | 64 | 28 | 128 |
@@ -41,7 +41,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | [3D meshes and manufacturing interchange](#3d-meshes-and-manufacturing-interchange) | 5 | 14 | 10 | 41 |
 | [3D scenes, materials and animation](#3d-scenes-materials-and-animation) | 0 | 20 | 0 | 60 |
 | [CAD, BIM and engineering geometry](#cad-bim-and-engineering-geometry) | 3 | 18 | 6 | 54 |
-| [Point clouds, geometry compression and volumes](#point-clouds-geometry-compression-and-volumes) | 0 | 17 | 0 | 47 |
+| [Point clouds, geometry compression and volumes](#point-clouds-geometry-compression-and-volumes) | 1 | 17 | 2 | 47 |
 
 ## Containers and packaging
 
@@ -196,10 +196,11 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `pam` | Netpbm PAM — Arbitrary tuple images | .pam | D □ · E □ | B | [pnm](sources.md#pnm) | — |
 | `qoi` | QOI — Lossless RGB/RGBA | .qoi | D ◐ · E □ | B | [qoi](sources.md#qoi) | — |
 | `farbfeld` | farbfeld — 16-bit RGBA | .ff | D □ · E □ | C | [discovery](sources.md#discovery) | — |
-| `psd` | Photoshop PSD — Composite, layers, masks and channels | .psd | R ◐ · D □ · E □ | B | Metadata and unchanged embedded JPEG access; merged raster and layer composition remain open. [psd](sources.md#psd) | — |
-| `psb` | Photoshop PSB — Large-document structure | .psb | R ◐ · D □ · E □ | C | Metadata and unchanged embedded JPEG access with 64-bit layer-section lengths. [psd](sources.md#psd) | — |
+| `psd` | Photoshop PSD — Composite, layers, masks and channels | .psd | R ◐ · D ◐ · E □ | B | Metadata and embedded JPEG or raw RGB thumbnail previews. [psd](sources.md#psd) | — |
+| `psb` | Photoshop PSB — Large-document structure | .psb | R ◐ · D ◐ · E □ | C | Metadata and embedded JPEG or raw RGB thumbnail previews with 64-bit layer-section lengths. [psd](sources.md#psd) | — |
+| `insp` | Insta360 INSP — Primary JPEG from a camera photograph | .insp | R ◐ · D ◐ | C | Static preview in the stored camera projection. [insp](sources.md#insp) | — |
 | `ora` | OpenRaster — Layered image package | .ora | D □ · E □ | B | [discovery](sources.md#discovery) | — |
-| `xcf` | GIMP XCF — Layered image revisions | .xcf | D □ · E □ | C | [discovery](sources.md#discovery) | — |
+| `xcf` | GIMP XCF — Layered image revisions | .xcf | R ◐ · D ◐ · E □ | C | Static previews using supported 8-bit raster layers and normal blending. [xcf](sources.md#xcf) | — |
 | `icns` | Apple ICNS — Multi-resolution icons | .icns | D □ · E □ | B | [discovery](sources.md#discovery) | — |
 | `ico` | Windows ICO / CUR — Multi-image icons and cursors | .ico .cur | D ◐ · E □ | A | Embedded PNG and DIB entries are distinct payloads. [bmp-dds](sources.md#bmp-dds), [discovery](sources.md#discovery) | — |
 | `ani` | Windows ANI — Animated cursors | .ani | D ◐ · E □ | C | [riff](sources.md#riff), [discovery](sources.md#discovery) | — |
@@ -606,6 +607,6 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | `spz` | SPZ — Compressed Gaussian splats | .spz | D □ · E □ | C | [geometry-codecs](sources.md#geometry-codecs) | — |
 | `openvdb` | OpenVDB — Sparse volume grids | .vdb | R □ · V □ · W □ | C | [volumes](sources.md#volumes) | — |
 | `nanovdb` | NanoVDB — Compact sparse volume grids | .nvdb | R □ · V □ · W □ | C | [volumes](sources.md#volumes) | — |
-| `dicom-images` | DICOM — Image transfer syntaxes / multiframe objects | .dcm .dicom | R □ · V □ · W □ | C | Split transfer syntax, pixel reconstruction, modality transforms and image/volume presentation before implementation. [volumes](sources.md#volumes) | — |
+| `dicom-images` | DICOM — Image transfer syntaxes / multiframe objects | .dcm .dicom | R ◐ · V ◐ · W □ | C | Opening monochrome frame from native little-endian Part 10 images with basic modality and display transforms. [volumes](sources.md#volumes) | — |
 | `nifti1` | NIfTI — NIfTI-1 volumes | .nii .nii.gz .hdr .img | R □ · V □ · W □ | C | [volumes](sources.md#volumes) | — |
 | `nifti2` | NIfTI — NIfTI-2 volumes | .nii .nii.gz | R □ · V □ · W □ | C | [volumes](sources.md#volumes), [discovery](sources.md#discovery) | — |

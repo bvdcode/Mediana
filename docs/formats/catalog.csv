@@ -128,10 +128,11 @@ ppm,"Raster files, archives and camera images",Netpbm PPM,Plain/binary RGB,image
 pam,"Raster files, archives and camera images",Netpbm PAM,Arbitrary tuple images,image-codec,.pam,B,pnm,
 qoi,"Raster files, archives and camera images",QOI,Lossless RGB/RGBA,image-codec,.qoi,B,qoi,
 farbfeld,"Raster files, archives and camera images",farbfeld,16-bit RGBA,image-codec,.ff,C,discovery,
-psd,"Raster files, archives and camera images",Photoshop PSD,"Composite, layers, masks and channels",image-codec,.psd,B,psd,Metadata and unchanged embedded JPEG access; merged raster and layer composition remain open.
-psb,"Raster files, archives and camera images",Photoshop PSB,Large-document structure,image-codec,.psb,C,psd,Metadata and unchanged embedded JPEG access with 64-bit layer-section lengths.
+psd,"Raster files, archives and camera images",Photoshop PSD,"Composite, layers, masks and channels",image-codec,.psd,B,psd,Metadata and embedded JPEG or raw RGB thumbnail previews.
+psb,"Raster files, archives and camera images",Photoshop PSB,Large-document structure,image-codec,.psb,C,psd,Metadata and embedded JPEG or raw RGB thumbnail previews with 64-bit layer-section lengths.
+insp,"Raster files, archives and camera images",Insta360 INSP,Primary JPEG from a camera photograph,image-codec,.insp,C,insp,Static preview in the stored camera projection.
 ora,"Raster files, archives and camera images",OpenRaster,Layered image package,image-codec,.ora,B,discovery,
-xcf,"Raster files, archives and camera images",GIMP XCF,Layered image revisions,image-codec,.xcf,C,discovery,
+xcf,"Raster files, archives and camera images",GIMP XCF,Layered image revisions,image-codec,.xcf,C,xcf,Static previews using supported 8-bit raster layers and normal blending.
 icns,"Raster files, archives and camera images",Apple ICNS,Multi-resolution icons,image-codec,.icns,B,discovery,
 ico,"Raster files, archives and camera images",Windows ICO / CUR,Multi-image icons and cursors,image-codec,.ico .cur,A,bmp-dds;discovery,Embedded PNG and DIB entries are distinct payloads.
 ani,"Raster files, archives and camera images",Windows ANI,Animated cursors,image-codec,.ani,C,riff;discovery,
@@ -468,6 +469,6 @@ gaussian-ply,"Point clouds, geometry compression and volumes",Gaussian splats,PL
 spz,"Point clouds, geometry compression and volumes",SPZ,Compressed Gaussian splats,3d-data,.spz,C,geometry-codecs,
 openvdb,"Point clouds, geometry compression and volumes",OpenVDB,Sparse volume grids,3d-data,.vdb,C,volumes,
 nanovdb,"Point clouds, geometry compression and volumes",NanoVDB,Compact sparse volume grids,3d-data,.nvdb,C,volumes,
-dicom-images,"Point clouds, geometry compression and volumes",DICOM,Image transfer syntaxes / multiframe objects,3d-data,.dcm .dicom,C,volumes,"Split transfer syntax, pixel reconstruction, modality transforms and image/volume presentation before implementation."
+dicom-images,"Point clouds, geometry compression and volumes",DICOM,Image transfer syntaxes / multiframe objects,3d-data,.dcm .dicom,C,volumes,Opening monochrome frame from native little-endian Part 10 images with basic modality and display transforms.
 nifti1,"Point clouds, geometry compression and volumes",NIfTI,NIfTI-1 volumes,3d-data,.nii .nii.gz .hdr .img,C,volumes,
 nifti2,"Point clouds, geometry compression and volumes",NIfTI,NIfTI-2 volumes,3d-data,.nii .nii.gz,C,volumes;discovery,
