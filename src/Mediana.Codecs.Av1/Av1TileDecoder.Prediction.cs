@@ -17,6 +17,8 @@ namespace Mediana.Codecs.Av1
             }
             int stride = sequence.PlaneStride(plane);
             int offset = sequence.PlaneOffset(plane);
+            int reconstructionWidth = Math.Min(width, stride - x);
+            int reconstructionHeight = Math.Min(height, sequence.PlaneStorageHeight(plane) - y);
             int sub = sequence.PlaneShift(plane);
             bool hasTop = y > (bounds.RowStart * 4 >> sub);
             bool hasLeft = x > (bounds.ColumnStart * 4 >> sub);
@@ -56,18 +58,18 @@ namespace Mediana.Codecs.Av1
             if (prediction.Filter is int filter)
             {
                 Av1FilterIntraPrediction.Predict(output[(offset + y * stride + x)..], stride, width, height,
-                    Math.Min(width, stride - x), Math.Min(height, sequence.PlaneHeight(plane) - y), top[1..], prior[1..], filter, SampleBitDepth);
+                    reconstructionWidth, reconstructionHeight, top[1..], prior[1..], filter, SampleBitDepth);
                 return;
             }
             if (mode is >= 9 and <= 12)
             {
                 Av1IntraPredictor.Predict(output[(offset + y * stride + x)..], stride, width, height,
-                    Math.Min(width, stride - x), Math.Min(height, sequence.PlaneHeight(plane) - y), top[1..], prior[1..], mode);
+                    reconstructionWidth, reconstructionHeight, top[1..], prior[1..], mode);
                 return;
             }
             ReadOnlySpan<byte> angles = [0, 90, 180, 45, 135, 113, 157, 203, 67];
             int angle = angles[mode] + prediction.AngleDelta * 3;
-            Av1IntraEdges<T> edges = new(top, prior, Math.Min(width, stride - x), Math.Min(height, sequence.PlaneHeight(plane) - y),
+            Av1IntraEdges<T> edges = new(top, prior, reconstructionWidth, reconstructionHeight,
                 hasTop, hasLeft, sequence.IntraEdgeFilter && SmoothNeighbors(plane, blockRow, blockColumn));
             Av1DirectionalPrediction.Predict(output[(offset + y * stride + x)..], stride, new(width, height), edges, angle, sequence.IntraEdgeFilter, SampleBitDepth);
         }
@@ -100,7 +102,7 @@ namespace Mediana.Codecs.Av1
                 count += width;
             }
             T predicted = T.CreateTruncating(count == 0 ? 1 << (SampleBitDepth - 1) : (sum + count / 2) / count);
-            for (int index = 0; index < Math.Min(height, sequence.PlaneHeight(plane) - y); index++)
+            for (int index = 0; index < Math.Min(height, sequence.PlaneStorageHeight(plane) - y); index++)
             {
                 output.Slice(offset + (y + index) * stride + x, Math.Min(width, stride - x)).Fill(predicted);
             }

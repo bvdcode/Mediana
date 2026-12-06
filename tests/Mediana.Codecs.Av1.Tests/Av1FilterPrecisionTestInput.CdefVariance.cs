@@ -40,7 +40,7 @@ namespace Mediana.Codecs.Av1.Tests
                     if ((uint)position < 16) { pixels.Slice(position * 16, 16).CopyTo(scratch.Slice(row * 16, 16)); }
                 }
                 pixels.CopyTo(output);
-                Av1CdefKernel.Filter<ushort>(scratch, output, 16, 16, x, y, side, primary, secondary, damping, direction, depth, variance);
+                Av1CdefKernel.Filter<ushort>(scratch, output, 16, 16, 16, x, y, side, primary, secondary, damping, direction, depth, variance);
                 if (!Digest(output).AsSpan().SequenceEqual(expected))
                 {
                     throw new InvalidDataException($"AV1 CDEF luma-variance vector {index} differs at {depth} bits, variance {variance}, primary {primary}.");
@@ -50,7 +50,7 @@ namespace Mediana.Codecs.Av1.Tests
                     Copy(pixels, bytePixels);
                     Copy(scratch, byteScratch);
                     bytePixels.CopyTo(byteOutput);
-                    Av1CdefKernel.Filter<byte>(byteScratch, byteOutput, 16, 16, x, y, side, primary, secondary, damping, direction, depth, variance);
+                    Av1CdefKernel.Filter<byte>(byteScratch, byteOutput, 16, 16, 16, x, y, side, primary, secondary, damping, direction, depth, variance);
                     Equal(output, byteOutput);
                 }
                 verified++;

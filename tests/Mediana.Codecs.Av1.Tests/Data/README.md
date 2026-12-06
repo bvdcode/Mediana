@@ -47,6 +47,14 @@ color planes, non-neutral DC values, color ramps and chroma correlated with
 luma. Encoding permits angle deltas and encoder-selected partitions, disables
 palettes for these samples, and retains the preceding filter restrictions.
 
+`cflFrameEdge.obu` contains one 56×56 lossy Main-profile still picture. Its
+synthetic luma sine and cosine ramps have seeded noise, and the chroma
+planes depend on the corresponding 2×2 luma averages. FFmpeg 6.1.1 encoded it
+with libaom, CPU-used 4, CRF 28 and still-picture mode. The 56-sample coded
+edges cross the last luma transform used by chroma-from-luma. libdav1d and
+libaom independently decoded `cflFrameEdge.yuv` with MD5
+`dd3499fb49fc5112790c69abf03c1cfe`.
+
 `sequence.obu` contains five 48×40 Main-profile lossless 4:2:0 key pictures
 with ordinary non-reduced sequence/frame headers. The luma and chroma ramps
 change between frames; `sequence.reference.yuv` contains all five pictures

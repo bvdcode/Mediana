@@ -7,12 +7,19 @@ namespace Mediana.Codecs.Av1
         bool FilterIntra, bool IntraEdgeFilter, bool SuperResolution, bool Cdef, bool Restoration, bool FilmGrain, bool FullRange,
         int ColorPrimaries, int TransferCharacteristics, int MatrixCoefficients, Av1SequenceTools Tools, Av1SequenceTiming? Timing = null, int BitDepth = 8)
     {
+        internal const int MaximumCflLumaExtent = 32;
+
         internal int MiColumns => 2 * ((Width + 7) >> 3);
         internal int MiRows => 2 * ((Height + 7) >> 3);
-        internal int Stride => MiColumns * 4;
-        internal int PaddedHeight => MiRows * 4;
-        internal int LumaSamples => checked(Stride * PaddedHeight);
-        internal int SampleCount => checked(LumaSamples + (Monochrome ? 0 : LumaSamples / 2));
+        internal int CodedWidth => MiColumns * 4;
+        internal int CodedHeight => MiRows * 4;
+        internal int Stride => Monochrome ? CodedWidth : AlignCfl(CodedWidth);
+        internal int LumaStorageHeight => Monochrome ? CodedHeight : AlignCfl(CodedHeight);
+        internal int LumaSamples => checked(Stride * LumaStorageHeight);
+        private int ChromaSamples => checked(CodedWidth * CodedHeight / 4);
+        internal int SampleCount => checked(LumaSamples + (Monochrome ? 0 : ChromaSamples * 2));
+        private int LumaBlockCount => checked(MiColumns * MiRows);
+        internal int DecodedBlockCount => checked(LumaBlockCount + (Monochrome ? 0 : LumaBlockCount / 2));
         internal int SampleByteCount => BitDepth switch
         {
             8 => SampleCount,
@@ -28,15 +35,26 @@ namespace Mediana.Codecs.Av1
             _ => throw new ArgumentOutOfRangeException(nameof(plane))
         };
 
-        internal int PlaneStride(int plane) => Stride >> PlaneShift(plane);
-        internal int PlaneHeight(int plane) => PaddedHeight >> PlaneShift(plane);
+        private static int AlignCfl(int extent) => (extent + MaximumCflLumaExtent - 1) & -MaximumCflLumaExtent;
+
+        internal int PlaneStride(int plane) => plane == 0 ? Stride : PlaneWidth(plane);
+        internal int PlaneStorageHeight(int plane) => plane == 0 ? LumaStorageHeight : PlaneHeight(plane);
+        internal int PlaneWidth(int plane) => CodedWidth >> PlaneShift(plane);
+        internal int PlaneHeight(int plane) => CodedHeight >> PlaneShift(plane);
         internal int PlaneColumns(int plane) => MiColumns >> PlaneShift(plane);
         internal int PlaneRows(int plane) => MiRows >> PlaneShift(plane);
         internal int PlaneOffset(int plane) => plane switch
         {
             0 => 0,
             1 when !Monochrome => LumaSamples,
-            2 when !Monochrome => checked(LumaSamples + LumaSamples / 4),
+            2 when !Monochrome => checked(LumaSamples + ChromaSamples),
+            _ => throw new ArgumentOutOfRangeException(nameof(plane))
+        };
+        internal int DecodedPlaneOffset(int plane) => plane switch
+        {
+            0 => 0,
+            1 when !Monochrome => LumaBlockCount,
+            2 when !Monochrome => checked(LumaBlockCount + LumaBlockCount / 4),
             _ => throw new ArgumentOutOfRangeException(nameof(plane))
         };
 

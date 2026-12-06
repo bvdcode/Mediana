@@ -31,7 +31,7 @@ namespace Mediana.Codecs.Av1.Tests
                 Av1FrameHeader header = Av1FrameHeader.Parse(frame, sequence, references);
                 Span<ushort> probabilities = stackalloc ushort[Av1DefaultCdfs.Count];
                 using WritableMediaBuffer pixels = allocator.Allocate(sequence.SampleCount);
-                using WritableMediaBuffer decoded = allocator.Allocate(sequence.SampleCount / 16);
+                using WritableMediaBuffer decoded = allocator.Allocate(sequence.DecodedBlockCount);
                 using WritableMediaBuffer contexts = allocator.Allocate(sequence.ContextCount * Unsafe.SizeOf<Av1BlockContext<byte>>());
                 Av1TileDecoder<byte> decoder = new(frame[header.TileOffset..], sequence, header, pixels.Span, probabilities,
                     decoded.Span, MemoryMarshal.Cast<byte, Av1BlockContext<byte>>(contexts.Span), default);

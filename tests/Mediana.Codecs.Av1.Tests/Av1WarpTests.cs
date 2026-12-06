@@ -51,11 +51,12 @@ namespace Mediana.Codecs.Av1.Tests
             MediaBufferAllocator allocator = new(1024 * 1024);
             using (Av1PictureDecoder decoder = new(allocator))
             using (Av1Picture template = decoder.Decode(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Data", "yuvNoise32.obu"))))
-            using (WritableMediaBuffer write = allocator.Allocate(original.Length))
             using (WritableMediaBuffer probabilities = allocator.Allocate(1))
             {
                 Av1SequenceHeader geometry = template.Sequence with { Width = 96, Height = 80 };
-                original.CopyTo(write.Span);
+                byte[] padded = Av1FixturePlanes.FromTight420(original, geometry);
+                using WritableMediaBuffer write = allocator.Allocate(padded.Length);
+                padded.CopyTo(write.Span);
                 using Av1Picture picture = new(template.Header with { Geometry = geometry }, write.Publish());
                 using MediaBuffer cdfs = probabilities.Publish();
                 using Av1StoredPicture reference = new(picture, cdfs);
@@ -84,7 +85,7 @@ namespace Mediana.Codecs.Av1.Tests
                         Assert.Equal(inside ? pixels[row * width + column] : (byte)237, output[sample]);
                     }
                 }
-                Assert.Equal(original, reference.Pixels.Memory.ToArray());
+                Assert.Equal(padded, reference.Pixels.Memory.ToArray());
             }
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.Equal(-1, source.ReadByte());

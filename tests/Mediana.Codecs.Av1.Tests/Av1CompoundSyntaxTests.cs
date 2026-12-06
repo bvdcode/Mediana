@@ -65,7 +65,7 @@ namespace Mediana.Codecs.Av1.Tests
                         ? MemoryMarshal.Cast<byte, ushort>(references.Get(header.Inter.References[header.Inter.PrimaryReference]).Cdfs.Memory.Span) : default;
                     using WritableMediaBuffer pixels = allocator.Allocate(geometry.SampleCount);
                     Av1TileDecoder<byte> tile = new(frame[header.TileOffset..], geometry, header, pixels.Span, probabilities,
-                        new byte[geometry.SampleCount / 16], new Av1BlockContext<byte>[geometry.ContextCount], default, initial, references, blocks,
+                        new byte[geometry.DecodedBlockCount], new Av1BlockContext<byte>[geometry.ContextCount], default, initial, references, blocks,
                         new Av1FilterBlock[cells], new sbyte[header.Cdef.IndexCount(geometry)],
                         new Av1RestorationUnit[header.Restoration.UnitCount(geometry)], field);
                     try { tile.Decode(); }

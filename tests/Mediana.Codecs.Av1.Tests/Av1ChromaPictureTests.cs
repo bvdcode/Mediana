@@ -12,6 +12,7 @@ namespace Mediana.Codecs.Av1.Tests
         [InlineData("yuvNoise32", 32, 32)]
         [InlineData("yuvShape37x29", 37, 29)]
         [InlineData("yuvCfl64", 64, 64)]
+        [InlineData("cflFrameEdge", 56, 56)]
         [InlineData("quantized4", 48, 40)]
         [InlineData("quantizedTx8", 48, 40)]
         [InlineData("quantizedTx16", 48, 40)]

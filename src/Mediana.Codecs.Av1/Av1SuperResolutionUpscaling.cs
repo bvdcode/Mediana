@@ -32,7 +32,7 @@ namespace Mediana.Codecs.Av1
                 for (int row = 0; row < height; row++)
                 {
                     token.ThrowIfCancellationRequested();
-                    ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + row * stride, stride);
+                    ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + row * stride, coded.PlaneWidth(plane));
                     Span<T> target = output.Slice(display.PlaneOffset(plane) + row * targetStride, targetWidth);
                     Av1SuperResolutionFilter.RowCore(source, width, target, maximum);
                 }
@@ -75,7 +75,7 @@ namespace Mediana.Codecs.Av1
                     {
                         token.ThrowIfCancellationRequested();
                         int sourceRow = Math.Min(row + line, height - 1);
-                        ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + sourceRow * stride, stride);
+                        ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + sourceRow * stride, coded.PlaneWidth(plane));
                         Av1SuperResolutionFilter.RowCore(source, width, boundaries.Slice(offset, targetWidth), maximum);
                         offset += targetStride;
                     }

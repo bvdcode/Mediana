@@ -194,12 +194,14 @@ namespace Mediana.Codecs.Av1.Tests
             T[] result = new T[geometry.SampleCount];
             int maximum = (1 << depth) - 1;
             ReadOnlySpan<int> sharp = [-4, 12, -24, 80, 80, -24, 12, -4];
+            int originalOffset = 0;
             for (int plane = 0; plane < 3; plane++)
             {
                 int sub = geometry.PlaneShift(plane);
                 int width = geometry.Width >> sub;
                 int height = geometry.Height >> sub;
                 int offset = geometry.PlaneOffset(plane);
+                int stride = geometry.PlaneStride(plane);
                 for (int y = 0; y < height; y++)
                 {
                     for (int x = 0; x < width; x++)
@@ -207,7 +209,7 @@ namespace Mediana.Codecs.Av1.Tests
                         int value;
                         switch (pattern)
                         {
-                            case 0: value = original[offset + y * width + x]; break;
+                            case 0: value = original[originalOffset + y * width + x]; break;
                             case 1: value = 0; break;
                             case 2: value = maximum; break;
                             case 3: value = ((x + y + which) & 1) != 0 ? maximum : 0; break;
@@ -220,9 +222,10 @@ namespace Mediana.Codecs.Av1.Tests
                                 break;
                             default: throw new InvalidDataException("Invalid inter prediction source pattern.");
                         }
-                        result[offset + y * width + x] = T.CreateTruncating(value);
+                        result[offset + y * stride + x] = T.CreateTruncating(value);
                     }
                 }
+                originalOffset += width * height;
             }
             return result;
         }

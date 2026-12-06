@@ -33,7 +33,7 @@ namespace Mediana.Codecs.Av1
                 int y = (row * 4) >> sub;
                 int stride = sequence.PlaneStride(plane);
                 int visibleWidth = Math.Min(planeWidth, stride - x);
-                int visibleHeight = Math.Min(planeHeight, sequence.PlaneHeight(plane) - y);
+                int visibleHeight = Math.Min(planeHeight, sequence.PlaneStorageHeight(plane) - y);
                 int offset = sequence.PlaneOffset(plane) + y * stride + x;
                 for (int dy = 0; dy < visibleHeight; dy++)
                 {

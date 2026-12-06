@@ -17,7 +17,7 @@ namespace Mediana.Codecs.Av1
             if (width <= selected.Width && height <= selected.Height)
             {
                 Av1TransformSize size = new(width, height);
-                TransformBlock(0, row, column, blockWidth, blockHeight, x, y, blockWidth, blockHeight,
+                TransformBlock(0, row, column, 0, 0, x, y, blockWidth, blockHeight,
                     skip, default, default, default, size, residual[..(width * height)], true);
             }
             else if (width > height)

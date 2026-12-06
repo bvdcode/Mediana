@@ -81,7 +81,7 @@ namespace Mediana.Codecs.Av1
                 ReadOnlySpan<T> planeBoundaries = boundaries.Slice(boundaryOffset, boundaryLength);
                 boundaryOffset += boundaryLength;
                 Span<T> ring = scratch[..(stride * (side + 6))];
-                Span<T> output = pixels.Slice(sequence.PlaneOffset(plane), sequence.LumaSamples >> (2 * shift));
+                Span<T> output = pixels.Slice(sequence.PlaneOffset(plane), stride * height);
                 for (int y = 0; y < height; y += side)
                 {
                     cancellationToken.ThrowIfCancellationRequested();

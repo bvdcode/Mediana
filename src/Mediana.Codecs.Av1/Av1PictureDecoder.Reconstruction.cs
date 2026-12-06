@@ -54,7 +54,7 @@ namespace Mediana.Codecs.Av1
             using (WritableMediaBuffer? cdefMetadata = cdefIndexCount != 0 ? allocator.Allocate(cdefIndexCount) : null)
             using (WritableMediaBuffer? restorationMetadata = restorationBytes != 0 ? allocator.Allocate(restorationBytes) : null)
             using (WritableMediaBuffer contexts = allocator.Allocate(contextBytes))
-            using (WritableMediaBuffer decoded = allocator.Allocate(geometry.SampleCount / 16))
+            using (WritableMediaBuffer decoded = allocator.Allocate(geometry.DecodedBlockCount))
             {
                 Span<Av1MotionBlock> motionBlocks = motions is null ? default : MemoryMarshal.Cast<byte, Av1MotionBlock>(motions.Span);
                 Span<Av1FilterBlock> filterBlocks = filterMetadata is null ? default : MemoryMarshal.Cast<byte, Av1FilterBlock>(filterMetadata.Span);

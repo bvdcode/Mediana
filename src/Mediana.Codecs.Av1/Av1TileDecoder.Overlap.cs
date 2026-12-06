@@ -62,7 +62,7 @@ namespace Mediana.Codecs.Av1
             ReadOnlySpan<byte> mask = Av1ObmcMask.ForLength(pass == 0 ? height : width);
             int stride = sequence.PlaneStride(plane);
             int clippedWidth = Math.Min(width, stride - x);
-            int clippedHeight = Math.Min(height, sequence.PlaneHeight(plane) - y);
+            int clippedHeight = Math.Min(height, sequence.PlaneStorageHeight(plane) - y);
             int offset = sequence.PlaneOffset(plane);
             for (int row = 0; row < clippedHeight; row++)
             {

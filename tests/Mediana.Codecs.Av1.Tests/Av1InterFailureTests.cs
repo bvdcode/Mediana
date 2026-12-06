@@ -21,7 +21,8 @@ namespace Mediana.Codecs.Av1.Tests
         {
             byte[] encoded = Read("interRepeat.obu");
             IReadOnlyList<ReadOnlyMemory<byte>> units = Av1SequencePictureTests.AccessUnits(encoded);
-            int samples = 48 * 40 * 3 / 2;
+            Av1SequenceHeader geometry = default(Av1SequenceHeader) with { Width = 48, Height = 40, BitDepth = 8 };
+            int samples = geometry.SampleByteCount;
             int snapshot = Av1DefaultCdfs.Count * sizeof(ushort);
             int motions = 12 * 10 * Unsafe.SizeOf<Av1MotionBlock>();
             int contexts = (12 + Av1TileDecoder<byte>.LeftContexts) * 2 * Unsafe.SizeOf<Av1BlockContext<byte>>();
@@ -63,7 +64,8 @@ namespace Mediana.Codecs.Av1.Tests
         {
             byte[] encoded = Read("interDeblocked8.obu");
             IReadOnlyList<ReadOnlyMemory<byte>> units = Av1SequencePictureTests.AccessUnits(encoded);
-            int samples = 48 * 40 * 3 / 2;
+            Av1SequenceHeader geometry = default(Av1SequenceHeader) with { Width = 48, Height = 40, BitDepth = 8 };
+            int samples = geometry.SampleByteCount;
             int snapshot = Av1DefaultCdfs.Count * sizeof(ushort);
             int motions = 12 * 10 * Unsafe.SizeOf<Av1MotionBlock>();
             int metadata = 12 * 10 * Unsafe.SizeOf<Av1FilterBlock>();

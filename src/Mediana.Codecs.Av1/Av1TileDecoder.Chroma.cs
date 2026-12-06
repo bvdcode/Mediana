@@ -11,7 +11,7 @@ namespace Mediana.Codecs.Av1
         {
             bool cfl = lossless
                 ? Math.Max(1, width >> 1) == 1 && Math.Max(1, height >> 1) == 1
-                : Math.Max(width, height) <= 8;
+                : Math.Max(width, height) * 4 <= Av1SequenceHeader.MaximumCflLumaExtent;
             int mode;
             if (cfl)
             {

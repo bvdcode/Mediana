@@ -131,7 +131,8 @@ namespace Mediana.Codecs.Av1.Tests
         {
             byte[] encoded = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Data", "temporalTx8.obu"));
             IReadOnlyList<ReadOnlyMemory<byte>> units = Av1SequencePictureTests.AccessUnits(encoded);
-            int samples = 48 * 40 * 3 / 2;
+            Av1SequenceHeader geometry = default(Av1SequenceHeader) with { Width = 48, Height = 40, BitDepth = 8 };
+            int samples = geometry.SampleByteCount;
             int snapshot = Av1DefaultCdfs.Count * sizeof(ushort);
             int field = 6 * 5 * Unsafe.SizeOf<Av1MotionFieldSample>();
             int motions = 12 * 10 * Unsafe.SizeOf<Av1MotionBlock>();

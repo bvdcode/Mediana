@@ -47,7 +47,7 @@ namespace Mediana.Codecs.Av1.Tests
             ushort[] source = new ushort[256];
             ushort[] output = Enumerable.Repeat((ushort)123, 256).ToArray();
             Assert.Throws<ArgumentOutOfRangeException>(() => Av1CdefDirection.Find<ushort>(source, 16, out _, bitDepth));
-            Assert.Throws<ArgumentOutOfRangeException>(() => Av1CdefKernel.Filter<ushort>(source, output, 16, 16, 4, 4, 8, 3, 2, 4, 0, bitDepth));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Av1CdefKernel.Filter<ushort>(source, output, 16, 16, 16, 4, 4, 8, 3, 2, 4, 0, bitDepth));
             Assert.Throws<ArgumentOutOfRangeException>(() => Av1LoopFilterKernel.Apply<ushort>(output, 136, 1, 8, false, 63, 193, 2, bitDepth));
             Assert.All(output, value => Assert.Equal((ushort)123, value));
         }

@@ -23,6 +23,6 @@ namespace Mediana.Codecs.Av1
 
         private bool HasDecodedFlag(int plane, int column, int row, byte flag) => column >= (bounds.ColumnStart >> sequence.PlaneShift(plane)) && row >= (bounds.RowStart >> sequence.PlaneShift(plane)) &&
             column < (bounds.ColumnEnd >> sequence.PlaneShift(plane)) && row < (bounds.RowEnd >> sequence.PlaneShift(plane)) &&
-            (decoded[sequence.PlaneOffset(plane) / 16 + row * sequence.PlaneColumns(plane) + column] & flag) != 0;
+            (decoded[sequence.DecodedPlaneOffset(plane) + row * sequence.PlaneColumns(plane) + column] & flag) != 0;
     }
 }

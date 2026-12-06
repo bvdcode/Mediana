@@ -7,7 +7,8 @@ namespace Mediana.Codecs.Av1
 {
     internal static class Av1Cdef
     {
-        internal static int ScratchLength(Av1SequenceHeader sequence) => checked(sequence.Stride * (sequence.Monochrome ? 12 : 20));
+        internal static int ScratchLength(Av1SequenceHeader sequence) =>
+            checked(sequence.Stride * 12 + (sequence.Monochrome ? 0 : sequence.PlaneStride(1) * 16));
 
         internal static void Apply<T>(Span<T> pixels, Av1SequenceHeader sequence, Av1CdefParameters parameters,
             ReadOnlySpan<Av1FilterBlock> blocks, ReadOnlySpan<sbyte> indices, Span<T> scratch, CancellationToken cancellationToken,
@@ -19,7 +20,7 @@ namespace Mediana.Codecs.Av1
                 throw new ArgumentException("The AV1 directional-filter workspace has an invalid extent.");
             }
             int planes = sequence.Monochrome ? 1 : 3;
-            for (int y = 0; y < sequence.PaddedHeight; y += 8)
+            for (int y = 0; y < sequence.CodedHeight; y += 8)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int offset = 0;
@@ -34,7 +35,7 @@ namespace Mediana.Codecs.Av1
                     pixels.Slice(sequence.PlaneOffset(plane) + start * stride, rows * stride).CopyTo(ring[(2 * stride)..]);
                     offset += ring.Length;
                 }
-                for (int x = 0; x < sequence.Stride; x += 8)
+                for (int x = 0; x < sequence.CodedWidth; x += 8)
                 {
                     int row = y / 4;
                     int column = x / 4;
@@ -45,14 +46,14 @@ namespace Mediana.Codecs.Av1
                     int direction = Av1CdefDirection.Find<T>(scratch[(2 * sequence.Stride + x)..], sequence.Stride, out int variance, bitDepth);
                     int primary = parameters.Primary(index, 0);
                     int yDirection = primary == 0 ? 0 : direction;
-                    Av1CdefKernel.Filter(scratch, pixels[..sequence.LumaSamples], sequence.Stride, sequence.PaddedHeight,
+                    Av1CdefKernel.Filter(scratch, pixels[..sequence.LumaSamples], sequence.Stride, sequence.CodedWidth, sequence.CodedHeight,
                         x, y, 8, primary, parameters.Secondary(index, 0), parameters.Damping, yDirection, bitDepth, variance);
                     offset = sequence.Stride * 12;
                     for (int plane = 1; plane < planes; plane++)
                     {
                         int stride = sequence.PlaneStride(plane);
                         primary = parameters.Primary(index, plane);
-                        Av1CdefKernel.Filter(scratch.Slice(offset, stride * 8), pixels[sequence.PlaneOffset(plane)..], stride, sequence.PlaneHeight(plane),
+                        Av1CdefKernel.Filter(scratch.Slice(offset, stride * 8), pixels[sequence.PlaneOffset(plane)..], stride, sequence.PlaneWidth(plane), sequence.PlaneHeight(plane),
                             x >> 1, y >> 1, 4, primary, parameters.Secondary(index, plane), parameters.Damping - 1, primary == 0 ? 0 : direction, bitDepth);
                         offset += stride * 8;
                     }

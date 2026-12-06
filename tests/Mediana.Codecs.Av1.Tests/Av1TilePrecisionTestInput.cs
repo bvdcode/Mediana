@@ -44,7 +44,7 @@ namespace Mediana.Codecs.Av1.Tests
             Require(header.FrameType is Av1FrameType.Key or Av1FrameType.IntraOnly);
             ushort[] output = new ushort[geometry.SampleCount];
             ushort[] probabilities = new ushort[Av1DefaultCdfs.Count];
-            byte[] decoded = new byte[geometry.SampleCount / 16];
+            byte[] decoded = new byte[geometry.DecodedBlockCount];
             Av1BlockContext<ushort>[] contexts = new Av1BlockContext<ushort>[geometry.ContextCount];
             Av1MotionBlock[] motions = header.Intrabc ? new Av1MotionBlock[geometry.MiColumns * geometry.MiRows] : [];
             Av1TilePayloadReader tiles = new(frame[header.TileOffset..], header.Tiles, true);

@@ -53,7 +53,7 @@ namespace Mediana.Codecs.Av1
                 int x = (column >> sub) * 4;
                 int y = (row >> sub) * 4;
                 int stride = sequence.PlaneStride(plane);
-                int rows = sequence.PlaneHeight(plane);
+                int rows = sequence.PlaneStorageHeight(plane);
                 int planeWidth = Math.Min(Math.Max(4, width * 4 >> sub), stride - x);
                 int planeHeight = Math.Min(Math.Max(4, height * 4 >> sub), rows - y);
                 Av1IntraBlockCopy.Apply(output.Slice(sequence.PlaneOffset(plane), stride * rows), stride,

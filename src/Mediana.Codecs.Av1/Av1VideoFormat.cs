@@ -66,9 +66,10 @@ namespace Mediana.Codecs.Av1
             }
             int chromaWidth = checked(((geometry.Width + 1) >> 1) * sampleBytes);
             int chromaHeight = (geometry.Height + 1) >> 1;
+            int chromaStride = checked(geometry.PlaneStride(1) * sampleBytes);
             return [new(0, stride, rowBytes, geometry.Height),
-                new(checked(geometry.PlaneOffset(1) * sampleBytes), stride >> 1, chromaWidth, chromaHeight),
-                new(checked(geometry.PlaneOffset(2) * sampleBytes), stride >> 1, chromaWidth, chromaHeight)];
+                new(checked(geometry.PlaneOffset(1) * sampleBytes), chromaStride, chromaWidth, chromaHeight),
+                new(checked(geometry.PlaneOffset(2) * sampleBytes), chromaStride, chromaWidth, chromaHeight)];
         }
     }
 }

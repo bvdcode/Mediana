@@ -107,7 +107,11 @@ The coded-picture decoder accepts eight- and ten-bit Main-profile 4:2:0 or
 monochrome sequences. Tile contexts, palette colors, reconstruction, reference
 prediction and in-loop filters preserve the sample type. Pixel offsets and
 strides count samples; allocation sizes and public plane layouts count bytes.
-Entropy, decoded flags and motion metadata retain their existing storage.
+Color pictures align luma storage to the 32-sample maximum used by
+chroma-from-luma. This preserves the reconstructed portion of a luma transform
+that crosses the coded grid edge. Decoded flags, motion metadata, in-loop
+filter bounds and published frame dimensions use their own grid or display
+extent.
 Eight-bit contexts retain byte palettes and images are never widened for
 reconstruction. Twelve-bit support remains at the kernel level.
 

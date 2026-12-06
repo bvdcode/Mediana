@@ -49,7 +49,7 @@ namespace Mediana.Codecs.Av1
                         }
                         Av1StoredPicture reference = pictures.Get(header.Inter.References[selected.Reference - 1]);
                         int clippedWidth = Math.Min(stepX, sequence.PlaneStride(plane) - x - dx);
-                        int clippedHeight = Math.Min(stepY, sequence.PlaneHeight(plane) - y - dy);
+                        int clippedHeight = Math.Min(stepY, sequence.PlaneStorageHeight(plane) - y - dy);
                         if (clippedWidth > 0 && clippedHeight > 0)
                         {
                             Av1WarpParameters firstWarp = default;
