@@ -163,7 +163,7 @@ mjpeg-decode-dancers-chroma,avi;mjpeg,decode,Complete Xiph Dancers MJPEG AVI wit
 mjpeg-decode-avi1-fields,avi;mjpeg,decode,Full FATE OpenDML AVI1 Motion JPEG decode with field pairs and abbreviated Huffman tables,FFmpeg 6.1.1 MJPEG,ordinary,results/2026-12-06-mjpeg-avi1/README.md
 mjpeg-encode-video,avi;mjpeg,encode,Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-mjpeg-idct/README.md
 ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
-av1-obu-read,av1-obu,read,Read access units from an Argon low-overhead OBU stream,FFmpeg OBU,ordinary,results/2026-12-06-video-corpus/README.md
+av1-obu-read,av1-obu,read,Read 120 complete UVG Bosphorus low-overhead OBU temporal units,FFmpeg 6.1.1 OBU demuxer and muxer,ordinary,results/2026-12-06-av1-obu/README.md
 av1-annexb-read,av1-annexb,read,Read 120 complete UVG Bosphorus Annex B temporal units to sized OBUs,FFmpeg 6.1.1 AV1 demuxer and OBU muxer,ordinary,results/2026-12-06-av1-annexb/README.md
 opus-decode-ogg,ogg;opus-celt,decode,"FATE stereo tones, CELT packets to Float32 PCM",FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
 opus-decode-silk-ogg,ogg;opus-silk,decode,Full FATE speech-derived mono SILK track to Float32 PCM,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
@@ -231,3 +231,4 @@ avc-decode-fate-420-9bit,avc-annexb;avc-high10,decode,50-picture FATE 240×196 A
 avc-decode-fate-422-9bit,avc-annexb;avc-high422,decode,50-picture FATE 240×196 AVC 9-bit 4:2:2 CABAC,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-fate-9bit/README.md
 av1-decode-argon-annexb-main10,av1-annexb;av1-main,decode,Complete Argon test60 Main 10 Annex B picture with segmentation and super-resolution,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-av1-annexb/README.md
 av1-decode-annexb-uvg-bosphorus,av1-annexb;av1-main,decode,Complete 120-picture 1920×1080 UVG Bosphorus Annex B decode to native frame hashes,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-06-av1-annexb/README.md
+av1-decode-obu-uvg-bosphorus,av1-obu;av1-main,decode,Complete 120-picture 1920×1080 UVG Bosphorus low-overhead OBU decode to native frame hashes,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-06-av1-obu/README.md

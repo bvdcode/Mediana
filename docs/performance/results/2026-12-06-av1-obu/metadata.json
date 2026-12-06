@@ -1,0 +1,139 @@
+{
+  "revision": "a9aafda6",
+  "mediana_sha256": "b273755a87d7a0f1b9a4da660dcc93748a4b7859606f3924a0de36b508c95785",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-obu-read",
+      "input": "bosphorus.obu",
+      "input_sha256": "5915d4009b190fcb6a3e19f6174d53286cdf7cfb6f12f0034f042442b2925252",
+      "output_extension": ".bin",
+      "description": "Read 120 UVG Bosphorus temporal units in low-overhead OBU framing",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "av1-obu",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-f",
+          "obu",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-c",
+          "copy",
+          "-f",
+          "obu",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-obu-uvg-bosphorus",
+      "input": "bosphorus.obu",
+      "output_extension": ".framehash",
+      "description": "AV1 low-overhead OBU \u00b7 bosphorus.obu \u00b7 stream 0 \u00b7 av1 Main yuv420p 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "obu",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "5915d4009b190fcb6a3e19f6174d53286cdf7cfb6f12f0034f042442b2925252",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-obu-read",
+      "filename": "bosphorus.obu",
+      "bytes": 1423333,
+      "sha256": "5915d4009b190fcb6a3e19f6174d53286cdf7cfb6f12f0034f042442b2925252"
+    },
+    {
+      "case": "av1-decode-obu-uvg-bosphorus",
+      "filename": "bosphorus.obu",
+      "bytes": 1423333,
+      "sha256": "5915d4009b190fcb6a3e19f6174d53286cdf7cfb6f12f0034f042442b2925252"
+    }
+  ]
+}
