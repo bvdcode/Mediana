@@ -49,8 +49,10 @@ namespace Mediana.Codecs.H264
                 (2, 10) => VideoPixelFormat.Yuv422P10,
                 (3, 8) when sequence.Vui?.MatrixCoefficients == 0 => VideoPixelFormat.GbrP8,
                 (3, 10) when sequence.Vui?.MatrixCoefficients == 0 => VideoPixelFormat.GbrP10,
+                (3, 14) when sequence.Vui?.MatrixCoefficients == 0 => VideoPixelFormat.GbrP14,
                 (3, 8) => VideoPixelFormat.Yuv444P8,
                 (3, 10) => VideoPixelFormat.Yuv444P10,
+                (3, 14) => VideoPixelFormat.Yuv444P14,
                 _ => null
             };
 
