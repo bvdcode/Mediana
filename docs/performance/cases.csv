@@ -116,12 +116,17 @@ hevc-decode-itu-main10-initqp,mp4-classic;hevc-main10,decode,Complete 90-frame I
 hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
 vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
 vp8-encode-video,webm-file;vp8,encode,Source sequence to VP8 WebM at comparable decoded quality,FFmpeg / libvpx,ordinary,results/2026-12-06-video-corpus/README.md
-vp9-decode-profile0,webm-file;vp9-p0,decode,Whole VP9 Profile 0 WebM to native frame hashes,FFmpeg VP9,ordinary,results/2026-12-06-video-corpus/README.md
+vp9-decode-profile0,webm-file;vp9-p0,decode,Complete 50-frame FATE Akiyo VP9 Profile 0 WebM to native frame hashes,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-video-formats/README.md
 vp9-encode-profile0,webm-file;vp9-p0,encode,Source sequence to VP9 Profile 0 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,results/2026-12-06-video-corpus/README.md
-theora-decode-video,ogg;theora,decode,Whole Theora Ogg video to native frame hashes,FFmpeg Theora,ordinary,results/2026-12-06-video-corpus/README.md
+theora-decode-video,ogg;theora,decode,Complete 10-frame FATE Theora Ogg with a cropped picture,FFmpeg 6.1.1 Theora,ordinary,results/2026-12-06-video-formats/README.md
 theora-encode-video,ogg;theora,encode,Source sequence to Ogg Theora at comparable decoded quality,FFmpeg / libtheora,ordinary,results/2026-12-06-video-corpus/README.md
-prores-decode-422,mp4-classic;prores-422,decode,Whole ProRes 422 MOV to native frame hashes,FFmpeg ProRes,ordinary,results/2026-12-06-video-corpus/README.md
-prores-encode-422,mp4-classic;prores-422,encode,Source sequence to ProRes 422 MOV at comparable decoded quality,FFmpeg / prores_ks,ordinary,results/2026-12-06-video-corpus/README.md
+prores-decode-422,mp4-classic;prores-422,decode,Complete FATE ProRes 422 Standard 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-proxy-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 Proxy 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-lt-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 LT 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-hq-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 HQ 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-gray-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 576i MOV with omitted chroma to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-aerial,mp4-classic;prores-422,decode,Complete six-second Xiph Aerial ProRes 422 Standard 720p30 MOV,FFmpeg 6.1.1 ProRes,heavy,results/2026-12-06-prores-corpus/README.md
+prores-encode-422,prores-422,encode,Six seconds of 720p30 Xiph Aerial to ProRes 422 Standard MOV at comparable quality,FFmpeg 6.1.1 / prores_ks,heavy,results/2026-12-06-prores-corpus/README.md
 mpeg2-decode-video,mpeg-ps;mpeg2-main,decode,Complete FATE MatrixBench MPEG-2 Main program stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg2-decode-fate-dvd,mpeg-ps;mpeg2-main,decode,Complete FATE single-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg2-decode-fate-dvd-still,mpeg-ps;mpeg2-main,decode,Complete FATE still-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
@@ -135,11 +140,11 @@ mpeg2-encode-video,mpeg2-main,encode,Source sequence to MPEG-2 Main at comparabl
 mpeg2-encode-422,mpeg2-422,encode,Source sequence to MPEG-2 4:2:2 at comparable decoded quality,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg4-visual-decode-avi,avi;mpeg4-asp,decode,Whole MPEG-4 Visual AVI with B-pictures to native frame hashes,FFmpeg MPEG-4,ordinary,results/2026-12-06-video-corpus/README.md
 mpeg4-visual-encode-video,mpeg4-asp,encode,Source sequence to MPEG-4 Visual at comparable decoded quality,FFmpeg MPEG-4,ordinary,results/2026-12-06-video-corpus/README.md
-dv-decode-dv25,avi;dv,decode,Whole DV25 Type-2 AVI to native frame hashes,FFmpeg DV,ordinary,results/2026-12-06-video-corpus/README.md
+dv-decode-dv25,avi;dv,decode,Complete six-second Xiph Aerial PAL DV25 Type-2 AVI,FFmpeg 6.1.1 DV,ordinary,results/2026-12-06-video-formats/README.md
 dv-encode-dv25,avi;dv,encode,Source sequence to DV25 Type-2 AVI at comparable decoded quality,FFmpeg DV,ordinary,results/2026-12-06-video-corpus/README.md
-ffv1-decode-v3,avi;ffv1-v3,decode,Whole FFV1 v3 AVI to native frame hashes,FFmpeg FFV1,ordinary,results/2026-12-06-video-corpus/README.md
+ffv1-decode-v3,avi;ffv1-v3,decode,Complete six-second Xiph Aerial FFV1 v3 AVI with four slices and CRCs,FFmpeg 6.1.1 FFV1,heavy,results/2026-12-06-video-formats/README.md
 ffv1-encode-v3,matroska-indexed;ffv1-v3,encode,Source sequence to lossless FFV1 v3 Matroska with native-sample round trip,FFmpeg FFV1,ordinary,results/2026-12-06-video-corpus/README.md
-mjpeg-decode-avi,avi;mjpeg,decode,Whole Motion JPEG AVI to native frame hashes,FFmpeg MJPEG,ordinary,results/2026-12-06-video-corpus/README.md
+mjpeg-decode-avi,avi;mjpeg,decode,Complete six-second Xiph Aerial Motion JPEG AVI to RGBA frame hashes,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-video-formats/README.md
 mjpeg-encode-video,avi;mjpeg,encode,Source sequence to Motion JPEG AVI at comparable decoded quality,FFmpeg MJPEG,ordinary,results/2026-12-06-video-corpus/README.md
 ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
 av1-obu-read,av1-obu,read,Read access units from an Argon low-overhead OBU stream,FFmpeg OBU,ordinary,results/2026-12-06-video-corpus/README.md
