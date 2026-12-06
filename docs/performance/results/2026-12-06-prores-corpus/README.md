@@ -75,3 +75,5 @@ A separate Native AOT debugger run on Aerial recorded 1,048 stacks inside
 the ProRes decoder. Inverse transform and its dot products accounted for
 510 leaf observations. The bit reader and symbol decoder accounted for 408.
 The timed runs did not use the debugger. [Profile counts](profile.json)
+
+[Buffered coefficient reads measured before and after](../2026-12-06-prores-bit-window/README.md)

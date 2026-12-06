@@ -1,0 +1,277 @@
+{
+  "revision": "ba2ee0bb",
+  "mediana_sha256": "75d8a79e931bdd8d633b0c7b11939d0fb28d96d1ddc30a64eb49d7206641847e",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "prores-decode-422-proxy-fate",
+      "input": "Sequence_1-Apple_ProRes_422_Proxy.mov",
+      "output_extension": ".framehash",
+      "description": "FATE ProRes 422 Proxy MOV, 1920x1080, two interlaced frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_bit_window",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "2a59729b5cf3293dd06328501bb9b05480e942deed3a1aff1ea67683f9d426d4",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "prores-decode-422-lt-fate",
+      "input": "Sequence_1-Apple_ProRes_422_LT.mov",
+      "output_extension": ".framehash",
+      "description": "FATE ProRes 422 LT MOV, 1920x1080, two interlaced frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_bit_window",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "de1500abdad5c03dda976be3b31a27bc1fb6d234eca942b1ce4d012d70203d85",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "prores-decode-422",
+      "input": "Sequence_1-Apple_ProRes_422.mov",
+      "output_extension": ".framehash",
+      "description": "FATE ProRes 422 Standard MOV, 1920x1080, two interlaced frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_bit_window",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "2806dc524e74955cd93f06ac10707462739127e003c80721a49f6278e34b4393",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "prores-decode-422-hq-fate",
+      "input": "Sequence_1-Apple_ProRes_422_HQ.mov",
+      "output_extension": ".framehash",
+      "description": "FATE ProRes 422 HQ MOV, 1920x1080, two interlaced frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_bit_window",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "0bdd2ac13736da7c486332c0eb7fe0a9f681e76935d8fc4fe8f5e0ac90ee09c1",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "prores-decode-422-gray-fate",
+      "input": "gray.mov",
+      "output_extension": ".framehash",
+      "description": "FATE interlaced ProRes 422 MOV with omitted chroma, 720x576, two frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_bit_window",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "21822a33c29514023bed74f4fee36230c826608022218b76d90c0c6e1f4ff326",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "prores-decode-4444-alpha-fate",
+      "input": "Sequence_1-Apple_ProRes_with_Alpha.mov",
+      "output_extension": ".framehash",
+      "description": "FATE ProRes 4444 MOV with alpha",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_bit_window",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "06dd35b139f235c171e2da16f65ee2f71be8152132605c841fe7088157e37373",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "prores-decode-422-aerial",
+      "input": "aerial-720p30-prores.mov",
+      "output_extension": ".framehash",
+      "description": "Xiph Aerial ProRes 422 Standard MOV, 1280x720, 180 progressive frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_bit_window",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "7bfb730ced0211b207d5292122cae915e70154b93862444403425f2c72dd560e",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "prores-decode-422-proxy-fate",
+      "filename": "Sequence_1-Apple_ProRes_422_Proxy.mov",
+      "bytes": 115291,
+      "sha256": "2a59729b5cf3293dd06328501bb9b05480e942deed3a1aff1ea67683f9d426d4"
+    },
+    {
+      "case": "prores-decode-422-lt-fate",
+      "filename": "Sequence_1-Apple_ProRes_422_LT.mov",
+      "bytes": 152251,
+      "sha256": "de1500abdad5c03dda976be3b31a27bc1fb6d234eca942b1ce4d012d70203d85"
+    },
+    {
+      "case": "prores-decode-422",
+      "filename": "Sequence_1-Apple_ProRes_422.mov",
+      "bytes": 165179,
+      "sha256": "2806dc524e74955cd93f06ac10707462739127e003c80721a49f6278e34b4393"
+    },
+    {
+      "case": "prores-decode-422-hq-fate",
+      "filename": "Sequence_1-Apple_ProRes_422_HQ.mov",
+      "bytes": 184347,
+      "sha256": "0bdd2ac13736da7c486332c0eb7fe0a9f681e76935d8fc4fe8f5e0ac90ee09c1"
+    },
+    {
+      "case": "prores-decode-422-gray-fate",
+      "filename": "gray.mov",
+      "bytes": 172904,
+      "sha256": "21822a33c29514023bed74f4fee36230c826608022218b76d90c0c6e1f4ff326"
+    },
+    {
+      "case": "prores-decode-4444-alpha-fate",
+      "filename": "Sequence_1-Apple_ProRes_with_Alpha.mov",
+      "bytes": 220347,
+      "sha256": "06dd35b139f235c171e2da16f65ee2f71be8152132605c841fe7088157e37373"
+    },
+    {
+      "case": "prores-decode-422-aerial",
+      "filename": "aerial-720p30-prores.mov",
+      "bytes": 56880779,
+      "sha256": "7bfb730ced0211b207d5292122cae915e70154b93862444403425f2c72dd560e"
+    }
+  ],
+  "alternative_revision": "af0ddd05",
+  "alternative_sha256": "9ce3439285f5af202a9054e2b2587a0ffb193c4e6476862733b3a91831163c3e"
+}

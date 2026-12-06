@@ -1,0 +1,23 @@
+{
+  "case": "prores-decode-422-aerial-bit-window",
+  "revision": "ba2ee0bb",
+  "method": "Native AOT running decode threads, debugger sampling with 3 to 7 ms between interrupts",
+  "cpus": [
+    2,
+    4
+  ],
+  "decoder_stack_samples": 893,
+  "leaf_samples": {
+    "ProResInverseTransform.Apply": 302,
+    "ProResInverseTransform.Dot": 206,
+    "ProResBitReader.Symbol": 146,
+    "ProResCoefficients.Read": 116,
+    "ProResBitReader.Read": 63,
+    "ProResPictureDecoder.DecodeSlice": 25,
+    "ProResBitReader.Refill": 11,
+    "S_P_CoreLib_System_SpanHelpers.Memmove": 10,
+    "S_P_CoreLib_System_SpanHelpers.ClearWithoutReferences": 7,
+    "??": 6,
+    "RhpAssignRefESI": 1
+  }
+}
