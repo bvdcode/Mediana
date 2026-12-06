@@ -42,3 +42,29 @@ Three trials each encode the first 99 frames of the supplied AVI through one dec
 FFmpeg independently decodes all nine segments. The segment bytes match the earlier build. Every segment begins with a keyframe and keeps all source presentation instants after the one-second MPEG-TS offset, with at most half a 90 kHz tick of rounding.
 
 [Reproduction commands](../2026-12-05-avi-3s/README.md) · [Individual timings and output checks](measurements.json)
+
+## In-place coefficient expansion
+
+The direct CAVLC reader stores short levels in the destination coefficient block.
+The run-placement step loads the levels before widening them into their final
+positions. It uses SSSE3 for permutation and AVX2 for widening when available.
+The direct path and the checked reader produce the same coefficient and bit positions.
+
+These runs compare the 0.1.81 source with in-place expansion using .NET 11
+Release Native AOT on the same two physical P-cores. Each row reports the median
+of seven fresh processes per build with alternating build order. The four smaller
+inputs are four-second FFmpeg/libx264 test patterns encoded at 30 fps with CAVLC,
+four slices per picture, GOP 60 and CRF 18.
+
+| Input | Frames | Wall (ms), before → after | CPU (ms), before → after | Peak RSS (MiB), before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 5472×3648, 4:2:0 8-bit | 33 | 3055 → 2953 | 5719 → 5362 | 270.4 → 261.8 |
+| 1920×1080, 4:2:0 8-bit | 120 | 550 → 521 | 696 → 690 | 43.0 → 42.8 |
+| 1280×720, 4:2:2 8-bit | 120 | 357 → 381 | 442 → 450 | 48.1 → 40.1 |
+| 1280×720, 4:2:0 10-bit | 120 | 556 → 556 | 655 → 628 | 58.9 → 60.4 |
+| 960×540, 4:2:0 8-bit | 120 | 324 → 270 | 293 → 282 | 28.0 → 26.8 |
+
+All 513 decoded frame hashes match FFmpeg. All frame timestamps and durations
+match 0.1.81 exactly. The same output checks pass with AVX2 disabled.
+The first three 1080×720 indexed MPEG-TS segments of the large AVI match 0.1.81
+byte for byte at QP 31 CABAC and contain 33, 32 and 32 independently decodable frames.
