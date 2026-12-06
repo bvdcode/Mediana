@@ -159,6 +159,7 @@ namespace Mediana.Tests
                 await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), video,
                     new MediaDuration(1, new(1, 1)), allocator, preparation: new VideoPreparationOptions { MaximumWidth = 32 },
                     audioEncoding: new(1, new AacDecoderFactory(), audio, presentation, options));
+                session.ReuseVideoDecoder = false;
                 Assert.Empty(source.Reads);
                 using MemoryStream init = new();
                 await session.WriteInitializationAsync(init);

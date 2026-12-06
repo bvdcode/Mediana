@@ -76,10 +76,16 @@ comparison with other implementations.
 `AvcHlsTranscodeSession` encodes a requested video interval using an indexed reader
 and a registered video decoder with restart inspection. Creating the session only
 validates declarations and builds AVC configuration; it reads no source packets and
-encodes no frames. Every request creates fresh codec state, seeks to the preceding
-verified restart point, decodes the necessary preroll and encodes the selected
-window. The first output picture is an inspected IDR. Previously requested windows
-and preceding encoded segment states are not needed.
+encodes no frames. A cold request seeks to the preceding verified restart point
+and decodes the necessary preroll. Each request creates a fresh encoder for the
+selected window. The first output picture is an inspected IDR.
+
+Adjacent frame-aligned requests on the same session reuse video decoder state
+and the first frame of the next window. A repeated or nonadjacent request uses
+the indexed restart path. Closing the session releases retained pictures.
+Setting `AvcHlsTranscodeSession.ReuseVideoDecoder` to false releases them
+immediately and selects independent decoding for subsequent requests. Parallel
+indexed group encoding manages its own group decoders.
 
 ```csharp
 HlsVideoWindow[] windows = indexedWindows

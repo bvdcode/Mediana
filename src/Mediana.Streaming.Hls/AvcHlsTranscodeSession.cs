@@ -16,7 +16,7 @@ namespace Mediana.Streaming.Hls
 {
     /// <summary>Encodes requested AVC video windows with optional copied or encoded AAC audio and no preceding encoding pass.
     /// Borrows the indexed reader and allocator. Calls, disposal and other reader operations must not overlap.
-    /// Each request owns fresh decoder and encoder state and buffers only that segment's compressed output.</summary>
+    /// Adjacent windows can share video decoder state. Each request buffers only its own compressed output.</summary>
     public class AvcHlsTranscodeSession : IAsyncDisposable
     {
         private readonly IIndexedContainerReader reader;
@@ -28,6 +28,7 @@ namespace Mediana.Streaming.Hls
         private readonly Mp4VideoTrackDefinition track;
         private readonly IHlsAudioTrack? audio;
         private readonly Mp4TrackDefinition[] tracks;
+        private readonly IndexedVideoIntervals intervals = new();
         private bool disposed;
         private int busy;
 
@@ -51,6 +52,23 @@ namespace Mediana.Streaming.Hls
             Streams = Array.AsReadOnly(tracks.Select(item => item.Stream).ToArray());
             Windows = Array.AsReadOnly(windows);
         }
+
+        /// <summary>Retain the decoder for adjacent windows. Disabling reuse releases any retained video state.</summary>
+        public bool ReuseVideoDecoder
+        {
+            get;
+            set
+            {
+                Enter();
+                try
+                {
+                    ObjectDisposedException.ThrowIf(disposed, this);
+                    if (!value) { intervals.Clear(); }
+                    field = value;
+                }
+                finally { Volatile.Write(ref busy, 0); }
+            }
+        } = true;
 
         public IReadOnlyList<HlsVideoWindow> Windows { get; }
         public EncodedStreamInfo Stream => track.Stream;
@@ -186,6 +204,7 @@ namespace Mediana.Streaming.Hls
             AvcHlsSegmentOptions? segmentOptions, CancellationToken cancellationToken)
         {
             Enter();
+            bool completed = false;
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
@@ -204,20 +223,35 @@ namespace Mediana.Streaming.Hls
                         IndexedGroups = GetIndexedGroups(segmentOptions)
                     }];
                 if (audio?.CreateRequest(window) is MediaTrackRequest audioRequest) { requests.Add(audioRequest); }
-                await using MediaProcessingSession processing = await engine.OpenProcessingAsync(reader, requests, allocator,
-                    new() { Selection = new(window.Start, window.End), Input = segmentOptions?.Input ?? new() },
-                    cancellationToken).ConfigureAwait(false);
-                foreach (EncodedStreamInfo stream in processing.Streams)
+                MediaProcessingOptions processingOptions = new()
                 {
-                    EncodedStreamInfo expected = Streams.Single(item => item.StreamIndex == stream.StreamIndex);
-                    if (stream.TimeBase != expected.TimeBase || !stream.Configuration.Span.SequenceEqual(expected.Configuration.Span))
-                    { throw new InvalidOperationException("The encoder configuration changed between segment requests."); }
+                    Selection = new(window.Start, window.End),
+                    Input = segmentOptions?.Input ?? new(),
+                    ReuseVideoDecoder = ReuseVideoDecoder
+                };
+                IndexedVideoContinuation? continuation = intervals.Begin(engine, requests, allocator, processingOptions);
+                HlsMediaSegment segment;
+                await using (MediaProcessingSession processing = await engine.OpenProcessingCoreAsync(reader, requests, allocator,
+                    continuation?.Allocator, processingOptions, cancellationToken, continuation).ConfigureAwait(false))
+                {
+                    foreach (EncodedStreamInfo stream in processing.Streams)
+                    {
+                        EncodedStreamInfo expected = Streams.Single(item => item.StreamIndex == stream.StreamIndex);
+                        if (stream.TimeBase != expected.TimeBase || !stream.Configuration.Span.SequenceEqual(expected.Configuration.Span))
+                        { throw new InvalidOperationException("The encoder configuration changed between segment requests."); }
+                    }
+                    await using HlsFragmentPacketBuffer output = new(track, tracks, destination, allocator, checked((uint)number + 1), window);
+                    await processing.WriteAsync(output, cancellationToken).ConfigureAwait(false);
+                    segment = new(number, window.Start, window.Duration, output.BytesWritten);
                 }
-                await using HlsFragmentPacketBuffer output = new(track, tracks, destination, allocator, checked((uint)number + 1), window);
-                await processing.WriteAsync(output, cancellationToken).ConfigureAwait(false);
-                return new(number, window.Start, window.Duration, output.BytesWritten);
+                completed = true;
+                return segment;
             }
-            finally { Volatile.Write(ref busy, 0); }
+            finally
+            {
+                try { intervals.Finish(completed); }
+                finally { Volatile.Write(ref busy, 0); }
+            }
         }
 
         private IndexedVideoEncodingOptions? GetIndexedGroups(AvcHlsSegmentOptions? segmentOptions)
@@ -251,7 +285,7 @@ namespace Mediana.Streaming.Hls
         public ValueTask DisposeAsync()
         {
             Enter();
-            try { disposed = true; }
+            try { disposed = true; intervals.Dispose(); }
             finally { Volatile.Write(ref busy, 0); }
             return ValueTask.CompletedTask;
         }

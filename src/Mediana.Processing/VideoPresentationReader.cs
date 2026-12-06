@@ -42,6 +42,8 @@ namespace Mediana.Processing
             this.alignment = alignment;
         }
 
+        internal Action<VideoFrame>? IntervalBoundaryReached { private get; init; }
+
         public async ValueTask<VideoFrame?> ReadFrameAsync(CancellationToken cancellationToken = default)
         {
             Enter();
@@ -77,7 +79,12 @@ namespace Mediana.Processing
                 token.ThrowIfCancellationRequested();
                 MediaTimestamp start = current.Timestamp ?? throw new NotSupportedException("Video presentation requires known timestamps.");
                 if (selection is MediaTimeRange limit && start.CompareTo(limit.End) >= 0)
-                { ValidateCompletion(); ended = true; return null; }
+                {
+                    ValidateCompletion();
+                    IntervalBoundaryReached?.Invoke(current);
+                    ended = true;
+                    return null;
+                }
                 if (sourcePresentation is MediaTimeRange sourceLimit && start.CompareTo(sourceLimit.End) >= 0)
                 { ValidateCompletion(); ended = true; return null; }
                 MediaDuration duration = current.Duration ?? throw new NotSupportedException("Video presentation requires known durations.");

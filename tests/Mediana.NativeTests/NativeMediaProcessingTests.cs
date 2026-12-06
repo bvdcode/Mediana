@@ -71,6 +71,7 @@ namespace Mediana.NativeTests
                     ((IContainerPresentationReader)reader).GetPresentationRange(1)!.Value) : null);
             using MemoryStream initialization = new();
             await session.WriteInitializationAsync(initialization);
+            session.ReuseVideoDecoder = false;
             byte[]? previous = null;
             foreach (int number in new[] { 11, 0, 11 })
             {
@@ -86,7 +87,18 @@ namespace Mediana.NativeTests
                     previous = bytes;
                 }
             }
-            Console.WriteLine($"PASS audiovisual HLS intervals: shared processing, scaling, AAC {(encodeAudio ? "encoding" : "copy")} and repeated cold fragments.");
+            using MemoryStream cold = new();
+            await session.WriteSegmentAsync(1, cold);
+            session.ReuseVideoDecoder = true;
+            await session.WriteSegmentAsync(0, Stream.Null);
+            using MemoryStream resumed = new();
+            await session.WriteSegmentAsync(1, resumed);
+            if (!cold.ToArray().AsSpan().SequenceEqual(resumed.ToArray()))
+            { throw new InvalidDataException("Resuming the video decoder changed the audiovisual fragment."); }
+            session.ReuseVideoDecoder = false;
+            if (allocator.AllocatedBytes != baseline)
+            { throw new InvalidOperationException("Disabling decoder reuse retained audiovisual interval storage."); }
+            Console.WriteLine($"PASS audiovisual HLS intervals: shared processing, scaling, AAC {(encodeAudio ? "encoding" : "copy")} and identical cold and resumed fragments.");
         }
     }
 }

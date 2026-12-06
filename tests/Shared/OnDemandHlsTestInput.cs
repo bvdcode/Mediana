@@ -30,6 +30,7 @@ namespace Mediana.Tests
                     new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left), new(1, 1));
                 await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), format,
                     new MediaDuration(1, new(1, 1)), allocator);
+                session.ReuseVideoDecoder = false;
                 long retained = allocator.AllocatedBytes;
                 foreach (int number in Enumerable.Range(0, 12).Reverse().Append(11))
                 {
@@ -82,6 +83,7 @@ namespace Mediana.Tests
                 await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0,
                     new H264DecoderFactory(), format, target, allocator,
                     preparation: new VideoPreparationOptions { MaximumWidth = 64 });
+                session.ReuseVideoDecoder = false;
                 RequireEdited(source.Reads.Count == 0, "Edited HLS planning read encoded media.");
                 RequireEdited(session.Windows[0].Start == expectedStart && session.Windows[^1].End == expectedEnd,
                     "Edited HLS planning changed the actual displayed extent.");

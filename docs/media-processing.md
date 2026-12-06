@@ -36,7 +36,7 @@ including inspection, discarded frames and EOF checks.
 Open the container once with `OpenContainerAsync` when processing several
 intervals from the same input. Use `ProcessIndexedAsync` to write each
 interval with that container. The index and source remain open between calls.
-Each call creates its own processing state and writer. See
+Adjacent complete-frame video intervals reuse one decoder. Each output gets a fresh encoder and writer. See
 [indexed video intervals](video-intervals.md) for an example.
 
 Encoded audio selects PCM sample instants in the interval, rounding both bounds

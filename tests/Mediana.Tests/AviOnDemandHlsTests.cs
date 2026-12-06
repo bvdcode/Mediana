@@ -38,6 +38,7 @@ namespace Mediana.Tests
                     new MediaDuration(500, new(1, 1000)), allocator,
                     preparation: new VideoPreparationOptions { RgbConversion = new() },
                     audioEncoding: new HlsAacEncoding(1, new PcmDecoderFactory(), audio, new(new(0, new(1, 48000)), new(72000, new(1, 48000)))));
+                session.ReuseVideoDecoder = false;
                 Assert.Empty(source.Reads);
                 Assert.Equal(2, session.Streams.Count);
                 Assert.Equal(3, session.Windows.Count);

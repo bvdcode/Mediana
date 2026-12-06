@@ -22,6 +22,12 @@ namespace Mediana.Execution
 
         public long PacketReads => Volatile.Read(ref packets);
         public long FrameReads => Volatile.Read(ref frames);
+        internal void Reset()
+        {
+            packets = 0;
+            frames = 0;
+        }
+
         public void CountPacketRead() => Count(ref packets, maximumPackets, "packet");
         public void CountFrameRead() => Count(ref frames, maximumFrames, "frame");
 

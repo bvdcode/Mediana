@@ -29,6 +29,7 @@ namespace Mediana
             Options = options;
         }
 
+        internal IndexedVideoIntervals VideoIntervals { get; } = new();
         internal IContainerReader Reader { get; }
         internal MediaBufferAllocator Allocator { get; }
         public ContainerInfo Info => Reader.Info;
@@ -44,6 +45,7 @@ namespace Mediana
                 {
                     throw new InvalidOperationException("Decode-session transfer requires a container whose packets have not been read.");
                 }
+                VideoIntervals.Clear();
                 ContainerSession owner = new(Reader, replay, Allocator, Options);
                 T result = create(owner);
                 disposed = true;
@@ -117,7 +119,8 @@ namespace Mediana
                     disposed = true;
                     try
                     {
-                        await Reader.DisposeAsync().ConfigureAwait(false);
+                        try { VideoIntervals.Clear(); }
+                        finally { await Reader.DisposeAsync().ConfigureAwait(false); }
                     }
                     finally
                     {

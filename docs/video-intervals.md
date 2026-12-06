@@ -28,9 +28,16 @@ foreach (int index in requestedSegments)
 ```
 
 Keep the container open for the lifetime of the requests. Calls on one container
-run serially and may request intervals in any order. Cancellation releases that
-request's processing state, so a later call can reuse the index. Discard incomplete
-output from an interrupted call.
+run serially and may request intervals in any order. For a single video encoding track
+with `VideoIntervalAlignment.CompleteFrames`, adjacent requests reuse the decoder,
+its packet cursor, reference pictures and one boundary frame. Each output starts
+a new encoder and writer, so output size or encoder settings can change between
+windows. A repeat or jump restarts at an indexed, codec-validated access point.
+Decoder allocations are charged to the open container and per-operation read
+limits restart for each request. Set `MediaProcessingOptions.ReuseVideoDecoder`
+to false for independent decoding and release at the end of the request.
+Cancellation releases that request's processing state, so a later call can reuse
+the index. Discard incomplete output from an interrupted call.
 
 `MediaTimeRange` is an exact half-open interval. It allows negative presentation
 times and does not change the timeline origin. Its bounds share one clock, and its
@@ -47,9 +54,9 @@ decoded pixels. Its cost depends on the packet index size.
 `AvcHlsTranscodeSession.Create` has a target-duration overload that uses this planner.
 Its encoded output uses the plan's exact common clock. The explicit-window overload
 retains the source stream clock. Both paths validate windows and codec configuration
-without reading source payload. A segment request independently seeks to a validated
-decoder restart, discards preroll and encodes the selected interval. Resizing and
-precision preparation use `VideoPreparation`.
+without reading source payload. A discontinuous request seeks to a validated
+decoder restart, discards preroll and encodes the selected interval. Consecutive
+requests can resume decoding. Resizing and precision preparation use `VideoPreparation`.
 
 These intervals are for encoding. Compressed copy additionally needs validated
 codec access points and dependency closure. The on-demand AVC session uses the
@@ -66,6 +73,16 @@ verify that metadata queries perform no payload reads. On-demand HLS tests reque
 segments in reverse/repeated order, compare complete independent decoded pixels and
 clocks, and verify bounded source reads, cancellation and retry. The same indexed
 planning/HLS path is exercised by the Native AOT suite.
+
+A two-core Release run transcoded a 51.50-second 5472×3648 H.264 AVI (275 frames,
+two keyframes) to nine 1080×720 MPEG-TS segments. With 0.1.80 the run took
+171.7 s and peaked at 510 MiB RSS. With decoder reuse it took 43.5 s and
+peaked at 413 MiB. The first segment took 6.80 s for 6.18 s of video; the
+next seven full segments took 4.63–4.81 s each for 5.99 s of video. The short
+tail took 2.54 s. Source reads for the first three segments changed from
+247/492/735 MB to 247/245/243 MB. All nine segments were byte-identical to
+0.1.80. Independent decoding recovered all frames with presentation times
+within one 90 kHz transport tick of the input timeline after the muxer offset.
 
 Packet duration and presentation order remain separate concepts. Matroska declares
 block/default durations and defines missing block duration through subsequent display

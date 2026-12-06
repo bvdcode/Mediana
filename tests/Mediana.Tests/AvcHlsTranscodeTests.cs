@@ -42,6 +42,34 @@ namespace Mediana.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
+        public async Task AdjacentFragmentsResumeAndFailedWritesDropTheDecoder(bool buffered)
+        {
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("hls-on-demand.mp4"));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator);
+            await using AvcHlsTranscodeSession session = Create(reader, allocator);
+            long index = allocator.AllocatedBytes;
+            await session.WriteSegmentAsync(0, Stream.Null, buffered, CancellationToken.None);
+            using MemoryStream resumed = new();
+            source.Reads.Clear();
+            await session.WriteSegmentAsync(1, resumed, buffered, CancellationToken.None);
+            long warmBytes = source.Reads.Sum(read => read.Length);
+            using MpegTsTestOutput failed = new() { FailOnFlush = true };
+            await Assert.ThrowsAsync<IOException>(() => session.WriteSegmentAsync(2, failed, buffered, CancellationToken.None).AsTask());
+            Assert.Equal(index, allocator.AllocatedBytes);
+
+            using MemoryStream independent = new();
+            source.Reads.Clear();
+            await session.WriteSegmentAsync(1, independent, buffered, CancellationToken.None);
+            Assert.True(warmBytes < source.Reads.Sum(read => read.Length));
+            Assert.Equal(independent.ToArray(), resumed.ToArray());
+            session.ReuseVideoDecoder = false;
+            Assert.Equal(index, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
         public async Task ColdRequestsReadOnlyTheRequestedGopAndEncodeExactlyItsFramesInAnyOrder(bool overlap)
         {
             byte[] input = await Mp4TestData.ReadAsync("hls-on-demand.mp4");
@@ -53,6 +81,7 @@ namespace Mediana.Tests
                 source.Reads.Clear();
                 long retained = allocator.AllocatedBytes;
                 await using AvcHlsTranscodeSession session = Create(reader, allocator);
+                session.ReuseVideoDecoder = false;
                 Assert.Empty(source.Reads);
                 Assert.Equal(retained, allocator.AllocatedBytes);
                 using MemoryStream init = new();
@@ -154,6 +183,7 @@ namespace Mediana.Tests
             await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
             VideoPreparationOptions? preparation = scale ? new() { MaximumWidth = 32 } : null;
             await using AvcHlsTranscodeSession session = Create(reader, allocator, preparation);
+            session.ReuseVideoDecoder = false;
             long retained = allocator.AllocatedBytes;
             using CancellationTokenSource cancellation = new();
             using MpegTsTestOutput failed = new() { FailOnWrite = failure == 1 ? 2 : null, FailOnFlush = failure == 2 };
@@ -200,6 +230,7 @@ namespace Mediana.Tests
                     Deblocking = new(),
                     TemporalQuantization = temporalQuantization
                 });
+            session.ReuseVideoDecoder = false;
             AvcHlsSegmentOptions parallel = new() { ParallelVideoFrameCapacity = 8 };
             using MemoryStream rejected = new();
             AvcHlsSegmentOptions tight = parallel with { Input = new() { BufferBudgetBytes = 1 } };
