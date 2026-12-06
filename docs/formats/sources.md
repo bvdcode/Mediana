@@ -105,6 +105,12 @@ Discovery entries identify targets; they do not establish conformance requiremen
 - **openexr** — [OpenEXR technical documentation](https://openexr.com/en/latest/TechnicalIntroduction.html).
 <a id="psd"></a>
 - **psd** — [Adobe Photoshop file formats](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/).
+
+<a id="insp"></a>
+- **insp** — [Insta360 photo file formats](https://onlinemanual.insta360.com/x3/en-us/operating-tutorials/storage/fileformat), [ExifTool Insta360 trailer reader](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/QuickTimeStream.pl).
+
+<a id="xcf"></a>
+- **xcf** — [GIMP XCF file format documentation](https://developer.gimp.org/core/standards/xcf/).
 <a id="jbig"></a>
 - **jbig** — [ITU-T T.82 JBIG](https://www.itu.int/rec/T-REC-T.82), [T.88 JBIG2](https://www.itu.int/rec/T-REC-T.88), [T.4](https://www.itu.int/rec/T-REC-T.4) and [T.6 fax coding](https://www.itu.int/rec/T-REC-T.6).
 <a id="ktx"></a>
