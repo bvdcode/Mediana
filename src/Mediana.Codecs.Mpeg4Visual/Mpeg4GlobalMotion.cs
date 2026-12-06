@@ -89,27 +89,22 @@ namespace Mediana.Codecs.Mpeg4Visual
         internal void PredictPlane(Span<byte> target, ReadOnlySpan<byte> reference, int stride, int height,
             int width, int visibleHeight, int x, int y, int blockSize, bool noRounding, bool chroma)
         {
+            if (AffineShift == 0)
+            {
+                int translatedX = TranslationStart(x, width, blockSize, chroma ? X.ChromaOrigin : X.LumaOrigin);
+                int translatedY = TranslationStart(y, visibleHeight, blockSize, chroma ? Y.ChromaOrigin : Y.LumaOrigin);
+                Mpeg4MotionCompensation.PredictTranslation(target, reference, stride, height,
+                    x, y, blockSize, translatedX, translatedY, FractionBits, noRounding);
+                return;
+            }
+
             int mask = (1 << FractionBits) - 1;
             int scale = mask + 1;
             int interpolationRound = scale * scale / 2 - (noRounding ? 1 : 0);
             int coordinateShift = AffineShift;
             long xStepX = X.AlongX, xStepY = Y.AlongX, yStepX = X.AlongY, yStepY = Y.AlongY;
             long originX, originY;
-            if (AffineShift == 0)
-            {
-                originX = TranslationStart(x, width, blockSize, chroma ? X.ChromaOrigin : X.LumaOrigin);
-                originY = TranslationStart(y, visibleHeight, blockSize, chroma ? Y.ChromaOrigin : Y.LumaOrigin);
-                if (((originX | originY) & (mask >> 1)) == 0)
-                {
-                    int halfShift = FractionBits - 1;
-                    int motionX = (int)(originX >> halfShift) - 2 * x;
-                    int motionY = (int)(originY >> halfShift) - 2 * y;
-                    Mpeg4MotionCompensation.PredictHalf(target, reference, stride, height, x, y,
-                        blockSize, blockSize, motionX, motionY, noRounding, average: false);
-                    return;
-                }
-            }
-            else if (chroma)
+            if (chroma)
             {
                 originX = X.ChromaOrigin + 4 * (xStepX * x + yStepX * y);
                 originY = Y.ChromaOrigin + 4 * (xStepY * x + yStepY * y);
@@ -142,10 +137,10 @@ namespace Mediana.Codecs.Mpeg4Visual
             }
         }
 
-        private long TranslationStart(int position, int visibleSize, int blockSize, long displacement)
+        private int TranslationStart(int position, int visibleSize, int blockSize, long displacement)
         {
-            long integer = Math.Clamp(position + (displacement >> FractionBits), -blockSize, visibleSize);
-            long fraction = integer == visibleSize ? 0 : displacement & ((1 << FractionBits) - 1);
+            int integer = (int)Math.Clamp(position + (displacement >> FractionBits), -blockSize, visibleSize);
+            int fraction = integer == visibleSize ? 0 : (int)(displacement & ((1 << FractionBits) - 1));
             return (integer << FractionBits) + fraction;
         }
 

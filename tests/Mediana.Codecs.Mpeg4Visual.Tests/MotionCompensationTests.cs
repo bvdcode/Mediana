@@ -137,5 +137,61 @@ namespace Mediana.Codecs.Mpeg4Visual.Tests
             int filtered = Math.Clamp((sum + 15 + bias) >> 5, 0, 255);
             return (byte)((phase & 1) == 0 ? filtered : (filtered + line[position + (phase >> 1)] + bias) / 2);
         }
+
+        [Theory]
+        [InlineData(8)]
+        [InlineData(16)]
+        public void GlobalTranslationMatchesBilinearFormulaAtEveryPrecision(int size)
+        {
+            const int stride = 48, height = 48, width = 45, visibleHeight = 43, x = 8, y = 16;
+            Random random = new(610);
+            byte[] reference = new byte[stride * height], initial = new byte[stride * height];
+            byte[] actual = new byte[initial.Length], expected = new byte[initial.Length];
+            random.NextBytes(reference); random.NextBytes(initial);
+            (int X, int Y)[] origins = [(9, 8), (10, -2), (13, height - size + 2), (-2, 4),
+                (stride - size, 15), (width + 2, visibleHeight + 2), (-size - 2, -size - 2)];
+
+            for (int bits = 1; bits <= 4; bits++)
+            {
+                int scale = 1 << bits;
+                foreach ((int sourceX, int sourceY) in origins)
+                {
+                    for (int phaseY = 0; phaseY < scale; phaseY++)
+                    {
+                        for (int phaseX = 0; phaseX < scale; phaseX++)
+                        {
+                            int motionX = (sourceX - x) * scale + phaseX, motionY = (sourceY - y) * scale + phaseY;
+                            Mpeg4GlobalMotion translation = new(new(motionX, motionX, scale, 0),
+                                new(motionY, motionY, 0, scale), bits, 0, false);
+                            for (int rounding = 0; rounding <= 1; rounding++)
+                            {
+                                initial.CopyTo(actual, 0);
+                                initial.CopyTo(expected, 0);
+                                translation.PredictPlane(actual, reference, stride, height, width, visibleHeight,
+                                    x, y, size, noRounding: rounding == 1, chroma: false);
+                                int startX = Math.Clamp(sourceX, -size, width), startY = Math.Clamp(sourceY, -size, visibleHeight);
+                                int fx = startX == width ? 0 : phaseX, fy = startY == visibleHeight ? 0 : phaseY;
+                                for (int row = 0; row < size; row++)
+                                {
+                                    int top = Math.Clamp(startY + row, 0, height - 1) * stride;
+                                    int bottom = Math.Clamp(startY + row + 1, 0, height - 1) * stride;
+                                    for (int column = 0; column < size; column++)
+                                    {
+                                        int left = Math.Clamp(startX + column, 0, stride - 1);
+                                        int right = Math.Clamp(startX + column + 1, 0, stride - 1);
+                                        int value = (scale - fx) * (scale - fy) * reference[top + left]
+                                            + fx * (scale - fy) * reference[top + right]
+                                            + (scale - fx) * fy * reference[bottom + left]
+                                            + fx * fy * reference[bottom + right];
+                                        expected[(y + row) * stride + x + column] = (byte)((value + scale * scale / 2 - rounding) / (scale * scale));
+                                    }
+                                }
+                                Assert.Equal(expected, actual);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
