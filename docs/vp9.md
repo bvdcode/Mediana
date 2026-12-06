@@ -60,6 +60,10 @@ measures SIMD motion interpolation on 120- and 300-picture sequences with
 8-bit 4:4:4, 10-bit 4:2:0 and 12-bit 4:4:4 samples. It records whole-process
 CPU, elapsed time, peak RSS and native-frame verification.
 
+The [deblocking series](performance/results/2026-12-06-vp9-loop-filter/README.md)
+repeats those four inputs after sharing filter thresholds and adjacent-edge
+setup. It includes filter profiles at eight, ten and twelve bits.
+
 [December 1 results](performance/results/2026-12-01-video-codecs/README.md)
 compare three complete VP9 decodes with FFmpeg 6.1.1 on .NET 11 Native AOT.
 
