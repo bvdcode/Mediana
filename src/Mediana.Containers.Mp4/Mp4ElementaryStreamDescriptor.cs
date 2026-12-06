@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Formats.Video;
 
 namespace Mediana.Containers.Mp4
 {
-    internal static class Mp4ElementaryStreamDescriptor
+    internal struct Mp4ElementaryStreamDescriptor(MediaValidationMode validationMode)
     {
-        public static (string CodecId, ReadOnlyMemory<byte> Configuration) ReadAudioConfiguration(ReadOnlyMemory<byte> data)
+        public bool RecoveredLength { get; private set; }
+
+        public (string CodecId, ReadOnlyMemory<byte> Configuration) ReadAudioConfiguration(ReadOnlyMemory<byte> data)
         {
             ReadOnlyMemory<byte> decoder = ReadDecoderDescriptor(data);
             if ((decoder.Span[1] >> 2) != 5)
@@ -42,7 +45,7 @@ namespace Mediana.Containers.Mp4
             return ("aac", configuration);
         }
 
-        public static ReadOnlyMemory<byte> ReadVisualConfiguration(ReadOnlyMemory<byte> data)
+        public ReadOnlyMemory<byte> ReadVisualConfiguration(ReadOnlyMemory<byte> data)
         {
             ReadOnlyMemory<byte> decoder = ReadDecoderDescriptor(data);
             if (decoder.Span[0] != 0x20 || (decoder.Span[1] >> 2) != 4)
@@ -54,7 +57,7 @@ namespace Mediana.Containers.Mp4
             return configuration;
         }
 
-        private static ReadOnlyMemory<byte> ReadDecoderDescriptor(ReadOnlyMemory<byte> data)
+        private ReadOnlyMemory<byte> ReadDecoderDescriptor(ReadOnlyMemory<byte> data)
         {
             Mp4Binary.FullBox(data.Span);
             ReadOnlyMemory<byte> elementary = Find(data[4..], 3);
@@ -79,10 +82,10 @@ namespace Mediana.Containers.Mp4
             return decoder;
         }
 
-        private static ReadOnlyMemory<byte> Find(ReadOnlyMemory<byte> data, byte expectedTag) =>
+        private ReadOnlyMemory<byte> Find(ReadOnlyMemory<byte> data, byte expectedTag) =>
             Find(data, expectedTag, required: true)!.Value;
 
-        private static ReadOnlyMemory<byte>? Find(ReadOnlyMemory<byte> data, byte expectedTag, bool required)
+        private ReadOnlyMemory<byte>? Find(ReadOnlyMemory<byte> data, byte expectedTag, bool required)
         {
             ReadOnlyMemory<byte>? found = null;
             int offset = 0;
@@ -94,7 +97,11 @@ namespace Mediana.Containers.Mp4
                 byte next;
                 do
                 {
-                    next = Mp4Binary.Range(data.Span, offset++, 1)[0];
+                    if (offset == data.Length)
+                    {
+                        throw new InvalidDataException($"The length of MP4 descriptor 0x{tag:X2} is truncated.");
+                    }
+                    next = data.Span[offset++];
                     length = (length << 7) | (next & 0x7F);
                     lengthBytes++;
                     if (lengthBytes == 4 && (next & 0x80) != 0)
@@ -103,7 +110,16 @@ namespace Mediana.Containers.Mp4
                     }
                 }
                 while ((next & 0x80) != 0);
-                Mp4Binary.Range(data.Span, offset, length);
+                if (length > data.Length - offset)
+                {
+                    // ES_Descriptor and DecoderConfigDescriptor wrap independently sized child descriptors.
+                    if (tag != expectedTag || tag is not (3 or 4) || !validationMode.AllowsRecovery())
+                    {
+                        throw new InvalidDataException($"MP4 descriptor 0x{tag:X2} declares {length} bytes with {data.Length - offset} remaining.");
+                    }
+                    length = data.Length - offset;
+                    RecoveredLength = true;
+                }
                 if (tag == expectedTag)
                 {
                     if (found is not null)

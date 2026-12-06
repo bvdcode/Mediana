@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Containers.Mp4
 {
     public record Mp4ReadOptions
     {
+        public MediaValidationMode ValidationMode { get; init; }
+
+        public Action<string>? WarningHandler { get; init; }
+
         public Mp4TimestampMode TimestampMode { get; init; } = Mp4TimestampMode.Media;
         public int MaxMetadataBytes { get; init; } = int.MaxValue;
         public int MaxCodecConfigurationBytes { get; init; } = int.MaxValue;
@@ -17,6 +23,7 @@ namespace Mediana.Containers.Mp4
 
         internal void Validate()
         {
+            _ = ValidationMode.AllowsRecovery();
             if (!Enum.IsDefined(TimestampMode))
             {
                 throw new ArgumentOutOfRangeException(nameof(TimestampMode));
