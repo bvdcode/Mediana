@@ -52,7 +52,7 @@ namespace Mediana.Codecs.H264
 
             MediaBuffer? EncodeRows(H264EncodingSliceRows rows, out int encodedLength)
             {
-                using H264Picture slice = target.BorrowEncodingSlice(rows.Start / 16 * target.Sequence.WidthInMbs);
+                using H264Picture slice = target.BorrowSlice(rows.Start / 16 * target.Sequence.WidthInMbs);
                 return keyFrame
                     ? H264IntraEncoder.Encode(input, slice, quantizer, options.Quantizer, idrId, allocator,
                         maximumBytes, true, out encodedLength, token, options.Deblocking, rows)

@@ -8,7 +8,8 @@ using Mediana.IO;
 
 namespace Mediana
 {
-    /// <summary>Forward-only encoded packets. Owns container state but borrows the source.
+    /// <summary>Owns container state and any available index, and borrows the source.
+    /// Sequential packet reads move forward. Indexed operations preserve the sequential cursor.
     /// Returned packets retain their storage until disposed, including after session disposal.</summary>
     public partial class ContainerSession : IContainerReader
     {
@@ -163,6 +164,21 @@ namespace Mediana
             {
                 Volatile.Write(ref busy, 0);
             }
+        }
+
+        internal async Task<T> UseIndexedReaderAsync<T>(Func<IIndexedContainerReader, Task<T>> operation)
+        {
+            Enter();
+            try
+            {
+                RequireActive();
+                if (Reader is not IIndexedContainerReader indexed)
+                {
+                    throw new NotSupportedException("Independent track processing requires an indexed container reader.");
+                }
+                return await operation(indexed).ConfigureAwait(false);
+            }
+            finally { Volatile.Write(ref busy, 0); }
         }
 
         private void Enter()

@@ -203,6 +203,65 @@ namespace Mediana.Tests
             Assert.False(source.IsDisposed);
         }
 
+        [Fact]
+        public async Task MatroskaIntervalsReuseTheOpenIndexAndKeepTheSequentialCursor()
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", "avc-aac-attachment.mkv"));
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(bytes);
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new MatroskaReaderFactory())
+                .AddVideoDecoder(new H264DecoderFactory()).AddAudioDecoder(new AacDecoderFactory())
+                .AddContainerWriter(new MpegTsWriterFactory()).Build();
+            await using ContainerSession container = await engine.OpenContainerAsync(source, allocator, new());
+            using VideoSegmentPlan plan = container.PlanVideoSegments(0, new(1, new(1, 4)), allocator);
+            Assert.True(plan.Count >= 4);
+            long retained = allocator.AllocatedBytes;
+            MediaTrackRequest[] tracks = [new VideoEncodingRequest(0, 0, new H264EncoderFactory()), new AudioEncodingRequest(1, 1, new AacEncoderFactory())];
+            MediaProcessingOptions second = new() { Selection = plan[1] };
+            using CancellationTokenSource cancellation = new();
+            Task<MediaPacket?>? concurrentRead = null;
+            source.AfterRead = () =>
+            {
+                concurrentRead ??= container.ReadPacketAsync().AsTask();
+                cancellation.Cancel();
+            };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                engine.ProcessIndexedAsync(container, Stream.Null, "mpegts", tracks, allocator, second, cancellation.Token));
+            Assert.NotNull(concurrentRead);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => concurrentRead);
+            source.AfterRead = null;
+            Assert.Equal(retained, allocator.AllocatedBytes);
+
+            byte[]? previous = null;
+            foreach (int index in new[] { 0, 1, 2, plan.Count - 1, 1 })
+            {
+                source.Reads.Clear();
+                using MemoryStream output = new();
+                MediaProcessingResult result = await engine.ProcessIndexedAsync(container, output, "mpegts",
+                    tracks, allocator, new() { Selection = plan[index] });
+                Assert.True(result.Tracks[0].Frames > 0);
+                Assert.NotEmpty(source.Reads);
+                Assert.All(source.Reads, read => Assert.True(read.Offset > 0));
+                Assert.Equal(retained, allocator.AllocatedBytes);
+                if (index == 1)
+                {
+                    byte[] actual = output.ToArray();
+                    if (previous is not null)
+                    {
+                        Assert.Equal(previous, actual);
+                    }
+                    previous = actual;
+                }
+            }
+
+            await using TrackingRandomAccessSource fresh = new(bytes);
+            await using ContainerSession baseline = await engine.OpenContainerAsync(fresh);
+            using MediaPacket expected = Assert.IsType<MediaPacket>(await baseline.ReadPacketAsync());
+            using MediaPacket actualFirst = Assert.IsType<MediaPacket>(await container.ReadPacketAsync());
+            Assert.Equal(expected.PresentationTime, actualFirst.PresentationTime);
+            Assert.True(expected.Data.Span.SequenceEqual(actualFirst.Data.Span));
+        }
+
         private static MediaEngine Engine() => new MediaEngineBuilder()
             .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
             .AddVideoDecoder(new H264DecoderFactory()).AddAudioDecoder(new AacDecoderFactory())

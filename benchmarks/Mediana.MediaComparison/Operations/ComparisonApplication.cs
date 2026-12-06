@@ -120,9 +120,15 @@ namespace Mediana.OperationComparison
                     int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture),
                     int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture), entropy, analysis, deblocking, bufferPool);
             }
-            if (arguments.Length == 2 && arguments[0] == "video-decode-count")
+            if (arguments.Length >= 2 && arguments[0] == "video-decode-count")
             {
-                return VideoComparison.RunAsync(arguments[1], null, pooled: true);
+                return arguments.Length switch
+                {
+                    2 => VideoComparison.RunAsync(arguments[1], null, pooled: true),
+                    3 or 4 => VideoComparison.RunAsync(arguments[1], arguments.Length == 4 ? arguments[3] : null,
+                        frameLimit: int.Parse(arguments[2], System.Globalization.CultureInfo.InvariantCulture)),
+                    _ => throw new ArgumentException("Use video-decode-count input [frames [hash-output]].")
+                };
             }
             if (arguments.Length != 3)
             {

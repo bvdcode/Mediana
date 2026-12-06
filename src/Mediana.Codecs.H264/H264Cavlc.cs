@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.Intrinsics.X86;
+
 namespace Mediana.Codecs.H264
 {
     internal static class H264Cavlc
     {
+        private const int RunLookupBits = 3;
+        private const int RunLookupSize = 1 << RunLookupBits;
+        private static readonly int[] RunPrefixes = CreateRunPrefixes();
+
         public static int Read(ref H264BitReader bits, scoped Span<int> coefficients, int neighborCount,
             int maximumPrefix = 19)
         {
@@ -15,7 +21,6 @@ namespace Mediana.Codecs.H264
             {
                 throw new ArgumentException("The H.264 residual block configuration is invalid.");
             }
-            coefficients.Clear();
             int token = ReadToken(ref bits, neighborCount);
             int total = token >> 2;
             int trailing = token & 3;
@@ -23,91 +28,85 @@ namespace Mediana.Codecs.H264
             {
                 throw new InvalidDataException("The H.264 coefficient count exceeds the residual block size.");
             }
+            if (total == maximum)
+            {
+                H264CavlcLevels.Read(ref bits, coefficients, trailing, maximumPrefix);
+                return total;
+            }
             if (total == 0)
             {
+                coefficients.Clear();
                 return 0;
             }
             Span<int> levels = stackalloc int[16];
-            Span<int> runs = stackalloc int[16];
-            for (int index = 0; index < trailing; index++)
+            H264CavlcLevels.Read(ref bits, levels[..total], trailing, maximumPrefix);
+            H264Vlc table = maximum switch
             {
-                levels[index] = bits.ReadFlag() ? -1 : 1;
+                4 => H264CavlcTables.ChromaZeros[total - 1],
+                8 => H264CavlcTables.Chroma422Zeros[total - 1],
+                15 or 16 => H264CavlcTables.TotalZeros[total - 1],
+                _ => throw new InvalidOperationException()
+            };
+            int zeros = table.Read(ref bits);
+            if (zeros > maximum - total)
+            {
+                throw new InvalidDataException("The H.264 zero run exceeds the residual block size.");
             }
-            int suffixLength = total > 10 && trailing < 3 ? 1 : 0;
-            for (int index = trailing; index < total; index++)
+            if (Ssse3.IsSupported && maximum >= 15 && zeros != 0)
             {
-                int prefix = 0;
-                while (bits.ReadBit() == 0)
+                H264CavlcRunPlacement.Place(ref bits, levels, coefficients, total, zeros);
+                return total;
+            }
+            coefficients.Clear();
+            int position = total + zeros;
+            int index = total;
+            while (index > 1 && zeros != 0)
+            {
+                ulong window = bits.PeekBitWindow(RunLookupBits, out int buffered);
+                int available = buffered;
+                while (index > 1 && zeros != 0 && available >= RunLookupBits)
                 {
-                    if (++prefix > maximumPrefix)
+                    int entry = RunPrefixes[(zeros << RunLookupBits) + (int)(window >> (64 - RunLookupBits))];
+                    if (entry <= 0)
                     {
-                        throw new InvalidDataException("The H.264 coefficient level prefix exceeds the permitted range.");
+                        break;
                     }
+                    int length = entry & H264Vlc.LengthMask;
+                    // With seven or more zeros left, the three-bit codes cover runs of zero through six.
+                    int shortRun = entry >> H264Vlc.LengthBits;
+                    coefficients[--position] = levels[--index];
+                    position -= shortRun;
+                    zeros -= shortRun;
+                    window <<= length;
+                    available -= length;
                 }
-                int suffixSize = prefix switch
+                bits.ConsumeVlcPrefix(buffered - available);
+                if (index == 1 || zeros == 0)
                 {
-                    14 when suffixLength == 0 => 4,
-                    >= 15 => prefix - 3,
-                    _ => suffixLength
-                };
-                int levelCode = (Math.Min(15, prefix) << suffixLength) + (int)bits.ReadBits(suffixSize);
-                if (prefix >= 15 && suffixLength == 0)
-                {
-                    levelCode += 15;
+                    break;
                 }
-                if (prefix >= 16)
-                {
-                    levelCode += (1 << (prefix - 3)) - 4096;
-                }
-                if (index == trailing && trailing < 3)
-                {
-                    levelCode += 2;
-                }
-                int level = (levelCode & 1) == 0 ? (levelCode + 2) >> 1 : (-levelCode - 1) >> 1;
-                levels[index] = level;
-                if (suffixLength == 0)
-                {
-                    suffixLength = 1;
-                }
-                if (suffixLength < 6 && Math.Abs(level) > (3 << (suffixLength - 1)))
-                {
-                    suffixLength++;
-                }
-            }
-            int zeros = 0;
-            if (total < maximum)
-            {
-                H264Vlc table = maximum switch
-                {
-                    4 => H264CavlcTables.ChromaZeros[total - 1],
-                    8 => H264CavlcTables.Chroma422Zeros[total - 1],
-                    15 or 16 => H264CavlcTables.TotalZeros[total - 1],
-                    _ => throw new InvalidOperationException()
-                };
-                zeros = table.Read(ref bits);
-                if (zeros > maximum - total)
-                {
-                    throw new InvalidDataException("The H.264 zero run exceeds the residual block size.");
-                }
-            }
-            for (int index = 0; index < total - 1; index++)
-            {
-                int run = zeros == 0 ? 0 : H264CavlcTables.RunBefore[Math.Min(zeros, 7) - 1].Read(ref bits);
+                coefficients[--position] = levels[--index];
+                int run = H264CavlcTables.RunBefore[Math.Min(zeros, 7) - 1].Read(ref bits);
                 if (run > zeros)
                 {
                     throw new InvalidDataException("The H.264 coefficient run exceeds the remaining zeros.");
                 }
-                runs[index] = run;
+                position -= run;
                 zeros -= run;
             }
-            runs[total - 1] = zeros;
-            int position = -1;
-            for (int index = total - 1; index >= 0; index--)
-            {
-                position += runs[index] + 1;
-                coefficients[position] = levels[index];
-            }
+            levels[..index].CopyTo(coefficients[(position - index)..]);
             return total;
+        }
+
+        private static int[] CreateRunPrefixes()
+        {
+            int[] prefixes = new int[16 * RunLookupSize];
+            int[][] tables = H264CavlcTables.RunBefore.Select(table => table.BuildPrefixTable(RunLookupBits)).ToArray();
+            for (int zeros = 1; zeros < 16; zeros++)
+            {
+                tables[Math.Min(zeros, 7) - 1].CopyTo(prefixes, zeros * RunLookupSize);
+            }
+            return prefixes;
         }
 
         private static int ReadToken(ref H264BitReader bits, int neighborCount)

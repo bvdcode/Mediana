@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.H264
 {
     internal class H264Vlc
     {
         private const int MaximumPrefixWidth = 9;
-        private const int LengthBits = 4;
-        private const int LengthMask = (1 << LengthBits) - 1;
+        internal const int LengthBits = 4;
+        internal const int LengthMask = (1 << LengthBits) - 1;
         private readonly int[] branches;
         private readonly int[] prefixes;
         private readonly int prefixWidth;
@@ -69,6 +71,7 @@ namespace Mediana.Codecs.H264
             prefixes = BuildPrefixes(branches, prefixWidth);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Read(ref H264BitReader bits)
         {
             int prefix = bits.PeekVlcPrefix(prefixWidth, out int bufferedBits);
@@ -82,7 +85,7 @@ namespace Mediana.Codecs.H264
                     return entry >> LengthBits;
                 }
             }
-            else if (entry < 0 && bufferedBits == prefixWidth)
+            else if (entry < 0 && bufferedBits >= prefixWidth)
             {
                 bits.ConsumeVlcPrefix(prefixWidth);
                 return ReadTree(ref bits, -entry);
@@ -90,6 +93,7 @@ namespace Mediana.Codecs.H264
             return ReadTree(ref bits, 0);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ReadTree(ref H264BitReader bits, int node)
         {
             while (true)
@@ -142,5 +146,7 @@ namespace Mediana.Codecs.H264
             (ulong Bits, int Length) code = codes[symbol];
             bits.WriteBits(code.Bits, code.Length);
         }
+
+        internal int[] BuildPrefixTable(int width) => BuildPrefixes(branches, width);
     }
 }

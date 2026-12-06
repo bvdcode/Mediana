@@ -74,11 +74,13 @@ namespace Mediana.Tests
         }
 
         [Theory]
-        [InlineData(8, 8)]
-        [InlineData(13, 19)]
-        public void PairedFourByFourReconstructionMatchesIndependentTransforms(int predictionStride, int stride)
+        [InlineData(8, 8, false)]
+        [InlineData(13, 19, false)]
+        [InlineData(8, 8, true)]
+        [InlineData(13, 19, true)]
+        public void PairedFourByFourReconstructionMatchesIndependentTransforms(int predictionStride, int stride, bool narrow)
         {
-            if (!Avx2.IsSupported)
+            if (narrow ? !Sse41.IsSupported : !Avx2.IsSupported)
             {
                 return;
             }
@@ -90,14 +92,16 @@ namespace Mediana.Tests
             byte[] prediction = new byte[3 * predictionStride + 8];
             byte[] actual = new byte[3 * stride + 13];
             byte[] expected = new byte[actual.Length];
-            for (int qp = 0; qp <= 51; qp++)
+            int maximumQp = narrow ? 17 : 51;
+            int maximumLevel = narrow ? 22 : 16384;
+            for (int qp = 0; qp <= maximumQp; qp++)
             {
                 random.NextBytes(prediction);
                 actual.AsSpan().Fill(padding);
                 expected.AsSpan().Fill(padding);
                 for (int index = 0; index < levels.Length; index++)
                 {
-                    levels[index] = random.Next(-16384, 16385);
+                    levels[index] = random.Next(-maximumLevel, maximumLevel + 1);
                 }
 
                 for (int block = 0; block < 2; block++)
@@ -114,13 +118,20 @@ namespace Mediana.Tests
                     }
                 }
 
-                Assert.True(H264InverseTransform.TryReconstructFramePair(levels, qp, prediction, predictionStride, actual.AsSpan(3), stride));
+                bool reconstructed = narrow
+                    ? H264InverseTransform.TryReconstructNarrowFramePair(levels, qp, prediction, predictionStride, actual.AsSpan(3), stride)
+                    : H264InverseTransform.TryReconstructFramePair(levels, qp, prediction, predictionStride, actual.AsSpan(3), stride);
+                Assert.True(reconstructed);
                 Assert.Equal(expected, actual);
             }
 
-            levels[19] = 16385;
+            Array.Fill(levels, 1);
+            levels[19] = narrow ? int.MinValue : 16385;
             actual.AsSpan().Fill(padding);
-            Assert.False(H264InverseTransform.TryReconstructFramePair(levels, 51, prediction, predictionStride, actual.AsSpan(3), stride));
+            bool accepted = narrow
+                ? H264InverseTransform.TryReconstructNarrowFramePair(levels, 0, prediction, predictionStride, actual.AsSpan(3), stride)
+                : H264InverseTransform.TryReconstructFramePair(levels, 51, prediction, predictionStride, actual.AsSpan(3), stride);
+            Assert.False(accepted);
             Assert.All(actual, sample => Assert.Equal(padding, sample));
         }
 

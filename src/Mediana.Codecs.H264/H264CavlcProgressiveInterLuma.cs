@@ -47,8 +47,9 @@ namespace Mediana.Codecs.H264
                         coefficients[16..], maximumPrefix);
                     Span<byte> output = pixels[(blockY * stride + groupX)..];
                     ReadOnlySpan<byte> predicted = prediction[(blockY * LumaSize + groupX)..];
-                    if (Avx2.IsSupported && leftCount != 0 && rightCount != 0 &&
-                        H264InverseTransform.TryReconstructFramePair(coefficients, qp, predicted, LumaSize, output, stride))
+                    if (leftCount > 1 && rightCount > 1 &&
+                        ((Avx2.IsSupported && H264InverseTransform.TryReconstructFramePair(coefficients, qp, predicted, LumaSize, output, stride)) ||
+                        (Sse41.IsSupported && H264InverseTransform.TryReconstructNarrowFramePair(coefficients, qp, predicted, LumaSize, output, stride))))
                     {
                         continue;
                     }
@@ -81,7 +82,7 @@ namespace Mediana.Codecs.H264
             {
                 H264BlockRows.Copy(prediction, LumaSize, pixels, stride, BlockSize, BlockSize);
             }
-            else if (!H264InverseTransform.TryReconstructFrame4x4(coefficients, qp, null, prediction, LumaSize, pixels, stride))
+            else if (!H264InverseTransform.TryReconstructFrame4x4(coefficients, qp, null, prediction, LumaSize, pixels, stride, hasAc: count > 1))
             {
                 target.Reconstruct4x4(0, x, y, prediction, LumaSize, coefficients, qp);
             }

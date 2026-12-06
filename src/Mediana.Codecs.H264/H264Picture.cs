@@ -144,7 +144,6 @@ namespace Mediana.Codecs.H264
         public int MacroblockSamples { get; }
         public int VerticalScale(int plane) => plane == 0 ? 1 : ChromaVerticalScale;
         public bool HasBidirectionalMotion => referenceLists == 2;
-        public int FirstMacroblock { get; set; }
         public Span<byte> Modes
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -340,7 +339,7 @@ namespace Mediana.Codecs.H264
             secondChromaPixels = default;
             metadata = default;
             lumaModes = default;
-            if (!borrowedEncodingSlice)
+            if (!borrowedSlice)
             {
                 writablePixels?.Dispose();
                 publishedPixels?.Dispose();

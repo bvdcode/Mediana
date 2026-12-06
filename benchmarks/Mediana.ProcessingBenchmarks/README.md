@@ -7,6 +7,23 @@ Each case uses 30 warmup frames and 120 measured frames of deterministic noise.
 The same input frame is reused; output allocations and disposal are included.
 This measures scaling, not decoding, encoding or complete conversion throughput.
 
+## Repeated indexed intervals
+
+The `indexed` workload opens an MP4 or Matroska, plans intervals, and encodes
+requested intervals to H.264/AAC transport streams. It reports indexing and
+planning separately from each request. Byte counts record what the stream
+returned to the reader. Seek counts include restoring the underlying cursor.
+Use fresh output directories for each invocation.
+
+```sh
+dotnet publish benchmarks/Mediana.ProcessingBenchmarks -c Release -r linux-x64 \
+  -p:PublishAot=true -o artifacts/interval-bench
+taskset -c 2,4 artifacts/interval-bench/Mediana.ProcessingBenchmarks \
+  indexed input.mkv artifacts/interval-bench-reused 6 0,1,2,100,1
+taskset -c 2,4 artifacts/interval-bench/Mediana.ProcessingBenchmarks \
+  indexed input.mkv artifacts/interval-bench-reopened 6 0,1,2,100,1 --reopen
+```
+
 ## Exact area scaling
 
 Linux x64, .NET 10.0.14, two runtime processors, tiered compilation disabled for

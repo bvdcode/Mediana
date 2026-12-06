@@ -25,8 +25,13 @@ namespace Mediana.OperationComparison
 {
     internal static class VideoComparison
     {
-        internal static async Task RunAsync(string input, string? destination, bool pooled = false, bool writePixels = false)
+        internal static async Task RunAsync(string input, string? destination, bool pooled = false, bool writePixels = false,
+            int? frameLimit = null)
         {
+            if (frameLimit is int limit)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+            }
             using Process process = Process.GetCurrentProcess();
             long allocated = GC.GetTotalAllocatedBytes(true);
             TimeSpan cpu = process.TotalProcessorTime;
@@ -35,15 +40,16 @@ namespace Mediana.OperationComparison
                 .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
                 .AddContainer(new OggReaderFactory()).AddContainer(new AviReaderFactory()).AddContainer(new MatroskaReaderFactory())
                 .AddVideoDecoder(new ProResDecoderFactory(new() { RecoverLegacyAlpha = true }))
-                .AddVideoDecoder(new Mpeg4DecoderFactory()).AddVideoDecoder(new TheoraDecoderFactory()).AddVideoDecoder(new Vp8DecoderFactory()).AddVideoDecoder(new Vp9DecoderFactory()).AddVideoDecoder(new MjpegDecoderFactory()).AddVideoDecoder(new H264DecoderFactory()).Build();
+                .AddVideoDecoder(new Mpeg4DecoderFactory()).AddVideoDecoder(new TheoraDecoderFactory()).AddVideoDecoder(new Vp8DecoderFactory()).AddVideoDecoder(new Vp9DecoderFactory()).AddVideoDecoder(new MjpegDecoderFactory()).AddVideoDecoder(new H264DecoderFactory()).AddVideoDecoder(new H264AnnexBDecoderFactory()).Build();
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
-            MediaBufferAllocator allocator = pooled ? new(64 * 1024 * 1024, MemoryPool<byte>.Shared) : new(64 * 1024 * 1024);
+            long budget = frameLimit.HasValue ? long.MaxValue : 64 * 1024 * 1024;
+            MediaBufferAllocator allocator = pooled ? new(budget, MemoryPool<byte>.Shared) : new(budget);
             await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0);
             await using FileStream? output = destination is null ? null : new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter? writer = writePixels || output is null ? null : new(output);
             using IncrementalHash? hash = output is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             int pictures = 0;
-            while (await session.ReadFrameAsync() is VideoFrame frame)
+            while ((frameLimit is null || pictures < frameLimit.Value) && await session.ReadFrameAsync() is VideoFrame frame)
             {
                 using (frame)
                 {
@@ -85,6 +91,10 @@ namespace Mediana.OperationComparison
                 }
             }
             await session.DisposeAsync();
+            if (frameLimit is int expected && pictures != expected)
+            {
+                throw new InvalidDataException($"Decoded {pictures} pictures before reaching the requested {expected}.");
+            }
             if (pictures == 0 || session.AllocatedBufferBytes != 0 || allocator.AllocatedBytes != 0)
             {
                 throw new InvalidDataException("Empty decode or retained frame storage.");
@@ -101,7 +111,8 @@ namespace Mediana.OperationComparison
             cpu = process.TotalProcessorTime - cpu;
             allocated = GC.GetTotalAllocatedBytes(true) - allocated;
             process.Refresh();
-            await Console.Out.WriteLineAsync(FormattableString.Invariant($"pictures={pictures}; eof=true; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}"));
+            string eof = frameLimit.HasValue ? "false" : "true";
+            await Console.Out.WriteLineAsync(FormattableString.Invariant($"pictures={pictures}; eof={eof}; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}"));
         }
     }
 }
