@@ -12,6 +12,6 @@
 | <a id="ogg-index"></a>`ogg-index` | read: Complete 1800-second Ogg Opus scan and all encoded payload bytes | Partial | heavy | FFmpeg | Intel Core i5-12450H | 575 ms / 400 ms / 55 MB | 270 ms / 155 ms / 22 MB | -61.2% | -53.1% | [Measurements](results/2026-12-01-refresh/README.md) · All 14,387,962 encoded payload bytes match |
 | <a id="ivf-read-video"></a>`ivf-read-video` | read: Read every AV1 or VP9 IVF packet with timestamps | Planned | ordinary | FFmpeg IVF | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 | <a id="av1-obu-read"></a>`av1-obu-read` | read: Read access units from an Argon low-overhead OBU stream | Planned | ordinary | FFmpeg OBU | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
-| <a id="av1-annexb-read"></a>`av1-annexb-read` | read: Read temporal units from an Argon Annex B stream | Planned | ordinary | FFmpeg AV1 Annex B | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
+| <a id="av1-annexb-read"></a>`av1-annexb-read` | read: Read 120 complete UVG Bosphorus Annex B temporal units to sized OBUs | Partial | ordinary | FFmpeg 6.1.1 AV1 demuxer and OBU muxer | Intel Core i5-12450H | 44 ms / 44 ms / 55 MB | 8 ms / 7 ms / 13 MB | -85.1% | -82.4% | [Measurements](results/2026-12-06-av1-annexb/README.md) · All 1,423,333 sized OBU bytes match |
 
 <!-- comparisons:end -->

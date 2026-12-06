@@ -1,0 +1,30 @@
+{
+  "source_mp4_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647",
+  "low_overhead_obu_sha256": "5915d4009b190fcb6a3e19f6174d53286cdf7cfb6f12f0034f042442b2925252",
+  "annex_b_sha256": "0cc85347aceba8c33fcc606b21cde2d63cbeb467dcd446db180593e8149a297b",
+  "temporal_units": 120,
+  "frame_units": 172,
+  "ffmpeg_command": [
+    "ffmpeg",
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-i",
+    "{source_mp4}",
+    "-map",
+    "0:v:0",
+    "-an",
+    "-c:v",
+    "copy",
+    "-f",
+    "obu",
+    "{output_obu}"
+  ],
+  "annex_b_conversion": {
+    "obu_content": "intact, including original payload size fields",
+    "obu_length": "unsigned LEB128 before each OBU",
+    "frame_unit_size": "unsigned LEB128 before each frame unit",
+    "temporal_unit_size": "unsigned LEB128 before each temporal unit"
+  }
+}
