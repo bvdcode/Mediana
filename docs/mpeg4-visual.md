@@ -120,6 +120,10 @@ unsupported.
 
 ## Complete-operation performance
 
+The [AVI corpus comparison](performance/results/2026-12-06-mpeg4-avi/README.md)
+measures complete DivX and Xvid decoding and checks the final B picture
+in two packed inputs against independent elementary-stream decoding.
+
 [Paired decode measurements](performance/results/2026-11-07-mpeg4/README.md)
 record all trials, CPU, elapsed time, RSS, managed allocations and independent
 quality checks. SIMD prediction and sparse-coefficient processing reduce CPU
