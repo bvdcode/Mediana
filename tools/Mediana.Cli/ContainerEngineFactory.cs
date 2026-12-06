@@ -68,6 +68,7 @@ namespace Mediana.Cli
             .AddContainer(new AviReaderFactory())
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())
+            .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new OggReaderFactory())
             .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = LogContainerWarning }));

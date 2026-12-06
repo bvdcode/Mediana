@@ -9,9 +9,18 @@ namespace Mediana.Containers.MpegTs
 {
     internal readonly record struct MpegVideoSequence(bool Mpeg2, FrameRate Rate, VideoStreamMetadata Metadata)
     {
+        private static ReadOnlySpan<byte> SequenceStartCode => [0, 0, 1, 0xb3];
+
+        public static bool HasElementarySequence(ReadOnlySpan<byte> data)
+        {
+            int position = data.IndexOf(SequenceStartCode);
+            return position >= 0 && data[..position].IndexOfAnyExcept((byte)0) < 0 &&
+                !FindSequenceExtension(data[(position + SequenceStartCode.Length)..]).IsEmpty;
+        }
+
         public static MpegVideoSequence? Read(ReadOnlySpan<byte> data)
         {
-            int position = data.IndexOf(new byte[] { 0, 0, 1, 0xb3 });
+            int position = data.IndexOf(SequenceStartCode);
             if (position < 0 || data.Length - position < 12) { return null; }
             ReadOnlySpan<byte> header = data[(position + 4)..];
             int width = header[0] << 4 | header[1] >> 4;
@@ -52,9 +61,10 @@ namespace Mediana.Containers.MpegTs
                     3 => VideoChromaSampling.Sampling444,
                     _ => throw new InvalidDataException("Invalid MPEG-2 chroma format.")
                 };
-                if ((firstBits & (1U << 27)) == 0)
+                int profileAndLevel = (int)((firstBits >> 20) & 0xff);
+                if ((profileAndLevel & 0x80) == 0)
                 {
-                    string? name = ((firstBits >> 24) & 7) switch
+                    string? name = (profileAndLevel >> 4) switch
                     {
                         1 => "High",
                         2 => "Spatially Scalable",
@@ -63,7 +73,7 @@ namespace Mediana.Containers.MpegTs
                         5 => "Simple",
                         _ => null
                     };
-                    string? level = ((firstBits >> 20) & 15) switch
+                    string? level = (profileAndLevel & 15) switch
                     {
                         4 => "High",
                         6 => "High 1440",
@@ -72,6 +82,15 @@ namespace Mediana.Containers.MpegTs
                         _ => null
                     };
                     if (name is not null) { profile = new(name, level); }
+                }
+                else
+                {
+                    profile = profileAndLevel switch
+                    {
+                        0x82 => new("4:2:2", "High"),
+                        0x85 => new("4:2:2", "Main"),
+                        _ => null
+                    };
                 }
                 numerator *= 1 + ((extension[5] >> 5) & 3);
                 denominator *= 1 + (extension[5] & 31);
@@ -100,16 +119,23 @@ namespace Mediana.Containers.MpegTs
 
         private static ReadOnlySpan<byte> FindSequenceExtension(ReadOnlySpan<byte> data)
         {
-            for (int offset = 8; offset <= data.Length - 4; offset++)
+            const int HeaderLength = 8, MatrixLength = 64, ExtensionLength = 6;
+            if (data.Length < HeaderLength) { return []; }
+            int headerEnd = HeaderLength;
+            if ((data[HeaderLength - 1] & 2) != 0) { headerEnd += MatrixLength; }
+            if (headerEnd > data.Length) { return []; }
+            if ((data[headerEnd - 1] & 1) != 0) { headerEnd += MatrixLength; }
+            if (headerEnd > data.Length) { return []; }
+
+            ReadOnlySpan<byte> suffix = data[headerEnd..];
+            int offset = suffix.IndexOf((byte)1);
+            if (offset < 2 || offset > suffix.Length - 2 - ExtensionLength ||
+                suffix[..offset].IndexOfAnyExcept((byte)0) >= 0 ||
+                suffix[offset + 1] != 0xb5 || suffix[offset + 2] >> 4 != 1)
             {
-                if (data[offset] != 0 || data[offset + 1] != 0 || data[offset + 2] != 1) { continue; }
-                if (data[offset + 3] == 0xb5 && offset <= data.Length - 10 && data[offset + 4] >> 4 == 1)
-                {
-                    return data.Slice(offset + 4, 6);
-                }
-                break;
+                return [];
             }
-            return [];
+            return suffix.Slice(offset + 2, ExtensionLength);
         }
     }
 }

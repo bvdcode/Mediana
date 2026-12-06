@@ -19,11 +19,14 @@ ffmpeg -i timed-linear.wmv -ss 1 -frames:v 1 -an -pix_fmt yuv420p -f rawvideo ti
 
 `mpeg2-422.ts` contains eight progressive 64×48 pictures, including B and P
 pictures. The reference covers every sample from all three native planes.
+The elementary variant carries the same video and is read through a source
+that returns one byte per call.
 
 ```sh
 ffmpeg -f lavfi -i testsrc2=size=64x48:rate=25:duration=0.32 -an \
   -c:v mpeg2video -threads 1 -bf 2 -g 8 -q:v 3 -pix_fmt yuv422p -profile:v 0 \
   -f mpegts mpeg2-422.ts
+ffmpeg -i mpeg2-422.ts -map 0:v:0 -c:v copy -f mpeg2video mpeg2-422.m2v
 ffmpeg -threads 1 -i mpeg2-422.ts -map 0:v:0 -pix_fmt yuv422p -fps_mode passthrough \
   -threads 1 -f rawvideo - | gzip -n -9 > mpeg2-422.yuv.gz
 ```

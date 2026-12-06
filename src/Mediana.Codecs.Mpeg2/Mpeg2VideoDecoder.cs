@@ -15,7 +15,7 @@ namespace Mediana.Codecs.Mpeg2
         private VideoFrame? past;
         private VideoFrame? future;
         private VideoFrame? output;
-        private MediaTimestamp? nextTime;
+        private MediaTimestamp? nextTime = stream.PresentationOrigin;
         private bool complete;
 
         public CodecInputStatus TrySend(MediaPacket input, CancellationToken cancellationToken = default)
@@ -69,7 +69,7 @@ namespace Mediana.Codecs.Mpeg2
         {
             Dispose();
             sequence = null;
-            nextTime = null;
+            nextTime = stream.PresentationOrigin;
             complete = false;
         }
 

@@ -32,6 +32,7 @@ namespace Mediana.OperationComparison
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())
+            .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new OggReaderFactory())
             .AddVideoDecoder(new H264DecoderFactory())
             .AddVideoDecoder(new H264AnnexBDecoderFactory())
