@@ -4,43 +4,23 @@
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
-using Mediana.Core.Timing;
-using Mediana.Core.Video;
-using Mediana.Formats;
 using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class Mpeg2ElementaryReader : IContainerReader, IContainerStreamMetadataProvider
+    internal class ElementaryVideoReader(IByteSource source, MediaBufferAllocator allocator,
+        EncodedStreamInfo stream, ContainerInfo info, MediaBuffer opening, VideoStreamMetadata? metadata = null)
+        : IContainerReader, IContainerStreamMetadataProvider
     {
         private const int FragmentSize = 16 * 1024;
-        private readonly IByteSource source;
-        private readonly MediaBufferAllocator allocator;
-        private readonly VideoStreamMetadata metadata;
-        private MediaBuffer? opening;
+        private MediaBuffer? openingBuffer = opening.Retain();
         private bool ended;
         private bool faulted;
         private bool disposed;
         private int busy;
 
-        public Mpeg2ElementaryReader(IByteSource source, MediaBufferAllocator allocator,
-            MpegVideoSequence sequence, MediaBuffer opening)
-        {
-            this.source = source;
-            this.allocator = allocator;
-            metadata = sequence.Metadata;
-            TimeBase clock = new(checked((int)sequence.Rate.Denominator), checked((int)sequence.Rate.Numerator));
-            Streams = Array.AsReadOnly(new[]
-            {
-                new EncodedStreamInfo(0, MediaKind.Video, "mpeg2video", StreamFormats.Mpeg2Video, clock,
-                    displayMatrix: VideoDisplayMatrix.Identity) { PresentationOrigin = new(0, clock) }
-            });
-            Info = new("mpeg2video", streamInfo: [new(0, null, null, null, null, null, null, sequence.Rate)]);
-            this.opening = opening.Retain();
-        }
-
-        public ContainerInfo Info { get; }
-        public IReadOnlyList<EncodedStreamInfo> Streams { get; }
+        public ContainerInfo Info { get; } = info;
+        public IReadOnlyList<EncodedStreamInfo> Streams { get; } = Array.AsReadOnly(new[] { stream });
 
         public StreamMetadata? GetStreamMetadata(int streamIndex)
         {
@@ -56,12 +36,12 @@ namespace Mediana.Containers.MpegTs
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                if (faulted) { throw new InvalidOperationException("The MPEG-2 elementary reader has failed."); }
+                if (faulted) { throw new InvalidOperationException("The elementary video reader has failed."); }
                 cancellationToken.ThrowIfCancellationRequested();
-                if (opening is MediaBuffer header)
+                if (openingBuffer is MediaBuffer header)
                 {
                     MediaPacket result = new(0, header);
-                    opening = null;
+                    openingBuffer = null;
                     header.Dispose();
                     succeeded = true;
                     return result;
@@ -106,15 +86,15 @@ namespace Mediana.Containers.MpegTs
 
         private void ReleaseHeader()
         {
-            opening?.Dispose();
-            opening = null;
+            openingBuffer?.Dispose();
+            openingBuffer = null;
         }
 
         private void Enter()
         {
             if (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
             {
-                throw new InvalidOperationException("Concurrent MPEG-2 elementary reader operations are not supported.");
+                throw new InvalidOperationException("Concurrent elementary video reader operations are not supported.");
             }
         }
     }

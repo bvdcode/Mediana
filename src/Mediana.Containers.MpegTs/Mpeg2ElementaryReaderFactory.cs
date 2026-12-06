@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
+using Mediana.Formats;
 using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
@@ -40,7 +44,11 @@ namespace Mediana.Containers.MpegTs
             }
             using MediaBuffer ownedHeader = header.Publish();
             using MediaBuffer opening = ownedHeader.Slice(0, read);
-            return new Mpeg2ElementaryReader(source, allocator, sequence, opening);
+            TimeBase clock = new(checked((int)sequence.Rate.Denominator), checked((int)sequence.Rate.Numerator));
+            EncodedStreamInfo stream = new(0, MediaKind.Video, "mpeg2video", StreamFormats.Mpeg2Video, clock,
+                displayMatrix: VideoDisplayMatrix.Identity) { PresentationOrigin = new(0, clock) };
+            ContainerInfo info = new("mpeg2video", streamInfo: [new(0, null, null, null, null, null, null, sequence.Rate)]);
+            return new ElementaryVideoReader(source, allocator, stream, info, opening, sequence.Metadata);
         }
     }
 }
