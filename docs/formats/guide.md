@@ -183,7 +183,8 @@ formats. See [module contracts](../architecture.md).
 
 `catalog.csv` is the source of format identity, grouping and scope. `checks.csv`
 is the source of per-operation progress. Both are UTF-8 CSV with stable IDs; they
-can be imported into a spreadsheet. Preserve IDs when renaming a display label.
+can be imported into a spreadsheet. The [index](README.md) links to the generated
+coverage page for each group. Preserve IDs when renaming a display label.
 When splitting a variant, create new IDs and distribute the existing evidence
 explicitly. Do not copy a completion mark to a more capable profile by inheritance.
 

@@ -9,7 +9,7 @@ import argparse
 import csv
 import logging
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,6 +28,8 @@ CATALOG_ROOT = Path(__file__).resolve().parents[1] / "docs" / "formats"
 OPERATIONS = {"read": "R", "decode": "D", "render": "V", "encode": "E", "write": "W"}
 STATES = {"planned": "□", "partial": "◐", "complete": "✓"}
 CHECK_FIELDS = ("implementation", "samples", "correctness", "cpu", "memory", "aot")
+GROUP_PAGE_PREFIX = "coverage-"
+GROUP_PAGE_MARKER = "<!-- Generated from catalog.csv, checks.csv and cases.csv. -->"
 
 
 @dataclass(frozen=True)
@@ -122,37 +124,27 @@ def section_anchor(section: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", section.lower()).strip("-")
 
 
-def render(
-    formats: list[Format],
+def render_overview(
+    sections: dict[str, list[Format]],
     checks: list[Check],
-    comparisons: list[Comparison],
-    comparison_pages: dict[str, str],
 ) -> str:
-    """Render the overview and grouped format tables."""
-    sections = list(dict.fromkeys(item.section for item in formats))
+    """Render the catalog index and implementation counts."""
     implemented = [item for item in checks if item.implementation != "planned"]
     implemented_ids = {item.format_id for item in implemented}
     lines = [
         "# Format implementation catalog",
         "",
-        (
-            "Mediana's target formats and independently tracked operations. "
-            "This is a development map,"
-        ),
-        (
-            "not a claim that every listed format is currently supported. "
-            "Priorities and scope may evolve."
-        ),
+        "Mediana's target formats and independently tracked operations.",
         "",
         (
-            f"**{len(formats)} variants · {len(checks)} operations · "
+            f"**{sum(map(len, sections.values()))} variants · {len(checks)} operations · "
             f"{len(sections)} groups.**"
         ),
         "",
         (
             f"**Existing implementations: {len(implemented_ids)} variants · "
             f"{len(implemented)} operations.** "
-            "These counts include implemented subsets; exact scope is recorded below."
+            "These counts include implemented subsets."
         ),
         "",
         (
@@ -204,54 +196,109 @@ def render(
         ),
         "| --- | ---: | ---: | ---: | ---: |",
     ]
-    for section in sections:
-        ids = {item.id for item in formats if item.section == section}
+    for section, formats in sections.items():
+        ids = {item.id for item in formats}
         count = sum(item.format_id in ids for item in checks)
         implemented_count = sum(item.format_id in ids for item in implemented)
         implemented_variants = len(ids & implemented_ids)
         anchor = section_anchor(section)
         lines.append(
-            f"| [{cell(section)}](#{anchor}) | {implemented_variants} | "
-            f"{len(ids)} | {implemented_count} | {count} |"
+            f'| <a id="{anchor}"></a>'
+            f"[{cell(section)}]({GROUP_PAGE_PREFIX}{anchor}.md) | "
+            f"{implemented_variants} | {len(ids)} | {implemented_count} | {count} |"
         )
-    for section in sections:
-        lines.extend(
-            [
-                "",
-                f"## {section}",
-                "",
-                (
-                    "| ID | Format / variant | Extensions | Operations | Tier | "
-                    "Scope / sources | Comparisons |"
-                ),
-                "| --- | --- | --- | --- | :---: | --- | --- |",
-            ]
-        )
-        for item in (row for row in formats if row.section == section):
-            operations = " · ".join(
-                f"{OPERATIONS[check.operation]} {STATES[check.implementation]}"
-                for check in checks
-                if check.format_id == item.id
-            )
-            sources = ", ".join(
-                f"[{source}](sources.md#{source})" for source in item.specs.split(";")
-            )
-            case_links = ", ".join(
-                f"[{case.id}](../performance/{comparison_pages[case.id]}#{case.id})"
-                for case in comparisons
-                if item.id in case.format_ids.split(";")
-            )
-            values = [
-                f"`{item.id}`",
-                f"{item.name} — {item.variant}",
-                item.extensions or "—",
-                operations,
-                item.tier,
-                f"{item.notes} {sources}".strip(),
-                case_links or "—",
-            ]
-            lines.append("| " + " | ".join(cell(value) for value in values) + " |")
     return "\n".join(lines) + "\n"
+
+
+def render_group(
+    section: str,
+    formats: list[Format],
+    checks_by_format: dict[str, list[Check]],
+    links_by_format: dict[str, list[str]],
+) -> str:
+    """Render one group's format variants and workload links."""
+    lines = [
+        f"# {section}",
+        "",
+        GROUP_PAGE_MARKER,
+        "",
+        f"[Format catalog and legend](README.md#{section_anchor(section)})",
+        "",
+        (
+            "| ID | Format / variant | Extensions | Operations | Tier | "
+            "Scope / sources | Comparisons |"
+        ),
+        "| --- | --- | --- | --- | :---: | --- | --- |",
+    ]
+    for item in formats:
+        operations = " · ".join(
+            f"{OPERATIONS[check.operation]} {STATES[check.implementation]}"
+            for check in checks_by_format[item.id]
+        )
+        sources = ", ".join(
+            f"[{source}](sources.md#{source})" for source in item.specs.split(";")
+        )
+        case_links = ", ".join(links_by_format.get(item.id, []))
+        values = [
+            f'<a id="{item.id}"></a>`{item.id}`',
+            f"{item.name} — {item.variant}",
+            item.extensions or "—",
+            operations,
+            item.tier,
+            f"{item.notes} {sources}".strip(),
+            case_links or "—",
+        ]
+        lines.append("| " + " | ".join(cell(value) for value in values) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def sync_page(path: Path, updated: str, check: bool) -> None:
+    """Check or write a single generated page."""
+    if path.is_file() and path.read_text(encoding="utf-8") == updated:
+        return
+    if check:
+        raise SystemExit(f"Regenerate {path.name} with python3 tools/format-catalog.py")
+    path.write_text(updated, encoding="utf-8")
+
+
+def sync_catalog(
+    formats: list[Format],
+    checks: list[Check],
+    comparisons: list[Comparison],
+    comparison_pages: dict[str, str],
+    check: bool,
+) -> None:
+    """Synchronize the catalog index and one page per format group."""
+    sections: dict[str, list[Format]] = defaultdict(list)
+    for item in formats:
+        sections[item.section].append(item)
+    checks_by_format: dict[str, list[Check]] = defaultdict(list)
+    for item in checks:
+        checks_by_format[item.format_id].append(item)
+    links_by_format: dict[str, list[str]] = defaultdict(list)
+    for case in comparisons:
+        link = f"[{case.id}](../performance/{comparison_pages[case.id]}#{case.id})"
+        for identifier in case.format_ids.split(";"):
+            links_by_format[identifier].append(link)
+
+    pages = {
+        CATALOG_ROOT / f"{GROUP_PAGE_PREFIX}{section_anchor(section)}.md": render_group(
+            section, section_formats, checks_by_format, links_by_format
+        )
+        for section, section_formats in sections.items()
+    }
+    if len(pages) != len(sections):
+        raise ValueError("Duplicate format group page")
+    group_paths = set(CATALOG_ROOT.glob(f"{GROUP_PAGE_PREFIX}*.md"))
+    for obsolete in sorted(group_paths - pages.keys()):
+        if GROUP_PAGE_MARKER not in obsolete.read_text(encoding="utf-8").splitlines():
+            continue
+        if check:
+            raise SystemExit(f"Remove obsolete generated page: {obsolete.name}")
+        obsolete.unlink()
+    pages[CATALOG_ROOT / "README.md"] = render_overview(sections, checks)
+    for page, content in pages.items():
+        sync_page(page, content, check)
 
 
 def main() -> None:
@@ -278,22 +325,9 @@ def main() -> None:
         comparison_file = performance / page
         original = comparison_file.read_text(encoding="utf-8")
         updated = render_performance(original, cases, results, implementation)
-        if args.check and original != updated:
-            raise SystemExit(f"Regenerate {page} with python3 tools/format-catalog.py")
-        if not args.check:
-            comparison_file.write_text(updated, encoding="utf-8")
-    comparison_pages = {
-        case.id: page for page, cases in groups.items() for case in cases
-    }
-    result = render(formats, checks, comparisons, comparison_pages)
-    destination = CATALOG_ROOT / "README.md"
-    if args.check:
-        if not destination.is_file():
-            raise SystemExit("Format tables are missing")
-        if destination.read_text(encoding="utf-8") != result:
-            raise SystemExit("Regenerate tables with python3 tools/format-catalog.py")
-    else:
-        destination.write_text(result, encoding="utf-8")
+        sync_page(comparison_file, updated, args.check)
+    comparison_pages = {case.id: page for page, cases in groups.items() for case in cases}
+    sync_catalog(formats, checks, comparisons, comparison_pages, args.check)
     counts = Counter(item.implementation for item in checks)
     LOGGER.info(
         "%d variants; %d operations; %s", len(formats), len(checks), dict(counts)
