@@ -16,21 +16,25 @@ PERFORMANCE_PAGES = {
     "streaming-heavy.md": set(),
     "containers.md": set(),
     "video.md": {"video-codec"},
+    "video-av1.md": set(),
     "video-intra.md": set(),
+    "video-mpeg.md": set(),
     "video-encoding.md": set(),
     "audio.md": {"audio-codec"},
     "images.md": {"image-codec", "vector-animation"},
     "rendering.md": set(),
 }
 
-INTRAFRAME_VIDEO_FORMATS = {
-    "dv",
-    "ffv1-v1",
-    "ffv1-v3",
-    "mjpeg",
-    "mjpeg2000",
-    "prores-422",
-    "prores-4444",
+VIDEO_DECODE_PAGES = {
+    "AV1": "video-av1.md",
+    "DV": "video-intra.md",
+    "FFV1": "video-intra.md",
+    "Motion JPEG": "video-intra.md",
+    "Motion JPEG 2000": "video-intra.md",
+    "MPEG-1 Video": "video-mpeg.md",
+    "MPEG-2 Video": "video-mpeg.md",
+    "MPEG-4 Visual": "video-mpeg.md",
+    "ProRes": "video-intra.md",
 }
 
 
@@ -142,7 +146,9 @@ def percent_change(result: Result, metric: str) -> str:
 
 
 def group_comparisons(
-    cases: list[Comparison], format_kinds: dict[str, str]
+    cases: list[Comparison],
+    format_kinds: dict[str, str],
+    format_names: dict[str, str],
 ) -> dict[str, list[Comparison]]:
     """Route each workload to its primary category, including mixed-format cases."""
     groups: dict[str, list[Comparison]] = {page: [] for page in PERFORMANCE_PAGES}
@@ -163,12 +169,14 @@ def group_comparisons(
         if page == "video.md":
             if item.operation == "encode":
                 page = "video-encoding.md"
-            elif item.operation == "decode" and all(
-                identifier in INTRAFRAME_VIDEO_FORMATS
-                for identifier in formats
-                if format_kinds[identifier] == "video-codec"
-            ):
-                page = "video-intra.md"
+            elif item.operation == "decode":
+                codec_pages = {
+                    VIDEO_DECODE_PAGES.get(format_names[identifier], "video.md")
+                    for identifier in formats
+                    if format_kinds[identifier] == "video-codec"
+                }
+                if len(codec_pages) == 1:
+                    page = codec_pages.pop()
         groups[page].append(item)
     return groups
 

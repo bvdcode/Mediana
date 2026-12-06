@@ -320,7 +320,11 @@ def main() -> None:
     implementation = {
         (item.format_id, item.operation): item.implementation for item in checks
     }
-    groups = group_comparisons(comparisons, {item.id: item.kind for item in formats})
+    groups = group_comparisons(
+        comparisons,
+        {item.id: item.kind for item in formats},
+        {item.id: item.name for item in formats},
+    )
     for page, cases in groups.items():
         comparison_file = performance / page
         original = comparison_file.read_text(encoding="utf-8")

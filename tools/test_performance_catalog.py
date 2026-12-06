@@ -63,29 +63,45 @@ class PerformanceCatalogTests(unittest.TestCase):
             )
         ]
         groups = group_comparisons(
-            cases, {"mp4": "container", "av1": "video-codec", "hls": "streaming"}
+            cases,
+            {"mp4": "container", "av1": "video-codec", "hls": "streaming"},
+            {"mp4": "MP4", "av1": "AV1", "hls": "HLS"},
         )
-        self.assertEqual(groups["video.md"], [cases[0]])
+        self.assertEqual(groups["video-av1.md"], [cases[0]])
         self.assertEqual(groups["video-encoding.md"], [cases[1]])
         self.assertEqual(groups["streaming.md"], [cases[2]])
         self.assertEqual(groups["streaming-heavy.md"], [cases[3]])
         self.assertEqual(groups["containers.md"], [cases[4]])
 
-    def test_intraframe_video_decode_has_its_own_page(self) -> None:
+    def test_video_decode_pages_follow_codec_families(self) -> None:
         cases = [
             Comparison(case_id, formats, operation, "Test input", "FFmpeg", "ordinary", "")
             for case_id, formats, operation in (
-                ("prores-decode", "mov;prores-422", "decode"),
+                ("prores-decode", "mov;prores-422;prores-4444", "decode"),
                 ("prores-encode", "mov;prores-422", "encode"),
                 ("mixed-decode", "av1;prores-422", "decode"),
+                ("mpeg-decode", "mpeg2;mpeg4", "decode"),
+                ("vp9-decode", "vp9", "decode"),
             )
         ]
+        names = {
+            "mov": "QuickTime",
+            "prores-422": "ProRes",
+            "prores-4444": "ProRes",
+            "av1": "AV1",
+            "mpeg2": "MPEG-2 Video",
+            "mpeg4": "MPEG-4 Visual",
+            "vp9": "VP9",
+        }
+        kinds = dict.fromkeys(names, "video-codec")
+        kinds["mov"] = "container"
         groups = group_comparisons(
-            cases, {"mov": "container", "prores-422": "video-codec", "av1": "video-codec"}
+            cases, kinds, names
         )
         self.assertEqual(groups["video-intra.md"], [cases[0]])
         self.assertEqual(groups["video-encoding.md"], [cases[1]])
-        self.assertEqual(groups["video.md"], [cases[2]])
+        self.assertEqual(groups["video.md"], [cases[2], cases[4]])
+        self.assertEqual(groups["video-mpeg.md"], [cases[3]])
 
     def test_published_medians_match_individual_measurements(self) -> None:
         with (self.root / "formats/catalog.csv").open(newline="") as stream:

@@ -8,8 +8,8 @@ show an empty result.
 
 ## Workloads
 
-- [Video decoding](video.md)
-- [Intra-frame video decoding](video-intra.md)
+- Video decoding · [AV1](video-av1.md) · [MPEG video](video-mpeg.md) ·
+  [Intra-frame codecs](video-intra.md) · [H.264, HEVC and other codecs](video.md)
 - [Video encoding and transcoding](video-encoding.md)
 - [Audio codecs and processing](audio.md)
 - [Images and animation](images.md)

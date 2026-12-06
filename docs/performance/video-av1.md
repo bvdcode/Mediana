@@ -1,0 +1,21 @@
+# AV1 decoding performance
+
+[Performance index](README.md) · [Measurement contract](methodology.md) ·
+[Video encoding and transcoding](video-encoding.md)
+
+<!-- comparisons:start -->
+
+| Case | Operation / representative workload | Implementation | Track | Compared with | CPU model | Reference CPU / elapsed / peak RSS | Mediana CPU / elapsed / peak RSS | Elapsed Δ | CPU Δ | Evidence |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| <a id="av1-decode-foreman-main8"></a>`av1-decode-foreman-main8` | decode: Initial 300-frame Foreman CIF AV1 Main 8-bit MP4 baseline to native frame hashes | Partial | ordinary | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 481 ms / 316 ms / 58 MB | 5,373 ms / 5,369 ms / 24 MB | +1600.1% | +1017.1% | [Measurements](results/2026-12-06-video-corpus/README.md) · All 300 native frame hashes and timings match |
+| <a id="av1-decode-foreman-cdef"></a>`av1-decode-foreman-cdef` | decode: 300-frame Foreman CIF AV1 Main 8-bit MP4 with vector CDEF | Partial | ordinary | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 477 ms / 315 ms / 59 MB | 3,359 ms / 3,439 ms / 25 MB | +990.9% | +605.0% | [Measurements](results/2026-12-06-av1-cdef-vector/README.md) · All 300 native frame hashes and timings match |
+| <a id="av1-decode-motion-main10-cdef"></a>`av1-decode-motion-main10-cdef` | decode: 144-frame 960×540 AV1 Main 10-bit MP4 with vector CDEF | Partial | ordinary | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 927 ms / 677 ms / 94 MB | 2,997 ms / 2,994 ms / 40 MB | +342.1% | +223.3% | [Measurements](results/2026-12-06-av1-cdef-vector/README.md) · All 144 native frame hashes and timings match |
+| <a id="av1-decode-uvg-bosphorus"></a>`av1-decode-uvg-bosphorus` | decode: 120-frame 1920×1080 AV1 Main 8-bit UVG Bosphorus MP4 to native frame hashes | Partial | heavy | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 1,749 ms / 1,118 ms / 138 MB | 19,954 ms / 19,954 ms / 68 MB | +1684.2% | +1040.7% | [Measurements](results/2026-12-06-av1-uvg/README.md) · All 120 native frame hashes and timings match |
+| <a id="av1-decode-uvg-bosphorus-interpolation"></a>`av1-decode-uvg-bosphorus-interpolation` | decode: 120-frame 1920×1080 UVG Bosphorus AV1 Main 8-bit with SIMD motion interpolation | Partial | heavy | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 1,765 ms / 1,194 ms / 137 MB | 11,517 ms / 11,534 ms / 68 MB | +866.2% | +552.6% | [Measurements](results/2026-12-06-av1-interpolation/README.md) · All 120 native frame hashes and timings match |
+| <a id="av1-decode-foreman-interpolation"></a>`av1-decode-foreman-interpolation` | decode: 300-frame Foreman CIF AV1 Main 8-bit with SIMD motion interpolation | Partial | ordinary | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 477 ms / 308 ms / 58 MB | 3,079 ms / 3,065 ms / 24 MB | +896.4% | +545.1% | [Measurements](results/2026-12-06-av1-interpolation/README.md) · All 300 native frame hashes and timings match |
+| <a id="av1-decode-motion-main10-interpolation"></a>`av1-decode-motion-main10-interpolation` | decode: 144-frame 960×540 AV1 Main 10-bit with SIMD motion interpolation | Partial | ordinary | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 941 ms / 707 ms / 94 MB | 2,842 ms / 2,844 ms / 41 MB | +302.1% | +201.9% | [Measurements](results/2026-12-06-av1-interpolation/README.md) · All 144 native frame hashes and timings match |
+| <a id="av1-decode-main10"></a>`av1-decode-main10` | decode: Sustained AV1 Main 10-bit sequence to native frame hashes | Partial | heavy | FFmpeg / libdav1d | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
+| <a id="av1-decode-high"></a>`av1-decode-high` | decode: Argon AV1 High 4:4:4 sequence to native frame hashes | Planned | ordinary | FFmpeg / libdav1d | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
+| <a id="av1-decode-professional"></a>`av1-decode-professional` | decode: Argon AV1 Professional high-bit-depth sequence to native frame hashes | Planned | ordinary | FFmpeg / libdav1d | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
+
+<!-- comparisons:end -->

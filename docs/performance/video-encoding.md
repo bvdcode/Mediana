@@ -2,7 +2,8 @@
 
 [Performance index](README.md) · [Measurement contract](methodology.md)
 
-[Video decoding](video.md) · [Intra-frame video decoding](video-intra.md)
+[AV1 decoding](video-av1.md) · [MPEG video decoding](video-mpeg.md) ·
+[Intra-frame video decoding](video-intra.md) · [H.264, HEVC and other decoders](video.md)
 
 <!-- comparisons:start -->
 
