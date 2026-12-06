@@ -34,6 +34,8 @@ All 117 timestamps and durations match. The sample comparison gives 40.62 dB
 PSNR with maximum luma/Cb/Cr differences of 165/129/133. The earliest large
 luma difference appears on the right edge and propagates through later
 predicted pictures. Color16 has no matched-output timing result in this series.
+The [reference-edge series](../2026-12-06-xvid-reference-edges/README.md)
+verifies matched reconstruction and complete decode timings after the fix.
 
 ## Existing AVI videos before and after the change
 
