@@ -7,34 +7,44 @@ namespace Mediana.Codecs.Vp9
 {
     internal static class Vp9LoopFilter
     {
-        internal static void Apply<T>(Span<T> samples, int offset, int step, int size, int level, int limit, int depth)
+        internal static void ApplyLines<T>(Span<T> samples, int offset, int step, int lineStep, int lineCount,
+            int size, Vp9LoopFilterThresholds thresholds)
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            for (int line = 0; line < lineCount; line++, offset += lineStep)
+            {
+                Apply(samples, offset, step, size, thresholds);
+            }
+        }
+
+        private static void Apply<T>(Span<T> samples, int offset, int step, int size, Vp9LoopFilterThresholds thresholds)
             where T : unmanaged, IBinaryInteger<T>
         {
             int p0 = int.CreateTruncating(samples[offset - step]), p1 = int.CreateTruncating(samples[offset - 2 * step]);
             int p2 = int.CreateTruncating(samples[offset - 3 * step]), p3 = int.CreateTruncating(samples[offset - 4 * step]);
             int q0 = int.CreateTruncating(samples[offset]), q1 = int.CreateTruncating(samples[offset + step]);
             int q2 = int.CreateTruncating(samples[offset + 2 * step]), q3 = int.CreateTruncating(samples[offset + 3 * step]);
-            int scale = 1 << (depth - 8), boundary = (2 * (level + 2) + limit) * scale; limit *= scale;
-            if (Math.Abs(p3 - p2) > limit || Math.Abs(p2 - p1) > limit || Math.Abs(p1 - p0) > limit ||
-                Math.Abs(q1 - q0) > limit || Math.Abs(q2 - q1) > limit || Math.Abs(q3 - q2) > limit ||
-                Math.Abs(p0 - q0) * 2 + Math.Abs(p1 - q1) / 2 > boundary) { return; }
-            bool flat = size > 0 && Math.Abs(p1 - p0) <= scale && Math.Abs(p2 - p0) <= scale && Math.Abs(p3 - p0) <= scale &&
-                Math.Abs(q1 - q0) <= scale && Math.Abs(q2 - q0) <= scale && Math.Abs(q3 - q0) <= scale;
+            int limit = thresholds.Interior;
+            int pVariation = Math.Abs(p1 - p0), qVariation = Math.Abs(q1 - q0);
+            if (Math.Abs(p3 - p2) > limit || Math.Abs(p2 - p1) > limit || pVariation > limit ||
+                qVariation > limit || Math.Abs(q2 - q1) > limit || Math.Abs(q3 - q2) > limit ||
+                Math.Abs(p0 - q0) * 2 + Math.Abs(p1 - q1) / 2 > thresholds.Boundary)
+            {
+                return;
+            }
+            int scale = thresholds.Flatness;
+            bool flat = size > 0 && pVariation <= scale && Math.Abs(p2 - p0) <= scale && Math.Abs(p3 - p0) <= scale &&
+                qVariation <= scale && Math.Abs(q2 - q0) <= scale && Math.Abs(q3 - q0) <= scale;
             if (flat)
             {
-                bool wide = size == 2;
-                if (wide)
+                if (size != 2 || !TryApplyWide(samples, offset, step, p0, q0, scale))
                 {
-                    for (int i = 4; i < 8; i++)
-                    {
-                        if (Math.Abs(int.CreateTruncating(samples[offset - (i + 1) * step]) - p0) > scale ||
-                            Math.Abs(int.CreateTruncating(samples[offset + i * step]) - q0) > scale) { wide = false; break; }
-                    }
+                    ApplyFlat(samples, offset, step, p3, p2, p1, p0, q0, q1, q2, q3);
                 }
-                Wide(samples, offset, step, wide ? 4 : 3); return;
+                return;
             }
-            int middle = 1 << (depth - 1), threshold = (level >> 4) * scale;
-            bool hev = Math.Abs(p1 - p0) > threshold || Math.Abs(q1 - q0) > threshold;
+            int middle = thresholds.Midpoint;
+            bool hev = pVariation > thresholds.HighVariance || qVariation > thresholds.HighVariance;
             int filter = hev ? Math.Clamp(p1 - q1, -middle, middle - 1) : 0;
             filter = Math.Clamp(filter + 3 * (q0 - p0), -middle, middle - 1);
             int first = Math.Clamp(filter + 4, -middle, middle - 1) >> 3, second = Math.Clamp(filter + 3, -middle, middle - 1) >> 3;
@@ -48,17 +58,66 @@ namespace Mediana.Codecs.Vp9
             }
         }
 
-        private static void Wide<T>(Span<T> samples, int offset, int step, int logSize) where T : unmanaged, IBinaryInteger<T>
+        private static void ApplyFlat<T>(Span<T> samples, int offset, int step, int p3, int p2, int p1, int p0,
+            int q0, int q1, int q2, int q3) where T : unmanaged, IBinaryInteger<T>
         {
-            Span<int> input = stackalloc int[16], prefix = stackalloc int[17];
-            int count = 1 << logSize, half = count / 2; prefix[0] = 0;
-            for (int i = 0; i < count; i++) { input[i] = int.CreateTruncating(samples[offset + (i - half) * step]); prefix[i + 1] = prefix[i] + input[i]; }
-            for (int i = 1; i < count - 1; i++)
+            int sum = 3 * p3 + p2 + p1 + p0 + q0 + 4;
+            samples[offset - 3 * step] = T.CreateTruncating((sum + p2) >> 3);
+            sum += q1 - p3;
+            samples[offset - 2 * step] = T.CreateTruncating((sum + p1) >> 3);
+            sum += q2 - p3;
+            samples[offset - step] = T.CreateTruncating((sum + p0) >> 3);
+            sum += q3 - p3;
+            samples[offset] = T.CreateTruncating((sum + q0) >> 3);
+            sum += q3 - p2;
+            samples[offset + step] = T.CreateTruncating((sum + q1) >> 3);
+            sum += q3 - p1;
+            samples[offset + 2 * step] = T.CreateTruncating((sum + q2) >> 3);
+        }
+
+        private static bool TryApplyWide<T>(Span<T> samples, int offset, int step, int p0, int q0, int scale)
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            const int Half = 8;
+            const int Count = 2 * Half;
+            Span<int> input = stackalloc int[Count];
+            for (int distance = 4; distance < Half; distance++)
             {
-                int low = i - (half - 1), high = i + (half - 1), start = Math.Max(0, low), end = Math.Min(count - 1, high);
-                int sum = input[i] + prefix[end + 1] - prefix[start] + (start - low) * input[0] + (high - end) * input[count - 1];
-                samples[offset + (i - half) * step] = T.CreateTruncating((sum + half) >> logSize);
+                int before = int.CreateTruncating(samples[offset - (distance + 1) * step]);
+                int after = int.CreateTruncating(samples[offset + distance * step]);
+                if (Math.Abs(before - p0) > scale || Math.Abs(after - q0) > scale)
+                {
+                    return false;
+                }
+                input[Half - 1 - distance] = before;
+                input[Half + distance] = after;
             }
+            input[Half - 1] = p0;
+            input[Half] = q0;
+            for (int distance = 1; distance < 4; distance++)
+            {
+                input[Half - 1 - distance] = int.CreateTruncating(samples[offset - (distance + 1) * step]);
+                input[Half + distance] = int.CreateTruncating(samples[offset + distance * step]);
+            }
+
+            int left = input[0], right = input[Count - 1];
+            int sum = (Half - 1) * left + Half;
+            for (int i = 1; i <= Half; i++)
+            {
+                sum += input[i];
+            }
+            offset -= (Half - 1) * step;
+            for (int i = 1; i < Half; i++, offset += step)
+            {
+                samples[offset] = T.CreateTruncating((sum + input[i]) >> 4);
+                sum += input[i + Half] - left;
+            }
+            for (int i = Half; i < Count - 1; i++, offset += step)
+            {
+                samples[offset] = T.CreateTruncating((sum + input[i]) >> 4);
+                sum += right - input[i - Half + 1];
+            }
+            return true;
         }
     }
 }
