@@ -145,6 +145,10 @@ Vectorized quarter-sample prediction reduces full-decode CPU time on three
 DivX streams by 59–65%. Seven inputs keep the same visible samples, timestamps
 and durations. [Quarter-sample measurements](performance/results/2026-12-06-mpeg4-quarter-sample/README.md)
 
+Vectorized fractional global translation lowers complete decode CPU time on
+DivX 5.0 build 413 from 145.9 to 124.4 ms. The same decoded pictures and
+timing match across seven regression inputs. [Global translation measurements](performance/results/2026-12-06-mpeg4-global-translation/README.md)
+
 [Paired decode measurements](performance/results/2026-11-07-mpeg4/README.md)
 record all trials, CPU, elapsed time, RSS, managed allocations and independent
 quality checks. SIMD prediction and sparse-coefficient processing reduce CPU
