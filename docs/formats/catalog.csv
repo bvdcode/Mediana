@@ -285,7 +285,7 @@ shorten,Audio coding and sample representations,Shorten,Lossless coding,audio-co
 mlp,Audio coding and sample representations,MLP,Lossless multichannel coding,audio-codec,,C,discovery,
 truehd,Audio coding and sample representations,Dolby TrueHD,MLP-derived HD coding,audio-codec,,C,discovery,
 ac3,Audio coding and sample representations,AC-3,Dolby Digital,audio-codec,,B,etsi-audio,Float32 PCM decoding for the base channel modes and optional LFE at 32/44.1/48 kHz. [API](../../src/Mediana.Codecs.Ac3/README.md).
-eac3,Audio coding and sample representations,E-AC-3,Dolby Digital Plus,audio-codec,,B,etsi-audio,Single independent programme with dependent channels and up to 16-channel Float32 PCM. [API](../../src/Mediana.Codecs.Ac3/README.md).
+eac3,Audio coding and sample representations,E-AC-3,Dolby Digital Plus,audio-codec,,B,etsi-audio,Single programme with an AC-3 or E-AC-3 main and dependent channels. Output uses up to 16 channels of Float32 PCM. [API](../../src/Mediana.Codecs.Ac3/README.md).
 dts-core,Audio coding and sample representations,DTS,Core coding,audio-codec,,B,discovery,
 dts-hd,Audio coding and sample representations,DTS-HD,High-resolution / lossless extensions,audio-codec,,C,discovery,
 amr-nb,Audio coding and sample representations,AMR,Narrowband,audio-codec,.amr,B,etsi-audio,
