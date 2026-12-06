@@ -4,7 +4,8 @@
 [Video encoding and transcoding](video-encoding.md)
 
 [AV1 Annex B and Argon results](results/2026-12-06-av1-annexb/README.md) ·
-[AV1 low-overhead OBU results](results/2026-12-06-av1-obu/README.md)
+[AV1 low-overhead OBU results](results/2026-12-06-av1-obu/README.md) ·
+[Argon redundant frame headers](results/2026-12-06-av1-redundant-header/README.md)
 
 <!-- comparisons:start -->
 
@@ -23,5 +24,6 @@
 | <a id="av1-decode-argon-annexb-main10"></a>`av1-decode-argon-annexb-main10` | decode: Complete Argon test60 Main 10 Annex B picture with segmentation and super-resolution | Partial | ordinary | FFmpeg 6.1.1 / libaom | Intel Core i5-12450H | 35 ms / 35 ms / 57 MB | 8 ms / 7 ms / 18 MB | -78.8% | -78.3% | [Measurements](results/2026-12-06-av1-annexb/README.md) · Native frame hash and packaged YUV MD5 match. No container timestamps |
 | <a id="av1-decode-annexb-uvg-bosphorus"></a>`av1-decode-annexb-uvg-bosphorus` | decode: Complete 120-picture 1920×1080 UVG Bosphorus Annex B decode to native frame hashes | Partial | heavy | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 1,698 ms / 1,049 ms / 114 MB | 11,385 ms / 11,381 ms / 68 MB | +984.8% | +570.5% | [Measurements](results/2026-12-06-av1-annexb/README.md) · All 120 native frame hashes match. No container timestamps |
 | <a id="av1-decode-obu-uvg-bosphorus"></a>`av1-decode-obu-uvg-bosphorus` | decode: Complete 120-picture 1920×1080 UVG Bosphorus low-overhead OBU decode to native frame hashes | Partial | heavy | FFmpeg 6.1.1 / libdav1d | Intel Core i5-12450H | 1,720 ms / 1,065 ms / 114 MB | 11,558 ms / 11,556 ms / 68 MB | +985.0% | +571.9% | [Measurements](results/2026-12-06-av1-obu/README.md) · All 120 native frame hashes match. No container timestamps |
+| <a id="av1-decode-argon-redundant-header"></a>`av1-decode-argon-redundant-header` | decode: Complete 12-picture Argon AV1 Main 10 OBU with a redundant header and changing geometry and sampling | Partial | ordinary | AOMedia aomdec 3.8.2 | Intel Core i5-12450H | 239 ms / 239 ms / 105 MB | 1,170 ms / 1,159 ms / 63 MB | +384.1% | +389.3% | [Measurements](results/2026-12-06-av1-redundant-header/README.md) · All 24,528,964 native YUV bytes and Argon MD5 match. No container timestamps |
 
 <!-- comparisons:end -->

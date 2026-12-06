@@ -1,6 +1,7 @@
 Managed AV1 reconstruction currently covers Main-profile eight- and ten-bit intra and inter pictures with lossless or quantized
 transforms, monochrome or 4:2:0, with uniform/nonuniform tile grids inside a
-complete FRAME OBU or separate FRAME_HEADER and TILE_GROUP OBUs. The public factory accepts version-one av1C configuration or the opening
+complete FRAME OBU or separate FRAME_HEADER and TILE_GROUP OBUs with optional
+matching REDUNDANT_FRAME_HEADER OBUs. The public factory accepts version-one av1C configuration or the opening
 sequence header supplied by `Mediana.Containers.Av1`. Packets contain sized OBUs or an implicit final OBU extent. Hidden key pictures, eight reference slots and
 show-existing display are supported, including multiple hidden/visible frame
 OBUs in one access unit. Reference display retains the existing pixel buffer;

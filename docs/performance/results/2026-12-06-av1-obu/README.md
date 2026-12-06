@@ -25,6 +25,8 @@ records each output independently.
 
 [Input hashes, packet counts, decoder outcomes and YUV digests](argon-verification.jsonl)
 
+[Follow-up results with redundant frame headers](../2026-12-06-av1-redundant-header/README.md)
+
 ## Paired performance
 
 The input is the byte-identical low-overhead OBU representation of the UVG
