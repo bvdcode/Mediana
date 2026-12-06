@@ -20,6 +20,7 @@ PERFORMANCE_PAGES = {
     "video-av1.md": set(),
     "video-intra.md": set(),
     "video-mpeg.md": set(),
+    "video-vpx.md": set(),
     "video-encoding.md": set(),
     "audio.md": {"audio-codec"},
     "images.md": {"image-codec", "vector-animation"},
@@ -36,6 +37,8 @@ VIDEO_DECODE_PAGES = {
     "MPEG-2 Video": "video-mpeg.md",
     "MPEG-4 Visual": "video-mpeg.md",
     "ProRes": "video-intra.md",
+    "VP8": "video-vpx.md",
+    "VP9": "video-vpx.md",
 }
 
 

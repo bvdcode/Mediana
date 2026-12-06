@@ -1,0 +1,11 @@
+{"input": "vp91-2-04-yuv422.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp91-2-04-yuv440.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp91-2-04-yuv444.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp92-2-20-10bit-yuv420.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp92-2-20-12bit-yuv420.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp93-2-20-10bit-yuv422.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp93-2-20-10bit-yuv440.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 20, "Block": 0}
+{"input": "vp93-2-20-10bit-yuv444.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp93-2-20-12bit-yuv422.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}
+{"input": "vp93-2-20-12bit-yuv440.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 20, "Block": 0}
+{"input": "vp93-2-20-12bit-yuv444.webm", "DefaultDuration": 0, "BlockDuration": 0, "SegmentDuration": 1, "SimpleBlock": 10, "Block": 0}

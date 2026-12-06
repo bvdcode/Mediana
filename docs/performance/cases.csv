@@ -187,3 +187,17 @@ eac3-decode-samples-51,ac3-framing;eac3,decode,Complete 68-second Serenity 5.1 E
 eac3-encode-track,eac3,encode,Source track to E-AC-3 at comparable bitrate and decoded quality,FFmpeg E-AC-3,ordinary,results/2026-12-06-video-corpus/README.md
 dts-decode-mkv,matroska-indexed;dts-core,decode,Whole DTS Core Matroska track to channel-aligned PCM,FFmpeg DTS,ordinary,results/2026-12-06-video-corpus/README.md
 dts-encode-track,dts-core,encode,Source track to DTS Core at comparable bitrate and decoded quality,FFmpeg DCA,ordinary,results/2026-12-06-video-corpus/README.md
+vp9-decode-fate-p1-yuv422,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 160×90, 8-bit 4:2:2",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p1-yuv440,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 160×90, 8-bit 4:4:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p1-yuv444,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 352×288, 8-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p2-10bit-yuv420,webm-file;vp9-p2,decode,"Complete 10-picture FATE VP9 Profile 2 WebM, 160×90, 10-bit 4:2:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p2-12bit-yuv420,webm-file;vp9-p2,decode,"Complete 10-picture FATE VP9 Profile 2 WebM, 160×90, 12-bit 4:2:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-10bit-yuv422,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 10-bit 4:2:2",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-10bit-yuv440,webm-file;vp9-p3,decode,"Complete 20-picture FATE VP9 Profile 3 WebM, 160×90, 10-bit 4:4:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-10bit-yuv444,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 10-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-12bit-yuv422,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 12-bit 4:2:2",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-12bit-yuv440,webm-file;vp9-p3,decode,"Complete 20-picture FATE VP9 Profile 3 WebM, 160×90, 12-bit 4:4:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-12bit-yuv444,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 12-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-encode-profile1,webm-file;vp9-p1,encode,Source sequence to 8-bit 4:4:4 VP9 Profile 1 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
+vp9-encode-profile2,webm-file;vp9-p2,encode,Source sequence to 10-bit 4:2:0 VP9 Profile 2 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
+vp9-encode-profile3,webm-file;vp9-p3,encode,Source sequence to 10-bit 4:4:4 VP9 Profile 3 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,

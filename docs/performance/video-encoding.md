@@ -32,5 +32,8 @@
 | <a id="dv-encode-dv25"></a>`dv-encode-dv25` | encode: Source sequence to DV25 Type-2 AVI at comparable decoded quality | Planned | ordinary | FFmpeg DV | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 | <a id="ffv1-encode-v3"></a>`ffv1-encode-v3` | encode: Source sequence to lossless FFV1 v3 Matroska with native-sample round trip | Planned | ordinary | FFmpeg FFV1 | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 | <a id="mjpeg-encode-video"></a>`mjpeg-encode-video` | encode: Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality | Planned | heavy | FFmpeg 6.1.1 MJPEG | — | — | — | — | — | [Related measurements](results/2026-12-06-mjpeg-idct/README.md); target run open |
+| <a id="vp9-encode-profile1"></a>`vp9-encode-profile1` | encode: Source sequence to 8-bit 4:4:4 VP9 Profile 1 WebM at comparable decoded quality | Planned | ordinary | FFmpeg / libvpx-vp9 | — | — | — | — | — | Target run open |
+| <a id="vp9-encode-profile2"></a>`vp9-encode-profile2` | encode: Source sequence to 10-bit 4:2:0 VP9 Profile 2 WebM at comparable decoded quality | Planned | ordinary | FFmpeg / libvpx-vp9 | — | — | — | — | — | Target run open |
+| <a id="vp9-encode-profile3"></a>`vp9-encode-profile3` | encode: Source sequence to 10-bit 4:4:4 VP9 Profile 3 WebM at comparable decoded quality | Planned | ordinary | FFmpeg / libvpx-vp9 | — | — | — | — | — | Target run open |
 
 <!-- comparisons:end -->

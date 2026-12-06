@@ -50,6 +50,11 @@ The complete Native AOT executable and the VP9 suite with hardware intrinsics di
 
 ## Complete decode performance
 
+The [FATE Profiles 1–3 series](performance/results/2026-12-06-vp9-fate-profiles/README.md)
+compares complete WebM decode with FFmpeg in five fresh-process pairs per
+input. All 130 native picture hashes and presentation timestamps match across
+eight-, ten- and twelve-bit inputs. These measurements include process startup.
+
 [December 1 results](performance/results/2026-12-01-video-codecs/README.md)
 compare three complete VP9 decodes with FFmpeg 6.1.1 on .NET 11 Native AOT.
 

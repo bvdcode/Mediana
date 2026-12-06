@@ -102,8 +102,9 @@ class PerformanceCatalogTests(unittest.TestCase):
         )
         self.assertEqual(groups["video-intra.md"], [cases[0]])
         self.assertEqual(groups["video-encoding.md"], [cases[1]])
-        self.assertEqual(groups["video.md"], [cases[2], cases[4]])
+        self.assertEqual(groups["video.md"], [cases[2]])
         self.assertEqual(groups["video-mpeg.md"], [cases[3]])
+        self.assertEqual(groups["video-vpx.md"], [cases[4]])
 
     def test_published_medians_match_individual_measurements(self) -> None:
         with (self.root / "formats/catalog.csv").open(newline="") as stream:
