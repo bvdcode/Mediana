@@ -1,0 +1,63 @@
+{
+  "revision": "41887efd",
+  "mediana_sha256": "6a143ee235d064fadf6ffc76993f49751785e43044b6fe5e07913a7142306968",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-chroma-main10-regression",
+      "input": "motion-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "AV1 subpixel comparison \u00b7 motion-av1-main10.mp4 \u00b7 stream 0 \u00b7 av1 Main yuv420p10le 960x540",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_previous",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-chroma-main10-regression",
+      "filename": "motion-av1-main10.mp4",
+      "bytes": 1447755,
+      "sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    }
+  ],
+  "reference": {
+    "tool": "Mediana.OperationComparison",
+    "revision": "8355cc62",
+    "sha256": "4c1cf772de96d57e855082c764dd4bb799f82888cc36ce9ec4be1c7696be7781"
+  }
+}

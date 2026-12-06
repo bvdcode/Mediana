@@ -1,0 +1,202 @@
+{
+  "revision": "41887efd",
+  "mediana_sha256": "6a143ee235d064fadf6ffc76993f49751785e43044b6fe5e07913a7142306968",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-high",
+      "input": "profile1_not_annexb-test8666.obu",
+      "input_sha256": "4a84053398ea0948c4c5d20156fc1ccc67cc0bfad397f920f2bf0c3f32aa027b",
+      "output_extension": ".bin",
+      "description": "Argon High 10-bit 4:4:4 low-overhead OBU",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-high-rgb",
+      "input": "profile1_not_annexb-test8833.obu",
+      "input_sha256": "24032863410de1d8dc1803e8e7158d5fe29ad1bc2c4e1c95faa62e6739ce00e5",
+      "output_extension": ".bin",
+      "description": "Argon High 10-bit planar RGB low-overhead OBU",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-professional",
+      "input": "profile2_not_annexb-test17362.obu",
+      "input_sha256": "212857258b97554a75decb61f7c3d57726b35d4d15954a31bc9dfa191d60a86d",
+      "output_extension": ".bin",
+      "description": "Argon Professional 12-bit 4:2:2 low-overhead OBU",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-professional-444-12",
+      "input": "profile2_not_annexb-test17143.obu",
+      "input_sha256": "c115961e8fa73508019af1a2870484e6a5171dd9fb3066a990d8e16463c4b10b",
+      "output_extension": ".bin",
+      "description": "Argon Professional 12-bit 4:4:4 low-overhead OBU",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-high",
+      "filename": "profile1_not_annexb-test8666.obu",
+      "bytes": 6252,
+      "sha256": "4a84053398ea0948c4c5d20156fc1ccc67cc0bfad397f920f2bf0c3f32aa027b"
+    },
+    {
+      "case": "av1-decode-argon-high-rgb",
+      "filename": "profile1_not_annexb-test8833.obu",
+      "bytes": 1400656,
+      "sha256": "24032863410de1d8dc1803e8e7158d5fe29ad1bc2c4e1c95faa62e6739ce00e5"
+    },
+    {
+      "case": "av1-decode-professional",
+      "filename": "profile2_not_annexb-test17362.obu",
+      "bytes": 1933828,
+      "sha256": "212857258b97554a75decb61f7c3d57726b35d4d15954a31bc9dfa191d60a86d"
+    },
+    {
+      "case": "av1-decode-argon-professional-444-12",
+      "filename": "profile2_not_annexb-test17143.obu",
+      "bytes": 41220,
+      "sha256": "c115961e8fa73508019af1a2870484e6a5171dd9fb3066a990d8e16463c4b10b"
+    }
+  ],
+  "source_archive": {
+    "filename": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+    "sha256": "33ff3d2ca3c53706c00a49c7c752dcedf431a8e771d369a45351c15198a4c242"
+  },
+  "reference": {
+    "tool": "aomdec",
+    "version": "3.8.2",
+    "ubuntu_package_version": "3.8.2-2ubuntu0.2",
+    "sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7",
+    "libaom_sha256": "8237d4144def32f99903834d4a11892f8e133ae8592b6fe3325e541a917e1bbf"
+  }
+}

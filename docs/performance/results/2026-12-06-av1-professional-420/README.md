@@ -18,8 +18,8 @@ one twelve-bit 4:2:0 stream and 18 monochrome streams at three depths.
 [Input hashes, output digests and frame counts](coverage.jsonl)
 
 Fifteen other references reproduce their packaged digests with `aomdec`.
-Mediana reports unsupported High profile, 4:2:2, 4:4:4 or RGB on these inputs.
-[High and Professional sample checks](coverage-boundaries.jsonl)
+Revision `8355cc62` reports unsupported High profile, 4:2:2, 4:4:4 or RGB on these inputs.
+[Sample checks](coverage-boundaries.jsonl) · [Extended color-plane results](../2026-12-06-av1-extended-chroma/README.md)
 
 ## Paired decode
 
