@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
 using Mediana.Codecs.H264;
+using Mediana.Core.Memory;
 
 namespace Mediana.Tests
 {
@@ -93,6 +95,51 @@ namespace Mediana.Tests
             H264IntraPrediction.Chroma8x8(0, [10, 10, 10, 10, 30, 30, 30, 30], [50, 50, 50, 50, 90, 90, 90, 90], null, output);
             Assert.Equal(new byte[] { 30, 30, 30, 30, 30, 30, 30, 30 }, output[..8]);
             Assert.Equal(new byte[] { 90, 90, 90, 90, 60, 60, 60, 60 }, output[56..]);
+        }
+
+        [Theory]
+        [InlineData(1, 8, false)]
+        [InlineData(1, 10, true)]
+        [InlineData(2, 8, true)]
+        [InlineData(2, 10, false)]
+        public void AdaptiveChromaDcChecksEachLeftReferenceGroup(int chroma, int depth, bool excludeTop)
+        {
+            H264SequenceParameterSet sequence = new()
+            {
+                WidthInMbs = 2,
+                HeightInMapUnits = 1,
+                MbAdaptiveFrameField = true,
+                ChromaFormat = chroma,
+                LumaBitDepth = depth,
+                ChromaBitDepth = depth
+            };
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(1 << 20), H264SliceKind.B);
+            picture.Grid.SetFieldPair(0, false);
+            picture.Grid.SetFieldPair(2, true);
+            picture.Modes.Fill(0);
+            picture.MarkStationarySkip(0, excludeTop ? 0 : 16, 1, 0, -1);
+
+            int neighbour = depth == 8 ? 80 : 693;
+            if (depth == 8)
+            {
+                picture.Plane(1).Fill((byte)neighbour);
+            }
+            else
+            {
+                MemoryMarshal.Cast<byte, ushort>(picture.Plane(1)).Fill((ushort)neighbour);
+            }
+
+            int height = picture.ChromaMacroblockHeight;
+            byte[] output = new byte[picture.ChromaMacroblockBytes];
+            picture.PredictMacroblock(1, 8, height, 0, output, constrained: true);
+            ReadOnlySpan<ushort> highPrecision = MemoryMarshal.Cast<byte, ushort>(output);
+            for (int i = 0; i < 8 * height; i++)
+            {
+                bool top = i < 8 * height / 2;
+                int expected = top == excludeTop ? 1 << (depth - 1) : neighbour;
+                int actual = depth == 8 ? output[i] : highPrecision[i];
+                Assert.Equal(expected, actual);
+            }
         }
 
         [Theory]

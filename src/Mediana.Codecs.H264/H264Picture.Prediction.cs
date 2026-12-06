@@ -277,6 +277,11 @@ namespace Mediana.Codecs.H264
         {
             int size = 16 / HorizontalScale(plane);
             int height = 16 / VerticalScale(plane);
+            if (plane != 0 && !FullResolutionChroma && Layout.MacroblockAdaptiveFrameField && mode == 0)
+            {
+                PredictMappedChromaDc(plane, x, y, output, height, constrained);
+                return;
+            }
             Span<TSample> top = stackalloc TSample[16];
             Span<TSample> left = stackalloc TSample[16];
             (bool hasTop, bool hasLeft, TSample? corner) = ReadMacroblockNeighbours(plane, x, y, size, height, top, left, constrained);
