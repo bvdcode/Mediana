@@ -150,7 +150,7 @@ mjpeg-decode-aerial-idct,avi;mjpeg,decode,Complete six-second Xiph Aerial MJPEG 
 mjpeg-decode-dancers-idct,avi;mjpeg,decode,Complete two-second Xiph Dancers 4:2:2 MJPEG AVI with vector JPEG reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,ordinary,results/2026-12-06-mjpeg-idct/README.md
 mjpeg-decode-aerial-chroma,avi;mjpeg,decode,Complete Xiph Aerial MJPEG AVI with vector centered 4:2:0 chroma reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,heavy,results/2026-12-06-mjpeg-chroma/README.md
 mjpeg-decode-dancers-chroma,avi;mjpeg,decode,Complete Xiph Dancers MJPEG AVI with vector centered 4:2:2 chroma reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,ordinary,results/2026-12-06-mjpeg-chroma/README.md
-mjpeg-decode-avi1-fields,avi;mjpeg,decode,Full FATE OpenDML AVI1 Motion JPEG decode with field pairs and abbreviated Huffman tables,FFmpeg 6.1.1 MJPEG,ordinary,results/2026-12-06-video-formats/README.md
+mjpeg-decode-avi1-fields,avi;mjpeg,decode,Full FATE OpenDML AVI1 Motion JPEG decode with field pairs and abbreviated Huffman tables,FFmpeg 6.1.1 MJPEG,ordinary,results/2026-12-06-mjpeg-avi1/README.md
 mjpeg-encode-video,avi;mjpeg,encode,Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-mjpeg-idct/README.md
 ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
 av1-obu-read,av1-obu,read,Read access units from an Argon low-overhead OBU stream,FFmpeg OBU,ordinary,results/2026-12-06-video-corpus/README.md

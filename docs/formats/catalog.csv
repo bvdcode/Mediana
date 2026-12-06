@@ -234,7 +234,7 @@ ffv1-v3,Video codecs and substantial profiles,FFV1,"Version 3, slices and integr
 huffyuv,Video codecs and substantial profiles,HuffYUV,Lossless video,video-codec,,C,discovery,
 utvideo,Video codecs and substantial profiles,Ut Video,Lossless video families,video-codec,,C,discovery,
 ffvhuff,Video codecs and substantial profiles,FFVHUFF,HuffYUV-derived lossless video,video-codec,,C,discovery,
-mjpeg,Video codecs and substantial profiles,Motion JPEG,Independently JPEG-coded video frames,video-codec,,B,jpeg;mpeg-video,Frame coding and AVI/MOV mappings must be tested separately.
+mjpeg,Video codecs and substantial profiles,Motion JPEG,Independently JPEG-coded video frames,video-codec,,B,jpeg;mpeg-video,Self-contained JPEG and OpenDML AVI1 baseline frames or field pairs. [API](../mjpeg.md).
 mjpeg2000,Video codecs and substantial profiles,Motion JPEG 2000,Independently JPEG 2000-coded frames,video-codec,,C,jpeg2000,
 vc2,Video codecs and substantial profiles,VC-2 / Dirac,Wavelet video,video-codec,,C,discovery,
 cineform,Video codecs and substantial profiles,CineForm,Wavelet editing codec,video-codec,,C,discovery,

@@ -49,6 +49,10 @@ then decode the source again.
 
 ## Complete decode performance
 
+The [OpenDML comparison](performance/results/2026-12-06-mjpeg-avi1/README.md)
+drains the original FATE AVI1 file and checks both field rows and the
+presentation timeline across empty chunks.
+
 The [centered chroma comparison](performance/results/2026-12-06-mjpeg-chroma/README.md)
 measures direct RGBA output from 4:2:0 and 4:2:2 component rows. It verifies
 identical output and adds no intermediate upsampled image.

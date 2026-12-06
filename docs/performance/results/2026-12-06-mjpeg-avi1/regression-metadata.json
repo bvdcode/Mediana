@@ -1,0 +1,131 @@
+{
+  "revision": "f285d3a6",
+  "mediana_sha256": "565f023565c11549b2c721ece0a005fc38cdd07ea06b1cb8d3702ac2dfd90570",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "mjpeg-decode-aerial-chroma",
+      "input": "aerial-720p30-mjpeg.avi",
+      "output_extension": ".framehash",
+      "description": "Xiph Aerial 720p30 MJPEG 4:2:0, 180 frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ec17fc6e720d54ece6d13644f405cbdf2e0227b0c15d948c231c52f337edb525",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mjpeg-decode-dancers-chroma",
+      "input": "dancers-540p24-mjpeg.avi",
+      "output_extension": ".framehash",
+      "description": "Xiph Dancers 540p24 MJPEG 4:2:2, 48 frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ecd48d0b3085d96a00ab34bba4e62c39409e4d0f5233526a2497fdaaf4251526",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mjpeg-decode-fixture-444",
+      "input": "mjpeg-444.mkv",
+      "output_extension": ".framehash",
+      "description": "Test fixture 64x48 MJPEG 4:4:4, 12 frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "22545859be240adc657c2b0334e0e3c55f123998e6e82e100c8f32de0dd308a9",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "mjpeg-decode-aerial-chroma",
+      "filename": "aerial-720p30-mjpeg.avi",
+      "bytes": 28266236,
+      "sha256": "ec17fc6e720d54ece6d13644f405cbdf2e0227b0c15d948c231c52f337edb525"
+    },
+    {
+      "case": "mjpeg-decode-dancers-chroma",
+      "filename": "dancers-540p24-mjpeg.avi",
+      "bytes": 819218,
+      "sha256": "ecd48d0b3085d96a00ab34bba4e62c39409e4d0f5233526a2497fdaaf4251526"
+    },
+    {
+      "case": "mjpeg-decode-fixture-444",
+      "filename": "mjpeg-444.mkv",
+      "bytes": 27480,
+      "sha256": "22545859be240adc657c2b0334e0e3c55f123998e6e82e100c8f32de0dd308a9"
+    }
+  ]
+}
