@@ -14,6 +14,8 @@ with movie-relative or file-relative addresses, OpenDML standard chunk indexes,
 and super indexes. Each referenced packet's chunk identifier and length are
 checked before publishing it. Indexless files require a scan of chunk headers;
 encoded payload is skipped. Record lists and odd-byte padding are respected.
+After the initial RIFF, file-level `JUNK` chunks are validated against the
+source extent and skipped without reading the filler.
 These structures follow Microsoft's [AVI RIFF reference](https://learn.microsoft.com/en-us/windows/win32/directshow/avi-riff-file-reference),
 [legacy index](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/api/aviriff/ns-aviriff-avioldindex),
 and [OpenDML indexes](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/api/aviriff/ns-aviriff-avimetaindex).

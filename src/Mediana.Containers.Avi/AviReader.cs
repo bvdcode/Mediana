@@ -21,6 +21,7 @@ namespace Mediana.Containers.Avi
         private const uint Hdrl = 0x6c726468;
         private const uint Strl = 0x6c727473;
         private const uint Idx1 = 0x31786469;
+        private const uint Junk = 0x4b4e554a;
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
         private readonly WritableMediaBuffer scratch;

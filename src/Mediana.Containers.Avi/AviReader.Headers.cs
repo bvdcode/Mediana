@@ -26,9 +26,14 @@ namespace Mediana.Containers.Avi
             while (position < sourceLength)
             {
                 AviChunk riff = await ReadChunkAsync(position, sourceLength, cancellationToken).ConfigureAwait(false);
+                if (position != 0 && riff.Id == Junk)
+                {
+                    position = riff.Next;
+                    continue;
+                }
                 if (riff.Id != Riff || await ReadListTypeAsync(riff, cancellationToken).ConfigureAwait(false) != (position == 0 ? Avi : Avix))
                 {
-                    throw new InvalidDataException("AVI requires an initial AVI RIFF followed only by AVIX RIFF segments.");
+                    throw new InvalidDataException("AVI requires an initial AVI RIFF followed by AVIX RIFF segments or JUNK chunks.");
                 }
                 AviChunk? movie = null;
                 for (long offset = riff.Data + 4; offset < riff.End;)
