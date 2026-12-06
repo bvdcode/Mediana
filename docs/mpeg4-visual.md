@@ -141,6 +141,10 @@ The [AVI corpus comparison](performance/results/2026-12-06-mpeg4-avi/README.md)
 measures complete DivX and Xvid decoding and checks the final B picture
 in two packed inputs against independent elementary-stream decoding.
 
+Vectorized quarter-sample prediction reduces full-decode CPU time on three
+DivX streams by 59–65%. Seven inputs keep the same visible samples, timestamps
+and durations. [Quarter-sample measurements](performance/results/2026-12-06-mpeg4-quarter-sample/README.md)
+
 [Paired decode measurements](performance/results/2026-11-07-mpeg4/README.md)
 record all trials, CPU, elapsed time, RSS, managed allocations and independent
 quality checks. SIMD prediction and sparse-coefficient processing reduce CPU
