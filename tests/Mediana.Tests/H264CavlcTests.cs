@@ -50,6 +50,62 @@ namespace Mediana.Tests
             bits.ReadTrailingBits();
         }
 
+        [Theory]
+        [InlineData(15, 0x7fff, 0)]
+        [InlineData(16, 0xffff, 7)]
+        [InlineData(15, 0x7f7f, 7)]
+        [InlineData(16, 0xfeff, 0)]
+        [InlineData(15, 0x4219, 0)]
+        [InlineData(16, 0x8185, 7)]
+        [InlineData(15, 0x4000, 7)]
+        [InlineData(16, 0x8000, 0)]
+        public void PreservesLevelsAndBitPositionsAcrossAdjacentResidualBlocks(int length, int mask, int alignment)
+        {
+            int[] coefficients = new int[length];
+            int[] buffer = new int[length + 2];
+            Array.Fill(buffer, int.MaxValue);
+            for (int lane = 0; lane < length; lane++)
+            {
+                coefficients[lane] = (mask & (1 << lane)) == 0 ? 0 : (lane % 4) switch
+                {
+                    0 => 7,
+                    1 => -6,
+                    2 => -7,
+                    _ => 7
+                };
+            }
+            MediaBufferAllocator allocator = new(4096);
+            using H264BitWriter writer = new(allocator, 512, 0x41);
+            writer.WriteBits((1u << alignment) - 1, alignment);
+            int[] signs = [-1, 1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            (int Count, long End, long SignsEnd)[] positions = new (int, long, long)[12];
+            for (int block = 0; block < positions.Length; block++)
+            {
+                Assert.True(H264CavlcWriter.TryWrite(writer, coefficients, 8, out int count));
+                long end = writer.BitPosition;
+                Assert.True(H264CavlcWriter.TryWrite(writer, signs, 8, out _));
+                positions[block] = (count, end, writer.BitPosition);
+            }
+            using MediaBuffer packet = writer.Finish();
+            H264BitReader reader = new(packet.Memory.Span[1..]);
+            reader.ReadBits(alignment);
+            int[] signBlock = new int[16];
+            foreach ((int count, long end, long signsEnd) in positions)
+            {
+                Span<int> actual = buffer.AsSpan(1, length);
+                Assert.Equal(count, H264Cavlc.Read(ref reader, actual, 8));
+                Assert.True(actual.SequenceEqual(coefficients));
+                Assert.Equal(end, reader.BitPosition);
+                Assert.Equal(int.MaxValue, buffer[0]);
+                Assert.Equal(int.MaxValue, buffer[^1]);
+
+                Assert.Equal(3, H264Cavlc.Read(ref reader, signBlock, 8));
+                Assert.Equal(signs, signBlock);
+                Assert.Equal(signsEnd, reader.BitPosition);
+            }
+            reader.ReadTrailingBits();
+        }
+
         [Fact]
         public void LongRunKeepsTheFirstCoefficientAtTheStartOfTheScan()
         {

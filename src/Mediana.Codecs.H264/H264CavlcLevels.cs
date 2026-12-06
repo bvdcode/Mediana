@@ -4,6 +4,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
 {
@@ -17,19 +18,23 @@ namespace Mediana.Codecs.H264
         private const int LevelShift = LookupBits + 3;
         private static readonly int[] Levels = CreateLevels();
 
-        internal static bool ReadDirect(ref H264CavlcDirectWindow window, scoped Span<int> levels, int trailing)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool ReadDirect(ref H264CavlcDirectWindow window, scoped Span<short> levels, int trailing)
         {
             int remaining = levels.Length;
             if (trailing != 0)
             {
                 window.Ensure(trailing);
                 int signs = window.Read(trailing);
-                for (int index = trailing - 1; index >= 0; index--)
+                for (int index = remaining - trailing; index < remaining; index++)
                 {
-                    levels[--remaining] = 1 - (((signs >> index) & 1) << 1);
+                    levels[index] = (short)(1 - ((signs & 1) << 1));
+                    signs >>= 1;
                 }
+                remaining -= trailing;
             }
             int offset = trailing < 3 ? (SuffixCount + (levels.Length > 10 ? 1 : 0)) * LookupSize : 0;
+            ref int table = ref MemoryMarshal.GetArrayDataReference(Levels);
             while (remaining != 0)
             {
                 window.Ensure(LookupBits);
@@ -37,12 +42,13 @@ namespace Mediana.Codecs.H264
                 int available = window.Available;
                 do
                 {
-                    int packed = Levels[offset + (int)(value >> (64 - LookupBits))];
+                    // Initial and decoded offsets select a row of LookupSize entries.
+                    int packed = Unsafe.Add(ref table, offset + (int)(value >> (64 - LookupBits)));
                     if (packed == 0)
                     {
                         return false;
                     }
-                    levels[--remaining] = packed >> LevelShift;
+                    levels[--remaining] = (short)(packed >> LevelShift);
                     int length = packed & 15;
                     value <<= length;
                     available -= length;
