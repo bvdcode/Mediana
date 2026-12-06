@@ -1,0 +1,25 @@
+{
+  "input_sha256": "bacf5d876533da6929c8f478cf01e2937b33ed7b1423faa85ccb9c3cee16ef88",
+  "filename": "mode3_ogg.avi",
+  "width": 352,
+  "height": 288,
+  "frames": 201,
+  "decoded_bytes": 30564864,
+  "maximum_yuv_error": [
+    3,
+    2,
+    2
+  ],
+  "psnr_yuv_db": [
+    60.981641116909316,
+    61.5636290836005,
+    58.50883988667614
+  ],
+  "aggregate_psnr_db": 60.54032141819584,
+  "mediana_start_seconds": "400207/2500000",
+  "reference_start_seconds": "400207/2000000",
+  "max_relative_pts_difference_seconds": "3/50000",
+  "duration_differences": 200,
+  "mediana_framehash_sha256": "0a539ebf09476caa4c00f4af419620657d8a16e8b87bbc86a0a8080bc103290b",
+  "reference_framehash_sha256": "534acd1396dcff5505a85033c12b124f8c47d9b30c7d218fde1a88b3a863744e"
+}

@@ -19,6 +19,7 @@ source extent and skipped without reading the filler.
 For single-stream operations, AVI retains the original stream indices and
 indexes only the selected stream. The other tracks expose their declarations
 and opaque codec framing without a packet index.
+[Original AVI corpus and selected-stream boundary checks](performance/results/2026-12-06-avi-layout/README.md)
 These structures follow Microsoft's [AVI RIFF reference](https://learn.microsoft.com/en-us/windows/win32/directshow/avi-riff-file-reference),
 [legacy index](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/api/aviriff/ns-aviriff-avioldindex),
 and [OpenDML indexes](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/api/aviriff/ns-aviriff-avimetaindex).
