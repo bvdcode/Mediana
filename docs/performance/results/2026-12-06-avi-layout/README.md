@@ -52,6 +52,6 @@ match between the two builds.
 
 | Original input | Remaining constraint |
 | --- | --- |
-| [Numbers Xvid](https://samples.ffmpeg.org/ffmpeg-bugs/numbers-bug/numbers.avi) and [Color16 Xvid](https://samples.ffmpeg.org/V-codecs/MPEG4/color16.avi) | The reader reaches the in-band object layer after the zero-filled format extension. The files carry 10 and 117 in-order I/P VOPs with a constant coded timestamp. AVI supplies distinct timestamps, but the current MPEG-4 Visual index requires increasing VOP clocks. |
+| [Numbers Xvid](https://samples.ffmpeg.org/ffmpeg-bugs/numbers-bug/numbers.avi) and [Color16 Xvid](https://samples.ffmpeg.org/V-codecs/MPEG4/color16.avi) | This build reaches the in-band object layer and rejects the constant VOP times. The [follow-up series](../2026-12-06-avi-vop-clock/README.md) verifies decode with the AVI timeline. |
 | [DivX5 01.avi](https://samples.ffmpeg.org/V-codecs/DX50-DivX5/01.avi) | The bounded filler chunk is accepted. The stream requires MPEG-4 Visual S-VOP sprite reconstruction. |
 | [Packed DivX m.avi](https://samples.ffmpeg.org/ffmpeg-bugs/m.avi) | Video selection reaches MPEG-4 Visual S-VOPs without normalizing the unrelated MP3. The audio contains 229 complete frames and a final frame with 64 of its declared 384 bytes. |
