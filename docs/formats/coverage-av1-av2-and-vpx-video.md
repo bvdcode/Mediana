@@ -14,7 +14,7 @@
 | <a id="av1-main"></a>`av1-main` | AV1 — Main profile | .obu .ivf | D ◐ · E □ | A | 8-bit and 10-bit Main intra/inter decoding and indexed MP4/Matroska seeking. [API](../../src/Mediana.Codecs.Av1/README.md). [av1](sources.md#av1) | [AV1 decoding performance (13)](../performance/video-av1.md#av1-decode-foreman-main8), [Video encoding and transcoding performance (2)](../performance/video-encoding.md#av1-encode-foreman-main8) |
 | <a id="av1-high"></a>`av1-high` | AV1 — High profile | .obu .ivf | D □ · E □ | B | [av1](sources.md#av1) | [av1-decode-high](../performance/video-av1.md#av1-decode-high) |
 | <a id="av1-professional"></a>`av1-professional` | AV1 — Professional profile | .obu .ivf | D □ · E □ | B | [av1](sources.md#av1) | [av1-decode-professional](../performance/video-av1.md#av1-decode-professional) |
-| <a id="av1-scalable"></a>`av1-scalable` | AV1 — Operating points and scalable streams | .obu .ivf | D □ · E □ | B | Film grain, super-resolution and temporal/spatial layers need explicit tool coverage. [av1](sources.md#av1) | — |
+| <a id="av1-scalable"></a>`av1-scalable` | AV1 — Operating points and scalable streams | .obu .ivf | D ◐ · E □ | B | Film grain, super-resolution and temporal/spatial layers need explicit tool coverage. [av1](sources.md#av1) | [AV1 decoding performance (4)](../performance/video-av1.md#av1-decode-argon-nonbase-point) |
 | <a id="av2"></a>`av2` | AV2 — Versioned AOM bitstream | .obu | D □ · E □ | C | Pin the published bitstream revision and profile before implementation. [av2](sources.md#av2) | — |
 | <a id="vp6"></a>`vp6` | VP6 — Legacy web video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="vp7"></a>`vp7` | VP7 — Legacy video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |

@@ -1,0 +1,64 @@
+{
+  "revision": "59d9257a",
+  "mediana_sha256": "80fcdc8356ec7b9e190355078ae0c1b696f34c9c3fa2ee4c20fe4bdf5107b4e5",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-obu-bosphorus-operating-point-regression",
+      "input": "bosphorus.obu",
+      "output_extension": ".framehash",
+      "description": "AV1 low-overhead OBU \u00b7 bosphorus.obu \u00b7 stream 0 \u00b7 av1 Main yuv420p 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_previous",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "5915d4009b190fcb6a3e19f6174d53286cdf7cfb6f12f0034f042442b2925252",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-obu-bosphorus-operating-point-regression",
+      "filename": "bosphorus.obu",
+      "bytes": 1423333,
+      "sha256": "5915d4009b190fcb6a3e19f6174d53286cdf7cfb6f12f0034f042442b2925252"
+    }
+  ],
+  "reference": {
+    "tool": "mediana_previous",
+    "revision": "c95ebb9f",
+    "sha256": "2dc33ba985aa970986435fd51b5eeab8d815c54d011604c97254229de5763ccd"
+  }
+}

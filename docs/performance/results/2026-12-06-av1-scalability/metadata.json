@@ -1,0 +1,197 @@
+{
+  "revision": "bd1dd514",
+  "mediana_sha256": "caa79e493449a23ce77d6a0fdf376f3cec5912e0fc323717f407a97d0638bb90",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-argon-nonbase-point",
+      "input": "test12153.obu",
+      "input_sha256": "d09b822178f8dacfdc864f0277d4b792c50ace02214bc5de4fb9764a9e29f037",
+      "output_extension": ".bin",
+      "description": "Complete test12153.obu in AV1 operating point 0, all shown spatial layers, native YUV output.",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-two-spatial-layers",
+      "input": "test12294.obu",
+      "input_sha256": "b48d4a6a00344e911348baf7bc47abd54e0f038f11761e3ad9b0899f69ee672b",
+      "output_extension": ".bin",
+      "description": "Complete test12294.obu in AV1 operating point 0, all shown spatial layers, native YUV output.",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-nonadjacent-spatial-layers",
+      "input": "test12297.obu",
+      "input_sha256": "be1ea924147aa4a7515fe4d6c7f5b421f6be6c0d2d6206a35f9636f2cef9ed58",
+      "output_extension": ".bin",
+      "description": "Complete test12297.obu in AV1 operating point 0, all shown spatial layers, native YUV output.",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-base-point",
+      "input": "test12297.obu",
+      "input_sha256": "be1ea924147aa4a7515fe4d6c7f5b421f6be6c0d2d6206a35f9636f2cef9ed58",
+      "output_extension": ".bin",
+      "description": "Complete test12297.obu in AV1 operating point 31, base spatial and temporal layer, native YUV output.",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "31",
+          "false"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--oppoint=31",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-argon-nonbase-point",
+      "filename": "test12153.obu",
+      "bytes": 1420,
+      "sha256": "d09b822178f8dacfdc864f0277d4b792c50ace02214bc5de4fb9764a9e29f037"
+    },
+    {
+      "case": "av1-decode-argon-two-spatial-layers",
+      "filename": "test12294.obu",
+      "bytes": 893936,
+      "sha256": "b48d4a6a00344e911348baf7bc47abd54e0f038f11761e3ad9b0899f69ee672b"
+    },
+    {
+      "case": "av1-decode-argon-nonadjacent-spatial-layers",
+      "filename": "test12297.obu",
+      "bytes": 4223867,
+      "sha256": "be1ea924147aa4a7515fe4d6c7f5b421f6be6c0d2d6206a35f9636f2cef9ed58"
+    },
+    {
+      "case": "av1-decode-argon-base-point",
+      "filename": "test12297.obu",
+      "bytes": 4223867,
+      "sha256": "be1ea924147aa4a7515fe4d6c7f5b421f6be6c0d2d6206a35f9636f2cef9ed58"
+    }
+  ],
+  "reference": {
+    "tool": "aomdec",
+    "version": "3.8.2",
+    "package": "aom-tools 3.8.2-2ubuntu0.2 (Ubuntu 24.04 amd64)",
+    "package_runtime": "libaom3 3.8.2-2ubuntu0.2",
+    "sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "revision": "bd1dd514",
+  "mediana_sha256": "caa79e493449a23ce77d6a0fdf376f3cec5912e0fc323717f407a97d0638bb90",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-scalable-raw-output-before-after",
+      "input": "test12297.obu",
+      "input_sha256": "be1ea924147aa4a7515fe4d6c7f5b421f6be6c0d2d6206a35f9636f2cef9ed58",
+      "output_extension": ".bin",
+      "description": "Complete test12297.obu in AV1 operating point 0, all shown spatial layers, native YUV output.",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_previous",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-scalable-raw-output-before-after",
+      "filename": "test12297.obu",
+      "bytes": 4223867,
+      "sha256": "be1ea924147aa4a7515fe4d6c7f5b421f6be6c0d2d6206a35f9636f2cef9ed58"
+    }
+  ],
+  "reference": {
+    "tool": "mediana_previous",
+    "revision": "59d9257a",
+    "sha256": "80fcdc8356ec7b9e190355078ae0c1b696f34c9c3fa2ee4c20fe4bdf5107b4e5"
+  }
+}

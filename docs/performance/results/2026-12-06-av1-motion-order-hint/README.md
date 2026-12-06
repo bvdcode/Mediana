@@ -61,3 +61,5 @@ operating point gives a distinct, independently reproducible output for each.
 | `test12297.obu` | `0x99f` | 31 | 5 / 1 |
 
 [Operating-point reference outputs](scalability-reference.jsonl)
+
+[Follow-up Mediana results for the scalable streams](../2026-12-06-av1-scalability/README.md)
