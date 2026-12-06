@@ -33,6 +33,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Aiff` | Sequential mono/stereo AIFF and AIFF-C PCM and Apple IMA4 reading |
 | `Mediana.Containers.Asf` | ASF/WMV audio and video media objects with native header metadata |
 | `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/MJPEG/MPEG-4 Visual/PCM input ([API](avi.md)) |
+| `Mediana.Containers.Av1` | Forward-only AV1 Annex B temporal units with sized OBU packets |
 | `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures and compressed chunks |
 | `Mediana.Containers.Matroska` | [Indexed MKV/MKA/WebM reading and packet mapping for AVC, HEVC, AV1, VP8/VP9, AAC, MP3, AC-3, Opus, Vorbis and FLAC](matroska-ebml.md) |
 | `Mediana.Containers.Mp3` | MPEG Layer III frames, ID3 text and original pictures, Xing/Info and coded timing |

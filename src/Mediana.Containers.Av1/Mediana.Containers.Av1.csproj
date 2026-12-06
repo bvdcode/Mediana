@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Managed AV1 elementary stream readers for Mediana.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mediana.Containers/Mediana.Containers.csproj" />
+    <ProjectReference Include="../Mediana.Formats/Mediana.Formats.csproj" />
+  </ItemGroup>
+</Project>

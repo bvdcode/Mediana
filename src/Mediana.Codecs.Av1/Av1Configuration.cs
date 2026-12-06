@@ -1,12 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+using Mediana.Formats;
 using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Av1
 {
-    internal readonly record struct Av1Configuration(Av1SequenceHeader? Sequence, bool Monochrome, int ChromaPosition, int Level, bool Tier, int BitDepth = 8)
+    internal readonly record struct Av1Configuration(Av1SequenceHeader? Sequence, bool Monochrome, int ChromaPosition, int Level, bool Tier,
+        int BitDepth = 8, bool HasConfigurationRecord = true)
     {
+        internal static Av1Configuration Read(EncodedStreamInfo stream)
+        {
+            if (stream.Format == StreamFormats.Av1Elementary)
+            {
+                Av1SequenceHeader header = Av1SequenceHeader.Parse(stream.Configuration.Span);
+                return new(header, header.Monochrome, header.ChromaPosition, header.Tools.Level, header.Tools.Tier,
+                    header.BitDepth, HasConfigurationRecord: false);
+            }
+            return Read(stream.Configuration.Span);
+        }
+
         internal static Av1Configuration Read(ReadOnlySpan<byte> encoded)
         {
             Av1CodecConfigurationRecord record = Av1CodecConfigurationRecord.Read(encoded);
@@ -43,7 +57,8 @@ namespace Mediana.Codecs.Av1
 
         internal void Validate(Av1SequenceHeader sequence)
         {
-            if (sequence.BitDepth != BitDepth || sequence.Monochrome != Monochrome || sequence.ChromaPosition != ChromaPosition || sequence.Tools.Level != Level || sequence.Tools.Tier != Tier)
+            if (HasConfigurationRecord && (sequence.BitDepth != BitDepth || sequence.Monochrome != Monochrome ||
+                sequence.ChromaPosition != ChromaPosition || sequence.Tools.Level != Level || sequence.Tools.Tier != Tier))
             {
                 throw new InvalidDataException("The AV1 sequence header does not match its codec configuration record.");
             }

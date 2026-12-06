@@ -17,6 +17,7 @@ using Mediana.Codecs.Mpeg4Visual;
 using Mediana.Containers.Aiff;
 using Mediana.Containers.Ac3;
 using Mediana.Containers.Adts;
+using Mediana.Containers.Av1;
 using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Flac;
@@ -75,6 +76,7 @@ namespace Mediana.Cli
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new H264ElementaryReaderFactory())
+            .AddContainer(new Av1AnnexBReaderFactory())
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new OggReaderFactory())
             .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = LogContainerWarning }));

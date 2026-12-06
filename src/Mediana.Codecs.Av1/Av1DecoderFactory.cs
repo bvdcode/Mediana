@@ -25,7 +25,7 @@ namespace Mediana.Codecs.Av1
             {
                 return "The stream is not AV1 video.";
             }
-            return StreamFormats.Av1.GetUnsupportedReason(stream.Format);
+            return stream.Format == StreamFormats.Av1Elementary ? null : StreamFormats.Av1.GetUnsupportedReason(stream.Format);
         }
 
         /// <summary>Recognizes complete reference refreshes at the first coded picture of an access unit.
@@ -36,10 +36,10 @@ namespace Mediana.Codecs.Av1
             {
                 throw new NotSupportedException(reason);
             }
-            return new Av1RandomAccessInspector(stream.StreamIndex, Av1Configuration.Read(stream.Configuration.Span));
+            return new Av1RandomAccessInspector(stream.StreamIndex, Av1Configuration.Read(stream));
         }
 
-        /// <summary>Creates a decoder from a version-one av1C configuration record.
+        /// <summary>Creates a decoder from a version-one av1C record or an opening sequence header.
         /// Reset restores the original configuration; failure or input cancellation requires reset or disposal.</summary>
         public IMediaCodec<MediaPacket, VideoFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)
         {
@@ -48,7 +48,7 @@ namespace Mediana.Codecs.Av1
             {
                 throw new NotSupportedException(reason);
             }
-            return new Av1Decoder(stream, allocator, Av1Configuration.Read(stream.Configuration.Span));
+            return new Av1Decoder(stream, allocator, Av1Configuration.Read(stream));
         }
     }
 }
