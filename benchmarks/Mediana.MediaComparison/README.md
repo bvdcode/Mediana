@@ -189,6 +189,11 @@ framing, decode errors and differing output appear in the per-case report.
 A missing frame duration is reported separately and prevents an exact match.
 Bitstreams in conformance archives require extraction before probing.
 
+The framehash writer uses an exact common clock for each presentation timestamp
+and duration. A `#tb 0:` record applies to frames up to the next clock record.
+Use `Mediana.OperationComparison video-corpus-yuv input output.yuv stream-index`
+to compare native sample values outside the timed framehash runs.
+
 ### Argon AV1 regression
 
 The [AOMedia Argon 2.1.1 archive](https://aomedia.org/av1-video-decoder-verification-tool/)

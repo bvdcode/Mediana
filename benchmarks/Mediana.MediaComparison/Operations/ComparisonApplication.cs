@@ -130,12 +130,13 @@ namespace Mediana.OperationComparison
                     _ => throw new ArgumentException("Use video-decode-count input [frames [hash-output]].")
                 };
             }
-            if (arguments.Length == 4 && arguments[0] == "video-corpus")
+            if (arguments.Length == 4 && arguments[0] is "video-corpus" or "video-corpus-yuv")
             {
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
                 return VideoComparison.RunAsync(arguments[1], arguments[2], pooled: true, streamIndex: streamIndex,
-                    budget: long.MaxValue, engine: VideoCorpusEngine.Create(), allowUnknownDuration: true);
+                    budget: long.MaxValue, engine: VideoCorpusEngine.Create(), allowUnknownDuration: true,
+                    writePixels: arguments[0] == "video-corpus-yuv");
             }
             if (arguments.Length == 4 && arguments[0] == "audio-corpus")
             {

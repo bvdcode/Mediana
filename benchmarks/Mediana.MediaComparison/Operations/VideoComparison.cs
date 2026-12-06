@@ -52,6 +52,7 @@ namespace Mediana.OperationComparison
             await using FileStream? output = destination is null ? null : new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter? writer = writePixels || output is null ? null : new(output);
             using IncrementalHash? hash = output is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            TimeBase? frameHashClock = null;
             int pictures = 0;
             while ((frameLimit is null || pictures < frameLimit.Value) && await session.ReadFrameAsync() is VideoFrame frame)
             {
@@ -63,18 +64,10 @@ namespace Mediana.OperationComparison
                     {
                         throw new InvalidDataException("Missing frame duration.");
                     }
-                    if (duration is MediaDuration knownDuration && timestamp.TimeBase != knownDuration.TimeBase)
-                    {
-                        throw new InvalidDataException("Frame duration uses a different clock.");
-                    }
                     pictures++;
                     if (hash is null)
                     {
                         continue;
-                    }
-                    if (pictures == 1 && writer is not null)
-                    {
-                        await writer.WriteLineAsync($"#tb 0: {timestamp.TimeBase.Numerator}/{timestamp.TimeBase.Denominator}");
                     }
                     int bytes = 0;
                     for (int plane = 0; plane < frame.Planes.Count; plane++)
@@ -93,9 +86,28 @@ namespace Mediana.OperationComparison
                     string digest = Convert.ToHexStringLower(hash.GetHashAndReset());
                     if (writer is not null)
                     {
-                        string durationField = duration?.Value.ToString(CultureInfo.InvariantCulture) ?? "N/A";
+                        TimeBase clock = timestamp.TimeBase;
+                        string durationField = "N/A";
+                        if (duration is MediaDuration length)
+                        {
+                            long durationTicks = length.Value;
+                            if (length.TimeBase != clock)
+                            {
+                                MediaTimestamp extent = new(length.Value, length.TimeBase);
+                                clock = TimeBase.Common(clock, extent.ReduceClock().TimeBase);
+                                durationTicks = extent.Rescale(clock, TimestampRounding.TowardZero).Value;
+                            }
+                            durationField = durationTicks.ToString(CultureInfo.InvariantCulture);
+                        }
+                        if (frameHashClock != clock)
+                        {
+                            await writer.WriteLineAsync(FormattableString.Invariant($"#tb 0: {clock.Numerator}/{clock.Denominator}"));
+                            frameHashClock = clock;
+                        }
+                        long timestampTicks = timestamp.TimeBase == clock
+                            ? timestamp.Value : timestamp.Rescale(clock, TimestampRounding.TowardZero).Value;
                         await writer.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
-                            $"0, {timestamp.Value}, {timestamp.Value}, {durationField}, {bytes}, {digest}"));
+                            $"0, {timestampTicks}, {timestampTicks}, {durationField}, {bytes}, {digest}"));
                     }
                 }
             }

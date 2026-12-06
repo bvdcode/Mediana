@@ -246,6 +246,21 @@ class SampleValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "within the input directory"):
                 load_workloads(manifest)
 
+    def test_frame_validation_preserves_clock_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "left.framehash"
+            right = Path(directory) / "right.framehash"
+            digest = "a" * 64
+            left.write_text(
+                f"#tb 0: 1/25\n0, 0, 0, 1, 1536, {digest}\n"
+                f"#tb 0: 1/90000\n0, 3600, 3600, 3600, 1536, {digest}\n"
+            )
+            right.write_text(
+                f"#tb 0: 1/25\n0, 0, 0, 1, 1536, {digest}\n"
+                f"0, 1, 1, 1, 1536, {digest}\n"
+            )
+            self.assertEqual(compare_frames(left, right)["different_frame_timings"], 0)
+
     def test_strict_frame_validation_rejects_hash_and_clock_differences(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
