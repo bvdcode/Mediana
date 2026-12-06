@@ -63,18 +63,26 @@ namespace Mediana.Tests
         }
 
         [Theory]
-        [InlineData("67F4100A9073977A6E02020004", PlanarColorModel.Gbr)]
-        [InlineData("67F4100A9073977A6E02020204", PlanarColorModel.Yuv)]
-        public async Task FourteenBitAnnexBPreservesNativeSamples(string sps, PlanarColorModel colorModel)
+        [InlineData("676E000AA48BBD3701010102", PlanarColorModel.Yuv, 9, 8, 8)]
+        [InlineData("677A000AB48BBD3701010102", PlanarColorModel.Yuv, 9, 8, 16)]
+        [InlineData("67F4000A909177A6E020202040", PlanarColorModel.Yuv, 9, 16, 16)]
+        [InlineData("67F4000A909177A6E020200040", PlanarColorModel.Gbr, 9, 16, 16)]
+        [InlineData("67F4100A9073977A6E02020004", PlanarColorModel.Gbr, 14, 16, 16)]
+        [InlineData("67F4100A9073977A6E02020204", PlanarColorModel.Yuv, 14, 16, 16)]
+        public async Task HighPrecisionAnnexBPreservesNativeSamples(string sps, PlanarColorModel colorModel,
+            int bitDepth, int chromaWidth, int chromaHeight)
         {
-            ushort[] samples = [0, 8192, 16383];
+            ushort[] samples = [0, (ushort)(1 << (bitDepth - 1)), (ushort)((1 << bitDepth) - 1)];
+            int[] widths = [16, chromaWidth, chromaWidth];
+            int[] heights = [16, chromaHeight, chromaHeight];
             using H264BitWriter sliceWriter = new(new MediaBufferAllocator(4096), 4096, 0x65);
             sliceWriter.WriteBits(0b101110000100100001101000, 24); // IDR I-slice header, I_PCM and alignment.
-            foreach (ushort sample in samples)
+            for (int plane = 0; plane < samples.Length; plane++)
             {
-                for (int index = 0; index < 16 * 16; index++)
+                int sampleCount = widths[plane] * heights[plane];
+                for (int index = 0; index < sampleCount; index++)
                 {
-                    sliceWriter.WriteBits(sample, 14);
+                    sliceWriter.WriteBits(samples[plane], bitDepth);
                 }
             }
             using MediaBuffer slice = sliceWriter.Finish();
@@ -91,16 +99,17 @@ namespace Mediana.Tests
             using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAsync());
             PlanarVideoPixelFormat format = Assert.IsType<PlanarVideoPixelFormat>(frame.Format.PixelFormat);
             Assert.Equal(colorModel, format.ColorModel);
-            Assert.Equal(14, format.BitDepth);
+            Assert.Equal(bitDepth, format.BitDepth);
             Assert.Equal(3, frame.Planes.Count);
             Assert.Equal(16, frame.Format.Width);
             Assert.Equal(16, frame.Format.Height);
             for (int plane = 0; plane < samples.Length; plane++)
             {
-                for (int row = 0; row < frame.Format.Height; row++)
+                Assert.Equal(heights[plane], frame.Planes[plane].Height);
+                for (int row = 0; row < heights[plane]; row++)
                 {
                     ReadOnlySpan<ushort> actual = MemoryMarshal.Cast<byte, ushort>(frame.GetRow(plane, row));
-                    Assert.Equal(16, actual.Length);
+                    Assert.Equal(widths[plane], actual.Length);
                     Assert.False(actual.ContainsAnyExcept(samples[plane]));
                 }
             }
