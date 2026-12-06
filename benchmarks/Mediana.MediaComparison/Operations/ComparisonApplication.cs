@@ -158,6 +158,7 @@ namespace Mediana.OperationComparison
                 "video-pooled" => VideoComparison.RunAsync(arguments[1], arguments[2], true),
                 "ogg" => PacketComparison.RunAsync(arguments[1], arguments[2], new OggReaderFactory()),
                 "av1-annexb" => PacketComparison.RunAsync(arguments[1], arguments[2], new Av1AnnexBReaderFactory()),
+                "av1-obu" => PacketComparison.RunAsync(arguments[1], arguments[2], new Av1ObuReaderFactory()),
                 "xlsx" => SpreadsheetComparison.RunAsync(arguments[1], arguments[2]),
                 "webp" => AnimationComparison.DecodeWebpAsync(arguments[1], arguments[2]),
                 "tgs" => AnimationComparison.RenderTgsAsync(arguments[1], arguments[2]),

@@ -7,17 +7,15 @@ namespace Mediana.Containers.Av1
 {
     internal static class Av1AnnexBFraming
     {
-        internal const int MaximumLengthBytes = 8;
-
         internal static bool HasOpeningSequence(ReadOnlySpan<byte> prefix)
         {
-            if (!TryReadLength(ref prefix, out int temporalBytes) || temporalBytes == 0)
+            if (!Av1ObuFraming.TryReadLength(ref prefix, out int temporalBytes) || temporalBytes == 0)
             {
                 return false;
             }
             prefix = prefix[..Math.Min(prefix.Length, temporalBytes)];
             int before = prefix.Length;
-            if (!TryReadLength(ref prefix, out int frameBytes) || frameBytes > temporalBytes - (before - prefix.Length))
+            if (!Av1ObuFraming.TryReadLength(ref prefix, out int frameBytes) || frameBytes > temporalBytes - (before - prefix.Length))
             {
                 return false;
             }
@@ -61,37 +59,6 @@ namespace Mediana.Containers.Av1
             return written;
         }
 
-        internal static ReadOnlySpan<byte> FindSequence(ReadOnlySpan<byte> temporalUnit)
-        {
-            Av1ObuReader reader = new(temporalUnit);
-            while (reader.TryRead(out int type, out ReadOnlySpan<byte> payload))
-            {
-                if (type == 1 && !payload.IsEmpty) { return payload; }
-                if (type is 3 or 6) { break; }
-            }
-            return [];
-        }
-
-        internal static bool TryReadLength(ref ReadOnlySpan<byte> input, out int length)
-        {
-            ulong value = 0;
-            int limit = Math.Min(input.Length, MaximumLengthBytes);
-            for (int index = 0; index < limit; index++)
-            {
-                byte next = input[index];
-                value |= (ulong)(next & 127) << (index * 7);
-                if ((next & 128) == 0 && value <= int.MaxValue)
-                {
-                    length = (int)value;
-                    input = input[(index + 1)..];
-                    return true;
-                }
-                if ((next & 128) == 0) { break; }
-            }
-            length = 0;
-            return false;
-        }
-
         private static ReadOnlySpan<byte> TakeUnit(ref ReadOnlySpan<byte> input, string unit)
         {
             if (!TryTakeObu(ref input, out ReadOnlySpan<byte> bytes))
@@ -104,7 +71,7 @@ namespace Mediana.Containers.Av1
         private static bool TryTakeObu(ref ReadOnlySpan<byte> input, out ReadOnlySpan<byte> obu)
         {
             obu = default;
-            if (!TryReadLength(ref input, out int length) || length == 0 || length > input.Length)
+            if (!Av1ObuFraming.TryReadLength(ref input, out int length) || length == 0 || length > input.Length)
             {
                 return false;
             }
@@ -126,7 +93,7 @@ namespace Mediana.Containers.Av1
             int headerBytes = (obu[0] & 4) == 0 ? 1 : 2;
             if (obu.Length < headerBytes || headerBytes == 2 && (obu[1] & 7) != 0) { return false; }
             payload = obu[headerBytes..];
-            return (obu[0] & 2) == 0 || (TryReadLength(ref payload, out int length) && length == payload.Length);
+            return (obu[0] & 2) == 0 || (Av1ObuFraming.TryReadLength(ref payload, out int length) && length == payload.Length);
         }
 
         private static int WriteSizedObu(ReadOnlySpan<byte> obu, ReadOnlySpan<byte> payload, Span<byte> destination)

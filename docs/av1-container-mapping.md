@@ -8,6 +8,20 @@ The shared `Av1ObuReader` preserves temporal and spatial extension identifiers. 
 
 The binding follows [AV1 ISOBMFF 1.3.0](https://aomediacodec.github.io/av1-isobmff/), [Matroska codec mappings](https://www.matroska.org/technical/codec_specs.html#av1) and the [AV1 specification](https://aomediacodec.github.io/av1-spec/).
 
+## Elementary AV1
+
+Register `Av1AnnexBReaderFactory` and `Av1ObuReaderFactory` from
+`Mediana.Containers.Av1` to recognize Annex B and low-overhead streams by
+their opening temporal delimiter and sequence header. Both readers accept
+forward-only sources and expose one packet per temporal unit. The low-overhead
+reader preserves the input OBU bytes, including the explicit sizes. The Annex B
+reader normalizes OBUs with external lengths to the same packet representation.
+
+Elementary packets carry neither timestamps nor durations. They use
+`StreamFormats.Av1Elementary` with the opening sequence-header payload.
+`Av1DecoderFactory` accepts this representation and retains sequence changes
+in the bitstream. Random access requires indexed container input.
+
 ## Validation
 
 The five-picture `interOrdered.obu` sequence is independently remuxed with FFmpeg 6.1.1 at 24 fps. Both containers decode through `MediaEngine` and preserve every YUV sample of the independent reference. Backward and repeated indexed frame selection checks presentation timestamps, restart after EOF and released buffer ownership. A separate public-factory sequence test removes the final OBU's size field in every packet and verifies the same samples and restart decisions.

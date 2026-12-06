@@ -15,6 +15,12 @@ namespace Mediana.Containers.Av1
         public bool CanRead(ReadOnlySpan<byte> prefix) => Av1AnnexBFraming.HasOpeningSequence(prefix);
 
         public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
-            CancellationToken cancellationToken = default) => Av1AnnexBReader.OpenAsync(source, allocator, cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            ArgumentNullException.ThrowIfNull(allocator);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new Av1AnnexBReader(source, allocator).OpenAsync(cancellationToken);
+        }
     }
 }
