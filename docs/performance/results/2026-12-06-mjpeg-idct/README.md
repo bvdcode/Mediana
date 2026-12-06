@@ -82,6 +82,8 @@ accounts for 255 leaves. The sample cursor and RGBA writer account for
 351 leaves together, and Huffman decoding and entropy bit reads account for 160.
 [Current profile](profile-after.json)
 
+[Centered chroma reconstruction measured before and after](../2026-12-06-mjpeg-chroma/README.md)
+
 ## Encoder reference
 
 The uncompressed Aerial input is full-range 8-bit 4:2:0, 1280 × 720 at

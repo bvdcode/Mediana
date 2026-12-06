@@ -40,6 +40,10 @@ then decode the source again.
 
 ## Complete decode performance
 
+The [centered chroma comparison](performance/results/2026-12-06-mjpeg-chroma/README.md)
+measures direct RGBA output from 4:2:0 and 4:2:2 component rows. It verifies
+identical output and adds no intermediate upsampled image.
+
 The [Native AOT corpus comparison](performance/results/2026-12-06-mjpeg-idct/README.md)
 measures full-size inverse transforms on real 4:2:0 and 4:2:2 footage.
 It includes identical before-and-after frame hashes, a centered bilinear

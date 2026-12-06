@@ -42,8 +42,11 @@ The three AVI files share the first six seconds of Xiph Chimera Aerial.
 - **Motion JPEG.** The reference converts full-range YUV to RGBA with
   nearest-neighbor chroma. The [inverse transform comparison](../2026-12-06-mjpeg-idct/README.md)
   uses centered bilinear chroma and measures the optimized decoder.
-  FATE `mjpeg_field_order.avi` is a separate
-  open input. Mediana rejects an undefined Huffman table in the first scan.
+  [FATE `mjpeg_field_order.avi`](https://fate-suite.ffmpeg.org/mjpeg/mjpeg_field_order.avi)
+  is an open decode case. Each of its three nonempty packets has two 468 × 156
+  JPEG fields with AVI1 markers and no Huffman table segments. Mediana rejects
+  the first scan. FFmpeg outputs three 468 × 312 pictures at packet PTS 0, 6
+  and 8. [OpenDML Motion JPEG DIB](https://www.jmcgowan.com/odmlff2.pdf#page=37)
 
 ## Xiph Aerial input preparation
 
