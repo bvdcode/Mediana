@@ -43,8 +43,11 @@ namespace Mediana.Containers.Avi
         public ContainerInfo Info { get; private set; } = null!;
         public IReadOnlyList<EncodedStreamInfo> Streams { get; private set; } = [];
 
-        public static async ValueTask<AviReader> OpenAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            CancellationToken cancellationToken = default)
+        public static ValueTask<AviReader> OpenAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            CancellationToken cancellationToken = default) => OpenAsync(source, allocator, null, cancellationToken);
+
+        internal static async ValueTask<AviReader> OpenAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -53,7 +56,7 @@ namespace Mediana.Containers.Avi
             bool opened = false;
             try
             {
-                await reader.InitializeAsync(cancellationToken).ConfigureAwait(false);
+                await reader.InitializeAsync(selection, cancellationToken).ConfigureAwait(false);
                 opened = true;
                 return reader;
             }

@@ -5,9 +5,11 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Mediana.Codecs.Jpeg;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
 using Mediana.Formats.Audio;
 
 namespace Mediana.Containers.Avi.Tests
@@ -71,6 +73,57 @@ namespace Mediana.Containers.Avi.Tests
                 }
                 Assert.Equal(0, allocator.AllocatedBytes);
             }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task VideoSelectionDoesNotValidateUnselectedMp3Packets(bool invalidSampleAlignment)
+        {
+            string root = Path.Combine(AppContext.BaseDirectory, "Data");
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(root, "mjpeg-mp3.avi"));
+            using JsonDocument reference = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(root, "mjpeg-mp3.json")));
+            JsonElement packets = reference.RootElement.GetProperty("packets");
+            int lastOffset = int.Parse(packets[packets.GetArrayLength() - 1].GetProperty("pos").GetString()!,
+                System.Globalization.CultureInfo.InvariantCulture);
+            bytes[lastOffset + 2] = (byte)((bytes[lastOffset + 2] & 0x0f) | 0xe0);
+            if (invalidSampleAlignment)
+            {
+                int audioHeader = bytes.AsSpan().IndexOf("auds"u8);
+                Assert.True(audioHeader >= 8);
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(audioHeader + 44), 5);
+            }
+            await using AviTestSource source = new(bytes, 3);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            AviReaderFactory factory = new();
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await factory.OpenAsync(source, allocator));
+            await Assert.ThrowsAsync<InvalidDataException>(
+                async () => await factory.OpenSelectedAsync(source, allocator, new(MediaKind.Audio, 1)));
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            await using (IContainerReader selected = await factory.OpenSelectedAsync(source, allocator, new(MediaKind.Video, 0)))
+            {
+                Assert.Equal(2, selected.Streams.Count);
+                Assert.Equal(1, selected.Streams[1].StreamIndex);
+                Assert.Equal(EncodedPacketBoundary.ArbitraryBytes, selected.Streams[1].Format.Boundary);
+                Assert.Null(selected.Info.StreamInfo![1].PacketIndex);
+            }
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(factory).AddVideoDecoder(new MjpegDecoderFactory()).Build();
+            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), streamIndex: null))
+            {
+                int[] timestamps = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+                int count = 0;
+                while (await session.ReadFrameAsync() is VideoFrame frame)
+                {
+                    using (frame)
+                    {
+                        Assert.Equal(new MediaTimestamp(timestamps[count], new(1, 8)), frame.Timestamp);
+                    }
+                    count++;
+                }
+                Assert.Equal(timestamps.Length, count);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
         }
 
         private static byte[] BuildAudioAvi(byte[] audio, int chunkSize)

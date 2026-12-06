@@ -17,7 +17,7 @@ namespace Mediana.Containers.Avi
     public partial class AviReader
     {
         private const int BitmapInfoHeaderSize = 40;
-        private async ValueTask InitializeAsync(CancellationToken cancellationToken)
+        private async ValueTask InitializeAsync(ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             sourceLength = source.Length ?? throw new NotSupportedException("AVI indexing requires a known source length.");
             uint? declaredStreams = null;
@@ -66,10 +66,14 @@ namespace Mediana.Containers.Avi
                 position = riff.Next;
             }
             if (declaredStreams != tracks.Count || tracks.Count == 0) { throw new InvalidDataException("The AVI stream count disagrees with its stream lists."); }
+            if (selection is not null)
+            {
+                ApplySelection(selection);
+            }
             bool indexed = false;
             foreach (AviTrack track in tracks)
             {
-                if (track.Index is AviChunk index)
+                if (track.IndexPackets && track.Index is AviChunk index)
                 {
                     indexed = true;
                     await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
@@ -91,22 +95,50 @@ namespace Mediana.Containers.Avi
             List<ContainerStreamInfo> metadata = new(tracks.Count);
             foreach (AviTrack track in tracks)
             {
-                if (track.Stream.CodecId == Mpeg4VisualConfiguration.CodecId) { await ReadVisualClocksAsync(track, cancellationToken).ConfigureAwait(false); }
-                if (track.Stream.CodecId == "h264")
+                if (track.IndexPackets)
                 {
-                    AviAvcIndexBuilder builder = new(source, allocator, track);
-                    await builder.BuildAsync(cancellationToken).ConfigureAwait(false);
+                    await ConfigurePacketIndexAsync(track, cancellationToken).ConfigureAwait(false);
                 }
-                if (track.Stream.CodecId == Mp3FrameHeader.CodecId) { await ReadMp3IndexAsync(track, cancellationToken).ConfigureAwait(false); }
                 TimeBase clock = track.Stream.TimeBase;
                 streams.Add(track.Stream);
                 FrameRate? rate = null;
                 if (track.Stream.Kind == MediaKind.Video) { rate = new(clock.Denominator, clock.Numerator); }
-                metadata.Add(new(track.Stream.StreamIndex, track.DeclaredDuration, packetIndex:
-                    new(track.Packets.Count, track.PayloadBytes, new(track.Time - track.Start, clock)), averageFrameRate: rate));
+                ContainerPacketIndexInfo? packetIndex = track.IndexPackets
+                    ? new(track.Packets.Count, track.PayloadBytes, new(track.Time - track.Start, clock)) : null;
+                metadata.Add(new(track.Stream.StreamIndex, track.DeclaredDuration, packetIndex: packetIndex, averageFrameRate: rate));
             }
             Streams = streams.AsReadOnly();
             Info = new("avi", declaredDuration, streamInfo: metadata);
+        }
+
+        private void ApplySelection(ContainerStreamSelection selection)
+        {
+            int? selectedIndex = selection.StreamIndex ??
+                tracks.FirstOrDefault(track => track.Stream.Kind == selection.Kind)?.Stream.StreamIndex;
+            foreach (AviTrack track in tracks)
+            {
+                if (track.Stream.StreamIndex != selectedIndex || track.Stream.Kind != selection.Kind)
+                {
+                    track.LeaveUnselected(NativeFormat);
+                }
+            }
+        }
+
+        private async ValueTask ConfigurePacketIndexAsync(AviTrack track, CancellationToken cancellationToken)
+        {
+            switch (track.Stream.CodecId)
+            {
+                case Mpeg4VisualConfiguration.CodecId:
+                    await ReadVisualClocksAsync(track, cancellationToken).ConfigureAwait(false);
+                    break;
+                case "h264":
+                    AviAvcIndexBuilder builder = new(source, allocator, track);
+                    await builder.BuildAsync(cancellationToken).ConfigureAwait(false);
+                    break;
+                case Mp3FrameHeader.CodecId:
+                    await ReadMp3IndexAsync(track, cancellationToken).ConfigureAwait(false);
+                    break;
+            }
         }
 
         private async ValueTask<(uint Streams, MediaDuration? Duration)> ReadHeadersAsync(AviChunk header, CancellationToken cancellationToken)

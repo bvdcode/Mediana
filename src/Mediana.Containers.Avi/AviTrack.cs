@@ -29,11 +29,19 @@ namespace Mediana.Containers.Avi
         public long Time { get; private set; } = start;
         public long PayloadBytes { get; private set; }
         public long Cursor { get; set; }
+        public bool IndexPackets { get; private set; } = true;
         public AviPacketIndex Packets { get; private set; } = packets;
         public AviChunk? Index { get; set; }
 
+        public void LeaveUnselected(EncodedStreamFormat nativeFormat)
+        {
+            SetRepresentation(nativeFormat, Stream.Configuration.Span);
+            IndexPackets = false;
+        }
+
         public void Add(long offset, uint size, uint chunkId, bool keyFrame, bool noTime)
         {
+            if (!IndexPackets) { return; }
             if (size > int.MaxValue) { throw new NotSupportedException("An AVI packet exceeds the supported memory length."); }
             if (SampleSize != 0 && size % SampleSize != 0)
             {
