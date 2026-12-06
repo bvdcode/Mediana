@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
@@ -127,21 +128,15 @@ namespace Mediana.Codecs.H264
             {
                 coefficients.Clear();
             }
-            else if (total == coefficients.Length)
-            {
-                if (!H264CavlcLevels.ReadDirect(ref window, coefficients, trailing))
-                {
-                    return -1;
-                }
-            }
             else
             {
-                Span<int> levels = stackalloc int[16];
+                // Short VLC levels fit in the block's output storage before being widened.
+                Span<short> levels = MemoryMarshal.Cast<int, short>(coefficients);
                 if (!H264CavlcLevels.ReadDirect(ref window, levels[..total], trailing))
                 {
                     return -1;
                 }
-                int zeros = ZerosTable(coefficients.Length, total).ReadDirect(ref window);
+                int zeros = total == coefficients.Length ? 0 : ZerosTable(coefficients.Length, total).ReadDirect(ref window);
                 if ((uint)zeros > (uint)(coefficients.Length - total) ||
                     !H264CavlcRunPlacement.PlaceDirect(ref window, levels, coefficients, total, zeros))
                 {

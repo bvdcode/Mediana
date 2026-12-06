@@ -18,12 +18,22 @@ namespace Mediana.Codecs.H264
         private const int MaximumGroupCount = 1 << GroupCountBits;
         private const int ShortPrefixBits = 3;
         private const int SmallestLongRunContext = 7;
+        private const int HalfBlockMask = (1 << (Coefficients / 2)) - 1;
         private static readonly uint[] Groups = CreateGroups();
-        private static readonly Vector128<byte>[] ShuffleMasks = CreateShuffleMasks();
+        private static readonly Vector128<byte>[] ShuffleMasks = CreateShuffles(Vector128<int>.Count, sizeof(int));
+        private static readonly Vector128<byte>[] ShortShuffles = CreateShuffles(Vector128<short>.Count, sizeof(short));
 
-        internal static bool PlaceDirect(ref H264CavlcDirectWindow window, scoped ReadOnlySpan<int> levels,
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool PlaceDirect(ref H264CavlcDirectWindow window, scoped ReadOnlySpan<short> levels,
             scoped Span<int> output, int remaining, int zeros)
         {
+            if (remaining == 1)
+            {
+                short level = levels[0];
+                output.Clear();
+                output[zeros] = level;
+                return true;
+            }
             uint occupied = 0;
             int position = remaining + zeros;
             while (remaining > 1 && zeros != 0)
@@ -33,7 +43,7 @@ namespace Mediana.Codecs.H264
                     window.Ensure(remaining - 1);
                     occupied |= ReadSingleZero(window.Value, remaining, out int consumed);
                     window.Skip(consumed);
-                    WriteCoefficients(levels, output, occupied);
+                    WriteDirectCoefficients(levels, output, occupied);
                     return true;
                 }
                 window.Ensure(LookupBits);
@@ -46,7 +56,7 @@ namespace Mediana.Codecs.H264
                 window.Skip((int)((packed >> 4) & 15));
             }
             occupied |= ((1u << remaining) - 1) << (position - remaining);
-            WriteCoefficients(levels, output, occupied);
+            WriteDirectCoefficients(levels, output, occupied);
             return true;
         }
 
@@ -166,6 +176,34 @@ namespace Mediana.Codecs.H264
             ? 0 : (mask << 16) | (uint)((extent - 1) << 12 | zeros << 8 | consumed << 4 | count);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void WriteDirectCoefficients(ReadOnlySpan<short> levels, Span<int> output, uint occupied)
+        {
+            ref short source = ref MemoryMarshal.GetReference(levels);
+            ref int destination = ref MemoryMarshal.GetReference(output);
+            int end = output.Length - Vector128<short>.Count;
+            uint preceding = occupied & ((1u << end) - 1);
+            // Load both parts before writing, because the levels occupy the same storage as the output.
+            Vector128<short> first = Vector128.LoadUnsafe(ref source);
+            Vector128<short> last = Vector128.LoadUnsafe(ref source, (uint)BitOperations.PopCount(preceding));
+            first = Ssse3.Shuffle(first.AsByte(), ShortShuffles[occupied & HalfBlockMask]).AsInt16();
+            last = Ssse3.Shuffle(last.AsByte(), ShortShuffles[occupied >> end]).AsInt16();
+            WriteWidened(first, ref destination, 0);
+            WriteWidened(last, ref destination, (nuint)end);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void WriteWidened(Vector128<short> values, ref int destination, nuint offset)
+        {
+            if (Avx2.IsSupported)
+            {
+                Avx2.ConvertToVector256Int32(values).StoreUnsafe(ref destination, offset);
+                return;
+            }
+            Vector128.WidenLower(values).StoreUnsafe(ref destination, offset);
+            Vector128.WidenUpper(values).StoreUnsafe(ref destination, offset + (nuint)Vector128<int>.Count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WriteCoefficients(ReadOnlySpan<int> levels, Span<int> output, uint occupied)
         {
             ref int input = ref MemoryMarshal.GetReference(levels);
@@ -189,23 +227,23 @@ namespace Mediana.Codecs.H264
         private static Vector128<int> Expand(ref int input, int mask, uint offset) =>
             Ssse3.Shuffle(Vector128.LoadUnsafe(ref input, offset).AsByte(), ShuffleMasks[mask]).AsInt32();
 
-        private static Vector128<byte>[] CreateShuffleMasks()
+        private static Vector128<byte>[] CreateShuffles(int lanes, int bytesPerLane)
         {
-            Vector128<byte>[] masks = new Vector128<byte>[16];
+            Vector128<byte>[] masks = new Vector128<byte>[1 << lanes];
             Span<byte> indices = stackalloc byte[16];
             for (int mask = 0; mask < masks.Length; mask++)
             {
                 int index = 0;
                 indices.Fill(0x80);
-                for (int lane = 0; lane < 4; lane++)
+                for (int lane = 0; lane < lanes; lane++)
                 {
                     if ((mask & (1 << lane)) == 0)
                     {
                         continue;
                     }
-                    for (int value = 0; value < 4; value++)
+                    for (int value = 0; value < bytesPerLane; value++)
                     {
-                        indices[(lane << 2) + value] = (byte)index++;
+                        indices[lane * bytesPerLane + value] = (byte)index++;
                     }
                 }
                 masks[mask] = Vector128.Create(indices);
