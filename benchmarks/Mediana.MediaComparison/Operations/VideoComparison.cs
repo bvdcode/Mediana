@@ -54,10 +54,12 @@ namespace Mediana.OperationComparison
             using IncrementalHash? hash = output is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             TimeBase? frameHashClock = null;
             int pictures = 0;
+            long maximumLiveBufferBytesAtOutput = 0;
             while ((frameLimit is null || pictures < frameLimit.Value) && await session.ReadFrameAsync() is VideoFrame frame)
             {
                 using (frame)
                 {
+                    maximumLiveBufferBytesAtOutput = Math.Max(maximumLiveBufferBytesAtOutput, allocator.AllocatedBytes);
                     MediaTimestamp? timestamp = frame.Timestamp;
                     if (timestamp is null && !allowUnknownPresentationTime)
                     {
@@ -142,7 +144,8 @@ namespace Mediana.OperationComparison
             allocated = GC.GetTotalAllocatedBytes(true) - allocated;
             process.Refresh();
             string eof = frameLimit.HasValue ? "false" : "true";
-            await Console.Out.WriteLineAsync(FormattableString.Invariant($"pictures={pictures}; eof={eof}; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}"));
+            await Console.Out.WriteLineAsync(FormattableString.Invariant(
+                $"pictures={pictures}; eof={eof}; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}; live-buffer-bytes-at-output-max={maximumLiveBufferBytesAtOutput}"));
         }
     }
 }

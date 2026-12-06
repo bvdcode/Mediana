@@ -97,7 +97,10 @@ successful process exit alone does not establish conformance or visual equality.
 `Operations` is a Native AOT consumer of public video, Ogg, spreadsheet and
 animation APIs. It drains complete streams and releases owned frames. Video
 output contains SHA-256 of every visible YUV plane, with its presentation clock;
-this measures **decoding plus hashing**, rather than decoder work alone. WebP and
+this measures **decoding plus hashing**, rather than decoder work alone. The
+video process log includes `live-buffer-bytes-at-output-max`, the highest
+allocator total sampled immediately after receiving a frame. Peak RSS captures
+the whole process, including memory used between frames. WebP and
 TGS output contains every composited straight RGBA frame. Spreadsheet output
 contains every numeric value as little-endian binary64, including stored formula
 results; both readers buffer a row before asynchronous output.
