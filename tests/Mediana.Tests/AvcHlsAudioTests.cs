@@ -29,6 +29,7 @@ namespace Mediana.Tests
                 new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left), new(1, 1));
             await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), format,
                 new MediaDuration(1, new(1, 1)), allocator, preparation: new VideoPreparationOptions { MaximumWidth = 32 }, copyAudioStreamIndex: 1);
+            session.ReuseVideoDecoder = false;
             Assert.Equal(2, session.Streams.Count);
             Assert.Empty(source.Reads);
             using MemoryStream init = new();

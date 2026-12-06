@@ -45,6 +45,7 @@ namespace Mediana.Tests
                 source.Reads.Clear();
                 await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, decoder, format,
                     new MediaDuration(1, new(1, 1)), allocator, preparation: new VideoPreparationOptions { MaximumWidth = 32 });
+                session.ReuseVideoDecoder = false;
                 using MemoryStream initialization = new();
                 await session.WriteInitializationAsync(initialization);
                 for (long unit = 0; unit < reader.GetPresentationUnitCount(0); unit++)

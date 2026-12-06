@@ -32,6 +32,7 @@ namespace Mediana.Tests
             await using AvcHlsTranscodeSession session = AvcHlsTranscodeSession.Create(reader, 0, new H264DecoderFactory(), video,
                 new MediaDuration(2, new(1, 5)), allocator, preparation: new() { MaximumWidth = 32 },
                 audioEncoding: new(1, new AacDecoderFactory(), audio, presentation, new() { BitRate = 64000 }));
+            session.ReuseVideoDecoder = false;
             Require(session.Windows.Count == 5);
             Require(source.Reads.Count == 0);
             long retained = allocator.AllocatedBytes;
