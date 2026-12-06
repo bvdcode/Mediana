@@ -239,8 +239,9 @@ count and eight-bit depth must agree with the encoded image. DeviceGray ignores
 with one as the default. JPEG application presentation metadata does not change
 PDF image placement or color interpretation. These rules follow clause 7.4.8
 and Table 13 of [ISO 32000-1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf).
-A DCT stream may carry up to two zero padding bytes after EOI. The decoder
-reports padding in the page warnings.
+A DCT stream may contain trailing bytes after the complete JPEG's EOI.
+Compatible decoding uses the enclosing PDF stream boundary and reports a page
+warning. Strict mode requires EOI at the end of the stream.
 
 Color-key ranges apply to reconstructed eight-bit color samples before `Decode`.
 An `SMask` overrides `Mask`, including a color-key array. Indirect color-key

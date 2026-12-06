@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Codecs.Jpeg;
 using Mediana.Core.Video;
 using Mediana.Documents.Pdf;
@@ -41,14 +42,14 @@ namespace Mediana.Tests
             {
                 jpeg[^1] = lastByte;
                 await Assert.ThrowsAsync<InvalidDataException>(async () =>
-                    await new JpegImageDecoder().DecodeAsync(jpeg, new(), new(4096)));
+                    await new JpegImageDecoder(new() { ValidationMode = MediaValidationMode.Strict }).DecodeAsync(jpeg, new(), new(4096)));
             }
 
             byte[] xobject = PdfTestDocument.Stream(jpeg,
                 "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode");
             byte[] pdf = PdfTestDocument.Create("200 0 0 100 0 0 cm /I Do", resources: "/XObject << /I 5 0 R >>", extraObjects: xobject);
             using MemoryStream source = new(pdf);
-            using PdfDocument document = await PdfReader.ReadAsync(source);
+            using PdfDocument document = await PdfReader.ReadAsync(source, new() { AllowTrailingJpegData = false });
             if (!accepted)
             {
                 Assert.Throws<InvalidDataException>(() => document.GetPage(1));
@@ -80,9 +81,9 @@ namespace Mediana.Tests
             byte[] incomplete = PdfTestDocument.Create("/I Do", resources: "/XObject << /I 5 0 R >>",
                 extraObjects: PdfTestDocument.Stream([.. jpeg[..^2], 0x51], dictionary));
 
-            using PdfDocument strict = PdfReader.Open(trailing);
+            using PdfDocument strict = PdfReader.Open(trailing, new() { ValidationMode = MediaValidationMode.Strict });
             Assert.Throws<InvalidDataException>(() => strict.GetPage(1));
-            PdfReaderOptions compatibility = new() { AllowTrailingJpegData = true };
+            PdfReaderOptions compatibility = new();
             using PdfDocument reference = PdfReader.Open(clean, compatibility);
             using PdfDocument preview = PdfReader.Open(trailing, compatibility);
             using PdfPage expected = reference.GetPage(1);

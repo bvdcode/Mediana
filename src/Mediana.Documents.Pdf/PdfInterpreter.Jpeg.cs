@@ -41,6 +41,7 @@ namespace Mediana.Documents.Pdf
             bool allowTail = storage.Budget.Options.AllowTrailingJpegData;
             using JpegImage image = JpegDecoder.DecodeReducedComponents(data, workspace, reduction, allowTail, out int consumed, new()
             {
+                ValidationMode = storage.Budget.Options.ValidationMode,
                 MaximumEncodedBytes = storage.Budget.Options.MaximumInputBytes,
                 MaximumPixels = checked(width * height),
                 AllowTrailingZeroPadding = true

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Codecs.Jpeg;
 using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
@@ -64,7 +65,8 @@ namespace Mediana.Tests
             {
                 await RejectAsync<InvalidDataException>(valid[..length]);
             }
-            List<byte[]> invalid = [[.. valid, 0], JpegTestData.Insert(valid, 216, [])];
+            await RejectAsync<InvalidDataException>([.. valid, 0], new() { ValidationMode = MediaValidationMode.Strict });
+            List<byte[]> invalid = [[.. valid, 1], JpegTestData.Insert(valid, 216, [])];
             byte[] zeroQuantization = valid.ToArray();
             zeroQuantization[JpegTestData.Find(valid, 219) + 5] = 0;
             invalid.Add(zeroQuantization);
