@@ -8,7 +8,7 @@ using Mediana.Formats;
 
 namespace Mediana.Codecs.Av1
 {
-    /// <summary>Decodes Main-profile eight- and ten-bit intra and inter pictures from low-overhead frame and tile-group OBUs.
+    /// <summary>Decodes monochrome and 4:2:0 AV1 intra and inter pictures at eight, ten and twelve bits.
     /// An access unit may contain hidden references and one visible picture per spatial layer of the selected operating point.
     /// Monochrome and 4:2:0 output preserve native samples, color labels, render aspect ratio and packet timing.
     /// Optional reconstruction tools outside this coverage fail explicitly.

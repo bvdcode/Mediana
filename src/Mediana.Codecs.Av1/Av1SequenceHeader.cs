@@ -6,7 +6,7 @@ namespace Mediana.Codecs.Av1
     internal readonly record struct Av1SequenceHeader(int Width, int Height, bool Monochrome, bool SeparateUvDeltaQ, int ChromaPosition, bool Superblock128,
         bool FilterIntra, bool IntraEdgeFilter, bool SuperResolution, bool Cdef, bool Restoration, bool FilmGrain, bool FullRange,
         int ColorPrimaries, int TransferCharacteristics, int MatrixCoefficients, Av1SequenceTools Tools, Av1SequenceTiming? Timing = null, int BitDepth = 8,
-        int OperatingPointIdc = 0)
+        int OperatingPointIdc = 0, int Profile = 0)
     {
         internal const int MaximumCflLumaExtent = 32;
 
@@ -65,9 +65,13 @@ namespace Mediana.Codecs.Av1
             int profile = bits.Read(3);
             bool stillPicture = bits.Flag();
             bool reduced = bits.Flag();
-            if (profile != 0)
+            if (profile > 2)
             {
-                throw new NotSupportedException("AV1 reconstruction currently requires Main profile.");
+                throw new InvalidDataException("The AV1 sequence profile is reserved.");
+            }
+            if (profile == 1)
+            {
+                throw new NotSupportedException("AV1 High profile reconstruction is not implemented.");
             }
             if (reduced && !stillPicture)
             {
@@ -112,7 +116,9 @@ namespace Mediana.Codecs.Av1
             bool superResolution = bits.Flag();
             bool cdef = bits.Flag();
             bool restoration = bits.Flag();
-            int bitDepth = bits.Flag() ? 10 : 8;
+            bool highBitDepth = bits.Flag();
+            int bitDepth = highBitDepth ? 10 : 8;
+            if (profile == 2 && highBitDepth && bits.Flag()) { bitDepth = 12; }
             bool monochrome = bits.Flag();
             int primaries = 2;
             int transfer = 2;
@@ -132,6 +138,10 @@ namespace Mediana.Codecs.Av1
             bool separateUv = false;
             if (!monochrome)
             {
+                if (profile == 2 && (bitDepth != 12 || !bits.Flag() || !bits.Flag()))
+                {
+                    throw new NotSupportedException("AV1 Professional reconstruction currently requires 4:2:0 or monochrome samples.");
+                }
                 chromaPosition = bits.Read(2);
                 if (chromaPosition == 3)
                 {
@@ -142,7 +152,7 @@ namespace Mediana.Codecs.Av1
             bool filmGrain = bits.Flag();
             bits.Finish();
             return new(width, height, monochrome, separateUv, chromaPosition, largeSuperblock, filterIntra, edgeFilter, superResolution, cdef, restoration,
-                filmGrain, fullRange, primaries, transfer, matrix, tools, timing, bitDepth, operatingPointIdc);
+                filmGrain, fullRange, primaries, transfer, matrix, tools, timing, bitDepth, operatingPointIdc, profile);
         }
 
         private static Av1SequenceTools ReadTools(ref Av1BitReader bits, bool reduced, int widthBits, int heightBits, int level, bool tier, int frameIdBits, int deltaIdBits)

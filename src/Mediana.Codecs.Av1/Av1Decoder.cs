@@ -115,12 +115,13 @@ namespace Mediana.Codecs.Av1
                         header.Geometry.MatrixCoefficients == 0, picture.Pixels.Memory.Span, planes!, display.Span, displayPlanes!, allocator, cancellationToken);
                     break;
                 case 10:
-                    Av1GrainSynthesis.Apply(grain, header.PixelGeometry.Width, header.PixelGeometry.Height, 10, header.PixelGeometry.Monochrome,
+                case 12:
+                    Av1GrainSynthesis.Apply(grain, header.PixelGeometry.Width, header.PixelGeometry.Height, header.PixelGeometry.BitDepth, header.PixelGeometry.Monochrome,
                         header.Geometry.MatrixCoefficients == 0, MemoryMarshal.Cast<byte, ushort>(picture.Pixels.Memory.Span), planes!,
                         MemoryMarshal.Cast<byte, ushort>(display.Span), displayPlanes!, allocator, cancellationToken);
                     break;
                 default:
-                    throw new NotSupportedException("AV1 grain display requires eight- or ten-bit Main-profile samples.");
+                    throw new InvalidDataException("The AV1 grain sample depth is invalid.");
             }
             using MediaBuffer pixels = display.Publish();
             return new(format!, pixels, displayPlanes!, packet.PresentationTime, packet.Duration);

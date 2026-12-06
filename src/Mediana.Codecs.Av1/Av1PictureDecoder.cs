@@ -57,8 +57,8 @@ namespace Mediana.Codecs.Av1
             Av1Picture picture = header.Geometry.BitDepth switch
             {
                 8 => Reconstruct<byte>(header, tileData, primaryHeader, layer, cancellationToken),
-                10 => Reconstruct<ushort>(header, tileData, primaryHeader, layer, cancellationToken),
-                _ => throw new NotSupportedException("AV1 reconstruction requires eight- or ten-bit Main-profile samples.")
+                10 or 12 => Reconstruct<ushort>(header, tileData, primaryHeader, layer, cancellationToken),
+                _ => throw new InvalidDataException("The AV1 sample depth is invalid.")
             };
             savedSequence = sequence;
             return picture;

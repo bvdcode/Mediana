@@ -27,7 +27,7 @@ namespace Mediana.Codecs.Av1
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Format != StreamFormats.Av1) { return null; }
             Av1CodecConfigurationRecord record = Av1CodecConfigurationRecord.Read(stream.Configuration.Span);
-            if (record.Profile != 0 || record.BitDepth is not (8 or 10)) { return null; }
+            if (!record.SubsamplingX || !record.SubsamplingY) { return null; }
             Av1Configuration configuration = Av1Configuration.Read(stream.Configuration.Span);
             Av1SequenceHeader? sequence = configuration.Sequence;
             Formats.Video.Av1ObuReader reader = new(prefix, allowImplicitFinalSize: true);
@@ -71,7 +71,13 @@ namespace Mediana.Codecs.Av1
                 geometry.BitDepth, geometry.Monochrome ? null : geometry.BitDepth, true,
                 stream.AspectRatioDescription?.Resolve(aspect) ?? aspect, Av1VideoFormat.ReadColor(geometry))
             {
-                CodecProfile = new("Main", levelName),
+                CodecProfile = new(geometry.Profile switch
+                {
+                    0 => "Main",
+                    1 => "High",
+                    2 => "Professional",
+                    _ => throw new InvalidDataException("The AV1 sequence profile is reserved.")
+                }, levelName),
                 PixelFormat = Av1VideoFormat.ReadPixelFormat(geometry)
             };
             return new([description]);

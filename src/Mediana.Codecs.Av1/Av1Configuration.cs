@@ -8,7 +8,7 @@ using Mediana.Formats.Video;
 namespace Mediana.Codecs.Av1
 {
     internal readonly record struct Av1Configuration(Av1SequenceHeader? Sequence, bool Monochrome, int ChromaPosition, int Level, bool Tier,
-        int BitDepth = 8, bool HasConfigurationRecord = true, int OperatingPointIndex = 0)
+        int BitDepth = 8, bool HasConfigurationRecord = true, int OperatingPointIndex = 0, int Profile = 0)
     {
         internal static Av1Configuration Read(EncodedStreamInfo stream, int operatingPointIndex = 0)
         {
@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Av1
             {
                 Av1SequenceHeader header = Av1SequenceHeader.Parse(stream.Configuration.Span, operatingPointIndex);
                 return new(header, header.Monochrome, header.ChromaPosition, header.Tools.Level, header.Tools.Tier,
-                    header.BitDepth, HasConfigurationRecord: false, OperatingPointIndex: operatingPointIndex);
+                    header.BitDepth, HasConfigurationRecord: false, OperatingPointIndex: operatingPointIndex, Profile: header.Profile);
             }
             return Read(stream.Configuration.Span, operatingPointIndex);
         }
@@ -24,9 +24,9 @@ namespace Mediana.Codecs.Av1
         internal static Av1Configuration Read(ReadOnlySpan<byte> encoded, int operatingPointIndex = 0)
         {
             Av1CodecConfigurationRecord record = Av1CodecConfigurationRecord.Read(encoded);
-            if (record.Profile != 0 || record.BitDepth is not (8 or 10) || !record.SubsamplingX || !record.SubsamplingY)
+            if (!record.SubsamplingX || !record.SubsamplingY)
             {
-                throw new NotSupportedException("AV1 reconstruction requires Main-profile eight- or ten-bit 4:2:0 or monochrome samples.");
+                throw new NotSupportedException("AV1 reconstruction currently requires 4:2:0 or monochrome samples.");
             }
             Av1SequenceHeader? sequence = null;
             Av1ObuReader obus = new(encoded[Av1CodecConfigurationRecord.HeaderBytes..], allowImplicitFinalSize: false);
@@ -48,7 +48,7 @@ namespace Mediana.Codecs.Av1
                 count++;
             }
             Av1Configuration configuration = new(sequence, record.Monochrome, record.ChromaPosition, record.Level, record.HighTier, record.BitDepth,
-                OperatingPointIndex: operatingPointIndex);
+                OperatingPointIndex: operatingPointIndex, Profile: record.Profile);
             if (sequence is Av1SequenceHeader header)
             {
                 configuration.Validate(header);
@@ -58,7 +58,7 @@ namespace Mediana.Codecs.Av1
 
         internal void Validate(Av1SequenceHeader sequence)
         {
-            if (HasConfigurationRecord && (sequence.BitDepth != BitDepth || sequence.Monochrome != Monochrome ||
+            if (HasConfigurationRecord && (sequence.Profile != Profile || sequence.BitDepth != BitDepth || sequence.Monochrome != Monochrome ||
                 sequence.ChromaPosition != ChromaPosition || sequence.Tools.Level != Level || sequence.Tools.Tier != Tier))
             {
                 throw new InvalidDataException("The AV1 sequence header does not match its codec configuration record.");

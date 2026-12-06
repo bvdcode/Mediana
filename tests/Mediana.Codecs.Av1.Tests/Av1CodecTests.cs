@@ -128,7 +128,7 @@ namespace Mediana.Codecs.Av1.Tests
 
         [Theory]
         [InlineData("81200000")]
-        [InlineData("81407C00")]
+        [InlineData("81404800")]
         public void UnsupportedProfileFailsBeforeAllocation(string configuration)
         {
             EncodedStreamInfo stream = new(3, MediaKind.Video, "av1", StreamFormats.Av1, new(1, 25), Convert.FromHexString(configuration));

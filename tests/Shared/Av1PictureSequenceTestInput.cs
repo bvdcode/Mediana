@@ -64,6 +64,7 @@ namespace Mediana.Tests
                             {
                                 8 => VideoPixelFormat.Yuv420P8,
                                 10 => VideoPixelFormat.Yuv420P10,
+                                12 => VideoPixelFormat.Yuv420P12,
                                 _ => throw new InvalidDataException("The AV1 picture reference has an unsupported sample precision.")
                             };
                             Require(frame.Format.PixelFormat == expectedFormat);

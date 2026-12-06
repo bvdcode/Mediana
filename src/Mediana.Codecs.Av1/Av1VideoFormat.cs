@@ -11,6 +11,7 @@ namespace Mediana.Codecs.Av1
     {
         private static readonly VideoPixelFormat Gray8 = new("gray8", new VideoPlaneFormat(1, 1, 1));
         private static readonly VideoPixelFormat Gray10 = new("gray10", new VideoPlaneFormat(1, 1, 2));
+        private static readonly VideoPixelFormat Gray12 = new("gray12", new VideoPlaneFormat(1, 1, 2));
 
         internal static VideoFormat Create(Av1FrameHeader header, EncodedStreamInfo stream)
         {
@@ -45,9 +46,11 @@ namespace Mediana.Codecs.Av1
             {
                 (true, 8) => Gray8,
                 (true, 10) => Gray10,
+                (true, 12) => Gray12,
                 (false, 8) => VideoPixelFormat.Yuv420P8,
                 (false, 10) => VideoPixelFormat.Yuv420P10,
-                _ => throw new NotSupportedException("AV1 reconstruction requires eight- or ten-bit Main-profile samples.")
+                (false, 12) => VideoPixelFormat.Yuv420P12,
+                _ => throw new InvalidDataException("The AV1 pixel format is invalid.")
             };
 
         internal static PlaneLayout[] Layout(Av1SequenceHeader geometry)
@@ -55,8 +58,8 @@ namespace Mediana.Codecs.Av1
             int sampleBytes = geometry.BitDepth switch
             {
                 8 => 1,
-                10 => 2,
-                _ => throw new NotSupportedException("AV1 reconstruction requires eight- or ten-bit Main-profile samples.")
+                10 or 12 => 2,
+                _ => throw new InvalidDataException("The AV1 sample depth is invalid.")
             };
             int stride = checked(geometry.Stride * sampleBytes);
             int rowBytes = checked(geometry.Width * sampleBytes);

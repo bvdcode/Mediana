@@ -1,5 +1,5 @@
-Managed AV1 reconstruction currently covers Main-profile eight- and ten-bit intra and inter pictures with lossless or quantized
-transforms, monochrome or 4:2:0, with uniform/nonuniform tile grids inside a
+Managed AV1 reconstruction covers monochrome and 4:2:0 intra and inter pictures
+with lossless or quantized transforms and uniform/nonuniform tile grids inside a
 complete FRAME OBU or separate FRAME_HEADER and TILE_GROUP OBUs with optional
 matching REDUNDANT_FRAME_HEADER OBUs. The public factory accepts version-one av1C configuration or the opening
 sequence header supplied by `Mediana.Containers.Av1`. Packets contain sized OBUs or an implicit final OBU extent. Hidden key pictures, eight reference slots and
@@ -7,7 +7,9 @@ show-existing display are supported, including multiple hidden/visible frame
 OBUs in one access unit. Reference display retains the existing pixel buffer;
 reset and disposal release references independently of returned frames.
 Output keeps native planar samples, packet timing,
-render aspect ratio and codec color labels without copying pixel storage.
+render aspect ratio and codec color labels without copying pixel storage. Main
+supports eight- and ten-bit samples. Professional supports twelve-bit 4:2:0 and
+eight-, ten- and twelve-bit monochrome samples.
 
 `Av1DecoderOptions.OperatingPointIndex` selects a zero-based operating point
 in the sequence header. The default is point zero. The decoder keeps reference

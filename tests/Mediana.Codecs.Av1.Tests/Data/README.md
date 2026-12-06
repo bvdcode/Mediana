@@ -736,3 +736,11 @@ The corpus contains 313,152 expected output samples. Intermediate values span
 both reference pictures, compare every mask byte, and require zero managed
 allocations during warmed calls. The same corpus runs with normal and disabled
 hardware intrinsics and in a strict portable Native AOT executable.
+
+## Professional profile at twelve bits
+
+`professional420.obu` and `professionalMono.obu` contain six 50×42 pictures
+from FFmpeg 6.1.1 `testsrc2` at 12 fps, formatted as `yuv420p12le` and
+`gray12le`. libaom encodes with one thread, GOP 12, `cpu-used 6`, no lookahead
+and CRF 27. The corresponding `.sha256` records contain the six visible
+native frame hashes from libdav1d in presentation order.
