@@ -1,0 +1,294 @@
+{
+  "revision": "2522c6d7",
+  "mediana_sha256": "fa2ba4245922bf758cd53c5a6ddb0c99cf3919d4ea1d6d1840bdfb3db1866958",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "opus-decode-ogg",
+      "input": "tones_opus_48000_stereo.opus",
+      "output_extension": ".f32le",
+      "description": "FATE stereo CELT Opus",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "libopus",
+          "-request_sample_fmt",
+          "flt",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_f32le",
+          "-f",
+          "f32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "26135d46f1e3ce408e3d32a3f0149297c5423b141f31bf652714c4841aa5eae7"
+    },
+    {
+      "id": "opus-decode-silk-ogg",
+      "input": "speech-silk.opus",
+      "output_extension": ".f32le",
+      "description": "Mono SILK Opus derived from FATE Vorbis speech",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "libopus",
+          "-request_sample_fmt",
+          "flt",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_f32le",
+          "-f",
+          "f32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "14426468ccc784e204003fb9f5ee54ed0ab419ae07ab4a79b0aaef9119c67d1b"
+    },
+    {
+      "id": "opus-decode-hybrid-ogg",
+      "input": "speech-hybrid.opus",
+      "output_extension": ".f32le",
+      "description": "Mono hybrid Opus derived from FATE Vorbis speech",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "libopus",
+          "-request_sample_fmt",
+          "flt",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_f32le",
+          "-f",
+          "f32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "b52b70970c91ade110e82902bd20c3826c04a1caaa3ec85b261f2385f009568b"
+    },
+    {
+      "id": "vorbis-decode-ogg",
+      "input": "vorbis_chapter_extension_demo.ogg",
+      "output_extension": ".f32le",
+      "description": "FATE mono Vorbis chapter demonstration",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "vorbis",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_f32le",
+          "-f",
+          "f32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "b3490672085ff1377f6d23f2d4738129a1b96d3e735711654f535f42228730df"
+    },
+    {
+      "id": "vorbis-decode-stereo-ogg",
+      "input": "tos.ogg",
+      "output_extension": ".f32le",
+      "description": "FATE stereo Vorbis sample",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "vorbis",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_f32le",
+          "-f",
+          "f32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "2e9e3aa9b7212698c6dbc0ebc64a48bd3d7c69a0bb71699a08e74bb1785216c1"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "opus-decode-ogg",
+      "filename": "tones_opus_48000_stereo.opus",
+      "bytes": 31791,
+      "sha256": "26135d46f1e3ce408e3d32a3f0149297c5423b141f31bf652714c4841aa5eae7"
+    },
+    {
+      "case": "opus-decode-silk-ogg",
+      "filename": "speech-silk.opus",
+      "bytes": 40949,
+      "sha256": "14426468ccc784e204003fb9f5ee54ed0ab419ae07ab4a79b0aaef9119c67d1b"
+    },
+    {
+      "case": "opus-decode-hybrid-ogg",
+      "filename": "speech-hybrid.opus",
+      "bytes": 91655,
+      "sha256": "b52b70970c91ade110e82902bd20c3826c04a1caaa3ec85b261f2385f009568b"
+    },
+    {
+      "case": "vorbis-decode-ogg",
+      "filename": "vorbis_chapter_extension_demo.ogg",
+      "bytes": 106967,
+      "sha256": "b3490672085ff1377f6d23f2d4738129a1b96d3e735711654f535f42228730df"
+    },
+    {
+      "case": "vorbis-decode-stereo-ogg",
+      "filename": "tos.ogg",
+      "bytes": 40295,
+      "sha256": "2e9e3aa9b7212698c6dbc0ebc64a48bd3d7c69a0bb71699a08e74bb1785216c1"
+    }
+  ]
+}

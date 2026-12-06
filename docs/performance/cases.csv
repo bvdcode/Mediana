@@ -129,10 +129,14 @@ mjpeg-encode-video,avi;mjpeg,encode,Source sequence to Motion JPEG AVI at compar
 ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
 av1-obu-read,av1-obu,read,Read access units from an Argon low-overhead OBU stream,FFmpeg OBU,ordinary,results/2026-12-06-video-corpus/README.md
 av1-annexb-read,av1-annexb,read,Read temporal units from an Argon Annex B stream,FFmpeg AV1 Annex B,ordinary,results/2026-12-06-video-corpus/README.md
-opus-decode-ogg,ogg;opus-silk;opus-celt;opus-hybrid,decode,Whole Opus Ogg track to PCM with sample count and alignment checks,FFmpeg / libopus,ordinary,results/2026-12-06-video-corpus/README.md
-opus-encode-ogg,ogg;opus-silk;opus-celt;opus-hybrid,encode,Source track to Ogg Opus at comparable bitrate and decoded quality,FFmpeg / libopus,ordinary,results/2026-12-06-video-corpus/README.md
-vorbis-decode-ogg,ogg;vorbis,decode,Whole Vorbis Ogg track to PCM with sample count and alignment checks,FFmpeg Vorbis,ordinary,results/2026-12-06-video-corpus/README.md
-vorbis-encode-ogg,ogg;vorbis,encode,Source track to Ogg Vorbis at comparable bitrate and decoded quality,FFmpeg / libvorbis,ordinary,results/2026-12-06-video-corpus/README.md
+opus-decode-ogg,ogg;opus-celt,decode,"FATE stereo tones, CELT packets to Float32 PCM",FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-decode-silk-ogg,ogg;opus-silk,decode,Full FATE speech-derived mono SILK track to Float32 PCM,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-decode-hybrid-ogg,ogg;opus-hybrid,decode,Full FATE speech-derived mono hybrid Opus track to Float32 PCM,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-encode-ogg,ogg;opus-silk,encode,Mono speech to Ogg SILK Opus at 16 kbit/s,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-encode-hybrid-ogg,ogg;opus-hybrid,encode,Mono speech to Ogg hybrid Opus at 36 kbit/s,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+vorbis-decode-ogg,ogg;vorbis,decode,FATE mono chapter demonstration to Float32 PCM,FFmpeg 6.1.1 native Vorbis,ordinary,results/2026-12-06-ogg-float-audio/README.md
+vorbis-decode-stereo-ogg,ogg;vorbis,decode,FATE stereo tos.ogg to Float32 PCM,FFmpeg 6.1.1 native Vorbis,ordinary,results/2026-12-06-ogg-float-audio/README.md
+vorbis-encode-ogg,ogg;vorbis,encode,Mono speech to Ogg Vorbis at quality 4,FFmpeg 6.1.1 / libvorbis 1.3.7,ordinary,results/2026-12-06-ogg-float-audio/README.md
 alac-decode-m4a,mp4-classic;alac,decode,Complete stereo FATE inside.m4a to native PCM32 SHA-256,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
 alac-encode-m4a,mp4-classic;alac,encode,FATE inside stereo PCM16 to ALAC M4A with exact PCM round trip,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
 ac3-decode-track,ac3,decode,Whole AC-3 track to channel-aligned PCM,FFmpeg AC-3,ordinary,results/2026-12-06-video-corpus/README.md
