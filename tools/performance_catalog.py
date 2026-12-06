@@ -20,6 +20,7 @@ PERFORMANCE_PAGES = {
     "video-avc.md": set(),
     "video-avc-annexb.md": set(),
     "video-av1.md": set(),
+    "video-av1-profiles.md": set(),
     "video-intra.md": set(),
     "video-mpeg.md": set(),
     "video-vpx.md": set(),
@@ -43,6 +44,8 @@ VIDEO_DECODE_PAGES = {
     "VP8": "video-vpx.md",
     "VP9": "video-vpx.md",
 }
+
+AV1_EXTENDED_VARIANTS = {"av1-high", "av1-professional", "av1-scalable"}
 
 
 @dataclass(frozen=True)
@@ -189,6 +192,10 @@ def group_comparisons(
                     page = codec_pages.pop()
                     if page == "video-avc.md" and "avc-annexb" in formats:
                         page = "video-avc-annexb.md"
+                    elif page == "video-av1.md" and AV1_EXTENDED_VARIANTS.intersection(
+                        formats
+                    ):
+                        page = "video-av1-profiles.md"
         groups[page].append(item)
     return groups
 

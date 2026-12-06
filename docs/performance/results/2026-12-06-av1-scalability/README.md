@@ -1,6 +1,6 @@
 # Scalable AV1 on Argon
 
-[AV1 decode comparisons](../../video-av1.md) · [AV1 order-hint results](../2026-12-06-av1-motion-order-hint/README.md)
+[AV1 profiles and scalability](../../video-av1-profiles.md) · [AV1 order-hint results](../2026-12-06-av1-motion-order-hint/README.md)
 
 ## Coverage
 

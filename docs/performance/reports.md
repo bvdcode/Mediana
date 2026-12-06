@@ -14,7 +14,8 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 ## Video codecs and transcoding
 
 - [H.264 decoding, encoding and transcoding](reports-avc.md)
-- [AV1, HEVC, VP8, VP9, MPEG and MJPEG](reports-video.md)
+- [AV1 reports](reports-av1.md)
+- [HEVC, VP8, VP9, MPEG and MJPEG](reports-video.md)
 
 ## Streaming
 

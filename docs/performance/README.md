@@ -9,7 +9,8 @@ show an empty result.
 ## Workloads
 
 - Video decoding · [H.264](video-avc.md) · [H.264 Annex B](video-avc-annexb.md) ·
-  [AV1](video-av1.md) · [MPEG video](video-mpeg.md) · [VP8 and VP9](video-vpx.md) ·
+  [AV1 Main](video-av1.md) · [AV1 High, Professional and scalability](video-av1-profiles.md) ·
+  [MPEG video](video-mpeg.md) · [VP8 and VP9](video-vpx.md) ·
   [Intra-frame codecs](video-intra.md) · [HEVC and other codecs](video.md)
 - [Video encoding and transcoding](video-encoding.md)
 - [Audio codecs and processing](audio.md)

@@ -87,6 +87,10 @@ class PerformanceCatalogTests(unittest.TestCase):
                 ("avc-decode", "mov;avc-main", "decode"),
                 ("avc-elementary-decode", "avc-annexb;avc-main;avc-interlaced", "decode"),
                 ("avc-elementary-encode", "avc-annexb;avc-main", "encode"),
+                ("av1-high-decode", "av1-high", "decode"),
+                ("av1-professional-decode", "av1-professional", "decode"),
+                ("av1-scalable-decode", "av1;av1-scalable", "decode"),
+                ("av1-professional-encode", "av1-professional", "encode"),
             )
         ]
         names = {
@@ -94,6 +98,9 @@ class PerformanceCatalogTests(unittest.TestCase):
             "prores-422": "ProRes",
             "prores-4444": "ProRes",
             "av1": "AV1",
+            "av1-high": "AV1",
+            "av1-professional": "AV1",
+            "av1-scalable": "AV1",
             "mpeg2": "MPEG-2 Video",
             "mpeg4": "MPEG-4 Visual",
             "vp9": "VP9",
@@ -106,12 +113,13 @@ class PerformanceCatalogTests(unittest.TestCase):
         kinds["avc-annexb"] = "framing"
         groups = group_comparisons(cases, kinds, names)
         self.assertEqual(groups["video-intra.md"], [cases[0]])
-        self.assertEqual(groups["video-encoding.md"], [cases[1], cases[7]])
+        self.assertEqual(groups["video-encoding.md"], [cases[1], cases[7], cases[11]])
         self.assertEqual(groups["video.md"], [cases[2]])
         self.assertEqual(groups["video-mpeg.md"], [cases[3]])
         self.assertEqual(groups["video-vpx.md"], [cases[4]])
         self.assertEqual(groups["video-avc.md"], [cases[5]])
         self.assertEqual(groups["video-avc-annexb.md"], [cases[6]])
+        self.assertEqual(groups["video-av1-profiles.md"], cases[8:11])
 
     def test_published_medians_match_individual_measurements(self) -> None:
         with (self.root / "formats/catalog.csv").open(newline="") as stream:
