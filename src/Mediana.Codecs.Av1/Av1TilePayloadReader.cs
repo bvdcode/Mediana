@@ -8,17 +8,20 @@ namespace Mediana.Codecs.Av1
         private readonly Av1TileInfo info;
         private readonly bool frameObu;
         private readonly ReadOnlySpan<byte> primaryHeader;
+        private readonly Av1ObuLayer layer;
         private Av1ObuReader obus;
         private Av1TileGroupReader group;
         private bool readingGroup;
         private bool completed;
         private int nextTile;
 
-        internal Av1TilePayloadReader(ReadOnlySpan<byte> encoded, Av1TileInfo info, bool frameObu, ReadOnlySpan<byte> primaryHeader = default)
+        internal Av1TilePayloadReader(ReadOnlySpan<byte> encoded, Av1TileInfo info, bool frameObu, ReadOnlySpan<byte> primaryHeader = default,
+            Av1ObuLayer layer = default)
         {
             this.info = info;
             this.frameObu = frameObu;
             this.primaryHeader = primaryHeader;
+            this.layer = layer;
             obus = frameObu ? default : new(encoded);
             group = frameObu ? new(encoded, info, 0, true) : default;
             readingGroup = frameObu;
@@ -43,10 +46,12 @@ namespace Mediana.Codecs.Av1
                         switch (type)
                         {
                             case 4:
+                                ValidateLayer();
                                 group = new(payload, info, nextTile, false);
                                 readingGroup = true;
                                 break;
                             case 7:
+                                ValidateLayer();
                                 ValidateRedundantHeader(payload);
                                 continue;
                             case 0:
@@ -81,6 +86,14 @@ namespace Mediana.Codecs.Av1
             index = 0;
             encoded = default;
             return false;
+        }
+
+        private readonly void ValidateLayer()
+        {
+            if (layer != obus.Layer)
+            {
+                throw new InvalidDataException("An AV1 tile group or redundant header must use the layer of its frame header.");
+            }
         }
 
         private void ValidateRedundantHeader(ReadOnlySpan<byte> payload)

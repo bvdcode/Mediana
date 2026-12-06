@@ -5,7 +5,8 @@ namespace Mediana.Codecs.Av1
 {
     internal readonly record struct Av1SequenceHeader(int Width, int Height, bool Monochrome, bool SeparateUvDeltaQ, int ChromaPosition, bool Superblock128,
         bool FilterIntra, bool IntraEdgeFilter, bool SuperResolution, bool Cdef, bool Restoration, bool FilmGrain, bool FullRange,
-        int ColorPrimaries, int TransferCharacteristics, int MatrixCoefficients, Av1SequenceTools Tools, Av1SequenceTiming? Timing = null, int BitDepth = 8)
+        int ColorPrimaries, int TransferCharacteristics, int MatrixCoefficients, Av1SequenceTools Tools, Av1SequenceTiming? Timing = null, int BitDepth = 8,
+        int OperatingPointIdc = 0)
     {
         internal const int MaximumCflLumaExtent = 32;
 
@@ -58,7 +59,7 @@ namespace Mediana.Codecs.Av1
             _ => throw new ArgumentOutOfRangeException(nameof(plane))
         };
 
-        internal static Av1SequenceHeader Parse(ReadOnlySpan<byte> encoded)
+        internal static Av1SequenceHeader Parse(ReadOnlySpan<byte> encoded, int operatingPointIndex = 0)
         {
             Av1BitReader bits = new(encoded);
             int profile = bits.Read(3);
@@ -74,15 +75,20 @@ namespace Mediana.Codecs.Av1
             }
             int level;
             bool tier;
+            int operatingPointIdc = 0;
             Av1SequenceTiming? timing = null;
             if (reduced)
             {
+                Av1SequenceTiming.ValidateSelection(operatingPointIndex, 1);
                 level = bits.Read(5);
                 tier = false;
             }
             else
             {
-                timing = Av1SequenceTiming.Read(ref bits, out level, out tier);
+                timing = Av1SequenceTiming.Read(ref bits, operatingPointIndex, out Av1OperatingPoint defaultPoint, out Av1OperatingPoint selected);
+                level = defaultPoint.Level;
+                tier = defaultPoint.Tier;
+                operatingPointIdc = selected.Idc;
             }
             int widthBits = bits.Read(4) + 1;
             int heightBits = bits.Read(4) + 1;
@@ -136,7 +142,7 @@ namespace Mediana.Codecs.Av1
             bool filmGrain = bits.Flag();
             bits.Finish();
             return new(width, height, monochrome, separateUv, chromaPosition, largeSuperblock, filterIntra, edgeFilter, superResolution, cdef, restoration,
-                filmGrain, fullRange, primaries, transfer, matrix, tools, timing, bitDepth);
+                filmGrain, fullRange, primaries, transfer, matrix, tools, timing, bitDepth, operatingPointIdc);
         }
 
         private static Av1SequenceTools ReadTools(ref Av1BitReader bits, bool reduced, int widthBits, int heightBits, int level, bool tier, int frameIdBits, int deltaIdBits)

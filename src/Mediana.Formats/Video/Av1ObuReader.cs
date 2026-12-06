@@ -10,6 +10,7 @@ namespace Mediana.Formats.Video
         private int offset;
 
         public readonly int ByteOffset => offset;
+        public bool HasExtension { get; private set; }
         public int TemporalId { get; private set; }
         public int SpatialId { get; private set; }
 
@@ -32,9 +33,10 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("The AV1 OBU forbidden or reserved bit is set.");
             }
             type = (header >> 3) & 15;
+            HasExtension = (header & 4) != 0;
             TemporalId = 0;
             SpatialId = 0;
-            if ((header & 4) != 0)
+            if (HasExtension)
             {
                 if (offset == data.Length)
                 {

@@ -8,10 +8,11 @@ namespace Mediana.Codecs.Av1
     {
         internal Av1SequenceHeader PixelGeometry => SuperResolution.PixelGeometry(Geometry);
 
-        internal static Av1FrameHeader Parse(ReadOnlySpan<byte> encoded, Av1SequenceHeader sequence, Av1ReferencePictures references, bool separateHeader = false)
+        internal static Av1FrameHeader Parse(ReadOnlySpan<byte> encoded, Av1SequenceHeader sequence, Av1ReferencePictures references, bool separateHeader = false,
+            Av1ObuLayer layer = default)
         {
             Av1BitReader bits = new(encoded);
-            Av1FrameContext context = Av1FrameContext.Read(ref bits, sequence, references);
+            Av1FrameContext context = Av1FrameContext.Read(ref bits, sequence, references, layer);
             sequence = context.Geometry;
             bool disableCdfUpdate = context.DisableCdfUpdate;
             bool disableFrameEndUpdate = sequence.Tools.ReducedStillPicture || disableCdfUpdate || bits.Flag();

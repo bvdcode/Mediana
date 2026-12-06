@@ -9,6 +9,13 @@ reset and disposal release references independently of returned frames.
 Output keeps native planar samples, packet timing,
 render aspect ratio and codec color labels without copying pixel storage.
 
+`Av1DecoderOptions.OperatingPointIndex` selects a zero-based operating point
+in the sequence header. The default is point zero. The decoder keeps reference
+pictures from the selected layers and normally returns the last shown picture
+in each temporal unit. `OutputAllSpatialLayers` returns every shown picture
+in spatial-layer order. These pictures share the input packet's timing. Drain
+all pending pictures before submitting the next packet.
+
 Ten-bit output stores each sample in the low ten bits of a native-endian
 unsigned 16-bit word. Tile reconstruction, prediction, transforms and frame
 filters share typed implementations with the eight-bit path. Pixel strides and

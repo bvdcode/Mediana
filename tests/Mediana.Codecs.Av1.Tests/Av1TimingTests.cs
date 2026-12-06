@@ -131,20 +131,25 @@ namespace Mediana.Codecs.Av1.Tests
             Assert.Equal(new FrameRate(1, uint.MaxValue), timing.FrameRate);
         }
 
-        [Fact]
-        public void BaseLayerRemovalTimesFollowEveryApplicableOperatingPoint()
+        [Theory]
+        [InlineData(0, 0, uint.MaxValue)]
+        [InlineData(0, 2, 123U)]
+        [InlineData(1, 1, 123U)]
+        public void RemovalTimesFollowEveryApplicableOperatingPoint(int layerId, int selectedPoint, uint selectedTime)
         {
             string prefix = "1" + Unsigned(1, 32) + Unsigned(25, 32) + "0" + "1" +
                 Unsigned(31, 5) + Unsigned(1, 32) + Unsigned(31, 5) + Unsigned(31, 5) + "1" + Unsigned(2, 5);
-            string points = Point(0, uint.MaxValue, 1) + Point(0x202, 2, 2) + Point(0x101, 3, 3);
+            string points = Point(0x303, uint.MaxValue, 1) + Point(0x202, 2, 2) + Point(0x101, 3, 3);
             Av1BitReader bits = Reader(prefix + points + "1" + Unsigned(uint.MaxValue, 32) + Unsigned(123, 32) + "101");
-            Av1SequenceTiming timing = Assert.IsType<Av1SequenceTiming>(Av1SequenceTiming.Read(ref bits, out int level, out bool tier));
-            Assert.Equal(0, level);
-            Assert.False(tier);
+            Av1SequenceTiming timing = Assert.IsType<Av1SequenceTiming>(Av1SequenceTiming.Read(ref bits, selectedPoint,
+                out Av1OperatingPoint defaultPoint, out Av1OperatingPoint selected));
+            Assert.Equal(0, defaultPoint.Level);
+            Assert.False(defaultPoint.Tier);
             Assert.Equal(3, timing.OperatingPoints.Length);
+            Assert.Equal(timing.OperatingPoints[selectedPoint], selected);
             Assert.Equal(uint.MaxValue, timing.OperatingPoints[0].DecoderBufferDelay);
             Assert.Equal(3, timing.OperatingPoints[2].InitialDisplayDelay);
-            Assert.Equal(uint.MaxValue, timing.ReadBufferRemovalTime(ref bits));
+            Assert.Equal(selectedTime, timing.ReadBufferRemovalTime(ref bits, new(true, layerId, layerId)));
             Assert.Equal(5, bits.Read(3));
         }
 

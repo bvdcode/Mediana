@@ -10,81 +10,35 @@ namespace Mediana.Codecs.Av1
         private readonly Av1ReferencePictures references = new();
         private Av1SequenceHeader? savedSequence = configuration?.Sequence;
 
-        internal Av1Picture Decode(ReadOnlySpan<byte> encoded, CancellationToken cancellationToken = default)
+        internal Av1Picture Decode(ReadOnlySpan<byte> encoded, CancellationToken cancellationToken = default) =>
+            DecodeSelected(encoded, out _, cancellationToken) ?? throw new InvalidDataException("The AV1 frame is outside the selected operating point.");
+
+        internal Av1Picture? DecodeSelected(ReadOnlySpan<byte> encoded, out Av1ObuLayer layer, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(allocator);
             cancellationToken.ThrowIfCancellationRequested();
-            Av1ObuReader obus = new(encoded);
             Av1SequenceHeader? sequence = savedSequence;
-            bool hasSequence = false;
-            ReadOnlySpan<byte> frame = default;
-            bool separateHeader = false;
-            bool hasTileBody = false;
-            int frameEnd = 0;
-            while (obus.TryRead(out int type, out ReadOnlySpan<byte> payload))
+            Av1FrameUnit unit = Av1FrameUnit.Read(encoded, configuration, ref sequence, cancellationToken);
+            layer = unit.Layer;
+            if (sequence is not Av1SequenceHeader geometry)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                switch (type)
-                {
-                    case 1:
-                        if (hasSequence || !frame.IsEmpty)
-                        {
-                            throw new InvalidDataException("The AV1 access unit contains multiple sequence headers.");
-                        }
-                        sequence = Av1SequenceHeader.Parse(payload);
-                        configuration?.Validate(sequence.Value);
-                        hasSequence = true;
-                        break;
-                    case 2:
-                        break;
-                    case 3:
-                    case 6:
-                        if (sequence is null || !frame.IsEmpty)
-                        {
-                            throw new InvalidDataException("The AV1 access unit requires a sequence configuration and one frame.");
-                        }
-                        if (payload.IsEmpty)
-                        {
-                            throw new InvalidDataException("The AV1 frame OBU is empty.");
-                        }
-                        frame = payload;
-                        separateHeader = type == 3;
-                        frameEnd = obus.ByteOffset;
-                        break;
-                    case 4:
-                    case 7:
-                        if (frame.IsEmpty || !separateHeader)
-                        {
-                            throw new InvalidDataException("An AV1 tile group or redundant frame header requires a separate frame header.");
-                        }
-                        hasTileBody = true;
-                        break;
-                    case 8:
-                        throw new NotSupportedException("AV1 tile lists are not implemented.");
-                    case 0:
-                    case 5:
-                    case 9:
-                    case 10:
-                    case 11:
-                    case 12:
-                    case 13:
-                    case 14:
-                    case 15:
-                        break;
-                    default:
-                        throw new InvalidDataException("The AV1 OBU type is invalid.");
-                }
+                throw new InvalidDataException("The AV1 access unit is missing its sequence configuration.");
             }
-            if (sequence is not Av1SequenceHeader geometry || frame.IsEmpty)
+            if (!layer.IsSelected(geometry.OperatingPointIdc))
             {
-                throw new InvalidDataException("The AV1 access unit is missing its sequence or frame.");
+                savedSequence = sequence;
+                return null;
             }
-            if (separateHeader && !geometry.Tools.ReducedStillPicture && (frame[0] & 128) != 0)
+            unit.ValidatePicture();
+            bool separateHeader = unit.Type == 3;
+            ReadOnlySpan<byte> frame = unit.Payload;
+            if (!geometry.Tools.ReducedStillPicture && (frame[0] & 128) != 0)
             {
-                if (hasTileBody || (hasSequence && sequence != savedSequence))
+                if (!separateHeader || sequence != savedSequence)
                 {
                     throw new InvalidDataException("AV1 reference display requires an unchanged non-reduced sequence.");
                 }
+                unit.ValidateNoFollowingPictureData(cancellationToken);
                 Av1BitReader bits = new(frame);
                 _ = bits.Flag();
                 int reference = bits.Read(3);
@@ -96,13 +50,14 @@ namespace Mediana.Codecs.Av1
                 bits.Finish();
                 return references.Show(reference, new(presentationTime, null));
             }
-            Av1FrameHeader header = Av1FrameHeader.Parse(frame, geometry, references, separateHeader);
-            ReadOnlySpan<byte> tileData = separateHeader ? encoded[frameEnd..] : frame[header.TileOffset..];
+            if (!separateHeader) { unit.ValidateNoFollowingPictureData(cancellationToken); }
+            Av1FrameHeader header = Av1FrameHeader.Parse(frame, geometry, references, separateHeader, layer);
+            ReadOnlySpan<byte> tileData = separateHeader ? unit.Following : frame[header.TileOffset..];
             ReadOnlySpan<byte> primaryHeader = separateHeader ? frame : default;
             Av1Picture picture = header.Geometry.BitDepth switch
             {
-                8 => Reconstruct<byte>(header, tileData, primaryHeader, cancellationToken),
-                10 => Reconstruct<ushort>(header, tileData, primaryHeader, cancellationToken),
+                8 => Reconstruct<byte>(header, tileData, primaryHeader, layer, cancellationToken),
+                10 => Reconstruct<ushort>(header, tileData, primaryHeader, layer, cancellationToken),
                 _ => throw new NotSupportedException("AV1 reconstruction requires eight- or ten-bit Main-profile samples.")
             };
             savedSequence = sequence;

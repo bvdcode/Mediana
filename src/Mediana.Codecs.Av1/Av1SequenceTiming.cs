@@ -7,16 +7,18 @@ namespace Mediana.Codecs.Av1
     {
         private readonly Av1OperatingPoint[] operatingPoints;
 
-        private Av1SequenceTiming(Av1TimingInfo info, Av1DecoderModelInfo? decoderModel, ReadOnlySpan<Av1OperatingPoint> points)
+        private Av1SequenceTiming(Av1TimingInfo info, Av1DecoderModelInfo? decoderModel, ReadOnlySpan<Av1OperatingPoint> points, int selectedPoint)
         {
             Info = info;
             DecoderModel = decoderModel;
             operatingPoints = points.ToArray();
+            SelectedPoint = selectedPoint;
         }
 
         internal Av1TimingInfo Info { get; }
         internal Av1DecoderModelInfo? DecoderModel { get; }
         internal ReadOnlySpan<Av1OperatingPoint> OperatingPoints => operatingPoints;
+        private int SelectedPoint { get; }
 
         internal uint? ReadPresentationTime(ref Av1BitReader bits)
         {
@@ -27,23 +29,23 @@ namespace Mediana.Codecs.Av1
             return null;
         }
 
-        internal uint? ReadBufferRemovalTime(ref Av1BitReader bits)
+        internal uint? ReadBufferRemovalTime(ref Av1BitReader bits, Av1ObuLayer layer = default)
         {
             if (DecoderModel is not Av1DecoderModelInfo model || !bits.Flag()) { return null; }
             uint? selected = null;
             for (int index = 0; index < operatingPoints.Length; index++)
             {
                 Av1OperatingPoint point = operatingPoints[index];
-                if (point.DecoderBufferDelay.HasValue && point.IncludesBaseLayer)
+                if (point.DecoderBufferDelay.HasValue && layer.IsInOperatingPoint(point.Idc))
                 {
                     uint value = bits.ReadUnsigned(model.BufferRemovalTimeLength);
-                    if (index == 0) { selected = value; }
+                    if (index == SelectedPoint) { selected = value; }
                 }
             }
             return selected;
         }
 
-        internal static Av1SequenceTiming? Read(ref Av1BitReader bits, out int level, out bool tier)
+        internal static Av1SequenceTiming? Read(ref Av1BitReader bits, int selectedPoint, out Av1OperatingPoint defaultPoint, out Av1OperatingPoint selected)
         {
             Av1TimingInfo? timing = null;
             Av1DecoderModelInfo? model = null;
@@ -72,17 +74,22 @@ namespace Mediana.Codecs.Av1
                 int? displayDelay = initialDelay && bits.Flag() ? bits.Read(4) + 1 : null;
                 points[index] = new(idc, pointLevel, pointTier, decoderDelay, encoderDelay, lowDelay, displayDelay);
             }
-            if (!points[0].IncludesBaseLayer)
+            ValidateSelection(selectedPoint, count);
+            defaultPoint = points[0];
+            selected = points[selectedPoint];
+            return timing is Av1TimingInfo info ? new(info, model, points[..count], selectedPoint) : null;
+        }
+
+        internal static void ValidateSelection(int selectedPoint, int count)
+        {
+            if ((uint)selectedPoint >= (uint)count)
             {
-                throw new NotSupportedException("The first AV1 operating point does not include the supported base layer.");
+                throw new NotSupportedException("The selected AV1 operating point is absent from the sequence header.");
             }
-            level = points[0].Level;
-            tier = points[0].Tier;
-            return timing is Av1TimingInfo info ? new(info, model, points[..count]) : null;
         }
 
         public bool Equals(Av1SequenceTiming? other) => other is not null && Info == other.Info &&
-            DecoderModel == other.DecoderModel && OperatingPoints.SequenceEqual(other.OperatingPoints);
+            DecoderModel == other.DecoderModel && SelectedPoint == other.SelectedPoint && OperatingPoints.SequenceEqual(other.OperatingPoints);
 
         public override bool Equals(object? obj) => obj is Av1SequenceTiming other && Equals(other);
 
@@ -91,6 +98,7 @@ namespace Mediana.Codecs.Av1
             HashCode hash = new();
             hash.Add(Info);
             hash.Add(DecoderModel);
+            hash.Add(SelectedPoint);
             foreach (Av1OperatingPoint point in operatingPoints) { hash.Add(point); }
             return hash.ToHashCode();
         }

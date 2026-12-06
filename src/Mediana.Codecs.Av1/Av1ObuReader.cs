@@ -8,15 +8,8 @@ namespace Mediana.Codecs.Av1
         private Formats.Video.Av1ObuReader reader = new(encoded, allowImplicitFinalSize);
 
         internal readonly int ByteOffset => reader.ByteOffset;
+        internal readonly Av1ObuLayer Layer => new(reader.HasExtension, reader.TemporalId, reader.SpatialId);
 
-        internal bool TryRead(out int type, out ReadOnlySpan<byte> payload)
-        {
-            bool available = reader.TryRead(out type, out payload);
-            if (available && (reader.TemporalId != 0 || reader.SpatialId != 0))
-            {
-                throw new NotSupportedException("AV1 temporal and spatial scalability are not implemented.");
-            }
-            return available;
-        }
+        internal bool TryRead(out int type, out ReadOnlySpan<byte> payload) => reader.TryRead(out type, out payload);
     }
 }

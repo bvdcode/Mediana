@@ -33,7 +33,6 @@ namespace Mediana.Codecs.Av1
             Formats.Video.Av1ObuReader reader = new(prefix, allowImplicitFinalSize: true);
             while (reader.TryReadPrefix(out int type, out ReadOnlySpan<byte> payload, out bool complete))
             {
-                if (reader.SpatialId != 0 || reader.TemporalId != 0) { return null; }
                 if (type == 1)
                 {
                     if (!complete) { return null; }
@@ -42,14 +41,18 @@ namespace Mediana.Codecs.Av1
                 }
                 else if (type is 3 or 6 && sequence is Av1SequenceHeader opening && !payload.IsEmpty)
                 {
-                    return ReadPicture(stream, opening, payload);
+                    Av1ObuLayer layer = new(reader.HasExtension, reader.TemporalId, reader.SpatialId);
+                    if (layer.IsSelected(opening.OperatingPointIdc))
+                    {
+                        return ReadPicture(stream, opening, payload, layer);
+                    }
                 }
                 if (!complete) { break; }
             }
             return null;
         }
 
-        private static VideoStreamMetadata? ReadPicture(EncodedStreamInfo stream, Av1SequenceHeader sequence, ReadOnlySpan<byte> payload)
+        private static VideoStreamMetadata? ReadPicture(EncodedStreamInfo stream, Av1SequenceHeader sequence, ReadOnlySpan<byte> payload, Av1ObuLayer layer)
         {
             Av1BitReader bits = new(payload);
             if (!sequence.Tools.ReducedStillPicture &&
@@ -58,7 +61,7 @@ namespace Mediana.Codecs.Av1
                 return null;
             }
             bits = new(payload);
-            Av1FrameContext context = Av1FrameContext.Read(ref bits, sequence, new Av1ReferencePictures());
+            Av1FrameContext context = Av1FrameContext.Read(ref bits, sequence, new Av1ReferencePictures(), layer);
             Av1SequenceHeader geometry = context.SuperResolution.PixelGeometry(context.Geometry);
             SampleAspectRatio aspect = Av1VideoFormat.ReadAspectRatio(geometry, context.RenderWidth, context.RenderHeight);
             int level = geometry.Tools.Level;
