@@ -107,7 +107,7 @@ av1-decode-foreman-interpolation,mp4-classic;av1-main,decode,300-frame Foreman C
 av1-decode-motion-main10-interpolation,mp4-classic;av1-main,decode,144-frame 960×540 AV1 Main 10-bit with SIMD motion interpolation,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-interpolation/README.md
 av1-decode-main10,mp4-classic;av1-main,decode,Sustained AV1 Main 10-bit sequence to native frame hashes,FFmpeg / libdav1d,heavy,results/2026-12-06-video-corpus/README.md
 av1-decode-high,av1-high,decode,Argon AV1 High 4:4:4 sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
-av1-decode-professional,av1-professional,decode,Argon AV1 Professional high-bit-depth sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
+av1-decode-professional,av1-professional,decode,Argon AV1 Professional 4:2:2 and 4:4:4 sequences to native picture output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-professional-420/README.md
 av1-encode-foreman-main8,mp4-classic;av1-main,encode,300-frame Foreman CIF to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-video-corpus/README.md
 av1-encode-uvg-bosphorus,mp4-classic;av1-main,encode,120-frame 1920×1080 UVG Bosphorus to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,heavy,results/2026-12-06-av1-uvg/README.md
 hevc-decode-main,mp4-classic;hevc-main,decode,Complete 300-frame Foreman CIF HEVC Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
@@ -238,3 +238,6 @@ av1-decode-argon-nonbase-point,av1-obu;av1-scalable,decode,Complete Argon Main A
 av1-decode-argon-two-spatial-layers,av1-obu;av1-scalable,decode,Complete Argon Main AV1 OBU with two spatial layers and decoder model timing,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-scalability/README.md
 av1-decode-argon-nonadjacent-spatial-layers,av1-obu;av1-scalable,decode,Complete Argon Main AV1 OBU selecting nonadjacent spatial layers,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-scalability/README.md
 av1-decode-argon-base-point,av1-obu;av1-scalable,decode,Complete Argon Main AV1 OBU selecting only its base-layer operating point,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-scalability/README.md
+av1-decode-argon-professional-420-12,av1-annexb;av1-professional,decode,Complete Argon AV1 Professional twelve-bit 4:2:0 Annex B picture,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-professional-420/README.md
+av1-decode-argon-professional-12-short,av1-annexb;av1-professional,decode,Complete ten-picture Argon AV1 Professional twelve-bit monochrome Annex B sequence,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-professional-420/README.md
+av1-decode-argon-professional-monochrome,av1-obu;av1-professional,decode,Complete 24-picture Argon AV1 Professional twelve-bit monochrome OBU with changing picture dimensions,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-professional-420/README.md

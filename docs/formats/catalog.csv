@@ -204,7 +204,7 @@ vp9-p2,"AV1, AV2 and VPx video",VP9,"Profile 2, 10/12-bit 4:2:0",video-codec,.iv
 vp9-p3,"AV1, AV2 and VPx video",VP9,"Profile 3, 10/12-bit other sampling",video-codec,.ivf,B,webm,Managed profile 3 decoding with native high precision and sampling. [API](../vp9.md).
 av1-main,"AV1, AV2 and VPx video",AV1,Main profile,video-codec,.obu .ivf,A,av1,8-bit and 10-bit Main intra/inter decoding and indexed MP4/Matroska seeking. [API](../../src/Mediana.Codecs.Av1/README.md).
 av1-high,"AV1, AV2 and VPx video",AV1,High profile,video-codec,.obu .ivf,B,av1,
-av1-professional,"AV1, AV2 and VPx video",AV1,Professional profile,video-codec,.obu .ivf,B,av1,
+av1-professional,"AV1, AV2 and VPx video",AV1,Professional profile,video-codec,.obu .ivf,B,av1,"Decode twelve-bit 4:2:0 and monochrome at eight, ten and twelve bits. 4:2:2, 4:4:4 and RGB remain open."
 av1-scalable,"AV1, AV2 and VPx video",AV1,Operating points and scalable streams,video-codec,.obu .ivf,B,av1,"Film grain, super-resolution and temporal/spatial layers need explicit tool coverage."
 av2,"AV1, AV2 and VPx video",AV2,Versioned AOM bitstream,video-codec,.obu,C,av2,Pin the published bitstream revision and profile before implementation.
 mpeg1-video,MPEG and other inter-frame video,MPEG-1 Video,ISO/IEC 11172-2,video-codec,.m1v .mpg,B,mpeg-video,

@@ -412,7 +412,7 @@ av1-main,decode,partial,partial,partial,partial,partial,partial,../../src/Median
 av1-main,encode,planned,planned,planned,planned,planned,planned,
 av1-high,decode,planned,planned,planned,planned,planned,planned,
 av1-high,encode,planned,planned,planned,planned,planned,planned,
-av1-professional,decode,planned,planned,planned,planned,planned,planned,
+av1-professional,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-av1-professional-420/README.md
 av1-professional,encode,planned,planned,planned,planned,planned,planned,
 av1-scalable,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-av1-scalability/README.md
 av1-scalable,encode,planned,planned,planned,planned,planned,planned,
