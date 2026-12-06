@@ -138,8 +138,38 @@ mediana -i animation.gif frame.png --time-ms 120
 mediana -i animation.webp output.webp --animate
 ```
 
-Metadata-only [PCX and PSD/PSB inspection](image-inspection.md) is registered
-separately from raster decoders and exposes original embedded JPEG previews.
+### Specialized image previews
+
+- **INSP** displays the leading JPEG from an Insta360 photograph with a recognized
+  camera trailer. The preview uses the stored projection. The decoder shares
+  the existing JPEG registration and retains the JPEG metadata.
+- **PSD and PSB** display the largest embedded JPEG or raw RGB thumbnail using
+  its stored dimensions. Photoshop 4 BGR thumbnails are converted to RGB.
+  [PSD/PSB inspection](image-inspection.md#psd-and-psb) reports the actual canvas
+  and can supply the original JPEG thumbnail bytes.
+- **DICOM** displays frame zero of a Part 10 image with native implicit or explicit
+  VR little-endian encoding and 8-bit or 16-bit monochrome pixel storage. It
+  uses stored modality rescale, display window, sample polarity and pixel
+  aspect information for the supported cases.
+- **XCF** composes ordinary saved raster layers with normal blending, transparency,
+  opacity and layer masks. It supports 8-bit RGB, grayscale and indexed samples
+  with raw, RLE or zlib-compressed tiles.
+
+```text
+mediana -i photo.insp preview.png
+mediana -i project.psd preview.png
+mediana -i scan.dcm preview.png
+mediana -i artwork.xcf preview.png
+```
+
+[PCX inspection](image-inspection.md#pcx) is available independently of raster decoding.
+
+The public Insta360 X6 example matches the leading JPEG pixel-for-pixel.
+Three public CT and MR images match pydicom after windowing. The three
+layered XCF fixtures match GIMP 2.10.36 exports in every RGBA channel.
+The Linux Native AOT CLI exercises all four preview paths. TIFF recognition
+checks the first directory against the known input length, including when a
+DICOM preamble retains a TIFF marker.
 
 ## Verification
 
