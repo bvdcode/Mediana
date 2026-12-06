@@ -239,6 +239,7 @@ class SampleValidationTests(unittest.TestCase):
             self.assertEqual(load_workloads(manifest), [case])
             self.assertIn("0:2", case.alternative.arguments)
             self.assertIn("yuv420p10le", case.alternative.arguments)
+            self.assertIn("-noautoscale", case.alternative.arguments)
             self.assertEqual(case.mediana.arguments[-1], "2")
             manifest.write_text(
                 json.dumps([asdict(replace(case, input="nested/../outside"))])

@@ -186,8 +186,9 @@ python3 benchmarks/Mediana.MediaComparison/prepare_video_corpus.py \
   --source https://fate-suite.ffmpeg.org/ --pin-inputs --output <new-manifest.json>
 ```
 
-The corpus operation uses the Mediana container and decoder APIs and the
-reference uses FFmpeg's native pixel format. Strict framehash validation
+The corpus operation uses the Mediana container and decoder APIs. The
+FFmpeg reference uses the probed native pixel format and disables automatic
+scaling when source dimensions change. Strict framehash validation
 compares every visible frame, presentation timestamp and duration. Unsupported
 framing, decode errors and differing output appear in the per-case report.
 Missing timestamps and durations are counted separately and prevent strict

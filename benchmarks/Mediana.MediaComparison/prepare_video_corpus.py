@@ -112,6 +112,7 @@ def video_workload(
                 "rawvideo",
                 "-pix_fmt",
                 track.pixel_format,
+                "-noautoscale",
                 "-fps_mode",
                 "passthrough",
                 "-enc_time_base",
