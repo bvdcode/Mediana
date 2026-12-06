@@ -26,7 +26,8 @@ namespace Mediana.OperationComparison
     internal static class VideoComparison
     {
         internal static async Task RunAsync(string input, string? destination, bool pooled = false, bool writePixels = false,
-            int? frameLimit = null, int streamIndex = 0, long budget = 64 * 1024 * 1024, MediaEngine? engine = null)
+            int? frameLimit = null, int streamIndex = 0, long budget = 64 * 1024 * 1024, MediaEngine? engine = null,
+            bool allowUnknownDuration = false)
         {
             if (frameLimit is int limit)
             {
@@ -57,8 +58,12 @@ namespace Mediana.OperationComparison
                 using (frame)
                 {
                     MediaTimestamp timestamp = frame.Timestamp ?? throw new InvalidDataException("Missing presentation time.");
-                    MediaDuration duration = frame.Duration ?? throw new InvalidDataException("Missing frame duration.");
-                    if (timestamp.TimeBase != duration.TimeBase)
+                    MediaDuration? duration = frame.Duration;
+                    if (duration is null && !allowUnknownDuration)
+                    {
+                        throw new InvalidDataException("Missing frame duration.");
+                    }
+                    if (duration is MediaDuration knownDuration && timestamp.TimeBase != knownDuration.TimeBase)
                     {
                         throw new InvalidDataException("Frame duration uses a different clock.");
                     }
@@ -88,8 +93,9 @@ namespace Mediana.OperationComparison
                     string digest = Convert.ToHexStringLower(hash.GetHashAndReset());
                     if (writer is not null)
                     {
+                        string durationField = duration?.Value.ToString(CultureInfo.InvariantCulture) ?? "N/A";
                         await writer.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
-                            $"0, {timestamp.Value}, {timestamp.Value}, {duration.Value}, {bytes}, {digest}"));
+                            $"0, {timestamp.Value}, {timestamp.Value}, {durationField}, {bytes}, {digest}"));
                     }
                 }
             }

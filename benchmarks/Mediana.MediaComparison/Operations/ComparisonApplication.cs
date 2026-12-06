@@ -135,7 +135,7 @@ namespace Mediana.OperationComparison
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
                 return VideoComparison.RunAsync(arguments[1], arguments[2], pooled: true, streamIndex: streamIndex,
-                    budget: long.MaxValue, engine: VideoCorpusEngine.Create());
+                    budget: long.MaxValue, engine: VideoCorpusEngine.Create(), allowUnknownDuration: true);
             }
             if (arguments.Length != 3)
             {

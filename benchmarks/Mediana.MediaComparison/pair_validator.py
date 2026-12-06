@@ -88,6 +88,7 @@ class PairValidator:
             samples["validation_succeeded"] = (
                 samples["different_frame_hashes"] == 0
                 and samples["different_frame_timings"] == 0
+                and samples["frames_with_unknown_duration"] == 0
             )
         self._verified[key] = (repetition, samples)
         return samples | {

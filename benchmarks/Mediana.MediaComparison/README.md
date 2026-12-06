@@ -154,10 +154,12 @@ Mediana.OperationComparison video-pooled input.mp4 output.sha256
 
 ## External video corpus
 
-The FATE regression manifest pins three AVC inputs by SHA-256. It covers a
-QuickTime edit list, reordered MP4 pictures and signed MP4 composition offsets.
+The FATE regression manifest pins 12 tracks by input SHA-256. It covers AVC in
+MP4, QuickTime and Matroska, including High 10, 4:4:4, signed composition offsets,
+fragmented MP4 and a 5,401-frame sequence. It also covers HEVC and AV1 in MP4,
+ProRes in QuickTime, Theora in Ogg and VP8 in WebM.
 Obtain the files from the [FFmpeg FATE suite](https://fate-suite.ffmpeg.org/).
-Keep the original directory structure in the input root.
+Keep the original directory structure in the input root and create the scratch directory.
 
 ```sh
 python3 benchmarks/Mediana.MediaComparison/run_comparison.py \
@@ -184,6 +186,7 @@ The corpus operation uses the Mediana container and decoder APIs and the
 reference uses FFmpeg's native pixel format. Strict framehash validation
 compares every visible frame, presentation timestamp and duration. Unsupported
 framing, decode errors and differing output appear in the per-case report.
+A missing frame duration is reported separately and prevents an exact match.
 Bitstreams in conformance archives require extraction before probing.
 
 ## H.264 encoder comparison input
