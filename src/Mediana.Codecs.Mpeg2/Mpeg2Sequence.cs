@@ -19,8 +19,12 @@ namespace Mediana.Codecs.Mpeg2
         public int Rows => (Height + 15) / 16;
         public int LumaStride => Columns * 16;
         public int ChromaStride => Columns * 8;
+        public int ChromaVerticalShift { get; private set; } = 1;
+        public int ChromaBlockHeight => 16 >> ChromaVerticalShift;
         public int LumaBytes => checked(LumaStride * Rows * 16);
-        public int SurfaceBytes => checked(LumaBytes + LumaBytes / 2);
+        public int ChromaBytes => checked(ChromaStride * Rows * ChromaBlockHeight);
+        public int SurfaceBytes => checked(LumaBytes + 2 * ChromaBytes);
+        public VideoPixelFormat PixelFormat { get; private set; } = VideoPixelFormat.Yuv420P8;
         public bool Extended { get; private set; }
         public Mpeg2Quantization Quantization { get; } = new();
         public MediaDuration FrameDuration => new(1, new(rateDenominator, rateNumerator));
@@ -67,9 +71,16 @@ namespace Mediana.Codecs.Mpeg2
             rateNumerator *= bits.Read(2) + 1;
             rateDenominator *= bits.Read(5) + 1;
             if (Width == 0 || Height == 0) { throw new InvalidDataException("Invalid MPEG-2 sequence dimensions."); }
-            if (chroma != 1 || (profile & 0xf0) is not (0x40 or 0x50))
+            switch (chroma)
             {
-                throw new NotSupportedException("MPEG-2 decoding supports Simple and Main profiles in 4:2:0.");
+                case 1 when (profile & 0xf0) is 0x40 or 0x50:
+                    break;
+                case 2 when profile is 0x82 or 0x85:
+                    ChromaVerticalShift = 0;
+                    PixelFormat = VideoPixelFormat.Yuv422P8;
+                    break;
+                default:
+                    throw new NotSupportedException("MPEG-2 decoding supports 4:2:0 Simple/Main and 4:2:2 profile video.");
             }
             Extended = true;
         }
@@ -101,15 +112,19 @@ namespace Mediana.Codecs.Mpeg2
                 4 => new(checked(221 * Height), checked(100 * Width)),
                 _ => null
             };
-            return new(Width, Height, VideoPixelFormat.Yuv420P8, color,
+            return new(Width, Height, PixelFormat, color,
                 stream.AspectRatioDescription?.Resolve(ratio) ?? ratio, stream.ColorDescription, scanMode);
         }
 
-        public PlaneLayout[] Planes() =>
-        [
-            new(0, LumaStride, Width, Height),
-            new(LumaBytes, ChromaStride, (Width + 1) / 2, (Height + 1) / 2),
-            new(LumaBytes + LumaBytes / 4, ChromaStride, (Width + 1) / 2, (Height + 1) / 2)
-        ];
+        public PlaneLayout[] Planes()
+        {
+            int chromaHeight = (Height + ChromaVerticalShift) >> ChromaVerticalShift;
+            return
+            [
+                new(0, LumaStride, Width, Height),
+                new(LumaBytes, ChromaStride, (Width + 1) / 2, chromaHeight),
+                new(LumaBytes + ChromaBytes, ChromaStride, (Width + 1) / 2, chromaHeight)
+            ];
+        }
     }
 }

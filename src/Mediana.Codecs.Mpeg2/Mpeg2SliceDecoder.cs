@@ -101,14 +101,11 @@ namespace Mediana.Codecs.Mpeg2
                 ResetDc();
             }
             previousFlags = flags;
-            int pattern = intra ? 63 : (flags & Mpeg2MacroblockFlags.Pattern) != 0 ? Mpeg2Tables.CodedPattern.Read(ref bits) : 0;
-            if (!intra && (flags & Mpeg2MacroblockFlags.Pattern) != 0 && pattern == 0)
-            {
-                throw new InvalidDataException("The coded block pattern is reserved for MPEG-2 4:2:0 pictures.");
-            }
+            int extraBlocks = sequence.ChromaVerticalShift == 0 ? 2 : 0;
+            int pattern = ReadPattern(ref bits, flags, intra, extraBlocks);
             int x = address % sequence.Columns;
             int y = address / sequence.Columns;
-            for (int block = 0, mask = 32; mask != 0; block++, mask >>= 1)
+            for (int block = 0, mask = 32 << extraBlocks; mask != 0; block++, mask >>= 1)
             {
                 if ((pattern & mask) == 0) { continue; }
                 bool chroma = block >= 4;
@@ -120,23 +117,38 @@ namespace Mediana.Codecs.Mpeg2
                     case < 4:
                         offset = (y * 16 + (block & 2) * 4) * stride + x * 16 + (block & 1) * 8;
                         break;
-                    case 4:
-                        dc = ref stateCb;
-                        stride = sequence.ChromaStride;
-                        offset = sequence.LumaBytes + (y * stride + x) * 8;
-                        break;
-                    case 5:
-                        dc = ref stateCr;
-                        stride = sequence.ChromaStride;
-                        offset = sequence.LumaBytes + sequence.LumaBytes / 4 + (y * stride + x) * 8;
-                        break;
                     default:
-                        throw new InvalidOperationException("Unexpected MPEG-2 block number.");
+                        stride = sequence.ChromaStride;
+                        int chromaRow = y * sequence.ChromaBlockHeight + ((block - 4) >> 1) * 8;
+                        int chromaStart = sequence.LumaBytes;
+                        if ((block & 1) == 0)
+                        {
+                            dc = ref stateCb;
+                        }
+                        else
+                        {
+                            dc = ref stateCr;
+                            chromaStart += sequence.ChromaBytes;
+                        }
+                        offset = chromaStart + chromaRow * stride + x * 8;
+                        break;
                 }
                 ulong nonzero = Mpeg2Coefficients.Read(ref bits, coefficients, ref dc, picture,
                     sequence.Quantization.GetMatrix(intra, chroma), chroma, intra, scale);
                 BlockInverseDct8x8.Write(coefficients, pixels[offset..], stride, intra, nonzero);
             }
+        }
+
+        private static int ReadPattern(scoped ref Mpeg2BitReader bits, Mpeg2MacroblockFlags flags, bool intra, int extraBlocks)
+        {
+            if (intra) { return (1 << (6 + extraBlocks)) - 1; }
+            if ((flags & Mpeg2MacroblockFlags.Pattern) == 0) { return 0; }
+            int pattern = Mpeg2Tables.CodedPattern.Read(ref bits) << extraBlocks | bits.Read(extraBlocks);
+            if (pattern == 0)
+            {
+                throw new InvalidDataException("The MPEG-2 coded block pattern must include at least one block.");
+            }
+            return pattern;
         }
 
         private void PredictSkipped(int address)

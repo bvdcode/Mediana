@@ -152,9 +152,10 @@ namespace Mediana.Codecs.Mpeg2
             {
                 return [];
             }
-            if (reference.Format.Width != configuration.Width || reference.Format.Height != configuration.Height)
+            if (reference.Format.Width != configuration.Width || reference.Format.Height != configuration.Height ||
+                reference.Format.PixelFormat != configuration.PixelFormat)
             {
-                throw new InvalidDataException("The MPEG-2 reference picture dimensions changed.");
+                throw new InvalidDataException("The MPEG-2 reference picture layout changed.");
             }
             return reference.Data.Span;
         }
