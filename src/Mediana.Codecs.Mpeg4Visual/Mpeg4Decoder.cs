@@ -21,6 +21,7 @@ namespace Mediana.Codecs.Mpeg4Visual
         private readonly Action<string>? warningHandler;
         private Mpeg4VisualConfiguration? configuration;
         private int? xvidVersion;
+        private Mpeg4VisualDivxVersion? divxVersion;
         private ReadOnlyMemory<byte> layer;
         private VideoColorInfo color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
         private Mpeg4PictureDecoder? pictures;
@@ -76,13 +77,14 @@ namespace Mediana.Codecs.Mpeg4Visual
             for (int at = Mpeg4VisualStartCodes.Find(data.Span); at >= 0; at = Mpeg4VisualStartCodes.Find(data.Span, at + 4))
             {
                 int next = Mpeg4VisualStartCodes.Find(data.Span, at + 4), end = next < 0 ? data.Length : next;
-                if (data.Span[at + 3] == 0xb6) { return; }
-                if (data.Span[at + 3] == 0xb5) { color = Mpeg4VisualSignal.Read(data.Span[(at + 4)..end]); format = null; }
-                if (data.Span[at + 3] == 0xb2 && Mpeg4VisualXvidVersion.TryRead(data.Span[(at + 4)..end], out int version))
+                byte code = data.Span[at + 3];
+                if (code == 0xb6) { return; }
+                if (code == 0xb5) { color = Mpeg4VisualSignal.Read(data.Span[(at + 4)..end]); format = null; }
+                if (code == 0xb2)
                 {
-                    xvidVersion = version;
+                    ReadEncoder(data.Span[(at + 4)..end]);
                 }
-                if (data.Span[at + 3] is not (>= 0x20 and <= 0x2f)) { continue; }
+                if (code is not (>= 0x20 and <= 0x2f)) { continue; }
                 ReadOnlyMemory<byte> incoming = data[at..end];
                 if (!incoming.Span.SequenceEqual(layer.Span))
                 {
@@ -91,6 +93,13 @@ namespace Mediana.Codecs.Mpeg4Visual
                 }
             }
         }
+
+        private void ReadEncoder(ReadOnlySpan<byte> data)
+        {
+            if (Mpeg4VisualXvidVersion.TryRead(data, out int xvid)) { xvidVersion = xvid; }
+            else if (Mpeg4VisualDivxVersion.TryRead(data, out Mpeg4VisualDivxVersion divx)) { divxVersion = divx; }
+        }
+
         private void EnsurePictures()
         {
             Mpeg4VisualConfiguration config = configuration!;
@@ -98,10 +107,15 @@ namespace Mediana.Codecs.Mpeg4Visual
             {
                 bool partialMacroblocks = (config.Width & 15) != 0 || (config.Height & 15) != 0;
                 bool visibleReferenceEdges = partialMacroblocks && UsesVisibleReferenceEdges(config);
-                pictures = new(config, allocator, visibleReferenceEdges);
+                Mpeg4VisualDivxVersion? divx = config.SpriteMode == 2 && xvidVersion is null ? divxVersion : null;
+                pictures = new(config, allocator, visibleReferenceEdges, divx);
                 if (visibleReferenceEdges)
                 {
                     warningHandler?.Invoke($"MPEG-4 Visual stream {stream.StreamIndex} uses legacy Xvid reference edges at the visible picture boundary.");
+                }
+                if (pictures.LegacyDivxSprite)
+                {
+                    warningHandler?.Invoke($"MPEG-4 Visual stream {stream.StreamIndex} uses the DivX 5.0 build 413 global-motion syntax.");
                 }
             }
             if (format is not null) { return; }
@@ -147,7 +161,8 @@ namespace Mediana.Codecs.Mpeg4Visual
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this); Release(); frames = new(); completed = faulted = false;
-                configuration = null; xvidVersion = null; layer = default; color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
+                configuration = null; xvidVersion = null; divxVersion = null; layer = default;
+                color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
                 ReadConfiguration(stream.Configuration);
             }
             finally { Volatile.Write(ref busy, 0); }

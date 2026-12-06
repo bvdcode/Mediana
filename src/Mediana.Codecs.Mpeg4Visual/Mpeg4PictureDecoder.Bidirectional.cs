@@ -17,7 +17,8 @@ namespace Mediana.Codecs.Mpeg4Visual
             for (int mb = 0; mb < mbWidth * mbHeight; mb++)
             {
                 token.ThrowIfCancellationRequested();
-                bool implicitSkip = ReferenceMotion[mb * 10 + 8] == SkippedMacroblockMode;
+                int referenceMode = ReferenceMotion[mb * 10 + 8];
+                bool implicitSkip = referenceMode == SkippedMacroblockMode;
                 int priorBound = bound;
                 ReadResynchronization(ref bits, header, mb, ref quantizer, ref bound, implicitSkip);
                 if (mb % mbWidth == 0 || bound != priorBound) { forwardX = forwardY = backwardX = backwardY = 0; }
@@ -59,9 +60,9 @@ namespace Mediana.Codecs.Mpeg4Visual
                         }
                     }
                 }
-                bool direct = mode is 0 or 4;
-                if (mode != 2) { Predict(picture, previous!.Memory.Span, mb, vectors[..8], direct, false, false); }
-                if (mode != 3) { Predict(picture, future!.Memory.Span, mb, vectors[8..], direct, false, mode != 2); }
+                bool fourVectors = mode is 0 or 4 && (divx is null || referenceMode == 2);
+                if (mode != 2) { Predict(picture, previous!.Memory.Span, mb, vectors[..8], fourVectors, false, false); }
+                if (mode != 3) { Predict(picture, future!.Memory.Span, mb, vectors[8..], fourVectors, false, mode != 2); }
                 for (int block = 0; block < 6; block++)
                 {
                     if ((cbp & (1 << (5 - block))) == 0) { continue; }

@@ -19,8 +19,10 @@ namespace Mediana.Codecs.Mpeg4Visual
                 if (data[at + 3] is >= 0x20 and <= 0x2f) { configuration = Mpeg4VisualConfiguration.Read(data[at..]); }
                 if (data[at + 3] != 0xb6) { continue; }
                 if (configuration is null) { throw new InvalidDataException("MPEG-4 Visual random-access inspection requires an object-layer header."); }
-                Mpeg4VisualBitReader bits = new(data[(at + 4)..]); Mpeg4VopHeader header = Mpeg4VopHeader.Read(ref bits, configuration);
-                return header.IsCoded && header.Type == Mpeg4VopType.Intra;
+                Mpeg4VisualBitReader bits = new(data[(at + 4)..]);
+                Mpeg4VisualBitReader timingBits = bits;
+                Mpeg4VopTiming timing = Mpeg4VopTiming.Read(ref timingBits, configuration);
+                return timing is { IsCoded: true, Type: Mpeg4VopType.Intra } && Mpeg4VopHeader.Read(ref bits, configuration).IsCoded;
             }
             return false;
         }

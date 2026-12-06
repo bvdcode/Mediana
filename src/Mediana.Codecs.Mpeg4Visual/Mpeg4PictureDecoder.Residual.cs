@@ -121,9 +121,8 @@ namespace Mediana.Codecs.Mpeg4Visual
             int length = 17 + (header.Type switch
             {
                 Mpeg4VopType.Intra => 0,
-                Mpeg4VopType.Predictive => header.ForwardCode - 1,
+                Mpeg4VopType.Predictive or Mpeg4VopType.Sprite => header.ForwardCode - 1,
                 Mpeg4VopType.Bidirectional => Math.Max(2, Math.Max(header.ForwardCode, header.BackwardCode)) - 1,
-                Mpeg4VopType.Sprite => throw new NotSupportedException("Sprite resynchronization is not supported."),
                 _ => throw new InvalidDataException("Invalid MPEG-4 Visual picture type.")
             });
             if (!TryEnterVideoPacket(ref bits, length, mb, mbWidth * mbHeight, implicitSkip))
@@ -137,10 +136,13 @@ namespace Mediana.Codecs.Mpeg4Visual
                 int modulo = 0; while (bits.Flag()) { modulo = checked(modulo + 1); }
                 bits.Marker(); int increment = bits.Read(config.TimeIncrementBits); bits.Marker();
                 Mpeg4VopType type = (Mpeg4VopType)bits.Read(2); ReadOnlySpan<byte> thresholds = [32, 13, 15, 17, 19, 21, 23, 1];
-                int threshold = thresholds[bits.Read(3)], forward = type != Mpeg4VopType.Intra ? bits.Read(3) : 1;
+                int threshold = thresholds[bits.Read(3)];
+                Mpeg4SpriteTrajectory trajectory = type == Mpeg4VopType.Sprite
+                    ? Mpeg4SpriteTrajectory.Read(ref bits, config, LegacyDivxSprite) : default;
+                int forward = type != Mpeg4VopType.Intra ? bits.Read(3) : 1;
                 int backward = type == Mpeg4VopType.Bidirectional ? bits.Read(3) : 1;
                 if (modulo != header.ModuloTimeBase || increment != header.TimeIncrement || type != header.Type || threshold != header.IntraDcThreshold ||
-                    forward != header.ForwardCode || backward != header.BackwardCode)
+                    forward != header.ForwardCode || backward != header.BackwardCode || trajectory != header.SpriteTrajectory)
                 { throw new InvalidDataException("The MPEG-4 Visual video-packet header contradicts its picture header."); }
             }
             bound = mb;

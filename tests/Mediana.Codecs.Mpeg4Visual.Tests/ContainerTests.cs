@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.Json;
 using Mediana.Containers;
 using Mediana.Containers.Avi;
@@ -30,6 +31,42 @@ namespace Mediana.Codecs.Mpeg4Visual.Tests
         public Task SharedApiDecodesEveryPictureSeeksBackwardPreviewsAndEncodesWholeAndInterval(
             string name, string extension, int numerator, int denominator) =>
             Mpeg4ContainerTestInput.VerifyAsync(Path.Combine(AppContext.BaseDirectory, "Data"), name, extension, new(numerator, denominator));
+
+        [Fact]
+        public async Task PackedGlobalMotionDecodesAndSeeksWithIndependentReference()
+        {
+            const int width = 96, height = 64, frameCount = 23;
+            const int frameSize = width * height * 3 / 2;
+            string root = Path.Combine(AppContext.BaseDirectory, "Data");
+            byte[] pixels = new byte[frameCount * frameSize];
+            await using (GZipStream reference = new(File.OpenRead(Path.Combine(root, "global-motion.yuv.gz")), CompressionMode.Decompress))
+            {
+                await reference.ReadExactlyAsync(pixels);
+                Assert.Equal(-1, reference.ReadByte());
+            }
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new AviReaderFactory()).AddVideoDecoder(new Mpeg4DecoderFactory()).Build();
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(root, "global-motion.avi")));
+            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0))
+            {
+                for (int picture = 0; picture < frameCount; picture++)
+                {
+                    using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAsync());
+                    Assert.Equal(new MediaTimestamp(picture, new(1, 24)), frame.Timestamp);
+                    Mpeg4TestInput.VerifyPixels(frame, pixels.AsSpan(picture * frameSize, frameSize));
+                }
+                Assert.Null(await session.ReadFrameAsync());
+                foreach (int picture in new[] { 19, 3, 14 })
+                {
+                    MediaTimestamp timestamp = new(picture, new(1, 24));
+                    await session.SeekAsync(timestamp);
+                    using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAtOrAfterAsync(timestamp));
+                    Assert.Equal(timestamp, frame.Timestamp);
+                    Mpeg4TestInput.VerifyPixels(frame, pixels.AsSpan(picture * frameSize, frameSize));
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
 
         [Theory]
         [InlineData(false)]

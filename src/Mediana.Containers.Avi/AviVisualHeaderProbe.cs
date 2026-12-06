@@ -20,6 +20,7 @@ namespace Mediana.Containers.Avi
         private byte[] openingLayer = [];
         private byte[] openingSignal = [];
         private byte[] openingEncoder = [];
+        private byte[] openingDivx = [];
         internal Mpeg4VisualConfiguration? Configuration { get; private set; }
         private bool firstPicture = true;
         internal bool IsPackedBitstream { get; private set; }
@@ -43,10 +44,12 @@ namespace Mediana.Containers.Avi
         }
         internal byte[] OpeningConfiguration()
         {
-            byte[] result = new byte[checked(openingSignal.Length + openingLayer.Length + openingEncoder.Length)];
+            int codecHeaders = checked(openingSignal.Length + openingLayer.Length);
+            byte[] result = new byte[checked(codecHeaders + openingEncoder.Length + openingDivx.Length)];
             openingSignal.CopyTo(result, 0);
             openingLayer.CopyTo(result, openingSignal.Length);
-            openingEncoder.CopyTo(result, openingSignal.Length + openingLayer.Length);
+            openingDivx.CopyTo(result, codecHeaders);
+            openingEncoder.CopyTo(result, codecHeaders + openingDivx.Length);
             return result;
         }
         internal async ValueTask<Mpeg4VopTiming> ReadAsync(AviPacketEntry entry, Mpeg4VisualClock clock, CancellationToken token)
@@ -100,9 +103,14 @@ namespace Mediana.Containers.Avi
         {
             ReadOnlySpan<byte> data = header[4..];
             IsPackedBitstream |= IsPacked(data);
-            if (firstPicture && Mpeg4VisualXvidVersion.TryRead(data, out _))
+            if (!firstPicture) { return; }
+            if (Mpeg4VisualXvidVersion.TryRead(data, out _))
             {
                 openingEncoder = header.ToArray();
+            }
+            else if (Mpeg4VisualDivxVersion.TryRead(data, out _))
+            {
+                openingDivx = header.ToArray();
             }
         }
 

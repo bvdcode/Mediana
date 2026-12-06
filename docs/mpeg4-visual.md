@@ -37,9 +37,10 @@ The same decoder participates in preview generation, indexed seeking and
 Implemented tools include progressive I/P/B pictures, spatial DC/AC prediction,
 H.263 and MPEG quantization, custom matrices, all three coefficient escape modes,
 one/four-vector motion, half/quarter-pixel prediction, bidirectional/direct
-prediction, resynchronization packets and odd picture dimensions. Output metadata
+prediction, global motion with up to three warping points, resynchronization
+packets and odd picture dimensions. Output metadata
 preserves declared sample aspect ratio and available visual-object color signals.
-Interlaced pictures, global-motion sprites, data partitioning, new prediction,
+Interlaced pictures, static sprites, sprite brightness changes, data partitioning, new prediction,
 nonrectangular shapes and extended quantizer precision are rejected explicitly.
 Encoding MPEG-4 Part 2 is separate work.
 
@@ -56,6 +57,11 @@ of the Xvid FourCC and an early object-layer header identifies this case.
 The decoder fills the unused part of each reference plane in place. Pass a
 warning handler to `Mpeg4DecoderFactory` to receive a diagnostic when this
 rule applies. [Xvid reference edge handling](https://github.com/arthenica/xvidcore/blob/master/xvidcore/src/image/image.c#L130-L159)
+
+AVI keeps the encoder identification from the opening picture in the decoder
+configuration. DivX 5.0 build 413 uses an older trajectory representation.
+The decoder selects it from that build's user data and emits a diagnostic.
+[DivX trajectory handling in FFmpeg](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/mpeg4videodec.c#L424-L498)
 
 The public codec follows the shared send/receive protocol, including output
 backpressure, end-of-input draining and reset. A failed or cancelled codec releases

@@ -74,11 +74,44 @@ namespace Mediana.Codecs.Mpeg4Visual
                 }
                 else
                 {
-                    int vx = config.QuarterPel ? motion[0] / 2 : motion[0], vy = config.QuarterPel ? motion[1] / 2 : motion[1];
+                    int vx = config.QuarterPel ? ChromaFromQuarterMotion(motion[0]) : motion[0];
+                    int vy = config.QuarterPel ? ChromaFromQuarterMotion(motion[1]) : motion[1];
                     mx = (vx >> 1) | (vx & 1); my = (vy >> 1) | (vy & 1);
                 }
                 int offset = lumaSize + (plane - 1) * (lumaSize / 4);
                 Mpeg4MotionCompensation.PredictHalf(target[offset..], reference[offset..], Width / 2, Height / 2, x / 2, y / 2, 8, 8, mx, my, rounding, average);
+            }
+        }
+
+        private int ChromaFromQuarterMotion(int motion)
+        {
+            if (divx is { Version: >= 503, Build: < 1814 })
+            {
+                ReadOnlySpan<byte> rounding = [0, 0, 1, 1, 0, 0, 0, 1];
+                return (motion >> 1) + rounding[motion & 7];
+            }
+            if (divx is { Version: >= 500, Build: < 1814 }) { return (motion >> 1) | (motion & 1); }
+            return motion / 2;
+        }
+
+        private void PredictGlobal(Span<byte> target, ReadOnlySpan<byte> reference, int mb,
+            in Mpeg4GlobalMotion transform, int forwardCode, bool noRounding)
+        {
+            int x = mb % mbWidth * 16, y = mb / mbWidth * 16;
+            transform.PredictPlane(target, reference, Width, Height, config.Width, config.Height, x, y, 16, noRounding, chroma: false);
+            int chromaWidth = (config.Width + 1) / 2, chromaHeight = (config.Height + 1) / 2;
+            for (int plane = 0; plane < 2; plane++)
+            {
+                int offset = lumaSize + plane * (lumaSize / 4);
+                transform.PredictPlane(target[offset..], reference[offset..], Width / 2, Height / 2,
+                    chromaWidth, chromaHeight, x / 2, y / 2, 8, noRounding, chroma: true);
+            }
+            (int mx, int my) = transform.AverageVector(x, y, forwardCode, config.QuarterPel);
+            Span<int> state = Motion.Slice(mb * 10, 8);
+            for (int block = 0; block < 4; block++)
+            {
+                state[block * 2] = mx;
+                state[block * 2 + 1] = my;
             }
         }
 
