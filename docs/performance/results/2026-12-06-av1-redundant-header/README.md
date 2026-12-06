@@ -23,6 +23,8 @@ removing its two redundant headers. Three streams still exceed the
 decoder's operating-point or scalability support.
 [Coverage, hashes and diagnostics](argon-verification.jsonl)
 
+[Follow-up results for AV1 motion-field wraparound](../2026-12-06-av1-motion-order-hint/README.md)
+
 ## Paired decode and regression
 
 Five pairs decode the complete Argon input to native YUV in fresh processes
