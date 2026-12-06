@@ -22,9 +22,12 @@ using Mediana.Documents.OpenXml;
 using Mediana.Documents.Pdf;
 using Mediana.Documents.Presentation;
 using Mediana.Documents.Word;
+using Mediana.Images.Dicom;
 using Mediana.Images.Heif;
+using Mediana.Images.Insta360;
 using Mediana.Images.Svg;
 using Mediana.Images.Tgs;
+using Mediana.Images.Xcf;
 using Mediana.Models.Mesh;
 using Mediana.Images.Metadata;
 using Mediana.Processing;
@@ -33,6 +36,14 @@ namespace Mediana.Cli
 {
     internal static class ImageEngineFactory
     {
+        private static readonly JpegImageDecoder Jpeg = new(new()
+        {
+            MaximumEncodedBytes = CommandImageResources.MaximumBufferLength,
+            MaximumPixels = CommandImageResources.MaximumRgbaPixels,
+            ChromaConflictPolicy = JpegChromaConflictPolicy.UseJfif,
+            AllowUnalignedExifOffsets = true
+        });
+
         public static MediaEngine CreateVisual(ILogger logger) => AddDecoders(ContainerEngineFactory.CreateVideoBuilder(logger, Mediana.Containers.Mp4.Mp4TimestampMode.LinearMovie)).Build();
 
         public static MediaEngine Create() => AddDecoders(new MediaEngineBuilder()).Build();
@@ -74,6 +85,9 @@ namespace Mediana.Cli
             .AddImageInspector(new RafMetadataReader())
             .AddImageInspector(new Cr3MetadataReader())
             .AddImageInspector(new AvifImageInspector(new HeicDecodeOptions(maxInputBytes: CommandImageResources.MaximumBufferLength)))
+            .AddImageDecoder(new DicomImageDecoder())
+            .AddImageDecoder(new PsdThumbnailImageDecoder(Jpeg))
+            .AddImageDecoder(new XcfImageDecoder())
             .AddImageDecoder(new OpenExrImageDecoder())
             .AddImageDecoder(new TgaImageDecoder())
             .AddImageDecoder(new PnmImageDecoder())
@@ -90,13 +104,7 @@ namespace Mediana.Cli
                 MaximumEncodedBytes = CommandImageResources.MaximumBufferLength,
                 MaximumPixels = CommandImageResources.MaximumRgbaPixels
             }))
-            .AddImageDecoder(new JpegImageDecoder(new()
-            {
-                MaximumEncodedBytes = CommandImageResources.MaximumBufferLength,
-                MaximumPixels = CommandImageResources.MaximumRgbaPixels,
-                ChromaConflictPolicy = JpegChromaConflictPolicy.UseJfif,
-                AllowUnalignedExifOffsets = true
-            }))
+            .AddImageDecoder(new Insta360JpegImageDecoder(Jpeg))
             .AddImageDecoder(CreateHeic(SampleAspectRatio.Square))
             .AddImageDecoder(CreateJpeg2000(SampleAspectRatio.Square))
             .AddImageDecoder(CreateSvg());
