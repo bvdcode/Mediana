@@ -187,7 +187,9 @@ The corpus operation uses the Mediana container and decoder APIs and the
 reference uses FFmpeg's native pixel format. Strict framehash validation
 compares every visible frame, presentation timestamp and duration. Unsupported
 framing, decode errors and differing output appear in the per-case report.
-A missing frame duration is reported separately and prevents an exact match.
+Missing timestamps and durations are counted separately and prevent strict
+agreement. For Annex B elementary video, the corpus operation compares
+native samples in display order with packet timing left unknown.
 Bitstreams in conformance archives require extraction before probing.
 
 The framehash writer uses an exact common clock for each presentation timestamp

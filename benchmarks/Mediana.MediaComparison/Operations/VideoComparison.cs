@@ -27,7 +27,7 @@ namespace Mediana.OperationComparison
     {
         internal static async Task RunAsync(string input, string? destination, bool pooled = false, bool writePixels = false,
             int? frameLimit = null, int streamIndex = 0, long budget = 64 * 1024 * 1024, MediaEngine? engine = null,
-            bool allowUnknownDuration = false)
+            bool allowUnknownDuration = false, bool allowUnknownPresentationTime = false)
         {
             if (frameLimit is int limit)
             {
@@ -58,7 +58,11 @@ namespace Mediana.OperationComparison
             {
                 using (frame)
                 {
-                    MediaTimestamp timestamp = frame.Timestamp ?? throw new InvalidDataException("Missing presentation time.");
+                    MediaTimestamp? timestamp = frame.Timestamp;
+                    if (timestamp is null && !allowUnknownPresentationTime)
+                    {
+                        throw new InvalidDataException("Missing presentation time.");
+                    }
                     MediaDuration? duration = frame.Duration;
                     if (duration is null && !allowUnknownDuration)
                     {
@@ -86,7 +90,7 @@ namespace Mediana.OperationComparison
                     string digest = Convert.ToHexStringLower(hash.GetHashAndReset());
                     if (writer is not null)
                     {
-                        TimeBase clock = timestamp.TimeBase;
+                        TimeBase clock = timestamp?.TimeBase ?? duration?.TimeBase ?? new(1, 1);
                         string durationField = "N/A";
                         if (duration is MediaDuration length)
                         {
@@ -104,10 +108,15 @@ namespace Mediana.OperationComparison
                             await writer.WriteLineAsync(FormattableString.Invariant($"#tb 0: {clock.Numerator}/{clock.Denominator}"));
                             frameHashClock = clock;
                         }
-                        long timestampTicks = timestamp.TimeBase == clock
-                            ? timestamp.Value : timestamp.Rescale(clock, TimestampRounding.TowardZero).Value;
+                        string timestampField = "N/A";
+                        if (timestamp is MediaTimestamp presentation)
+                        {
+                            long timestampTicks = presentation.TimeBase == clock
+                                ? presentation.Value : presentation.Rescale(clock, TimestampRounding.TowardZero).Value;
+                            timestampField = timestampTicks.ToString(CultureInfo.InvariantCulture);
+                        }
                         await writer.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
-                            $"0, {timestampTicks}, {timestampTicks}, {durationField}, {bytes}, {digest}"));
+                            $"0, {timestampField}, {timestampField}, {durationField}, {bytes}, {digest}"));
                     }
                 }
             }

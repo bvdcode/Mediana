@@ -286,15 +286,20 @@ class SampleValidationTests(unittest.TestCase):
             self.assertEqual(result["different_frame_hashes"], 1)
             self.assertEqual(result["different_frame_timings"], 1)
 
-    def test_strict_frame_validation_reports_missing_duration(self) -> None:
+    def test_strict_frame_validation_reports_missing_timing(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             validator = PairValidator(root, 10, require_identical_frames=True)
             products: dict[str, MeasuredOutput] = {}
             digest = "a" * 64
-            for engine, duration in (("mediana", "N/A"), ("alternative", "1")):
+            for engine, timestamp, duration in (
+                ("mediana", "N/A", "N/A"),
+                ("alternative", "0", "1"),
+            ):
                 path = root / f"{engine}.framehash"
-                path.write_text(f"#tb 0: 1/24\n0, 0, 0, {duration}, 1536, {digest}\n")
+                path.write_text(
+                    f"#tb 0: 1/24\n0, {timestamp}, {timestamp}, {duration}, 1536, {digest}\n"
+                )
                 size, checksum = output_fingerprint(path)
                 products[engine] = MeasuredOutput(
                     Measurement(
@@ -307,6 +312,7 @@ class SampleValidationTests(unittest.TestCase):
             self.assertEqual(result["frames"], 1)
             self.assertEqual(result["different_frame_hashes"], 0)
             self.assertEqual(result["different_frame_timings"], 0)
+            self.assertEqual(result["frames_with_unknown_timestamp"], 1)
             self.assertEqual(result["frames_with_unknown_duration"], 1)
 
     def test_video_timing_normalizes_start_and_reports_exact_pts_deviation(

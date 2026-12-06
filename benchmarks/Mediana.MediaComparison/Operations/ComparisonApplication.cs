@@ -136,7 +136,7 @@ namespace Mediana.OperationComparison
                 ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
                 return VideoComparison.RunAsync(arguments[1], arguments[2], pooled: true, streamIndex: streamIndex,
                     budget: long.MaxValue, engine: VideoCorpusEngine.Create(), allowUnknownDuration: true,
-                    writePixels: arguments[0] == "video-corpus-yuv");
+                    allowUnknownPresentationTime: true, writePixels: arguments[0] == "video-corpus-yuv");
             }
             if (arguments.Length == 4 && arguments[0] == "audio-corpus")
             {
