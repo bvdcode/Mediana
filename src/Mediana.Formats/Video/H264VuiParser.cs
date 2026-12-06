@@ -91,8 +91,8 @@ namespace Mediana.Formats.Video
                 bits.ReadFlag();
                 bits.ReadUe(16);
                 bits.ReadUe(16);
-                int horizontal = bits.ReadUe(15);
-                int vertical = bits.ReadUe(15);
+                int horizontal = bits.ReadUe(16, "log2_max_mv_length_horizontal");
+                int vertical = bits.ReadUe(16, "log2_max_mv_length_vertical");
                 int reorder = bits.ReadUe(16);
                 int buffering = bits.ReadUe(16);
                 if (reorder > buffering || buffering < referenceFrames)

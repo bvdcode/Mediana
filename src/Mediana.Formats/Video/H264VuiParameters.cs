@@ -23,8 +23,8 @@ namespace Mediana.Formats.Video
         public H264HrdTiming? NalHrdTiming { get; init; }
         public H264HrdTiming? VclHrdTiming { get; init; }
         public bool PictureStructurePresent { get; init; }
-        public int MaxMotionLengthHorizontal { get; init; } = 15;
-        public int MaxMotionLengthVertical { get; init; } = 15;
+        public int MaxMotionLengthHorizontal { get; init; } = 16;
+        public int MaxMotionLengthVertical { get; init; } = 16;
         public int? MaxReorderFrames { get; init; }
         public int? MaxDecodedFrameBuffering { get; init; }
 

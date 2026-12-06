@@ -44,12 +44,14 @@ namespace Mediana.Tests
             Assert.Equal(height, value.AspectRatioHeight);
         }
 
-        [Fact]
-        public void PreservesColorTimingChromaLocationAndBufferingWithoutConversion()
+        [Theory]
+        [InlineData(10, 9)]
+        [InlineData(16, 16)]
+        public void PreservesColorTimingChromaLocationAndBufferingWithoutConversion(int horizontal, int vertical)
         {
             string content = "0 1 0 1 101 1 1 00001001 00010000 00001001 1 " + H264TestBits.Ue(2) + H264TestBits.Ue(3) +
                 " 1 00000000000000000000000000000001 00000000000000000000000000110010 0 0 0 1 1 1 " +
-                H264TestBits.Ue(0) + H264TestBits.Ue(0) + H264TestBits.Ue(10) + H264TestBits.Ue(9) + H264TestBits.Ue(2) + H264TestBits.Ue(4);
+                H264TestBits.Ue(0) + H264TestBits.Ue(0) + H264TestBits.Ue(horizontal) + H264TestBits.Ue(vertical) + H264TestBits.Ue(2) + H264TestBits.Ue(4);
             H264VuiParameters value = Read(content, 3);
             Assert.False(value.OverscanAppropriate);
             Assert.Equal(5, value.VideoFormat);
@@ -63,8 +65,8 @@ namespace Mediana.Tests
             Assert.Equal(50u, value.TimeScale);
             Assert.False(value.FixedFrameRate);
             Assert.True(value.PictureStructurePresent);
-            Assert.Equal(10, value.MaxMotionLengthHorizontal);
-            Assert.Equal(9, value.MaxMotionLengthVertical);
+            Assert.Equal(horizontal, value.MaxMotionLengthHorizontal);
+            Assert.Equal(vertical, value.MaxMotionLengthVertical);
             Assert.Equal(2, value.MaxReorderFrames);
             Assert.Equal(4, value.MaxDecodedFrameBuffering);
         }
@@ -72,7 +74,10 @@ namespace Mediana.Tests
         [Fact]
         public void AbsentSyntaxUsesSpecifiedDefaultsAndHrdSyntaxKeepsAlignment()
         {
-            Assert.Equal(new H264VuiParameters(), Read("000000000"));
+            H264VuiParameters defaults = Read("000000000");
+            Assert.Equal(new H264VuiParameters(), defaults);
+            Assert.Equal(16, defaults.MaxMotionLengthHorizontal);
+            Assert.Equal(16, defaults.MaxMotionLengthVertical);
             string hrd = "1 00000000 111 00000000000000000000";
             H264VuiParameters value = Read("00000 1 " + hrd + " 1 " + hrd + " 1 1 0");
             Assert.True(value.PictureStructurePresent);
@@ -122,8 +127,8 @@ namespace Mediana.Tests
             Assert.Throws<InvalidDataException>(() => Read(content));
 
         [Theory]
-        [InlineData(16, 15, 0, 3, 3)]
-        [InlineData(15, 16, 0, 3, 3)]
+        [InlineData(17, 16, 0, 3, 3)]
+        [InlineData(16, 17, 0, 3, 3)]
         [InlineData(15, 15, 4, 3, 3)]
         [InlineData(15, 15, 0, 2, 3)]
         [InlineData(15, 15, 0, 17, 3)]
