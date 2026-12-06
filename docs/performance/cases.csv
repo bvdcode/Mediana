@@ -147,8 +147,9 @@ mpeg4-visual-decode-divx661-qpel,avi;mpeg4-asp,decode,Complete 281-picture packe
 mpeg4-visual-decode-avi-ogg,avi;mpeg4-simple,decode,Complete 201-picture MPEG-4 Visual track in AVI with an unselected Ogg track and trailing JUNK,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-layout/README.md
 mpeg4-visual-decode-avi-numbers,avi;mpeg4-simple,decode,Complete 10-picture Numbers Xvid AVI with constant coded VOP timestamps,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-vop-clock/README.md
 mpeg4-visual-decode-avi-color16,avi;mpeg4-simple,decode,Complete 117-picture Color16 Xvid AVI with constant coded VOP times and legacy reference edges,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-xvid-reference-edges/README.md
-mpeg4-visual-decode-divx5-sprite,avi;mpeg4-asp,decode,Complete DivX5 AVI with global motion sprites and trailing JUNK,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-layout/README.md
-mpeg4-visual-decode-packed-sprite,avi;mpeg4-asp,decode,Complete packed DivX AVI with global motion sprites and an unselected incomplete MP3 track,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-layout/README.md
+mpeg4-visual-decode-divx5-sprite,avi;mpeg4-asp,decode,Complete DivX 5.0 build 413 AVI with 89 S-VOPs and trailing JUNK,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-gmc/README.md
+mpeg4-visual-decode-packed-sprite,avi;mpeg4-asp,decode,Complete packed DivX 5.0.3 AVI with 60 S-VOPs and an unselected incomplete MP3 track,FFmpeg 6.1.1 stream copy and MPEG-4,ordinary,results/2026-12-06-mpeg4-gmc/README.md
+mpeg4-visual-decode-affine-xvid,avi;mpeg4-asp,decode,Complete synthetic packed Xvid with three-point affine motion and B pictures,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-gmc/README.md
 mpeg4-visual-encode-video,mpeg4-asp,encode,Complete 300-frame Foreman CIF to MPEG-4 Visual with B-pictures and quarter-pixel motion,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-avi/README.md
 dv-decode-dv25,avi;dv,decode,Complete six-second Xiph Aerial PAL DV25 Type-2 AVI,FFmpeg 6.1.1 DV,ordinary,results/2026-12-06-video-formats/README.md
 dv-encode-dv25,avi;dv,encode,Source sequence to DV25 Type-2 AVI at comparable decoded quality,FFmpeg DV,ordinary,results/2026-12-06-video-corpus/README.md

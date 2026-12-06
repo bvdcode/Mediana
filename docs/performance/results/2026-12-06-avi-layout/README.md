@@ -48,10 +48,10 @@ match between the two builds.
 [Regression measurements](regression-measurements.jsonl) · [Exact frame validation](regression-validation.jsonl) ·
 [Regression inputs and commands](regression-metadata.json)
 
-## Open MPEG-4 Visual cases
+## Additional MPEG-4 Visual inputs
 
 | Original input | Remaining constraint |
 | --- | --- |
 | [Numbers Xvid](https://samples.ffmpeg.org/ffmpeg-bugs/numbers-bug/numbers.avi) and [Color16 Xvid](https://samples.ffmpeg.org/V-codecs/MPEG4/color16.avi) | This build reaches the in-band object layer and rejects the constant VOP times. The [follow-up series](../2026-12-06-avi-vop-clock/README.md) verifies decode with the AVI timeline. |
-| [DivX5 01.avi](https://samples.ffmpeg.org/V-codecs/DX50-DivX5/01.avi) | The bounded filler chunk is accepted. The stream requires MPEG-4 Visual S-VOP sprite reconstruction. |
-| [Packed DivX m.avi](https://samples.ffmpeg.org/ffmpeg-bugs/m.avi) | Video selection reaches MPEG-4 Visual S-VOPs without normalizing the unrelated MP3. The audio contains 229 complete frames and a final frame with 64 of its declared 384 bytes. |
+| [DivX5 01.avi](https://samples.ffmpeg.org/V-codecs/DX50-DivX5/01.avi) | This build accepts the bounded filler chunk. The [GMC series](../2026-12-06-mpeg4-gmc/README.md) verifies complete S-VOP decode. |
+| [Packed DivX m.avi](https://samples.ffmpeg.org/ffmpeg-bugs/m.avi) | The [GMC series](../2026-12-06-mpeg4-gmc/README.md) verifies the complete selected video track. The audio contains 229 complete frames and a final frame with 64 of its declared 384 bytes. |
