@@ -98,7 +98,9 @@ hls-combined-x264-film-720p,mp4-classic;avc-high;hls-fmp4,process,"Cold six-seco
 hls-combined-x264-portrait-native,mp4-classic;avc-high;hls-fmp4,process,"Cold six-second AVC/AAC MP4 to fMP4 HLS, Portrait 1080×1920 at 30 fps, E cores 10 and 11",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-03-hls-combined/README.md
 hls-combined-x264-portrait-scaled,mp4-classic;avc-high;hls-fmp4,process,"Cold six-second AVC/AAC MP4 to fMP4 HLS, Portrait 720×1280 at 30 fps, E cores 10 and 11",FFmpeg 6.1.1 / libx264 veryfast,ordinary,results/2026-12-03-hls-combined/README.md
 avc-fast-cabac-combined-30m,mp4-classic;avc-high;mpeg-ts,encode,Complete 30-minute 720p24 Fast CABAC transcode with local CAVLC decoder and B motion pricing on P cores 0 and 6,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-03-sustained-avc-combined/README.md
-av1-decode-foreman-main8,mp4-classic;av1-main,decode,Complete 300-frame Foreman CIF AV1 Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
+av1-decode-foreman-main8,mp4-classic;av1-main,decode,Initial 300-frame Foreman CIF AV1 Main 8-bit MP4 baseline to native frame hashes,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
+av1-decode-foreman-cdef,mp4-classic;av1-main,decode,300-frame Foreman CIF AV1 Main 8-bit MP4 with vector CDEF,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-cdef-vector/README.md
+av1-decode-motion-main10-cdef,mp4-classic;av1-main,decode,144-frame 960×540 AV1 Main 10-bit MP4 with vector CDEF,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-cdef-vector/README.md
 av1-decode-main10,mp4-classic;av1-main,decode,Sustained AV1 Main 10-bit sequence to native frame hashes,FFmpeg / libdav1d,heavy,results/2026-12-06-video-corpus/README.md
 av1-decode-high,av1-high,decode,Argon AV1 High 4:4:4 sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
 av1-decode-professional,av1-professional,decode,Argon AV1 Professional high-bit-depth sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
