@@ -34,10 +34,13 @@ revision and CPU affinity to group rows when calculating an average.
 
 ## Workloads
 
-- [Video codecs](video.md)
+- [Video decoding](video.md)
+- [Video encoding and transcoding](video-encoding.md)
 - [Audio codecs and processing](audio.md)
 - [Images and animation](images.md)
-- [Containers and streaming](streaming.md)
+- [Containers and packet framing](containers.md)
+- [Streaming, ordinary workloads](streaming.md)
+- [Streaming, heavy workloads](streaming-heavy.md)
 - [Documents and graphics](rendering.md)
 
 ## Additional benchmark reports
@@ -98,7 +101,7 @@ a runtime dependency for Mediana.
 
 The register is [cases.csv](cases.csv); measured medians are
 [results.csv](results.csv). Update their evidence, then run
-`python3 tools/format-catalog.py`; `--check` verifies both generated tables.
+`python3 tools/format-catalog.py`. Run it with `--check` to verify the generated pages.
 The [comparison runner](../../benchmarks/Mediana.MediaComparison/README.md)
 preserves individual process and sample-validation records. A row enters the
 summary only after its input, full operation and output observations are recorded.

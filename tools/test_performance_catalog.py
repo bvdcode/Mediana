@@ -14,6 +14,7 @@ from pathlib import Path
 
 from performance_catalog import (
     Comparison,
+    group_comparisons,
     load_comparisons,
     load_results,
     render_performance,
@@ -49,6 +50,26 @@ class PerformanceCatalogTests(unittest.TestCase):
         table = render_performance(document, cases, {}, implementation)
         self.assertIn("| decode: AV1 | Partial |", table)
         self.assertIn("| encode: AV1 | Planned |", table)
+
+    def test_streaming_cases_keep_their_track_in_mixed_workloads(self) -> None:
+        cases = [
+            Comparison(case_id, formats, operation, "Test input", "FFmpeg", track, "")
+            for case_id, formats, operation, track in (
+                ("decode", "mp4;av1", "decode", "ordinary"),
+                ("encode", "mp4;av1", "encode", "heavy"),
+                ("segment", "mp4;av1;hls", "process", "ordinary"),
+                ("segment-large", "mp4;av1;hls", "process", "heavy"),
+                ("inspect", "mp4", "read", "ordinary"),
+            )
+        ]
+        groups = group_comparisons(
+            cases, {"mp4": "container", "av1": "video-codec", "hls": "streaming"}
+        )
+        self.assertEqual(groups["video.md"], [cases[0]])
+        self.assertEqual(groups["video-encoding.md"], [cases[1]])
+        self.assertEqual(groups["streaming.md"], [cases[2]])
+        self.assertEqual(groups["streaming-heavy.md"], [cases[3]])
+        self.assertEqual(groups["containers.md"], [cases[4]])
 
     def test_published_medians_match_individual_measurements(self) -> None:
         with (self.root / "formats/catalog.csv").open(newline="") as stream:

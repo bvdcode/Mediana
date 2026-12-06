@@ -13,7 +13,10 @@ from pathlib import Path
 
 PERFORMANCE_PAGES = {
     "streaming.md": {"streaming"},
+    "streaming-heavy.md": set(),
+    "containers.md": set(),
     "video.md": {"video-codec"},
+    "video-encoding.md": set(),
     "audio.md": {"audio-codec"},
     "images.md": {"image-codec", "vector-animation"},
     "rendering.md": set(),
@@ -141,8 +144,12 @@ def group_comparisons(
                 for name, page_kinds in PERFORMANCE_PAGES.items()
                 if kinds & page_kinds
             ),
-            "rendering.md" if kinds else "streaming.md",
+            "rendering.md" if kinds else "containers.md",
         )
+        if page == "streaming.md" and item.track == "heavy":
+            page = "streaming-heavy.md"
+        if page == "video.md" and item.operation == "encode":
+            page = "video-encoding.md"
         groups[page].append(item)
     return groups
 
