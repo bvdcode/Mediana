@@ -111,7 +111,7 @@ aac-latm,read,planned,planned,planned,planned,planned,planned,
 aac-latm,write,planned,planned,planned,planned,planned,planned,
 aac-asc,read,partial,partial,partial,planned,planned,planned,../architecture.md
 aac-asc,write,partial,partial,partial,planned,planned,planned,../architecture.md
-ac3-framing,read,planned,planned,planned,planned,planned,planned,
+ac3-framing,read,partial,partial,partial,planned,planned,partial,../../src/Mediana.Containers.Ac3/README.md;../../tests/Mediana.NativeTests/NativeAc3Tests.cs
 ac3-framing,write,planned,planned,planned,planned,planned,planned,
 dts-framing,read,planned,planned,planned,planned,planned,planned,
 dts-framing,write,planned,planned,planned,planned,planned,planned,
@@ -572,9 +572,9 @@ mlp,decode,planned,planned,planned,planned,planned,planned,
 mlp,encode,planned,planned,planned,planned,planned,planned,
 truehd,decode,planned,planned,planned,planned,planned,planned,
 truehd,encode,planned,planned,planned,planned,planned,planned,
-ac3,decode,planned,planned,planned,planned,planned,planned,
+ac3,decode,partial,partial,partial,planned,planned,partial,../../src/Mediana.Codecs.Ac3/README.md;../../tests/Mediana.NativeTests/NativeAc3Tests.cs;../hls-codec-roundtrip.md
 ac3,encode,planned,planned,planned,planned,planned,planned,
-eac3,decode,planned,planned,planned,planned,planned,planned,
+eac3,decode,partial,partial,partial,planned,planned,partial,../../src/Mediana.Codecs.Ac3/README.md;../../tests/Mediana.NativeTests/NativeAc3Tests.cs;../hls-codec-roundtrip.md
 eac3,encode,planned,planned,planned,planned,planned,planned,
 dts-core,decode,partial,partial,partial,partial,partial,partial,../dts.md;../../tests/Mediana.Codecs.Dts.Tests/Data/README.md
 dts-core,encode,planned,planned,planned,planned,planned,planned,
