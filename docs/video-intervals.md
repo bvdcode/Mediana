@@ -74,15 +74,20 @@ segments in reverse/repeated order, compare complete independent decoded pixels 
 clocks, and verify bounded source reads, cancellation and retry. The same indexed
 planning/HLS path is exercised by the Native AOT suite.
 
-A two-core Release run transcoded a 51.50-second 5472×3648 H.264 AVI (275 frames,
-two keyframes) to nine 1080×720 MPEG-TS segments. With 0.1.80 the run took
-171.7 s and peaked at 510 MiB RSS. With decoder reuse it took 43.5 s and
-peaked at 413 MiB. The first segment took 6.80 s for 6.18 s of video; the
-next seven full segments took 4.63–4.81 s each for 5.99 s of video. The short
-tail took 2.54 s. Source reads for the first three segments changed from
-247/492/735 MB to 247/245/243 MB. All nine segments were byte-identical to
-0.1.80. Independent decoding recovered all frames with presentation times
-within one 90 kHz transport tick of the input timeline after the muxer offset.
+A Release run transcoded a 51.50-second 5472×3648 H.264 AVI (275 frames,
+two keyframes) to nine 1080×720 MPEG-TS segments on an Intel Core i5-12450H.
+
+| CPU affinity | Wall time, 0.1.80 → 0.1.81 | Peak RSS, 0.1.80 → 0.1.81 |
+| --- | ---: | ---: |
+| Two distinct physical P-cores (CPUs 2,4) | 111.6 → 32.4 s | 518 → 414 MiB |
+| Two SMT siblings on one P-core (CPUs 2,3) | 171.7 → 43.5 s | 510 → 413 MiB |
+
+On distinct cores the first segment took 5.29 s for 6.18 s of video. The next
+seven took 3.33–3.81 s each for 5.99 s of video. The 3.37 s tail took 1.85 s.
+Source reads for the first three segments changed from 247/492/735 MB to
+247/245/243 MB. All nine segments were byte-identical to 0.1.80. Independent
+decoding recovered all frames with presentation times within one 90 kHz
+transport tick of the input timeline after the muxer offset.
 
 Packet duration and presentation order remain separate concepts. Matroska declares
 block/default durations and defines missing block duration through subsequent display
