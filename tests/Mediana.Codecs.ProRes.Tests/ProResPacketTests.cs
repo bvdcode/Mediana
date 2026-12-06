@@ -12,6 +12,52 @@ namespace Mediana.Codecs.ProRes.Tests
 {
     public class ProResPacketTests
     {
+        [Fact]
+        public void CompatibleInterlacedDecodeFillsBothOmittedChromaPlanes()
+        {
+            MediaBufferAllocator packets = new(65536);
+            MediaBufferAllocator output = new(65536);
+            using MediaPacket packet = Packet(CreateInterlacedPicture(cbBytes: 0, crBytes: 0), packets);
+            using (IMediaCodec<MediaPacket, VideoFrame> strict = new ProResDecoderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Strict
+            }).Create(Stream(), output))
+            {
+                Assert.Throws<InvalidDataException>(() => strict.TrySend(packet));
+            }
+            Assert.Equal(0, output.AllocatedBytes);
+
+            List<string> warnings = [];
+            using IMediaCodec<MediaPacket, VideoFrame> compatible = new ProResDecoderFactory(null, warnings.Add).Create(Stream(), output);
+            Assert.Equal(CodecInputStatus.Accepted, compatible.TrySend(packet));
+            using (VideoFrame frame = compatible.Receive().Value)
+            {
+                const ushort neutral = 512;
+                ushort[] expectedChroma = Enumerable.Repeat(neutral, 7).ToArray();
+                for (int row = 0; row < 3; row++)
+                {
+                    Assert.Equal(expectedChroma, MemoryMarshal.Cast<byte, ushort>(frame.GetRow(1, row)).ToArray());
+                    Assert.Equal(expectedChroma, MemoryMarshal.Cast<byte, ushort>(frame.GetRow(2, row)).ToArray());
+                }
+            }
+            Assert.Contains("both chroma components", Assert.Single(warnings));
+            Assert.Equal(0, output.AllocatedBytes);
+        }
+
+        [Fact]
+        public void CompatibleDecodeRejectsOneOmittedChromaPlane()
+        {
+            MediaBufferAllocator packets = new(65536);
+            MediaBufferAllocator output = new(65536);
+            using MediaPacket packet = Packet(CreateInterlacedPicture(cbBytes: 0, crBytes: 3), packets);
+            List<string> warnings = [];
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new ProResDecoderFactory(null, warnings.Add).Create(Stream(), output);
+
+            Assert.Throws<InvalidDataException>(() => decoder.TrySend(packet));
+            Assert.Empty(warnings);
+            Assert.Equal(0, output.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(8)]
         [InlineData(16)]
@@ -69,6 +115,40 @@ namespace Mediana.Codecs.ProRes.Tests
             payload.CopyTo(writable.Memory.Span);
             using MediaBuffer buffer = writable.Publish();
             return new(0, buffer, new(10, new(1, 25)), duration: new(1, new(1, 25)));
+        }
+
+        private static byte[] CreateInterlacedPicture(int cbBytes, int crBytes)
+        {
+            const int frameHeaderEnd = 28;
+            const int pictureHeaderBytes = 8;
+            const int sliceHeaderBytes = 6;
+            ReadOnlySpan<byte> luma = [0b10000010, 0b00110000, 0];
+            int sliceBytes = sliceHeaderBytes + luma.Length + cbBytes + crBytes;
+            int pictureBytes = pictureHeaderBytes + sizeof(ushort) + sliceBytes;
+            byte[] encoded = new byte[frameHeaderEnd + 2 * pictureBytes];
+            BinaryPrimitives.WriteUInt32BigEndian(encoded, (uint)encoded.Length);
+            "icpf"u8.CopyTo(encoded.AsSpan(4));
+            BinaryPrimitives.WriteUInt16BigEndian(encoded.AsSpan(8), frameHeaderEnd - 8);
+            BinaryPrimitives.WriteUInt16BigEndian(encoded.AsSpan(16), 14);
+            BinaryPrimitives.WriteUInt16BigEndian(encoded.AsSpan(18), 3);
+            encoded[20] = (2 << 6) | (2 << 2);
+            encoded[21] = 1 << 4;
+            encoded[22] = encoded[23] = encoded[24] = 1;
+            for (int field = 0; field < 2; field++)
+            {
+                Span<byte> picture = encoded.AsSpan(frameHeaderEnd + field * pictureBytes, pictureBytes);
+                picture[0] = pictureHeaderBytes << 3;
+                BinaryPrimitives.WriteUInt32BigEndian(picture[1..], (uint)pictureBytes);
+                BinaryPrimitives.WriteUInt16BigEndian(picture[5..], 1);
+                BinaryPrimitives.WriteUInt16BigEndian(picture[pictureHeaderBytes..], (ushort)sliceBytes);
+                Span<byte> slice = picture[(pictureHeaderBytes + sizeof(ushort))..];
+                slice[0] = sliceHeaderBytes << 3;
+                slice[1] = 1;
+                BinaryPrimitives.WriteUInt16BigEndian(slice[2..], (ushort)luma.Length);
+                BinaryPrimitives.WriteUInt16BigEndian(slice[4..], (ushort)cbBytes);
+                luma.CopyTo(slice[sliceHeaderBytes..]);
+            }
+            return encoded;
         }
 
         private static byte[] CreatePicture(int alphaDepth, int[] samples)

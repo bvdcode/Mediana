@@ -16,6 +16,10 @@ older encoders that pad the last alpha slice to sixteen rows or omit the final
 single-sample run marker. Recovery reports a warning through the factory callback.
 The CLI logs this diagnostic. Strict mode or `RecoverLegacyAlpha = false` rejects these encodings.
 
+When a slice omits both color-difference components, compatible decoding fills
+them with neutral chroma and reports a warning. Strict decoding requires coded
+chroma. A slice missing only one color-difference component is invalid.
+
 Seven independent MOV encodings cover the six profiles and interlaced HQ.
 Complete sequences and reverse seeks are checked against independent decoded
 planes. Color samples agree within two code values after normalizing the reference

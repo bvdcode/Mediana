@@ -30,7 +30,12 @@ namespace Mediana.Codecs.ProRes
             PlaneLayout[] planes = format.CreateTightLayout();
             using WritableMediaBuffer writable = allocator.Allocate(checked((int)planes[^1].EndOffset));
             int position = header.HeaderBytes;
-            bool recoveredAlpha = false;
+            ProResRecovery allowedRecovery = options.ValidationMode.AllowsRecovery() ? ProResRecovery.MissingChroma : ProResRecovery.None;
+            if (options.RecoverLegacyAlpha)
+            {
+                allowedRecovery |= ProResRecovery.LegacyAlpha;
+            }
+            ProResRecovery recovered = ProResRecovery.None;
             int pictures = header.InterlaceMode == 0 ? 1 : 2;
             using WritableMediaBuffer scratch = allocator.Allocate(32 * 64 * sizeof(int));
             for (int picture = 0; picture < pictures; picture++)
@@ -44,7 +49,7 @@ namespace Mediana.Codecs.ProRes
                 };
                 int rows = pictures == 1 ? header.Height : (header.Height + 1 - parity) / 2;
                 position += DecodePicture(packet.Data.Span[position..], header, writable.Memory.Span, planes,
-                    scratch.Memory.Span, depth, rows, parity, pictures, options.RecoverLegacyAlpha, ref recoveredAlpha, token);
+                    scratch.Memory.Span, depth, rows, parity, pictures, allowedRecovery, ref recovered, token);
             }
             foreach (byte value in packet.Data.Span[position..])
             {
@@ -53,16 +58,21 @@ namespace Mediana.Codecs.ProRes
                     throw new InvalidDataException("The ProRes frame stuffing is nonzero.");
                 }
             }
-            if (recoveredAlpha)
+            if ((recovered & ProResRecovery.LegacyAlpha) != 0)
             {
                 warningHandler?.Invoke("Recovered legacy ProRes alpha termination or padded rows; visible alpha samples were preserved.");
+            }
+            if ((recovered & ProResRecovery.MissingChroma) != 0)
+            {
+                warningHandler?.Invoke("ProRes slice omitted both chroma components. Used neutral chroma.");
             }
             using MediaBuffer buffer = writable.Publish();
             return new(format, buffer, planes, packet.PresentationTime, packet.Duration);
         }
 
         private static int DecodePicture(ReadOnlySpan<byte> encoded, ProResFrameHeader header, Span<byte> output,
-            PlaneLayout[] planes, Span<byte> scratch, int depth, int rows, int parity, int rowStep, bool allowLegacyAlpha, ref bool recoveredAlpha, CancellationToken token)
+            PlaneLayout[] planes, Span<byte> scratch, int depth, int rows, int parity, int rowStep,
+            ProResRecovery allowedRecovery, ref ProResRecovery recovered, CancellationToken token)
         {
             if (encoded.Length < 8)
             {
@@ -108,8 +118,8 @@ namespace Mediana.Codecs.ProRes
                     {
                         throw new InvalidDataException("The ProRes slice exceeds the picture.");
                     }
-                    DecodeSlice(encoded.Slice(position, length), header, output, planes, scratch, depth,
-                        x * 16, y, macroblocks, rows, parity, rowStep, allowLegacyAlpha, ref recoveredAlpha);
+                    recovered |= DecodeSlice(encoded.Slice(position, length), header, output, planes, scratch, depth,
+                        x * 16, y, macroblocks, rows, parity, rowStep, allowedRecovery);
                     table += 2;
                     position += length;
                     x += macroblocks;
@@ -122,8 +132,9 @@ namespace Mediana.Codecs.ProRes
             return position;
         }
 
-        private static void DecodeSlice(ReadOnlySpan<byte> encoded, ProResFrameHeader header, Span<byte> output,
-            PlaneLayout[] planes, Span<byte> scratch, int depth, int x, int y, int macroblocks, int rows, int parity, int rowStep, bool allowLegacyAlpha, ref bool recoveredAlpha)
+        private static ProResRecovery DecodeSlice(ReadOnlySpan<byte> encoded, ProResFrameHeader header, Span<byte> output,
+            PlaneLayout[] planes, Span<byte> scratch, int depth, int x, int y, int macroblocks, int rows, int parity, int rowStep,
+            ProResRecovery allowedRecovery)
         {
             if (encoded.Length < 6)
             {
@@ -140,8 +151,10 @@ namespace Mediana.Codecs.ProRes
             lengths[0] = BinaryPrimitives.ReadUInt16BigEndian(encoded[2..]);
             lengths[1] = BinaryPrimitives.ReadUInt16BigEndian(encoded[4..]);
             lengths[2] = header.AlphaType == 0 ? encoded.Length - offset - lengths[0] - lengths[1] : BinaryPrimitives.ReadUInt16BigEndian(encoded[6..]);
+            bool fillChroma = lengths[1] == 0 && lengths[2] == 0 && (allowedRecovery & ProResRecovery.MissingChroma) != 0;
+            int codedPlanes = fillChroma ? 1 : 3;
             Span<ushort> blockPixels = stackalloc ushort[64];
-            for (int plane = 0; plane < 3; plane++)
+            for (int plane = 0; plane < codedPlanes; plane++)
             {
                 if (lengths[plane] < 1 || lengths[plane] > encoded.Length - offset)
                 {
@@ -169,10 +182,34 @@ namespace Mediana.Codecs.ProRes
                 }
                 offset += lengths[plane];
             }
-            if (header.AlphaType != 0)
+            ProResRecovery recovered = ProResRecovery.None;
+            if (fillChroma)
             {
-                recoveredAlpha |= ProResAlpha.Decode(encoded[offset..], header.AlphaType, output, planes[3], x, y,
-                    macroblocks * 16, Math.Min(16, rows - y), parity, rowStep, allowLegacyAlpha);
+                int horizontal = header.ChromaFormat == 2 ? 2 : 1;
+                FillNeutralChroma(output, planes, (ushort)(1 << (depth - 1)), x / horizontal, y,
+                    macroblocks * 16 / horizontal, Math.Min(16, rows - y), parity, rowStep);
+                recovered |= ProResRecovery.MissingChroma;
+            }
+            if (header.AlphaType != 0 && ProResAlpha.Decode(encoded[offset..], header.AlphaType, output, planes[3], x, y,
+                macroblocks * 16, Math.Min(16, rows - y), parity, rowStep, (allowedRecovery & ProResRecovery.LegacyAlpha) != 0))
+            {
+                recovered |= ProResRecovery.LegacyAlpha;
+            }
+            return recovered;
+        }
+
+        private static void FillNeutralChroma(Span<byte> output, PlaneLayout[] planes, ushort neutral, int x, int y,
+            int width, int height, int parity, int rowStep)
+        {
+            for (int plane = 1; plane <= 2; plane++)
+            {
+                PlaneLayout layout = planes[plane];
+                int rowBytes = Math.Min(width * 2, layout.RowBytes - x * 2);
+                for (int row = y; row < y + height; row++)
+                {
+                    int offset = layout.Offset + (row * rowStep + parity) * layout.Stride + x * 2;
+                    MemoryMarshal.Cast<byte, ushort>(output.Slice(offset, rowBytes)).Fill(neutral);
+                }
             }
         }
     }
