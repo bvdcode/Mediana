@@ -18,6 +18,7 @@ namespace Mediana.Processing
         /// Borrows input; returns an independently disposable frame.
         /// Tightly packed RGBA can share pixel storage when its resolved sRGB interpretation agrees with all declared color labels.
         /// Clips nominal source RGB before display transfer and target RGB to the sRGB gamut.
+        /// Explicitly extended transfer curves preserve their encoded range through the source conversion.
         /// BT.709 and SMPTE 240M use an ideal BT.1886 reference display. Does not perform HDR tone mapping.</summary>
         public static VideoFrame Apply(VideoFrame input, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default)
@@ -49,15 +50,13 @@ namespace Mediana.Processing
             where TTransform : struct, IRgbPixelTransform
         {
             PlanarVideoPixelFormat? planar = input.Format.PixelFormat as PlanarVideoPixelFormat;
-            bool yuv = planar?.ColorModel == PlanarColorModel.Yuv;
             bool gbr = planar?.ColorModel == PlanarColorModel.Gbr;
             bool floating = input.Format.PixelFormat == VideoPixelFormat.RgbaFloat32Premultiplied;
-            YuvRgbMatrix matrix = default;
-            if (yuv)
+            if (planar?.ColorModel == PlanarColorModel.Yuv)
             {
-                matrix = YuvRgbMatrix.Create(sourceColor.Matrix, sourceColor.Range, planar!.BitDepth);
+                return ApplyYuv(input, sourceColor, map, aspectRatio, allocator, planar, transform, cancellationToken);
             }
-            else if ((!gbr && !floating && input.Format.PixelFormat != VideoPixelFormat.Rgba32 && input.Format.PixelFormat != VideoPixelFormat.Bilevel1) ||
+            if ((!gbr && !floating && input.Format.PixelFormat != VideoPixelFormat.Rgba32 && input.Format.PixelFormat != VideoPixelFormat.Bilevel1) ||
                 sourceColor.Matrix != MatrixCoefficients.Rgb ||
                 sourceColor.Range != ColorRange.Full || sourceColor.ChromaLocation != ChromaLocation.Unspecified)
             {
@@ -72,21 +71,50 @@ namespace Mediana.Processing
                     null, original.ScanMode, original.FullFrameHeight);
                 return input.WithFormat(resolved);
             }
-            if (!yuv && !gbr)
+            if (!gbr)
             {
                 return ApplyPacked(input, map, aspectRatio, allocator, transform, cancellationToken);
             }
+            return ApplyPlanar(input, sourceColor, map, aspectRatio, allocator, planar!, default(YuvRgbMatrix), transform, cancellationToken);
+        }
+
+        private static VideoFrame ApplyYuv<TTransform>(VideoFrame input, VideoColorInfo color, NearestNeighborMap map,
+            SampleAspectRatio? aspectRatio, MediaBufferAllocator allocator, PlanarVideoPixelFormat planar,
+            TTransform transform, CancellationToken cancellationToken) where TTransform : struct, IRgbPixelTransform
+        {
+            return color.Matrix switch
+            {
+                MatrixCoefficients.Bt2020Constant or MatrixCoefficients.ChromaticityConstant => ApplyPlanar(input, color, map, aspectRatio,
+                    allocator, planar, new ConstantLuminanceYuvMatrix(color, planar.BitDepth), transform, cancellationToken),
+                MatrixCoefficients.ICtCp or MatrixCoefficients.IptC2 => ApplyPlanar(input, color, map, aspectRatio,
+                    allocator, planar, new PerceptualYuvMatrix(color, planar.BitDepth), transform, cancellationToken),
+                _ => ApplyPlanar(input, color, map, aspectRatio, allocator, planar,
+                    YuvRgbMatrix.CreateForDecoding(color, planar.BitDepth), transform, cancellationToken)
+            };
+        }
+
+        private static VideoFrame ApplyPlanar<TMatrix, TTransform>(VideoFrame input, VideoColorInfo color, NearestNeighborMap map,
+            SampleAspectRatio? aspectRatio, MediaBufferAllocator allocator, PlanarVideoPixelFormat planar, TMatrix matrix,
+            TTransform transform, CancellationToken cancellationToken)
+            where TMatrix : struct, IYuvDecodeMatrix where TTransform : struct, IRgbPixelTransform
+        {
             VideoFormat format = new(map.OutputWidth, map.OutputHeight, VideoPixelFormat.Rgba32, SrgbColor, aspectRatio, null,
                 VideoScanGeometry.Map(input.Format.ScanMode, map), VideoScanGeometry.FullFrameHeight(input.Format, map.OutputHeight));
             PlaneLayout[] planes = format.CreateTightLayout();
             using WritableMediaBuffer writable = allocator.Allocate(checked((int)planes[0].EndOffset));
-            if (gbr)
+            if (planar.ColorModel == PlanarColorModel.Gbr)
             {
-                if (planar!.BitDepth > 8) { RenderGbr<ushort, TTransform>(input, writable.Span, map, planar.BitDepth, transform, cancellationToken); }
+                if (planar.BitDepth > 8) { RenderGbr<ushort, TTransform>(input, writable.Span, map, planar.BitDepth, transform, cancellationToken); }
                 else { RenderGbr<byte, TTransform>(input, writable.Span, map, planar.BitDepth, transform, cancellationToken); }
             }
-            else if (planar!.BitDepth > 8) { RenderYuv<ushort, TTransform>(input, writable.Memory.Span, map, matrix, sourceColor, transform, cancellationToken); }
-            else { RenderYuv<byte, TTransform>(input, writable.Memory.Span, map, matrix, sourceColor, transform, cancellationToken); }
+            else if (planar.BitDepth > 8)
+            {
+                RenderYuv<ushort, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
+            }
+            else
+            {
+                RenderYuv<byte, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
+            }
             if (planar.AlphaBitDepth != 0)
             {
                 ApplyPlanarAlpha(input, writable.Memory.Span, map, planar.AlphaBitDepth, cancellationToken);
@@ -114,9 +142,10 @@ namespace Mediana.Processing
                 && plane.Offset == 0 && plane.Stride == rowBytes && input.Data.Length == (long)rowBytes * input.Format.Height;
         }
 
-        private static void RenderYuv<TSample, TTransform>(VideoFrame input, Span<byte> output, NearestNeighborMap map, YuvRgbMatrix matrix,
+        private static void RenderYuv<TSample, TMatrix, TTransform>(VideoFrame input, Span<byte> output, NearestNeighborMap map, TMatrix matrix,
             VideoColorInfo color, TTransform transform, CancellationToken cancellationToken)
-            where TSample : unmanaged, IBinaryInteger<TSample> where TTransform : struct, IRgbPixelTransform
+            where TSample : unmanaged, IBinaryInteger<TSample> where TMatrix : struct, IYuvDecodeMatrix
+            where TTransform : struct, IRgbPixelTransform
         {
             int cachedRow = -1;
             ReadOnlySpan<TSample> luma = default;
@@ -142,7 +171,15 @@ namespace Mediana.Processing
                         cachedRow = sourceY;
                     }
                     (double red, double green, double blue) = matrix.Convert(double.CreateChecked(luma[sourceX]), cb.Sample(sourceX), cr.Sample(sourceX));
-                    transform.Write(row.Slice(x * 4, 4), red, green, blue, 255);
+                    Span<byte> pixel = row.Slice(x * 4, 4);
+                    if (TMatrix.ProducesLinearRgb)
+                    {
+                        transform.WriteLinear(pixel, red, green, blue, 255);
+                    }
+                    else
+                    {
+                        transform.Write(pixel, red, green, blue, 255);
+                    }
                 }
             }
         }

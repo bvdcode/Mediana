@@ -17,6 +17,44 @@ namespace Mediana.Codecs.H264
         private const int LevelShift = LookupBits + 3;
         private static readonly int[] Levels = CreateLevels();
 
+        internal static bool ReadDirect(ref H264CavlcDirectWindow window, scoped Span<int> levels, int trailing)
+        {
+            int remaining = levels.Length;
+            if (trailing != 0)
+            {
+                window.Ensure(trailing);
+                int signs = window.Read(trailing);
+                for (int index = trailing - 1; index >= 0; index--)
+                {
+                    levels[--remaining] = 1 - (((signs >> index) & 1) << 1);
+                }
+            }
+            int offset = trailing < 3 ? (SuffixCount + (levels.Length > 10 ? 1 : 0)) * LookupSize : 0;
+            while (remaining != 0)
+            {
+                window.Ensure(LookupBits);
+                ulong value = window.Value;
+                int available = window.Available;
+                do
+                {
+                    int packed = Levels[offset + (int)(value >> (64 - LookupBits))];
+                    if (packed == 0)
+                    {
+                        return false;
+                    }
+                    levels[--remaining] = packed >> LevelShift;
+                    int length = packed & 15;
+                    value <<= length;
+                    available -= length;
+                    offset = packed & SuffixOffsetMask;
+                }
+                while (remaining != 0 && available >= LookupBits);
+                window.Value = value;
+                window.Available = available;
+            }
+            return true;
+        }
+
         public static void Read(ref H264BitReader bits, scoped Span<int> levels, int trailing, int maximumPrefix)
         {
             Debug.Assert(maximumPrefix >= LookupBits - 1);

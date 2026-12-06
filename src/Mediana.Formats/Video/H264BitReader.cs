@@ -10,12 +10,18 @@ namespace Mediana.Formats.Video
     /// <summary>Reads an H.264 EBSP payload with checked emulation prevention, alignment and RBSP endings.</summary>
     public ref struct H264BitReader(ReadOnlySpan<byte> payload)
     {
+        // A direct block consumes at most 195 bits, plus the starting bit offset and an eight-byte lookahead.
+        private const int CavlcWindowBytes = 40;
+        private const int CavlcScanBytes = 4096;
         private readonly ReadOnlySpan<byte> data = payload;
         private int offset;
         private int available;
         private ulong buffer;
         private int zeros;
         private int preventionBytes;
+        private int cavlcVerifiedEnd;
+        private int cavlcEarliestWindowStart;
+        private int lastPreventionOffset = -1;
 
         internal H264BitReader(ReadOnlySpan<byte> payload, scoped in H264BitReaderCheckpoint checkpoint)
             : this(payload)
@@ -25,6 +31,10 @@ namespace Mediana.Formats.Video
             buffer = checkpoint.Buffer;
             zeros = checkpoint.ZeroBytes;
             preventionBytes = checkpoint.PreventionBytes;
+            if (preventionBytes != 0)
+            {
+                lastPreventionOffset = offset - 1;
+            }
         }
 
         internal H264BitReaderCheckpoint CreateCheckpoint() => new(offset, available, buffer, zeros, preventionBytes);
@@ -86,6 +96,48 @@ namespace Mediana.Formats.Video
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void ConsumeVlcPrefix(int length) => available -= length;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryOpenCavlcWindow(out ReadOnlySpan<byte> window, out int start, out int prefix)
+        {
+            start = offset - ((available + 7) >> 3);
+            prefix = -available & 7;
+            if (start < cavlcEarliestWindowStart || start <= lastPreventionOffset || start > data.Length - CavlcWindowBytes ||
+                (start + CavlcWindowBytes > cavlcVerifiedEnd && !ScanCavlcWindow(start)))
+            {
+                window = default;
+                return false;
+            }
+            window = data.Slice(start, CavlcWindowBytes);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool ScanCavlcWindow(int start)
+        {
+            int first = Math.Max(0, start - 2);
+            int end = start + Math.Min(CavlcScanBytes, data.Length - start);
+            ReadOnlySpan<byte> pair = [0, 0];
+            int found = data[first..end].IndexOf(pair);
+            cavlcVerifiedEnd = found < 0 ? end : first + found;
+            if (start + CavlcWindowBytes <= cavlcVerifiedEnd)
+            {
+                return true;
+            }
+            cavlcEarliestWindowStart = cavlcVerifiedEnd + Math.Min(3, data.Length - cavlcVerifiedEnd);
+            return false;
+        }
+
+        internal void DeferCavlcWindow(int start) => cavlcEarliestWindowStart = start + sizeof(ulong);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void CommitCavlcWindow(int end, ulong remaining, int bits)
+        {
+            offset = end;
+            available = bits;
+            buffer = remaining >> (64 - bits);
+            zeros = data[end - 1] == 0 ? 1 : 0;
+        }
 
         private void Fill(int count)
         {
@@ -301,6 +353,7 @@ namespace Mediana.Formats.Video
                     }
                     value = data[offset++];
                     preventionBytes++;
+                    lastPreventionOffset = offset - 2;
                     zeros = 0;
                 }
                 else if (value < 3)

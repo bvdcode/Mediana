@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using Mediana.Core.Video;
 
 namespace Mediana.Processing
 {
     internal readonly record struct YuvRgbMatrix(double RedWeight, double BlueWeight, double LumaOffset,
-        double LumaScale, double ChromaScale, double ChromaOffset)
+        double LumaScale, double ChromaScale, double ChromaOffset) : IYuvDecodeMatrix
     {
+        public static bool ProducesLinearRgb => false;
+
+        private MatrixCoefficients SpecialMatrix { get; init; }
+        private int MaximumRgbCode { get; init; }
+
         public static YuvRgbMatrix Create(MatrixCoefficients matrix, ColorRange range, int bitDepth = 8)
         {
             // Rec. ITU-T H.264, Table E-5 and equations E-35 through E-40.
@@ -25,20 +31,66 @@ namespace Mediana.Processing
                     MatrixCoefficients.YCgCoRo => throw new NotSupportedException("This YCbCr matrix is unspecified or not supported."),
                 _ => throw new ArgumentOutOfRangeException(nameof(matrix))
             };
-            ArgumentOutOfRangeException.ThrowIfLessThan(bitDepth, 8);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(bitDepth, 16);
-            int scale = 1 << (bitDepth - 8);
-            return range switch
+            return CreateScaled(red, blue, range, bitDepth);
+        }
+
+        public static YuvRgbMatrix CreateForDecoding(VideoColorInfo color, int bitDepth = 8)
+        {
+            ArgumentNullException.ThrowIfNull(color);
+            return color.Matrix switch
             {
-                ColorRange.Limited => new(red, blue, 16 * scale, 219 * scale, 224 * scale, 128 * scale),
-                ColorRange.Full => new(red, blue, 0, (1 << bitDepth) - 1, (1 << bitDepth) - 1, 128 * scale),
-                ColorRange.Unspecified => throw new NotSupportedException("YCbCr conversion requires an explicit color range."),
-                _ => throw new ArgumentOutOfRangeException(nameof(range))
+                MatrixCoefficients.YCgCo => CreateYCgCo(color.Matrix, color.Range, bitDepth, 0),
+                MatrixCoefficients.YCgCoRe => CreateYCgCo(color.Matrix, color.Range, bitDepth, 2),
+                MatrixCoefficients.YCgCoRo => CreateYCgCo(color.Matrix, color.Range, bitDepth, 1),
+                MatrixCoefficients.Smpte2085 => CreateScaled(0, 0, color.Range, bitDepth) with { SpecialMatrix = color.Matrix },
+                MatrixCoefficients.ChromaticityNonConstant => CreateChromaticityDerived(color, bitDepth),
+                MatrixCoefficients.Bt601 or MatrixCoefficients.Bt709 or MatrixCoefficients.Fcc or MatrixCoefficients.Smpte240M or
+                    MatrixCoefficients.Bt2020NonConstant => Create(color.Matrix, color.Range, bitDepth),
+                MatrixCoefficients.Unspecified or MatrixCoefficients.Rgb or MatrixCoefficients.Bt2020Constant or
+                    MatrixCoefficients.ChromaticityConstant or MatrixCoefficients.ICtCp or MatrixCoefficients.IptC2 =>
+                    throw new NotSupportedException($"The {color.Matrix} matrix is unavailable for this conversion."),
+                _ => throw new ArgumentOutOfRangeException(nameof(color), "Invalid source matrix coefficients.")
             };
         }
 
+        private static YuvRgbMatrix CreateChromaticityDerived(VideoColorInfo color, int bitDepth)
+        {
+            // The Y row of the unadapted RGB-to-XYZ matrix gives H.273 equations 39 and 40.
+            (double red, _, double blue) = RgbPrimariesTransform.GetLumaWeights(color.Primaries);
+            return CreateScaled(red, blue, color.Range, bitDepth);
+        }
+
+        private static YuvRgbMatrix CreateYCgCo(MatrixCoefficients matrix, ColorRange range, int bitDepth, int extraBits)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(bitDepth, 8);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(bitDepth, 16);
+            int rgbBitDepth = bitDepth - extraBits;
+            int maximumRgbCode = (1 << rgbBitDepth) - 1;
+            int chromaCenter = 1 << (bitDepth - 1);
+            YuvRgbMatrix scaling = range switch
+            {
+                ColorRange.Full => new(0, 0, 0, maximumRgbCode, maximumRgbCode, chromaCenter),
+                ColorRange.Limited when rgbBitDepth >= 8 => CreateScaled(0, 0, range, rgbBitDepth),
+                ColorRange.Limited => throw new NotSupportedException($"Limited-range {matrix} requires at least eight decoded RGB bits."),
+                ColorRange.Unspecified => throw new NotSupportedException("YCbCr conversion requires an explicit color range."),
+                _ => throw new ArgumentOutOfRangeException(nameof(range))
+            };
+            return scaling with { SpecialMatrix = matrix, ChromaOffset = chromaCenter, MaximumRgbCode = maximumRgbCode };
+        }
+
+        private static YuvRgbMatrix CreateScaled(double red, double blue, ColorRange range, int bitDepth)
+        {
+            YuvSampleRange samples = YuvSampleRange.Create(range, bitDepth);
+            return new(red, blue, samples.LumaOffset, samples.LumaScale, samples.ChromaScale, samples.ChromaOffset);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public (double Red, double Green, double Blue) Convert(double luma, double cb, double cr)
         {
+            if (SpecialMatrix != MatrixCoefficients.Unspecified)
+            {
+                return ConvertSpecial(luma, cb, cr);
+            }
             double y = (luma - LumaOffset) / LumaScale;
             double blueDifference = (cb - ChromaOffset) / ChromaScale;
             double redDifference = (cr - ChromaOffset) / ChromaScale;
@@ -49,5 +101,41 @@ namespace Mediana.Processing
                 - 2 * RedWeight * (1 - RedWeight) / greenWeight * redDifference;
             return (red, green, blue);
         }
+
+        private (double Red, double Green, double Blue) ConvertSpecial(double luma, double cb, double cr)
+        {
+            switch (SpecialMatrix)
+            {
+                case MatrixCoefficients.YCgCo:
+                    // H.273 equations 54 to 57 reconstruct RGB code values before range conversion.
+                    double cg = cb - ChromaOffset;
+                    double co = cr - ChromaOffset;
+                    double t = luma - cg;
+                    return (NormalizeRgb(t + co), NormalizeRgb(luma + cg), NormalizeRgb(t - co));
+                case MatrixCoefficients.YCgCoRe:
+                case MatrixCoefficients.YCgCoRo:
+                    return ConvertReversible(luma, cb, cr);
+                case MatrixCoefficients.Smpte2085:
+                    // Inverse of H.273 equations 76 to 78.
+                    double green = (luma - LumaOffset) / LumaScale;
+                    double dz = (cb - ChromaOffset) / ChromaScale;
+                    double dx = (cr - ChromaOffset) / ChromaScale;
+                    return (2 * dx + 0.991902 * green, green, (2 * dz + green) / 0.986566);
+                default:
+                    throw new InvalidOperationException("The special YCbCr matrix is invalid.");
+            }
+        }
+
+        private (double Red, double Green, double Blue) ConvertReversible(double luma, double cb, double cr)
+        {
+            // H.273 equations 62 to 65 apply integer lifting after chroma reconstruction.
+            int cg = (int)Math.Floor(cb - ChromaOffset + 0.5);
+            int co = (int)Math.Floor(cr - ChromaOffset + 0.5);
+            int t = (int)luma - (cg >> 1);
+            int blue = Math.Clamp(t - (co >> 1), 0, MaximumRgbCode);
+            return (NormalizeRgb(blue + co), NormalizeRgb(t + cg), NormalizeRgb(blue));
+        }
+
+        private double NormalizeRgb(double value) => (Math.Clamp(value, 0, MaximumRgbCode) - LumaOffset) / LumaScale;
     }
 }

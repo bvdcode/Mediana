@@ -93,6 +93,19 @@ namespace Mediana.Codecs.H264
             return ReadTree(ref bits, 0);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal int ReadDirect(ref H264CavlcDirectWindow window)
+        {
+            window.Ensure(prefixWidth);
+            int entry = prefixes[(int)(window.Value >> (64 - prefixWidth))];
+            if (entry <= 0)
+            {
+                return -1;
+            }
+            window.Skip(entry & LengthMask);
+            return entry >> LengthBits;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private int ReadTree(ref H264BitReader bits, int node)
         {

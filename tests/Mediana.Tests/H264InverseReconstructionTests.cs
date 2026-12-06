@@ -74,6 +74,21 @@ namespace Mediana.Tests
         }
 
         [Theory]
+        [InlineData(false, int.MinValue)]
+        [InlineData(true, -16385)]
+        [InlineData(true, 16385)]
+        public void OutOfRangeFourByFourLevelsLeaveTheDestinationUntouched(bool separateDc, int level)
+        {
+            int[] levels = new int[separateDc ? 15 : 16];
+            levels[^1] = level;
+            byte[] prediction = new byte[16];
+            byte[] output = Enumerable.Repeat((byte)117, 16).ToArray();
+            Assert.False(H264InverseTransform.TryReconstructFrame4x4(levels, 51, separateDc ? 0 : null,
+                prediction, 4, output, 4, hasAc: true));
+            Assert.All(output, value => Assert.Equal(117, value));
+        }
+
+        [Theory]
         [InlineData(8, 8, false)]
         [InlineData(13, 19, false)]
         [InlineData(8, 8, true)]

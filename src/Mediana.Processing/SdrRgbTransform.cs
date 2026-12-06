@@ -22,10 +22,12 @@ namespace Mediana.Processing
         public void WritePixel(Span<byte> destination, ReadOnlySpan<byte> source) =>
             Write(destination, source[0] / 255.0, source[1] / 255.0, source[2] / 255.0, source[3]);
 
-        public void Write(Span<byte> destination, double red, double green, double blue, byte alpha)
+        public void Write(Span<byte> destination, double red, double green, double blue, byte alpha) =>
+            WriteLinear(destination, SdrTransfer.Decode(red, transfer), SdrTransfer.Decode(green, transfer), SdrTransfer.Decode(blue, transfer), alpha);
+
+        public void WriteLinear(Span<byte> destination, double red, double green, double blue, byte alpha)
         {
-            (double r, double g, double b) = matrix.Transform(SdrTransfer.Decode(red, transfer),
-                SdrTransfer.Decode(green, transfer), SdrTransfer.Decode(blue, transfer));
+            (double r, double g, double b) = matrix.Transform(red, green, blue);
             destination[0] = SdrTransfer.EncodeSrgb(r);
             destination[1] = SdrTransfer.EncodeSrgb(g);
             destination[2] = SdrTransfer.EncodeSrgb(b);
