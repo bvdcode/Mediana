@@ -5,8 +5,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Mediana.Codecs.OpenExr/Mediana.Codecs.OpenExr.csproj" />
+    <ProjectReference Include="../../src/Mediana.Images.Dicom/Mediana.Images.Dicom.csproj" />
     <ProjectReference Include="../../src/Mediana.Images.Heif/Mediana.Images.Heif.csproj" />
+    <ProjectReference Include="../../src/Mediana.Images.Insta360/Mediana.Images.Insta360.csproj" />
     <ProjectReference Include="../../src/Mediana.Images.Metadata/Mediana.Images.Metadata.csproj" />
+    <ProjectReference Include="../../src/Mediana.Images.Xcf/Mediana.Images.Xcf.csproj" />
     <ProjectReference Include="../../src/Mediana.Processing/Mediana.Processing.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Jpeg/Mediana.Codecs.Jpeg.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Tga/Mediana.Codecs.Tga.csproj" />

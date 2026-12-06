@@ -13,7 +13,10 @@
     <Project Path="src/Mediana.Codecs.Alac/Mediana.Codecs.Alac.csproj" />
     <Project Path="src/Mediana.Codecs.OpenExr/Mediana.Codecs.OpenExr.csproj" />
     <Project Path="src/Mediana.Images.Apk/Mediana.Images.Apk.csproj" />
+    <Project Path="src/Mediana.Images.Dicom/Mediana.Images.Dicom.csproj" />
+    <Project Path="src/Mediana.Images.Insta360/Mediana.Images.Insta360.csproj" />
     <Project Path="src/Mediana.Images.Metadata/Mediana.Images.Metadata.csproj" />
+    <Project Path="src/Mediana.Images.Xcf/Mediana.Images.Xcf.csproj" />
     <Project Path="src/Mediana.Codecs.Tga/Mediana.Codecs.Tga.csproj" />
     <Project Path="src/Mediana.Codecs.Pnm/Mediana.Codecs.Pnm.csproj" />
     <Project Path="src/Mediana.Codecs.Qoi/Mediana.Codecs.Qoi.csproj" />
