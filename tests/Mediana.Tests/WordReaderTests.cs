@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Documents.Word;
 using Xunit;
 
@@ -49,8 +50,8 @@ namespace Mediana.Tests
         public void PreservesFractionalIndentWithExplicitRecovery()
         {
             byte[] input = WordTestInput.Create("<w:p><w:pPr><w:ind w:left=\"283.4645\"/></w:pPr></w:p>");
-            Assert.Throws<InvalidDataException>(() => WordReader.Read(input));
-            WordDocument document = WordReader.Read(input, new() { AllowFractionalMeasurements = true });
+            Assert.Throws<InvalidDataException>(() => WordReader.Read(input, new() { ValidationMode = MediaValidationMode.Strict }));
+            WordDocument document = WordReader.Read(input);
             Assert.Equal(14.173225, Assert.IsType<WordParagraph>(document.Sections.Single().Blocks[0]).Format.Left, 10);
             Assert.Single(document.Warnings);
         }

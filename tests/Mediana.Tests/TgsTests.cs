@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Drawing;
 using Mediana.Images.Tgs;
 
@@ -43,7 +44,7 @@ namespace Mediana.Tests
         public async Task ExpressionsAreRejectedWithoutAnExecutionEngine(string name)
         {
             byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(Root, name));
-            Assert.Throws<NotSupportedException>(() => TgsReader.Read(bytes));
+            Assert.Throws<NotSupportedException>(() => TgsReader.Read(bytes, new() { ValidationMode = MediaValidationMode.Strict }));
         }
 
         [Theory]
