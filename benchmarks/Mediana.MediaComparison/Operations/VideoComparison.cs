@@ -51,7 +51,7 @@ namespace Mediana.OperationComparison
             await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), streamIndex);
             await using FileStream? output = destination is null ? null : new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter? writer = writePixels || output is null ? null : new(output);
-            using IncrementalHash? hash = output is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using IncrementalHash? hash = writer is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             TimeBase? frameHashClock = null;
             int pictures = 0;
             long maximumLiveBufferBytesAtOutput = 0;
@@ -71,6 +71,11 @@ namespace Mediana.OperationComparison
                         throw new InvalidDataException("Missing frame duration.");
                     }
                     pictures++;
+                    if (writePixels && output is not null)
+                    {
+                        await WritePixelsAsync(frame, output);
+                        continue;
+                    }
                     if (hash is null)
                     {
                         continue;
@@ -81,11 +86,6 @@ namespace Mediana.OperationComparison
                         for (int row = 0; row < frame.Planes[plane].Height; row++)
                         {
                             hash.AppendData(frame.GetRow(plane, row));
-                            if (writePixels)
-                            {
-                                PlaneLayout layout = frame.Planes[plane];
-                                await output!.WriteAsync(frame.Data.Slice(checked(layout.Offset + row * layout.Stride), layout.RowBytes));
-                            }
                             bytes = checked(bytes + frame.Planes[plane].RowBytes);
                         }
                     }
@@ -146,6 +146,23 @@ namespace Mediana.OperationComparison
             string eof = frameLimit.HasValue ? "false" : "true";
             await Console.Out.WriteLineAsync(FormattableString.Invariant(
                 $"pictures={pictures}; eof={eof}; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}; live-buffer-bytes-at-output-max={maximumLiveBufferBytesAtOutput}"));
+        }
+
+        private static async ValueTask WritePixelsAsync(VideoFrame frame, FileStream output)
+        {
+            foreach (PlaneLayout plane in frame.Planes)
+            {
+                if (plane.RowBytes == plane.Stride)
+                {
+                    await output.WriteAsync(frame.Data.Slice(plane.Offset, checked(plane.RowBytes * plane.Height)));
+                    continue;
+                }
+                for (int row = 0; row < plane.Height; row++)
+                {
+                    int offset = checked(plane.Offset + row * plane.Stride);
+                    await output.WriteAsync(frame.Data.Slice(offset, plane.RowBytes));
+                }
+            }
         }
     }
 }
