@@ -15,6 +15,11 @@ namespace Mediana.Formats.Audio
             return Read(data, Ac3FrameHeader.Read(data));
         }
 
+        internal static Eac3FrameMetadata ReadProgrammeMember(ReadOnlySpan<byte> data, Ac3FrameHeader header)
+        {
+            return header.IsEnhanced ? Read(data, header) : new(header, null, null, null);
+        }
+
         internal static Eac3FrameMetadata Read(ReadOnlySpan<byte> data, Ac3FrameHeader header)
         {
             if (!header.IsEnhanced) { throw new InvalidDataException("E-AC-3 BSI metadata requires an enhanced syncframe."); }

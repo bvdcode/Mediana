@@ -1,26 +1,93 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
 using Mediana.Containers;
 using Mediana.Containers.Ac3;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Formats;
 
 namespace Mediana.Codecs.Ac3.Tests
 {
     public class Ac3ReaderTests
     {
-        [Fact]
-        public async Task CombinedLegacyMainAndEnhancedDependentHeadersAreNotExposedAsPlainAc3()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CombinedLegacyMainAndEnhancedDependentDecodeAsOneIndexedProgramme(bool individualSyncframes)
         {
-            byte[] dependent = Ac3DependentFrame.Create(1);
-            dependent[4] |= 0x10;
-            byte[] data = [.. Ac3SyntheticFrame.Create(false, false), .. dependent];
+            byte[] main = Ac3DecoderTests.ReadFirstFrame("mono.ac3");
+            byte[] dependent = Ac3DependentFrame.Create(1, sixBlocks: true);
+            byte[] group = [.. main, .. dependent];
+            byte[] data = [.. group, .. group];
             MediaBufferAllocator allocator = new(1024 * 1024);
             await using Ac3ReaderTestSource source = new(data) { HeadersOnly = true };
-            await Assert.ThrowsAsync<NotSupportedException>(async () => await Ac3Reader.OpenAsync(source, allocator));
+            await using (Ac3Reader reader = await Ac3Reader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(36, source.ReadBytes);
+                Assert.False(reader.FirstFrame.IsEnhanced);
+                Assert.Equal("eac3", reader.Streams[0].CodecId);
+                Assert.Equal(StreamFormats.Eac3, reader.Streams[0].Format);
+                Assert.Equal(new[] { "front-center", "side-left", "side-right", "back-left", "back-right" }, reader.ChannelOrder);
+                Assert.Equal(2, reader.GetPacketCount(0));
+                Assert.Equal(new MediaDuration(3072, new(1, 48000)), reader.Streams[0].CodedDuration);
+                Assert.Equal(1, reader.FindSeekPoint(0, new(1600, new(1, 48000)), 2)!.Value.PacketIndex);
+                source.HeadersOnly = false;
+                using (MediaPacket indexed = await reader.ReadPacketAtAsync(0, 1))
+                {
+                    Assert.Equal(group, indexed.Data.ToArray());
+                    Assert.Equal(new MediaTimestamp(1536, new(1, 48000)), indexed.PresentationTime);
+                }
+                EncodedStreamInfo stream = individualSyncframes
+                    ? new(0, MediaKind.Audio, "eac3", StreamFormats.Eac3Syncframe, new(1, 48000))
+                    : reader.Streams[0];
+                using IMediaCodec<MediaPacket, AudioFrame> decoder = new Eac3DecoderFactory(false).Create(stream, allocator);
+                int position = 0;
+                while (await reader.ReadPacketAsync() is MediaPacket packet)
+                {
+                    using (packet)
+                    {
+                        if (individualSyncframes)
+                        {
+                            using MediaPacket primary = Ac3DecoderTests.Packet(packet.Data.Span[..main.Length], allocator, position);
+                            using MediaPacket extension = Ac3DecoderTests.Packet(packet.Data.Span[main.Length..], allocator, position);
+                            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(primary));
+                            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(extension));
+                        }
+                        else
+                        {
+                            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+                        }
+                        position += 1536;
+                    }
+                }
+                decoder.CompleteInput();
+                using AudioFrame first = decoder.Receive().Value;
+                using AudioFrame second = decoder.Receive().Value;
+                Assert.Equal(reader.ChannelOrder, first.Format.Channels);
+                Assert.Equal(1536, first.SamplesPerChannel);
+                Assert.Equal(1536, second.SamplesPerChannel);
+                Assert.Equal(new MediaTimestamp(1536, new(1, 48000)), second.Timestamp);
+                Assert.Equal(CodecOutputStatus.EndOfStream, decoder.Receive().Status);
+                using IMediaCodec<MediaPacket, AudioFrame> legacy = new Ac3DecoderFactory(false).Create(
+                    new EncodedStreamInfo(0, MediaKind.Audio, "ac3", StreamFormats.Ac3, new(1, 48000)), allocator);
+                using MediaPacket standalone = Ac3DecoderTests.Packet(main, allocator);
+                Assert.Equal(CodecInputStatus.Accepted, legacy.TrySend(standalone));
+                using AudioFrame mono = legacy.Receive().Value;
+                ReadOnlySpan<float> expected = MemoryMarshal.Cast<byte, float>(mono.GetPlane(0).Span);
+                ReadOnlySpan<float> actual = MemoryMarshal.Cast<byte, float>(first.GetPlane(0).Span);
+                bool extensionHasSignal = false;
+                for (int sample = 0; sample < first.SamplesPerChannel; sample++)
+                {
+                    int offset = sample * reader.ChannelOrder.Count;
+                    Assert.Equal(expected[sample], actual[offset]);
+                    extensionHasSignal |= actual[offset + 1] != 0;
+                }
+                Assert.True(extensionHasSignal);
+            }
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.False(source.Disposed);
         }

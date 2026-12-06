@@ -64,7 +64,8 @@ namespace Mediana.Codecs.Ac3
             {
                 Eac3FrameMetadata current = group[component].Metadata, expected = configuration[component];
                 Ac3FrameHeader header = current.Header, prior = expected.Header;
-                if (header.SampleRate != prior.SampleRate || header.ChannelMode != prior.ChannelMode || header.HasLfe != prior.HasLfe ||
+                if (header.IsEnhanced != prior.IsEnhanced || header.SampleRate != prior.SampleRate ||
+                    header.ChannelMode != prior.ChannelMode || header.HasLfe != prior.HasLfe ||
                     header.StreamType != prior.StreamType || header.SubstreamId != prior.SubstreamId || current.ChannelMap != expected.ChannelMap)
                 { throw new NotSupportedException("E-AC-3 substream sampling format or channel ownership changes require a new decoder."); }
                 if (component != 0)
