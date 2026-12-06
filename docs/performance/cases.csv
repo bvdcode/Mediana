@@ -103,8 +103,8 @@ av1-decode-main10,mp4-classic;av1-main,decode,Sustained AV1 Main 10-bit sequence
 av1-decode-high,av1-high,decode,Argon AV1 High 4:4:4 sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
 av1-decode-professional,av1-professional,decode,Argon AV1 Professional high-bit-depth sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
 av1-encode-foreman-main8,mp4-classic;av1-main,encode,300-frame Foreman CIF to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-video-corpus/README.md
-hevc-decode-main,mp4-classic;hevc-main,decode,Whole HEVC Main video to native frame hashes,FFmpeg HEVC,ordinary,results/2026-12-06-video-corpus/README.md
-hevc-decode-main10,mp4-classic;hevc-main10,decode,Whole HEVC Main 10 video to native frame hashes,FFmpeg HEVC,heavy,results/2026-12-06-video-corpus/README.md
+hevc-decode-main,mp4-classic;hevc-main,decode,Complete 300-frame Foreman CIF HEVC Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
+hevc-decode-main10,mp4-classic;hevc-main10,decode,Complete 300-frame Foreman CIF HEVC Main 10-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
 hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
 vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
 vp8-encode-video,webm-file;vp8,encode,Source sequence to VP8 WebM at comparable decoded quality,FFmpeg / libvpx,ordinary,results/2026-12-06-video-corpus/README.md
