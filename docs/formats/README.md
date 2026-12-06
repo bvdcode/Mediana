@@ -2,9 +2,9 @@
 
 Mediana's target formats and independently tracked operations.
 
-**473 variants · 1076 operations · 19 groups.**
+**474 variants · 1078 operations · 19 groups.**
 
-**Existing implementations: 174 variants · 227 operations.** These counts include implemented subsets.
+**Existing implementations: 175 variants · 228 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -29,7 +29,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="raster-files-archives-and-camera-images"></a>[Raster files, archives and camera images](coverage-raster-files-archives-and-camera-images.md) | 28 | 36 | 32 | 74 |
 | <a id="hdr-scientific-images-and-raw-sample-layouts"></a>[HDR, scientific images and raw sample layouts](coverage-hdr-scientific-images-and-raw-sample-layouts.md) | 2 | 16 | 3 | 33 |
 | <a id="gpu-texture-coding"></a>[GPU texture coding](coverage-gpu-texture-coding.md) | 0 | 14 | 0 | 28 |
-| <a id="video-codecs-and-substantial-profiles"></a>[Video codecs and substantial profiles](coverage-video-codecs-and-substantial-profiles.md) | 27 | 64 | 30 | 128 |
+| <a id="video-codecs-and-substantial-profiles"></a>[Video codecs and substantial profiles](coverage-video-codecs-and-substantial-profiles.md) | 28 | 65 | 31 | 130 |
 | <a id="audio-coding-and-sample-representations"></a>[Audio coding and sample representations](coverage-audio-coding-and-sample-representations.md) | 26 | 63 | 32 | 128 |
 | <a id="vector-graphics-and-2d-animation"></a>[Vector graphics and 2D animation](coverage-vector-graphics-and-2d-animation.md) | 4 | 11 | 8 | 33 |
 | <a id="documents-spreadsheets-and-presentations"></a>[Documents, spreadsheets and presentations](coverage-documents-spreadsheets-and-presentations.md) | 16 | 40 | 27 | 118 |

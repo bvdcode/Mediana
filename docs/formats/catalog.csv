@@ -208,7 +208,8 @@ av1-scalable,Video codecs and substantial profiles,AV1,Operating points and scal
 av2,Video codecs and substantial profiles,AV2,Versioned AOM bitstream,video-codec,.obu,C,av2,Pin the published bitstream revision and profile before implementation.
 mpeg1-video,Video codecs and substantial profiles,MPEG-1 Video,ISO/IEC 11172-2,video-codec,.m1v .mpg,B,mpeg-video,
 mpeg2-main,Video codecs and substantial profiles,MPEG-2 Video,Simple/Main profiles,video-codec,.m2v .mpg,B,mpeg-video,Managed 4:2:0 frame-picture decoding with frame-based DCT and motion compensation.
-mpeg2-high,Video codecs and substantial profiles,MPEG-2 Video,4:2:2 / High / scalable profiles,video-codec,.m2v,C,mpeg-video,
+mpeg2-422,Video codecs and substantial profiles,MPEG-2 Video,4:2:2 profile,video-codec,.m2v .ts,C,mpeg-video,Frame-picture decoding with frame-based DCT and motion compensation.
+mpeg2-high,Video codecs and substantial profiles,MPEG-2 Video,High / scalable profiles,video-codec,.m2v,C,mpeg-video,
 mpeg4-simple,Video codecs and substantial profiles,MPEG-4 Visual,Simple profile,video-codec,.m4v,B,mpeg-video,"Managed progressive I/P decoding, spatial prediction, resynchronization and AVI/MP4 mappings. [API](../mpeg4-visual.md)."
 mpeg4-asp,Video codecs and substantial profiles,MPEG-4 Visual,Advanced Simple profile,video-codec,.m4v,B,mpeg-video,"Managed progressive I/P/B and quarter-pixel motion; interlace, sprites and partitioned layers remain separate tools. [API](../mpeg4-visual.md)."
 msmpeg4-v3,Video codecs and substantial profiles,Microsoft MPEG-4,v3 (MP43 / DIV3),video-codec,.avi,B,discovery,Managed I/P decoding and indexed AVI seeking. [API](../mpeg4-visual.md#microsoft-mpeg-4-v3-and-wmv2).

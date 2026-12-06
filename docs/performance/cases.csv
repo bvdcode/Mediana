@@ -122,8 +122,13 @@ theora-decode-video,ogg;theora,decode,Whole Theora Ogg video to native frame has
 theora-encode-video,ogg;theora,encode,Source sequence to Ogg Theora at comparable decoded quality,FFmpeg / libtheora,ordinary,results/2026-12-06-video-corpus/README.md
 prores-decode-422,mp4-classic;prores-422,decode,Whole ProRes 422 MOV to native frame hashes,FFmpeg ProRes,ordinary,results/2026-12-06-video-corpus/README.md
 prores-encode-422,mp4-classic;prores-422,encode,Source sequence to ProRes 422 MOV at comparable decoded quality,FFmpeg / prores_ks,ordinary,results/2026-12-06-video-corpus/README.md
-mpeg2-decode-video,mpeg2-main,decode,Whole MPEG-2 Main video to native frame hashes,FFmpeg MPEG-2,ordinary,results/2026-12-06-video-corpus/README.md
-mpeg2-encode-video,mpeg2-main,encode,Source sequence to MPEG-2 Main at comparable decoded quality,FFmpeg MPEG-2,ordinary,results/2026-12-06-video-corpus/README.md
+mpeg2-decode-video,mpeg-ps;mpeg2-main,decode,Complete FATE MatrixBench MPEG-2 Main program stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-fate-dvd,mpeg-ps;mpeg2-main,decode,Complete FATE single-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-fate-dvd-still,mpeg-ps;mpeg2-main,decode,Complete FATE still-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-fate-422,mpeg-ts;mpeg2-422,decode,Complete progressive FATE XDCAM MPEG-2 4:2:2 transport stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-xiph-720p,mpeg-ts;mpeg2-main,decode,Complete 12-second Xiph Aerial 720p30 MPEG-2 Main transport stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,heavy,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-encode-video,mpeg2-main,encode,Source sequence to MPEG-2 Main at comparable decoded quality,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-encode-422,mpeg2-422,encode,Source sequence to MPEG-2 4:2:2 at comparable decoded quality,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg4-visual-decode-avi,avi;mpeg4-asp,decode,Whole MPEG-4 Visual AVI with B-pictures to native frame hashes,FFmpeg MPEG-4,ordinary,results/2026-12-06-video-corpus/README.md
 mpeg4-visual-encode-video,mpeg4-asp,encode,Source sequence to MPEG-4 Visual at comparable decoded quality,FFmpeg MPEG-4,ordinary,results/2026-12-06-video-corpus/README.md
 dv-decode-dv25,avi;dv,decode,Whole DV25 Type-2 AVI to native frame hashes,FFmpeg DV,ordinary,results/2026-12-06-video-corpus/README.md

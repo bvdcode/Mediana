@@ -1,0 +1,277 @@
+{
+  "revision": "fbc6c776",
+  "mediana_sha256": "3fe51768249ed6399e0bbb782b29d6cf4dc9a22ee7e3d6570a1529f15e3cf227",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "mpeg2-decode-fate-dvd",
+      "input": "dvd_single_frame.vob",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 and Xiph Chimera \u00b7 dvd_single_frame.vob \u00b7 stream 0 \u00b7 mpeg2video Main yuv420p 720x576",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_motion",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "3054d653e9e575ba0592de2ce223c813d9b8bc593981a1fc184ff6f49790942b",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg2-decode-fate-dvd-still",
+      "input": "dvd_still_frame.vob",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 and Xiph Chimera \u00b7 dvd_still_frame.vob \u00b7 stream 0 \u00b7 mpeg2video Main yuv420p 720x576",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_motion",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "651dfc3a55a96de26cf6eb4a3851a8d8b5fdb57a8ab8dc8adb14e6c302fb409a",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg2-decode-video",
+      "input": "matrixbench_mpeg2.lq1.mpg",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 and Xiph Chimera \u00b7 matrixbench_mpeg2.lq1.mpg \u00b7 stream 0 \u00b7 mpeg2video Main yuv420p 716x236",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_motion",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "85e49a80cd97b0c91a548ffa7ab980575d55c8e6e2c9148a1d7bd8c2ce9b77d1",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg2-decode-fate-422",
+      "input": "xdcam8mp2-1s_small.ts",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 and Xiph Chimera \u00b7 xdcam8mp2-1s_small.ts \u00b7 stream 0 \u00b7 mpeg2video 4:2:2 yuv422p 480x270",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_motion",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "c3429a5975b1e1b47602bb15cb90e72c2b8831e6349acd85f30ec834363bcb20",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg2-decode-xiph-720p",
+      "input": "xiph-aerial-mpeg2-720p.ts",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 and Xiph Chimera \u00b7 xiph-aerial-mpeg2-720p.ts \u00b7 stream 0 \u00b7 mpeg2video Main yuv420p 1280x720",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_motion",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ca53588279a22922a2658cfe2dcfed2c502b621fe1fcaac040cb616712e48b2e",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg4-visual-fragmented-motion",
+      "input": "fragmented.mp4",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-4 Visual \u00b7 fragmented.mp4 \u00b7 stream 0 \u00b7 h264 Constrained Baseline yuv420p 320x240",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_motion",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "e8e916c5c9e166137ead5bf68413f9c7e5b215cc300a230d29c1eb438f045528",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg4-visual-packed-motion",
+      "input": "packed_bframes.avi",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-4 Visual \u00b7 packed_bframes.avi \u00b7 stream 0 \u00b7 mpeg4 Advanced Simple Profile yuv420p 544x352",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_motion",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "450a89377f024ce11d176d2be0fa3756df005aa45294866b383fee18a17cbf48",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "mpeg2-decode-fate-dvd",
+      "filename": "dvd_single_frame.vob",
+      "bytes": 122880,
+      "sha256": "3054d653e9e575ba0592de2ce223c813d9b8bc593981a1fc184ff6f49790942b"
+    },
+    {
+      "case": "mpeg2-decode-fate-dvd-still",
+      "filename": "dvd_still_frame.vob",
+      "bytes": 878592,
+      "sha256": "651dfc3a55a96de26cf6eb4a3851a8d8b5fdb57a8ab8dc8adb14e6c302fb409a"
+    },
+    {
+      "case": "mpeg2-decode-video",
+      "filename": "matrixbench_mpeg2.lq1.mpg",
+      "bytes": 210944,
+      "sha256": "85e49a80cd97b0c91a548ffa7ab980575d55c8e6e2c9148a1d7bd8c2ce9b77d1"
+    },
+    {
+      "case": "mpeg2-decode-fate-422",
+      "filename": "xdcam8mp2-1s_small.ts",
+      "bytes": 507788,
+      "sha256": "c3429a5975b1e1b47602bb15cb90e72c2b8831e6349acd85f30ec834363bcb20"
+    },
+    {
+      "case": "mpeg2-decode-xiph-720p",
+      "filename": "xiph-aerial-mpeg2-720p.ts",
+      "bytes": 12240304,
+      "sha256": "ca53588279a22922a2658cfe2dcfed2c502b621fe1fcaac040cb616712e48b2e"
+    },
+    {
+      "case": "mpeg4-visual-fragmented-motion",
+      "filename": "fragmented.mp4",
+      "bytes": 305277,
+      "sha256": "e8e916c5c9e166137ead5bf68413f9c7e5b215cc300a230d29c1eb438f045528"
+    },
+    {
+      "case": "mpeg4-visual-packed-motion",
+      "filename": "packed_bframes.avi",
+      "bytes": 62476,
+      "sha256": "450a89377f024ce11d176d2be0fa3756df005aa45294866b383fee18a17cbf48"
+    }
+  ],
+  "alternative_revision": "839e284a",
+  "alternative_sha256": "b8fe4c8e25cf6b1f87b1824b5b96bd4db5faa28363b8705d3b80c4a7fa34b5f8"
+}

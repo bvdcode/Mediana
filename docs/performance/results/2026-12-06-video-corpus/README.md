@@ -13,7 +13,7 @@ duration. Measurements share the host with corpus transfers.
 
 [Measurement contract](../../README.md#measurement-contract) ·
 [Video rows](../../video.md) · [Audio rows](../../audio.md) ·
-[Container rows](../../streaming.md)
+[Container rows](../../containers.md)
 
 ## Decode inputs
 
