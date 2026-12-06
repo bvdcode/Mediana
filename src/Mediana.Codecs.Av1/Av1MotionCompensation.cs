@@ -54,17 +54,19 @@ namespace Mediana.Codecs.Av1
             int startY = Scale(y, motion.Row, sub, scaleY);
             int stepX = (scaleX + 8) >> 4;
             int stepY = (scaleY + 8) >> 4;
-            if (stepX == 1024 && stepY == 1024 && (startX & 1023) == 32 && (startY & 1023) == 32)
+            const int unitStep = Av1InterpolationKernel.UnitStep;
+            const int positionBits = Av1InterpolationKernel.PositionBits;
+            if (stepX == unitStep && stepY == unitStep && (startX & (unitStep - 1)) == 32 && (startY & (unitStep - 1)) == 32)
             {
                 if (blend.Active)
                 {
                     for (int row = 0; row < height; row++)
                     {
-                        int sourceY = Math.Clamp((startY >> 10) + row, 0, sourceHeight - 1);
+                        int sourceY = Math.Clamp((startY >> positionBits) + row, 0, sourceHeight - 1);
                         Span<T> result = destination.Row(x, y + row, width);
                         for (int column = 0; column < width; column++)
                         {
-                            int sourceX = Math.Clamp((startX >> 10) + column, 0, sourceWidth - 1);
+                            int sourceX = Math.Clamp((startX >> positionBits) + column, 0, sourceWidth - 1);
                             int value = int.CreateTruncating(pixels[sourceY * sourceStride + sourceX]) << precision.PostShift;
                             T color = blend.Apply(row, column, width, value);
                             if (blend.Second) { result[column] = color; }
@@ -73,52 +75,49 @@ namespace Mediana.Codecs.Av1
                     return;
                 }
                 CopyInteger(pixels, sourceStride, sourceWidth, sourceHeight, destination,
-                    x, y, width, height, startX >> 10, startY >> 10);
+                    x, y, width, height, startX >> positionBits, startY >> positionBits);
                 return;
             }
             int filterX = SelectFilter(motion.FilterX, predictionWidth);
             int filterY = SelectFilter(motion.FilterY, predictionHeight);
-            Span<int> intermediate = stackalloc int[8 * 128];
-            Span<int> cachedRows = stackalloc int[8];
+            Av1InterpolationKernel horizontal = new(filterX, startX);
+            Av1InterpolationKernel initialVertical = new(filterY, startY);
+            const int taps = Av1InterpolationKernel.MaximumTaps;
+            Span<int> intermediate = stackalloc int[taps * width];
+            Span<int> cachedRows = stackalloc int[taps];
+            Span<int> verticallyFiltered = stackalloc int[width];
             cachedRows.Fill(int.MinValue);
             for (int row = 0; row < height; row++)
             {
                 int positionY = startY + row * stepY;
-                int sourceY = positionY >> 10;
-                for (int tap = 0; tap < 8; tap++)
+                Av1InterpolationKernel vertical = stepY == unitStep ? initialVertical : new(filterY, positionY);
+                int firstRow = (positionY >> positionBits) + vertical.Offset;
+                for (int tap = 0; tap < vertical.Coefficients.Length; tap++)
                 {
-                    int sampleY = sourceY + tap - 3;
-                    int cache = sampleY & 7;
+                    int sampleY = firstRow + tap;
+                    int cache = sampleY & (taps - 1);
                     if (cachedRows[cache] == sampleY) { continue; }
                     int offset = Math.Clamp(sampleY, 0, sourceHeight - 1) * sourceStride;
-                    Span<int> line = intermediate.Slice(cache * 128, width);
-                    for (int column = 0; column < width; column++)
-                    {
-                        int positionX = startX + column * stepX;
-                        ReadOnlySpan<short> horizontal = Av1InterpolationFilters.Values.Slice((filterX * 16 + ((positionX >> 6) & 15)) * 8, 8);
-                        int sum = 0;
-                        for (int index = 0; index < 8; index++)
-                        {
-                            int sampleX = Math.Clamp((positionX >> 10) + index - 3, 0, sourceWidth - 1);
-                            sum += horizontal[index] * int.CreateTruncating(pixels[offset + sampleX]);
-                        }
-                        line[column] = (sum + (1 << (precision.HorizontalShift - 1))) >> precision.HorizontalShift;
-                    }
+                    Av1SubpixelConvolution.Horizontal(pixels.Slice(offset, sourceWidth),
+                        intermediate.Slice(cache * width, width), startX, stepX, filterX, horizontal, precision.HorizontalShift);
                     cachedRows[cache] = sampleY;
                 }
-                ReadOnlySpan<short> vertical = Av1InterpolationFilters.Values.Slice((filterY * 16 + ((positionY >> 6) & 15)) * 8, 8);
+                Av1SubpixelConvolution.Vertical(intermediate, verticallyFiltered, firstRow, vertical.Coefficients);
                 Span<T> result = destination.Row(x, y + row, width);
-                for (int column = 0; column < width; column++)
+                if (!blend.Active)
                 {
-                    int sum = 0;
-                    for (int tap = 0; tap < 8; tap++)
+                    int rounding = 1 << (precision.VerticalShift - 1);
+                    for (int column = 0; column < width; column++)
                     {
-                        sum += vertical[tap] * intermediate[((sourceY + tap - 3) & 7) * 128 + column];
+                        int sample = (verticallyFiltered[column] + rounding) >> precision.VerticalShift;
+                        result[column] = T.CreateTruncating(Math.Clamp(sample, 0, precision.Maximum));
                     }
-                    if (!blend.Active) { result[column] = T.CreateTruncating(Math.Clamp((sum + (1 << (precision.VerticalShift - 1))) >> precision.VerticalShift, 0, precision.Maximum)); }
-                    else
+                }
+                else
+                {
+                    for (int column = 0; column < width; column++)
                     {
-                        T color = blend.Apply(row, column, width, (sum + 64) >> 7);
+                        T color = blend.Apply(row, column, width, (verticallyFiltered[column] + 64) >> 7);
                         if (blend.Second) { result[column] = color; }
                     }
                 }
