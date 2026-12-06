@@ -19,9 +19,9 @@ namespace Mediana
             MediaProcessingOptions? options = null, CancellationToken cancellationToken = default) =>
             OpenProcessingCoreAsync(reader, tracks, allocator, null, options, cancellationToken);
 
-        private async ValueTask<MediaProcessingSession> OpenProcessingCoreAsync(IIndexedContainerReader reader,
+        internal async ValueTask<MediaProcessingSession> OpenProcessingCoreAsync(IIndexedContainerReader reader,
             IReadOnlyList<MediaTrackRequest> tracks, MediaBufferAllocator allocator, MediaBufferAllocator? inputAllocator,
-            MediaProcessingOptions? options, CancellationToken cancellationToken)
+            MediaProcessingOptions? options, CancellationToken cancellationToken, IndexedVideoContinuation? continuation = null)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(tracks);
@@ -39,11 +39,11 @@ namespace Mediana
             bool success = false;
             try
             {
-                MediaReadBudget budget = new(options.Input.MaxPacketReads, options.Input.MaxFrameReads);
-                SemaphoreSlim? indexedReadGate = selected.Any(track => track is VideoEncodingRequest { BufferPreparedFrames: true })
-                    ? resources.Own(new SemaphoreSlim(1, 1)) : null;
+                MediaReadBudget budget = continuation?.Budget ?? new(options.Input.MaxPacketReads, options.Input.MaxFrameReads);
+                SemaphoreSlim? indexedReadGate = continuation?.ReadGate ?? (selected.Any(track => track is VideoEncodingRequest { BufferPreparedFrames: true })
+                    ? resources.Own(new SemaphoreSlim(1, 1)) : null);
                 MediaTrackInput input = new(reader, allocator, inputAllocator ?? allocator.CreateScope(options.Input.BufferBudgetBytes),
-                    budget, resources, options.Selection, indexedReadGate);
+                    budget, resources, options.Selection, indexedReadGate, continuation);
                 foreach (MediaTrackRequest track in selected) { _ = input.Select(track.InputStreamIndex); }
                 ProcessedMediaTrack[] sources = new ProcessedMediaTrack[selected.Length];
                 for (int index = 0; index < selected.Length; index++)
@@ -70,12 +70,13 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
             await using ContainerSession container = await OpenContainerAsync(source, allocator, options.Input, cancellationToken).ConfigureAwait(false);
-            return await ProcessContainerAsync(container, destination, containerFormatId, tracks, allocator,
-                container.Allocator, options, cancellationToken).ConfigureAwait(false);
+            return await container.UseIndexedReaderAsync(reader => WriteIndexedAsync(reader, destination, containerFormatId,
+                tracks, allocator, container.Allocator, options, cancellationToken)).ConfigureAwait(false);
         }
 
         /// <summary>Processes selected tracks from an open indexed container, reusing its index across calls.
-        /// Borrows the container, destination and output allocator. Each call owns its decoders and encoders.
+        /// Borrows the container, destination and output allocator. Adjacent complete-frame intervals can share a video decoder.
+        /// Each output starts with a fresh encoder and writer. The container owns the retained decoder until a discontinuity or disposal.
         /// Calls on the same container must not overlap, including planning, packet reads and disposal.
         /// Input budgets in options apply to processing; opening the index uses the container's original options.</summary>
         public Task<MediaProcessingResult> ProcessIndexedAsync(ContainerSession container, Stream destination,
@@ -87,22 +88,36 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new() { Input = container.Options };
             options.Input.Validate();
-            MediaBufferAllocator inputAllocator = container.Allocator.CreateScope(options.Input.BufferBudgetBytes);
-            return ProcessContainerAsync(container, destination, containerFormatId, tracks, allocator,
-                inputAllocator, options, cancellationToken);
+            ArgumentNullException.ThrowIfNull(tracks);
+            MediaTrackRequest[] selected = tracks.ToArray();
+            return container.UseIndexedReaderAsync(async reader =>
+            {
+                IndexedVideoContinuation? continuation = container.VideoIntervals.Begin(this, selected, container.Allocator, options);
+                bool completed = false;
+                try
+                {
+                    MediaProcessingResult result = await WriteIndexedAsync(reader, destination, containerFormatId, selected, allocator,
+                        continuation?.Allocator ?? container.Allocator.CreateScope(options.Input.BufferBudgetBytes),
+                        options, cancellationToken, continuation).ConfigureAwait(false);
+                    completed = true;
+                    return result;
+                }
+                finally
+                {
+                    container.VideoIntervals.Finish(completed);
+                }
+            });
         }
 
-        private Task<MediaProcessingResult> ProcessContainerAsync(ContainerSession container, Stream destination,
+        private async Task<MediaProcessingResult> WriteIndexedAsync(IIndexedContainerReader reader, Stream destination,
             string containerFormatId, IReadOnlyList<MediaTrackRequest> tracks, MediaBufferAllocator allocator,
-            MediaBufferAllocator inputAllocator, MediaProcessingOptions options, CancellationToken cancellationToken)
+            MediaBufferAllocator inputAllocator, MediaProcessingOptions options, CancellationToken cancellationToken,
+            IndexedVideoContinuation? continuation = null)
         {
-            return container.UseIndexedReaderAsync(async indexed =>
-            {
-                await using MediaProcessingSession session = await OpenProcessingCoreAsync(indexed, tracks, allocator,
-                    inputAllocator, options, cancellationToken).ConfigureAwait(false);
-                await using IContainerWriter writer = CreateContainerWriter(containerFormatId, destination, session.Streams, allocator);
-                return await session.WriteAsync(writer, cancellationToken).ConfigureAwait(false);
-            });
+            await using MediaProcessingSession session = await OpenProcessingCoreAsync(reader, tracks, allocator,
+                inputAllocator, options, cancellationToken, continuation).ConfigureAwait(false);
+            await using IContainerWriter writer = CreateContainerWriter(containerFormatId, destination, session.Streams, allocator);
+            return await session.WriteAsync(writer, cancellationToken).ConfigureAwait(false);
         }
     }
 }

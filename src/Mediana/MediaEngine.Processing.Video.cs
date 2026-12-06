@@ -38,15 +38,8 @@ namespace Mediana
                     return indexedTrack;
                 }
             }
-            MediaDecodePipeline<VideoFrame> pipeline = CreateProcessingDecoder(stream, decoders, input);
-            if (input.Selection is MediaTimeRange requested) { await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false); }
-            if (request.DiscardUnusedPreroll && input.Reader is IIndexedPresentationTimingReader &&
-                selection is MediaTimeRange presentationRange)
-            {
-                pipeline.SetVideoPresentationStart(presentationRange.Start);
-            }
-            VideoPresentationReader presentation = input.Resources.OwnAsync(new VideoPresentationReader(ReadDecodedAsync, selection,
-                request.IntervalAlignment, sourcePresentation));
+            VideoPresentationReader presentation = await OpenVideoPresentationAsync(request, input, stream, selection,
+                sourcePresentation, token).ConfigureAwait(false);
             using VideoFrame first = await presentation.ReadFrameAsync(token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The selected video interval contains no frames.");
             VideoDisplayMatrix matrix = stream.DisplayMatrix ?? throw new NotSupportedException("Video encoding requires a declared display transform.");
@@ -78,12 +71,6 @@ namespace Mediana
                 };
             }
             return new(source, () => new(stream.StreamIndex, encoder.Stream, progress.GetSnapshot().Frames, 0, 0, 0, null, null), progress);
-
-            async ValueTask<VideoFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
-            {
-                input.Budget.CountFrameRead();
-                return await pipeline.ReadAsync(cancellationToken).ConfigureAwait(false);
-            }
 
             async ValueTask<VideoFrame?> ReadPreparedAsync(CancellationToken cancellationToken)
             {

@@ -16,7 +16,7 @@ namespace Mediana
         {
             if (request.Selection is MediaTimeRange overrideSelection) { input = input.WithSelection(overrideSelection); }
             EncodedStreamInfo stream = input.Select(request.InputStreamIndex, MediaKind.Audio);
-            MediaDecodePipeline<AudioFrame> pipeline = CreateProcessingDecoder(stream, audioDecoders, input);
+            MediaDecodePipeline<AudioFrame> pipeline = input.Resources.Own(CreateProcessingDecoder(stream, audioDecoders, input));
             MediaTimeRange? selection = input.GetSelection(stream.StreamIndex, token);
             Func<CancellationToken, ValueTask<AudioFrame?>> read = ReadDecodedAsync;
             if (request.GapFill is AudioGapFillOptions gapFill)

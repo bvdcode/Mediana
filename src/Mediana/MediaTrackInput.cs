@@ -10,7 +10,8 @@ using Mediana.Execution;
 namespace Mediana
 {
     internal class MediaTrackInput(IIndexedContainerReader reader, MediaBufferAllocator allocator, MediaBufferAllocator inputAllocator,
-        MediaReadBudget budget, MediaTrackResources resources, MediaTimeRange? selection, SemaphoreSlim? indexedReadGate)
+        MediaReadBudget budget, MediaTrackResources resources, MediaTimeRange? selection, SemaphoreSlim? indexedReadGate,
+        IndexedVideoContinuation? continuation = null)
     {
         public IIndexedContainerReader Reader { get; } = reader;
         public MediaBufferAllocator Allocator { get; } = allocator;
@@ -20,8 +21,10 @@ namespace Mediana
         public MediaTimeRange? Selection { get; } = selection;
         public SemaphoreSlim? IndexedReadGate { get; } = indexedReadGate;
 
+        public IndexedVideoContinuation? Continuation { get; } = continuation;
+
         public MediaTrackInput WithSelection(MediaTimeRange value) =>
-            new(Reader, Allocator, InputAllocator, Budget, Resources, value, IndexedReadGate);
+            new(Reader, Allocator, InputAllocator, Budget, Resources, value, IndexedReadGate, Continuation);
 
         public EncodedStreamInfo Select(int index, MediaKind? kind = null)
         {

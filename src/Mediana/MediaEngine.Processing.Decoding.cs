@@ -2,13 +2,52 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs;
+using Mediana.Containers;
 using Mediana.Core;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
 using Mediana.Execution;
+using Mediana.Processing;
 
 namespace Mediana
 {
     public partial class MediaEngine
     {
+        private async ValueTask<VideoPresentationReader> OpenVideoPresentationAsync(VideoEncodingRequest request,
+            MediaTrackInput input, EncodedStreamInfo stream, MediaTimeRange? selection, MediaTimeRange? sourcePresentation,
+            CancellationToken token)
+        {
+            IndexedVideoContinuation? continuation = input.Continuation;
+            MediaDecodePipeline<VideoFrame> pipeline;
+            if (continuation?.Decoder is { } resumed)
+            {
+                pipeline = resumed;
+            }
+            else
+            {
+                pipeline = CreateProcessingDecoder(stream, decoders, input);
+                if (continuation is null) { input.Resources.Own(pipeline); }
+                else { continuation.Decoder = pipeline; }
+                if (input.Selection is MediaTimeRange requested) { await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false); }
+                if (request.DiscardUnusedPreroll && input.Reader is IIndexedPresentationTimingReader &&
+                    selection is MediaTimeRange presentationRange)
+                {
+                    pipeline.SetVideoPresentationStart(presentationRange.Start);
+                }
+            }
+            return input.Resources.OwnAsync(new VideoPresentationReader(ReadDecodedAsync, selection,
+                request.IntervalAlignment, sourcePresentation)
+            {
+                IntervalBoundaryReached = continuation is null ? null : continuation.RetainBoundary
+            });
+
+            async ValueTask<VideoFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
+            {
+                input.Budget.CountFrameRead();
+                return continuation?.TakeBoundary() ?? await pipeline.ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         private static MediaDecodePipeline<TFrame> CreateProcessingDecoder<TFrame>(EncodedStreamInfo stream,
             IReadOnlyList<IDecoderFactory<TFrame>> factories, MediaTrackInput input) where TFrame : class, IDisposable
         {
@@ -20,7 +59,6 @@ namespace Mediana
                 IRandomAccessInspector? inspector = (factory as IRandomAccessDecoderFactory)?.CreateRandomAccessInspector(stream);
                 MediaDecodePipeline<TFrame> pipeline = new(input.Reader, decoder, stream.StreamIndex, null,
                     inspector, input.Budget, input.IndexedReadGate);
-                input.Resources.Own(pipeline);
                 owned = true;
                 return pipeline;
             }
