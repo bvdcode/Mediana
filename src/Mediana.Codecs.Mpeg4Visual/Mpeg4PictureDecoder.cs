@@ -82,6 +82,8 @@ namespace Mediana.Codecs.Mpeg4Visual
             int quantizer = header.Quantizer, bound = 0;
             bool sprite = header.Type == Mpeg4VopType.Sprite;
             Mpeg4GlobalMotion globalMotion = sprite ? Mpeg4GlobalMotion.Create(header.SpriteTrajectory, config, LegacyDivxSprite) : default;
+            (int X, int Y)? translation = sprite && globalMotion.AffineShift == 0
+                ? globalMotion.AverageVector(0, 0, header.ForwardCode, config.QuarterPel) : null;
             Span<int> coefficients = stackalloc int[64];
             for (int mb = 0; mb < mbWidth * mbHeight; mb++)
             {
@@ -122,7 +124,7 @@ namespace Mediana.Codecs.Mpeg4Visual
                 Motion[mb * 10 + 9] = quantizer;
                 if (useGlobalMotion)
                 {
-                    PredictGlobal(picture, future!.Memory.Span, mb, in globalMotion, header.ForwardCode, header.Rounding);
+                    PredictGlobal(picture, future!.Memory.Span, mb, in globalMotion, translation, header.ForwardCode, header.Rounding);
                 }
                 else if (mode is not 3 and not 4)
                 {

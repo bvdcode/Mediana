@@ -95,7 +95,7 @@ namespace Mediana.Codecs.Mpeg4Visual
         }
 
         private void PredictGlobal(Span<byte> target, ReadOnlySpan<byte> reference, int mb,
-            in Mpeg4GlobalMotion transform, int forwardCode, bool noRounding)
+            in Mpeg4GlobalMotion transform, (int X, int Y)? translation, int forwardCode, bool noRounding)
         {
             int x = mb % mbWidth * 16, y = mb / mbWidth * 16;
             transform.PredictPlane(target, reference, Width, Height, config.Width, config.Height, x, y, 16, noRounding, chroma: false);
@@ -106,7 +106,7 @@ namespace Mediana.Codecs.Mpeg4Visual
                 transform.PredictPlane(target[offset..], reference[offset..], Width / 2, Height / 2,
                     chromaWidth, chromaHeight, x / 2, y / 2, 8, noRounding, chroma: true);
             }
-            (int mx, int my) = transform.AverageVector(x, y, forwardCode, config.QuarterPel);
+            (int mx, int my) = translation ?? transform.AverageVector(x, y, forwardCode, config.QuarterPel);
             Span<int> state = Motion.Slice(mb * 10, 8);
             for (int block = 0; block < 4; block++)
             {

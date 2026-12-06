@@ -99,6 +99,15 @@ namespace Mediana.Codecs.Mpeg4Visual
             {
                 originX = TranslationStart(x, width, blockSize, chroma ? X.ChromaOrigin : X.LumaOrigin);
                 originY = TranslationStart(y, visibleHeight, blockSize, chroma ? Y.ChromaOrigin : Y.LumaOrigin);
+                if (((originX | originY) & (mask >> 1)) == 0)
+                {
+                    int halfShift = FractionBits - 1;
+                    int motionX = (int)(originX >> halfShift) - 2 * x;
+                    int motionY = (int)(originY >> halfShift) - 2 * y;
+                    Mpeg4MotionCompensation.PredictHalf(target, reference, stride, height, x, y,
+                        blockSize, blockSize, motionX, motionY, noRounding, average: false);
+                    return;
+                }
             }
             else if (chroma)
             {
