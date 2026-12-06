@@ -281,7 +281,9 @@ and nearest-neighbor fitting. Its output matches SrgbConverter.Apply followed by
 DisplayResize.Fit; it converts only selected source pixels and allocates one
 preview frame instead of an intermediate full-resolution RGB frame. It requires
 known color and SAR, preserves time and straight alpha, and produces square-pixel
-sRGB RGBA32. The sample uses this combined path. Separate color conversion and
+sRGB RGBA32. Applications can supply `unspecifiedSampleAspectRatio`, for example
+`SampleAspectRatio.Square`. A ratio declared on the frame takes precedence. The
+sample uses this combined path. Separate color conversion and
 geometry operations remain available. The explicit-source-color overload accepts
 an application interpretation while preserving the original frame metadata.
 

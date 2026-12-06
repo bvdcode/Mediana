@@ -18,12 +18,27 @@ namespace Mediana.Processing
             return FitWithColorPolicy(input, null, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken);
         }
 
+        /// <summary>Fits an sRGB preview with an explicit sample aspect ratio for frames that omit it.</summary>
+        public static VideoFrame Fit(VideoFrame input, VideoDisplayMatrix displayMatrix, int maximumWidth, int maximumHeight,
+            SampleAspectRatio unspecifiedSampleAspectRatio, MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
+        {
+            return FitWithColorPolicy(input, null, displayMatrix, maximumWidth, maximumHeight, unspecifiedSampleAspectRatio, allocator, cancellationToken);
+        }
+
         /// <summary>Fits a preview using an embedded ICC transform, or the supplied policy for color labels.</summary>
         public static VideoFrame FitWithColorPolicy(VideoFrame input, Func<VideoFormat, VideoColorInfo>? colorResolver,
             VideoDisplayMatrix displayMatrix, int maximumWidth, int maximumHeight,
             MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
         {
-            return FitCore(input, colorResolver, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, null);
+            return FitCore(input, colorResolver, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, null, null);
+        }
+
+        /// <summary>Fits a color-managed preview using the supplied ratio when the frame has no sample aspect ratio.</summary>
+        public static VideoFrame FitWithColorPolicy(VideoFrame input, Func<VideoFormat, VideoColorInfo>? colorResolver,
+            VideoDisplayMatrix displayMatrix, int maximumWidth, int maximumHeight, SampleAspectRatio unspecifiedSampleAspectRatio,
+            MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
+        {
+            return FitCore(input, colorResolver, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, null, unspecifiedSampleAspectRatio);
         }
 
         /// <summary>Fits a preview with explicit PQ/HLG tone mapping, converting only the selected pixels.</summary>
@@ -32,21 +47,27 @@ namespace Mediana.Processing
             MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(toneMapping);
-            toneMapping.Validate();
-            return FitCore(input, colorResolver, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, toneMapping);
+            return FitCore(input, colorResolver, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, toneMapping, null);
+        }
+
+        /// <summary>Fits a preview with explicit tone mapping and a sample aspect ratio for frames that omit it.</summary>
+        public static VideoFrame FitWithColorPolicy(VideoFrame input, Func<VideoFormat, VideoColorInfo>? colorResolver,
+            HdrToneMappingOptions toneMapping, VideoDisplayMatrix displayMatrix, int maximumWidth, int maximumHeight,
+            SampleAspectRatio unspecifiedSampleAspectRatio, MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(toneMapping);
+            return FitCore(input, colorResolver, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, toneMapping, unspecifiedSampleAspectRatio);
         }
 
         private static VideoFrame FitCore(VideoFrame input, Func<VideoFormat, VideoColorInfo>? colorResolver,
             VideoDisplayMatrix displayMatrix, int maximumWidth, int maximumHeight, MediaBufferAllocator allocator,
-            CancellationToken cancellationToken, HdrToneMappingOptions? toneMapping)
+            CancellationToken cancellationToken, HdrToneMappingOptions? toneMapping, SampleAspectRatio? unspecifiedSampleAspectRatio)
         {
+            toneMapping?.Validate();
             ArgumentNullException.ThrowIfNull(input);
             ArgumentNullException.ThrowIfNull(allocator);
             cancellationToken.ThrowIfCancellationRequested();
-            SampleAspectRatio aspectRatio = input.Format.SampleAspectRatio
-                ?? throw new NotSupportedException("A preview requires a known sample aspect ratio.");
-            OrthogonalTransform orientation = OrthogonalTransform.FromMatrix(displayMatrix);
-            NearestNeighborMap map = NearestNeighborMap.Fit(input.Format, aspectRatio, orientation, maximumWidth, maximumHeight);
+            NearestNeighborMap map = CreateMap(input.Format, displayMatrix, maximumWidth, maximumHeight, unspecifiedSampleAspectRatio);
             return SrgbConverter.ApplyWithColorPolicy(input, colorResolver, map, SampleAspectRatio.Square, allocator, cancellationToken, toneMapping);
         }
 
@@ -54,15 +75,37 @@ namespace Mediana.Processing
         public static VideoFrame Fit(VideoFrame input, VideoColorInfo sourceColor, VideoDisplayMatrix displayMatrix,
             int maximumWidth, int maximumHeight, MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
         {
+            return FitWithSourceColor(input, sourceColor, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, null);
+        }
+
+        /// <summary>Fits a preview using explicit source color and a sample aspect ratio for frames that omit it.</summary>
+        public static VideoFrame Fit(VideoFrame input, VideoColorInfo sourceColor, VideoDisplayMatrix displayMatrix,
+            int maximumWidth, int maximumHeight, SampleAspectRatio unspecifiedSampleAspectRatio,
+            MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
+        {
+            return FitWithSourceColor(input, sourceColor, displayMatrix, maximumWidth, maximumHeight, allocator, cancellationToken, unspecifiedSampleAspectRatio);
+        }
+
+        private static VideoFrame FitWithSourceColor(VideoFrame input, VideoColorInfo sourceColor, VideoDisplayMatrix displayMatrix,
+            int maximumWidth, int maximumHeight, MediaBufferAllocator allocator, CancellationToken cancellationToken,
+            SampleAspectRatio? unspecifiedSampleAspectRatio)
+        {
             ArgumentNullException.ThrowIfNull(input);
             ArgumentNullException.ThrowIfNull(sourceColor);
             ArgumentNullException.ThrowIfNull(allocator);
             cancellationToken.ThrowIfCancellationRequested();
-            SampleAspectRatio aspectRatio = input.Format.SampleAspectRatio
+            NearestNeighborMap map = CreateMap(input.Format, displayMatrix, maximumWidth, maximumHeight, unspecifiedSampleAspectRatio);
+            return SrgbConverter.Apply(input, sourceColor, map, SampleAspectRatio.Square, allocator, cancellationToken);
+        }
+
+        private static NearestNeighborMap CreateMap(VideoFormat format, VideoDisplayMatrix displayMatrix, int maximumWidth,
+            int maximumHeight, SampleAspectRatio? unspecifiedSampleAspectRatio)
+        {
+            unspecifiedSampleAspectRatio?.Validate();
+            SampleAspectRatio aspectRatio = format.SampleAspectRatio ?? unspecifiedSampleAspectRatio
                 ?? throw new NotSupportedException("A preview requires a known sample aspect ratio.");
             OrthogonalTransform orientation = OrthogonalTransform.FromMatrix(displayMatrix);
-            NearestNeighborMap map = NearestNeighborMap.Fit(input.Format, aspectRatio, orientation, maximumWidth, maximumHeight);
-            return SrgbConverter.Apply(input, sourceColor, map, SampleAspectRatio.Square, allocator, cancellationToken);
+            return NearestNeighborMap.Fit(format, aspectRatio, orientation, maximumWidth, maximumHeight);
         }
     }
 }
