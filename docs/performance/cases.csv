@@ -146,7 +146,7 @@ vorbis-encode-ogg,ogg;vorbis,encode,Mono speech to Ogg Vorbis at quality 4,FFmpe
 alac-decode-m4a,mp4-classic;alac,decode,Complete stereo FATE inside.m4a to native PCM32 SHA-256,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
 alac-encode-m4a,mp4-classic;alac,encode,FATE inside stereo PCM16 to ALAC M4A with exact PCM round trip,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
 ac3-decode-track,ac3-framing;ac3,decode,Complete 48 kHz stereo AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
-ac3-decode-fate-quad,ac3-framing;ac3,decode,FATE 4.0 AC-3 to Float32 PCM with sample-level discrepancy investigation,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+ac3-decode-fate-quad,ac3-framing;ac3,decode,Complete FATE 4.0 AC-3 to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
 ac3-decode-samples-51,ac3-framing;ac3,decode,Complete Canyon 5.1 AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
 ac3-encode-track,ac3,encode,Source track to AC-3 at comparable bitrate and decoded quality,FFmpeg AC-3,ordinary,results/2026-12-06-video-corpus/README.md
 eac3-decode-track,ac3-framing;eac3,decode,Complete FATE stereo E-AC-3 commentary track to Float32 PCM,FFmpeg 6.1.1 E-AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md

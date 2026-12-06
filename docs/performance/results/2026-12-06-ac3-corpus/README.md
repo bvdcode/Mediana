@@ -31,15 +31,25 @@ An AC-3 main is described in
 
 ## Sample differences and incomplete inputs
 
-- `millers_crossing_4.0.ac3` has a concentrated discrepancy in zero-based
-  PCM block 233. Mediana versus FFmpeg has a block maximum error of 0.10328
-  and RMS error of 0.01622. FFmpeg with `-cons_noisegen 1` versus its default
-  noise setting gives 0.000627 and 0.000135 for the same block. The tabulated
-  performance comparison for this input remains open while the discrepancy
-  is investigated.
-- The complete Serenity 5.1 input also has localized differences. Three
-  256-sample blocks account for 78.5% of the squared PCM error, with a
-  maximum sample error of 0.17685. Its matched-output benchmark remains open.
+- In `millers_crossing_4.0.ac3`, FFmpeg 6.1.1 starts with its overlap state
+  marked as downmixed. In PCM block 233, different transform lengths across
+  channels trigger an upmix of the saved overlap even though all four native
+  channels are already present. A diagnostic FFmpeg build with the initial
+  flag cleared reduced the block maximum difference from 0.10328 to 0.000746.
+  A separate direct 512-sample IMDCT and windowed overlap-add for the right
+  channel reproduced Mediana within `3.65e-9` and the corrected reference
+  within `2.28e-8` using each decoder's own spectral coefficients. The
+  tabulated timings use the stock FFmpeg build. [FFmpeg AC-3 decoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/ac3dec.c) ·
+  [ETSI TS 102 366, clause 6.9.4](https://www.etsi.org/deliver/etsi_ts/102300_102399/102366/01.04.01_60/ts_102366v010401p.pdf)
+- Serenity carries 13 transient pre-noise events in the front center channel.
+  [FFmpeg 6.1.1](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/eac3dec.c#L596-L604)
+  reads past their locations and lengths. Mediana applies the correction from
+  [ETSI TS 102 366, clause E.2.7](https://www.etsi.org/deliver/etsi_ts/102300_102399/102366/01.04.01_60/ts_102366v010401p.pdf).
+  Applying the clause's synthesis buffer and constant-amplitude fades separately
+  to the uncorrected Mediana PCM reproduced all 19,662,336 production samples
+  byte for byte. The correction changed 9,569 samples. The largest difference
+  against FFmpeg fell from 0.17685 to 0.01988 in a diagnostic run without the
+  correction. The reported timing compares the normal output of each decoder.
 - The Canyon reference peaks at 1.25099 in Float32. The Mediana decoder clips
   its output to the nominal amplitude range. This accounts for the largest
   absolute difference on that sample.
@@ -52,8 +62,8 @@ An AC-3 main is described in
 ## Full PCM comparison
 
 Every pair completed with matching sample counts. CPU and elapsed time
-are in milliseconds, and peak RSS is in decimal MB. Timing observations
-for the two localized discrepancies are retained in the individual records.
+are in milliseconds, and peak RSS is in decimal MB. The PCM error metrics
+compare the original timed outputs.
 
 | Workload | Channels | Samples per channel | Max error | SNR (dB) |
 | --- | ---: | ---: | ---: | ---: |
@@ -69,11 +79,13 @@ for the two localized discrepancies are retained in the individual records.
 | Workload | FFmpeg CPU / elapsed / RSS | Mediana CPU / elapsed / RSS |
 | --- | ---: | ---: |
 | `ac3-decode-track` | 74.2 / 72.2 / 53.5 | 120.2 / 104.3 / 15.1 |
+| `ac3-decode-fate-quad` | 39.0 / 39.8 / 54.3 | 18.8 / 17.4 / 13.5 |
 | `ac3-decode-samples-51` | 122.2 / 131.4 / 54.0 | 301.5 / 278.9 / 15.7 |
 | `eac3-decode-track` | 41.6 / 42.1 / 53.9 | 24.5 / 18.6 / 13.4 |
 | `eac3-decode-fate-spx-stereo` | 56.9 / 67.2 / 53.7 | 63.0 / 46.3 / 14.3 |
 | `eac3-decode-fate-spx-51` | 38.6 / 38.8 / 53.5 | 20.0 / 17.0 / 13.6 |
 | `eac3-decode-fate-mixed-71` | 51.9 / 52.8 / 53.9 | 70.1 / 65.5 / 14.0 |
+| `eac3-decode-samples-51` | 576.4 / 578.3 / 54.3 | 885.6 / 831.5 / 21.9 |
 
 [Individual process measurements](measurements.jsonl) ·
 [Full PCM validation](validation.jsonl) · [Input digests and commands](metadata.json)
