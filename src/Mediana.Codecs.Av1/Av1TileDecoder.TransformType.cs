@@ -40,7 +40,7 @@ namespace Mediana.Codecs.Av1
                 if (inter && size.Minimum == 2 && transform > 11) { return 0; }
                 return transform;
             }
-            if (header.Quantization.BaseIndex == 0) { return 0; }
+            if (Segment.QuantizerIndex(header.Quantization.BaseIndex) == 0) { return 0; }
             if (inter)
             {
                 if (header.ReducedTransformSet || size.Maximum == 3)

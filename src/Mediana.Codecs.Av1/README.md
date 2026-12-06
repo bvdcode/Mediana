@@ -26,6 +26,12 @@ transform sets. Independent libdav1d baselines require
 exact equality for every visible sample. Entropy fixtures separately check
 arithmetic state and CDF adaptation against AOM.
 
+Luma transform-type signaling uses the segment quantizer computed from the
+frame base index and the segment's ALT_Q feature. Ignoring block delta-Q for
+this decision is required by the [AV1 transform-type syntax](https://aomediacodec.github.io/av1-spec/#transform-type-syntax).
+The [Argon segmentation regression](../../benchmarks/Mediana.MediaComparison/README.md#argon-av1-regression)
+covers a zero-index segment in a Main 10 super-resolution picture.
+
 Quantized intra reconstruction shares coefficient, dequantization and prediction
 logic across square and rectangular transforms up to 64 samples. Four native
 48×40 still pictures with eight-, sixteen-, thirty-two- and sixty-four-sample

@@ -189,6 +189,29 @@ framing, decode errors and differing output appear in the per-case report.
 A missing frame duration is reported separately and prevents an exact match.
 Bitstreams in conformance archives require extraction before probing.
 
+### Argon AV1 regression
+
+The [AOMedia Argon 2.1.1 archive](https://aomedia.org/av1-video-decoder-verification-tool/)
+contains `profile0_core/streams/test60.obu`, a Main 10 segment-quantization
+and super-resolution case. Extract the Annex B stream into a local corpus
+directory and remux it with FFmpeg 6.1.1.
+
+```sh
+unzip -p argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip \
+  argon_coveragetool_av1_base_and_extended_profiles_v2.1/profile0_core/streams/test60.obu > test60.obu
+ffmpeg -nostdin -v error -xerror -threads 1 -f av1 -framerate 24 -i test60.obu \
+  -map 0:v:0 -an -c:v copy test60.mp4
+ffmpeg -nostdin -v error -threads 1 -c:v libaom-av1 -i test60.mp4 \
+  -map 0:v:0 -pix_fmt yuv420p10le -c:v rawvideo -threads 1 -f md5 -
+```
+
+The raw OBU SHA-256 is
+`b82caff3a65307a83d9ec08967fb11a71da2e913faa4cd44c1bf1f269dd77886`.
+The decoded YUV MD5 is `d6a5ef4edcf9835f73d52252bf25d5f7`, matching the
+digest in the archive. Use [workloads-argon.json](workloads-argon.json) in the
+corpus command above to compare the pinned MP4 against libaom with exact native
+frame and timestamp verification.
+
 ## H.264 encoder comparison input
 
 The operation consumer accepts progressive, even-sized 8-bit YUV420 YUV4MPEG2 input

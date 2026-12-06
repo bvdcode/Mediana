@@ -1,0 +1,61 @@
+[
+  {
+    "id": "argon-av1-main-segment-qindex",
+    "input": "test60.mp4",
+    "output_extension": ".framehash",
+    "description": "AOMedia Argon 2.1.1, profile0_core/streams/test60.obu \u00b7 test60.mp4 \u00b7 stream 0 \u00b7 av1 Main yuv420p10le 67x89",
+    "mediana": {
+      "tool": "mediana_operations",
+      "arguments": [
+        "video-corpus",
+        "{input}",
+        "{output}",
+        "0"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "alternative": {
+      "tool": "ffmpeg",
+      "arguments": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-threads",
+        "1",
+        "-copyts",
+        "-noautorotate",
+        "-c:v",
+        "libaom-av1",
+        "-i",
+        "{input}",
+        "-map",
+        "0:0",
+        "-an",
+        "-sn",
+        "-dn",
+        "-c:v",
+        "rawvideo",
+        "-pix_fmt",
+        "yuv420p10le",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "-1",
+        "-threads",
+        "1",
+        "-f",
+        "framehash",
+        "-hash",
+        "sha256",
+        "{output}"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "input_sha256": "84613cb9a22006ce38d7a9d44347c5048df2f1cacfd6608dc2714ba0fa0df052"
+  }
+]

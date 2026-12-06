@@ -59,9 +59,10 @@ implementation is planned.
 
 Eight single-frame AV1 Main Argon vectors verified against the official YUV
 digests. The `profile0_core/streams/test60.obu` reference verified in the
-original framing and after stream copy to MP4. Mediana rejects that sample
-during segmentation decoding. Those vectors exercise conformance and have
-separate workload scope from the timed 300-frame sequence.
+original framing and after stream copy to MP4. Build `8f98ddee` rejected that
+sample during segmentation decoding. The [Argon regression workload](../../../../benchmarks/Mediana.MediaComparison/README.md#argon-av1-regression)
+now verifies it against libaom. Those vectors exercise conformance independently
+of the timed 300-frame sequence.
 
 ## Decode results
 
