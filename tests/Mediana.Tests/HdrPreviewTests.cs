@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using System.Runtime.InteropServices;
 using Mediana.Codecs.Png;
 using Mediana.Core.Memory;
@@ -56,18 +57,18 @@ namespace Mediana.Tests
         [Theory]
         [InlineData(TransferFunction.Pq)]
         [InlineData(TransferFunction.Hlg)]
-        public async Task ExportRequiresExplicitToneMappingAndReportsItsDisplayInterpretation(TransferFunction transfer)
+        public async Task CompatibleExportToneMapsAndReportsItsDisplayInterpretation(TransferFunction transfer)
         {
             MediaBufferAllocator allocator = new(1024 * 1024);
             using (VideoFrame input = Ramp(allocator, transfer))
             using (MemoryStream output = new())
             {
                 await Assert.ThrowsAsync<NotSupportedException>(() => MediaEngine.ExportImageAsync(input, output, new PngImageEncoder(),
-                    allocator, VideoDisplayMatrix.Identity));
+                    allocator, VideoDisplayMatrix.Identity, options: new() { ValidationMode = MediaValidationMode.Strict }));
                 Assert.Equal(0, output.Length);
                 List<string> warnings = [];
                 await MediaEngine.ExportImageAsync(input, output, new PngImageEncoder(), allocator, VideoDisplayMatrix.Identity,
-                    options: new() { ToneMapping = new(), WarningHandler = warnings.Add });
+                    options: new() { WarningHandler = warnings.Add });
                 string warning = Assert.Single(warnings);
                 Assert.Contains("Hable", warning, StringComparison.Ordinal);
                 Assert.Contains(transfer.ToString(), warning, StringComparison.Ordinal);

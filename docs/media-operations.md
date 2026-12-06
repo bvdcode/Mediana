@@ -49,11 +49,10 @@ VisualExportResult result = await engine.ExportPreviewAsync(source, output,
 The example uses `Mediana`, `Mediana.Codecs.H264`, `Mediana.Codecs.Png`,
 `Mediana.Containers.Mp4`, `Mediana.Documents.Pdf`, `Mediana.Core.Memory` and `Mediana.IO`.
 
-Color conversion remains strict by default. Applications may explicitly choose
-`VisualExportOptions.ColorResolver = SdrPreviewColorPolicy.Resolve` from
-`Mediana.Processing` for the documented interpretation of missing SDR labels. Assumptions
-are reported to `WarningHandler`; source metadata remains unchanged. HDR still requires
-an explicit tone-mapping operation. The same warning callback receives image/document
+Preview export resolves missing SDR labels, assumes square pixels when SAR is absent,
+and maps PQ/HLG to sRGB using Hable tone mapping. Set
+`VisualExportOptions.ValidationMode` to `MediaValidationMode.Strict` to disable these
+defaults. `WarningHandler` receives interpretation diagnostics and image/document
 recovery diagnostics. Animation export reports repeated warnings once per operation.
 Unsupported features, corrupt data, cancellation, allocation failure and destination
 write errors propagate. No operation retries a failed decoder as another format.

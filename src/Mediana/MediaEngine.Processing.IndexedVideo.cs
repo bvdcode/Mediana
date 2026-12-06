@@ -18,7 +18,8 @@ namespace Mediana
             MediaTimeRange interval, MediaTimeRange declared, TimeBase outputClock, CancellationToken token)
         {
             if (request.IntervalAlignment != VideoIntervalAlignment.CompleteFrames ||
-                request.Preparation.ColorResolver is not null || request.Preparation.WarningHandler is not null ||
+                (request.Preparation.ColorResolver is { } resolver && resolver != VideoColorPolicy.ResolveForEncoding) ||
+                request.Preparation.WarningHandler is not null ||
                 stream.Format.Boundary != EncodedPacketBoundary.AccessUnit ||
                 stream.DisplayMatrix is not VideoDisplayMatrix matrix)
             {

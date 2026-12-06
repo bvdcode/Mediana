@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Codecs;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Png;
@@ -131,14 +132,13 @@ namespace Mediana.Tests
             await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
             MediaBufferAllocator allocator = new(1_000_000);
             using MemoryStream strict = new();
-            await Assert.ThrowsAsync<NotSupportedException>(() => engine.ExportPreviewAsync(source, strict, new PngImageEncoder(), allocator));
+            await Assert.ThrowsAsync<NotSupportedException>(() => engine.ExportPreviewAsync(source, strict, new PngImageEncoder(), allocator, new() { ValidationMode = MediaValidationMode.Strict }));
             Assert.Equal(0, allocator.AllocatedBytes); Assert.Equal(0, strict.Length);
             List<string> warnings = [];
             using MemoryStream output = new();
             VisualExportResult result = await engine.ExportPreviewAsync(source, output, new PngImageEncoder(), allocator, new()
             {
                 Input = new() { Request = new() { Time = new MediaTimestamp(0, new TimeBase(1, 1000)) } },
-                ColorResolver = SdrPreviewColorPolicy.Resolve,
                 WarningHandler = warnings.Add
             });
             Assert.Equal(1, result.Frames); Assert.NotNull(result.FirstTimestamp); Assert.Single(warnings);

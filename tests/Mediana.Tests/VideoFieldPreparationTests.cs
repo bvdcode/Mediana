@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Codecs.Png;
 using Mediana.Core.Video;
@@ -96,12 +97,12 @@ namespace Mediana.Tests
         }
 
         [Fact]
-        public void EncodingPreparationRequiresOptInAndInterpolatesBeforeVerticalScaling()
+        public void CompatibleEncodingPreparationSelectsTheLeadingFieldAndInterpolatesBeforeVerticalScaling()
         {
             MediaBufferAllocator allocator = new(4096);
             VideoFormat format = Format(VideoScanMode.BottomFieldFirst);
             using VideoFrame input = Create(format, allocator);
-            Assert.Throws<NotSupportedException>(() => new VideoPreparation(format, VideoDisplayMatrix.Identity, allocator));
+            Assert.Throws<NotSupportedException>(() => new VideoPreparation(format, VideoDisplayMatrix.Identity, allocator, new() { ValidationMode = MediaValidationMode.Strict }));
             using VideoPreparation preparation = new(format, VideoDisplayMatrix.Identity, allocator, new()
             {
                 InterlacedField = VideoFieldSelection.Leading,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
 using Mediana.Processing;
@@ -40,7 +41,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(4096);
             VideoFormat source = new(16, 12, VideoPixelFormat.Yuv420P8);
             Assert.Throws<NotSupportedException>(() => new VideoPreparation(source, VideoDisplayMatrix.Identity,
-                allocator, new() { MaximumWidth = 8 }));
+                allocator, new() { ValidationMode = MediaValidationMode.Strict, MaximumWidth = 8 }));
             Assert.Equal(0, allocator.AllocatedBytes);
             using (VideoFrame input = PlanarSrgbTests.Create(source, allocator, (_, _, _) => 128))
             using (VideoPreparation preparation = new(source, VideoDisplayMatrix.Identity, allocator,

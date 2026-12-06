@@ -52,7 +52,7 @@ namespace Mediana.Tests
             using VideoFrame input = new(format, buffer, planes);
             List<string> warnings = [];
             using VideoPreparation operation = new(format, VideoDisplayMatrix.Identity, allocator,
-                new() { OutputPixelFormat = VideoPixelFormat.Yuv420P8, WarningHandler = warnings.Add });
+                new() { ColorResolver = null, OutputPixelFormat = VideoPixelFormat.Yuv420P8, WarningHandler = warnings.Add });
             using VideoFrame output = operation.Apply(input);
             for (int index = 0; index < values.Length; index++)
             {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using System.Buffers.Binary;
 using Mediana.Codecs.Jpeg;
 using Mediana.Core.Memory;
@@ -272,7 +273,7 @@ namespace Mediana.Tests
             int jfif = JpegTestData.Find(nonstandard, 224) + 4;
             nonstandard[jfif + field] = value;
             if (field == 12) { nonstandard[jfif + 13] = 1; }
-            JpegImageDecoder strict = new(new() { ContainerExifOrientation = 6 });
+            JpegImageDecoder strict = new(new() { ContainerExifOrientation = 6, ValidationMode = MediaValidationMode.Strict });
             await Assert.ThrowsAsync<InvalidDataException>(async () => await strict.ReadInfoAsync(nonstandard));
             byte[] dng = await CameraFile(nonstandard);
             WriteEntry(dng.AsSpan(10 + 5 * 12), 50706, 1);
