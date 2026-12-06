@@ -6,7 +6,7 @@
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| <a id="avc-annexb"></a>`avc-annexb` | AVC — Annex B byte stream | .h264 .264 | R ◐ · W ◐ | A | Reads forward-only elementary streams and assembles access units from byte fragments or MPEG-TS PES payloads. Elementary streams have no container clock. [Verification](../performance/results/2026-12-06-avc-itu/README.md). [h264](sources.md#h264) | [H.264, HEVC and other video decoding performance (12)](../performance/video.md#avc-decode-itu-access-delimiters) |
+| <a id="avc-annexb"></a>`avc-annexb` | AVC — Annex B byte stream | .h264 .264 | R ◐ · W ◐ | A | Reads forward-only elementary streams and assembles access units from byte fragments or MPEG-TS PES payloads. Elementary streams have no container clock. [Verification](../performance/results/2026-12-06-avc-itu/README.md). [h264](sources.md#h264) | [H.264 Annex B decoding performance (12)](../performance/video-avc-annexb.md#avc-decode-itu-access-delimiters) |
 | <a id="avc-length"></a>`avc-length` | AVC — Length-prefixed NAL units / avcC | .avc | R ◐ · W ◐ | A | Configuration and packet syntax already shared by container and codec modules. [h264](sources.md#h264), [iso-bmff](sources.md#iso-bmff) | — |
 | <a id="hevc-annexb"></a>`hevc-annexb` | HEVC — Annex B byte stream | .h265 .265 .hevc | R □ · W □ | B | [h265](sources.md#h265) | — |
 | <a id="hevc-length"></a>`hevc-length` | HEVC — Length-prefixed NAL units / hvcC | .hevc | R □ · W □ | B | HEIC configuration parsing is not a complete video elementary-stream reader. [h265](sources.md#h265), [iso-bmff](sources.md#iso-bmff) | — |

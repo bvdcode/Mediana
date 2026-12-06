@@ -17,6 +17,8 @@ PERFORMANCE_PAGES = {
     "streaming-optimizations.md": set(),
     "containers.md": set(),
     "video.md": {"video-codec"},
+    "video-avc.md": set(),
+    "video-avc-annexb.md": set(),
     "video-av1.md": set(),
     "video-intra.md": set(),
     "video-mpeg.md": set(),
@@ -31,6 +33,7 @@ VIDEO_DECODE_PAGES = {
     "AV1": "video-av1.md",
     "DV": "video-intra.md",
     "FFV1": "video-intra.md",
+    "H.264 / AVC": "video-avc.md",
     "Motion JPEG": "video-intra.md",
     "Motion JPEG 2000": "video-intra.md",
     "MPEG-1 Video": "video-mpeg.md",
@@ -184,6 +187,8 @@ def group_comparisons(
                 }
                 if len(codec_pages) == 1:
                     page = codec_pages.pop()
+                    if page == "video-avc.md" and "avc-annexb" in formats:
+                        page = "video-avc-annexb.md"
         groups[page].append(item)
     return groups
 

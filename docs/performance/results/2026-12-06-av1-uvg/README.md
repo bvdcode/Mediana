@@ -82,5 +82,5 @@ The four-second Y4M is also the input for a separate encoder workload.
 The libaom command above establishes the candidate reference settings.
 A repeated reference series and matched-quality Mediana encode remain open.
 
-[Decode workload](../../video.md#av1-decode-uvg-bosphorus) ·
-[Encode workload](../../video.md#av1-encode-uvg-bosphorus)
+[Decode workload](../../video-av1.md#av1-decode-uvg-bosphorus) ·
+[Encode workload](../../video-encoding.md#av1-encode-uvg-bosphorus)

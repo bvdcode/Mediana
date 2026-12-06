@@ -12,8 +12,8 @@ alternate order. Verification uses every frame, presentation timestamp and
 duration. Measurements share the host with corpus transfers.
 
 [Measurement contract](../../README.md#measurement-contract) ·
-[Video rows](../../video.md) · [Audio rows](../../audio.md) ·
-[Container rows](../../containers.md)
+[AV1 decoding](../../video-av1.md) · [VP8 decoding](../../video-vpx.md) ·
+[Video encoding](../../video-encoding.md)
 
 ## Decode inputs
 
