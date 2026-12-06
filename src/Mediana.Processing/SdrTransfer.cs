@@ -19,9 +19,10 @@ namespace Mediana.Processing
                 TransferFunction.Linear => value,
                 TransferFunction.Gamma22 => Math.Pow(value, 2.2),
                 TransferFunction.Gamma28 => Math.Pow(value, 2.8),
+                TransferFunction.Log100 or TransferFunction.Log316 or TransferFunction.Iec61966_2_4 or
+                    TransferFunction.Bt1361Extended or TransferFunction.Smpte428 => new SdrSignalTransfer(transfer).Decode(encoded),
                 TransferFunction.Pq or TransferFunction.Hlg => throw new NotSupportedException("HDR conversion requires a tone mapping operation."),
-                TransferFunction.Unspecified or TransferFunction.Log100 or TransferFunction.Log316 or TransferFunction.Iec61966_2_4 or
-                    TransferFunction.Bt1361Extended or TransferFunction.Smpte428 => throw new NotSupportedException("The source transfer function is unspecified or not supported."),
+                TransferFunction.Unspecified => throw new NotSupportedException("The source transfer function is unspecified."),
                 _ => throw new ArgumentOutOfRangeException(nameof(transfer))
             };
         }
