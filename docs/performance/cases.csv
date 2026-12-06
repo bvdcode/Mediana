@@ -207,3 +207,13 @@ vp9-decode-bosphorus-p2,webm-file;vp9-p2,decode,"120-picture 1920×1080 UVG Bosp
 vp9-decode-bosphorus-p3,webm-file;vp9-p3,decode,"120-picture 960×540 UVG Bosphorus VP9 Profile 3 WebM, 12-bit 4:4:4",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
 vp9-decode-fate-p0-segmentation,webm-file;vp9-p0,decode,Complete 25-frame FATE Akiyo VP9 Profile 0 WebM with a retained segmentation map,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profile0/README.md
 vp9-decode-fate-p0-retained-map,webm-file;vp9-p0,decode,Complete 4-frame 1280×720 FATE VP9 Profile 0 WebM with a retained segmentation map,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profile0/README.md
+avc-decode-itu-access-delimiters,avc-annexb;avc-constrained-baseline,decode,Complete 100-picture ITU Annex B Constrained Baseline with access-unit delimiters input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-extended,avc-annexb;avc-extended,decode,Complete 33-picture ITU Annex B Extended profile input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-baseline,avc-annexb;avc-constrained-baseline,decode,Complete 100-picture ITU Annex B Constrained Baseline input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-main-cabac,avc-annexb;avc-main,decode,Complete 17-picture ITU Annex B Main with CABAC input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high10-hd,avc-annexb;avc-high10,decode,Complete 358-picture ITU Annex B 1920×1088 High 10 4:2:0 input,FFmpeg 6.1.1 H.264,heavy,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high,avc-annexb;avc-high,decode,Complete 16-picture ITU Annex B High profile input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high422,avc-annexb;avc-high422,decode,"Complete 5-picture ITU Annex B High 4:2:2, 8-bit input",FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high-field,avc-annexb;avc-high;avc-interlaced,decode,Complete 10-picture ITU Annex B High with separate field pictures input,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high-mbaff,avc-annexb;avc-high;avc-interlaced,decode,Complete 10-picture ITU Annex B High with MBAFF input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high422-10bit,avc-annexb;avc-high422,decode,"Complete 5-picture ITU Annex B High 4:2:2, 10-bit input",FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md

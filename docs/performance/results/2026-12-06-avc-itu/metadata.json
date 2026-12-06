@@ -1,0 +1,663 @@
+{
+  "revision": "dbf8f0d1",
+  "mediana_sha256": "d1e5c1577ae4b0e2aa79ab8b82d64998741c78c361b55055f0d1860927ba129a",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "avc-decode-itu-access-delimiters",
+      "input": "AVCv1/AUD_MW_E/AUD_MW_E.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 AVCv1/AUD_MW_E/AUD_MW_E.h264 \u00b7 stream 0 \u00b7 h264 Constrained Baseline yuv420p 176x144",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "173b75a2883f3208894877549362f118721f45633bf08007396703ef2c358987",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-extended",
+      "input": "AVCv1/BA3_SVA_C/BA3_SVA_C.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 AVCv1/BA3_SVA_C/BA3_SVA_C.h264 \u00b7 stream 0 \u00b7 h264 Extended yuv420p 176x144",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "f21e84fb480d24d1d912cc61d6487afd4f05b9a4956536313715a5741e3b695b",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-baseline",
+      "input": "AVCv1/BA_MW_D/BA_MW_D.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 AVCv1/BA_MW_D/BA_MW_D.h264 \u00b7 stream 0 \u00b7 h264 Constrained Baseline yuv420p 176x144",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "47c59fbe8de6edad04457b8b412579d10cf6ecf87393f252cb2493f9c20dca32",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-main-cabac",
+      "input": "AVCv1/CABA2_SVA_B/CABA2_SVA_B.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 AVCv1/CABA2_SVA_B/CABA2_SVA_B.h264 \u00b7 stream 0 \u00b7 h264 Main yuv420p 176x144",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "31fbacc6c673226cd8300613cd1826714adf1dc467165870952c3568c2e0a011",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-high10-hd",
+      "input": "FRExt/FREH10-2/WB_10bit_QP21_1920x1088.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 FRExt/FREH10-2/WB_10bit_QP21_1920x1088.h264 \u00b7 stream 0 \u00b7 h264 High 10 yuv420p10le 1920x1088",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ce69052230165e3f85faac8209be512b3038a1355f5bd07ef46cd3e0f720fad3",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-high",
+      "input": "FRExt/FREXT01_JVC_D/FREXT01_JVC_D.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 FRExt/FREXT01_JVC_D/FREXT01_JVC_D.h264 \u00b7 stream 0 \u00b7 h264 High yuv420p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "4a2fc1dea3c99ff7f37c55442f193d2beb4a042d5d9dcbbe79f0b95b409c0093",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-high422",
+      "input": "FRExt/FREXT1_TANDBERG_A/FREXT1_TANDBERG_A.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 FRExt/FREXT1_TANDBERG_A/FREXT1_TANDBERG_A.h264 \u00b7 stream 0 \u00b7 h264 High 4:2:2 yuv422p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "150dc0cbcdbabfb2520ea2cf858420b2985feb1e2b73d3b29ddc561ffd4682a7",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-high-field",
+      "input": "FRExt/HCAFF1_HHI_B/HCAFF1_HHI.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 FRExt/HCAFF1_HHI_B/HCAFF1_HHI.h264 \u00b7 stream 0 \u00b7 h264 High yuv420p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "752efafeb176bbf622565e5b3853c82e35bb50143e7175239802576b18e9f22c",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-high-mbaff",
+      "input": "FRExt/HCAMFF1_HHI_B/HCAMFF1_HHI.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 FRExt/HCAMFF1_HHI_B/HCAMFF1_HHI.h264 \u00b7 stream 0 \u00b7 h264 High yuv420p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "329608bd31d8f56a8250e69b17d2add59faeff86815d135761e227d491d774fc",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-high422-10bit",
+      "input": "FRExt/Hi422FR15_SONY_A/Hi422FR15_SONY_B.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC conformance \u00b7 FRExt/Hi422FR15_SONY_A/Hi422FR15_SONY_B.h264 \u00b7 stream 0 \u00b7 h264 High 4:2:2 yuv422p10le 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "2bd398bf290469405b3d7dd6cea756680ab76537bbaadaf781a99a6647cbb831",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "avc-decode-itu-access-delimiters",
+      "filename": "AVCv1/AUD_MW_E/AUD_MW_E.h264",
+      "bytes": 54828,
+      "sha256": "173b75a2883f3208894877549362f118721f45633bf08007396703ef2c358987"
+    },
+    {
+      "case": "avc-decode-itu-extended",
+      "filename": "AVCv1/BA3_SVA_C/BA3_SVA_C.h264",
+      "bytes": 10611,
+      "sha256": "f21e84fb480d24d1d912cc61d6487afd4f05b9a4956536313715a5741e3b695b"
+    },
+    {
+      "case": "avc-decode-itu-baseline",
+      "filename": "AVCv1/BA_MW_D/BA_MW_D.h264",
+      "bytes": 55885,
+      "sha256": "47c59fbe8de6edad04457b8b412579d10cf6ecf87393f252cb2493f9c20dca32"
+    },
+    {
+      "case": "avc-decode-itu-main-cabac",
+      "filename": "AVCv1/CABA2_SVA_B/CABA2_SVA_B.h264",
+      "bytes": 8555,
+      "sha256": "31fbacc6c673226cd8300613cd1826714adf1dc467165870952c3568c2e0a011"
+    },
+    {
+      "case": "avc-decode-itu-high10-hd",
+      "filename": "FRExt/FREH10-2/WB_10bit_QP21_1920x1088.h264",
+      "bytes": 33545808,
+      "sha256": "ce69052230165e3f85faac8209be512b3038a1355f5bd07ef46cd3e0f720fad3"
+    },
+    {
+      "case": "avc-decode-itu-high",
+      "filename": "FRExt/FREXT01_JVC_D/FREXT01_JVC_D.h264",
+      "bytes": 53343,
+      "sha256": "4a2fc1dea3c99ff7f37c55442f193d2beb4a042d5d9dcbbe79f0b95b409c0093"
+    },
+    {
+      "case": "avc-decode-itu-high422",
+      "filename": "FRExt/FREXT1_TANDBERG_A/FREXT1_TANDBERG_A.h264",
+      "bytes": 58281,
+      "sha256": "150dc0cbcdbabfb2520ea2cf858420b2985feb1e2b73d3b29ddc561ffd4682a7"
+    },
+    {
+      "case": "avc-decode-itu-high-field",
+      "filename": "FRExt/HCAFF1_HHI_B/HCAFF1_HHI.h264",
+      "bytes": 19850,
+      "sha256": "752efafeb176bbf622565e5b3853c82e35bb50143e7175239802576b18e9f22c"
+    },
+    {
+      "case": "avc-decode-itu-high-mbaff",
+      "filename": "FRExt/HCAMFF1_HHI_B/HCAMFF1_HHI.h264",
+      "bytes": 19978,
+      "sha256": "329608bd31d8f56a8250e69b17d2add59faeff86815d135761e227d491d774fc"
+    },
+    {
+      "case": "avc-decode-itu-high422-10bit",
+      "filename": "FRExt/Hi422FR15_SONY_A/Hi422FR15_SONY_B.h264",
+      "bytes": 4427,
+      "sha256": "2bd398bf290469405b3d7dd6cea756680ab76537bbaadaf781a99a6647cbb831"
+    }
+  ]
+}

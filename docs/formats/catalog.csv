@@ -43,7 +43,7 @@ jxl-wrapper,Image and texture containers,JPEG XL,Part 2 boxed file format,contai
 ktx1-wrapper,Image and texture containers,KTX,Version 1 texture container,container,.ktx,B,ktx,
 ktx2-wrapper,Image and texture containers,KTX,Version 2 texture container,container,.ktx2,B,ktx,"Supercompression, levels, layers, faces and format descriptors are independent checks."
 dds-wrapper,Image and texture containers,DDS,Legacy and DX10 texture headers,container,.dds,B,bmp-dds,
-avc-annexb,Elementary streams and packet representations,AVC,Annex B byte stream,framing,.h264 .264,A,h264,Video decoding assembles access units from MPEG-TS PES payloads.
+avc-annexb,Elementary streams and packet representations,AVC,Annex B byte stream,framing,.h264 .264,A,h264,Reads forward-only elementary streams and assembles access units from byte fragments or MPEG-TS PES payloads. Elementary streams have no container clock. [Verification](../performance/results/2026-12-06-avc-itu/README.md).
 avc-length,Elementary streams and packet representations,AVC,Length-prefixed NAL units / avcC,framing,.avc,A,h264;iso-bmff,Configuration and packet syntax already shared by container and codec modules.
 hevc-annexb,Elementary streams and packet representations,HEVC,Annex B byte stream,framing,.h265 .265 .hevc,B,h265,
 hevc-length,Elementary streams and packet representations,HEVC,Length-prefixed NAL units / hvcC,framing,.hevc,B,h265;iso-bmff,HEIC configuration parsing is not a complete video elementary-stream reader.
@@ -177,7 +177,7 @@ basis-uastc,GPU texture coding,Basis Universal,UASTC,texture-codec,.basis .ktx2,
 avc-constrained-baseline,"AVC, HEVC and VVC video",H.264 / AVC,Constrained Baseline,video-codec,.h264 .264,A,h264,Current decoder subset and fixed-QP I/P encoder; complete profile coverage remains open.
 avc-baseline,"AVC, HEVC and VVC video",H.264 / AVC,Baseline,video-codec,.h264 .264,A,h264,Includes tools beyond the constrained profile; do not inherit its completion.
 avc-main,"AVC, HEVC and VVC video",H.264 / AVC,Main,video-codec,.h264 .264,A,h264,"CABAC/CAVLC I/P/B decoding, CABAC I/P encoding and optional single non-reference B pictures. [API](../video-guide.md)."
-avc-extended,"AVC, HEVC and VVC video",H.264 / AVC,Extended,video-codec,.h264 .264,B,h264,
+avc-extended,"AVC, HEVC and VVC video",H.264 / AVC,Extended,video-codec,.h264 .264,B,h264,Matched the complete ITU BA3_SVA_C vector. Other Extended tools require separate verification. [Verification](../performance/results/2026-12-06-avc-itu/README.md).
 avc-high,"AVC, HEVC and VVC video",H.264 / AVC,High,video-codec,.h264 .264,A,h264,Progressive 8-bit 4:2:0 decoding supports flat defaults and custom scaling lists. CABAC encoding supports adaptive 8×8 luma transforms on non-reference B pictures. [API](../h264-encoding.md).
 avc-high10,"AVC, HEVC and VVC video",H.264 / AVC,High 10 / High 10 Intra,video-codec,.h264 .264,B,h264,10-bit 4:2:0 CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-high10.md).
 avc-high422,"AVC, HEVC and VVC video",H.264 / AVC,High 4:2:2 / High 4:2:2 Intra,video-codec,.h264 .264,B,h264,8-bit and 10-bit CABAC/CAVLC I/P/B decoding with SPS/PPS scaling lists. [API](../h264-chroma-422.md).
