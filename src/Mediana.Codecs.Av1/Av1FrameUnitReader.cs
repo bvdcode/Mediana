@@ -33,13 +33,13 @@ namespace Mediana.Codecs.Av1
                     offset = obus.ByteOffset;
                     return true;
                 }
-                if (type == 4 && !header)
+                if (type is 4 or 7 && !header)
                 {
-                    throw new InvalidDataException("An AV1 tile group requires a preceding frame header.");
+                    throw new InvalidDataException("An AV1 tile group or redundant frame header requires a preceding frame header.");
                 }
-                if (type is 7 or 8)
+                if (type == 8)
                 {
-                    throw new NotSupportedException("AV1 redundant frame headers and tile lists are not implemented.");
+                    throw new NotSupportedException("AV1 tile lists are not implemented.");
                 }
             }
             if (header)

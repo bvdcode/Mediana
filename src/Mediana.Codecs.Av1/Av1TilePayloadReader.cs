@@ -7,16 +7,18 @@ namespace Mediana.Codecs.Av1
     {
         private readonly Av1TileInfo info;
         private readonly bool frameObu;
+        private readonly ReadOnlySpan<byte> primaryHeader;
         private Av1ObuReader obus;
         private Av1TileGroupReader group;
         private bool readingGroup;
         private bool completed;
         private int nextTile;
 
-        internal Av1TilePayloadReader(ReadOnlySpan<byte> encoded, Av1TileInfo info, bool frameObu)
+        internal Av1TilePayloadReader(ReadOnlySpan<byte> encoded, Av1TileInfo info, bool frameObu, ReadOnlySpan<byte> primaryHeader = default)
         {
             this.info = info;
             this.frameObu = frameObu;
+            this.primaryHeader = primaryHeader;
             obus = frameObu ? default : new(encoded);
             group = frameObu ? new(encoded, info, 0, true) : default;
             readingGroup = frameObu;
@@ -44,6 +46,9 @@ namespace Mediana.Codecs.Av1
                                 group = new(payload, info, nextTile, false);
                                 readingGroup = true;
                                 break;
+                            case 7:
+                                ValidateRedundantHeader(payload);
+                                continue;
                             case 0:
                             case 5:
                             case 9:
@@ -58,7 +63,6 @@ namespace Mediana.Codecs.Av1
                             case 2:
                             case 3:
                             case 6:
-                            case 7:
                             case 8:
                                 throw new InvalidDataException("An AV1 tile sequence contains an unexpected OBU.");
                             default:
@@ -77,6 +81,18 @@ namespace Mediana.Codecs.Av1
             index = 0;
             encoded = default;
             return false;
+        }
+
+        private void ValidateRedundantHeader(ReadOnlySpan<byte> payload)
+        {
+            if (primaryHeader.IsEmpty || nextTile == info.Count)
+            {
+                throw new InvalidDataException("An AV1 redundant frame header requires a frame with remaining tiles.");
+            }
+            if (!primaryHeader.TrimEnd((byte)0).SequenceEqual(payload.TrimEnd((byte)0)))
+            {
+                throw new InvalidDataException("An AV1 redundant frame header does not match the original header.");
+            }
         }
     }
 }

@@ -19,7 +19,7 @@ namespace Mediana.Codecs.Av1
             bool hasSequence = false;
             ReadOnlySpan<byte> frame = default;
             bool separateHeader = false;
-            bool hasGroups = false;
+            bool hasTileBody = false;
             int frameEnd = 0;
             while (obus.TryRead(out int type, out ReadOnlySpan<byte> payload))
             {
@@ -52,15 +52,15 @@ namespace Mediana.Codecs.Av1
                         frameEnd = obus.ByteOffset;
                         break;
                     case 4:
+                    case 7:
                         if (frame.IsEmpty || !separateHeader)
                         {
-                            throw new InvalidDataException("An AV1 tile group requires a separate frame header.");
+                            throw new InvalidDataException("An AV1 tile group or redundant frame header requires a separate frame header.");
                         }
-                        hasGroups = true;
+                        hasTileBody = true;
                         break;
-                    case 7:
                     case 8:
-                        throw new NotSupportedException("AV1 redundant frame headers and tile lists are not implemented.");
+                        throw new NotSupportedException("AV1 tile lists are not implemented.");
                     case 0:
                     case 5:
                     case 9:
@@ -81,7 +81,7 @@ namespace Mediana.Codecs.Av1
             }
             if (separateHeader && !geometry.Tools.ReducedStillPicture && (frame[0] & 128) != 0)
             {
-                if (hasGroups || (hasSequence && sequence != savedSequence))
+                if (hasTileBody || (hasSequence && sequence != savedSequence))
                 {
                     throw new InvalidDataException("AV1 reference display requires an unchanged non-reduced sequence.");
                 }
@@ -98,10 +98,11 @@ namespace Mediana.Codecs.Av1
             }
             Av1FrameHeader header = Av1FrameHeader.Parse(frame, geometry, references, separateHeader);
             ReadOnlySpan<byte> tileData = separateHeader ? encoded[frameEnd..] : frame[header.TileOffset..];
+            ReadOnlySpan<byte> primaryHeader = separateHeader ? frame : default;
             Av1Picture picture = header.Geometry.BitDepth switch
             {
-                8 => Reconstruct<byte>(header, tileData, separateHeader, cancellationToken),
-                10 => Reconstruct<ushort>(header, tileData, separateHeader, cancellationToken),
+                8 => Reconstruct<byte>(header, tileData, primaryHeader, cancellationToken),
+                10 => Reconstruct<ushort>(header, tileData, primaryHeader, cancellationToken),
                 _ => throw new NotSupportedException("AV1 reconstruction requires eight- or ten-bit Main-profile samples.")
             };
             savedSequence = sequence;

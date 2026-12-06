@@ -61,16 +61,16 @@ namespace Mediana.Codecs.Av1
                         }
                         Av1FrameHeader header = Av1FrameHeader.Parse(payload, geometry, emptyReferences, type == 3);
                         ReadOnlySpan<byte> tileData = type == 3 ? unit[obus.ByteOffset..] : payload[header.TileOffset..];
-                        Av1TilePayloadReader tiles = new(tileData, header.Tiles, type == 6);
+                        Av1TilePayloadReader tiles = new(tileData, header.Tiles, type == 6, type == 3 ? payload : default);
                         while (tiles.TryRead(out _, out _, cancellationToken))
                         {
                         }
                         return header.RefreshReferences == Av1ReferencePictures.All;
                     case 4:
-                        throw new InvalidDataException("An AV1 tile group requires a preceding frame header.");
                     case 7:
+                        throw new InvalidDataException("An AV1 tile group or redundant frame header requires a preceding frame header.");
                     case 8:
-                        throw new NotSupportedException("AV1 redundant frame headers and tile lists are not implemented.");
+                        throw new NotSupportedException("AV1 tile lists are not implemented.");
                 }
             }
             throw new InvalidDataException("The AV1 access unit contains no frame.");

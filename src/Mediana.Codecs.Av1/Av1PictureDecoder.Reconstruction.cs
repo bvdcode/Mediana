@@ -10,7 +10,8 @@ namespace Mediana.Codecs.Av1
 {
     internal partial class Av1PictureDecoder
     {
-        private Av1Picture Reconstruct<T>(Av1FrameHeader header, ReadOnlySpan<byte> tileData, bool separateHeader, CancellationToken cancellationToken)
+        private Av1Picture Reconstruct<T>(Av1FrameHeader header, ReadOnlySpan<byte> tileData, ReadOnlySpan<byte> primaryHeader,
+            CancellationToken cancellationToken)
             where T : unmanaged, IBinaryInteger<T>
         {
             bool inter = header.FrameType is Av1FrameType.Inter or Av1FrameType.Switch;
@@ -62,7 +63,7 @@ namespace Mediana.Codecs.Av1
                 Span<Av1RestorationUnit> restorationUnits = restorationMetadata is null ? default : MemoryMarshal.Cast<byte, Av1RestorationUnit>(restorationMetadata.Span);
                 Span<Av1MotionFieldSample> motionField = projected is null ? default : MemoryMarshal.Cast<byte, Av1MotionFieldSample>(projected.Span);
                 if (projected is not null) { Av1MotionField.Estimate(geometry, header, references, motionField, cancellationToken); }
-                Av1TilePayloadReader tiles = new(tileData, header.Tiles, !separateHeader);
+                Av1TilePayloadReader tiles = new(tileData, header.Tiles, primaryHeader.IsEmpty, primaryHeader);
                 ReadOnlySpan<byte> selectedTile = default;
                 while (true)
                 {
