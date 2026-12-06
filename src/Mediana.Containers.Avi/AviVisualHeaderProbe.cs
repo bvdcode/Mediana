@@ -12,6 +12,8 @@ namespace Mediana.Containers.Avi
         private const int ScanBytes = 256;
         private const int LayerBytes = 512;
         private const int PackedScanBytes = 4096;
+        private const int UncodedVopFixedHeaderBits = 6;
+        private const byte AlignedStuffingByte = 0x7f;
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
         private WritableMediaBuffer? buffer;
@@ -114,14 +116,22 @@ namespace Mediana.Containers.Avi
         internal async ValueTask ValidateUncodedPaddingAsync(AviPacketEntry entry, long pictureOffset, CancellationToken token)
         {
             int length = checked((int)(entry.Offset + entry.Length - pictureOffset - 4));
-            int maximum = (Configuration!.TimeIncrementBits + 6 + 8) / 8;
-            if (length > maximum) { throw new InvalidDataException("The packed AVI uncoded VOP contains data beyond its clock and byte stuffing."); }
+            Mpeg4VisualConfiguration configuration = Configuration!;
+            int headerBits = configuration.TimeIncrementBits + UncodedVopFixedHeaderBits;
+            int maximum = (headerBits + 7) / 8 + 1;
+            if (length > maximum)
+            {
+                throw new InvalidDataException("The packed AVI uncoded VOP contains data beyond its clock and byte stuffing.");
+            }
             await LoadAsync(pictureOffset + 4, length, token).ConfigureAwait(false);
             Mpeg4VisualBitReader bits = new(buffer!.Span[..length]);
-            _ = Mpeg4VopTiming.Read(ref bits, Configuration);
-            int padding = checked((int)bits.RemainingBits);
-            if (padding > 8 || padding != 0 && bits.Read(padding) != (1 << (padding - 1)) - 1)
-            { throw new InvalidDataException("The packed AVI uncoded VOP byte stuffing is invalid."); }
+            _ = Mpeg4VopTiming.Read(ref bits, configuration);
+            int alignmentBits = (int)(bits.RemainingBits & 7);
+            if (alignmentBits != 0 && bits.Read(alignmentBits) != (1 << (alignmentBits - 1)) - 1 ||
+                bits.RemainingBits != 0 && (bits.RemainingBits != 8 || bits.Read(8) != AlignedStuffingByte))
+            {
+                throw new InvalidDataException("The packed AVI uncoded VOP byte stuffing is invalid.");
+            }
         }
         private static bool IsPacked(ReadOnlySpan<byte> data)
         {

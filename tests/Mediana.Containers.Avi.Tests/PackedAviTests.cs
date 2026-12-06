@@ -104,6 +104,40 @@ namespace Mediana.Containers.Avi.Tests
         }
 
         [Theory]
+        [InlineData(0x7f, true)]
+        [InlineData(0xff, false)]
+        [InlineData(0x00, false)]
+        public async Task PackedPlaceholderAllowsOneWholeStuffingByteAfterAlignment(byte stuffing, bool valid)
+        {
+            byte[] original = await InputAsync();
+            int dummy = FindDummy(original);
+            const int dummyLength = 6;
+            byte[] bytes = [.. original.AsSpan(0, dummy + dummyLength), stuffing, 0];
+            int movie = bytes.AsSpan().IndexOf("movi"u8);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)(bytes.Length - 8));
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(movie - 4), (uint)(bytes.Length - movie));
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(dummy - 4), dummyLength + 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(bytes.AsSpan().IndexOf("avih"u8) + 24), 6);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(bytes.AsSpan().IndexOf("strh"u8) + 40), 6);
+
+            await using AviTestSource source = new(bytes, 3);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            if (!valid)
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(async () => await AviReader.OpenAsync(source, allocator));
+                Assert.Equal(0, allocator.AllocatedBytes);
+                return;
+            }
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(4, reader.GetPacketCount(0));
+                Assert.Equal(new MediaTimestamp(2, new(1, 12)), reader.GetPacketTiming(0, 3).PresentationTime);
+                Assert.Equal(new MediaDuration(1, new(1, 12)), reader.GetPresentationDuration(0, 3));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
         [InlineData(25000)]
         [InlineData(30000)]
         [InlineData(50000)]

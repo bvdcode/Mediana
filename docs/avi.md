@@ -53,7 +53,8 @@ Opening structurally scans packed reference chunks with bounded scratch storage
 to locate secondary VOPs. It retains only packet ranges and timing metadata,
 without decoding or retaining the complete compressed movie. Only declared
 transport placeholders with matching reference clocks and valid stuffing are
-removed. Uncoded pictures that advance presentation are rejected explicitly.
+removed. This includes the full `0x7F` stuffing byte after alignment in DivX
+placeholders. Uncoded pictures that advance presentation are rejected explicitly.
 Every split packet retains the original physical chunk extent for validation
 when read. Ordinary MPEG-4 AVI retains prefix-only clock indexing.
 
