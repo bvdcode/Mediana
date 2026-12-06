@@ -1051,3 +1051,18 @@ then seek backwards to each picture. The same cases run under Native AOT.
 | `avc-mbaff-x264-422-bff.yuv.gz` | `ac17fc6c2ae2e505587300f414bf780097515cd9157915f0e16f6fb1e39a918d` |
 | `avc-mbaff-x264-422-tff.mp4` | `a0b1d6919381ee546bb2bc5767b7c2ed02b895aff6074f9ddaff924d1ae12c22` |
 | `avc-mbaff-x264-422-tff.yuv.gz` | `c9ecba819b34044faf9a3ff5674fc1921b8d69e16a0c5e384d8808dd70328aa3` |
+
+### Log100 and YCgCo preview
+
+`avc-log100-ycgco.mp4` contains six 64×48 AVC frames with BT.709 primaries,
+Log100 transfer, and a limited-range YCgCo matrix. The preview test checks that
+the declared transfer and matrix reach the sRGB converter, then decodes the
+resulting PNG.
+
+```sh
+ffmpeg -nostdin -v error -f lavfi -i testsrc2=size=64x48:rate=24 -frames:v 6 \
+  -c:v libx264 -pix_fmt yuv420p -color_primaries bt709 -color_trc log \
+  -colorspace ycgco -color_range tv -movflags +write_colr avc-log100-ycgco.mp4
+```
+
+SHA-256 `901f39f8f9189150e6ee0bbefe6a2c1147f50283c99c47941e6127dbaf7ec0e0`.

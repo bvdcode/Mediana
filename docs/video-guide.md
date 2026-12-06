@@ -211,17 +211,24 @@ complete picture reconstruction and uses each slice's filter settings.
 [Complete HD verification and CPU/memory measurements](real-hd.md) cover a
 full original 720p movie, every decoded picture, MPEG-TS copying and VOD HLS.
 
-SrgbConverter.Apply from Mediana.Processing converts supported YUV420P8 or straight
-RGBA32 to straight sRGB RGBA32. It supports full/limited YCbCr range, five conventional
-YCbCr matrices, all six progressive chroma locations and common D65 primaries.
-Conversion uses linear-light primary transforms and an ideal BT.1886 reference
-display for BT.709/SMPTE 240M signals; RGB excursions and the target sRGB gamut are
-clipped. Alpha, time and sample aspect ratio are preserved. Default conversion rejects
-HDR and unknown color interpretation. Explicit `HdrToneMappingOptions` enable PQ/HLG
-conversion with Hable tone mapping; see [HDR previews](hdr-previews.md). An overload accepts an explicit source
-color interpretation; values are not guessed from the frame size.
+`SrgbConverter.Apply` from Mediana.Processing converts supported planar YUV, GBR and
+packed RGBA to straight sRGB RGBA32. The YUV path supports full and limited range,
+including BT.601, BT.709, both BT.2020 matrices, chromaticity-derived matrices,
+YCgCo and its reversible variants, and SMPTE ST 2085. Reversible YCgCo uses its
+declared coded bit depth to recover the original RGB precision.
+
+Conversion uses linear-light primary transforms with adaptation to D65. SDR transfer
+curves include Log100, Log316, IEC 61966-2-4, BT.1361 Extended and SMPTE ST 428-1.
+BT.709 and SMPTE 240M signals use an ideal BT.1886 reference display. Extended
+transfer curves retain encoded excursions through gamut conversion, and final samples
+are clipped to the sRGB gamut. Alpha, time and sample aspect ratio are preserved.
+
+Explicit `HdrToneMappingOptions` enable Hable tone mapping for PQ and HLG, including
+ICtCp with BT.2020 primaries and IPT-C2 with PQ. See [HDR previews](hdr-previews.md).
+The converter accepts an explicit source interpretation when color labels are missing.
 The first weighted reference picture matches independent sRGB RGBA within one 8-bit
-code per channel. The numerical definitions follow [ITU H.264 Annex E](https://www.itu.int/rec/T-REC-H.264-202408-S/en),
+code per channel. The numerical definitions follow [ITU-T H.273](https://www.itu.int/rec/T-REC-H.273-202407-I/en),
+[ITU H.264 Annex E](https://www.itu.int/rec/T-REC-H.264-202408-S/en),
 [BT.1886](https://www.itu.int/rec/R-REC-BT.1886/en) and
 [sRGB in CSS Color 4](https://www.w3.org/TR/css-color-4/#predefined-sRGB).
 

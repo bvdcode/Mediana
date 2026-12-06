@@ -40,16 +40,18 @@ namespace Mediana.Processing
         public void WritePixel(Span<byte> destination, ReadOnlySpan<byte> source) =>
             Write(destination, source[0] / 255.0, source[1] / 255.0, source[2] / 255.0, source[3]);
 
-        public void Write(Span<byte> destination, double red, double green, double blue, byte alpha)
+        public void Write(Span<byte> destination, double red, double green, double blue, byte alpha) =>
+            WriteLinear(destination, HdrTransfer.Sample(transfer, red), HdrTransfer.Sample(transfer, green), HdrTransfer.Sample(transfer, blue), alpha);
+
+        public void WriteLinear(Span<byte> destination, double red, double green, double blue, byte alpha)
         {
-            double r = HdrTransfer.Sample(transfer, red), g = HdrTransfer.Sample(transfer, green), b = HdrTransfer.Sample(transfer, blue);
             double displayScale = inverseTarget;
             if (hlg)
             {
-                double luminance = 0.2627 * r + 0.6780 * g + 0.0593 * b;
+                double luminance = 0.2627 * red + 0.6780 * green + 0.0593 * blue;
                 displayScale *= luminance > 0 ? sourcePeak * Math.Pow(luminance, gamma - 1) : 0;
             }
-            (r, g, b) = matrix.Transform(r * displayScale, g * displayScale, b * displayScale);
+            (double r, double g, double b) = matrix.Transform(red * displayScale, green * displayScale, blue * displayScale);
             double signal = Math.Max(r, Math.Max(g, b));
             double scale = signal > 0 ? Hable(signal) * curveScale / signal : 0;
             destination[0] = SdrTransfer.EncodeSrgb(r * scale);
