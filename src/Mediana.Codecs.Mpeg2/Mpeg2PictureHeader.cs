@@ -17,6 +17,8 @@ namespace Mediana.Codecs.Mpeg2
         public bool AlternateIntraVlc { get; private set; }
         public bool AlternateScan { get; private set; }
         public bool ConcealmentVectors { get; private set; }
+        public bool TopFieldFirst { get; private set; }
+        public bool FramePrediction { get; private set; }
         public VideoScanMode ScanMode { get; private set; }
         public bool HasCodingExtension { get; private set; }
 
@@ -47,8 +49,8 @@ namespace Mediana.Codecs.Mpeg2
             BackwardVertical = bits.Read(4);
             DcPrecision = bits.Read(2);
             int structure = bits.Read(2);
-            bool topFirst = bits.Flag();
-            bool framePrediction = bits.Flag();
+            TopFieldFirst = bits.Flag();
+            FramePrediction = bits.Flag();
             ConcealmentVectors = bits.Flag();
             NonlinearQuantizer = bits.Flag();
             AlternateIntraVlc = bits.Flag();
@@ -56,11 +58,11 @@ namespace Mediana.Codecs.Mpeg2
             bool repeatFirstField = bits.Flag();
             bits.Skip(1);
             bool progressive = bits.Flag();
-            if (structure != 3 || !framePrediction || repeatFirstField)
+            if (structure != 3 || repeatFirstField)
             {
-                throw new NotSupportedException("MPEG-2 decoding requires frame pictures with frame-based motion and DCT, without repeated fields.");
+                throw new NotSupportedException("Separately coded or repeated MPEG-2 fields are not supported.");
             }
-            ScanMode = progressive ? VideoScanMode.Progressive : topFirst ? VideoScanMode.TopFieldFirst : VideoScanMode.BottomFieldFirst;
+            ScanMode = progressive ? VideoScanMode.Progressive : TopFieldFirst ? VideoScanMode.TopFieldFirst : VideoScanMode.BottomFieldFirst;
             HasCodingExtension = true;
         }
     }

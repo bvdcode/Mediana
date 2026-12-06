@@ -30,3 +30,15 @@ ffmpeg -i mpeg2-422.ts -map 0:v:0 -c:v copy -f mpeg2video mpeg2-422.m2v
 ffmpeg -threads 1 -i mpeg2-422.ts -map 0:v:0 -pix_fmt yuv422p -fps_mode passthrough \
   -threads 1 -f rawvideo - | gzip -n -9 > mpeg2-422.yuv.gz
 ```
+
+`mpeg2-422-interlaced.m2v` contains eight 96×64 frame pictures, each built
+from top and bottom fields sampled at different times.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=96x64:rate=50:duration=0.32 -an \
+  -vf 'tinterlace=mode=interleave_top,format=yuv422p' -c:v mpeg2video \
+  -threads 1 -bf 2 -g 8 -q:v 3 -flags +ildct+ilme -top 1 -alternate_scan 1 \
+  -profile:v 0 -f mpeg2video mpeg2-422-interlaced.m2v
+ffmpeg -threads 1 -i mpeg2-422-interlaced.m2v -map 0:v:0 -pix_fmt yuv422p \
+  -fps_mode passthrough -threads 1 -f rawvideo - | gzip -n -9 > mpeg2-422-interlaced.yuv.gz
+```

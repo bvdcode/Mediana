@@ -36,7 +36,6 @@ namespace Mediana.Tests
         [InlineData(true)]
         public async Task Progressive422DecodesAllPlanesInPresentationOrder(bool elementary)
         {
-            const int Width = 64, Height = 48, FrameCount = 8;
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new MpegTsReaderFactory())
                 .AddContainer(new Mpeg2ElementaryReaderFactory())
                 .AddVideoDecoder(new Mpeg2DecoderFactory()).Build();
@@ -45,15 +44,36 @@ namespace Mediana.Tests
                 ? new ShortReadSource(await File.ReadAllBytesAsync(Path.Combine(folder, "mpeg2-422.m2v")))
                 : new RandomAccessStreamByteSource(File.OpenRead(Path.Combine(folder, "mpeg2-422.ts")));
             await using VideoSession session = await engine.OpenVideoAsync(source, 0);
-            await using FileStream reference = File.OpenRead(Path.Combine(folder, "mpeg2-422.yuv.gz"));
+            MediaTimestamp origin = elementary ? new(0, new(1, 25)) : new(129600, new(1, 90000));
+            await VerifyFramesAsync(session, Path.Combine(folder, "mpeg2-422.yuv.gz"),
+                64 * 48 * 2, origin, elementary ? 1 : 3600, VideoScanMode.Progressive);
+        }
+
+        [Fact]
+        public async Task Interlaced422FramePicturesPreserveBothFieldsAndNativeChroma()
+        {
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mpeg2ElementaryReaderFactory())
+                .AddVideoDecoder(new Mpeg2DecoderFactory()).Build();
+            string folder = Path.Combine(AppContext.BaseDirectory, "Data", "ReadSupport");
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(folder, "mpeg2-422-interlaced.m2v")));
+            await using VideoSession session = await engine.OpenVideoAsync(source, 0);
+            await VerifyFramesAsync(session, Path.Combine(folder, "mpeg2-422-interlaced.yuv.gz"),
+                96 * 64 * 2, new(0, new(1, 25)), 1, VideoScanMode.TopFieldFirst);
+        }
+
+        private static async Task VerifyFramesAsync(VideoSession session, string referencePath, int frameBytes,
+            MediaTimestamp origin, int frameTicks, VideoScanMode scanMode)
+        {
+            const int FrameCount = 8;
+            await using FileStream reference = File.OpenRead(referencePath);
             await using GZipStream pixels = new(reference, CompressionMode.Decompress);
-            byte[] expected = new byte[Width * Height * 2];
+            byte[] expected = new byte[frameBytes];
             for (int index = 0; index < FrameCount; index++)
             {
                 using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAsync());
                 Assert.Equal(VideoPixelFormat.Yuv422P8, frame.Format.PixelFormat);
-                MediaTimestamp expectedTime = elementary ? new(index, new(1, 25)) : new(129600 + index * 3600, new(1, 90000));
-                Assert.Equal(expectedTime, frame.Timestamp);
+                Assert.Equal(scanMode, frame.Format.ScanMode);
+                Assert.Equal(new MediaTimestamp(origin.Value + index * frameTicks, origin.TimeBase), frame.Timestamp);
                 await pixels.ReadExactlyAsync(expected);
                 Assert.InRange(MaximumSampleError(frame, expected), 0, 3);
             }

@@ -122,7 +122,8 @@ namespace Mediana.Codecs.Mpeg2
                 }
                 kind = picture.Kind;
                 using MediaBuffer pixels = surface.Publish();
-                return new(decoded.Format(stream, picture.ScanMode), pixels, decoded.Planes(), packet.PresentationTime, decoded.FrameDuration);
+                VideoFormat format = decoded.Format(stream, picture.ScanMode);
+                return new(format, pixels, decoded.Planes(format), packet.PresentationTime, decoded.FrameDuration);
             }
             finally
             {
@@ -153,7 +154,7 @@ namespace Mediana.Codecs.Mpeg2
                 return [];
             }
             if (reference.Format.Width != configuration.Width || reference.Format.Height != configuration.Height ||
-                reference.Format.PixelFormat != configuration.PixelFormat)
+                reference.Format.PixelFormat != configuration.PixelFormat || reference.Data.Length != configuration.SurfaceBytes)
             {
                 throw new InvalidDataException("The MPEG-2 reference picture layout changed.");
             }

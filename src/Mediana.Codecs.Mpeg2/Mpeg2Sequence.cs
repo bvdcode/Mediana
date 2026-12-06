@@ -12,11 +12,12 @@ namespace Mediana.Codecs.Mpeg2
         private int aspectCode;
         private int rateNumerator;
         private int rateDenominator;
+        private bool progressiveSequence;
         private VideoColorInfo color = new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Left);
         public int Width { get; private set; }
         public int Height { get; private set; }
         public int Columns => (Width + 15) / 16;
-        public int Rows => (Height + 15) / 16;
+        public int Rows => progressiveSequence ? (Height + 15) / 16 : 2 * ((Height + 31) / 32);
         public int LumaStride => Columns * 16;
         public int ChromaStride => Columns * 8;
         public int ChromaVerticalShift { get; private set; } = 1;
@@ -61,7 +62,7 @@ namespace Mediana.Codecs.Mpeg2
         {
             if (Extended) { throw new InvalidDataException("Duplicate MPEG-2 sequence extension."); }
             int profile = bits.Read(8);
-            bits.Skip(1);
+            progressiveSequence = bits.Flag();
             int chroma = bits.Read(2);
             Width |= bits.Read(2) << 12;
             Height |= bits.Read(2) << 12;
@@ -116,15 +117,13 @@ namespace Mediana.Codecs.Mpeg2
                 stream.AspectRatioDescription?.Resolve(ratio) ?? ratio, stream.ColorDescription, scanMode);
         }
 
-        public PlaneLayout[] Planes()
+        public PlaneLayout[] Planes(VideoFormat format)
         {
-            int chromaHeight = (Height + ChromaVerticalShift) >> ChromaVerticalShift;
-            return
-            [
-                new(0, LumaStride, Width, Height),
-                new(LumaBytes, ChromaStride, (Width + 1) / 2, chromaHeight),
-                new(LumaBytes + ChromaBytes, ChromaStride, (Width + 1) / 2, chromaHeight)
-            ];
+            PlaneLayout[] layout = format.CreateTightLayout();
+            layout[0] = new(0, LumaStride, layout[0].RowBytes, layout[0].Height);
+            layout[1] = new(LumaBytes, ChromaStride, layout[1].RowBytes, layout[1].Height);
+            layout[2] = new(LumaBytes + ChromaBytes, ChromaStride, layout[2].RowBytes, layout[2].Height);
+            return layout;
         }
     }
 }

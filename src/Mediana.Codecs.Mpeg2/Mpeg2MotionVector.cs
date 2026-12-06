@@ -8,7 +8,7 @@ namespace Mediana.Codecs.Mpeg2
         public static Mpeg2MotionVector Read(scoped ref Mpeg2BitReader bits, Mpeg2MotionVector previous, int xCode, int yCode) =>
             new(ReadComponent(ref bits, previous.X, xCode), ReadComponent(ref bits, previous.Y, yCode));
 
-        private static int ReadComponent(scoped ref Mpeg2BitReader bits, int previous, int code)
+        internal static int ReadComponent(scoped ref Mpeg2BitReader bits, int previous, int code)
         {
             if (code is < 1 or > 9) { throw new InvalidDataException("The MPEG-2 motion vector range is invalid."); }
             int motion = Mpeg2Tables.Motion.Read(ref bits);
