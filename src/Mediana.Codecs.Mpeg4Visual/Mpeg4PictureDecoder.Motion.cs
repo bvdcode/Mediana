@@ -59,8 +59,17 @@ namespace Mediana.Codecs.Mpeg4Visual
             for (int block = 0; block < (four ? 4 : 1); block++)
             {
                 int bx = x + (block & 1) * 8, by = y + (block >> 1) * 8, size = four ? 8 : 16;
-                if (config.QuarterPel) { PredictQuarter(target, reference, Width, Height, bx, by, size, motion[block * 2], motion[block * 2 + 1], rounding, average); }
-                else { Mpeg4MotionCompensation.PredictHalf(target, reference, Width, Height, bx, by, size, size, motion[block * 2], motion[block * 2 + 1], rounding, average); }
+                int mx = motion[block * 2], my = motion[block * 2 + 1];
+                if (config.QuarterPel)
+                {
+                    Mpeg4QuarterSampleMotionCompensation.Predict(target, reference, Width, Height,
+                        bx, by, size, mx, my, rounding, average);
+                }
+                else
+                {
+                    Mpeg4MotionCompensation.PredictHalf(target, reference, Width, Height,
+                        bx, by, size, size, mx, my, rounding, average);
+                }
             }
             for (int plane = 1; plane < 3; plane++)
             {
