@@ -40,6 +40,11 @@ then decode the source again.
 
 ## Complete decode performance
 
+The [Native AOT corpus comparison](performance/results/2026-12-06-mjpeg-idct/README.md)
+measures full-size inverse transforms on real 4:2:0 and 4:2:2 footage.
+It includes identical before-and-after frame hashes, a centered bilinear
+RGBA reference and a separate encode reference.
+
 The pixel writer advances component coordinates incrementally and retains the
 same integer bilinear rounding, clamped edges, orientation and chroma phase.
 Coordinate divisions occur at row setup; power-of-two interpolation divisors

@@ -146,7 +146,9 @@ dv-encode-dv25,avi;dv,encode,Source sequence to DV25 Type-2 AVI at comparable de
 ffv1-decode-v3,avi;ffv1-v3,decode,Complete six-second Xiph Aerial FFV1 v3 AVI with four slices and CRCs,FFmpeg 6.1.1 FFV1,heavy,results/2026-12-06-video-formats/README.md
 ffv1-encode-v3,matroska-indexed;ffv1-v3,encode,Source sequence to lossless FFV1 v3 Matroska with native-sample round trip,FFmpeg FFV1,ordinary,results/2026-12-06-video-corpus/README.md
 mjpeg-decode-avi,avi;mjpeg,decode,Complete six-second Xiph Aerial Motion JPEG AVI to RGBA frame hashes,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-video-formats/README.md
-mjpeg-encode-video,avi;mjpeg,encode,Source sequence to Motion JPEG AVI at comparable decoded quality,FFmpeg MJPEG,ordinary,results/2026-12-06-video-corpus/README.md
+mjpeg-decode-aerial-idct,avi;mjpeg,decode,Complete six-second Xiph Aerial MJPEG AVI with vector JPEG reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,heavy,results/2026-12-06-mjpeg-idct/README.md
+mjpeg-decode-dancers-idct,avi;mjpeg,decode,Complete two-second Xiph Dancers 4:2:2 MJPEG AVI with vector JPEG reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,ordinary,results/2026-12-06-mjpeg-idct/README.md
+mjpeg-encode-video,avi;mjpeg,encode,Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-mjpeg-idct/README.md
 ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
 av1-obu-read,av1-obu,read,Read access units from an Argon low-overhead OBU stream,FFmpeg OBU,ordinary,results/2026-12-06-video-corpus/README.md
 av1-annexb-read,av1-annexb,read,Read temporal units from an Argon Annex B stream,FFmpeg AV1 Annex B,ordinary,results/2026-12-06-video-corpus/README.md

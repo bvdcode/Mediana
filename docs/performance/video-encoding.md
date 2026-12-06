@@ -30,6 +30,6 @@
 | <a id="mpeg4-visual-encode-video"></a>`mpeg4-visual-encode-video` | encode: Source sequence to MPEG-4 Visual at comparable decoded quality | Planned | ordinary | FFmpeg MPEG-4 | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 | <a id="dv-encode-dv25"></a>`dv-encode-dv25` | encode: Source sequence to DV25 Type-2 AVI at comparable decoded quality | Planned | ordinary | FFmpeg DV | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
 | <a id="ffv1-encode-v3"></a>`ffv1-encode-v3` | encode: Source sequence to lossless FFV1 v3 Matroska with native-sample round trip | Planned | ordinary | FFmpeg FFV1 | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
-| <a id="mjpeg-encode-video"></a>`mjpeg-encode-video` | encode: Source sequence to Motion JPEG AVI at comparable decoded quality | Planned | ordinary | FFmpeg MJPEG | — | — | — | — | — | [Related measurements](results/2026-12-06-video-corpus/README.md); target run open |
+| <a id="mjpeg-encode-video"></a>`mjpeg-encode-video` | encode: Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality | Planned | heavy | FFmpeg 6.1.1 MJPEG | — | — | — | — | — | [Related measurements](results/2026-12-06-mjpeg-idct/README.md); target run open |
 
 <!-- comparisons:end -->

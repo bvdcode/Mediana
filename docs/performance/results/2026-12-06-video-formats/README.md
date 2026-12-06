@@ -40,7 +40,9 @@ The three AVI files share the first six seconds of Xiph Chimera Aerial.
 - **DVCPRO HD.** The FATE 720p MOV is separate from PAL DV25. Its `dvhq`
   sample entry is currently unsupported.
 - **Motion JPEG.** The reference converts full-range YUV to RGBA with
-  nearest-neighbor chroma. FATE `mjpeg_field_order.avi` is a separate
+  nearest-neighbor chroma. The [inverse transform comparison](../2026-12-06-mjpeg-idct/README.md)
+  uses centered bilinear chroma and measures the optimized decoder.
+  FATE `mjpeg_field_order.avi` is a separate
   open input. Mediana rejects an undefined Huffman table in the first scan.
 
 ## Xiph Aerial input preparation

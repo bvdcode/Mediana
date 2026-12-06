@@ -66,7 +66,7 @@
 | <a id="huffyuv"></a>`huffyuv` | HuffYUV — Lossless video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="utvideo"></a>`utvideo` | Ut Video — Lossless video families | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="ffvhuff"></a>`ffvhuff` | FFVHUFF — HuffYUV-derived lossless video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
-| <a id="mjpeg"></a>`mjpeg` | Motion JPEG — Independently JPEG-coded video frames | — | D ◐ · E □ | B | Frame coding and AVI/MOV mappings must be tested separately. [jpeg](sources.md#jpeg), [mpeg-video](sources.md#mpeg-video) | [mjpeg-decode-avi](../performance/video-intra.md#mjpeg-decode-avi), [mjpeg-encode-video](../performance/video-encoding.md#mjpeg-encode-video) |
+| <a id="mjpeg"></a>`mjpeg` | Motion JPEG — Independently JPEG-coded video frames | — | D ◐ · E □ | B | Frame coding and AVI/MOV mappings must be tested separately. [jpeg](sources.md#jpeg), [mpeg-video](sources.md#mpeg-video) | [mjpeg-decode-avi](../performance/video-intra.md#mjpeg-decode-avi), [mjpeg-decode-aerial-idct](../performance/video-intra.md#mjpeg-decode-aerial-idct), [mjpeg-decode-dancers-idct](../performance/video-intra.md#mjpeg-decode-dancers-idct), [mjpeg-encode-video](../performance/video-encoding.md#mjpeg-encode-video) |
 | <a id="mjpeg2000"></a>`mjpeg2000` | Motion JPEG 2000 — Independently JPEG 2000-coded frames | — | D □ · E □ | C | [jpeg2000](sources.md#jpeg2000) | — |
 | <a id="vc2"></a>`vc2` | VC-2 / Dirac — Wavelet video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="cineform"></a>`cineform` | CineForm — Wavelet editing codec | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
