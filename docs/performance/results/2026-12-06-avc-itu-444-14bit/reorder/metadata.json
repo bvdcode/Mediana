@@ -1,0 +1,49 @@
+{
+  "source_sha256": "37cd73a73de777441a281774485adf229297732eb9ee3bb755a21e3d14f2902b",
+  "variant_sha256": "90388d963f2433d95eb0f27c8edf742179025a6db94356d07bccf128f0a86527",
+  "modified_sps_count": 1,
+  "source_sps_sha256": "d31ac1cae78881dcae4c03b3e82546c0edea8a85ea2093879369904b0870db87",
+  "bitstream_restriction_flag_bit": 139,
+  "source_inferred_reorder_frames": 13,
+  "variant_declared_reorder_frames": 2,
+  "variant_declared_decoded_frames": 13,
+  "cpus": [
+    0,
+    6
+  ],
+  "candidate_sha256": "f9a513b3224cd6474ba9ebd2724f2399b94ad7b72049d1c209aaeb6bfb345096",
+  "revision": "689092e3",
+  "profile": "High 4:4:4 Predictive",
+  "reference_frames": 1,
+  "member": "Professional_profiles/PPH444P3_2008.bits",
+  "picture_nals": 472,
+  "both_inputs_non_sps_sha256": "a028ff41928359c6cab9c5db2642634c321c9d01ee778321f341dc61361fa0e0",
+  "picture_count": 118,
+  "runtime": ".NET 11 Native AOT on Linux x64",
+  "measurements_per_variant": 3,
+  "hardware": "Intel Core i5-12450H",
+  "command": [
+    "taskset",
+    "-c",
+    "0,6",
+    "Mediana.OperationComparison",
+    "video-corpus",
+    "{input}",
+    "{output}",
+    "0"
+  ],
+  "resource_accounting": {
+    "cpu": "GNU time user + system",
+    "elapsed": "GNU time wall time",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes"
+  },
+  "variant_restrictions": {
+    "motion_vectors_over_pic_boundaries_flag": 1,
+    "max_bytes_per_pic_denom": 2,
+    "max_bits_per_mb_denom": 1,
+    "log2_max_mv_length_horizontal": 16,
+    "log2_max_mv_length_vertical": 16,
+    "max_num_reorder_frames": 2,
+    "max_dec_frame_buffering": 13
+  }
+}

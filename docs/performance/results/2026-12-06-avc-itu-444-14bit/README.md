@@ -44,7 +44,8 @@ other cores. The previous Mediana decoder rejected these inputs.
 | `PPH444P3_2008.bits` | High 4:4:4 Predictive | 86,519,367 | 118 | 11.73 s / 9.09 s / 135.6 MB | 23.87 s / 21.75 s / 255.1 MB |
 
 Mediana uses 30–33% less peak RSS on the two intra cases. On the predictive
-sequence it uses 88% more peak RSS.
+sequence it uses 88% more peak RSS. The [reordering diagnostic](reorder/README.md)
+isolates the contribution of the display-order queue.
 
 [Process measurements](measurements.jsonl) · [Observed ranges](ranges.csv) ·
 [Frame validation](validation.jsonl) · [Input hashes and exact commands](metadata.json)
