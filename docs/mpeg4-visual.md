@@ -62,7 +62,7 @@ never adds a second full-frame pixel copy.
 The VOP clock uses the layer's exact time-increment resolution and group-of-VOP
 time bases. B pictures use the surrounding reference interval. Presentation
 reordering uses 64-bit positions, including clocks beyond `Int32`. Known packet
-PTS and durations retain the caller's timeline. Missing PTS can be obtained from
+PTS order output and retain the caller's exact timeline. Missing PTS uses
 the encoded VOP clock; frame duration is not guessed from neighboring coded
 packets by the codec.
 

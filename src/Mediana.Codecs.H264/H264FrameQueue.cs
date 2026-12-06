@@ -8,7 +8,7 @@ namespace Mediana.Codecs.H264
 {
     internal class H264FrameQueue(MediaBufferAllocator allocator) : IDisposable
     {
-        private readonly VideoFrameReorderQueue frames = new();
+        private readonly VideoFrameReorderQueue<long> frames = new();
         private H264QueuedField? pendingField;
         private bool disposed;
         public bool HasReady => frames.HasReady;

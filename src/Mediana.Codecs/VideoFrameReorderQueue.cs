@@ -6,32 +6,32 @@ using Mediana.Core.Video;
 namespace Mediana.Codecs
 {
     /// <summary>Owns decoded output leases until their display order is available.</summary>
-    internal class VideoFrameReorderQueue : IDisposable
+    internal class VideoFrameReorderQueue<TOrder> : IDisposable where TOrder : struct, IComparable<TOrder>
     {
-        private readonly SortedDictionary<long, VideoFrame?> pending = [];
+        private readonly SortedDictionary<TOrder, VideoFrame?> pending = [];
         private readonly Queue<VideoFrame> ready = [];
-        private long? lastOrder;
+        private TOrder? lastOrder;
         private bool disposed;
         public bool HasReady => ready.Count != 0;
         public int PendingCount => pending.Count;
 
-        public void Add(VideoFrame frame, long order, int maximumReorder)
+        public void Add(VideoFrame frame, TOrder order, int maximumReorder)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentNullException.ThrowIfNull(frame);
             AddEntry(frame, order, maximumReorder);
         }
 
-        public void AddDiscarded(long order, int maximumReorder)
+        public void AddDiscarded(TOrder order, int maximumReorder)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             AddEntry(null, order, maximumReorder);
         }
 
-        private void AddEntry(VideoFrame? frame, long order, int maximumReorder)
+        private void AddEntry(VideoFrame? frame, TOrder order, int maximumReorder)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(maximumReorder);
-            if (lastOrder is not null && order <= lastOrder || pending.ContainsKey(order))
+            if (lastOrder is TOrder previous && order.CompareTo(previous) <= 0 || pending.ContainsKey(order))
             { throw new InvalidDataException("Video picture order is duplicated or exceeds the permitted reordering delay."); }
             pending.Add(order, frame);
             while (pending.Count > maximumReorder) { MoveFirst(); }
@@ -63,7 +63,7 @@ namespace Mediana.Codecs
 
         private void MoveFirst()
         {
-            KeyValuePair<long, VideoFrame?> entry = pending.First();
+            KeyValuePair<TOrder, VideoFrame?> entry = pending.First();
             if (entry.Value is VideoFrame frame)
             {
                 ready.Enqueue(frame);

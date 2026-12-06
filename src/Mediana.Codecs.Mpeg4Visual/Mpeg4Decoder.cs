@@ -19,7 +19,7 @@ namespace Mediana.Codecs.Mpeg4Visual
         private Mpeg4PictureDecoder? pictures;
         private VideoFormat? format;
         private PlaneLayout[]? planes;
-        private VideoFrameReorderQueue frames = new();
+        private VideoFrameReorderQueue<MediaTimestamp> frames = new();
         private bool completed, disposed, faulted;
         private int busy;
         internal Mpeg4Decoder(EncodedStreamInfo stream, MediaBufferAllocator allocator)
@@ -54,7 +54,7 @@ namespace Mediana.Codecs.Mpeg4Visual
                 {
                     MediaTimestamp timestamp = packet.PresentationTime ?? new(pictures.PictureTime, new(1, configuration.TimeIncrementResolution));
                     VideoFrame frame = new(format!, pixels, planes!, timestamp, packet.Duration); bool queued = false;
-                    try { frames.Add(frame, pictures.PictureTime, configuration.LowDelay ? 0 : 1); queued = true; }
+                    try { frames.Add(frame, timestamp, configuration.LowDelay ? 0 : 1); queued = true; }
                     finally { if (!queued) { frame.Dispose(); } }
                 }
                 success = true; return CodecInputStatus.Accepted;

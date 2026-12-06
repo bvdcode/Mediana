@@ -13,7 +13,7 @@ namespace Mediana.Codecs.Hevc
         private readonly HevcConfiguration originalConfiguration = initialConfiguration;
         private HevcConfiguration configuration = initialConfiguration;
         private HevcReferenceBuffer references = new();
-        private VideoFrameReorderQueue frames = new();
+        private VideoFrameReorderQueue<long> frames = new();
         private HevcPictureDecoder? pictures;
         private HevcPictureOrderCounter? orderCounter;
         private int log2Order;
