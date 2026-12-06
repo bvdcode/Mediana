@@ -12,13 +12,43 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from performance_catalog import Comparison, load_comparisons, load_results
+from performance_catalog import (
+    Comparison,
+    load_comparisons,
+    load_results,
+    render_performance,
+)
 
 
 class PerformanceCatalogTests(unittest.TestCase):
     """Keep the public table tied to successful, repeatable individual runs."""
 
     root = Path(__file__).resolve().parents[1] / "docs"
+
+    def test_implementation_status_is_specific_to_the_operation(self) -> None:
+        document = "<!-- comparisons:start --><!-- comparisons:end -->"
+        cases = [
+            Comparison(
+                "av1-decode",
+                "av1-main;mp4-classic",
+                "decode",
+                "AV1",
+                "FFmpeg",
+                "ordinary",
+                "",
+            ),
+            Comparison(
+                "av1-encode", "av1-main", "encode", "AV1", "libaom", "ordinary", ""
+            ),
+        ]
+        implementation = {
+            ("av1-main", "decode"): "partial",
+            ("av1-main", "encode"): "planned",
+            ("mp4-classic", "read"): "complete",
+        }
+        table = render_performance(document, cases, {}, implementation)
+        self.assertIn("| decode: AV1 | Partial |", table)
+        self.assertIn("| encode: AV1 | Planned |", table)
 
     def test_published_medians_match_individual_measurements(self) -> None:
         with (self.root / "formats/catalog.csv").open(newline="") as stream:

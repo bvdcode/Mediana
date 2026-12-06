@@ -15,6 +15,7 @@ from pathlib import Path
 
 from performance_catalog import (
     Comparison,
+    group_comparisons,
     load_comparisons,
     load_results,
     render_performance,
@@ -122,7 +123,10 @@ def section_anchor(section: str) -> str:
 
 
 def render(
-    formats: list[Format], checks: list[Check], comparisons: list[Comparison]
+    formats: list[Format],
+    checks: list[Check],
+    comparisons: list[Comparison],
+    comparison_pages: dict[str, str],
 ) -> str:
     """Render the overview and grouped format tables."""
     sections = list(dict.fromkeys(item.section for item in formats))
@@ -233,7 +237,7 @@ def render(
                 f"[{source}](sources.md#{source})" for source in item.specs.split(";")
             )
             case_links = ", ".join(
-                f"[{case.id}](../performance/README.md#{case.id})"
+                f"[{case.id}](../performance/{comparison_pages[case.id]}#{case.id})"
                 for case in comparisons
                 if item.id in case.format_ids.split(";")
             )
@@ -266,16 +270,22 @@ def main() -> None:
         performance / "cases.csv", {item.id for item in formats}
     )
     results = load_results(performance / "results.csv", comparisons)
-    comparison_file = performance / "README.md"
-    original = comparison_file.read_text(encoding="utf-8")
-    comparison_text = render_performance(original, comparisons, results)
-    if args.check and original != comparison_text:
-        raise SystemExit(
-            "Regenerate performance tables with python3 tools/format-catalog.py"
-        )
-    if not args.check:
-        comparison_file.write_text(comparison_text, encoding="utf-8")
-    result = render(formats, checks, comparisons)
+    implementation = {
+        (item.format_id, item.operation): item.implementation for item in checks
+    }
+    groups = group_comparisons(comparisons, {item.id: item.kind for item in formats})
+    for page, cases in groups.items():
+        comparison_file = performance / page
+        original = comparison_file.read_text(encoding="utf-8")
+        updated = render_performance(original, cases, results, implementation)
+        if args.check and original != updated:
+            raise SystemExit(f"Regenerate {page} with python3 tools/format-catalog.py")
+        if not args.check:
+            comparison_file.write_text(updated, encoding="utf-8")
+    comparison_pages = {
+        case.id: page for page, cases in groups.items() for case in cases
+    }
+    result = render(formats, checks, comparisons, comparison_pages)
     destination = CATALOG_ROOT / "README.md"
     if args.check:
         if not destination.is_file():
