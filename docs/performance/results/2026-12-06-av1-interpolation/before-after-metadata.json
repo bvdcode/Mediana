@@ -1,0 +1,130 @@
+{
+  "revision": "aca8360d",
+  "mediana_sha256": "c45d6479182ea218d9bc11e9c930b101fa98f0cdb9231eabda9fa47a9dd4afcd",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-uvg-bosphorus-interpolation",
+      "input": "bosphorus-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "AV1 subpixel comparison \u00b7 bosphorus-av1-main8.mp4 \u00b7 stream 0 \u00b7 av1 Main yuv420p 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "previous",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "id": "av1-decode-foreman-interpolation",
+      "input": "foreman-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "AV1 subpixel comparison \u00b7 foreman-av1-main8.mp4 \u00b7 stream 0 \u00b7 av1 Main yuv420p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "previous",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "id": "av1-decode-motion-main10-interpolation",
+      "input": "motion-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "AV1 subpixel comparison \u00b7 motion-av1-main10.mp4 \u00b7 stream 0 \u00b7 av1 Main yuv420p10le 960x540",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "previous",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-uvg-bosphorus-interpolation",
+      "filename": "bosphorus-av1-main8.mp4",
+      "bytes": 1424433,
+      "sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "case": "av1-decode-foreman-interpolation",
+      "filename": "foreman-av1-main8.mp4",
+      "bytes": 1328824,
+      "sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "case": "av1-decode-motion-main10-interpolation",
+      "filename": "motion-av1-main10.mp4",
+      "bytes": 1447755,
+      "sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    }
+  ],
+  "alternative_sha256": "65ccd377c6c4ab281cd15b78b63518210ace4580afd1c2f20cd0a7bb3df6cc15",
+  "alternative_revision": "47f6e165"
+}

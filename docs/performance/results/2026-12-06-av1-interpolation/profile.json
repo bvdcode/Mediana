@@ -1,0 +1,18 @@
+{
+  "revision": "aca8360d",
+  "sampler": "GDB machine interface stack sampling",
+  "cpu_affinity": [
+    2,
+    4
+  ],
+  "interval_ms": [
+    35,
+    65
+  ],
+  "random_seed": 1271,
+  "av1_stack_samples": 224,
+  "deblocking_leaf_samples": 57,
+  "inverse_transform_leaf_samples": 48,
+  "motion_convolution_leaf_samples": 47,
+  "matching_output_frames": 120
+}
