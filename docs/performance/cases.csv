@@ -226,3 +226,6 @@ avc-decode-itu-professional-high422-1080p,avc-annexb;avc-high422,decode,"Complet
 avc-decode-itu-ppcv444i3-2008,avc-annexb;avc-cavlc444,decode,120-picture 1080p ITU Annex B 14-bit RGB CAVLC 4:4:4 Intra,FFmpeg 6.1.1 H.264 (1 decoder thread),heavy,results/2026-12-06-avc-itu-444-14bit/README.md
 avc-decode-itu-pph444i3-2008,avc-annexb;avc-high444,decode,120-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Intra,FFmpeg 6.1.1 H.264 (1 decoder thread),heavy,results/2026-12-06-avc-itu-444-14bit/README.md
 avc-decode-itu-pph444p3-2008,avc-annexb;avc-high444,decode,118-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Predictive,FFmpeg 6.1.1 H.264 (1 decoder thread),heavy,results/2026-12-06-avc-itu-444-14bit/README.md
+avc-decode-fate-444-9bit,avc-annexb;avc-high444,decode,10-picture FATE 960×540 AVC 9-bit 4:4:4 CAVLC,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-fate-9bit/README.md
+avc-decode-fate-420-9bit,avc-annexb;avc-high10,decode,50-picture FATE 240×196 AVC 9-bit 4:2:0 CABAC,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-fate-9bit/README.md
+avc-decode-fate-422-9bit,avc-annexb;avc-high422,decode,50-picture FATE 240×196 AVC 9-bit 4:2:2 CABAC,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-fate-9bit/README.md

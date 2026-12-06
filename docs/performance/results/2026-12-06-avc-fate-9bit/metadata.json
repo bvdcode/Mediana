@@ -1,0 +1,215 @@
+{
+  "revision": "fd93e868",
+  "mediana_sha256": "07ad42cf93cf85ed13ec470a720e0302fbf318c44634a23a03fba2e182fad4b8",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "avc-decode-fate-444-9bit",
+      "input": "444_9bit_cavlc.h264",
+      "output_extension": ".framehash",
+      "description": "FATE H.264 \u00b7 444_9bit_cavlc.h264 \u00b7 stream 0 \u00b7 h264 High 4:4:4 Predictive yuv444p9le 960x540",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p9le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "86757105a511d197bc0e576c281e3e240696a9154ac794c82db9e2ea9ee0fdfd",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-fate-420-9bit",
+      "input": "fate-avc-420-9.h264",
+      "output_extension": ".framehash",
+      "description": "FATE H.264 \u00b7 fate-avc-420-9.h264 \u00b7 stream 0 \u00b7 h264 High 10 yuv420p9le 240x196",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p9le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ffbe0fdaee1eccf1155dabfbf2c9f713b02f6388c39c3c4fdd3eed03b3180043",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-fate-422-9bit",
+      "input": "fate-avc-422-9.h264",
+      "output_extension": ".framehash",
+      "description": "FATE H.264 \u00b7 fate-avc-422-9.h264 \u00b7 stream 0 \u00b7 h264 High 4:2:2 yuv422p9le 240x196",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p9le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "79f2ee41241d4ebd887c8ed7b80e729505ea004749d274425402e8f5f0f5fc31",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "avc-decode-fate-444-9bit",
+      "filename": "444_9bit_cavlc.h264",
+      "bytes": 349178,
+      "sha256": "86757105a511d197bc0e576c281e3e240696a9154ac794c82db9e2ea9ee0fdfd"
+    },
+    {
+      "case": "avc-decode-fate-420-9bit",
+      "filename": "fate-avc-420-9.h264",
+      "bytes": 75011,
+      "sha256": "ffbe0fdaee1eccf1155dabfbf2c9f713b02f6388c39c3c4fdd3eed03b3180043"
+    },
+    {
+      "case": "avc-decode-fate-422-9bit",
+      "filename": "fate-avc-422-9.h264",
+      "bytes": 80964,
+      "sha256": "79f2ee41241d4ebd887c8ed7b80e729505ea004749d274425402e8f5f0f5fc31"
+    }
+  ]
+}

@@ -8,7 +8,8 @@ samples in display order. These streams carry no container timestamps.
 
 [ITU AVCv1 and FRExt](results/2026-12-06-avc-itu/README.md) ·
 [ITU Professional Profiles](results/2026-12-06-avc-itu-professional/README.md) ·
-[ITU 14-bit 4:4:4](results/2026-12-06-avc-itu-444-14bit/README.md)
+[ITU 14-bit 4:4:4](results/2026-12-06-avc-itu-444-14bit/README.md) ·
+[FATE 9-bit AVC](results/2026-12-06-avc-fate-9bit/README.md)
 
 <!-- comparisons:start -->
 
@@ -33,5 +34,8 @@ samples in display order. These streams carry no container timestamps.
 | <a id="avc-decode-itu-ppcv444i3-2008"></a>`avc-decode-itu-ppcv444i3-2008` | decode: 120-picture 1080p ITU Annex B 14-bit RGB CAVLC 4:4:4 Intra | Partial | heavy | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 9,126 ms / 4,938 ms / 140 MB | 16,427 ms / 12,033 ms / 94 MB | +143.7% | +80.0% | [Measurements](results/2026-12-06-avc-itu-444-14bit/README.md) · All 120 native frame hashes match. No container timestamps |
 | <a id="avc-decode-itu-pph444i3-2008"></a>`avc-decode-itu-pph444i3-2008` | decode: 120-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Intra | Partial | heavy | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 9,736 ms / 6,910 ms / 114 MB | 16,862 ms / 16,868 ms / 80 MB | +144.1% | +73.2% | [Measurements](results/2026-12-06-avc-itu-444-14bit/README.md) · All 120 native frame hashes match. No container timestamps |
 | <a id="avc-decode-itu-pph444p3-2008"></a>`avc-decode-itu-pph444p3-2008` | decode: 118-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Predictive | Partial | heavy | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 11,732 ms / 9,092 ms / 136 MB | 23,872 ms / 21,754 ms / 255 MB | +139.3% | +103.5% | [Measurements](results/2026-12-06-avc-itu-444-14bit/README.md) · All 118 native frame hashes match. No container timestamps |
+| <a id="avc-decode-fate-444-9bit"></a>`avc-decode-fate-444-9bit` | decode: 10-picture FATE 960×540 AVC 9-bit 4:4:4 CAVLC | Partial | ordinary | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 269 ms / 225 ms / 87 MB | 285 ms / 281 ms / 55 MB | +25.1% | +6.0% | [Measurements](results/2026-12-06-avc-fate-9bit/README.md) · All 10 native frame hashes match. No container timestamps |
+| <a id="avc-decode-fate-420-9bit"></a>`avc-decode-fate-420-9bit` | decode: 50-picture FATE 240×196 AVC 9-bit 4:2:0 CABAC | Partial | ordinary | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 77 ms / 78 ms / 61 MB | 87 ms / 86 ms / 21 MB | +10.3% | +12.1% | [Measurements](results/2026-12-06-avc-fate-9bit/README.md) · All 50 native frame hashes match. No container timestamps |
+| <a id="avc-decode-fate-422-9bit"></a>`avc-decode-fate-422-9bit` | decode: 50-picture FATE 240×196 AVC 9-bit 4:2:2 CABAC | Partial | ordinary | FFmpeg 6.1.1 H.264 (1 decoder thread) | Intel Core i5-12450H | 89 ms / 86 ms / 61 MB | 100 ms / 100 ms / 22 MB | +15.9% | +12.4% | [Measurements](results/2026-12-06-avc-fate-9bit/README.md) · All 50 native frame hashes match. No container timestamps |
 
 <!-- comparisons:end -->
