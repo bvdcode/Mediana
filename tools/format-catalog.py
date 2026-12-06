@@ -264,8 +264,7 @@ def sync_page(path: Path, updated: str, check: bool) -> None:
 def sync_catalog(
     formats: list[Format],
     checks: list[Check],
-    comparisons: list[Comparison],
-    comparison_pages: dict[str, str],
+    links_by_format: dict[str, list[str]],
     check: bool,
 ) -> None:
     """Synchronize the catalog index and one page per format group."""
@@ -275,11 +274,6 @@ def sync_catalog(
     checks_by_format: dict[str, list[Check]] = defaultdict(list)
     for item in checks:
         checks_by_format[item.format_id].append(item)
-    links_by_format: dict[str, list[str]] = defaultdict(list)
-    for case in comparisons:
-        link = f"[{case.id}](../performance/{comparison_pages[case.id]}#{case.id})"
-        for identifier in case.format_ids.split(";"):
-            links_by_format[identifier].append(link)
 
     pages = {
         CATALOG_ROOT / f"{GROUP_PAGE_PREFIX}{section_anchor(section)}.md": render_group(
@@ -299,6 +293,24 @@ def sync_catalog(
     pages[CATALOG_ROOT / "README.md"] = render_overview(sections, checks)
     for page, content in pages.items():
         sync_page(page, content, check)
+
+
+def comparison_links_by_format(
+    groups: dict[str, list[Comparison]], page_titles: dict[str, str]
+) -> dict[str, list[str]]:
+    """Link each format to its workloads without repeating a benchmark page."""
+    links: dict[str, list[str]] = defaultdict(list)
+    for page, cases in groups.items():
+        case_ids_by_format: dict[str, list[str]] = defaultdict(list)
+        for case in cases:
+            for identifier in case.format_ids.split(";"):
+                case_ids_by_format[identifier].append(case.id)
+        for identifier, case_ids in case_ids_by_format.items():
+            label = case_ids[0]
+            if len(case_ids) > 1:
+                label = f"{page_titles[page]} ({len(case_ids)})"
+            links[identifier].append(f"[{label}](../performance/{page}#{case_ids[0]})")
+    return links
 
 
 def main() -> None:
@@ -325,13 +337,14 @@ def main() -> None:
         {item.id: item.kind for item in formats},
         {item.id: item.name for item in formats},
     )
+    page_titles: dict[str, str] = {}
     for page, cases in groups.items():
         comparison_file = performance / page
         original = comparison_file.read_text(encoding="utf-8")
+        page_titles[page] = original.partition("\n")[0].removeprefix("# ")
         updated = render_performance(original, cases, results, implementation)
         sync_page(comparison_file, updated, args.check)
-    comparison_pages = {case.id: page for page, cases in groups.items() for case in cases}
-    sync_catalog(formats, checks, comparisons, comparison_pages, args.check)
+    sync_catalog(formats, checks, comparison_links_by_format(groups, page_titles), args.check)
     counts = Counter(item.implementation for item in checks)
     LOGGER.info(
         "%d variants; %d operations; %s", len(formats), len(checks), dict(counts)

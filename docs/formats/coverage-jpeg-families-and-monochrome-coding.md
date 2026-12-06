@@ -6,7 +6,7 @@
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| <a id="jpeg-baseline"></a>`jpeg-baseline` | JPEG — Baseline sequential Huffman DCT, 8-bit | .jpg .jpeg .jpe | D ◐ · E ◐ | A | Grayscale/three-component decoding and streamed baseline encoding with quality and 4:4:4/4:2:2/4:2:0 sampling. [jpeg](sources.md#jpeg) | [jpeg-photo](../performance/images.md#jpeg-photo), [pdf-scan](../performance/images.md#pdf-scan) |
+| <a id="jpeg-baseline"></a>`jpeg-baseline` | JPEG — Baseline sequential Huffman DCT, 8-bit | .jpg .jpeg .jpe | D ◐ · E ◐ | A | Grayscale/three-component decoding and streamed baseline encoding with quality and 4:4:4/4:2:2/4:2:0 sampling. [jpeg](sources.md#jpeg) | [Image and animation performance (2)](../performance/images.md#jpeg-photo) |
 | <a id="jpeg-sequential"></a>`jpeg-sequential` | JPEG — Extended sequential Huffman DCT, 8/12-bit | .jpg .jpeg | D ◐ · E □ | B | Current SOF1 decoder is 8-bit; 12-bit precision remains open. [jpeg](sources.md#jpeg) | — |
 | <a id="jpeg-progressive"></a>`jpeg-progressive` | JPEG — Progressive Huffman DCT, 8/12-bit | .jpg .jpeg | D ◐ · E □ | A | Current SOF2 decoder is 8-bit; no encoder or 12-bit reconstruction yet. [jpeg](sources.md#jpeg) | [jpeg-photo-progressive](../performance/images.md#jpeg-photo-progressive) |
 | <a id="jpeg-arithmetic"></a>`jpeg-arithmetic` | JPEG — Arithmetic DCT coding | .jpg .jpeg | D □ · E □ | B | [jpeg](sources.md#jpeg) | — |

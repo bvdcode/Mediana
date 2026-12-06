@@ -6,7 +6,7 @@
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| <a id="pdf-1"></a>`pdf-1` | PDF — PDF 1.x / ISO 32000-1 page content | .pdf | R ◐ · V ◐ · W □ | A | Current parser/rendering covers a subset; current image extraction is not PDF writing. [pdf](sources.md#pdf) | [pdf-page](../performance/rendering.md#pdf-page), [pdf-scan](../performance/images.md#pdf-scan) |
+| <a id="pdf-1"></a>`pdf-1` | PDF — PDF 1.x / ISO 32000-1 page content | .pdf | R ◐ · V ◐ · W □ | A | Current parser/rendering covers a subset; current image extraction is not PDF writing. [pdf](sources.md#pdf) | [pdf-scan](../performance/images.md#pdf-scan), [pdf-page](../performance/rendering.md#pdf-page) |
 | <a id="pdf-2"></a>`pdf-2` | PDF — PDF 2.0 / ISO 32000-2 | .pdf | R □ · V □ · W □ | B | [pdf](sources.md#pdf) | — |
 | <a id="pdf-a"></a>`pdf-a` | PDF/A — Archival conformance profiles | .pdf | R □ · V □ · W □ | B | Rendering a PDF/A file is distinct from validating or writing a conforming archival document. [pdf](sources.md#pdf) | — |
 | <a id="pdf-x"></a>`pdf-x` | PDF/X — Print exchange profiles | .pdf | R □ · V □ · W □ | B | [pdf](sources.md#pdf) | — |
