@@ -24,6 +24,6 @@ The initial Mediana B-picture run on the same source and cores took
 906,216,212 bytes. It used QP25 with a B offset of +4. The current median
 reduces elapsed by 8.2%, CPU by 10.5%, peak RSS by 5.0% and size by 4.8%.
 The PSNR difference is +0.007 dB and the SSIM difference is +0.000318.
-[Initial B-picture measurement](../2026-12-01-sustained-avc/README.md#current-build-on-the-same-cores)
+[Initial B-picture measurement](../2026-12-01-sustained-avc/b-pictures.md#current-build-on-the-same-cores)
 
 [Configuration](metadata.json) · [Timing samples](measurements.jsonl) · [Decoded output](validation.jsonl) · [Cold HLS comparisons](../2026-12-03-hls-combined/README.md)
