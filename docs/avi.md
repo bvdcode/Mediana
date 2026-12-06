@@ -35,6 +35,7 @@ identifiers retain native configuration and chunk framing for inspection and
 explicit client handling; they do not claim decoder support. Presentation times
 for unsupported reordered video remain unknown rather than copying decode time.
 Declared MPEG-4 Part 2 FourCCs use the shared [MPEG-4 Visual decoder](mpeg4-visual.md).
+An all-zero bitmap format extension leaves the codec configuration in band.
 AVI chunk decode clocks remain distinct from exact reordered VOP presentation
 clocks. Display duration can differ from a chunk's transport duration.
 

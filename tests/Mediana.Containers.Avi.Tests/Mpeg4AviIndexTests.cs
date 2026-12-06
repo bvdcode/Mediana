@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats.Video;
@@ -48,6 +49,35 @@ namespace Mediana.Containers.Avi.Tests
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
+
+        [Fact]
+        public async Task EmptyBitmapExtensionUsesTheInBandObjectLayer()
+        {
+            byte[] original = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mpeg4Visual", "bframes.avi"));
+            int headers = original.AsSpan().IndexOf("hdrl"u8);
+            int stream = original.AsSpan().IndexOf("strl"u8);
+            int format = original.AsSpan().IndexOf("strf"u8);
+            const int paddedBytes = 68;
+            int insertion = format + 8 + 40;
+            byte[] bytes = [.. original.AsSpan(0, insertion), .. new byte[paddedBytes], .. original.AsSpan(insertion)];
+            AddToSize(bytes.AsSpan(4), paddedBytes);
+            AddToSize(bytes.AsSpan(headers - 4), paddedBytes);
+            AddToSize(bytes.AsSpan(stream - 4), paddedBytes);
+            AddToSize(bytes.AsSpan(format + 4), paddedBytes);
+            await using AviTestSource source = new(bytes, 3);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(24, reader.GetPacketCount(0));
+                Mpeg4VisualConfiguration configuration = Mpeg4VisualConfiguration.Read(reader.Streams[0].Configuration.Span);
+                Assert.Equal(96, configuration.Width);
+                Assert.Equal(80, configuration.Height);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static void AddToSize(Span<byte> bytes, uint value) =>
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, BinaryPrimitives.ReadUInt32LittleEndian(bytes) + value);
 
         [Theory]
         [InlineData(64)]

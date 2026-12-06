@@ -303,8 +303,10 @@ namespace Mediana.Containers.Avi
                     }
                     if (compression is 0x34504d46 or 0x58564944 or 0x30355844 or 0x44495658 or 0x64697678 or 0x5634504d or 0x7634706d or 0x32564933)
                     {
+                        ReadOnlySpan<byte> extension = format[(int)bitmapSize..];
+                        ReadOnlySpan<byte> configuration = extension.ContainsAnyExcept((byte)0) ? extension : [];
                         return new(streamIndex, MediaKind.Video, Mpeg4VisualConfiguration.CodecId, StreamFormats.Mpeg4Visual, clock,
-                            format[(int)bitmapSize..], VideoDisplayMatrix.Identity, duration,
+                            configuration, VideoDisplayMatrix.Identity, duration,
                             aspectRatioDescription: aspectRatio);
                     }
                     if (compression is 0x3334504d or 0x33564944 or 0x32564d57)
