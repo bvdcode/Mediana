@@ -406,7 +406,7 @@ vp9-p2,decode,partial,partial,partial,planned,planned,partial,../vp9.md
 vp9-p2,encode,planned,planned,planned,planned,planned,planned,
 vp9-p3,decode,partial,partial,partial,planned,planned,partial,../vp9.md
 vp9-p3,encode,planned,planned,planned,planned,planned,planned,
-av1-main,decode,partial,partial,partial,planned,planned,partial,../../src/Mediana.Codecs.Av1/README.md;../../tests/Mediana.NativeTests/NativeAv1Tests.cs
+av1-main,decode,partial,partial,partial,partial,partial,partial,../../src/Mediana.Codecs.Av1/README.md;../../tests/Mediana.NativeTests/NativeAv1Tests.cs;../performance/results/2026-12-06-video-corpus/README.md
 av1-main,encode,planned,planned,planned,planned,planned,planned,
 av1-high,decode,planned,planned,planned,planned,planned,planned,
 av1-high,encode,planned,planned,planned,planned,planned,planned,
@@ -458,9 +458,9 @@ dnxhr,decode,planned,planned,planned,planned,planned,planned,
 dnxhr,encode,planned,planned,planned,planned,planned,planned,
 dv,decode,partial,partial,partial,planned,planned,partial,../dv.md;../../tests/Mediana.Containers.Avi.Tests/Data/Dv/README.md
 dv,encode,planned,planned,planned,planned,planned,planned,
-ffv1-v1,decode,planned,planned,planned,planned,planned,planned,
+ffv1-v1,decode,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/ContainerReadSupportTests.cs
 ffv1-v1,encode,planned,planned,planned,planned,planned,planned,
-ffv1-v3,decode,planned,planned,planned,planned,planned,planned,
+ffv1-v3,decode,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/ContainerReadSupportTests.cs
 ffv1-v3,encode,planned,planned,planned,planned,planned,planned,
 huffyuv,decode,planned,planned,planned,planned,planned,planned,
 huffyuv,encode,planned,planned,planned,planned,planned,planned,

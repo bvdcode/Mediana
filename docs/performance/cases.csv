@@ -98,3 +98,44 @@ hls-combined-x264-film-720p,mp4-classic;avc-high;hls-fmp4,process,"Cold six-seco
 hls-combined-x264-portrait-native,mp4-classic;avc-high;hls-fmp4,process,"Cold six-second AVC/AAC MP4 to fMP4 HLS, Portrait 1080×1920 at 30 fps, E cores 10 and 11",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-03-hls-combined/README.md
 hls-combined-x264-portrait-scaled,mp4-classic;avc-high;hls-fmp4,process,"Cold six-second AVC/AAC MP4 to fMP4 HLS, Portrait 720×1280 at 30 fps, E cores 10 and 11",FFmpeg 6.1.1 / libx264 veryfast,ordinary,results/2026-12-03-hls-combined/README.md
 avc-fast-cabac-combined-30m,mp4-classic;avc-high;mpeg-ts,encode,Complete 30-minute 720p24 Fast CABAC transcode with local CAVLC decoder and B motion pricing on P cores 0 and 6,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-03-sustained-avc-combined/README.md
+av1-decode-foreman-main8,mp4-classic;av1-main,decode,Complete 300-frame Foreman CIF AV1 Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
+av1-decode-main10,mp4-classic;av1-main,decode,Sustained AV1 Main 10-bit sequence to native frame hashes,FFmpeg / libdav1d,heavy,results/2026-12-06-video-corpus/README.md
+av1-decode-high,av1-high,decode,Argon AV1 High 4:4:4 sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
+av1-decode-professional,av1-professional,decode,Argon AV1 Professional high-bit-depth sequence to native frame hashes,FFmpeg / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
+av1-encode-foreman-main8,mp4-classic;av1-main,encode,300-frame Foreman CIF to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-video-corpus/README.md
+hevc-decode-main,mp4-classic;hevc-main,decode,Whole HEVC Main video to native frame hashes,FFmpeg HEVC,ordinary,results/2026-12-06-video-corpus/README.md
+hevc-decode-main10,mp4-classic;hevc-main10,decode,Whole HEVC Main 10 video to native frame hashes,FFmpeg HEVC,heavy,results/2026-12-06-video-corpus/README.md
+hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
+vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
+vp8-encode-video,webm-file;vp8,encode,Source sequence to VP8 WebM at comparable decoded quality,FFmpeg / libvpx,ordinary,results/2026-12-06-video-corpus/README.md
+vp9-decode-profile0,webm-file;vp9-p0,decode,Whole VP9 Profile 0 WebM to native frame hashes,FFmpeg VP9,ordinary,results/2026-12-06-video-corpus/README.md
+vp9-encode-profile0,webm-file;vp9-p0,encode,Source sequence to VP9 Profile 0 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,results/2026-12-06-video-corpus/README.md
+theora-decode-video,ogg;theora,decode,Whole Theora Ogg video to native frame hashes,FFmpeg Theora,ordinary,results/2026-12-06-video-corpus/README.md
+theora-encode-video,ogg;theora,encode,Source sequence to Ogg Theora at comparable decoded quality,FFmpeg / libtheora,ordinary,results/2026-12-06-video-corpus/README.md
+prores-decode-422,mp4-classic;prores-422,decode,Whole ProRes 422 MOV to native frame hashes,FFmpeg ProRes,ordinary,results/2026-12-06-video-corpus/README.md
+prores-encode-422,mp4-classic;prores-422,encode,Source sequence to ProRes 422 MOV at comparable decoded quality,FFmpeg / prores_ks,ordinary,results/2026-12-06-video-corpus/README.md
+mpeg2-decode-video,mpeg2-main,decode,Whole MPEG-2 Main video to native frame hashes,FFmpeg MPEG-2,ordinary,results/2026-12-06-video-corpus/README.md
+mpeg2-encode-video,mpeg2-main,encode,Source sequence to MPEG-2 Main at comparable decoded quality,FFmpeg MPEG-2,ordinary,results/2026-12-06-video-corpus/README.md
+mpeg4-visual-decode-avi,avi;mpeg4-asp,decode,Whole MPEG-4 Visual AVI with B-pictures to native frame hashes,FFmpeg MPEG-4,ordinary,results/2026-12-06-video-corpus/README.md
+mpeg4-visual-encode-video,mpeg4-asp,encode,Source sequence to MPEG-4 Visual at comparable decoded quality,FFmpeg MPEG-4,ordinary,results/2026-12-06-video-corpus/README.md
+dv-decode-dv25,avi;dv,decode,Whole DV25 Type-2 AVI to native frame hashes,FFmpeg DV,ordinary,results/2026-12-06-video-corpus/README.md
+dv-encode-dv25,avi;dv,encode,Source sequence to DV25 Type-2 AVI at comparable decoded quality,FFmpeg DV,ordinary,results/2026-12-06-video-corpus/README.md
+ffv1-decode-v3,avi;ffv1-v3,decode,Whole FFV1 v3 AVI to native frame hashes,FFmpeg FFV1,ordinary,results/2026-12-06-video-corpus/README.md
+ffv1-encode-v3,matroska-indexed;ffv1-v3,encode,Source sequence to lossless FFV1 v3 Matroska with native-sample round trip,FFmpeg FFV1,ordinary,results/2026-12-06-video-corpus/README.md
+mjpeg-decode-avi,avi;mjpeg,decode,Whole Motion JPEG AVI to native frame hashes,FFmpeg MJPEG,ordinary,results/2026-12-06-video-corpus/README.md
+mjpeg-encode-video,avi;mjpeg,encode,Source sequence to Motion JPEG AVI at comparable decoded quality,FFmpeg MJPEG,ordinary,results/2026-12-06-video-corpus/README.md
+ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
+av1-obu-read,av1-obu,read,Read access units from an Argon low-overhead OBU stream,FFmpeg OBU,ordinary,results/2026-12-06-video-corpus/README.md
+av1-annexb-read,av1-annexb,read,Read temporal units from an Argon Annex B stream,FFmpeg AV1 Annex B,ordinary,results/2026-12-06-video-corpus/README.md
+opus-decode-ogg,ogg;opus-silk;opus-celt;opus-hybrid,decode,Whole Opus Ogg track to PCM with sample count and alignment checks,FFmpeg / libopus,ordinary,results/2026-12-06-video-corpus/README.md
+opus-encode-ogg,ogg;opus-silk;opus-celt;opus-hybrid,encode,Source track to Ogg Opus at comparable bitrate and decoded quality,FFmpeg / libopus,ordinary,results/2026-12-06-video-corpus/README.md
+vorbis-decode-ogg,ogg;vorbis,decode,Whole Vorbis Ogg track to PCM with sample count and alignment checks,FFmpeg Vorbis,ordinary,results/2026-12-06-video-corpus/README.md
+vorbis-encode-ogg,ogg;vorbis,encode,Source track to Ogg Vorbis at comparable bitrate and decoded quality,FFmpeg / libvorbis,ordinary,results/2026-12-06-video-corpus/README.md
+alac-decode-m4a,mp4-classic;alac,decode,Whole ALAC M4A track to PCM with exact sample checks,FFmpeg ALAC,ordinary,results/2026-12-06-video-corpus/README.md
+alac-encode-m4a,mp4-classic;alac,encode,Source track to ALAC M4A with exact PCM round trip,FFmpeg ALAC,ordinary,results/2026-12-06-video-corpus/README.md
+ac3-decode-track,ac3,decode,Whole AC-3 track to channel-aligned PCM,FFmpeg AC-3,ordinary,results/2026-12-06-video-corpus/README.md
+ac3-encode-track,ac3,encode,Source track to AC-3 at comparable bitrate and decoded quality,FFmpeg AC-3,ordinary,results/2026-12-06-video-corpus/README.md
+eac3-decode-track,eac3,decode,Whole E-AC-3 track to channel-aligned PCM,FFmpeg E-AC-3,ordinary,results/2026-12-06-video-corpus/README.md
+eac3-encode-track,eac3,encode,Source track to E-AC-3 at comparable bitrate and decoded quality,FFmpeg E-AC-3,ordinary,results/2026-12-06-video-corpus/README.md
+dts-decode-mkv,matroska-indexed;dts-core,decode,Whole DTS Core Matroska track to channel-aligned PCM,FFmpeg DTS,ordinary,results/2026-12-06-video-corpus/README.md
+dts-encode-track,dts-core,encode,Source track to DTS Core at comparable bitrate and decoded quality,FFmpeg DCA,ordinary,results/2026-12-06-video-corpus/README.md

@@ -1,0 +1,86 @@
+{
+  "revision": "8f98ddee",
+  "mediana_sha256": "8d0cfb01d191804997c8a0ed8a459cb157ae78df676cb61d6e91e4892bc44661",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-foreman-main8",
+      "input": "foreman-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Xiph Derf foreman_cif, libaom AV1 Main \u00b7 foreman-av1-main8.mp4 \u00b7 stream 0 \u00b7 av1 Main yuv420p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-foreman-main8",
+      "filename": "foreman-av1-main8.mp4",
+      "bytes": 1328824,
+      "sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    }
+  ]
+}
