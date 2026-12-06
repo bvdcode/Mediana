@@ -26,7 +26,7 @@ namespace Mediana.OperationComparison
     internal static class VideoComparison
     {
         internal static async Task RunAsync(string input, string? destination, bool pooled = false, bool writePixels = false,
-            int? frameLimit = null)
+            int? frameLimit = null, int streamIndex = 0, long budget = 64 * 1024 * 1024, MediaEngine? engine = null)
         {
             if (frameLimit is int limit)
             {
@@ -36,15 +36,18 @@ namespace Mediana.OperationComparison
             long allocated = GC.GetTotalAllocatedBytes(true);
             TimeSpan cpu = process.TotalProcessorTime;
             Stopwatch watch = Stopwatch.StartNew();
-            MediaEngine engine = new MediaEngineBuilder()
+            engine ??= new MediaEngineBuilder()
                 .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
                 .AddContainer(new OggReaderFactory()).AddContainer(new AviReaderFactory()).AddContainer(new MatroskaReaderFactory())
                 .AddVideoDecoder(new ProResDecoderFactory(new() { RecoverLegacyAlpha = true }))
                 .AddVideoDecoder(new Mpeg4DecoderFactory()).AddVideoDecoder(new TheoraDecoderFactory()).AddVideoDecoder(new Vp8DecoderFactory()).AddVideoDecoder(new Vp9DecoderFactory()).AddVideoDecoder(new MjpegDecoderFactory()).AddVideoDecoder(new H264DecoderFactory()).AddVideoDecoder(new H264AnnexBDecoderFactory()).Build();
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
-            long budget = frameLimit.HasValue ? long.MaxValue : 64 * 1024 * 1024;
+            if (frameLimit.HasValue)
+            {
+                budget = long.MaxValue;
+            }
             MediaBufferAllocator allocator = pooled ? new(budget, MemoryPool<byte>.Shared) : new(budget);
-            await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0);
+            await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), streamIndex);
             await using FileStream? output = destination is null ? null : new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter? writer = writePixels || output is null ? null : new(output);
             using IncrementalHash? hash = output is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

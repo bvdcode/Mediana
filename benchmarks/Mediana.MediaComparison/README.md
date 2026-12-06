@@ -152,6 +152,40 @@ Mediana.OperationComparison video-decode-count input.avi 33 frames.sha256
 Mediana.OperationComparison video-pooled input.mp4 output.sha256
 ```
 
+## External video corpus
+
+The FATE regression manifest pins three AVC inputs by SHA-256. It covers a
+QuickTime edit list, reordered MP4 pictures and signed MP4 composition offsets.
+Obtain the files from the [FFmpeg FATE suite](https://fate-suite.ffmpeg.org/).
+Keep the original directory structure in the input root.
+
+```sh
+python3 benchmarks/Mediana.MediaComparison/run_comparison.py \
+  --manifest benchmarks/Mediana.MediaComparison/workloads-fate.json \
+  --inputs <fate-root> --scratch <scratch-root> \
+  --mediana <absolute-operation-consumer> \
+  --variable mediana_operations=<absolute-operation-consumer> \
+  --revision <product-commit> --cpus 2,4 --repeats 1 \
+  --require-identical-frames --output <new-report-directory>
+```
+
+To prepare additional tracks, pass one or more globs relative to any local
+corpus root. The probe report records each detected codec, profile, pixel
+format and stream index. Add `--pin-inputs` when fixing the selected inputs
+for regression tests.
+
+```sh
+python3 benchmarks/Mediana.MediaComparison/prepare_video_corpus.py \
+  --inputs <fate-root> --glob 'mov/*.mp4' --glob 'mkv/*.webm' \
+  --source https://fate-suite.ffmpeg.org/ --pin-inputs --output <new-manifest.json>
+```
+
+The corpus operation uses the Mediana container and decoder APIs and the
+reference uses FFmpeg's native pixel format. Strict framehash validation
+compares every visible frame, presentation timestamp and duration. Unsupported
+framing, decode errors and differing output appear in the per-case report.
+Bitstreams in conformance archives require extraction before probing.
+
 ## H.264 encoder comparison input
 
 The operation consumer accepts progressive, even-sized 8-bit YUV420 YUV4MPEG2 input

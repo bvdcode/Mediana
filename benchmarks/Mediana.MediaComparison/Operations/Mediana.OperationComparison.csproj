@@ -7,6 +7,12 @@
     <ProductRoot Condition="'$(ProductRoot)' == ''">../../..</ProductRoot>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Av1/Mediana.Codecs.Av1.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Dv/Mediana.Codecs.Dv.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Ffv1/Mediana.Codecs.Ffv1.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Hevc/Mediana.Codecs.Hevc.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Mpeg2/Mediana.Codecs.Mpeg2.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Asf/Mediana.Containers.Asf.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Alac/Mediana.Codecs.Alac.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Dts/Mediana.Codecs.Dts.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.ProRes/Mediana.Codecs.ProRes.csproj" />

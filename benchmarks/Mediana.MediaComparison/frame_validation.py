@@ -47,7 +47,7 @@ def compare_frames(left: Path, right: Path) -> dict[str, int | str]:
     if count == 0:
         raise ValueError("Decoded frame stream is empty")
     return {
-        "representation": "native YUV420P8 SHA-256 per frame",
+        "representation": "native video SHA-256 per frame",
         "frames": count,
         "decoded_bytes": total,
         "different_frame_hashes": different,

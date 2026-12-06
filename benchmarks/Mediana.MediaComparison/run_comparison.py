@@ -175,6 +175,11 @@ def main() -> None:
     parser.add_argument("--timeout", type=float, default=900)
     parser.add_argument("--case", action="append", default=[])
     parser.add_argument("--variable", action="append", default=[])
+    parser.add_argument(
+        "--require-identical-frames",
+        action="store_true",
+        help="Fail framehash cases when visible samples or presentation clocks differ",
+    )
     args = parser.parse_args()
     if platform.system() != "Linux":
         parser.error("This runner uses Linux wait4 RSS units and CPU affinity")
@@ -201,11 +206,21 @@ def main() -> None:
     resource_timer = shutil.which(variables["resource_timer"])
     if resource_timer is None:
         parser.error("GNU time is required; set --variable resource_timer=<executable>")
-    validator = PairValidator(args.output, args.timeout)
+    validator = PairValidator(args.output, args.timeout, args.require_identical_frames)
     try:
         validator.check_available()
     except (ValueError, subprocess.TimeoutExpired) as error:
         parser.error(str(error))
+    fingerprints = {
+        name: file_hash(args.inputs / name)
+        for name in {case.input for case in workloads}
+    }
+    for case in workloads:
+        if (
+            case.input_sha256 is not None
+            and case.input_sha256 != fingerprints[case.input]
+        ):
+            parser.error(f"Input SHA-256 differs from the manifest for {case.input}")
     args.output.mkdir(parents=True, exist_ok=False)
     metadata = {
         "revision": args.revision,
@@ -214,6 +229,7 @@ def main() -> None:
         "machine": platform.machine(),
         "cpus": sorted(cpus),
         "repeats": args.repeats,
+        "require_identical_frames": args.require_identical_frames,
         "scope": "fresh process, complete command, warm filesystem cache",
         "output_storage": "temporary decoded pair, validation and removal outside timing",
         "resource_accounting": {
@@ -227,7 +243,7 @@ def main() -> None:
                 "case": item.id,
                 "filename": item.input,
                 "bytes": (args.inputs / item.input).stat().st_size,
-                "sha256": file_hash(args.inputs / item.input),
+                "sha256": fingerprints[item.input],
             }
             for item in workloads
         ],

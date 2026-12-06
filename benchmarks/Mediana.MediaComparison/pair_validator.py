@@ -19,9 +19,12 @@ LOGGER = logging.getLogger(__name__)
 class PairValidator:
     """Cache comparisons only within a run with one immutable input per case."""
 
-    def __init__(self, directory: Path, timeout: float) -> None:
+    def __init__(
+        self, directory: Path, timeout: float, require_identical_frames: bool = False
+    ) -> None:
         self.directory: Path = directory
         self.timeout: float = timeout
+        self.require_identical_frames: bool = require_identical_frames
         self.command: tuple[str, str] = (
             sys.executable,
             str(Path(__file__).with_name("validate_outputs.py")),
@@ -34,6 +37,7 @@ class PairValidator:
         """Load the validation process and its dependencies before timing any work."""
         checked = subprocess.run(
             [*self.command, "--help"],
+            check=False,
             capture_output=True,
             text=True,
             timeout=self.timeout,
@@ -80,6 +84,11 @@ class PairValidator:
             )
             return {"validation_succeeded": False, "exit_code": checked.returncode}
         samples = {"validation_succeeded": True, **json.loads(checked.stdout)}
+        if self.require_identical_frames and left.path.suffix == ".framehash":
+            samples["validation_succeeded"] = (
+                samples["different_frame_hashes"] == 0
+                and samples["different_frame_timings"] == 0
+            )
         self._verified[key] = (repetition, samples)
         return samples | {
             "validation_method": "complete output comparison",

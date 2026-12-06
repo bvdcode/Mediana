@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import struct
 import subprocess
@@ -14,15 +15,21 @@ import tempfile
 import unittest
 import wave
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from fractions import Fraction
 from pathlib import Path
 
-from comparison_models import MeasuredOutput, Measurement, output_fingerprint
+from comparison_models import (
+    MeasuredOutput,
+    Measurement,
+    load_workloads,
+    output_fingerprint,
+)
 from frame_validation import compare_frames
 from media_validation import VideoTimeline, compare_video_timing
 from pair_validator import PairValidator
 from PIL import Image, ImageCms
+from prepare_video_corpus import VideoTrack, video_workload
 from run_comparison import measure
 from validate_outputs import compare_samples, validate_pair
 
@@ -159,7 +166,55 @@ class SampleValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "frame counts differ"):
                 compare_frames(left, right)
 
-    def test_video_timing_normalizes_start_and_reports_exact_pts_deviation(self) -> None:
+    def test_corpus_workload_keeps_track_index_and_source_precision(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "manifest.json"
+            case = video_workload(
+                Path("webm/sample with spaces.webm"),
+                VideoTrack(2, "vp9", "Profile 2", "yuv420p10le", 512, 256),
+                "FATE",
+                2,
+                "b" * 64,
+            )
+            manifest.write_text(json.dumps([asdict(case)]))
+            self.assertEqual(load_workloads(manifest), [case])
+            self.assertIn("0:2", case.alternative.arguments)
+            self.assertIn("yuv420p10le", case.alternative.arguments)
+            self.assertEqual(case.mediana.arguments[-1], "2")
+            manifest.write_text(
+                json.dumps([asdict(replace(case, input="nested/../outside"))])
+            )
+            with self.assertRaisesRegex(ValueError, "within the input directory"):
+                load_workloads(manifest)
+
+    def test_strict_frame_validation_rejects_hash_and_clock_differences(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            validator = PairValidator(root, 10, require_identical_frames=True)
+            products: dict[str, MeasuredOutput] = {}
+            for engine, position, digest in (
+                ("mediana", 1, "a" * 64),
+                ("alternative", 2, "b" * 64),
+            ):
+                path = root / f"{engine}.framehash"
+                path.write_text(
+                    f"#tb 0: 1/24\n0, {position}, {position}, 1, 1536, {digest}\n"
+                )
+                size, checksum = output_fingerprint(path)
+                products[engine] = MeasuredOutput(
+                    Measurement(
+                        "fixture", engine, 1, 0, 0, 0, 0, False, size, checksum
+                    ),
+                    path,
+                )
+            result = validator.compare("fixture", 1, root / "source.mp4", products)
+            self.assertFalse(result["validation_succeeded"])
+            self.assertEqual(result["different_frame_hashes"], 1)
+            self.assertEqual(result["different_frame_timings"], 1)
+
+    def test_video_timing_normalizes_start_and_reports_exact_pts_deviation(
+        self,
+    ) -> None:
         source = VideoTimeline(1280, 720, Fraction(1, 24), (12, 13, 14), (10, 11, 12))
         result = VideoTimeline(
             1280, 720, Fraction(1, 90000), (90000, 93750, 97501), (82500, 86250, 90000)

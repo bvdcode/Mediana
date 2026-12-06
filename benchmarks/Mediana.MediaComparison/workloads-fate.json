@@ -1,0 +1,173 @@
+[
+  {
+    "id": "fate-avc-mov-edit-list",
+    "input": "mov/mov-1elist-noctts.mov",
+    "output_extension": ".framehash",
+    "description": "https://fate-suite.ffmpeg.org/ \u00b7 mov/mov-1elist-noctts.mov \u00b7 stream 0 \u00b7 h264 High yuv420p 640x480",
+    "mediana": {
+      "tool": "mediana_operations",
+      "arguments": [
+        "video-corpus",
+        "{input}",
+        "{output}",
+        "0"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "alternative": {
+      "tool": "ffmpeg",
+      "arguments": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-threads",
+        "2",
+        "-copyts",
+        "-noautorotate",
+        "-i",
+        "{input}",
+        "-map",
+        "0:0",
+        "-an",
+        "-sn",
+        "-dn",
+        "-c:v",
+        "rawvideo",
+        "-pix_fmt",
+        "yuv420p",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "-1",
+        "-threads",
+        "1",
+        "-f",
+        "framehash",
+        "-hash",
+        "sha256",
+        "{output}"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "input_sha256": "2d6fc6fe424774c9b0fd8fe64d32488014965038d9b9b45a299fa12a00a31182"
+  },
+  {
+    "id": "fate-avc-mp4-reordered-pictures",
+    "input": "mov/test_iibbibb.mp4",
+    "output_extension": ".framehash",
+    "description": "https://fate-suite.ffmpeg.org/ \u00b7 mov/test_iibbibb.mp4 \u00b7 stream 0 \u00b7 h264 High 4:4:4 Predictive yuv444p 704x576",
+    "mediana": {
+      "tool": "mediana_operations",
+      "arguments": [
+        "video-corpus",
+        "{input}",
+        "{output}",
+        "0"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "alternative": {
+      "tool": "ffmpeg",
+      "arguments": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-threads",
+        "2",
+        "-copyts",
+        "-noautorotate",
+        "-i",
+        "{input}",
+        "-map",
+        "0:0",
+        "-an",
+        "-sn",
+        "-dn",
+        "-c:v",
+        "rawvideo",
+        "-pix_fmt",
+        "yuv444p",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "-1",
+        "-threads",
+        "1",
+        "-f",
+        "framehash",
+        "-hash",
+        "sha256",
+        "{output}"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "input_sha256": "6a879958b692943ee6aec20e07766ce967b2b27fb95efac6f6ef29b21cbf418b"
+  },
+  {
+    "id": "fate-avc-mp4-negative-composition-times",
+    "input": "mov/test_iibbibb_neg_ctts.mp4",
+    "output_extension": ".framehash",
+    "description": "https://fate-suite.ffmpeg.org/ \u00b7 mov/test_iibbibb_neg_ctts.mp4 \u00b7 stream 0 \u00b7 h264 High 4:4:4 Predictive yuv444p 704x576",
+    "mediana": {
+      "tool": "mediana_operations",
+      "arguments": [
+        "video-corpus",
+        "{input}",
+        "{output}",
+        "0"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "alternative": {
+      "tool": "ffmpeg",
+      "arguments": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-threads",
+        "2",
+        "-copyts",
+        "-noautorotate",
+        "-i",
+        "{input}",
+        "-map",
+        "0:0",
+        "-an",
+        "-sn",
+        "-dn",
+        "-c:v",
+        "rawvideo",
+        "-pix_fmt",
+        "yuv444p",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "-1",
+        "-threads",
+        "1",
+        "-f",
+        "framehash",
+        "-hash",
+        "sha256",
+        "{output}"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "input_sha256": "97e79c8a02c85823dd352529db7a7477398bfcc56e8f3b960d70b98fae20d7e5"
+  }
+]
