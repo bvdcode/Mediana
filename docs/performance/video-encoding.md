@@ -1,6 +1,6 @@
 # Video encoding and transcoding performance
 
-[Performance index](README.md) · [Measurement contract](README.md#measurement-contract)
+[Performance index](README.md) · [Measurement contract](methodology.md)
 
 [Video decoding](video.md)
 

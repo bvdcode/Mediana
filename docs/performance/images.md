@@ -1,6 +1,10 @@
 # Image and animation performance
 
-[Performance index](README.md) · [Measurement contract](README.md#measurement-contract)
+[Performance index](README.md) · [Measurement contract](methodology.md)
+
+HEIF is the image container family; HEIC normally carries HEVC-coded images.
+The first HEIC reference here is **libheif + libde265**. AVIF uses HEIF structure
+with AV1 and needs its own decoder/measurement. These tools are benchmark references.
 
 <!-- comparisons:start -->
 

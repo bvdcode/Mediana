@@ -1,6 +1,6 @@
 # Container and packet framing performance
 
-[Performance index](README.md) · [Measurement contract](README.md#measurement-contract)
+[Performance index](README.md) · [Measurement contract](methodology.md)
 
 [Ordinary streaming workloads](streaming.md) · [Heavy streaming workloads](streaming-heavy.md)
 

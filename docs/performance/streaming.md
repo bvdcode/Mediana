@@ -1,6 +1,6 @@
 # Streaming performance for ordinary workloads
 
-[Performance index](README.md) · [Measurement contract](README.md#measurement-contract)
+[Performance index](README.md) · [Measurement contract](methodology.md)
 
 [Heavy streaming workloads](streaming-heavy.md) · [Containers and packet framing](containers.md)
 
