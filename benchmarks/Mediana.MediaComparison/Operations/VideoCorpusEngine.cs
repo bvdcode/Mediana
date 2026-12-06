@@ -19,6 +19,7 @@ using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.MpegTs;
 using Mediana.Containers.Ogg;
+using Mediana.Core;
 using Mediana.Formats.Video;
 
 namespace Mediana.OperationComparison
@@ -28,7 +29,11 @@ namespace Mediana.OperationComparison
         internal static MediaEngine Create() => new MediaEngineBuilder()
             .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
             .AddContainer(new MatroskaReaderFactory())
-            .AddContainer(new AviReaderFactory())
+            .AddContainer(new AviReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = Console.Error.WriteLine
+            }))
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())

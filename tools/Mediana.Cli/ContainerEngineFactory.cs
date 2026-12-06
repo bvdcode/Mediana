@@ -26,6 +26,7 @@ using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
+using Mediana.Core;
 using Mediana.Formats.Video;
 
 namespace Mediana.Cli
@@ -65,7 +66,11 @@ namespace Mediana.Cli
             {
                 WarningHandler = LogContainerWarning
             }))
-            .AddContainer(new AviReaderFactory())
+            .AddContainer(new AviReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = LogContainerWarning
+            }))
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())

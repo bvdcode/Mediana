@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.IO;
 
@@ -8,6 +9,19 @@ namespace Mediana.Containers.Avi
 {
     public class AviReaderFactory : IContainerReaderFactory
     {
+        private readonly AviReadOptions options;
+
+        public AviReaderFactory() : this(new())
+        {
+        }
+
+        public AviReaderFactory(AviReadOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            _ = options.ValidationMode.AllowsRecovery();
+            this.options = options;
+        }
+
         public string ImplementationId => "avi.managed";
         public int ProbeLength => 12;
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.Length >= ProbeLength
@@ -23,7 +37,7 @@ namespace Mediana.Containers.Avi
             return OpenCoreAsync(source, allocator, selection, cancellationToken);
         }
 
-        private static async ValueTask<IContainerReader> OpenCoreAsync(IByteSource source, MediaBufferAllocator allocator,
+        private async ValueTask<IContainerReader> OpenCoreAsync(IByteSource source, MediaBufferAllocator allocator,
             ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
@@ -31,7 +45,7 @@ namespace Mediana.Containers.Avi
             {
                 throw new NotSupportedException("AVI indexing requires a known-length random access source.");
             }
-            return await AviReader.OpenAsync(random, allocator, selection, cancellationToken).ConfigureAwait(false);
+            return await AviReader.OpenAsync(random, allocator, options, selection, cancellationToken).ConfigureAwait(false);
         }
     }
 }

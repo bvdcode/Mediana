@@ -39,6 +39,11 @@ Declared MPEG-4 Part 2 FourCCs use the shared [MPEG-4 Visual decoder](mpeg4-visu
 An all-zero bitmap format extension leaves the codec configuration in band.
 AVI chunk decode clocks remain distinct from exact reordered VOP presentation
 clocks. Display duration can differ from a chunk's transport duration.
+An `AviReaderFactory` configured with `AviReadOptions.ValidationMode` set to
+`Compatible` uses the AVI stream clock for unpacked I/P tracks whose coded
+VOP times are all identical. It reports the recovery through `WarningHandler`.
+The CLI uses this policy. Streams with B-pictures or packed transport continue
+to require valid VOP timing.
 
 `MP43`, `DIV3` and `WMV2` map to separate [codec representations](mpeg4-visual.md#microsoft-mpeg-4-v3-and-wmv2)
 with coded dimensions from `strf`. Their presentation clocks follow the AVI

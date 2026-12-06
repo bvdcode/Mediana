@@ -24,6 +24,7 @@ namespace Mediana.Containers.Avi
         private const uint Junk = 0x4b4e554a;
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
+        private readonly AviReadOptions options;
         private readonly WritableMediaBuffer scratch;
         private readonly List<AviTrack> tracks = [];
         private readonly List<AviChunk> movies = [];
@@ -33,10 +34,11 @@ namespace Mediana.Containers.Avi
         private bool faulted;
         private int busy;
 
-        private AviReader(IRandomAccessByteSource source, MediaBufferAllocator allocator)
+        private AviReader(IRandomAccessByteSource source, MediaBufferAllocator allocator, AviReadOptions options)
         {
             this.source = source;
             this.allocator = allocator;
+            this.options = options;
             scratch = allocator.Allocate(4096);
         }
 
@@ -44,15 +46,15 @@ namespace Mediana.Containers.Avi
         public IReadOnlyList<EncodedStreamInfo> Streams { get; private set; } = [];
 
         public static ValueTask<AviReader> OpenAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            CancellationToken cancellationToken = default) => OpenAsync(source, allocator, null, cancellationToken);
+            CancellationToken cancellationToken = default) => OpenAsync(source, allocator, new(), null, cancellationToken);
 
         internal static async ValueTask<AviReader> OpenAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            ContainerStreamSelection? selection, CancellationToken cancellationToken)
+            AviReadOptions options, ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
             cancellationToken.ThrowIfCancellationRequested();
-            AviReader reader = new(source, allocator);
+            AviReader reader = new(source, allocator, options);
             bool opened = false;
             try
             {
