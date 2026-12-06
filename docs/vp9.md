@@ -37,6 +37,11 @@ fixtures and is not registered as an input container.
 
 ## Verification
 
+The [FATE Profile 0 inventory](performance/results/2026-12-06-vp9-fate-profile0/README.md)
+compares all 214 WebM inputs and 1,897 visible pictures with FFmpeg. It
+includes regression inputs for a retained segmentation map used by
+successive pictures with different block layouts.
+
 The reconstruction corpus contains 14 independently encoded sequences.
 Every visible picture is compared by native-plane SHA-256, including repeated
 decoding after reset. Coverage includes all four profiles, all supported

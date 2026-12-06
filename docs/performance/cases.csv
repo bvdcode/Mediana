@@ -205,3 +205,5 @@ vp9-decode-foreman-p1,webm-file;vp9-p1,decode,"300-picture 352×288 Foreman VP9 
 vp9-decode-bosphorus-p1,webm-file;vp9-p1,decode,"120-picture 1280×720 UVG Bosphorus VP9 Profile 1 WebM, 8-bit 4:4:4",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
 vp9-decode-bosphorus-p2,webm-file;vp9-p2,decode,"120-picture 1920×1080 UVG Bosphorus VP9 Profile 2 WebM, 10-bit 4:2:0",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
 vp9-decode-bosphorus-p3,webm-file;vp9-p3,decode,"120-picture 960×540 UVG Bosphorus VP9 Profile 3 WebM, 12-bit 4:4:4",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-fate-p0-segmentation,webm-file;vp9-p0,decode,Complete 25-frame FATE Akiyo VP9 Profile 0 WebM with a retained segmentation map,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profile0/README.md
+vp9-decode-fate-p0-retained-map,webm-file;vp9-p0,decode,Complete 4-frame 1280×720 FATE VP9 Profile 0 WebM with a retained segmentation map,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profile0/README.md
