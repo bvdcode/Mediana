@@ -8,17 +8,17 @@ namespace Mediana.Codecs.Av1
         bool ChromaScalingFromLuma, int ScalingShift, int Lag, int CoefficientShift,
         int GrainShift, bool Overlap, bool RestrictedRange)
     {
-        internal static Av1GrainParameters ReadUpdate(ref Av1BitReader bits, ushort seed, bool monochrome)
+        internal static Av1GrainParameters ReadUpdate(ref Av1BitReader bits, ushort seed, bool monochrome, bool sampling420 = true)
         {
             Av1GrainPoint[] luma = ReadPoints(ref bits, 14);
             bool fromLuma = !monochrome && bits.Flag();
             Av1GrainPoint[] u = [];
             Av1GrainPoint[] v = [];
-            if (!monochrome && !fromLuma && luma.Length != 0)
+            if (!monochrome && !fromLuma && (!sampling420 || luma.Length != 0))
             {
                 u = ReadPoints(ref bits, 10);
                 v = ReadPoints(ref bits, 10);
-                if ((u.Length == 0) != (v.Length == 0))
+                if (sampling420 && (u.Length == 0) != (v.Length == 0))
                 {
                     throw new InvalidDataException("AV1 4:2:0 film grain must apply to both chroma planes or neither.");
                 }

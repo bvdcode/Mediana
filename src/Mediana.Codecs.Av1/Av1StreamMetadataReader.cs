@@ -26,8 +26,6 @@ namespace Mediana.Codecs.Av1
         {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Format != StreamFormats.Av1) { return null; }
-            Av1CodecConfigurationRecord record = Av1CodecConfigurationRecord.Read(stream.Configuration.Span);
-            if (!record.SubsamplingX || !record.SubsamplingY) { return null; }
             Av1Configuration configuration = Av1Configuration.Read(stream.Configuration.Span);
             Av1SequenceHeader? sequence = configuration.Sequence;
             Formats.Video.Av1ObuReader reader = new(prefix, allowImplicitFinalSize: true);
@@ -67,7 +65,7 @@ namespace Mediana.Codecs.Av1
             int level = geometry.Tools.Level;
             string? levelName = level <= 23 ? FormattableString.Invariant($"{2 + level / 4}.{level % 4}") : null;
             VideoStreamConfiguration description = new(geometry.Width, geometry.Height,
-                geometry.Monochrome ? VideoChromaSampling.Monochrome : VideoChromaSampling.Sampling420,
+                Av1VideoFormat.ReadChromaSampling(geometry),
                 geometry.BitDepth, geometry.Monochrome ? null : geometry.BitDepth, true,
                 stream.AspectRatioDescription?.Resolve(aspect) ?? aspect, Av1VideoFormat.ReadColor(geometry))
             {

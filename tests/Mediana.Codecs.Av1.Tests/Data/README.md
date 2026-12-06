@@ -744,3 +744,7 @@ from FFmpeg 6.1.1 `testsrc2` at 12 fps, formatted as `yuv420p12le` and
 `gray12le`. libaom encodes with one thread, GOP 12, `cpu-used 6`, no lookahead
 and CRF 27. The corresponding `.sha256` records contain the six visible
 native frame hashes from libdav1d in presentation order.
+
+`professional422.obu` and `high444.obu` use the same source, encoder settings
+and reference decoder with `yuv422p10le` and `yuv444p10le` input. Each digest
+includes all native samples in plane order at the original precision.

@@ -20,16 +20,18 @@ namespace Mediana.Codecs.Av1
             for (int plane = 0; plane < planes; plane++)
             {
                 if ((plane == 1 && parameters.U == 0) || (plane == 2 && parameters.V == 0)) { continue; }
-                int sub = sequence.PlaneShift(plane);
-                int step = 1 << sub;
+                int subX = sequence.PlaneShiftX(plane);
+                int subY = sequence.PlaneShiftY(plane);
+                int stepX = 1 << subX;
+                int stepY = 1 << subY;
                 for (int pass = 0; pass < 2; pass++)
                 {
-                    for (int row = 0; row < sequence.MiRows; row += step)
+                    for (int row = 0; row < sequence.MiRows; row += stepY)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        for (int column = 0; column < sequence.MiColumns; column += step)
+                        for (int column = 0; column < sequence.MiColumns; column += stepX)
                         {
-                            Edge(pixels, sequence, parameters, blocks, plane, pass, row, column, segmentation, bitDepth);
+                            Edge(pixels, sequence, parameters, blocks, plane, pass, row, column, subX, subY, segmentation, bitDepth);
                         }
                     }
                 }
@@ -37,27 +39,26 @@ namespace Mediana.Codecs.Av1
         }
 
         private static void Edge<T>(Span<T> pixels, Av1SequenceHeader sequence, Av1LoopFilterParameters parameters,
-            ReadOnlySpan<Av1FilterBlock> blocks, int plane, int pass, int row, int column, Av1Segmentation segmentation,
+            ReadOnlySpan<Av1FilterBlock> blocks, int plane, int pass, int row, int column, int subX, int subY, Av1Segmentation segmentation,
             int bitDepth) where T : unmanaged, IBinaryInteger<T>
         {
             int x = column * 4;
             int y = row * 4;
             if (x >= sequence.Width || y >= sequence.Height || (pass == 0 && x == 0) || (pass == 1 && y == 0)) { return; }
-            int sub = sequence.PlaneShift(plane);
-            row |= sub;
-            column |= sub;
-            int previousRow = row - (pass << sub);
-            int previousColumn = column - ((1 - pass) << sub);
+            row |= subY;
+            column |= subX;
+            int previousRow = row - (pass << subY);
+            int previousColumn = column - ((1 - pass) << subX);
             Av1FilterBlock current = blocks[row * sequence.MiColumns + column];
             Av1FilterBlock previous = blocks[previousRow * sequence.MiColumns + previousColumn];
             Av1TransformSize transform = Av1TransformSize.FromIndex(current.Transform(plane));
             Av1TransformSize previousTransform = Av1TransformSize.FromIndex(previous.Transform(plane));
-            int planeX = x >> sub;
-            int planeY = y >> sub;
+            int planeX = x >> subX;
+            int planeY = y >> subY;
             int coordinate = pass == 0 ? planeX : planeY;
             int transformExtent = pass == 0 ? transform.Width : transform.Height;
             if (coordinate % transformExtent != 0) { return; }
-            int blockExtent = Math.Max(4, ((pass == 0 ? current.Width4 : current.Height4) * 4) >> sub);
+            int blockExtent = Math.Max(4, pass == 0 ? (current.Width4 * 4) >> subX : (current.Height4 * 4) >> subY);
             if (coordinate % blockExtent != 0 && current.Skip && current.Reference != 0) { return; }
             int level = parameters.Level(plane, pass, current, segmentation);
             if (level == 0) { level = parameters.Level(plane, pass, previous, segmentation); }

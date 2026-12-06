@@ -6,7 +6,7 @@ namespace Mediana.Codecs.Av1
     internal readonly record struct Av1SequenceHeader(int Width, int Height, bool Monochrome, bool SeparateUvDeltaQ, int ChromaPosition, bool Superblock128,
         bool FilterIntra, bool IntraEdgeFilter, bool SuperResolution, bool Cdef, bool Restoration, bool FilmGrain, bool FullRange,
         int ColorPrimaries, int TransferCharacteristics, int MatrixCoefficients, Av1SequenceTools Tools, Av1SequenceTiming? Timing = null, int BitDepth = 8,
-        int OperatingPointIdc = 0, int Profile = 0)
+        int OperatingPointIdc = 0, int Profile = 0, bool FullChromaWidth = false, bool FullChromaHeight = false)
     {
         internal const int MaximumCflLumaExtent = 32;
 
@@ -17,33 +17,46 @@ namespace Mediana.Codecs.Av1
         internal int Stride => Monochrome ? CodedWidth : AlignCfl(CodedWidth);
         internal int LumaStorageHeight => Monochrome ? CodedHeight : AlignCfl(CodedHeight);
         internal int LumaSamples => checked(Stride * LumaStorageHeight);
-        private int ChromaSamples => checked(CodedWidth * CodedHeight / 4);
+        private int ChromaSamples => checked(PlaneWidth(1) * PlaneHeight(1));
         internal int SampleCount => checked(LumaSamples + (Monochrome ? 0 : ChromaSamples * 2));
         private int LumaBlockCount => checked(MiColumns * MiRows);
-        internal int DecodedBlockCount => checked(LumaBlockCount + (Monochrome ? 0 : LumaBlockCount / 2));
+        private int ChromaBlockCount => LumaBlockCount >> (ChromaShiftX + ChromaShiftY);
+        internal int DecodedBlockCount => checked(LumaBlockCount + (Monochrome ? 0 : ChromaBlockCount * 2));
         internal int SampleByteCount => BitDepth switch
         {
             8 => SampleCount,
             10 or 12 => checked(SampleCount * 2),
             _ => throw new InvalidDataException("The AV1 sample depth is invalid.")
         };
-        internal int ContextCount => checked((MiColumns + Av1TileDecoder<byte>.LeftContexts) * (Monochrome ? 1 : 2));
+        internal int ChromaShiftX => FullChromaWidth ? 0 : 1;
+        internal int ChromaShiftY => FullChromaHeight ? 0 : 1;
+        internal int ContextCount => checked(PlaneContextCount(0) + (Monochrome ? 0 : PlaneContextCount(1) * 2));
+        internal int PlaneContextCount(int plane) => PlaneColumns(plane) + (Av1TileDecoder<byte>.LeftContexts >> PlaneShiftY(plane));
 
-        internal int PlaneShift(int plane) => plane switch
+        internal int PlaneShiftX(int plane) => PlaneShift(plane, ChromaShiftX);
+        internal int PlaneShiftY(int plane) => PlaneShift(plane, ChromaShiftY);
+
+        private int PlaneShift(int plane, int chromaShift) => plane switch
         {
             0 => 0,
-            1 or 2 when !Monochrome => 1,
+            1 or 2 when !Monochrome => chromaShift,
             _ => throw new ArgumentOutOfRangeException(nameof(plane))
         };
+
+        internal bool HasChroma(int row, int column, int width, int height) =>
+            !Monochrome && (FullChromaHeight || height > 1 || (row & 1) != 0) &&
+            (FullChromaWidth || width > 1 || (column & 1) != 0);
 
         private static int AlignCfl(int extent) => (extent + MaximumCflLumaExtent - 1) & -MaximumCflLumaExtent;
 
         internal int PlaneStride(int plane) => plane == 0 ? Stride : PlaneWidth(plane);
         internal int PlaneStorageHeight(int plane) => plane == 0 ? LumaStorageHeight : PlaneHeight(plane);
-        internal int PlaneWidth(int plane) => CodedWidth >> PlaneShift(plane);
-        internal int PlaneHeight(int plane) => CodedHeight >> PlaneShift(plane);
-        internal int PlaneColumns(int plane) => MiColumns >> PlaneShift(plane);
-        internal int PlaneRows(int plane) => MiRows >> PlaneShift(plane);
+        internal int PlaneWidth(int plane) => CodedWidth >> PlaneShiftX(plane);
+        internal int PlaneHeight(int plane) => CodedHeight >> PlaneShiftY(plane);
+        internal int PlaneColumns(int plane) => MiColumns >> PlaneShiftX(plane);
+        internal int PlaneRows(int plane) => MiRows >> PlaneShiftY(plane);
+        internal int PlaneVisibleWidth(int plane) => (Width + PlaneShiftX(plane)) >> PlaneShiftX(plane);
+        internal int PlaneVisibleHeight(int plane) => (Height + PlaneShiftY(plane)) >> PlaneShiftY(plane);
         internal int PlaneOffset(int plane) => plane switch
         {
             0 => 0,
@@ -55,7 +68,7 @@ namespace Mediana.Codecs.Av1
         {
             0 => 0,
             1 when !Monochrome => LumaBlockCount,
-            2 when !Monochrome => checked(LumaBlockCount + LumaBlockCount / 4),
+            2 when !Monochrome => checked(LumaBlockCount + ChromaBlockCount),
             _ => throw new ArgumentOutOfRangeException(nameof(plane))
         };
 
@@ -68,10 +81,6 @@ namespace Mediana.Codecs.Av1
             if (profile > 2)
             {
                 throw new InvalidDataException("The AV1 sequence profile is reserved.");
-            }
-            if (profile == 1)
-            {
-                throw new NotSupportedException("AV1 High profile reconstruction is not implemented.");
             }
             if (reduced && !stillPicture)
             {
@@ -116,43 +125,11 @@ namespace Mediana.Codecs.Av1
             bool superResolution = bits.Flag();
             bool cdef = bits.Flag();
             bool restoration = bits.Flag();
-            bool highBitDepth = bits.Flag();
-            int bitDepth = highBitDepth ? 10 : 8;
-            if (profile == 2 && highBitDepth && bits.Flag()) { bitDepth = 12; }
-            bool monochrome = bits.Flag();
-            int primaries = 2;
-            int transfer = 2;
-            int matrix = 2;
-            if (bits.Flag())
-            {
-                primaries = bits.Read(8);
-                transfer = bits.Read(8);
-                matrix = bits.Read(8);
-            }
-            if (!monochrome && primaries == 1 && transfer == 13 && matrix == 0)
-            {
-                throw new NotSupportedException("AV1 RGB reconstruction is not implemented.");
-            }
-            bool fullRange = bits.Flag();
-            int chromaPosition = 0;
-            bool separateUv = false;
-            if (!monochrome)
-            {
-                if (profile == 2 && (bitDepth != 12 || !bits.Flag() || !bits.Flag()))
-                {
-                    throw new NotSupportedException("AV1 Professional reconstruction currently requires 4:2:0 or monochrome samples.");
-                }
-                chromaPosition = bits.Read(2);
-                if (chromaPosition == 3)
-                {
-                    throw new InvalidDataException("The AV1 chroma sample position is reserved.");
-                }
-                separateUv = bits.Flag();
-            }
+            Av1SequenceColor color = Av1SequenceColor.Read(ref bits, profile);
             bool filmGrain = bits.Flag();
             bits.Finish();
-            return new(width, height, monochrome, separateUv, chromaPosition, largeSuperblock, filterIntra, edgeFilter, superResolution, cdef, restoration,
-                filmGrain, fullRange, primaries, transfer, matrix, tools, timing, bitDepth, operatingPointIdc, profile);
+            return new(width, height, color.Monochrome, color.SeparateUvDeltaQ, color.ChromaPosition, largeSuperblock, filterIntra, edgeFilter, superResolution, cdef, restoration,
+                filmGrain, color.FullRange, color.Primaries, color.Transfer, color.Matrix, tools, timing, color.BitDepth, operatingPointIdc, profile, color.FullChromaWidth, color.FullChromaHeight);
         }
 
         private static Av1SequenceTools ReadTools(ref Av1BitReader bits, bool reduced, int widthBits, int heightBits, int level, bool tier, int frameIdBits, int deltaIdBits)

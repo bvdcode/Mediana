@@ -45,9 +45,8 @@ namespace Mediana.Codecs.Av1.Tests
                 int sourceOffset = 0;
                 for (int plane = 0; plane < 3; plane++)
                 {
-                    int shift = picture.Sequence.PlaneShift(plane);
-                    int planeWidth = (width + (1 << shift) - 1) >> shift;
-                    int planeHeight = (height + (1 << shift) - 1) >> shift;
+                    int planeWidth = picture.Sequence.PlaneVisibleWidth(plane);
+                    int planeHeight = picture.Sequence.PlaneVisibleHeight(plane);
                     int offset = picture.Sequence.PlaneOffset(plane);
                     int stride = picture.Sequence.PlaneStride(plane);
                     for (int row = 0; row < planeHeight; row++)

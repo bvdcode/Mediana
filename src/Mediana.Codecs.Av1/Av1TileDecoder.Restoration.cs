@@ -15,11 +15,11 @@ namespace Mediana.Codecs.Av1
                 Av1RestorationType type = parameters.Type(plane);
                 if (type == Av1RestorationType.None) { continue; }
                 int size = parameters.Size(plane);
-                int step = 4 >> sequence.PlaneShift(plane);
+                int stepY = 4 >> sequence.PlaneShiftY(plane);
                 int columns = parameters.Columns(header.PixelGeometry, plane);
-                int startRow = (row * step + size - 1) / size;
-                int endRow = Math.Min(parameters.Rows(sequence, plane), ((row + side) * step + size - 1) / size);
-                int numerator = step * header.SuperResolution.ScaleDenominator;
+                int startRow = (row * stepY + size - 1) / size;
+                int endRow = Math.Min(parameters.Rows(sequence, plane), ((row + side) * stepY + size - 1) / size);
+                int numerator = (4 >> sequence.PlaneShiftX(plane)) * header.SuperResolution.ScaleDenominator;
                 int denominator = size * 8;
                 int startColumn = (column * numerator + denominator - 1) / denominator;
                 int endColumn = Math.Min(columns, ((column + side) * numerator + denominator - 1) / denominator);

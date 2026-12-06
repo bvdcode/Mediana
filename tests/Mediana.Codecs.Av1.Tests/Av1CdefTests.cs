@@ -45,7 +45,7 @@ namespace Mediana.Codecs.Av1.Tests
                     if ((uint)source < 16) { pixels.AsSpan(source * 16, 16).CopyTo(scratch.AsSpan(row * 16)); }
                 }
                 if (!pixels.AsSpan().SequenceEqual(expected)) { changed++; }
-                Av1CdefKernel.Filter(scratch, pixels, 16, 16, 16, x, y, side, primary, secondary, damping, direction);
+                Av1CdefKernel.Filter(scratch, pixels, 16, 16, 16, x, y, side, side, primary, secondary, damping, direction);
                 Assert.True(pixels.AsSpan().SequenceEqual(expected), $"CDEF vector {test} differs.");
             }
             Assert.True(changed > 500);
@@ -126,13 +126,14 @@ namespace Mediana.Codecs.Av1.Tests
                 using Av1Picture picture = decoder.Decode(packet.Span);
                 Assert.Equal(name is not ("cdefMonoZero" or "cdefMonoRaw"), picture.Header.Cdef.Enabled);
                 Assert.Equal(monochrome, picture.Sequence.Monochrome);
+                Assert.Equal(width, picture.Sequence.Width);
+                Assert.Equal(height, picture.Sequence.Height);
                 indexed |= picture.Header.Cdef.IndexBits > 0;
                 Assert.Equal(picture.Sequence.Stride * 12 + (monochrome ? 0 : picture.Sequence.PlaneStride(1) * 16), Av1Cdef.ScratchLength(picture.Sequence));
                 for (int plane = 0; plane < (monochrome ? 1 : 3); plane++)
                 {
-                    int shift = picture.Sequence.PlaneShift(plane);
-                    int planeWidth = (width + (1 << shift) - 1) >> shift;
-                    int planeHeight = (height + (1 << shift) - 1) >> shift;
+                    int planeWidth = picture.Sequence.PlaneVisibleWidth(plane);
+                    int planeHeight = picture.Sequence.PlaneVisibleHeight(plane);
                     int offset = picture.Sequence.PlaneOffset(plane);
                     int stride = picture.Sequence.PlaneStride(plane);
                     for (int row = 0; row < planeHeight; row++)

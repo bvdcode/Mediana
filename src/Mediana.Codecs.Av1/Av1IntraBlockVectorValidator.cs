@@ -20,9 +20,8 @@ namespace Mediana.Codecs.Av1
             int sourceRight = sourceLeft + width * 4;
             if (hasChroma)
             {
-                int subsampling = sequence.PlaneShift(1);
-                if (width < 2 && subsampling != 0) { sourceLeft -= 4; }
-                if (height < 2 && subsampling != 0) { sourceTop -= 4; }
+                if (width < 2 && !sequence.FullChromaWidth) { sourceLeft -= 4; }
+                if (height < 2 && !sequence.FullChromaHeight) { sourceTop -= 4; }
             }
             if (sourceTop < bounds.RowStart * 4 || sourceLeft < bounds.ColumnStart * 4 ||
                 sourceBottom > bounds.RowEnd * 4 || sourceRight > bounds.ColumnEnd * 4)

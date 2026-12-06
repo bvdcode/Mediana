@@ -55,9 +55,8 @@ namespace Mediana.Codecs.Av1.Tests
                 int sourceOffset = frame * 48 * 40 * 3 / 2;
                 for (int plane = 0; plane < 3; plane++)
                 {
-                    int shift = picture.Sequence.PlaneShift(plane);
-                    int width = 48 >> shift;
-                    int height = 40 >> shift;
+                    int width = picture.Sequence.PlaneVisibleWidth(plane);
+                    int height = picture.Sequence.PlaneVisibleHeight(plane);
                     for (int row = 0; row < height; row++)
                     {
                         ReadOnlySpan<byte> actual = picture.Pixels.Memory.Span.Slice(picture.Sequence.PlaneOffset(plane) + row * picture.Sequence.PlaneStride(plane), width);

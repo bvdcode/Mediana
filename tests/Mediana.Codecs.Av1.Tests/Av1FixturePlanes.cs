@@ -11,9 +11,8 @@ namespace Mediana.Codecs.Av1.Tests
             int sourceOffset = 0;
             for (int plane = 0; plane < 3; plane++)
             {
-                int shift = geometry.PlaneShift(plane);
-                int width = geometry.Width >> shift;
-                int height = geometry.Height >> shift;
+                int width = geometry.PlaneVisibleWidth(plane);
+                int height = geometry.PlaneVisibleHeight(plane);
                 int offset = geometry.PlaneOffset(plane);
                 int stride = geometry.PlaneStride(plane);
                 for (int row = 0; row < height; row++)

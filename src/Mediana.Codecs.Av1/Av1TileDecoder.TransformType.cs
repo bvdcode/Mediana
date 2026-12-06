@@ -15,8 +15,8 @@ namespace Mediana.Codecs.Av1
                 int transform;
                 if (inter)
                 {
-                    int row = Math.Max(lumaRow, y4 << 1);
-                    int column = Math.Max(lumaColumn, x4 << 1);
+                    int row = Math.Max(lumaRow, y4 << sequence.ChromaShiftY);
+                    int column = Math.Max(lumaColumn, x4 << sequence.ChromaShiftX);
                     transform = motionBlocks[row * sequence.MiColumns + column].Transform;
                 }
                 else

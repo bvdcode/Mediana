@@ -56,8 +56,7 @@ namespace Mediana.Codecs.Av1
             {
                 angleDelta = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.AngleDeltaOffset + (mode - 1) * 8, 8)) - 3;
             }
-            bool hasChroma = !sequence.Monochrome && !(height == 1 && (row & 1) == 0) &&
-                !(width == 1 && (column & 1) == 0);
+            bool hasChroma = sequence.HasChroma(row, column, width, height);
             Av1ChromaMode chroma = hasChroma ? ReadChromaMode(mode, blockIndex, width, height) : default;
             Span<T> colors = stackalloc T[8];
             int paletteSize = 0;
@@ -83,7 +82,8 @@ namespace Mediana.Codecs.Av1
                 }
             }
             Span<byte> colorMap = paletteSize == 0 ? default : stackalloc byte[width * height * 16];
-            Span<byte> chromaMap = chromaPaletteSize == 0 ? default : stackalloc byte[Math.Max(4, width * 2) * Math.Max(4, height * 2)];
+            Span<byte> chromaMap = chromaPaletteSize == 0 ? default : stackalloc byte[
+                Math.Max(4, (width * 4) >> sequence.ChromaShiftX) * Math.Max(4, (height * 4) >> sequence.ChromaShiftY)];
             if (paletteSize != 0)
             {
                 ReadPaletteTokens(row, column, width * 4, height * 4, paletteSize, colorMap);

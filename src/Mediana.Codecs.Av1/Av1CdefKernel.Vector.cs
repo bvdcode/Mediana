@@ -10,7 +10,7 @@ namespace Mediana.Codecs.Av1
     internal static partial class Av1CdefKernel
     {
         private static void FilterInterior<T>(ReadOnlySpan<T> source, Span<T> output, int stride, int x0,
-            int y0, int side, int primary, int secondary, int primaryShift, int secondaryShift,
+            int y0, int width, int height, int primary, int secondary, int primaryShift, int secondaryShift,
             int primaryParity, int direction, ReadOnlySpan<sbyte> rows, ReadOnlySpan<sbyte> columns) where T : unmanaged
         {
             int primaryIndex = direction * 2;
@@ -27,10 +27,10 @@ namespace Mediana.Codecs.Av1
             Vector128<short> primaryStrength = Vector128.Create((short)primary);
             Vector128<short> secondaryStrength = Vector128.Create((short)secondary);
             Vector128<short> rounding = Vector128.Create((short)8);
-            for (int y = 0; y < side; y++)
+            for (int y = 0; y < height; y++)
             {
                 int start = (y + 2) * stride + x0;
-                Vector128<short> value = Load(source, start, side);
+                Vector128<short> value = Load(source, start, width);
                 Vector128<short> minimum = value;
                 Vector128<short> maximum = value;
                 Vector128<short> sum = Vector128<short>.Zero;
@@ -38,17 +38,17 @@ namespace Mediana.Codecs.Av1
                 {
                     Vector128<short> primaryWeight = Vector128.Create((short)(primaryParity != 0 ? 3 : 4 - 2 * tap));
                     Vector128<short> secondaryWeight = Vector128.Create((short)(2 - tap));
-                    AddPair(source, start, side, offsets[tap * 3], value, primaryStrength, primaryShift,
+                    AddPair(source, start, width, offsets[tap * 3], value, primaryStrength, primaryShift,
                         primaryWeight, ref sum, ref minimum, ref maximum);
-                    AddPair(source, start, side, offsets[tap * 3 + 1], value, secondaryStrength, secondaryShift,
+                    AddPair(source, start, width, offsets[tap * 3 + 1], value, secondaryStrength, secondaryShift,
                         secondaryWeight, ref sum, ref minimum, ref maximum);
-                    AddPair(source, start, side, offsets[tap * 3 + 2], value, secondaryStrength, secondaryShift,
+                    AddPair(source, start, width, offsets[tap * 3 + 2], value, secondaryStrength, secondaryShift,
                         secondaryWeight, ref sum, ref minimum, ref maximum);
                 }
 
                 Vector128<short> sign = Vector128.ShiftRightArithmetic(sum, 15);
                 Vector128<short> filtered = value + Vector128.ShiftRightArithmetic(sum + rounding + sign, 4);
-                Store(output, (y0 + y) * stride + x0, side, Vector128.Min(Vector128.Max(filtered, minimum), maximum));
+                Store(output, (y0 + y) * stride + x0, width, Vector128.Min(Vector128.Max(filtered, minimum), maximum));
             }
         }
 

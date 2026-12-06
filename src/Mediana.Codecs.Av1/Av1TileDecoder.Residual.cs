@@ -11,11 +11,14 @@ namespace Mediana.Codecs.Av1
             bool hasChroma, Av1ChromaMode chroma, scoped Av1PalettePrediction<T> palette,
             Av1TransformSize lumaTransform, bool inter = false)
         {
-            int capacity = lumaTransform.Width * lumaTransform.Height;
+            Av1TransformSize chromaTransform = new(4, 4);
             if (hasChroma && !lossless)
             {
-                capacity = Math.Max(capacity, Math.Min(Math.Max(4, width * 2), 32) * Math.Min(Math.Max(4, height * 2), 32));
+                int chromaWidth = (width * 4) >> sequence.ChromaShiftX;
+                int chromaHeight = (height * 4) >> sequence.ChromaShiftY;
+                chromaTransform = new(Math.Clamp(chromaWidth, 4, 32), Math.Clamp(chromaHeight, 4, 32));
             }
+            int capacity = Math.Max(lumaTransform.Width * lumaTransform.Height, chromaTransform.Width * chromaTransform.Height);
             Span<int> residual = stackalloc int[capacity];
             int lumaEndX = 0;
             int lumaEndY = 0;
@@ -31,19 +34,19 @@ namespace Mediana.Codecs.Av1
                 {
                     for (int plane = 0; plane < planes; plane++)
                     {
-                        int sub = sequence.PlaneShift(plane);
-                        int planeColumn = column >> sub;
-                        int planeRow = row >> sub;
-                        int blockWidth = Math.Max(1, width >> sub);
-                        int blockHeight = Math.Max(1, height >> sub);
+                        int subX = sequence.PlaneShiftX(plane);
+                        int subY = sequence.PlaneShiftY(plane);
+                        int planeColumn = column >> subX;
+                        int planeRow = row >> subY;
+                        int blockWidth = Math.Max(1, width >> subX);
+                        int blockHeight = Math.Max(1, height >> subY);
                         int codedWidth = Math.Min(blockWidth, sequence.PlaneColumns(plane) - planeColumn);
                         int codedHeight = Math.Min(blockHeight, sequence.PlaneRows(plane) - planeRow);
-                        int startX = unitX >> sub;
-                        int startY = unitY >> sub;
-                        int endX = Math.Min(startX + (16 >> sub), codedWidth);
-                        int endY = Math.Min(startY + (16 >> sub), codedHeight);
-                        Av1TransformSize size = plane == 0 ? lumaTransform : lossless ? new(4, 4) :
-                            new(Math.Min(blockWidth * 4, 32), Math.Min(blockHeight * 4, 32));
+                        int startX = unitX >> subX;
+                        int startY = unitY >> subY;
+                        int endX = Math.Min(startX + (16 >> subX), codedWidth);
+                        int endY = Math.Min(startY + (16 >> subY), codedHeight);
+                        Av1TransformSize size = plane == 0 ? lumaTransform : chromaTransform;
                         if (inter && plane == 0 && !lossless)
                         {
                             InterTransformTree(row, column, width, height, startX, startY,
@@ -73,9 +76,8 @@ namespace Mediana.Codecs.Av1
         private void TransformBlock(int plane, int row, int column, int lumaEndX, int lumaEndY, int x, int y, int blockWidth, int blockHeight,
             bool skip, Av1IntraMode prediction, Av1ChromaMode chroma, scoped Av1PalettePrediction<T> palette, Av1TransformSize size, scoped Span<int> residual, bool inter)
         {
-            int sub = sequence.PlaneShift(plane);
-            int x4 = (column >> sub) + x;
-            int y4 = (row >> sub) + y;
+            int x4 = (column >> sequence.PlaneShiftX(plane)) + x;
+            int y4 = (row >> sequence.PlaneShiftY(plane)) + y;
             int mode = prediction.Mode;
             Coefficients(plane, x4, y4, blockWidth, blockHeight, skip, prediction.TransformMode, residual, inter, row, column, size.Width, size.Height);
             int pixelX = x4 * 4;

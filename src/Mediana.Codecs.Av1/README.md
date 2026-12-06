@@ -1,4 +1,4 @@
-Managed AV1 reconstruction covers monochrome and 4:2:0 intra and inter pictures
+Managed AV1 reconstruction covers monochrome, 4:2:0, 4:2:2, 4:4:4 and planar RGB intra and inter pictures
 with lossless or quantized transforms and uniform/nonuniform tile grids inside a
 complete FRAME OBU or separate FRAME_HEADER and TILE_GROUP OBUs with optional
 matching REDUNDANT_FRAME_HEADER OBUs. The public factory accepts version-one av1C configuration or the opening
@@ -8,8 +8,9 @@ OBUs in one access unit. Reference display retains the existing pixel buffer;
 reset and disposal release references independently of returned frames.
 Output keeps native planar samples, packet timing,
 render aspect ratio and codec color labels without copying pixel storage. Main
-supports eight- and ten-bit samples. Professional supports twelve-bit 4:2:0 and
-eight-, ten- and twelve-bit monochrome samples.
+supports eight- and ten-bit samples. High supports eight- and ten-bit 4:4:4
+and planar RGB. Professional covers 4:2:2 and monochrome at eight, ten and
+twelve bits, and 4:2:0, 4:4:4 and planar RGB at twelve bits.
 
 `Av1DecoderOptions.OperatingPointIndex` selects a zero-based operating point
 in the sequence header. The default is point zero. The decoder keeps reference

@@ -113,8 +113,9 @@ namespace Mediana.Codecs.Av1
             above.Slice(startColumn, tileColumns).Clear();
             if (!sequence.Monochrome)
             {
-                CoefficientAbove(1).Slice(startColumn >> 1, tileColumns >> 1).Clear();
-                CoefficientAbove(2).Slice(startColumn >> 1, tileColumns >> 1).Clear();
+                int shift = sequence.ChromaShiftX;
+                CoefficientAbove(1).Slice(startColumn >> shift, tileColumns >> shift).Clear();
+                CoefficientAbove(2).Slice(startColumn >> shift, tileColumns >> shift).Clear();
             }
         }
 
@@ -152,29 +153,17 @@ namespace Mediana.Codecs.Av1
 
         private Span<Av1BlockContext<T>> CoefficientAbove(int plane)
         {
-            int luma = sequence.MiColumns + LeftContexts;
-            int chroma = luma / 2;
-            return plane switch
-            {
-                0 => above,
-                1 => contexts.Slice(luma, sequence.MiColumns / 2),
-                2 => contexts.Slice(luma + chroma, sequence.MiColumns / 2),
-                _ => throw new ArgumentOutOfRangeException(nameof(plane))
-            };
+            if (plane == 0) { return above; }
+            return contexts.Slice(ChromaContextOffset(plane), sequence.PlaneColumns(plane));
         }
 
         private Span<Av1BlockContext<T>> CoefficientLeft(int plane)
         {
-            int luma = sequence.MiColumns + LeftContexts;
-            int chroma = luma / 2;
-            return plane switch
-            {
-                0 => left,
-                1 => contexts.Slice(luma + sequence.MiColumns / 2, LeftContexts / 2),
-                2 => contexts.Slice(luma + chroma + sequence.MiColumns / 2, LeftContexts / 2),
-                _ => throw new ArgumentOutOfRangeException(nameof(plane))
-            };
+            if (plane == 0) { return left; }
+            return contexts.Slice(ChromaContextOffset(plane) + sequence.PlaneColumns(plane), LeftContexts >> sequence.ChromaShiftY);
         }
+
+        private int ChromaContextOffset(int plane) => sequence.MiColumns + LeftContexts + (plane - 1) * sequence.PlaneContextCount(1);
 
         private void Partition(int row, int column, int side)
         {

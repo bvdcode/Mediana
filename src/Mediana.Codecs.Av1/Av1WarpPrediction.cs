@@ -16,10 +16,11 @@ namespace Mediana.Codecs.Av1
             int plane, int x, int y, int width, int height, Av1WarpParameters warp, Av1CompoundBlend<T> blend, int bitDepth = 8) where T : unmanaged, IBinaryInteger<T>
         {
             Av1InterPrecision<T> precision = new(bitDepth);
-            int sub = target.PlaneShift(plane);
+            int subX = target.PlaneShiftX(plane);
+            int subY = target.PlaneShiftY(plane);
             Av1SequenceHeader source = reference.PixelGeometry;
-            int lastX = ((source.Width + sub) >> sub) - 1;
-            int lastY = ((source.Height + sub) >> sub) - 1;
+            int lastX = source.PlaneVisibleWidth(plane) - 1;
+            int lastY = source.PlaneVisibleHeight(plane) - 1;
             int sourceStride = source.PlaneStride(plane);
             ReadOnlySpan<T> pixels = MemoryMarshal.Cast<byte, T>(reference.Pixels.Memory.Span)[source.PlaneOffset(plane)..];
             Span<int> intermediate = stackalloc int[15 * 8];
@@ -27,10 +28,10 @@ namespace Mediana.Codecs.Av1
             {
                 for (int blockX = 0; blockX < width; blockX += 8)
                 {
-                    int srcX = (x + blockX + 4) << sub;
-                    int srcY = (y + blockY + 4) << sub;
-                    long positionX = ((long)warp.A * srcX + (long)warp.B * srcY + warp.X) >> sub;
-                    long positionY = ((long)warp.C * srcX + (long)warp.D * srcY + warp.Y) >> sub;
+                    int srcX = (x + blockX + 4) << subX;
+                    int srcY = (y + blockY + 4) << subY;
+                    long positionX = ((long)warp.A * srcX + (long)warp.B * srcY + warp.X) >> subX;
+                    long positionY = ((long)warp.C * srcX + (long)warp.D * srcY + warp.Y) >> subY;
                     int ix = (int)(positionX >> 16);
                     int iy = (int)(positionY >> 16);
                     int fractionX = (int)positionX & 65472;

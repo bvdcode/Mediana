@@ -19,11 +19,12 @@ namespace Mediana.Codecs.Av1
             int offset = sequence.PlaneOffset(plane);
             int reconstructionWidth = Math.Min(width, stride - x);
             int reconstructionHeight = Math.Min(height, sequence.PlaneStorageHeight(plane) - y);
-            int sub = sequence.PlaneShift(plane);
-            bool hasTop = y > (bounds.RowStart * 4 >> sub);
-            bool hasLeft = x > (bounds.ColumnStart * 4 >> sub);
-            int maximumX = (bounds.ColumnEnd * 4 >> sub) - 1;
-            int maximumY = (bounds.RowEnd * 4 >> sub) - 1;
+            int subX = sequence.PlaneShiftX(plane);
+            int subY = sequence.PlaneShiftY(plane);
+            bool hasTop = y > (bounds.RowStart * 4 >> subY);
+            bool hasLeft = x > (bounds.ColumnStart * 4 >> subX);
+            int maximumX = (bounds.ColumnEnd * 4 >> subX) - 1;
+            int maximumY = (bounds.RowEnd * 4 >> subY) - 1;
             Span<T> top = stackalloc T[(width + height) * 2 + 2];
             Span<T> prior = stackalloc T[(width + height) * 2 + 2];
             bool topRight = IsDecoded(plane, (x >> 2) + (width >> 2), (y >> 2) - 1);
@@ -78,11 +79,12 @@ namespace Mediana.Codecs.Av1
         {
             int stride = sequence.PlaneStride(plane);
             int offset = sequence.PlaneOffset(plane);
-            int sub = sequence.PlaneShift(plane);
-            bool hasTop = y > (bounds.RowStart * 4 >> sub);
-            bool hasLeft = x > (bounds.ColumnStart * 4 >> sub);
-            int maximumX = (bounds.ColumnEnd * 4 >> sub) - 1;
-            int maximumY = (bounds.RowEnd * 4 >> sub) - 1;
+            int subX = sequence.PlaneShiftX(plane);
+            int subY = sequence.PlaneShiftY(plane);
+            bool hasTop = y > (bounds.RowStart * 4 >> subY);
+            bool hasLeft = x > (bounds.ColumnStart * 4 >> subX);
+            int maximumX = (bounds.ColumnEnd * 4 >> subX) - 1;
+            int maximumY = (bounds.RowEnd * 4 >> subY) - 1;
             int sum = 0;
             int count = 0;
             if (hasLeft)

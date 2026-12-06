@@ -107,7 +107,7 @@ namespace Mediana.Codecs.Av1
             block.FilterY = (byte)filterY;
             block.FilterX = (byte)filterX;
             StoreMotion(row, column, width, height, block);
-            bool hasChroma = !sequence.Monochrome && !(height == 1 && (row & 1) == 0) && !(width == 1 && (column & 1) == 0);
+            bool hasChroma = sequence.HasChroma(row, column, width, height);
             PredictInter(row, column, width, height, hasChroma, block, pictures, compoundPrediction, warp);
             if (block.MotionMode == 1) { PredictOverlap(row, column, width, height, hasChroma, pictures); }
             if (intra.Enabled) { BlendInterIntra(row, column, width, height, hasChroma, intra); }

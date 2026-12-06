@@ -60,9 +60,8 @@ namespace Mediana.Codecs.Av1.Tests
             int expectedPosition = 0;
             for (int plane = 0; plane < (geometry.Monochrome ? 1 : 3); plane++)
             {
-                int sub = geometry.PlaneShift(plane);
-                int planeWidth = (geometry.Width + sub) >> sub;
-                int planeHeight = (geometry.Height + sub) >> sub;
+                int planeWidth = geometry.PlaneVisibleWidth(plane);
+                int planeHeight = geometry.PlaneVisibleHeight(plane);
                 int stride = geometry.PlaneStride(plane);
                 int offset = geometry.PlaneOffset(plane);
                 for (int y = 0; y < planeHeight; y++)

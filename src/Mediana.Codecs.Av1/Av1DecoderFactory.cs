@@ -8,9 +8,9 @@ using Mediana.Formats;
 
 namespace Mediana.Codecs.Av1
 {
-    /// <summary>Decodes monochrome and 4:2:0 AV1 intra and inter pictures at eight, ten and twelve bits.
+    /// <summary>Decodes AV1 Main, High and Professional intra and inter pictures at eight, ten and twelve bits.
     /// An access unit may contain hidden references and one visible picture per spatial layer of the selected operating point.
-    /// Monochrome and 4:2:0 output preserve native samples, color labels, render aspect ratio and packet timing.
+    /// Monochrome, YUV and planar RGB outputs preserve native samples, color labels, render aspect ratio and packet timing.
     /// Optional reconstruction tools outside this coverage fail explicitly.
     /// Input packets are borrowed; output frames own independent buffer leases. Calls must not overlap.</summary>
     public class Av1DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory

@@ -26,11 +26,12 @@ namespace Mediana.Codecs.Av1
             if (!mask.IsEmpty) { Av1WedgeMask.Initialize(mask, width * 4, height * 4, prediction.WedgeIndex, 0); }
             for (int plane = 0; plane < (hasChroma ? 3 : 1); plane++)
             {
-                int sub = sequence.PlaneShift(plane);
-                int planeWidth = (width * 4) >> sub;
-                int planeHeight = (height * 4) >> sub;
-                int x = (column * 4) >> sub;
-                int y = (row * 4) >> sub;
+                int subX = sequence.PlaneShiftX(plane);
+                int subY = sequence.PlaneShiftY(plane);
+                int planeWidth = (width * 4) >> subX;
+                int planeHeight = (height * 4) >> subY;
+                int x = (column * 4) >> subX;
+                int y = (row * 4) >> subY;
                 int stride = sequence.PlaneStride(plane);
                 int visibleWidth = Math.Min(planeWidth, stride - x);
                 int visibleHeight = Math.Min(planeHeight, sequence.PlaneStorageHeight(plane) - y);
@@ -46,7 +47,7 @@ namespace Mediana.Codecs.Av1
                     for (int dx = 0; dx < visibleWidth; dx++)
                     {
                         int weight = mask.IsEmpty ? Av1InterIntraMask.Weight(prediction.Mode, planeWidth, planeHeight, dy, dx)
-                            : Av1MaskSampling.Weight(mask, width * 4, sub, dy, dx);
+                            : Av1MaskSampling.Weight(mask, width * 4, subX, subY, dy, dx);
                         target[dx] = T.CreateTruncating((weight * int.CreateTruncating(target[dx]) + (64 - weight) * int.CreateTruncating(inter[dy * visibleWidth + dx]) + 32) >> 6);
                     }
                 }

@@ -25,7 +25,8 @@ namespace Mediana.Codecs.Av1
             Convolve(destination, target, first, plane, x, y, width, height, motion, new(prediction, bitDepth: bitDepth), predictionWidth, predictionHeight, firstWarp, bitDepth);
             motion.Row = motion.SecondRow;
             motion.Column = motion.SecondColumn;
-            Convolve(destination, target, second, plane, x, y, width, height, motion, new(prediction, compound, mask, maskStride, target.PlaneShift(plane), bitDepth), predictionWidth, predictionHeight, secondWarp, bitDepth);
+            Av1CompoundBlend<T> blend = new(prediction, compound, mask, maskStride, target.PlaneShiftX(plane), target.PlaneShiftY(plane), plane == 0, bitDepth);
+            Convolve(destination, target, second, plane, x, y, width, height, motion, blend, predictionWidth, predictionHeight, secondWarp, bitDepth);
         }
 
         private static void Convolve<T>(Av1PredictionDestination<T> destination, Av1SequenceHeader target, Av1StoredPicture reference,
@@ -43,15 +44,16 @@ namespace Mediana.Codecs.Av1
             {
                 throw new InvalidDataException("The AV1 reference scaling ratio exceeds the permitted range.");
             }
-            int sub = target.PlaneShift(plane);
-            int sourceWidth = (source.Width + sub) >> sub;
-            int sourceHeight = (source.Height + sub) >> sub;
+            int subX = target.PlaneShiftX(plane);
+            int subY = target.PlaneShiftY(plane);
+            int sourceWidth = source.PlaneVisibleWidth(plane);
+            int sourceHeight = source.PlaneVisibleHeight(plane);
             int sourceStride = source.PlaneStride(plane);
             ReadOnlySpan<T> pixels = MemoryMarshal.Cast<byte, T>(reference.Pixels.Memory.Span)[source.PlaneOffset(plane)..];
             int scaleX = ((source.Width << 14) + target.Width / 2) / target.Width;
             int scaleY = ((source.Height << 14) + target.Height / 2) / target.Height;
-            int startX = Scale(x, motion.Column, sub, scaleX);
-            int startY = Scale(y, motion.Row, sub, scaleY);
+            int startX = Scale(x, motion.Column, subX, scaleX);
+            int startY = Scale(y, motion.Row, subY, scaleY);
             int stepX = (scaleX + 8) >> 4;
             int stepY = (scaleY + 8) >> 4;
             const int unitStep = Av1InterpolationKernel.UnitStep;

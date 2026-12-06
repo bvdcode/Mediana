@@ -10,7 +10,7 @@ namespace Mediana.Codecs.Av1
     internal static partial class Av1CdefKernel
     {
         internal static void Filter<T>(ReadOnlySpan<T> source, Span<T> output, int stride, int planeWidth, int planeHeight,
-            int x0, int y0, int side, int primary, int secondary, int damping, int direction, int bitDepth = 8, int? lumaVariance = null) where T : unmanaged, IBinaryInteger<T>
+            int x0, int y0, int width, int height, int primary, int secondary, int damping, int direction, int bitDepth = 8, int? lumaVariance = null) where T : unmanaged, IBinaryInteger<T>
         {
             int coefficientShift = bitDepth switch
             {
@@ -34,17 +34,17 @@ namespace Mediana.Codecs.Av1
             int secondaryShift = secondary == 0 ? 0 : Math.Max(0, damping - BitOperations.Log2((uint)secondary));
             ReadOnlySpan<sbyte> rows = [-1, -2, 0, -1, 0, 0, 0, 1, 1, 2, 1, 2, 1, 2, 1, 2];
             ReadOnlySpan<sbyte> columns = [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 0, 1, 0, 0, 0, -1];
-            if (Vector128.IsHardwareAccelerated && side is 4 or 8 &&
+            if (Vector128.IsHardwareAccelerated && width is 4 or 8 &&
                 (typeof(T) == typeof(byte) || typeof(T) == typeof(ushort)) &&
-                x0 >= 2 && y0 >= 2 && x0 <= planeWidth - side - 2 && y0 <= planeHeight - side - 2)
+                x0 >= 2 && y0 >= 2 && x0 <= planeWidth - width - 2 && y0 <= planeHeight - height - 2)
             {
-                FilterInterior(source, output, stride, x0, y0, side, primary, secondary, primaryShift,
+                FilterInterior(source, output, stride, x0, y0, width, height, primary, secondary, primaryShift,
                     secondaryShift, primaryParity, direction, rows, columns);
                 return;
             }
-            for (int y = 0; y < side; y++)
+            for (int y = 0; y < height; y++)
             {
-                for (int x = 0; x < side; x++)
+                for (int x = 0; x < width; x++)
                 {
                     int value = int.CreateTruncating(source[(y + 2) * stride + x0 + x]);
                     int minimum = value;

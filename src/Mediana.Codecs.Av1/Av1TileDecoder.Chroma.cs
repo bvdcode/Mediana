@@ -10,7 +10,7 @@ namespace Mediana.Codecs.Av1
         private Av1ChromaMode ReadChromaMode(int lumaMode, int blockIndex, int width, int height)
         {
             bool cfl = lossless
-                ? Math.Max(1, width >> 1) == 1 && Math.Max(1, height >> 1) == 1
+                ? (width >> sequence.ChromaShiftX) <= 1 && (height >> sequence.ChromaShiftY) <= 1
                 : Math.Max(width, height) * 4 <= Av1SequenceHeader.MaximumCflLumaExtent;
             int mode;
             if (cfl)
@@ -50,23 +50,30 @@ namespace Mediana.Codecs.Av1
         private void PredictChromaFromLuma(int plane, int x, int y, int alpha, int maximumX, int maximumY, int width, int height)
         {
             Span<int> luma = stackalloc int[width * height];
+            int subX = sequence.ChromaShiftX;
+            int subY = sequence.ChromaShiftY;
+            int stride = sequence.Stride;
+            int rowDistance = stride * subY;
+            int lastX = maximumX - (1 << subX);
+            int lastY = maximumY - (1 << subY);
             int sum = 0;
             for (int row = 0; row < height; row++)
             {
-                int sourceY = Math.Min((y + row) * 2, maximumY - 2);
+                int sourceY = Math.Min((y + row) << subY, lastY) * stride;
                 for (int column = 0; column < width; column++)
                 {
-                    int sourceX = Math.Min((x + column) * 2, maximumX - 2);
-                    int top = sourceY * sequence.Stride + sourceX;
-                    int bottom = top + sequence.Stride;
-                    int value = (int.CreateTruncating(output[top]) + int.CreateTruncating(output[top + 1]) + int.CreateTruncating(output[bottom]) + int.CreateTruncating(output[bottom + 1])) * 2;
+                    int sourceX = Math.Min((x + column) << subX, lastX);
+                    int top = sourceY + sourceX;
+                    int bottom = top + rowDistance;
+                    int value = (int.CreateTruncating(output[top]) + int.CreateTruncating(output[top + subX]) +
+                        int.CreateTruncating(output[bottom]) + int.CreateTruncating(output[bottom + subX])) * 2;
                     luma[row * width + column] = value;
                     sum += value;
                 }
             }
             int average = (sum + width * height / 2) / (width * height);
             int offset = sequence.PlaneOffset(plane);
-            int stride = sequence.PlaneStride(plane);
+            stride = sequence.PlaneStride(plane);
             for (int row = 0; row < Math.Min(height, sequence.PlaneHeight(plane) - y); row++)
             {
                 Span<T> target = output.Slice(offset + (y + row) * stride + x, Math.Min(width, stride - x));

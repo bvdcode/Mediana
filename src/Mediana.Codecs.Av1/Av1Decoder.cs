@@ -112,13 +112,15 @@ namespace Mediana.Codecs.Av1
             {
                 case 8:
                     Av1GrainSynthesis.Apply(grain, header.PixelGeometry.Width, header.PixelGeometry.Height, header.PixelGeometry.Monochrome,
-                        header.Geometry.MatrixCoefficients == 0, picture.Pixels.Memory.Span, planes!, display.Span, displayPlanes!, allocator, cancellationToken);
+                        header.Geometry.MatrixCoefficients == 0, picture.Pixels.Memory.Span, planes!, display.Span, displayPlanes!, allocator, cancellationToken,
+                        header.PixelGeometry.ChromaShiftX, header.PixelGeometry.ChromaShiftY);
                     break;
                 case 10:
                 case 12:
                     Av1GrainSynthesis.Apply(grain, header.PixelGeometry.Width, header.PixelGeometry.Height, header.PixelGeometry.BitDepth, header.PixelGeometry.Monochrome,
                         header.Geometry.MatrixCoefficients == 0, MemoryMarshal.Cast<byte, ushort>(picture.Pixels.Memory.Span), planes!,
-                        MemoryMarshal.Cast<byte, ushort>(display.Span), displayPlanes!, allocator, cancellationToken);
+                        MemoryMarshal.Cast<byte, ushort>(display.Span), displayPlanes!, allocator, cancellationToken,
+                        header.PixelGeometry.ChromaShiftX, header.PixelGeometry.ChromaShiftY);
                     break;
                 default:
                     throw new InvalidDataException("The AV1 grain sample depth is invalid.");
