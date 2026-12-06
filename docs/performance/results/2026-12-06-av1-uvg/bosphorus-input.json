@@ -1,0 +1,16 @@
+{
+  "archive": "Bosphorus_1920x1080_120fps_420_8bit_YUV_RAW.7z",
+  "archive_sha256": "e73a54088e88e6465f578625d185933e85c3209ab7105deb755a8b8918b78cab",
+  "member": "Bosphorus_1920x1080_120fps_420_8bit_YUV.yuv",
+  "source_frame_rate": 120,
+  "frame_range": [
+    0,
+    480
+  ],
+  "frame_step": 4,
+  "output": "bosphorus-1080p30-4s.y4m",
+  "frames": 120,
+  "frame_rate": 30,
+  "sha256": "39b219661ed036f89a6c7ee8dd3cd5f82d966a50b1ad9a51c2c0c7582db0302a",
+  "bytes": 373248766
+}
