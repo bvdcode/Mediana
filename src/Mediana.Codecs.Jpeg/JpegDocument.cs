@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using System.Buffers.Binary;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
@@ -39,7 +40,7 @@ namespace Mediana.Codecs.Jpeg
         internal void RecoverFinalRestart(int expected)
         {
             ReadOnlySpan<byte> remaining = reader.Encoded.Span[reader.Position..];
-            if (remaining.Length == 4 && remaining[0] == 255 && remaining[1] == 208 + expected
+            if (options.ValidationMode.AllowsRecovery() && remaining.Length == 4 && remaining[0] == 255 && remaining[1] == 208 + expected
                 && remaining[2] == 255 && remaining[3] == 217)
             {
                 reader.NextMarker();

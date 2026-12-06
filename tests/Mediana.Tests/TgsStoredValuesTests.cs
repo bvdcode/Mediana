@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Codecs;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
@@ -16,18 +17,18 @@ namespace Mediana.Tests
         public void ExplicitPoliciesPreserveStoredAnimationAndDiagnoseEachOmission() => TgsStoredValuesTestInput.Verify();
 
         [Fact]
-        public void DefaultReaderStillRejectsMalformedPuppetKeysAndExpressions()
+        public void StrictReaderRejectsMalformedPuppetKeysAndExpressions()
         {
-            Assert.Throws<InvalidDataException>(() => TgsReader.Read(TgsStoredValuesTestInput.Create(true, false)));
-            Assert.Throws<NotSupportedException>(() => TgsReader.Read(TgsStoredValuesTestInput.Create(false, true)));
-            Assert.Throws<NotSupportedException>(() => TgsReader.Read(TgsStoredValuesTestInput.Encoded, new() { IgnorePuppetEffects = true }));
-            Assert.Throws<InvalidDataException>(() => TgsReader.Read(TgsStoredValuesTestInput.Encoded, new() { IgnoreExpressions = true }));
+            Assert.Throws<InvalidDataException>(() => TgsReader.Read(TgsStoredValuesTestInput.Create(true, false), new() { ValidationMode = MediaValidationMode.Strict }));
+            Assert.Throws<NotSupportedException>(() => TgsReader.Read(TgsStoredValuesTestInput.Create(false, true), new() { ValidationMode = MediaValidationMode.Strict }));
+            Assert.Throws<NotSupportedException>(() => TgsReader.Read(TgsStoredValuesTestInput.Encoded, new() { IgnoreExpressions = false }));
+            Assert.Throws<InvalidDataException>(() => TgsReader.Read(TgsStoredValuesTestInput.Encoded, new() { IgnorePuppetEffects = false }));
         }
 
         [Fact]
         public void NamedPuppetRemainsUnsupportedWithoutExplicitOmission()
         {
-            TgsDocument document = Read("\"ef\":[{\"ty\":34,\"mn\":\"ADBE FreePin3\",\"ef\":[{\"ty\":0,\"v\":{\"k\":1}}]}]", new());
+            TgsDocument document = Read("\"ef\":[{\"ty\":34,\"mn\":\"ADBE FreePin3\",\"ef\":[{\"ty\":0,\"v\":{\"k\":1}}]}]", new() { ValidationMode = MediaValidationMode.Strict });
             Assert.Single(document.UnsupportedFeatures);
             Assert.Throws<NotSupportedException>(() => TgsRenderer.RenderFrame(document, 0));
         }

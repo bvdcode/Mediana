@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using System.Buffers.Binary;
 using System.Text.Json;
 using Mediana.Codecs;
@@ -21,7 +22,7 @@ namespace Mediana.Tests
         internal static async Task VerifyUnalignedOffsetsAsync(string root)
         {
             byte[] aligned = await File.ReadAllBytesAsync(Path.Combine(root, "sequential-II-6.jpg"));
-            JpegDecodeOptions options = new() { AllowUnalignedExifOffsets = true };
+            JpegDecodeOptions options = new();
             JpegImageDecoder decoder = new(options);
             MediaBufferAllocator allocator = new(1024 * 1024);
             using (VideoFrame expected = await new JpegImageDecoder().DecodeAsync(aligned, new(), allocator))
@@ -29,9 +30,9 @@ namespace Mediana.Tests
                 foreach (ushort tag in new ushort[] { 34665, 282 })
                 {
                     byte[] input = Unalign(aligned, tag);
-                    await RejectAsync<InvalidDataException>(input);
+                    await RejectAsync<InvalidDataException>(input, options: new() { ValidationMode = MediaValidationMode.Strict });
                     bool rejected = false;
-                    try { await new JpegImageDecoder().ReadInfoAsync(input); }
+                    try { await new JpegImageDecoder(new() { ValidationMode = MediaValidationMode.Strict }).ReadInfoAsync(input); }
                     catch (InvalidDataException) { rejected = true; }
                     Require(rejected);
                     Core.Metadata.ImageInfo info = await decoder.ReadInfoAsync(input);
@@ -105,9 +106,9 @@ namespace Mediana.Tests
                     foreach (bool jfifFirst in new[] { false, true })
                     {
                         byte[] conflicting = WithJfif(input, jfifFirst);
-                        await RejectAsync<InvalidDataException>(conflicting);
+                        await RejectAsync<InvalidDataException>(conflicting, options: new() { ValidationMode = MediaValidationMode.Strict });
                         bool strictHeader = false;
-                        try { await new JpegImageDecoder().ReadInfoAsync(conflicting); }
+                        try { await new JpegImageDecoder(new() { ValidationMode = MediaValidationMode.Strict }).ReadInfoAsync(conflicting); }
                         catch (InvalidDataException) { strictHeader = true; }
                         Require(strictHeader);
                         List<string> warnings = [];
@@ -235,7 +236,7 @@ namespace Mediana.Tests
             await RejectAsync<InvalidDataException>(JpegTestData.Insert(input, 224, jfif));
             byte[] cosited = await File.ReadAllBytesAsync(Path.Combine(root, "cosited-s2.jpg"));
             jfif[11] = 1;
-            await RejectAsync<InvalidDataException>(JpegTestData.Insert(cosited, 224, jfif));
+            await RejectAsync<InvalidDataException>(JpegTestData.Insert(cosited, 224, jfif), options: new() { ValidationMode = MediaValidationMode.Strict });
         }
 
         internal static async Task VerifyColorAsync(string root)

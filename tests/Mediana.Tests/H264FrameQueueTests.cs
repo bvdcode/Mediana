@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
@@ -127,11 +128,17 @@ namespace Mediana.Tests
                 Vui = null
             };
             Assert.Equal(new H264PictureBufferLimits(5, 5), H264PictureBufferLimits.Read(sequence));
-            Assert.Throws<InvalidDataException>(() => H264PictureBufferLimits.Read(sequence with { ReferenceFrames = 6 }));
-            Assert.Throws<InvalidDataException>(() => H264PictureBufferLimits.Read(sequence with
+            Assert.Equal(new H264PictureBufferLimits(16, 16, true), H264PictureBufferLimits.Read(sequence with { ReferenceFrames = 6 }));
+            Assert.Throws<InvalidDataException>(() => H264PictureBufferLimits.Read(sequence with { ReferenceFrames = 6 }, MediaValidationMode.Strict));
+            Assert.Equal(new H264PictureBufferLimits(6, 6, true), H264PictureBufferLimits.Read(sequence with
             {
                 Vui = new H264VuiParameters { MaxReorderFrames = 6, MaxDecodedFrameBuffering = 6 }
             }));
+            Assert.Throws<InvalidDataException>(() => H264PictureBufferLimits.Read(sequence with
+            {
+                Vui = new H264VuiParameters { MaxReorderFrames = 7, MaxDecodedFrameBuffering = 6 }
+            }));
+            Assert.Throws<InvalidDataException>(() => H264PictureBufferLimits.Read(sequence with { ReferenceFrames = 17 }));
             Assert.Throws<NotSupportedException>(() => H264PictureBufferLimits.Read(sequence with { Level = 99 }));
             sequence = Header().Sequence with { Profile = 66, Level = 11, WidthInMbs = 15, HeightInMapUnits = 15, Vui = null };
             Assert.Equal(new H264PictureBufferLimits(4, 4), H264PictureBufferLimits.Read(sequence));

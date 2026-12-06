@@ -39,9 +39,7 @@ namespace Mediana.Cli
         private static readonly JpegImageDecoder Jpeg = new(new()
         {
             MaximumEncodedBytes = CommandImageResources.MaximumBufferLength,
-            MaximumPixels = CommandImageResources.MaximumRgbaPixels,
-            ChromaConflictPolicy = JpegChromaConflictPolicy.UseJfif,
-            AllowUnalignedExifOffsets = true
+            MaximumPixels = CommandImageResources.MaximumRgbaPixels
         });
 
         public static MediaEngine CreateVisual(ILogger logger) => AddDecoders(ContainerEngineFactory.CreateVideoBuilder(logger, Mediana.Containers.Mp4.Mp4TimestampMode.LinearMovie)).Build();
@@ -66,7 +64,6 @@ namespace Mediana.Cli
         private static WordReaderOptions DocumentReaderOptions() => new()
         {
             Package = CommandImageResources.PackageOptions,
-            AllowFractionalMeasurements = true,
             DefaultPageSize = WordPageSize.A4
         };
 
@@ -111,8 +108,6 @@ namespace Mediana.Cli
 
         public static TgsImageDecoder CreateTgs(int? width = null) => new(new()
         {
-            IgnorePuppetEffects = true,
-            IgnoreExpressions = true,
             MaximumInputBytes = CommandImageResources.MaximumBufferLength,
             MaximumJsonBytes = CommandImageResources.MaximumBufferLength
         }, CommandImageResources.DrawingOptions(width));

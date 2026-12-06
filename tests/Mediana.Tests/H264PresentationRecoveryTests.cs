@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Codecs.H264;
 using Mediana.Containers.Mp4;
 using Mediana.Core.Memory;
@@ -17,11 +18,11 @@ namespace Mediana.Tests
             H264PresentationRecoveryTestInput.VerifyAsync(Root);
 
         [Fact]
-        public async Task DefaultDecoderRejectsContradictoryHintsWithoutWarningsOrRetainedBuffers()
+        public async Task StrictDecoderRejectsContradictoryHintsWithoutWarningsOrRetainedBuffers()
         {
             List<string> warnings = [];
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
-                .AddVideoDecoder(new H264DecoderFactory(null, warnings.Add)).Build();
+                .AddVideoDecoder(new H264DecoderFactory(new() { ValidationMode = MediaValidationMode.Strict }, warnings.Add)).Build();
             MediaBufferAllocator allocator = new(4 * 1024 * 1024);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(Root, "avc-interlaced.mp4")));
             await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0);

@@ -19,6 +19,9 @@ namespace Mediana.Codecs.H264
         private H264FrameQueue frames = new(allocator);
         private H264PictureOrderState order = new();
         private MediaTimestamp? presentationStart;
+        private H264SequenceParameterSet? checkedBufferLevel;
+        private bool reportedBufferLevel;
+        private bool reportedSpsPadding;
         private bool reportedPictureTiming;
         private bool inputCompleted;
         private bool endStream;
@@ -174,7 +177,7 @@ namespace Mediana.Codecs.H264
         {
             IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, cancellationToken);
             H264SliceHeader header = slices[0].Header;
-            string? reason = H264Support.GetUnsupportedReason(unit.Configuration);
+            string? reason = H264Support.GetUnsupportedReason(unit.Configuration, options.ValidationMode);
             foreach (H264SliceRegion slice in slices)
             {
                 reason ??= H264Support.GetUnsupportedReason(slice.Header);
@@ -183,6 +186,12 @@ namespace Mediana.Codecs.H264
             {
                 throw new NotSupportedException(reason);
             }
+            if (warningHandler is not null && unit.Configuration.RecoveredSpsZeroPadding && !reportedSpsPadding)
+            {
+                warningHandler(H264SequenceParser.PaddingWarning);
+                reportedSpsPadding = true;
+            }
+            ReportUnderstatedBufferLevel(header.Sequence);
             H264PictureOrderState nextOrder = order.Advance(header);
             H264PictureTiming? timing = H264SeiReader.ReadPictureTiming(unit.PictureTimingNal.Span, header.Sequence.Vui, cancellationToken);
             VideoFramePresentation presentation = H264Presentation.Create(header, nextOrder.Current, timing,
@@ -229,6 +238,21 @@ namespace Mediana.Codecs.H264
                 {
                     frame?.Dispose();
                 }
+            }
+        }
+
+        private void ReportUnderstatedBufferLevel(H264SequenceParameterSet sequence)
+        {
+            if (warningHandler is null || reportedBufferLevel || ReferenceEquals(checkedBufferLevel, sequence))
+            {
+                return;
+            }
+            checkedBufferLevel = sequence;
+            H264PictureBufferLimits limits = H264PictureBufferLimits.Read(sequence, options.ValidationMode);
+            if (limits.ExceedsDeclaredLevel)
+            {
+                warningHandler($"H.264 level_idc {sequence.Level} understates the decoded picture buffer for the coded {sequence.CodedWidth}x{sequence.CodedHeight} picture. Decoding uses a buffer bound of {limits.DecodedFrames} frame(s) with a reorder depth of {limits.ReorderFrames}.");
+                reportedBufferLevel = true;
             }
         }
 

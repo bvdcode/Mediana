@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Containers.Matroska
 {
     public record MatroskaReadOptions
     {
+        public MediaValidationMode ValidationMode { get; init; }
+
         public int MaxHeaderBytes { get; init; } = int.MaxValue;
         /// <summary>Aggregate Info/Tracks payloads and attachment declarations, excluding FileData bytes.</summary>
         public int MaxMetadataBytes { get; init; } = int.MaxValue;
@@ -26,7 +30,7 @@ namespace Mediana.Containers.Matroska
         /// EBML header and parsed Info/Tracks metadata CRCs are always checked.</summary>
         public bool VerifyMediaChecksums { get; init; }
         /// <summary>Accepts an all-zero suffix outside the declared Segment boundary.</summary>
-        public bool AllowTrailingZeroPadding { get; init; }
+        public bool AllowTrailingZeroPadding { get => ValidationMode.AllowsRecovery() && field; init; } = true;
         /// <summary>Receives diagnostics when an enabled compatibility rule is applied.</summary>
         public Action<string>? WarningHandler { get; init; }
 

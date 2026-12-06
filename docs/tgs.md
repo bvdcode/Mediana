@@ -25,14 +25,12 @@ or elapsed time. Features include 2D shapes, keyframes, transforms, gradients,
 precompositions, repeaters, merge/round/offset paths, trim paths, masks, mattes,
 blend modes and supported effects.
 
-The default reader rejects programmatic expressions and the default renderer
-rejects unsupported visual effects. `TgsReaderOptions.IgnoreExpressions` explicitly
-uses stored property values and keyframes without executing expression code;
-properties without stored values remain errors. `IgnorePuppetEffects` explicitly
-omits named `ADBE FreePin3` Puppet deformation. Both options default to false and
-report their omissions through `TgsDocument.Warnings` and decoded-frame warnings.
-The CLI enables both options for ordinary image conversion and `image tgs`,
-logging one warning for each kind of omission present in the input.
+The default reader renders expression-bearing properties using their stored
+values and keyframes. A property without a stored value remains an error.
+The reader omits named `ADBE FreePin3` Puppet deformation. Both decisions are
+reported through `TgsDocument.Warnings` and decoded-frame warnings.
+Strict mode rejects these inputs. In compatible mode, `IgnoreExpressions` and
+`IgnorePuppetEffects` can also be disabled independently.
 Invalid keyframe times inside omitted Puppet data are not interpreted or repaired;
 all input size, nesting, item-count and finite-number checks still apply.
 Text/image/external-asset layers, 3D scenes, property
@@ -46,7 +44,7 @@ Compressed pixel references are verified against their stored hashes.
 The three layer-control frames reflect .NET 11 preserving a 0.001-degree
 rotation that .NET 10 rounded to zero. A geometric sampling test checks this
 boundary independently of the stored images. Four expression-bearing
-compositions are rejection cases for the default reader. Three
+compositions are rejection cases for the strict reader. Three
 original synthetic animations also produce equal output from JSON and gzip at
 four positions each. Timing, frame limits, cancellation and malformed input
 bounds are checked separately. The hashes are renderer regression references,

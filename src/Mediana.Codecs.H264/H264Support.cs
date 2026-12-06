@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Video;
 
 namespace Mediana.Codecs.H264
@@ -36,7 +37,7 @@ namespace Mediana.Codecs.H264
             };
         }
 
-        public static string? GetUnsupportedReason(H264Configuration configuration)
+        public static string? GetUnsupportedReason(H264Configuration configuration, MediaValidationMode validationMode = MediaValidationMode.Compatible)
         {
             foreach (H264PictureParameterSet picture in configuration.Pictures.Values)
             {
@@ -59,13 +60,13 @@ namespace Mediana.Codecs.H264
                 {
                     return "Different top and bottom field chroma locations cannot be represented in a progressive video format.";
                 }
-                H264PictureBufferLimits.Read(sequence);
-                VideoScanMode validationMode = sequence.FrameMbsOnly switch
+                H264PictureBufferLimits.Read(sequence, validationMode);
+                VideoScanMode scanMode = sequence.FrameMbsOnly switch
                 {
                     true => VideoScanMode.Progressive,
                     false => VideoScanMode.TopField
                 };
-                H264VideoFormat.Create(sequence, scanMode: validationMode);
+                H264VideoFormat.Create(sequence, scanMode: scanMode);
             }
             return null;
         }

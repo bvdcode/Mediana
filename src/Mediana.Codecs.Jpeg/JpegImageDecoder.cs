@@ -87,6 +87,7 @@ namespace Mediana.Codecs.Jpeg
             request.Validate(Features);
             JpegDecodeOptions limits = request.MaximumPixels is int maximum ? new()
             {
+                ValidationMode = options.ValidationMode,
                 ContainerColorSpace = options.ContainerColorSpace,
                 ContainerExifOrientation = options.ContainerExifOrientation,
                 MaximumPixels = Math.Min(maximum, options.MaximumPixels),

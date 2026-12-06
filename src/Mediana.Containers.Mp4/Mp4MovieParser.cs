@@ -26,6 +26,7 @@ namespace Mediana.Containers.Mp4
             List<IMp4SampleIndex> tables = [];
             Mp4Box? fragmentDefaults = movie.Optional("mvex");
             HashSet<uint> trackIds = [];
+            Mp4SampleDescriptionParser descriptions = new(budget, quickTime, options);
             int? selectedIndex = selection?.StreamIndex;
             foreach (Mp4Box box in movie.Boxes.Where(box => box.Type == "trak"))
             {
@@ -72,7 +73,7 @@ namespace Mediana.Containers.Mp4
                 Mp4BoxCollection mediaInfo = new(media.Required("minf").Payload, budget);
                 ValidateDataReference(mediaInfo, budget);
                 Mp4BoxCollection sampleBoxes = new(mediaInfo.Required("stbl").Payload, budget);
-                Mp4SampleDescription description = Mp4SampleDescriptionParser.Parse(sampleBoxes.Required("stsd"), kind, budget, quickTime, configure);
+                Mp4SampleDescription description = descriptions.Parse(sampleBoxes.Required("stsd"), kind, streamIndex, configure, selection is null);
                 if (description.Configuration.Length > options.MaxCodecConfigurationBytes)
                 {
                     throw new NotSupportedException("The MP4 codec configuration exceeds the configured limit.");

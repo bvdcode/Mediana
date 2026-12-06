@@ -9,11 +9,11 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Containers.Mp4
 {
-    internal static class Mp4SampleDescriptionParser
+    internal class Mp4SampleDescriptionParser(Mp4ParseBudget budget, bool quickTime, Mp4ReadOptions options)
     {
         private static EncodedStreamFormat OpaqueFormat { get; } = new("mp4.unconfigured", "mp4.sample", EncodedPacketBoundary.SampleBlock);
 
-        public static Mp4SampleDescription Parse(Mp4Box box, MediaKind kind, Mp4ParseBudget budget, bool quickTime, bool configure)
+        public Mp4SampleDescription Parse(Mp4Box box, MediaKind kind, int streamIndex, bool configure, bool inspectingContainer)
         {
             Mp4Binary.FullBox(box.Payload.Span);
             uint count = Mp4Binary.UInt32(box.Payload.Span, 4);
@@ -37,9 +37,9 @@ namespace Mediana.Containers.Mp4
             }
             return (kind, entry.Type) switch
             {
-                (MediaKind.Video, "avc1" or "avc3" or "hvc1" or "hev1" or "av01" or "mp4v" or "apco" or "apcs" or "apcn" or "apch" or "ap4h" or "ap4x") => ParseVideo(entry, budget, quickTime),
+                (MediaKind.Video, "avc1" or "avc3" or "hvc1" or "hev1" or "av01" or "mp4v" or "apco" or "apcs" or "apcn" or "apch" or "ap4h" or "ap4x") => ParseVideo(entry, streamIndex),
                 (MediaKind.Audio, "alac") => ParseAlac(entry, budget),
-                (MediaKind.Audio, "mp4a") => ParseAudio(entry, budget),
+                (MediaKind.Audio, "mp4a") => ParseAudio(entry, streamIndex, inspectingContainer),
                 (MediaKind.Audio, "sowt") => ParseSowt(entry, budget),
                 (MediaKind.Audio, "ac-3" or "ec-3") => ParseAc3(entry, budget),
                 (MediaKind.Data, "tmcd") => ParseTimecode(entry),
@@ -54,7 +54,7 @@ namespace Mediana.Containers.Mp4
             return new Mp4SampleDescription(entry.Type, "tmcd", StreamFormats.QuickTimeTimecode32, entry.Payload[8..]);
         }
 
-        private static Mp4SampleDescription ParseVideo(Mp4Box entry, Mp4ParseBudget budget, bool quickTime)
+        private Mp4SampleDescription ParseVideo(Mp4Box entry, int streamIndex)
         {
             Mp4Binary.Range(entry.Payload.Span, 0, 78);
             int width = Mp4Binary.UInt16(entry.Payload.Span, 24);
@@ -65,13 +65,13 @@ namespace Mediana.Containers.Mp4
             }
             Mp4BoxCollection children = new(entry.Payload[78..], budget, allowTerminator: true);
             RejectEncryption(children);
-            (string codecId, EncodedStreamFormat format, ReadOnlyMemory<byte> configuration) = ReadVideoConfiguration(entry.Type, children);
+            (string codecId, EncodedStreamFormat format, ReadOnlyMemory<byte> configuration) = ReadVideoConfiguration(entry.Type, children, streamIndex);
             return new Mp4SampleDescription(entry.Type, codecId, format, configuration, Width: width, Height: height,
                 ColorDescriptions: Mp4ColorDescriptionParser.Read(children), AspectRatioDescription: Mp4AspectRatioParser.Read(children, quickTime));
         }
 
-        private static (string CodecId, EncodedStreamFormat Format, ReadOnlyMemory<byte> Configuration) ReadVideoConfiguration(
-            string sampleType, Mp4BoxCollection children)
+        private (string CodecId, EncodedStreamFormat Format, ReadOnlyMemory<byte> Configuration) ReadVideoConfiguration(
+            string sampleType, Mp4BoxCollection children, int streamIndex)
         {
             switch (sampleType)
             {
@@ -83,7 +83,9 @@ namespace Mediana.Containers.Mp4
                 case "ap4x":
                     return (ProResFrameHeader.CodecId, StreamFormats.ProRes, ReadOnlyMemory<byte>.Empty);
                 case "mp4v":
-                    ReadOnlyMemory<byte> visual = Mp4ElementaryStreamDescriptor.ReadVisualConfiguration(children.Required("esds").Payload);
+                    Mp4ElementaryStreamDescriptor descriptor = new(options.ValidationMode);
+                    ReadOnlyMemory<byte> visual = descriptor.ReadVisualConfiguration(children.Required("esds").Payload);
+                    ReportDescriptorRecovery(descriptor, streamIndex);
                     return (Mpeg4VisualConfiguration.CodecId, StreamFormats.Mpeg4Visual, visual);
                 case "avc1":
                 case "avc3":
@@ -107,13 +109,27 @@ namespace Mediana.Containers.Mp4
             }
         }
 
-        private static Mp4SampleDescription ParseAudio(Mp4Box entry, Mp4ParseBudget budget)
+        private Mp4SampleDescription ParseAudio(Mp4Box entry, int streamIndex, bool inspectingContainer)
         {
             (ushort version, int headerLength, int channels, int rate) = Mp4SoundDescriptionHeader.Read(entry.Payload.Span);
             Mp4BoxCollection children = new(entry.Payload[headerLength..], budget);
             RejectEncryption(children);
-            (string codecId, ReadOnlyMemory<byte> configuration) = Mp4ElementaryStreamDescriptor.ReadAudioConfiguration(
-                ReadAudioDescriptor(children, version, budget));
+            ReadOnlyMemory<byte> descriptor = ReadAudioDescriptor(children, version, budget);
+            Mp4ElementaryStreamDescriptor reader = new(options.ValidationMode);
+            string codecId;
+            ReadOnlyMemory<byte> configuration;
+            try
+            {
+                (codecId, configuration) = reader.ReadAudioConfiguration(descriptor);
+            }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException &&
+                inspectingContainer && options.ValidationMode.AllowsRecovery())
+            {
+                options.WarningHandler?.Invoke($"MP4 audio stream {streamIndex} has an unreadable esds. Encoded samples remain available. {error.Message}");
+                return new(entry.Type, "mp4.mp4a", OpaqueFormat, ReadOnlyMemory<byte>.Empty,
+                    AudioChannels: channels, AudioSampleRate: rate);
+            }
+            ReportDescriptorRecovery(reader, streamIndex);
             EncodedStreamFormat format = codecId switch
             {
                 "aac" => StreamFormats.Aac,
@@ -122,6 +138,14 @@ namespace Mediana.Containers.Mp4
             };
             return new Mp4SampleDescription(entry.Type, codecId, format, configuration,
                 AudioChannels: channels, AudioSampleRate: rate);
+        }
+
+        private void ReportDescriptorRecovery(Mp4ElementaryStreamDescriptor reader, int streamIndex)
+        {
+            if (reader.RecoveredLength)
+            {
+                options.WarningHandler?.Invoke($"MP4 stream {streamIndex} has an oversized esds wrapper. Its complete decoder configuration was read within the enclosing descriptor.");
+            }
         }
 
         private static Mp4SampleDescription ParseAlac(Mp4Box entry, Mp4ParseBudget budget)

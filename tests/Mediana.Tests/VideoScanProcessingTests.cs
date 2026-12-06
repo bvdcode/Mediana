@@ -62,7 +62,7 @@ namespace Mediana.Tests
             using WritableMediaBuffer writable = allocator.Allocate((int)planes[0].EndOffset);
             using MediaBuffer buffer = writable.Publish();
             using VideoFrame frame = new(format, buffer, planes);
-            VisualExportOptions options = new() { MaximumWidth = 2, MaximumHeight = 4, UnspecifiedSampleAspectRatio = SampleAspectRatio.Square };
+            VisualExportOptions options = new() { MaximumWidth = 2, MaximumHeight = 4, InterlacedField = null, UnspecifiedSampleAspectRatio = SampleAspectRatio.Square };
             using MemoryStream destination = new();
             await Assert.ThrowsAsync<NotSupportedException>(() => MediaEngine.ExportImageAsync(frame, destination,
                 new PngImageEncoder(), allocator, VideoDisplayMatrix.Identity, options: options));
@@ -75,6 +75,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(4096);
             VideoPreparationOptions options = new()
             {
+                InterlacedField = null,
                 SourceColorInterpretation = new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709,
                     ColorRange.Limited, ChromaLocation.Left)
             };

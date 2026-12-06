@@ -11,7 +11,7 @@ namespace Mediana.Tests
     {
         internal const string PuppetWarning = "Lottie Puppet deformation was omitted.";
         internal const string ExpressionWarning = "Lottie expressions were not evaluated; stored property values and keyframes were used.";
-        internal static TgsReaderOptions Options => new() { IgnorePuppetEffects = true, IgnoreExpressions = true };
+        internal static TgsReaderOptions Options => new();
         internal static byte[] Encoded => Create(true, true);
 
         internal static void Verify()

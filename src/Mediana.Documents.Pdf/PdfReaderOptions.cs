@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Drawing;
 using Mediana.Core.Memory;
 
@@ -9,12 +10,14 @@ namespace Mediana.Documents.Pdf
     /// <summary>Separate limits for encoded data, decoded streams and structural complexity.</summary>
     public record PdfReaderOptions
     {
+        public MediaValidationMode ValidationMode { get; init; }
+
         /// <summary>Shared external font resources. Embedded PDF fonts, encodings and declared advances remain authoritative.
         /// Inline artwork does not replace encoded PDF glyphs.</summary>
         public TextOptions Text { get; init; } = new();
 
         /// <summary>Accepts bytes after EOI in a complete JPEG image carried by a PDF stream.</summary>
-        public bool AllowTrailingJpegData { get; init; }
+        public bool AllowTrailingJpegData { get => ValidationMode.AllowsRecovery() && field; init; } = true;
 
         public int MaximumInputBytes { get; init; } = int.MaxValue;
         public int MaximumDecodedBytes { get; init; } = int.MaxValue;

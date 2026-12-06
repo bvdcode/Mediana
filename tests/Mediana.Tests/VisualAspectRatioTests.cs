@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Codecs.Png;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
@@ -12,7 +13,7 @@ namespace Mediana.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public async Task UndeclaredAspectRatioRequiresAnExplicitInterpretationAndRetainsSourcePixels(bool preserveAspect)
+        public async Task UndeclaredAspectRatioUsesSquarePixelsByDefaultAndRetainsSourcePixels(bool preserveAspect)
         {
             MediaBufferAllocator allocator = new(1024 * 1024);
             using (MediaBuffer buffer = Copy(allocator, [255, 0, 0, 255, 0, 0, 255, 255]))
@@ -21,9 +22,9 @@ namespace Mediana.Tests
                 using VideoFrame frame = new(format, buffer, format.CreateTightLayout());
                 using MemoryStream encoded = new();
                 await Assert.ThrowsAsync<NotSupportedException>(() => MediaEngine.ExportImageAsync(frame, encoded, new PngImageEncoder(),
-                    allocator, VideoDisplayMatrix.Identity, preserveSampleAspectRatio: preserveAspect));
+                    allocator, VideoDisplayMatrix.Identity, preserveSampleAspectRatio: preserveAspect, options: new() { ValidationMode = MediaValidationMode.Strict }));
                 List<string> warnings = [];
-                VisualExportOptions options = new() { UnspecifiedSampleAspectRatio = SampleAspectRatio.Square, WarningHandler = warnings.Add };
+                VisualExportOptions options = new() { WarningHandler = warnings.Add };
                 await MediaEngine.ExportImageAsync(frame, encoded, new PngImageEncoder(), allocator, VideoDisplayMatrix.Identity,
                     preserveSampleAspectRatio: preserveAspect, options: options);
                 using VideoFrame output = await new PngImageDecoder().DecodeAsync(encoded.ToArray(), new(), allocator);

@@ -36,17 +36,16 @@ In TIFF-based camera RAW previews, a complete JFIF APP0 header may carry a
 nonstandard major version, density unit, zero density or inconsistent thumbnail
 size. The preview uses the JFIF color declaration, uses the density ratio only
 when both densities are nonzero and preserves Exif or container orientation.
-A truncated or duplicate JFIF header remains an error. Standalone callers can
-enable the same header policy with `JpegDecodeOptions.AllowNonstandardJfif`.
+A truncated or duplicate JFIF header remains an error. Standalone decoding
+uses the same policy. Set `JpegDecodeOptions.AllowNonstandardJfif` to false to reject these headers.
 The decoder reports a warning through `ImageDecodeRequest.WarningHandler`.
 
 Marker lengths, component uniqueness, table references, canonical Huffman code
 space, coefficient categories/runs, restart boundaries, one-bit padding, complete
 component coverage and final EOI are validated. Truncated entropy data is rejected
-without inventing missing coefficients or pixels. By default the decoder requires
-EOI at the end of the input. Callers that enable `AllowTrailingZeroPadding`
-can accept up to two zero bytes after EOI. PDF DCT stream decoding enables
-this option and records a page warning when padding is present.
+without inventing missing coefficients or pixels. Compatible decoding accepts
+up to two zero bytes after EOI with a warning. Strict mode requires EOI at the
+end of the input. PDF DCT decoding can also use the bounded PDF stream length.
 Unknown application segments and comments are skipped; recognized unsupported
 presentation formats are reported explicitly.
 
@@ -106,22 +105,19 @@ with its missing-label policy. See [ICC conversion](icc-color.md).
 
 TIFF requires directories and out-of-line values to begin on word boundaries
 ([TIFF 6.0, section 2](https://download.osgeo.org/libtiff/doc/TIFF6.pdf)). The JPEG
-presentation reader rejects unaligned primary/color-directory and recognized
-rational offsets by default. To read such exports at their declared byte positions:
+presentation reader accepts unaligned primary/color-directory and recognized
+rational offsets at their declared byte positions in compatible mode:
 
 ```csharp
-JpegImageDecoder jpeg = new(new JpegDecodeOptions
-{
-    AllowUnalignedExifOffsets = true
-});
+JpegImageDecoder jpeg = new();
 ImageDecodeRequest request = new() { WarningHandler = warnings.Add };
 using VideoFrame image = await jpeg.DecodeAsync(encoded, request, allocator, cancellationToken);
 ```
 
 The option preserves bounds, type, count, value and conflict validation. A decode
 reports one warning through the request; inspection retains warnings in the
-`media.warnings` metadata property. The CLI enables this option for both probing
-and conversion. Truncated values and offsets into the TIFF header remain errors.
+`media.warnings` metadata property. Strict mode requires word alignment.
+Truncated values and offsets into the TIFF header remain errors.
 
 Standalone decoding reads the primary Exif TIFF directory and its Exif color
 directory in either byte order. Offsets, directory extents, ordered unique tags,
@@ -139,11 +135,10 @@ is created. A sequential 35×19 4:2:0 image rotated to 19×35 needs exactly
 
 Exif declares square pixels. JFIF density or a caller's supplied aspect must
 agree. Exif `YCbCrPositioning` selects centered or co-sited reconstruction; absent
-positioning defaults to centered. Conflicting JFIF/Exif chroma positions fail by
-default. Set `JpegDecodeOptions.ChromaConflictPolicy` to
-`JpegChromaConflictPolicy.UseJfif` to select centered JFIF positioning and report a
-warning through `ImageDecodeRequest.WarningHandler`. The CLI enables this policy
-for its common image registry, including JPEG images embedded in documents.
+positioning defaults to centered. For conflicting JFIF/Exif chroma positions,
+compatible decoding selects centered JFIF positioning and reports the choice
+through `ImageDecodeRequest.WarningHandler`. To reject the conflict, select
+`JpegChromaConflictPolicy.Reject` or strict mode.
 Without a conflict, the declared Exif positioning remains in effect. Invalid
 Exif values and conflicts involving color or pixel aspect remain errors.
 Chroma reconstruction preserves the sampling interval at odd image edges.
@@ -151,13 +146,13 @@ Chroma reconstruction preserves the sampling interval at odd image edges.
 ```csharp
 JpegImageDecoder jpeg = new(new JpegDecodeOptions
 {
-    ChromaConflictPolicy = JpegChromaConflictPolicy.UseJfif
+    ChromaConflictPolicy = JpegChromaConflictPolicy.Reject
 });
 ```
 
 Managed and Native AOT checks compare conflicting 4:2:2 and 4:2:0 files against
-independent centered references, in both APP0/APP1 orders. They verify the strict
-default, unchanged co-sited files, pixel-limit propagation, combined warnings,
+independent centered references, in both APP0/APP1 orders. They verify strict
+rejection, unchanged co-sited files, pixel-limit propagation, combined warnings,
 and buffer release if the diagnostic handler stops decoding.
 
 For grayscale and three-component input, Exif `ColorSpace=1` labels the

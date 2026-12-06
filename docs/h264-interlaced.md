@@ -61,15 +61,15 @@ remain separate from presentation cadence. Packet PTS and duration remain
 authoritative; repeated presentation does not duplicate pixel storage.
 
 Strict decoding rejects a picture-timing display hint that contradicts the
-coded picture structure or field order. Applications can explicitly enable
-`H264DecoderOptions.IgnoreInconsistentPictureTiming` and pass a warning handler
-to `H264DecoderFactory`. Recovery discards the inconsistent optional hint and
+coded picture structure or field order. Compatible decoding discards the
+inconsistent optional hint by default. A warning handler can be passed to
+`H264DecoderFactory`. The decoder then
 infers presentation from coded structure and picture-order counts. It preserves
 packet timestamps, duration and reconstructed samples. Malformed SEI remains
 an error. The warning is emitted once per decoder, including across seeks.
 
-CLI preview, animation, video conversion and HLS commands enable this policy
-and log its warning. An independently decoded contradictory MBAFF fixture
+CLI preview, animation, video conversion and HLS commands log its warning.
+An independently decoded contradictory MBAFF fixture
 verifies identical raw samples, repeated seeks and retained-frame ownership.
 Separate CLI processes each emit one warning; FFmpeg reads their PNG, TS and
 HLS outputs, and libwebp confirms the animation's pixels and duration.
@@ -84,8 +84,8 @@ progressive layout. Independent field chroma locations are preserved.
 the leading, top or bottom field. It produces one progressive image per input
 frame, preserves its timing and restores full height. This is a spatial
 single-field conversion, not motion-adaptive deinterlacing or frame-rate
-doubling. Library callers opt in. CLI preview, transcode and encoded HLS select
-the leading field and report the conversion as a warning. The preparation is
+doubling. Compatible preview and video preparation select the leading field
+and report the conversion as a warning. The preparation is
 shared by the library export pipeline.
 
 ## Independent validation

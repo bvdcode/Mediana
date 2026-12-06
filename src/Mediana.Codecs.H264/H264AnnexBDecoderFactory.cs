@@ -23,7 +23,7 @@ namespace Mediana.Codecs.H264
         {
             string? reason = GetUnsupportedFormat(stream);
             return reason is null && stream.Format == StreamFormats.AvcAnnexBAccessUnit
-                ? H264Support.GetUnsupportedReason(ReadConfiguration(stream)) : reason;
+                ? H264Support.GetUnsupportedReason(ReadConfiguration(stream), decoderOptions.ValidationMode) : reason;
         }
 
         public IMediaCodec<MediaPacket, VideoFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)
@@ -47,7 +47,7 @@ namespace Mediana.Codecs.H264
             }
             H264Configuration configuration = ReadConfiguration(stream);
             if (stream.Format == StreamFormats.AvcAnnexBAccessUnit &&
-                H264Support.GetUnsupportedReason(configuration) is string unsupported)
+                H264Support.GetUnsupportedReason(configuration, decoderOptions.ValidationMode) is string unsupported)
             {
                 throw new NotSupportedException(unsupported);
             }

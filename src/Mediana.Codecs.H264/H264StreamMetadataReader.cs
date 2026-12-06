@@ -22,6 +22,24 @@ namespace Mediana.Codecs.H264
         public string ImplementationId => "mediana.h264.metadata";
         public string CodecId => "h264";
 
+        private H264SequenceParameterSet ReadSequence(ReadOnlySpan<byte> nal)
+        {
+            H264SequenceParameterSet sequence = H264SequenceParser.Parse(nal, null, out _, options.ValidationMode, out bool padding);
+            if (padding)
+            {
+                options.WarningHandler?.Invoke(H264SequenceParser.PaddingWarning);
+            }
+            if (options.ValidationMode == MediaValidationMode.Strict)
+            {
+                H264PictureBufferLimits.Read(sequence, options.ValidationMode);
+            }
+            else if (options.WarningHandler is not null && H264PictureBufferLimits.UnderstatesBuffer(sequence))
+            {
+                options.WarningHandler($"H.264 level_idc {sequence.Level} understates the decoded picture buffer for the coded {sequence.CodedWidth}x{sequence.CodedHeight} picture.");
+            }
+            return sequence;
+        }
+
         public StreamMetadata? Read(EncodedStreamInfo stream)
         {
             ArgumentNullException.ThrowIfNull(stream);
@@ -39,7 +57,7 @@ namespace Mediana.Codecs.H264
                 ReadOnlySpan<byte> nal = stream.Configuration.Span;
                 H264BitReader prefix = H264Nal.Payload(nal, 7);
                 return H264SequenceParser.IsSupportedProfile((int)prefix.ReadBits(8))
-                    ? new VideoStreamMetadata([new H264SequenceMetadata(H264SequenceParser.Parse(nal, maxPicturePixels: null))])
+                    ? new VideoStreamMetadata([new H264SequenceMetadata(ReadSequence(nal))])
                     : null;
             }
             if (stream.Format != StreamFormats.AvcAnnexBAccessUnit)
@@ -56,7 +74,7 @@ namespace Mediana.Codecs.H264
                 {
                     return null;
                 }
-                H264SequenceParameterSet sequence = H264SequenceParser.Parse(nal, maxPicturePixels: null);
+                H264SequenceParameterSet sequence = ReadSequence(nal);
                 if (!sequences.TryAdd(sequence.Id, sequence))
                 {
                     throw new InvalidDataException("The AVC sequence parameter identifier is duplicated.");

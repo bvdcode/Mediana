@@ -24,19 +24,19 @@ namespace Mediana.Codecs.ProRes.Tests
         }
 
         [Fact]
-        public async Task LegacyAlphaRecoveryIsExplicitAndReportsWarning()
+        public async Task LegacyAlphaRecoveryReportsWarningAndCanBeDisabled()
         {
             MediaBufferAllocator packets = new(1024 * 1024), output = new(1024 * 1024);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "4444.mov")));
             await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, packets);
             using MediaPacket packet = await reader.ReadPacketAtAsync(0, 0);
-            using (IMediaCodec<MediaPacket, VideoFrame> strict = new ProResDecoderFactory().Create(reader.Streams[0], output))
+            using (IMediaCodec<MediaPacket, VideoFrame> strict = new ProResDecoderFactory(new() { ValidationMode = MediaValidationMode.Strict }).Create(reader.Streams[0], output))
             {
                 Assert.Throws<InvalidDataException>(() => strict.TrySend(packet));
             }
             Assert.Equal(0, output.AllocatedBytes);
             List<string> warnings = [];
-            using (IMediaCodec<MediaPacket, VideoFrame> compatible = new ProResDecoderFactory(new() { RecoverLegacyAlpha = true }, warnings.Add)
+            using (IMediaCodec<MediaPacket, VideoFrame> compatible = new ProResDecoderFactory(null, warnings.Add)
                 .Create(reader.Streams[0], output))
             {
                 compatible.TrySend(packet);

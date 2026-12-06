@@ -26,6 +26,10 @@ namespace Mediana.Processing
             ArgumentNullException.ThrowIfNull(inputFormat);
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
+            if (options.InterlacedField is VideoFieldSelection field && !Enum.IsDefined(field))
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "Unknown interlaced field selection.");
+            }
             if (options.MaximumWidth is < 2 || options.MaximumHeight is < 2)
             {
                 throw new ArgumentOutOfRangeException(nameof(options), "Video dimension bounds must be at least two samples.");
@@ -42,7 +46,7 @@ namespace Mediana.Processing
                     interpretation, inputFormat.SampleAspectRatio, null, inputFormat.ScanMode, inputFormat.FullFrameHeight);
             }
             VideoFormat planar = interpretedInput ?? inputFormat;
-            if (options.InterlacedField is VideoFieldSelection selection)
+            if (planar.ScanMode != VideoScanMode.Progressive && options.InterlacedField is VideoFieldSelection selection)
             {
                 fields = new(planar, selection, allocator, options.WarningHandler);
                 planar = fields.OutputFormat;

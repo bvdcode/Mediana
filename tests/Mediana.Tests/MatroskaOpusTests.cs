@@ -68,7 +68,7 @@ namespace Mediana.Tests
         }
 
         [Fact]
-        public async Task TrailingZeroPaddingRequiresExplicitCompatibilityAndRejectsNonzeroData()
+        public async Task CompatibleReaderAcceptsTrailingZeroPaddingAndRejectsNonzeroData()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", "opus-mono.webm");
             byte[] original = await File.ReadAllBytesAsync(path);
@@ -77,10 +77,10 @@ namespace Mediana.Tests
             original.CopyTo(data, 0);
             MediaBufferAllocator allocator = new(1024 * 1024);
             await using RandomAccessStreamByteSource strict = new(new MemoryStream(data));
-            await Assert.ThrowsAsync<InvalidDataException>(async () => await MatroskaReader.OpenAsync(strict, allocator));
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await MatroskaReader.OpenAsync(strict, allocator, new() { ValidationMode = MediaValidationMode.Strict }));
 
             List<string> warnings = [];
-            MatroskaReadOptions options = new() { AllowTrailingZeroPadding = true, WarningHandler = warnings.Add };
+            MatroskaReadOptions options = new() { WarningHandler = warnings.Add };
             await using RandomAccessStreamByteSource allowed = new(new MemoryStream(data));
             await using (MatroskaReader reader = await MatroskaReader.OpenAsync(allowed, allocator, options))
             {

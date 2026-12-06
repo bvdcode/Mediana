@@ -18,7 +18,6 @@ using Mediana.Processing;
 byte[] input = await File.ReadAllBytesAsync("document.docx");
 WordDocument document = WordReader.Read(input, new()
 {
-    AllowFractionalMeasurements = true,
     DefaultPageSize = WordPageSize.A4
 });
 WordLayout layout = WordRenderer.Layout(document, new()
@@ -55,7 +54,7 @@ headers and footers retain their variants. Continuous sections share a page when
 their geometry matches. A continuous change of page geometry and next-column
 starts remain explicit unsupported cases.
 
-The example explicitly selects fractional measurements, an A4 page size when
+Compatible reading accepts fractional measurements. The example selects an A4 page size when
 the document omits it, font substitution, and SDR interpretation of missing
 image color labels. Reader and layout warnings are available on the document
 and layout, and delivered to the render warning handler. Declared image color
