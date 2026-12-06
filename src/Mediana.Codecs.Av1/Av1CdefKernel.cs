@@ -3,10 +3,11 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 namespace Mediana.Codecs.Av1
 {
-    internal static class Av1CdefKernel
+    internal static partial class Av1CdefKernel
     {
         internal static void Filter<T>(ReadOnlySpan<T> source, Span<T> output, int stride, int planeHeight,
             int x0, int y0, int side, int primary, int secondary, int damping, int direction, int bitDepth = 8, int? lumaVariance = null) where T : unmanaged, IBinaryInteger<T>
@@ -33,6 +34,14 @@ namespace Mediana.Codecs.Av1
             int secondaryShift = secondary == 0 ? 0 : Math.Max(0, damping - BitOperations.Log2((uint)secondary));
             ReadOnlySpan<sbyte> rows = [-1, -2, 0, -1, 0, 0, 0, 1, 1, 2, 1, 2, 1, 2, 1, 2];
             ReadOnlySpan<sbyte> columns = [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 0, 1, 0, 0, 0, -1];
+            if (Vector128.IsHardwareAccelerated && side is 4 or 8 &&
+                (typeof(T) == typeof(byte) || typeof(T) == typeof(ushort)) &&
+                x0 >= 2 && y0 >= 2 && x0 <= stride - side - 2 && y0 <= planeHeight - side - 2)
+            {
+                FilterInterior(source, output, stride, x0, y0, side, primary, secondary, primaryShift,
+                    secondaryShift, primaryParity, direction, rows, columns);
+                return;
+            }
             for (int y = 0; y < side; y++)
             {
                 for (int x = 0; x < side; x++)
