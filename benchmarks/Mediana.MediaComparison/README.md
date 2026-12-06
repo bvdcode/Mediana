@@ -291,3 +291,10 @@ before the input. FFmpeg 6.1.1's native Vorbis decoder exposes floating-point
 output. The corresponding libvorbis wrapper emits signed 16-bit samples.
 Validation checks equal sample counts, finite data and the signal error on the
 original sample grid.
+
+The corpus consumer also opens raw AC-3 and E-AC-3 with line-mode dynamic range
+compression disabled. Match the FFmpeg setting with `-drc_scale 0`. For streams
+with different speaker ordering, set a workload's `reference_pcm_order` to the
+zero-based reference channel indices in Mediana order. The validator applies
+the permutation after timing and checks that both outputs contain complete
+interleaved frames.

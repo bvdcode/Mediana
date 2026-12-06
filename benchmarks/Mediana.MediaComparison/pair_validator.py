@@ -30,7 +30,8 @@ class PairValidator:
             str(Path(__file__).with_name("validate_outputs.py")),
         )
         self._verified: dict[
-            tuple[str, str, str], tuple[int, dict[str, int | float | str]]
+            tuple[str, str, str, tuple[int, ...]],
+            tuple[int, dict[str, int | float | str]],
         ] = {}
 
     def check_available(self) -> None:
@@ -53,10 +54,16 @@ class PairValidator:
         repetition: int,
         source: Path,
         outputs: dict[str, MeasuredOutput],
+        reference_pcm_order: tuple[int, ...] = (),
     ) -> dict[str, int | float | str]:
         """Fingerprint every output; compute sample metrics once per distinct pair."""
         left, right = outputs["mediana"], outputs["alternative"]
-        key = (case, left.measurement.output_sha256, right.measurement.output_sha256)
+        key = (
+            case,
+            left.measurement.output_sha256,
+            right.measurement.output_sha256,
+            reference_pcm_order,
+        )
         cached = self._verified.get(key)
         if cached is not None:
             origin, samples = cached
@@ -64,14 +71,17 @@ class PairValidator:
                 "validation_method": "identical complete output fingerprints",
                 "source_validation_repetition": origin,
             }
+        arguments = [
+            *self.command,
+            str(left.path),
+            str(right.path),
+            "--source",
+            str(source),
+        ]
+        if reference_pcm_order:
+            arguments.extend(["--reference-pcm-order", *map(str, reference_pcm_order)])
         checked = subprocess.run(
-            [
-                *self.command,
-                str(left.path),
-                str(right.path),
-                "--source",
-                str(source),
-            ],
+            arguments,
             check=False,
             capture_output=True,
             text=True,

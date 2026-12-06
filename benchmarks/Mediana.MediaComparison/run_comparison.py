@@ -286,7 +286,11 @@ def main() -> None:
                     failed |= not succeeded
                     if succeeded:
                         samples = validator.compare(
-                            case.id, repetition, args.inputs / case.input, products
+                            case.id,
+                            repetition,
+                            args.inputs / case.input,
+                            products,
+                            case.reference_pcm_order,
                         )
                         failed |= not bool(samples["validation_succeeded"])
                         validation.write(

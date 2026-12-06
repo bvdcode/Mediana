@@ -4,10 +4,12 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Mediana.Codecs.Ac3;
 using Mediana.Codecs.Alac;
 using Mediana.Codecs.Dts;
 using Mediana.Codecs.Opus;
 using Mediana.Codecs.Vorbis;
+using Mediana.Containers.Ac3;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
@@ -27,7 +29,10 @@ namespace Mediana.OperationComparison
             Stopwatch watch = Stopwatch.StartNew();
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
                 .AddContainer(new MatroskaReaderFactory()).AddContainer(new OggReaderFactory())
+                .AddContainer(new Ac3ReaderFactory())
                 .AddAudioDecoder(new AlacDecoderFactory()).AddAudioDecoder(new DtsDecoderFactory())
+                .AddAudioDecoder(new Ac3DecoderFactory(applyDynamicRangeCompression: false))
+                .AddAudioDecoder(new Eac3DecoderFactory(applyDynamicRangeCompression: false))
                 .AddAudioDecoder(new OpusDecoderFactory()).AddAudioDecoder(new VorbisDecoderFactory()).Build();
             MediaBufferAllocator allocator = new(long.MaxValue, MemoryPool<byte>.Shared);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));

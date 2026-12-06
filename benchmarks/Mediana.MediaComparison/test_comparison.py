@@ -134,6 +134,25 @@ class SampleValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Expected a complete audio"):
                 validate_pair(left, right)
 
+    def test_float_pcm_channel_permutation_keeps_frames_intact(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "mediana.f32le"
+            right = Path(directory) / "reference.f32le"
+            frames = 11_000
+            order = (0, 2, 1, 4, 5, 3)
+            left.write_bytes(struct.pack("<6f", 1, 3, 2, 5, 6, 4) * frames)
+            right.write_bytes(struct.pack("<6f", 1, 2, 3, 4, 5, 6) * frames)
+            compared = validate_pair(left, right, reference_pcm_order=order)
+            self.assertEqual(6, compared["channels"])
+            self.assertEqual(frames, compared["samples_per_channel"])
+            self.assertEqual(0, compared["different_samples"])
+            with self.assertRaisesRegex(ValueError, "channel permutation"):
+                validate_pair(left, right, reference_pcm_order=(0, 0))
+            left.write_bytes(struct.pack("<f", 1))
+            right.write_bytes(struct.pack("<f", 1))
+            with self.assertRaisesRegex(ValueError, "sample lengths differ or"):
+                validate_pair(left, right, reference_pcm_order=order)
+
     def test_signed_pcm_subtraction_does_not_overflow(self) -> None:
         result = compare_samples(
             io.BytesIO(struct.pack("<hh", -32768, 32767)).read,
