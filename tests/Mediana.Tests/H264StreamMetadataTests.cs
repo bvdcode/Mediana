@@ -41,9 +41,13 @@ namespace Mediana.Tests
             byte[] picture = H264MetadataTestInput.Picture();
             byte[] padded = [.. sequence, .. new byte[paddingLength]];
             EncodedStreamInfo stream = H264MetadataTestInput.Stream(H264MetadataTestInput.Configuration([padded], [picture]));
-            H264StreamMetadataReader metadataReader = new();
+            List<string> warnings = [];
+            H264StreamMetadataReader metadataReader = new(new() { WarningHandler = warnings.Add });
             H264DecoderFactory factory = new();
             VideoStreamMetadata metadata = Assert.IsType<VideoStreamMetadata>(metadataReader.Read(stream));
+            Assert.Contains("zero padding", Assert.Single(warnings), StringComparison.Ordinal);
+            Assert.Throws<InvalidDataException>(() => new H264StreamMetadataReader(new() { ValidationMode = MediaValidationMode.Strict }).Read(stream));
+            Assert.Throws<InvalidDataException>(() => new H264DecoderFactory(new() { ValidationMode = MediaValidationMode.Strict }).GetUnsupportedReason(stream));
             VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
             Assert.Equal((96, 64), (configuration.Width, configuration.Height));
             MediaBufferAllocator allocator = new(1024 * 1024);

@@ -278,11 +278,11 @@ namespace Mediana.Formats.Video
             return false;
         }
 
-        public void ReadTrailingBits() => ReadTrailingBits(allowZeroPadding: false);
+        public void ReadTrailingBits() => _ = ReadTrailingBits(allowZeroPadding: false);
 
-        internal void ReadSpsTrailingBits() => ReadTrailingBits(allowZeroPadding: true);
+        internal bool ReadSpsTrailingBits(bool allowZeroPadding) => ReadTrailingBits(allowZeroPadding);
 
-        private void ReadTrailingBits(bool allowZeroPadding)
+        private bool ReadTrailingBits(bool allowZeroPadding)
         {
             if (ReadBit() != 1)
             {
@@ -291,7 +291,7 @@ namespace Mediana.Formats.Video
             AlignZero();
             if (available == 0 && offset == data.Length)
             {
-                return;
+                return false;
             }
             if (!allowZeroPadding || (available != 0 && (buffer << (64 - available)) != 0) ||
                 data[offset..].ContainsAnyExcept((byte)0))
@@ -300,6 +300,7 @@ namespace Mediana.Formats.Video
             }
             available = 0;
             offset = data.Length;
+            return true;
         }
 
         public void AlignOne()

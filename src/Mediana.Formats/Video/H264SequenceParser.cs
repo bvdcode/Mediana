@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Formats.Video
 {
     /// <summary>Reads checked SPS syntax and declared image properties without reconstructing pictures.</summary>
     public static class H264SequenceParser
     {
+        internal const string PaddingWarning = "Ignored zero padding after H.264 SPS trailing bits.";
+
         public static H264SequenceParameterSet Parse(ReadOnlySpan<byte> nal, int? maxPicturePixels = null)
             => Parse(nal, maxPicturePixels, out _);
 
+        /// <summary>Parses an SPS using the selected validation mode.</summary>
+        public static H264SequenceParameterSet Parse(ReadOnlySpan<byte> nal, int? maxPicturePixels, MediaValidationMode validationMode)
+            => Parse(nal, maxPicturePixels, out _, validationMode, out _);
+
         internal static H264SequenceParameterSet Parse(ReadOnlySpan<byte> nal, int? maxPicturePixels, out H264VuiSyntax vuiSyntax)
+            => Parse(nal, maxPicturePixels, out vuiSyntax, MediaValidationMode.Compatible, out _);
+
+        internal static H264SequenceParameterSet Parse(ReadOnlySpan<byte> nal, int? maxPicturePixels, out H264VuiSyntax vuiSyntax,
+            MediaValidationMode validationMode, out bool recoveredZeroPadding)
         {
+            bool allowZeroPadding = validationMode.AllowsRecovery();
             H264BitReader bits = H264Nal.Payload(nal, 7);
             int profile = (int)bits.ReadBits(8);
             int constraints = (int)bits.ReadBits(8);
@@ -91,7 +104,7 @@ namespace Mediana.Formats.Video
             H264VuiParameters? vui = bits.ReadFlag()
                 ? H264VuiParser.Parse(ref bits, references, out aspectEnd, out signalStart, out signalEnd, out chromaEnd) : null;
             vuiSyntax = new(vuiFlag, aspectEnd, signalStart, signalEnd, chromaEnd, bits.BitPosition);
-            bits.ReadSpsTrailingBits();
+            recoveredZeroPadding = bits.ReadSpsTrailingBits(allowZeroPadding);
             int chromaArray = sequence.SeparateColourPlane ? 0 : sequence.ChromaFormat;
             int cropUnitX = chromaArray switch
             {

@@ -26,7 +26,7 @@ namespace Mediana.Tests
             }
             List<string> warnings = [];
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
-                .AddVideoDecoder(new H264DecoderFactory(new() { IgnoreInconsistentPictureTiming = true }, warnings.Add)).Build();
+                .AddVideoDecoder(new H264DecoderFactory(null, warnings.Add)).Build();
             MediaBufferAllocator allocator = new(4 * 1024 * 1024);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(root, "avc-interlaced.mp4")));
             await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0);

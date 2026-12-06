@@ -56,7 +56,7 @@ namespace Mediana.Codecs.H264
             {
                 return formatReason;
             }
-            return H264Support.GetUnsupportedReason(H264Configuration.Parse(stream.Configuration.Span, options.HeaderLimits));
+            return H264Support.GetUnsupportedReason(H264Configuration.Parse(stream.Configuration.Span, options.HeaderLimits), options.ValidationMode);
         }
 
         /// <summary>Outputs owned cropped YUV surfaces with packet timing. Complementary fields form an interleaved frame
@@ -73,7 +73,7 @@ namespace Mediana.Codecs.H264
             }
             StreamFormats.Avc.Require(stream.Format);
             H264Configuration configuration = H264Configuration.Parse(stream.Configuration.Span, options.HeaderLimits);
-            string? reason = H264Support.GetUnsupportedReason(configuration);
+            string? reason = H264Support.GetUnsupportedReason(configuration, options.ValidationMode);
             if (reason is not null)
             {
                 throw new NotSupportedException(reason);

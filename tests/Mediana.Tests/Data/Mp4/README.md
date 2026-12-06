@@ -1066,3 +1066,10 @@ ffmpeg -nostdin -v error -f lavfi -i testsrc2=size=64x48:rate=24 -frames:v 6 \
 ```
 
 SHA-256 `901f39f8f9189150e6ee0bbefe6a2c1147f50283c99c47941e6127dbaf7ec0e0`.
+
+`avc-understated-level.mp4` contains twelve 384×288 YUV420P8 test pictures at 8 fps, including B pictures across two GOPs. Its declared level 1.0 cannot accommodate one coded picture. The companion SHA-256 file covers the visible Y, Cb and Cr rows of each picture in presentation order. FFmpeg generated both files.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=384x288:rate=8 -frames:v 12 -c:v libx264 -profile:v main -level:v 1.0 -preset ultrafast -x264-params 'bframes=2:b-adapt=0:keyint=6:min-keyint=6:scenecut=0:ref=2' -qp 36 -pix_fmt yuv420p -color_range tv -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +write_colr avc-understated-level.mp4
+ffmpeg -i avc-understated-level.mp4 -pix_fmt yuv420p -f framehash - | awk -F', ' '/^[0-9]/{print $NF}' > avc-understated-level.sha256
+```
