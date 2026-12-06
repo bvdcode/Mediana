@@ -1,0 +1,18 @@
+{
+  "revision": "47f6e165",
+  "sampler": "GDB machine interface stack sampling",
+  "cpu_affinity": [
+    2,
+    4
+  ],
+  "interval_ms": [
+    35,
+    65
+  ],
+  "random_seed": 1271,
+  "av1_stack_samples": 380,
+  "motion_convolution_leaf_samples": 200,
+  "horizontal_tap_loop_samples": 101,
+  "vertical_tap_loop_samples": 65,
+  "matching_output_frames": 120
+}
