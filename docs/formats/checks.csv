@@ -101,7 +101,7 @@ av1-obu,read,planned,planned,planned,planned,planned,planned,
 av1-obu,write,planned,planned,planned,planned,planned,planned,
 av1-annexb,read,planned,planned,planned,planned,planned,planned,
 av1-annexb,write,planned,planned,planned,planned,planned,planned,
-mpeg2-elementary,read,partial,partial,partial,planned,planned,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../performance/results/2026-12-06-mpeg2-elementary/README.md
+mpeg2-elementary,read,partial,partial,partial,planned,planned,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../performance/results/2026-12-06-mpeg2-elementary/README.md;../performance/results/2026-12-06-mpeg2-fields/README.md
 mpeg2-elementary,write,planned,planned,planned,planned,planned,planned,
 ivf,read,planned,planned,planned,planned,planned,planned,
 ivf,write,planned,planned,planned,planned,planned,planned,
@@ -420,9 +420,9 @@ av2,decode,planned,planned,planned,planned,planned,planned,
 av2,encode,planned,planned,planned,planned,planned,planned,
 mpeg1-video,decode,planned,planned,planned,planned,planned,planned,
 mpeg1-video,encode,planned,planned,planned,planned,planned,planned,
-mpeg2-main,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../performance/results/2026-12-06-mpeg2-corpus/README.md;../performance/results/2026-12-06-mpeg2-elementary/README.md
+mpeg2-main,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../performance/results/2026-12-06-mpeg2-corpus/README.md;../performance/results/2026-12-06-mpeg2-elementary/README.md;../performance/results/2026-12-06-mpeg2-fields/README.md
 mpeg2-main,encode,planned,planned,planned,planned,planned,planned,
-mpeg2-422,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../performance/results/2026-12-06-mpeg2-corpus/README.md;../performance/results/2026-12-06-mpeg2-elementary/README.md
+mpeg2-422,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../performance/results/2026-12-06-mpeg2-corpus/README.md;../performance/results/2026-12-06-mpeg2-elementary/README.md;../performance/results/2026-12-06-mpeg2-fields/README.md
 mpeg2-422,encode,planned,planned,planned,planned,planned,planned,
 mpeg2-high,decode,planned,planned,planned,planned,planned,planned,
 mpeg2-high,encode,planned,planned,planned,planned,planned,planned,

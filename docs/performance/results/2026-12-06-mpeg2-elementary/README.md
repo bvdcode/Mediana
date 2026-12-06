@@ -59,9 +59,10 @@ was 1,709 ms before and 1,694 ms after. Peak RSS was 29.5 and 29.6 MB.
 
 ## Open cases
 
-`hhi_burst_422_short.bits`, `sony-ct3.bs` and `t.mpg` require separately
-coded field pictures. `mpeg2_field_encoding.ts` has an incomplete final
-transport packet. `Closedcaption_rollup.m2v` starts with an open GOP and
-leading B-pictures that refer to an unavailable picture before the file.
-Both decoders report coded data errors on `test422.m2v` from FFmpeg Samples.
-MPEG-2 encoding remains open.
+At this revision, `hhi_burst_422_short.bits`, `sony-ct3.bs` and `t.mpg`
+required separately coded field pictures. The [field-picture comparison](../2026-12-06-mpeg2-fields/README.md)
+covers both HHI and Sony CT3, and documents the invalid flags in `t.mpg`.
+`mpeg2_field_encoding.ts` has an incomplete final transport packet.
+`Closedcaption_rollup.m2v` starts with an open GOP and leading B-pictures
+that refer to an unavailable picture before the file. Both decoders report
+coded data errors on `test422.m2v` from FFmpeg Samples. MPEG-2 encoding remains open.

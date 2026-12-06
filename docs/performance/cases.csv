@@ -129,6 +129,8 @@ mpeg2-decode-fate-422,mpeg-ts;mpeg2-422,decode,Complete progressive FATE XDCAM M
 mpeg2-decode-xiph-720p,mpeg-ts;mpeg2-main,decode,Complete 12-second Xiph Aerial 720p30 MPEG-2 Main transport stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,heavy,results/2026-12-06-mpeg2-corpus/README.md
 mpeg2-es-decode-aerial,mpeg2-elementary;mpeg2-main,decode,Complete 12-second Xiph Aerial 720p30 MPEG-2 elementary stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,heavy,results/2026-12-06-mpeg2-elementary/README.md
 mpeg2-es-decode-fate-tcela,mpeg2-elementary;mpeg2-main,decode,Complete FATE Tcela interlaced MPEG-2 elementary frame pictures to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-elementary/README.md
+mpeg2-es-decode-fate-hhi-fields,mpeg2-elementary;mpeg2-422,decode,Complete FATE HHI 720×608 MPEG-2 4:2:2 with a separately coded B-field pair,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-fields/README.md
+mpeg2-es-decode-fate-sony-fields,mpeg2-elementary;mpeg2-main,decode,Complete FATE Sony CT3 MPEG-2 Main with field pairs and repeat-field cadence,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-fields/README.md
 mpeg2-encode-video,mpeg2-main,encode,Source sequence to MPEG-2 Main at comparable decoded quality,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg2-encode-422,mpeg2-422,encode,Source sequence to MPEG-2 4:2:2 at comparable decoded quality,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg4-visual-decode-avi,avi;mpeg4-asp,decode,Whole MPEG-4 Visual AVI with B-pictures to native frame hashes,FFmpeg MPEG-4,ordinary,results/2026-12-06-video-corpus/README.md
