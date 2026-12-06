@@ -94,6 +94,26 @@ class ProcessMeasurementTests(unittest.TestCase):
 class SampleValidationTests(unittest.TestCase):
     """Compare decoded data rather than file-container identity."""
 
+    def test_float_pcm_compares_finite_samples_on_the_original_grid(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "mediana.f32le"
+            right = Path(directory) / "reference.f32le"
+            left.write_bytes(struct.pack("<ff", 0.5, 0.25))
+            right.write_bytes(struct.pack("<ff", 0.5, 0.0))
+            result = validate_pair(left, right)
+            self.assertEqual(2, result["samples"])
+            self.assertEqual(1, result["different_samples"])
+            self.assertEqual(0.25, result["max_absolute_error"])
+            self.assertEqual(0.5, result["relative_l2"])
+
+            right.write_bytes(struct.pack("<f", 0.5))
+            with self.assertRaisesRegex(ValueError, "sample lengths differ"):
+                validate_pair(left, right)
+
+            right.write_bytes(struct.pack("<ff", 0.5, float("nan")))
+            with self.assertRaisesRegex(ValueError, "samples must be finite"):
+                validate_pair(left, right)
+
     def test_audio_hash_requires_a_complete_matching_digest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             left = Path(directory) / "mediana.audiohash"

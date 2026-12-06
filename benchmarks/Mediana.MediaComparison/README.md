@@ -282,3 +282,12 @@ For lossless packed audio, a paired workload can use the `.audiohash` output
 extension. The operation client provides the native PCM digest and sample count.
 FFmpeg provides the digest with `-f hash -hash sha256` after decoding to the
 same PCM format. The validator checks the full digest for equality.
+
+The `audio-corpus input output.f32le stream-index` operation exports native
+interleaved Float32 samples in little-endian order. For these workloads, match
+sample rate and channel order, and decode the complete stream with an independent
+floating-point path. FFmpeg's libopus wrapper needs `-request_sample_fmt flt`
+before the input. FFmpeg 6.1.1's native Vorbis decoder exposes floating-point
+output. The corresponding libvorbis wrapper emits signed 16-bit samples.
+Validation checks equal sample counts, finite data and the signal error on the
+original sample grid.

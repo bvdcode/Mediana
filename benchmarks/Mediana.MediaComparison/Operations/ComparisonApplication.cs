@@ -137,6 +137,12 @@ namespace Mediana.OperationComparison
                 return VideoComparison.RunAsync(arguments[1], arguments[2], pooled: true, streamIndex: streamIndex,
                     budget: long.MaxValue, engine: VideoCorpusEngine.Create(), allowUnknownDuration: true);
             }
+            if (arguments.Length == 4 && arguments[0] == "audio-corpus")
+            {
+                int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
+                return AudioComparison.RunAsync(arguments[1], arguments[2], writeFloatPcm: true, streamIndex: streamIndex);
+            }
             if (arguments.Length != 3)
             {
                 throw new ArgumentException("Expected operation, input and new output path.");

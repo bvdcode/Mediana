@@ -85,6 +85,48 @@ def compare_audio_hashes(left: Path, right: Path) -> dict[str, int | str]:
     }
 
 
+def compare_float_pcm(left: Path, right: Path) -> dict[str, int | float | str]:
+    """Verify finite Float32 samples and accumulate error on the original grid."""
+    count = different = 0
+    maximum = reference_peak = error_energy = reference_energy = 0.0
+    with left.open("rb") as first, right.open("rb") as second:
+        while True:
+            actual = first.read(262144)
+            expected = second.read(262144)
+            if len(actual) != len(expected) or len(actual) % 4:
+                raise ValueError(
+                    "Decoded Float32 sample lengths differ or are incomplete"
+                )
+            if not actual:
+                break
+            sample = np.frombuffer(actual, dtype="<f4").astype(np.float64)
+            reference = np.frombuffer(expected, dtype="<f4").astype(np.float64)
+            if not np.isfinite(sample).all() or not np.isfinite(reference).all():
+                raise ValueError("Float32 audio samples must be finite")
+            difference = sample - reference
+            count += sample.size
+            different += int(np.count_nonzero(difference))
+            maximum = max(maximum, float(np.max(np.abs(difference))))
+            reference_peak = max(reference_peak, float(np.max(np.abs(reference))))
+            error_energy += float(np.sum(difference * difference))
+            reference_energy += float(np.sum(reference * reference))
+    if count == 0:
+        raise ValueError("Decoded output is empty")
+    if reference_energy == 0.0 and error_energy != 0.0:
+        raise ValueError("Nonzero samples differ from a silent PCM reference")
+    return {
+        "representation": "interleaved Float32 little-endian PCM",
+        "samples": count,
+        "different_samples": different,
+        "max_absolute_error": maximum,
+        "reference_peak": reference_peak,
+        "rmse": math.sqrt(error_energy / count),
+        "relative_l2": (
+            math.sqrt(error_energy / reference_energy) if reference_energy else 0.0
+        ),
+    }
+
+
 def validate_pair(
     left: Path, right: Path, source: Path | None = None
 ) -> dict[str, int | float | str]:
@@ -125,6 +167,8 @@ def validate_pair(
         return {**compare_frames(left, right)}
     if left.suffix == ".audiohash":
         return compare_audio_hashes(left, right)
+    if left.suffix == ".f32le":
+        return compare_float_pcm(left, right)
     if left.suffix in {".ts", ".m3u8"}:
         if source is None:
             raise ValueError("Original input is required for transport validation")
