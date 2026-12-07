@@ -46,7 +46,8 @@ namespace Mediana.Containers.MpegTs
             using MediaBuffer opening = ownedHeader.Slice(0, read);
             TimeBase clock = new(checked((int)sequence.Rate.Denominator), checked((int)sequence.Rate.Numerator));
             EncodedStreamInfo stream = new(0, MediaKind.Video, "mpeg2video", StreamFormats.Mpeg2Video, clock,
-                displayMatrix: VideoDisplayMatrix.Identity) { PresentationOrigin = new(0, clock) };
+                displayMatrix: VideoDisplayMatrix.Identity)
+            { PresentationOrigin = new(0, clock) };
             ContainerInfo info = new("mpeg2video", streamInfo: [new(0, null, null, null, null, null, null, sequence.Rate)]);
             return new ElementaryVideoReader(source, allocator, stream, info, opening, sequence.Metadata);
         }

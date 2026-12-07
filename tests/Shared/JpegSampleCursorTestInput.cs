@@ -18,44 +18,44 @@ namespace Mediana.Tests
         {
             Random random = new(460);
             foreach (int reduction in new[] { 1, 2, 4, 8 })
-            foreach (int width in new[] { 1, 2, 15, 17, 18, 19, 20, 33, 35, 65 })
-            foreach (int height in new[] { 1, 2, 3, 5 })
-            foreach (int maximumY in new[] { 1, 2 })
-            {
-                int chromaWidth = (width + 1) / 2;
-                int chromaHeight = (height + maximumY - 1) / maximumY;
-                JpegComponent luma = CreateComponent(random, 1, 2, maximumY, reduction, width, height);
-                JpegComponent cb = CreateComponent(random, 2, 1, 1, reduction, chromaWidth, chromaHeight);
-                JpegComponent cr = CreateComponent(random, 3, 1, 1, reduction, chromaWidth, chromaHeight);
-                JpegSampleLayout layout = new(width, height, 2, maximumY, [luma, cb, cr]);
-                byte[] actual = Enumerable.Repeat((byte)0x9c, width * height * 4 + 7).ToArray();
-                JpegPixelWriter.Write(layout, actual, JpegColorSpace.YCbCr, CancellationToken.None);
-                for (int y = 0; y < height; y++)
-                {
-                    JpegSampleCursor ySamples = new(layout, luma, 0, y, OrthogonalTransform.Identity, true);
-                    JpegSampleCursor cbSamples = new(layout, cb, 0, y, OrthogonalTransform.Identity, true);
-                    JpegSampleCursor crSamples = new(layout, cr, 0, y, OrthogonalTransform.Identity, true);
-                    for (int x = 0; x < width; x++)
-                    {
-                        int luminance = ySamples.ReadNext();
-                        int blueDifference = cbSamples.ReadNext() - 128;
-                        int redDifference = crSamples.ReadNext() - 128;
-                        int r = luminance + ((91881 * redDifference + 32768) >> 16);
-                        int g = luminance - ((22554 * blueDifference + 46802 * redDifference + 32768) >> 16);
-                        int b = luminance + ((116130 * blueDifference + 32768) >> 16);
-                        ReadOnlySpan<byte> pixel = actual.AsSpan((y * width + x) * 4, 4);
-                        if (pixel[0] != Math.Clamp(r, 0, 255) || pixel[1] != Math.Clamp(g, 0, 255) ||
-                            pixel[2] != Math.Clamp(b, 0, 255) || pixel[3] != 255)
+                foreach (int width in new[] { 1, 2, 15, 17, 18, 19, 20, 33, 35, 65 })
+                    foreach (int height in new[] { 1, 2, 3, 5 })
+                        foreach (int maximumY in new[] { 1, 2 })
                         {
-                            throw new InvalidDataException($"JPEG RGBA differed from the sample cursor at {x},{y} in a {width}x{height} layout with chroma factors 2x{maximumY} and reduction {reduction}.");
+                            int chromaWidth = (width + 1) / 2;
+                            int chromaHeight = (height + maximumY - 1) / maximumY;
+                            JpegComponent luma = CreateComponent(random, 1, 2, maximumY, reduction, width, height);
+                            JpegComponent cb = CreateComponent(random, 2, 1, 1, reduction, chromaWidth, chromaHeight);
+                            JpegComponent cr = CreateComponent(random, 3, 1, 1, reduction, chromaWidth, chromaHeight);
+                            JpegSampleLayout layout = new(width, height, 2, maximumY, [luma, cb, cr]);
+                            byte[] actual = Enumerable.Repeat((byte)0x9c, width * height * 4 + 7).ToArray();
+                            JpegPixelWriter.Write(layout, actual, JpegColorSpace.YCbCr, CancellationToken.None);
+                            for (int y = 0; y < height; y++)
+                            {
+                                JpegSampleCursor ySamples = new(layout, luma, 0, y, OrthogonalTransform.Identity, true);
+                                JpegSampleCursor cbSamples = new(layout, cb, 0, y, OrthogonalTransform.Identity, true);
+                                JpegSampleCursor crSamples = new(layout, cr, 0, y, OrthogonalTransform.Identity, true);
+                                for (int x = 0; x < width; x++)
+                                {
+                                    int luminance = ySamples.ReadNext();
+                                    int blueDifference = cbSamples.ReadNext() - 128;
+                                    int redDifference = crSamples.ReadNext() - 128;
+                                    int r = luminance + ((91881 * redDifference + 32768) >> 16);
+                                    int g = luminance - ((22554 * blueDifference + 46802 * redDifference + 32768) >> 16);
+                                    int b = luminance + ((116130 * blueDifference + 32768) >> 16);
+                                    ReadOnlySpan<byte> pixel = actual.AsSpan((y * width + x) * 4, 4);
+                                    if (pixel[0] != Math.Clamp(r, 0, 255) || pixel[1] != Math.Clamp(g, 0, 255) ||
+                                        pixel[2] != Math.Clamp(b, 0, 255) || pixel[3] != 255)
+                                    {
+                                        throw new InvalidDataException($"JPEG RGBA differed from the sample cursor at {x},{y} in a {width}x{height} layout with chroma factors 2x{maximumY} and reduction {reduction}.");
+                                    }
+                                }
+                            }
+                            if (actual.AsSpan(width * height * 4).ContainsAnyExcept((byte)0x9c))
+                            {
+                                throw new InvalidDataException("JPEG RGBA touched the destination tail.");
+                            }
                         }
-                    }
-                }
-                if (actual.AsSpan(width * height * 4).ContainsAnyExcept((byte)0x9c))
-                {
-                    throw new InvalidDataException("JPEG RGBA touched the destination tail.");
-                }
-            }
         }
 
         private static JpegComponent CreateComponent(Random random, byte id, int horizontal, int vertical, int reduction,
