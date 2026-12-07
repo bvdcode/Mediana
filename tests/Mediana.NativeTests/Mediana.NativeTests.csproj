@@ -309,6 +309,7 @@
     <ProjectReference Include="../../src/Mediana.Containers.Ac3/Mediana.Containers.Ac3.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Ac3/Mediana.Codecs.Ac3.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Av1/Mediana.Codecs.Av1.csproj" />
+    <ProjectReference Include="../../src/Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
     <Compile Include="../Shared/Av1ContainerTestInput.cs" Link="Av1ContainerTestInput.cs" />
     <Compile Include="../Shared/Av1PictureSequenceTestInput.cs" Link="Av1PictureSequenceTestInput.cs" />
     <Compile Include="../Shared/Av1GrainDisplayTestInput.cs" Link="Av1GrainDisplayTestInput.cs" />
