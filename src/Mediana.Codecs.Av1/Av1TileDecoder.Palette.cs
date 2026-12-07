@@ -84,11 +84,12 @@ namespace Mediana.Codecs.Av1
 
         private void ReadPaletteTokens(int row, int column, int width, int height, int count, scoped Span<byte> map, int plane = 0)
         {
-            int sub = sequence.PlaneShift(plane);
-            int visibleWidth = Math.Min(width, (sequence.MiColumns - column) * 4) >> sub;
-            int visibleHeight = Math.Min(height, (sequence.MiRows - row) * 4) >> sub;
-            width >>= sub;
-            height >>= sub;
+            int subX = sequence.PlaneShiftX(plane);
+            int subY = sequence.PlaneShiftY(plane);
+            int visibleWidth = Math.Min(width, (sequence.MiColumns - column) * 4) >> subX;
+            int visibleHeight = Math.Min(height, (sequence.MiRows - row) * 4) >> subY;
+            width >>= subX;
+            height >>= subY;
             if (width < 4) { width += 2; visibleWidth += 2; }
             if (height < 4) { height += 2; visibleHeight += 2; }
             map[0] = (byte)symbols.ReadNs(count);

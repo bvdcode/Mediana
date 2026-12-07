@@ -1,13 +1,91 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using Mediana.Codecs.Transforms;
 
 namespace Mediana.Codecs.Mpeg4Visual
 {
     internal static class Mpeg4MotionCompensation
     {
+        internal static void PredictTranslation(Span<byte> target, ReadOnlySpan<byte> reference, int stride, int height,
+            int x, int y, int blockSize, int sourceX, int sourceY, int fractionBits, bool noRounding)
+        {
+            int scale = 1 << fractionBits;
+            int mask = scale - 1;
+            if (((sourceX | sourceY) & (mask >> 1)) == 0)
+            {
+                int halfShift = fractionBits - 1;
+                PredictHalf(target, reference, stride, height, x, y, blockSize, blockSize,
+                    (sourceX >> halfShift) - 2 * x, (sourceY >> halfShift) - 2 * y, noRounding, average: false);
+                return;
+            }
+
+            int integerX = sourceX >> fractionBits, integerY = sourceY >> fractionBits;
+            int rightWeight = sourceX & mask, bottomWeight = sourceY & mask;
+            int leftWeight = scale - rightWeight, topWeight = scale - bottomWeight;
+            int bias = scale * scale / 2 - (noRounding ? 1 : 0);
+            int shift = fractionBits * 2;
+            int vectorWidth = Vector64<byte>.Count;
+            int sourceWidth = blockSize + (rightWeight == 0 ? 0 : 1);
+            if (Vector128.IsHardwareAccelerated && blockSize % vectorWidth == 0 &&
+                integerX >= 0 && integerX <= stride - sourceWidth)
+            {
+                Vector128<ushort> left = Vector128.Create((ushort)leftWeight);
+                Vector128<ushort> right = Vector128.Create((ushort)rightWeight);
+                Vector128<ushort> topWeightVector = Vector128.Create((ushort)topWeight);
+                Vector128<ushort> bottomWeightVector = Vector128.Create((ushort)bottomWeight);
+                Vector128<ushort> biasVector = Vector128.Create((ushort)bias);
+                bool useRight = rightWeight != 0;
+                for (int column = 0; column < blockSize; column += vectorWidth)
+                {
+                    int referenceX = integerX + column;
+                    int targetStart = y * stride + x + column;
+                    int top = Math.Clamp(integerY, 0, height - 1) * stride;
+                    Vector128<ushort> upper = Horizontal(reference, top + referenceX, left, right, useRight);
+                    for (int row = 0; row < blockSize; row++)
+                    {
+                        int bottom = Math.Clamp(integerY + row + 1, 0, height - 1) * stride;
+                        Vector128<ushort> lower = Horizontal(reference, bottom + referenceX, left, right, useRight);
+                        Vector128<ushort> value = (upper * topWeightVector + lower * bottomWeightVector + biasVector) >> shift;
+                        Vector128.Narrow(value, Vector128<ushort>.Zero).GetLower()
+                            .StoreUnsafe(ref MemoryMarshal.GetReference(target), (nuint)(targetStart + row * stride));
+                        upper = lower;
+                    }
+                }
+                return;
+            }
+
+            for (int row = 0; row < blockSize; row++)
+            {
+                int top = Math.Clamp(integerY + row, 0, height - 1) * stride;
+                int bottom = Math.Clamp(integerY + row + 1, 0, height - 1) * stride;
+                Span<byte> output = target.Slice((y + row) * stride + x, blockSize);
+                for (int column = 0; column < blockSize; column++)
+                {
+                    int left = Math.Clamp(integerX + column, 0, stride - 1);
+                    int right = Math.Clamp(integerX + column + 1, 0, stride - 1);
+                    int upper = reference[top + left] * leftWeight + reference[top + right] * rightWeight;
+                    int lower = reference[bottom + left] * leftWeight + reference[bottom + right] * rightWeight;
+                    output[column] = (byte)((upper * topWeight + lower * bottomWeight + bias) >> shift);
+                }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<ushort> Horizontal(ReadOnlySpan<byte> source, int offset,
+            Vector128<ushort> leftWeight, Vector128<ushort> rightWeight, bool useRight)
+        {
+            Vector128<ushort> result = Load8(source, offset) * leftWeight;
+            return useRight ? result + Load8(source, offset + 1) * rightWeight : result;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<ushort> Load8(ReadOnlySpan<byte> source, int offset) =>
+            Vector128.WidenLower(Vector64.LoadUnsafe(ref MemoryMarshal.GetReference(source), (nuint)offset).ToVector128Unsafe());
+
         internal static void PredictHalf(Span<byte> target, ReadOnlySpan<byte> reference, int width, int height,
             int x, int y, int blockWidth, int blockHeight, int mx, int my, bool rounding, bool average)
         {
@@ -15,40 +93,8 @@ namespace Mediana.Codecs.Mpeg4Visual
             bool interior = x + dx >= 0 && y + dy >= 0 && x + dx + blockWidth + fx <= width && y + dy + blockHeight + fy <= height;
             if (interior)
             {
-                for (int row = 0; row < blockHeight; row++)
-                {
-                    ReadOnlySpan<byte> top = reference.Slice((y + dy + row) * width + x + dx, blockWidth + fx);
-                    ReadOnlySpan<byte> bottom = reference.Slice((y + dy + row + fy) * width + x + dx, blockWidth + fx);
-                    Span<byte> output = target.Slice((y + row) * width + x, blockWidth);
-                    if (fx == 0 && fy == 0 && !average) { top.CopyTo(output); continue; }
-                    int column = 0;
-                    if (Vector128.IsHardwareAccelerated)
-                    {
-                        for (; column + 8 <= blockWidth; column += 8)
-                        {
-                            Vector128<ushort> value = Load8(top, column);
-                            if (fx != 0) { value += Load8(top, column + 1); }
-                            if (fy != 0)
-                            {
-                                value += Load8(bottom, column);
-                                if (fx != 0) { value += Load8(bottom, column + 1); }
-                            }
-                            if (fx + fy == 1) { value = (value + Vector128.Create((ushort)round)) >> 1; }
-                            else if (fx + fy == 2) { value = (value + Vector128.Create((ushort)(round + 1))) >> 2; }
-                            if (average) { value = (value + Load8(output, column) + Vector128.Create((ushort)1)) >> 1; }
-                            Vector128.Narrow(value, Vector128<ushort>.Zero).GetLower().StoreUnsafe(ref MemoryMarshal.GetReference(output), (nuint)column);
-                        }
-                    }
-                    for (; column < blockWidth; column++)
-                    {
-                        int value = top[column];
-                        if (fx != 0) { value += top[column + 1]; }
-                        if (fy != 0) { value += bottom[column]; if (fx != 0) { value += bottom[column + 1]; } }
-                        if (fx + fy == 1) { value = (value + round) >> 1; }
-                        else if (fx + fy == 2) { value = (value + round + 1) >> 2; }
-                        output[column] = (byte)(average ? (output[column] + value + 1) >> 1 : value);
-                    }
-                }
+                HalfSampleMotionCompensation.Predict(target[(y * width + x)..],
+                    reference[((y + dy) * width + x + dx)..], width, blockWidth, blockHeight, fx, fy, round, average);
                 return;
             }
             for (int row = 0; row < blockHeight; row++)
@@ -67,8 +113,5 @@ namespace Mediana.Codecs.Mpeg4Visual
                 }
             }
         }
-
-        private static Vector128<ushort> Load8(ReadOnlySpan<byte> row, int column) =>
-            Vector128.WidenLower(Vector64.LoadUnsafe(ref MemoryMarshal.GetReference(row), (nuint)column).ToVector128());
     }
 }

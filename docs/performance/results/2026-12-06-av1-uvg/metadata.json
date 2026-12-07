@@ -1,0 +1,88 @@
+{
+  "revision": "47f6e165",
+  "mediana_sha256": "65ccd377c6c4ab281cd15b78b63518210ace4580afd1c2f20cd0a7bb3df6cc15",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-uvg-bosphorus",
+      "input": "bosphorus-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "https://ultravideo.fi/dataset.html \u00b7 bosphorus-av1-main8.mp4 \u00b7 stream 0 \u00b7 av1 Main yuv420p 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-uvg-bosphorus",
+      "filename": "bosphorus-av1-main8.mp4",
+      "bytes": 1424433,
+      "sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    }
+  ]
+}

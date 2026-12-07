@@ -28,12 +28,13 @@ namespace Mediana.Codecs.Vp9.Tests
         {
             T[] samples = new T[16];
             for (int i = 0; i < input.Length; i++) { samples[i] = T.CreateTruncating(input[i]); }
-            Vp9LoopFilter.Apply<T>(samples, 8, 1, size, level, limit, depth);
+            Vp9LoopFilterThresholds thresholds = new(level, limit, depth);
+            Vp9LoopFilter.ApplyLines<T>(samples, 8, 1, 1, 1, size, thresholds);
             for (int i = 0; i < expected.Length; i++)
             { Assert.True(expected[i] == int.CreateTruncating(samples[i]), $"Width {4 << size}, depth {depth}, level {level}, limit {limit}, sample {i}: expected {expected[i]}, actual {samples[i]}."); }
             T[] vertical = new T[16 * 3];
             for (int i = 0; i < input.Length; i++) { vertical[i * 3 + 1] = T.CreateTruncating(input[i]); }
-            Vp9LoopFilter.Apply<T>(vertical, 8 * 3 + 1, 3, size, level, limit, depth);
+            Vp9LoopFilter.ApplyLines<T>(vertical, 8 * 3 + 1, 3, 1, 1, size, thresholds);
             for (int i = 0; i < expected.Length; i++) { Assert.Equal(expected[i], int.CreateTruncating(vertical[i * 3 + 1])); }
         }
     }

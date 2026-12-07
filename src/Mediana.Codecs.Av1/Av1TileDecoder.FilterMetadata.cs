@@ -36,11 +36,12 @@ namespace Mediana.Codecs.Av1
         private void StoreFilterTransform(int plane, int x4, int y4, Av1TransformSize size)
         {
             if (filterBlocks.IsEmpty) { return; }
-            int sub = sequence.PlaneShift(plane);
-            int startX = x4 << sub;
-            int startY = y4 << sub;
-            int endX = Math.Min((x4 + size.Width4) << sub, sequence.MiColumns);
-            int endY = Math.Min((y4 + size.Height4) << sub, sequence.MiRows);
+            int subX = sequence.PlaneShiftX(plane);
+            int subY = sequence.PlaneShiftY(plane);
+            int startX = x4 << subX;
+            int startY = y4 << subY;
+            int endX = Math.Min((x4 + size.Width4) << subX, sequence.MiColumns);
+            int endY = Math.Min((y4 + size.Height4) << subY, sequence.MiRows);
             for (int y = startY; y < endY; y++)
             {
                 for (int x = startX; x < endX; x++)

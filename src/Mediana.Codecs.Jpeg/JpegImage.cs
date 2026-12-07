@@ -51,6 +51,10 @@ namespace Mediana.Codecs.Jpeg
         /// preserves any destination tail. No output allocation or metadata-derived color conversion occurs.
         /// The caller keeps the destination valid; cancellation may leave a partially written destination.</summary>
         public void WriteRgbaTo(Span<byte> destination, JpegColorSpace colorSpace, CancellationToken cancellationToken = default)
+            => WriteRgbaTo(destination, colorSpace, cancellationToken, destinationStride: null);
+
+        internal void WriteRgbaTo(Span<byte> destination, JpegColorSpace colorSpace, CancellationToken cancellationToken,
+            int? destinationStride)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             int requiredComponents = colorSpace switch
@@ -63,7 +67,7 @@ namespace Mediana.Codecs.Jpeg
             {
                 throw new ArgumentException("JPEG component count differs from the requested color interpretation.", nameof(colorSpace));
             }
-            JpegPixelWriter.Write(samples, destination, colorSpace, cancellationToken);
+            JpegPixelWriter.Write(samples, destination, colorSpace, cancellationToken, destinationStride: destinationStride);
         }
 
         internal void WriteCmykTo(Span<byte> destination, JpegColorSpace colorSpace, CancellationToken cancellationToken)

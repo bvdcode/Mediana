@@ -17,6 +17,7 @@ using Mediana.Codecs.Mpeg4Visual;
 using Mediana.Containers.Aiff;
 using Mediana.Containers.Ac3;
 using Mediana.Containers.Adts;
+using Mediana.Containers.Av1;
 using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Flac;
@@ -26,6 +27,7 @@ using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
+using Mediana.Core;
 using Mediana.Formats.Video;
 
 namespace Mediana.Cli
@@ -47,7 +49,7 @@ namespace Mediana.Cli
                 .AddVideoDecoder(new Vp8DecoderFactory())
                 .AddVideoDecoder(new Vp9DecoderFactory())
                 .AddVideoDecoder(new Mpeg2DecoderFactory())
-                .AddVideoDecoder(new Mpeg4DecoderFactory())
+                .AddVideoDecoder(new Mpeg4DecoderFactory(warningHandler))
                 .AddVideoDecoder(new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Version3CodecId))
                 .AddVideoDecoder(new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Wmv2CodecId))
                 .AddVideoDecoder(new TheoraDecoderFactory())
@@ -65,9 +67,21 @@ namespace Mediana.Cli
             {
                 WarningHandler = LogContainerWarning
             }))
-            .AddContainer(new AviReaderFactory())
+            .AddContainer(new AviReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = LogContainerWarning
+            }))
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())
+            .AddContainer(new Mpeg2ElementaryReaderFactory())
+            .AddContainer(new H264ElementaryReaderFactory())
+            .AddContainer(new Av1AnnexBReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = LogContainerWarning
+            }))
+            .AddContainer(new Av1ObuReaderFactory())
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new OggReaderFactory())
             .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = LogContainerWarning }));

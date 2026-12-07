@@ -65,12 +65,14 @@ namespace Mediana.Codecs.Av1.Tests
             Assert.Equal(5, type);
             Assert.Equal(5, reader.TemporalId);
             Assert.Equal(2, reader.SpatialId);
+            Assert.True(reader.HasExtension);
             Assert.True(payload.SequenceEqual(new byte[] { 0x80 }));
             Assert.Equal(4, reader.ByteOffset);
             Assert.True(reader.TryRead(out type, out payload));
             Assert.Equal(6, type);
             Assert.Equal(0, reader.TemporalId);
             Assert.Equal(0, reader.SpatialId);
+            Assert.False(reader.HasExtension);
             Assert.True(payload.SequenceEqual(new byte[] { 7, 8, 9 }));
             Assert.Equal(8, reader.ByteOffset);
             Assert.False(reader.TryRead(out _, out _));

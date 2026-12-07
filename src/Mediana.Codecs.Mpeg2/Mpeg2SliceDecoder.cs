@@ -2,17 +2,20 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.Transforms;
+using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Mpeg2
 {
     internal ref struct Mpeg2SliceDecoder(Mpeg2Sequence sequence, Mpeg2PictureHeader picture,
-        Span<byte> pixels, ReadOnlySpan<byte> forward, ReadOnlySpan<byte> backward)
+        Span<byte> pixels, ReadOnlySpan<byte> forward, ReadOnlySpan<byte> backward, bool secondField)
     {
         private readonly Span<byte> pixels = pixels;
         private readonly ReadOnlySpan<byte> forward = forward;
         private readonly ReadOnlySpan<byte> backward = backward;
-        private Mpeg2MotionVector forwardVector;
-        private Mpeg2MotionVector backwardVector;
+        private readonly bool fieldPicture = picture.Field is not null;
+        private readonly int parity = picture.Field is VideoFieldParity.Bottom ? 1 : 0;
+        private Mpeg2MotionPredictor forwardPrediction;
+        private Mpeg2MotionPredictor backwardPrediction;
         private Mpeg2MacroblockFlags previousFlags;
         private int stateY;
         private int stateCb;
@@ -23,7 +26,8 @@ namespace Mediana.Codecs.Mpeg2
         {
             Mpeg2BitReader bits = new(payload);
             if (sequence.Height > 2800) { vertical += bits.Read(3) << 7; }
-            if (vertical > sequence.Rows) { throw new InvalidDataException("The MPEG-2 slice starts outside the picture."); }
+            int rows = sequence.PictureRows(fieldPicture);
+            if (vertical > rows) { throw new InvalidDataException("The MPEG-2 slice starts outside the picture."); }
             scale = Mpeg2Quantization.ReadScale(ref bits, picture.NonlinearQuantizer);
             if (bits.Flag())
             {
@@ -31,7 +35,7 @@ namespace Mediana.Codecs.Mpeg2
                 while (bits.Flag()) { bits.Skip(8); }
             }
             ResetDc();
-            int total = checked(sequence.Columns * sequence.Rows);
+            int total = checked(sequence.Columns * rows);
             int address = checked((vertical - 1) * sequence.Columns - 1 + ReadIncrement(ref bits, sequence.Columns));
             if (address != nextMacroblock)
             {
@@ -65,6 +69,9 @@ namespace Mediana.Codecs.Mpeg2
                 _ => throw new InvalidOperationException("Unexpected MPEG-2 picture type.")
             };
             Mpeg2MacroblockFlags flags = (Mpeg2MacroblockFlags)types.Read(ref bits);
+            Mpeg2MotionMode motion = ReadMotion(ref bits, flags);
+            bool fieldDct = !fieldPicture && !picture.FramePrediction &&
+                (flags & (Mpeg2MacroblockFlags.Intra | Mpeg2MacroblockFlags.Pattern)) != 0 && bits.Flag();
             if ((flags & Mpeg2MacroblockFlags.Quantizer) != 0)
             {
                 scale = Mpeg2Quantization.ReadScale(ref bits, picture.NonlinearQuantizer);
@@ -74,41 +81,39 @@ namespace Mediana.Codecs.Mpeg2
             {
                 if (picture.ConcealmentVectors)
                 {
-                    forwardVector = Mpeg2MotionVector.Read(ref bits, forwardVector, picture.ForwardHorizontal, picture.ForwardVertical);
+                    ReadPrediction(ref bits, ref forwardPrediction, motion, picture.ForwardHorizontal, picture.ForwardVertical);
                     bits.ReadMarker();
                 }
                 else
                 {
-                    forwardVector = backwardVector = default;
+                    forwardPrediction = backwardPrediction = default;
                 }
             }
             else
             {
                 if ((flags & Mpeg2MacroblockFlags.Forward) != 0)
                 {
-                    forwardVector = Mpeg2MotionVector.Read(ref bits, forwardVector, picture.ForwardHorizontal, picture.ForwardVertical);
+                    ReadPrediction(ref bits, ref forwardPrediction, motion, picture.ForwardHorizontal, picture.ForwardVertical);
                 }
                 if ((flags & Mpeg2MacroblockFlags.Backward) != 0)
                 {
-                    backwardVector = Mpeg2MotionVector.Read(ref bits, backwardVector, picture.BackwardHorizontal, picture.BackwardVertical);
+                    ReadPrediction(ref bits, ref backwardPrediction, motion, picture.BackwardHorizontal, picture.BackwardVertical);
                 }
-                if (picture.Kind == Mpeg2PictureKind.Predictive && (flags & Mpeg2MacroblockFlags.Forward) == 0)
+                bool inferredVector = picture.Kind == Mpeg2PictureKind.Predictive && (flags & Mpeg2MacroblockFlags.Forward) == 0;
+                if (inferredVector)
                 {
-                    forwardVector = default;
+                    forwardPrediction = default;
                     flags |= Mpeg2MacroblockFlags.Forward;
                 }
-                Predict(address, flags);
+                Predict(address, flags, motion, inferredVector);
                 ResetDc();
             }
             previousFlags = flags;
-            int pattern = intra ? 63 : (flags & Mpeg2MacroblockFlags.Pattern) != 0 ? Mpeg2Tables.CodedPattern.Read(ref bits) : 0;
-            if (!intra && (flags & Mpeg2MacroblockFlags.Pattern) != 0 && pattern == 0)
-            {
-                throw new InvalidDataException("The coded block pattern is reserved for MPEG-2 4:2:0 pictures.");
-            }
+            int extraBlocks = sequence.ChromaVerticalShift == 0 ? 2 : 0;
+            int pattern = ReadPattern(ref bits, flags, intra, extraBlocks);
             int x = address % sequence.Columns;
             int y = address / sequence.Columns;
-            for (int block = 0, mask = 32; mask != 0; block++, mask >>= 1)
+            for (int block = 0, mask = 32 << extraBlocks; mask != 0; block++, mask >>= 1)
             {
                 if ((pattern & mask) == 0) { continue; }
                 bool chroma = block >= 4;
@@ -118,25 +123,71 @@ namespace Mediana.Codecs.Mpeg2
                 switch (block)
                 {
                     case < 4:
-                        offset = (y * 16 + (block & 2) * 4) * stride + x * 16 + (block & 1) * 8;
-                        break;
-                    case 4:
-                        dc = ref stateCb;
-                        stride = sequence.ChromaStride;
-                        offset = sequence.LumaBytes + (y * stride + x) * 8;
-                        break;
-                    case 5:
-                        dc = ref stateCr;
-                        stride = sequence.ChromaStride;
-                        offset = sequence.LumaBytes + sequence.LumaBytes / 4 + (y * stride + x) * 8;
+                        int lumaRow = y * 16 + (block >> 1) * (fieldDct ? 1 : 8);
+                        if (fieldPicture) { lumaRow = lumaRow * 2 + parity; }
+                        offset = lumaRow * stride + x * 16 + (block & 1) * 8;
+                        if (fieldDct || fieldPicture) { stride *= 2; }
                         break;
                     default:
-                        throw new InvalidOperationException("Unexpected MPEG-2 block number.");
+                        stride = sequence.ChromaStride;
+                        bool fieldChroma = fieldDct && sequence.ChromaVerticalShift == 0;
+                        int chromaRow = y * sequence.ChromaBlockHeight + ((block - 4) >> 1) * (fieldChroma ? 1 : 8);
+                        if (fieldPicture) { chromaRow = chromaRow * 2 + parity; }
+                        int chromaStart = sequence.LumaBytes;
+                        if ((block & 1) == 0)
+                        {
+                            dc = ref stateCb;
+                        }
+                        else
+                        {
+                            dc = ref stateCr;
+                            chromaStart += sequence.ChromaBytes;
+                        }
+                        offset = chromaStart + chromaRow * stride + x * 8;
+                        if (fieldChroma || fieldPicture) { stride *= 2; }
+                        break;
                 }
                 ulong nonzero = Mpeg2Coefficients.Read(ref bits, coefficients, ref dc, picture,
                     sequence.Quantization.GetMatrix(intra, chroma), chroma, intra, scale);
                 BlockInverseDct8x8.Write(coefficients, pixels[offset..], stride, intra, nonzero);
             }
+        }
+
+        private Mpeg2MotionMode DefaultMotion => fieldPicture ? Mpeg2MotionMode.Field : Mpeg2MotionMode.Frame;
+
+        private Mpeg2MotionMode ReadMotion(scoped ref Mpeg2BitReader bits, Mpeg2MacroblockFlags flags)
+        {
+            if (picture.FramePrediction || (flags & (Mpeg2MacroblockFlags.Forward | Mpeg2MacroblockFlags.Backward)) == 0)
+            {
+                return DefaultMotion;
+            }
+            return bits.Read(2) switch
+            {
+                1 => Mpeg2MotionMode.Field,
+                2 when fieldPicture => Mpeg2MotionMode.SplitField,
+                2 => Mpeg2MotionMode.Frame,
+                3 when picture.Kind == Mpeg2PictureKind.Predictive => Mpeg2MotionMode.DualPrime,
+                _ => throw new InvalidDataException("The MPEG-2 motion mode is reserved for this picture.")
+            };
+        }
+
+        private void ReadPrediction(scoped ref Mpeg2BitReader bits, scoped ref Mpeg2MotionPredictor predictor,
+            Mpeg2MotionMode mode, int horizontal, int vertical)
+        {
+            if (fieldPicture) { predictor.ReadField(ref bits, mode, horizontal, vertical, parity); }
+            else { predictor.ReadFrame(ref bits, mode, horizontal, vertical, picture.TopFieldFirst); }
+        }
+
+        private static int ReadPattern(scoped ref Mpeg2BitReader bits, Mpeg2MacroblockFlags flags, bool intra, int extraBlocks)
+        {
+            if (intra) { return (1 << (6 + extraBlocks)) - 1; }
+            if ((flags & Mpeg2MacroblockFlags.Pattern) == 0) { return 0; }
+            int pattern = Mpeg2Tables.CodedPattern.Read(ref bits) << extraBlocks | bits.Read(extraBlocks);
+            if (pattern == 0)
+            {
+                throw new InvalidDataException("The MPEG-2 coded block pattern must include at least one block.");
+            }
+            return pattern;
         }
 
         private void PredictSkipped(int address)
@@ -145,27 +196,43 @@ namespace Mediana.Codecs.Mpeg2
             switch (picture.Kind)
             {
                 case Mpeg2PictureKind.Predictive:
-                    forwardVector = default;
-                    Predict(address, Mpeg2MacroblockFlags.Forward);
+                    forwardPrediction = default;
+                    Predict(address, Mpeg2MacroblockFlags.Forward, DefaultMotion, inferredVector: true);
                     break;
                 case Mpeg2PictureKind.Bidirectional when (previousFlags & Mpeg2MacroblockFlags.Intra) == 0:
-                    Predict(address, previousFlags);
+                    Predict(address, previousFlags, DefaultMotion, inferredVector: true);
                     break;
                 default:
                     throw new InvalidDataException("The MPEG-2 macroblock cannot be skipped in this prediction mode.");
             }
         }
 
-        private void Predict(int address, Mpeg2MacroblockFlags flags)
+        private void Predict(int address, Mpeg2MacroblockFlags flags, Mpeg2MotionMode motion, bool inferredVector)
         {
             bool usingForward = (flags & Mpeg2MacroblockFlags.Forward) != 0;
+            bool usingBackward = (flags & Mpeg2MacroblockFlags.Backward) != 0;
+            if (fieldPicture)
+            {
+                if (usingForward)
+                {
+                    bool useCurrentOpposite = secondField && picture.Kind == Mpeg2PictureKind.Predictive;
+                    forwardPrediction.PredictField(pixels, forward, sequence, address, motion, parity, useCurrentOpposite,
+                        average: false, inferredVector);
+                }
+                if (usingBackward)
+                {
+                    backwardPrediction.PredictField(pixels, backward, sequence, address, motion, parity, useCurrentOpposite: false,
+                        average: usingForward, inferredVector);
+                }
+                return;
+            }
             if (usingForward)
             {
-                Mpeg2MotionCompensation.Apply(pixels, forward, sequence, address, forwardVector, false);
+                forwardPrediction.PredictFrame(pixels, forward, sequence, address, motion, average: false);
             }
-            if ((flags & Mpeg2MacroblockFlags.Backward) != 0)
+            if (usingBackward)
             {
-                Mpeg2MotionCompensation.Apply(pixels, backward, sequence, address, backwardVector, usingForward);
+                backwardPrediction.PredictFrame(pixels, backward, sequence, address, motion, usingForward);
             }
         }
 

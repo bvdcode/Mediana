@@ -28,11 +28,11 @@ namespace Mediana.Codecs.Ac3
             {
                 if (Count == MaximumFrames) { throw new InvalidDataException("The E-AC-3 access unit exceeds six complete frame sets."); }
                 Ac3FrameHeader header = Ac3FrameHeader.Read(data.Span[offset..]);
-                if (!header.IsEnhanced || header.FrameBytes > data.Length - offset)
+                if (header.FrameBytes > data.Length - offset)
                 { throw new InvalidDataException("The E-AC-3 syncframe does not match its access unit."); }
                 ReadOnlyMemory<byte> frame = data.Slice(offset, header.FrameBytes);
                 Ac3FrameDecoder.ValidateFrame(frame.Span, header);
-                Eac3FrameMetadata metadata = Eac3FrameMetadata.Read(frame.Span, header);
+                Eac3FrameMetadata metadata = Eac3FrameMetadata.ReadProgrammeMember(frame.Span, header);
                 if (header.StreamType == 1)
                 {
                     if (main is null || main.StreamType != 0 || header.SubstreamId != dependent ||

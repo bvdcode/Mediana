@@ -7,7 +7,7 @@ namespace Mediana.Containers.Avi
     {
         private async ValueTask ReadVisualClocksAsync(AviTrack track, CancellationToken token)
         {
-            using AviVisualIndexBuilder builder = new(source, allocator, track);
+            using AviVisualIndexBuilder builder = new(source, allocator, track, options);
             await builder.BuildAsync(token).ConfigureAwait(false);
         }
     }

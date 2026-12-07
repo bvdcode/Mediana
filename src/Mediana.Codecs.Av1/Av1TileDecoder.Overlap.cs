@@ -14,8 +14,9 @@ namespace Mediana.Codecs.Av1
             Span<T> prediction = stackalloc T[MaximumOverlapSamples];
             for (int plane = 0; plane < (hasChroma ? 3 : 1); plane++)
             {
-                int sub = sequence.PlaneShift(plane);
-                if (row > bounds.RowStart && BlockIndex(Math.Max(1, width >> sub), Math.Max(1, height >> sub)) >= 3)
+                int planeWidth = Math.Max(1, width >> sequence.PlaneShiftX(plane));
+                int planeHeight = Math.Max(1, height >> sequence.PlaneShiftY(plane));
+                if (row > bounds.RowStart && planeWidth * planeHeight >= 4)
                 {
                     PredictOverlapSide(row, column, width, height, plane, 0, pictures, prediction);
                 }
@@ -26,9 +27,10 @@ namespace Mediana.Codecs.Av1
         private void PredictOverlapSide(int row, int column, int width, int height, int plane, int pass,
             Av1ReferencePictures pictures, scoped Span<T> prediction)
         {
-            int sub = sequence.PlaneShift(plane);
-            int w = Math.Max(4, (width * 4) >> sub);
-            int h = Math.Max(4, (height * 4) >> sub);
+            int subX = sequence.PlaneShiftX(plane);
+            int subY = sequence.PlaneShiftY(plane);
+            int w = Math.Max(4, (width * 4) >> subX);
+            int h = Math.Max(4, (height * 4) >> subY);
             int coordinate = pass == 0 ? column : row;
             int end = pass == 0 ? Math.Min(sequence.MiColumns, column + width) : Math.Min(sequence.MiRows, row + height);
             int limit = Math.Min(4, BitOperations.Log2((uint)(pass == 0 ? width : height)));
@@ -44,10 +46,10 @@ namespace Mediana.Codecs.Av1
                 if (candidate.Reference != 0)
                 {
                     neighbors++;
-                    int predW = pass == 0 ? Math.Min(w, (step * 4) >> sub) : Math.Min(w >> 1, 32 >> sub);
-                    int predH = pass == 0 ? Math.Min(h >> 1, 32 >> sub) : Math.Min(h, (step * 4) >> sub);
-                    int x = ((pass == 0 ? coordinate : column) * 4) >> sub;
-                    int y = ((pass == 0 ? row : coordinate) * 4) >> sub;
+                    int predW = pass == 0 ? Math.Min(w, (step * 4) >> subX) : Math.Min(w >> 1, 32 >> subX);
+                    int predH = pass == 0 ? Math.Min(h >> 1, 32 >> subY) : Math.Min(h, (step * 4) >> subY);
+                    int x = ((pass == 0 ? coordinate : column) * 4) >> subX;
+                    int y = ((pass == 0 ? row : coordinate) * 4) >> subY;
                     Span<T> region = prediction[..(predW * predH)];
                     Av1StoredPicture reference = pictures.Get(header.Inter.References[candidate.Reference - 1]);
                     Av1MotionCompensation.Predict(region, sequence, reference, plane, x, y, predW, predH, candidate, SampleBitDepth);
@@ -62,7 +64,7 @@ namespace Mediana.Codecs.Av1
             ReadOnlySpan<byte> mask = Av1ObmcMask.ForLength(pass == 0 ? height : width);
             int stride = sequence.PlaneStride(plane);
             int clippedWidth = Math.Min(width, stride - x);
-            int clippedHeight = Math.Min(height, sequence.PlaneHeight(plane) - y);
+            int clippedHeight = Math.Min(height, sequence.PlaneStorageHeight(plane) - y);
             int offset = sequence.PlaneOffset(plane);
             for (int row = 0; row < clippedHeight; row++)
             {

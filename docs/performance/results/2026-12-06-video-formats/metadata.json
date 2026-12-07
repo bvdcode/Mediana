@@ -1,0 +1,355 @@
+{
+  "revision": "af0ddd05",
+  "mediana_sha256": "9ce3439285f5af202a9054e2b2587a0ffb193c4e6476862733b3a91831163c3e",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "theora-decode-video",
+      "input": "offset_test.ogv",
+      "output_extension": ".framehash",
+      "description": "FATE Theora offset test Ogg, 512x512 visible picture, 10 frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "83ba8d258cc3a1715be473925faf757469f67d2e29a553cf6d5a521488393f3e",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "ffv1-decode-v3",
+      "input": "aerial-720p30-ffv1.avi",
+      "output_extension": ".framehash",
+      "description": "Xiph Aerial 8-bit FFV1 v3 AVI, 1280x720, range coding, four slices with CRC",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "3c5daae0d4392d6e2da32eedea862f7c8fdccc161b67afc213f14b237e60ffde",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "dv-decode-dv25",
+      "input": "aerial-576p25-dv.avi",
+      "output_extension": ".framehash",
+      "description": "Xiph Aerial DV25 Type-2 PAL AVI, 720x576, 25 fps",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "b65f6e73670115b42c723aeb17c0168835e6c12ec1ea1707a4a42bf25b3695d5",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mjpeg-decode-avi",
+      "input": "aerial-720p30-mjpeg.avi",
+      "output_extension": ".framehash",
+      "description": "Xiph Aerial Motion JPEG AVI, 1280x720, 30 fps, full-range RGBA output",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-vf",
+          "scale=flags=neighbor+accurate_rnd+full_chroma_int:in_color_matrix=bt601,format=rgba",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "rgba",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ec17fc6e720d54ece6d13644f405cbdf2e0227b0c15d948c231c52f337edb525",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "vp9-decode-profile0",
+      "input": "vp90-2-2pass-akiyo.webm",
+      "output_extension": ".framehash",
+      "description": "FATE VP9 Profile 0 Akiyo WebM, 352x288, 50 frames",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "5e58a4ad6c3869d61840503bf4095214cc60e665fa410baa7a45eb3a22df39dc",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "theora-decode-video",
+      "filename": "offset_test.ogv",
+      "bytes": 211972,
+      "sha256": "83ba8d258cc3a1715be473925faf757469f67d2e29a553cf6d5a521488393f3e"
+    },
+    {
+      "case": "ffv1-decode-v3",
+      "filename": "aerial-720p30-ffv1.avi",
+      "bytes": 119280172,
+      "sha256": "3c5daae0d4392d6e2da32eedea862f7c8fdccc161b67afc213f14b237e60ffde"
+    },
+    {
+      "case": "dv-decode-dv25",
+      "filename": "aerial-576p25-dv.avi",
+      "bytes": 21609362,
+      "sha256": "b65f6e73670115b42c723aeb17c0168835e6c12ec1ea1707a4a42bf25b3695d5"
+    },
+    {
+      "case": "mjpeg-decode-avi",
+      "filename": "aerial-720p30-mjpeg.avi",
+      "bytes": 28266236,
+      "sha256": "ec17fc6e720d54ece6d13644f405cbdf2e0227b0c15d948c231c52f337edb525"
+    },
+    {
+      "case": "vp9-decode-profile0",
+      "filename": "vp90-2-2pass-akiyo.webm",
+      "bytes": 24695,
+      "sha256": "5e58a4ad6c3869d61840503bf4095214cc60e665fa410baa7a45eb3a22df39dc"
+    }
+  ]
+}

@@ -57,16 +57,25 @@ namespace Mediana.Core.Video
         public static VideoPixelFormat RgbaFloat32Premultiplied { get; } = new("rgba-float32-premultiplied", new VideoPlaneFormat(1, 1, 16));
         public static VideoPixelFormat Yuv420P8 { get; } =
             new PlanarVideoPixelFormat("yuv420p8", PlanarColorModel.Yuv, 8, 2, 2);
+        public static VideoPixelFormat Yuv420P9 { get; } = new PlanarVideoPixelFormat("yuv420p9", PlanarColorModel.Yuv, 9, 2, 2);
         /// <summary>Planar Y/Cb/Cr with 4:2:0 subsampling. Samples occupy the low ten bits of native-endian unsigned 16-bit words.</summary>
         public static VideoPixelFormat Yuv420P10 { get; } =
             new PlanarVideoPixelFormat("yuv420p10", PlanarColorModel.Yuv, 10, 2, 2);
         public static VideoPixelFormat Yuv422P8 { get; } = new PlanarVideoPixelFormat("yuv422p8", PlanarColorModel.Yuv, 8, 2, 1);
         public static VideoPixelFormat Yuv411P8 { get; } = new PlanarVideoPixelFormat("yuv411p8", PlanarColorModel.Yuv, 8, 4, 1);
+        public static VideoPixelFormat Yuv422P9 { get; } = new PlanarVideoPixelFormat("yuv422p9", PlanarColorModel.Yuv, 9, 2, 1);
         public static VideoPixelFormat Yuv422P10 { get; } = new PlanarVideoPixelFormat("yuv422p10", PlanarColorModel.Yuv, 10, 2, 1);
+        public static VideoPixelFormat Yuv422P12 { get; } = new PlanarVideoPixelFormat("yuv422p12", PlanarColorModel.Yuv, 12, 2, 1);
         public static VideoPixelFormat Yuv444P8 { get; } = new PlanarVideoPixelFormat("yuv444p8", PlanarColorModel.Yuv, 8);
+        public static VideoPixelFormat Yuv444P9 { get; } = new PlanarVideoPixelFormat("yuv444p9", PlanarColorModel.Yuv, 9);
         public static VideoPixelFormat Yuv444P10 { get; } = new PlanarVideoPixelFormat("yuv444p10", PlanarColorModel.Yuv, 10);
+        public static VideoPixelFormat Yuv444P12 { get; } = new PlanarVideoPixelFormat("yuv444p12", PlanarColorModel.Yuv, 12);
+        public static VideoPixelFormat Yuv444P14 { get; } = new PlanarVideoPixelFormat("yuv444p14", PlanarColorModel.Yuv, 14);
         public static VideoPixelFormat GbrP8 { get; } = new PlanarVideoPixelFormat("gbrp8", PlanarColorModel.Gbr, 8);
+        public static VideoPixelFormat GbrP9 { get; } = new PlanarVideoPixelFormat("gbrp9", PlanarColorModel.Gbr, 9);
         public static VideoPixelFormat GbrP10 { get; } = new PlanarVideoPixelFormat("gbrp10", PlanarColorModel.Gbr, 10);
+        public static VideoPixelFormat GbrP12 { get; } = new PlanarVideoPixelFormat("gbrp12", PlanarColorModel.Gbr, 12);
+        public static VideoPixelFormat GbrP14 { get; } = new PlanarVideoPixelFormat("gbrp14", PlanarColorModel.Gbr, 14);
         public static VideoPixelFormat Yuv420P12 { get; } = new PlanarVideoPixelFormat("yuv420p12", PlanarColorModel.Yuv, 12, 2, 2);
     }
 }

@@ -51,6 +51,18 @@ namespace Mediana.Codecs.Ac3.Tests
         }
 
         [Fact]
+        public void Ac3MainWithoutAnEnhancedDependentDoesNotFormAnEnhancedProgramme()
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using (IMediaCodec<MediaPacket, AudioFrame> decoder = Ac3DecoderTests.Create(true, allocator))
+            using (MediaPacket packet = Ac3DecoderTests.Packet(Ac3DecoderTests.ReadFirstFrame("mono.ac3"), allocator))
+            {
+                Assert.Throws<InvalidDataException>(() => decoder.TrySend(packet));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public void EightOrderedDependentSubstreamsReplaceChannelsUsingTheFinalOwner()
         {
             List<byte> data = [];

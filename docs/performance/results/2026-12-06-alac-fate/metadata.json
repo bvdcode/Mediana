@@ -1,0 +1,75 @@
+{
+  "revision": "f9423ff4",
+  "mediana_sha256": "193dc6b64d5885500b64574553acda8f47ff83e6a62632ff074e82c53f81cf0d",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "alac-decode-m4a",
+      "input": "lossless-audio/inside.m4a",
+      "output_extension": ".audiohash",
+      "description": "FATE inside.m4a, full native interleaved PCM32 hashing",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "audio",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-i",
+          "{input}",
+          "-map",
+          "0:a:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_s32le",
+          "-f",
+          "hash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "882dd6d3636175459564df1be2c17719bf0df3d5842ff3a03c59f8a32774bf0b"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "alac-decode-m4a",
+      "filename": "lossless-audio/inside.m4a",
+      "bytes": 1375593,
+      "sha256": "882dd6d3636175459564df1be2c17719bf0df3d5842ff3a03c59f8a32774bf0b"
+    }
+  ]
+}

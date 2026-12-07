@@ -1,0 +1,68 @@
+{
+  "revision": "48fec76f",
+  "mediana_sha256": "60e1d1e4013e6ab358a210ce72545d43696f229659400e6c725d6509957ba8c1",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-argon-redundant-header",
+      "input": "test12258_12326.obu",
+      "input_sha256": "9b9dfd5406caf2f9e4f74e9b4b3ab880cff5e7a0a9173233c02d906a4b01c37f",
+      "output_extension": ".bin",
+      "description": "Complete mixed-geometry and mixed-sampling Argon Main 10 decode with a redundant frame header.",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-argon-redundant-header",
+      "filename": "test12258_12326.obu",
+      "bytes": 356200,
+      "sha256": "9b9dfd5406caf2f9e4f74e9b4b3ab880cff5e7a0a9173233c02d906a4b01c37f"
+    }
+  ],
+  "reference": {
+    "tool": "aomdec",
+    "version": "3.8.2",
+    "package": "aom-tools 3.8.2-2ubuntu0.2 (Ubuntu 24.04 amd64)",
+    "package_runtime": "libaom3 3.8.2-2ubuntu0.2",
+    "sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "case": "mpeg2-decode-xiph-720p",
+  "revision": "839e284a",
+  "sample_delay_ms": [
+    3,
+    7
+  ],
+  "stack_samples_in_mpeg2": 350,
+  "leaf_observations": {
+    "Mediana_Codecs_Mediana_Codecs_Transforms_BlockInverseDct8x8__Transform": 36,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2Vlc__Read": 51,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2MotionCompensation__Apply": 8,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2Coefficients__Dequantize": 12,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2MotionCompensation__WriteBlock": 157,
+    "Mediana_Codecs_Mediana_Codecs_Transforms_BlockInverseDct8x8__Write_0": 50,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2Coefficients__Read": 14,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2SliceDecoder__ReadMacroblock": 9,
+    "??": 3,
+    "S_P_CoreLib_System_SpanHelpers__Memmove": 1,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2MotionVector__ReadComponent": 2,
+    "RhpAssignRefESI": 1,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2Sequence__get_LumaBytes": 1,
+    "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 3,
+    "Mediana_Codecs_Mpeg2_Mediana_Codecs_Mpeg2_Mpeg2BitReader__AtSliceEnd": 1,
+    "S_P_CoreLib_System_SpanHelpers__IndexOf": 1
+  },
+  "output_sha256": "9b6cccc1432fc2ea91af73143899a0ff74712be826e88a4495794ccea5ad90df"
+}

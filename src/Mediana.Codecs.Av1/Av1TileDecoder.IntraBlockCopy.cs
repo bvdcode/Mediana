@@ -29,7 +29,7 @@ namespace Mediana.Codecs.Av1
             int joint = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.IntrabcMvJointOffset, 5));
             if (joint is 2 or 3) { motionY += ReadMotionComponent(0, true); }
             if (joint is 1 or 3) { motionX += ReadMotionComponent(1, true); }
-            bool hasChroma = !sequence.Monochrome && !(height == 1 && (row & 1) == 0) && !(width == 1 && (column & 1) == 0);
+            bool hasChroma = sequence.HasChroma(row, column, width, height);
             if (!Av1IntraBlockVectorValidator.IsValid(sequence, bounds, row, column, width, height, motionY, motionX, hasChroma))
             {
                 throw new InvalidDataException("The AV1 intra block vector references unavailable reconstructed samples.");
@@ -49,15 +49,16 @@ namespace Mediana.Codecs.Av1
             StoreMotion(row, column, width, height, block);
             for (int plane = 0; plane < (hasChroma ? 3 : 1); plane++)
             {
-                int sub = sequence.PlaneShift(plane);
-                int x = (column >> sub) * 4;
-                int y = (row >> sub) * 4;
+                int subX = sequence.PlaneShiftX(plane);
+                int subY = sequence.PlaneShiftY(plane);
+                int x = (column >> subX) * 4;
+                int y = (row >> subY) * 4;
                 int stride = sequence.PlaneStride(plane);
-                int rows = sequence.PlaneHeight(plane);
-                int planeWidth = Math.Min(Math.Max(4, width * 4 >> sub), stride - x);
-                int planeHeight = Math.Min(Math.Max(4, height * 4 >> sub), rows - y);
+                int rows = sequence.PlaneStorageHeight(plane);
+                int planeWidth = Math.Min(Math.Max(4, width * 4 >> subX), stride - x);
+                int planeHeight = Math.Min(Math.Max(4, height * 4 >> subY), rows - y);
                 Av1IntraBlockCopy.Apply(output.Slice(sequence.PlaneOffset(plane), stride * rows), stride,
-                    x, y, planeWidth, planeHeight, motionX >> 3, motionY >> 3, sub, sub);
+                    x, y, planeWidth, planeHeight, motionX >> 3, motionY >> 3, subX, subY);
             }
             Av1TransformSize transform = ReadInterTransformSizes(row, column, width, height, skip != 0);
             Residual(row, column, width, height, skip != 0, default, hasChroma, default, default, transform, true);

@@ -31,6 +31,8 @@ class Workload:
     description: str
     mediana: Command
     alternative: Command
+    input_sha256: str | None = None
+    reference_pcm_order: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,14 @@ class MeasuredOutput:
 
     measurement: Measurement
     path: Path
+
+
+def validate_pcm_order(order: tuple[int, ...]) -> None:
+    """Require a permutation of all channels in one interleaved PCM frame."""
+    if any(type(index) is not int for index in order) or sorted(order) != list(
+        range(len(order))
+    ):
+        raise ValueError("Reference PCM order must be a zero-based channel permutation")
 
 
 def file_hash(path: Path) -> str:
@@ -99,6 +109,8 @@ def load_workloads(path: Path) -> list[Workload]:
             description=item["description"],
             mediana=Command(**item["mediana"]),
             alternative=Command(**item["alternative"]),
+            input_sha256=item.get("input_sha256"),
+            reference_pcm_order=tuple(item.get("reference_pcm_order", ())),
         )
         for item in values
     ]
@@ -107,10 +119,22 @@ def load_workloads(path: Path) -> list[Workload]:
     for item in workloads:
         if not item.id or Path(item.id).name != item.id:
             raise ValueError("Workload ID must be a filename component")
-        if Path(item.input).name != item.input:
-            raise ValueError("Inputs must use filenames within the input directory")
+        input_path = Path(item.input)
+        if input_path.is_absolute() or not input_path.parts or ".." in input_path.parts:
+            raise ValueError(
+                "Inputs must use relative paths within the input directory"
+            )
+        fingerprint = item.input_sha256
+        if fingerprint is not None and (
+            len(fingerprint) != 64
+            or any(character not in "0123456789abcdef" for character in fingerprint)
+        ):
+            raise ValueError("Expected an input SHA-256 in lowercase hexadecimal")
         if not item.output_extension.startswith("."):
             raise ValueError("Output extension must begin with a dot")
+        if item.reference_pcm_order and item.output_extension != ".f32le":
+            raise ValueError("Reference PCM order requires Float32 output")
+        validate_pcm_order(item.reference_pcm_order)
         for command in (item.mediana, item.alternative):
             if not command.tool or not all(
                 isinstance(arg, str) for arg in command.arguments

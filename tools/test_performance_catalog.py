@@ -12,13 +12,114 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from performance_catalog import Comparison, load_comparisons, load_results
+from performance_catalog import (
+    Comparison,
+    group_comparisons,
+    load_comparisons,
+    load_results,
+    render_performance,
+)
 
 
 class PerformanceCatalogTests(unittest.TestCase):
     """Keep the public table tied to successful, repeatable individual runs."""
 
     root = Path(__file__).resolve().parents[1] / "docs"
+
+    def test_implementation_status_is_specific_to_the_operation(self) -> None:
+        document = "<!-- comparisons:start --><!-- comparisons:end -->"
+        cases = [
+            Comparison(
+                "av1-decode",
+                "av1-main;mp4-classic",
+                "decode",
+                "AV1",
+                "FFmpeg",
+                "ordinary",
+                "",
+            ),
+            Comparison(
+                "av1-encode", "av1-main", "encode", "AV1", "libaom", "ordinary", ""
+            ),
+        ]
+        implementation = {
+            ("av1-main", "decode"): "partial",
+            ("av1-main", "encode"): "planned",
+            ("mp4-classic", "read"): "complete",
+        }
+        table = render_performance(document, cases, {}, implementation)
+        self.assertIn("| decode: AV1 | Partial |", table)
+        self.assertIn("| encode: AV1 | Planned |", table)
+
+    def test_streaming_cases_keep_their_track_in_mixed_workloads(self) -> None:
+        cases = [
+            Comparison(case_id, formats, operation, "Test input", reference, track, "")
+            for case_id, formats, operation, reference, track in (
+                ("decode", "mp4;av1", "decode", "FFmpeg", "ordinary"),
+                ("encode", "mp4;av1", "encode", "FFmpeg", "heavy"),
+                ("segment", "mp4;av1;hls", "process", "FFmpeg", "ordinary"),
+                ("segment-large", "mp4;av1;hls", "process", "FFmpeg", "heavy"),
+                ("inspect", "mp4", "read", "FFmpeg", "ordinary"),
+                ("optimize", "mp4;av1;hls", "process", "Mediana baseline", "heavy"),
+            )
+        ]
+        groups = group_comparisons(
+            cases,
+            {"mp4": "container", "av1": "video-codec", "hls": "streaming"},
+            {"mp4": "MP4", "av1": "AV1", "hls": "HLS"},
+        )
+        self.assertEqual(groups["video-av1.md"], [cases[0]])
+        self.assertEqual(groups["video-encoding.md"], [cases[1]])
+        self.assertEqual(groups["streaming.md"], [cases[2]])
+        self.assertEqual(groups["streaming-heavy.md"], [cases[3]])
+        self.assertEqual(groups["containers.md"], [cases[4]])
+        self.assertEqual(groups["streaming-optimizations.md"], [cases[5]])
+
+    def test_video_decode_pages_follow_codec_families(self) -> None:
+        cases = [
+            Comparison(case_id, formats, operation, "Test input", "FFmpeg", "ordinary", "")
+            for case_id, formats, operation in (
+                ("prores-decode", "mov;prores-422;prores-4444", "decode"),
+                ("prores-encode", "mov;prores-422", "encode"),
+                ("mixed-decode", "av1;prores-422", "decode"),
+                ("mpeg-decode", "mpeg2;mpeg4", "decode"),
+                ("vp9-decode", "vp9", "decode"),
+                ("avc-decode", "mov;avc-main", "decode"),
+                ("avc-elementary-decode", "avc-annexb;avc-main;avc-interlaced", "decode"),
+                ("avc-elementary-encode", "avc-annexb;avc-main", "encode"),
+                ("av1-high-decode", "av1-high", "decode"),
+                ("av1-professional-decode", "av1-professional", "decode"),
+                ("av1-scalable-decode", "av1;av1-scalable", "decode"),
+                ("av1-professional-encode", "av1-professional", "encode"),
+            )
+        ]
+        names = {
+            "mov": "QuickTime",
+            "prores-422": "ProRes",
+            "prores-4444": "ProRes",
+            "av1": "AV1",
+            "av1-high": "AV1",
+            "av1-professional": "AV1",
+            "av1-scalable": "AV1",
+            "mpeg2": "MPEG-2 Video",
+            "mpeg4": "MPEG-4 Visual",
+            "vp9": "VP9",
+            "avc-main": "H.264 / AVC",
+            "avc-interlaced": "H.264 / AVC",
+            "avc-annexb": "AVC",
+        }
+        kinds = dict.fromkeys(names, "video-codec")
+        kinds["mov"] = "container"
+        kinds["avc-annexb"] = "framing"
+        groups = group_comparisons(cases, kinds, names)
+        self.assertEqual(groups["video-intra.md"], [cases[0]])
+        self.assertEqual(groups["video-encoding.md"], [cases[1], cases[7], cases[11]])
+        self.assertEqual(groups["video.md"], [cases[2]])
+        self.assertEqual(groups["video-mpeg.md"], [cases[3]])
+        self.assertEqual(groups["video-vpx.md"], [cases[4]])
+        self.assertEqual(groups["video-avc.md"], [cases[5]])
+        self.assertEqual(groups["video-avc-annexb.md"], [cases[6]])
+        self.assertEqual(groups["video-av1-profiles.md"], cases[8:11])
 
     def test_published_medians_match_individual_measurements(self) -> None:
         with (self.root / "formats/catalog.csv").open(newline="") as stream:

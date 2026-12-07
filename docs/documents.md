@@ -2,6 +2,20 @@
 
 Document modules expose reading and rendering independently. XLS and XLSX share value contracts; their file parsers are separate. No Office installation or intermediate PDF is used for PowerPoint rasterization.
 
+## Saved OpenDocument thumbnails
+
+`Mediana.Documents.OpenDocument` can extract the original PNG saved inside an ODT, ODS, ODP or ODG package. The reader borrows a readable, seekable stream and opens only the media type and thumbnail entries. An OpenDocument package without a saved thumbnail returns `null`.
+
+```csharp
+using Mediana.Documents.OpenDocument;
+
+await using FileStream input = File.OpenRead("diagram.odg");
+byte[]? thumbnail = await OpenDocumentThumbnailReader.ReadAsync(input,
+    maximumThumbnailBytes: 4 * 1024 * 1024, cancellationToken: token);
+```
+
+The CLI extracts the saved PNG with `mediana cover odf diagram.odg preview.png`.
+
 ## Presentation previews
 
 ```csharp

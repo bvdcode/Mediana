@@ -206,7 +206,7 @@ shared allocation failures, cancellation, concurrency, frame ownership and CLI
 conversion by content. Release tests pass all 3,413 cases. The strict Linux x64
 Native AOT runner exercises the same owned mesh/frame/PNG path. Per-operation
 acceptance remains in the
-[format checklist](formats/README.md#3d-meshes-and-manufacturing-interchange).
+[format checklist](formats/coverage-3d-meshes-and-manufacturing-interchange.md).
 
 CPU, memory and exact-output comparisons with the source renderer are recorded in
 [Mesh performance](mesh-performance.md).

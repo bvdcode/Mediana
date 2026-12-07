@@ -3,6 +3,7 @@
 
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
@@ -102,6 +103,48 @@ namespace Mediana.Codecs.Av1.Tests
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
+
+        [Theory]
+        [InlineData(3, 4, 0, 3)]
+        [InlineData(3, 0, 4, 7)]
+        [InlineData(8, 80, 16, 79)]
+        public void StoredFieldProjectsOnlyTheLastQualifyingReference(int hintBits, int currentHint, int unprojectableHint, int earlierHint)
+        {
+            byte[] encoded = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Data", "interOrdered.obu"));
+            IReadOnlyList<ReadOnlyMemory<byte>> units = Av1SequencePictureTests.AccessUnits(encoded);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using Av1PictureDecoder decoder = new(allocator);
+            using Av1Picture key = decoder.Decode(units[0].Span);
+            Av1SequenceHeader sequence = key.Sequence with { Tools = key.Sequence.Tools with { OrderHintBits = hintBits } };
+            Av1FrameHeader header = key.Header with { Geometry = sequence };
+            using Av1Picture unprojectable = new(header with { OrderHint = unprojectableHint, RefreshReferences = 1 }, key.Pixels.Retain());
+            using Av1Picture earlier = new(header with { OrderHint = earlierHint, RefreshReferences = 2 }, key.Pixels.Retain());
+            using Av1ReferencePictures references = new();
+            references.Save(unprojectable, Av1DefaultCdfs.Values, allocator);
+            references.Save(earlier, Av1DefaultCdfs.Values, allocator);
+
+            Av1ReferenceIndices indices = default;
+            indices[0] = 1;
+            indices[1] = 0;
+            header = header with
+            {
+                FrameType = Av1FrameType.Inter,
+                OrderHint = currentHint,
+                Inter = new(indices, Av1InterPrediction.NoPrimaryReference, false, true, 0, false, true)
+            };
+            Av1MotionBlock[] blocks = new Av1MotionBlock[sequence.MiColumns * sequence.MiRows];
+            blocks[sequence.MiColumns + 1] = new() { Reference = 1, Row = 16, Column = -8, SecondReference = 2, SecondRow = 40, SecondColumn = 24 };
+            blocks[sequence.MiColumns + 3] = new() { Reference = 2, Row = 40, Column = 24, SecondReference = 1, SecondRow = 16, SecondColumn = -8 };
+            byte[] field = new byte[Av1MotionField.StoredLength(sequence, header)];
+            field.AsSpan().Fill(0xff);
+            Av1MotionField.Store(sequence, header, references, blocks, field);
+
+            Span<Av1MotionFieldSample> stored = MemoryMarshal.Cast<byte, Av1MotionFieldSample>(field);
+            Assert.Equal(default, stored[0]);
+            Assert.Equal(new Av1MotionFieldSample(16, -8, 1), stored[1]);
+            Assert.Equal(-1, stored[2..].IndexOfAnyExcept(default(Av1MotionFieldSample)));
+        }
+
         [Theory]
         [InlineData("temporalTx8")]
         [InlineData("temporalTx16")]
@@ -131,7 +174,8 @@ namespace Mediana.Codecs.Av1.Tests
         {
             byte[] encoded = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Data", "temporalTx8.obu"));
             IReadOnlyList<ReadOnlyMemory<byte>> units = Av1SequencePictureTests.AccessUnits(encoded);
-            int samples = 48 * 40 * 3 / 2;
+            Av1SequenceHeader geometry = default(Av1SequenceHeader) with { Width = 48, Height = 40, BitDepth = 8 };
+            int samples = geometry.SampleByteCount;
             int snapshot = Av1DefaultCdfs.Count * sizeof(ushort);
             int field = 6 * 5 * Unsafe.SizeOf<Av1MotionFieldSample>();
             int motions = 12 * 10 * Unsafe.SizeOf<Av1MotionBlock>();

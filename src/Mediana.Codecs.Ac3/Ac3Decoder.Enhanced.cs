@@ -24,10 +24,10 @@ namespace Mediana.Codecs.Ac3
         private void ProcessIndividual(MediaPacket input, CancellationToken token)
         {
             Ac3FrameHeader header = Ac3FrameHeader.Read(input.Data.Span);
-            if (!header.IsEnhanced || header.FrameBytes != input.Data.Length)
+            if (header.FrameBytes != input.Data.Length)
             { throw new InvalidDataException("The E-AC-3 packet must contain exactly one complete syncframe."); }
             Ac3FrameDecoder.ValidateFrame(input.Data.Span, header);
-            Eac3FrameMetadata metadata = Eac3FrameMetadata.Read(input.Data.Span, header);
+            Eac3FrameMetadata metadata = Eac3FrameMetadata.ReadProgrammeMember(input.Data.Span, header);
             if (header.StreamType != 1) { FlushIndividual(token); }
             frameSetAssembly ??= new();
             frameSetAssembly.Add(input, metadata, prerollPackets != 0);
@@ -48,6 +48,10 @@ namespace Mediana.Codecs.Ac3
         private void ProcessFrames(ReadOnlySpan<Eac3EncodedFrame> encoded, int codedSamples, int firstGroupCount,
             MediaTimestamp? timestamp, MediaDuration? duration, bool isPreroll, CancellationToken cancellationToken)
         {
+            if (firstGroupCount == 1 && !encoded[0].Header.IsEnhanced)
+            {
+                throw new InvalidDataException("An AC-3 main in an E-AC-3 programme requires a synchronized dependent substream.");
+            }
             enhancedProgram ??= new(encoded[..firstGroupCount], allocator, applyDynamicRangeCompression, expectation);
             format = enhancedProgram.Format;
             int samples = AudioPacketTiming.GetPresentationSamples(duration, format.SampleRate, codedSamples);

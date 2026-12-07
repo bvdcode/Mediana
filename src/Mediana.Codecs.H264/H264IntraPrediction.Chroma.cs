@@ -62,7 +62,7 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private static void WriteChromaDcBand(Span<TSample> band, int first, int second)
+        internal static void WriteChromaDcBand(Span<TSample> band, int first, int second)
         {
             TSample a = TSample.CreateTruncating(first);
             TSample b = TSample.CreateTruncating(second);

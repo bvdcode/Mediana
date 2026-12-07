@@ -1,0 +1,159 @@
+{
+  "revision": "08555dc1",
+  "mediana_sha256": "326711937032417c8e9d107dc0908d643c1da8c63b9fb5ec912729a6b7b81e0b",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "mpeg2-es-decode-fate-hhi-fields",
+      "input": "hhi_burst_422_short.bits",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 \u00b7 hhi_burst_422_short.bits \u00b7 stream 0 \u00b7 mpeg2video 4:2:2 yuv422p 720x608",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-framerate",
+          "25",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-vf",
+          "setpts=PTS-STARTPTS",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "bd7b917cb5cf2871c4a3bdd8e0ac9c973792627ee64f6b0afa7b4e4a78e2ddb1",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg2-es-decode-fate-sony-fields",
+      "input": "sony-ct3.bs",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 \u00b7 sony-ct3.bs \u00b7 stream 0 \u00b7 mpeg2video Main yuv420p 720x480",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-framerate",
+          "30",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-vf",
+          "setpts=PTS-STARTPTS",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "fa622b9d9a0fe24dee7eea5ebe653bd3f98d5605a4257d16c11985022eaf2875",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "mpeg2-es-decode-fate-hhi-fields",
+      "filename": "hhi_burst_422_short.bits",
+      "bytes": 930186,
+      "sha256": "bd7b917cb5cf2871c4a3bdd8e0ac9c973792627ee64f6b0afa7b4e4a78e2ddb1"
+    },
+    {
+      "case": "mpeg2-es-decode-fate-sony-fields",
+      "filename": "sony-ct3.bs",
+      "bytes": 139144,
+      "sha256": "fa622b9d9a0fe24dee7eea5ebe653bd3f98d5605a4257d16c11985022eaf2875"
+    }
+  ]
+}

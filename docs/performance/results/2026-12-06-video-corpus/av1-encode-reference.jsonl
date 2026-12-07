@@ -1,0 +1,3 @@
+{"repetition": 1, "elapsed_seconds": 12.52, "cpu_seconds": 18.27, "peak_rss_bytes": 70361088, "frames": 300, "output_bytes": 1328824, "average_psnr_db": 42.337574}
+{"repetition": 2, "elapsed_seconds": 12.21, "cpu_seconds": 17.99, "peak_rss_bytes": 69955584, "frames": 300, "output_bytes": 1328824, "average_psnr_db": 42.337574}
+{"repetition": 3, "elapsed_seconds": 11.4, "cpu_seconds": 17.52, "peak_rss_bytes": 69328896, "frames": 300, "output_bytes": 1328824, "average_psnr_db": 42.337574}

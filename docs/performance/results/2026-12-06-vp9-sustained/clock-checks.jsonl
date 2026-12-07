@@ -1,0 +1,4 @@
+{"case": "vp9-decode-foreman-p1", "frames": 300, "pts_mismatches": 299, "max_pts_difference_ms": 0.50019, "duration_pairs": [{"mediana_seconds": "16683333/500000000", "ffmpeg_seconds": "33/1000", "frames": 300}]}
+{"case": "vp9-decode-bosphorus-p1", "frames": 120, "pts_mismatches": 119, "max_pts_difference_ms": 0.333373, "duration_pairs": [{"mediana_seconds": "33333333/1000000000", "ffmpeg_seconds": "33/1000", "frames": 120}]}
+{"case": "vp9-decode-bosphorus-p2", "frames": 120, "pts_mismatches": 119, "max_pts_difference_ms": 0.333373, "duration_pairs": [{"mediana_seconds": "33333333/1000000000", "ffmpeg_seconds": "33/1000", "frames": 120}]}
+{"case": "vp9-decode-bosphorus-p3", "frames": 120, "pts_mismatches": 119, "max_pts_difference_ms": 0.333373, "duration_pairs": [{"mediana_seconds": "33333333/1000000000", "ffmpeg_seconds": "33/1000", "frames": 120}]}

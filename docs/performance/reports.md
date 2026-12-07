@@ -1,0 +1,42 @@
+# Additional performance reports
+
+[Performance index](README.md) · [Measurement contract](methodology.md)
+
+## Baseline series
+
+The [December whole-file comparison](results/2026-12-01-refresh/README.md)
+repeats 32 workloads with Mediana `9e51f1fb`. The two
+[short December H.264 runs](results/2026-12-01-h264/README.md) use `47003aa3`.
+The [cold HLS runs](results/2026-12-01-hls/README.md) use `7f447bdb` and
+include a separate 1080×1920 result from two retained pairs. These reports
+use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
+
+## Video codecs and transcoding
+
+- [H.264 decoding, encoding and transcoding](reports-avc.md)
+- [AV1 reports](reports-av1.md)
+- [HEVC, VP8, VP9, MPEG and MJPEG](reports-video.md)
+
+## Streaming
+
+| Workload | Compared with | Results |
+| --- | --- | --- |
+| Repeated six-second MKV to MPEG-TS transcodes | Reopening the input versus using one indexed session | [Source bytes, seeks, CPU and elapsed time](results/2026-12-05-matroska-indexed-intervals/README.md) |
+| On-demand HLS | Mediana builds and buffer configurations | [HLS interval requests](../hls-on-demand.md#encoding-aac-audio) |
+
+## Audio
+
+| Workload | Compared with | Results |
+| --- | --- | --- |
+| MP3 encoding, two 30-second stereo inputs at 192 kbit/s | FFmpeg 6.1.1 with libmp3lame | [CPU, elapsed time, peak RSS, size and SNR](results/2026-12-01-mp3/README.md) |
+| AAC-LC encoding on ten audio inputs | 3GPP TS 26.410 reference AAC core | [Actual bitrate and decoded SNR](../aac-reference-comparison.md#numeric-results) |
+
+## Drawing, rendering and compression
+
+| Workload | Compared with | Results |
+| --- | --- | --- |
+| Drawing, 111 text, table and vector workloads | ImageSharp 4.1.3, ImageSharp.Drawing 3.1.3 and Fonts 3.2.0 | [CPU, elapsed time, managed allocations and peak RSS](../../benchmarks/Mediana.DrawingComparison/results/2026-12-01/README.md) |
+| SVG and TGS preview rendering | Mediana builds before and after drawing and Gaussian filter changes | [SVG and TGS](../../benchmarks/Mediana.VectorBenchmarks/RESULTS.md) · [Gaussian filters](../../benchmarks/Mediana.VectorBenchmarks/GAUSSIAN-RESULTS.md) |
+| 3D rendering of six STL, OBJ and 3MF models | Render.NET at `8d2a437` | [CPU, elapsed time, managed allocations, peak RSS and identical RGBA output](results/2026-12-01-refresh/README.md#mesh-rendering-vs-rendernet) |
+| Rotating 3D models | Mediana builds with different depth, normal and ambient occlusion implementations | [Per-frame timings and quality](../mesh-performance.md#repeated-rendering-during-model-rotation) |
+| PNG, TIFF, PDF Flate and runtime migration | Mediana compression paths and .NET 10/11 builds | [Compression](../compression-performance.md#before-and-after) · [.NET 11](../dotnet11.md#before-and-after-measurements) |

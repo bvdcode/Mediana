@@ -47,6 +47,14 @@ color planes, non-neutral DC values, color ramps and chroma correlated with
 luma. Encoding permits angle deltas and encoder-selected partitions, disables
 palettes for these samples, and retains the preceding filter restrictions.
 
+`cflFrameEdge.obu` contains one 56×56 lossy Main-profile still picture. Its
+synthetic luma sine and cosine ramps have seeded noise, and the chroma
+planes depend on the corresponding 2×2 luma averages. FFmpeg 6.1.1 encoded it
+with libaom, CPU-used 4, CRF 28 and still-picture mode. The 56-sample coded
+edges cross the last luma transform used by chroma-from-luma. libdav1d and
+libaom independently decoded `cflFrameEdge.yuv` with MD5
+`dd3499fb49fc5112790c69abf03c1cfe`.
+
 `sequence.obu` contains five 48×40 Main-profile lossless 4:2:0 key pictures
 with ordinary non-reduced sequence/frame headers. The luma and chroma ramps
 change between frames; `sequence.reference.yuv` contains all five pictures
@@ -728,3 +736,15 @@ The corpus contains 313,152 expected output samples. Intermediate values span
 both reference pictures, compare every mask byte, and require zero managed
 allocations during warmed calls. The same corpus runs with normal and disabled
 hardware intrinsics and in a strict portable Native AOT executable.
+
+## Professional profile at twelve bits
+
+`professional420.obu` and `professionalMono.obu` contain six 50×42 pictures
+from FFmpeg 6.1.1 `testsrc2` at 12 fps, formatted as `yuv420p12le` and
+`gray12le`. libaom encodes with one thread, GOP 12, `cpu-used 6`, no lookahead
+and CRF 27. The corresponding `.sha256` records contain the six visible
+native frame hashes from libdav1d in presentation order.
+
+`professional422.obu` and `high444.obu` use the same source, encoder settings
+and reference decoder with `yuv422p10le` and `yuv444p10le` input. Each digest
+includes all native samples in plane order at the original precision.

@@ -1,13 +1,14 @@
 # H.264 4:4:4 decoding
 
-`H264DecoderFactory` decodes 8-bit and 10-bit 4:4:4 I/P/B pictures through the
+`H264DecoderFactory` decodes 8-, 9-, 10- and 14-bit 4:4:4 I/P/B pictures through the
 same video-session API as 4:2:0 and 4:2:2. CABAC, CAVLC, intra 4×4/8×8/16×16,
 inter 4×4/8×8 transforms, cropped dimensions, multiple slices and MBAFF use the
 shared reconstruction pipeline with SPS/PPS scaling lists.
 
-Y/Cb/Cr output uses `VideoPixelFormat.Yuv444P8` or `Yuv444P10`. Matrix coefficient
-zero selects RGB sample interpretation and G/B/R plane order (`GbrP8` or
-`GbrP10`). Ten-bit samples occupy the low bits of native-endian 16-bit words.
+Y/Cb/Cr output uses `VideoPixelFormat.Yuv444P8`, `Yuv444P9`, `Yuv444P10` or `Yuv444P14`.
+Matrix coefficient zero selects RGB sample interpretation and G/B/R plane
+order (`GbrP8`, `GbrP9`, `GbrP10` or `GbrP14`). Samples above eight bits occupy the low
+bits of native-endian 16-bit words.
 Each plane has the full coded dimensions. Published frames retain the decoded
 picture allocation without a second image-sized copy.
 
@@ -34,8 +35,12 @@ absence of chroma-siting metadata on RGB planes.
 
 The fixture construction and reference hashes are recorded in
 [the fixture notes](../tests/Mediana.Tests/Data/Mp4/chroma-444.md).
-Separate color planes and transform bypass are separate
-reconstruction features and remain unsupported.
+The [ITU 14-bit comparison](performance/results/2026-12-06-avc-itu-444-14bit/README.md)
+covers full 1080p RGB streams. Synthetic intra PCM pictures verify 14-bit
+publication of both RGB and YUV samples. Separate colour planes and transform
+bypass remain unsupported.
+The [FATE 9-bit comparison](performance/results/2026-12-06-avc-fate-9bit/README.md)
+verifies complete 4:4:4 CAVLC reconstruction.
 
 ## Existing 4:2:0 decoding cost
 

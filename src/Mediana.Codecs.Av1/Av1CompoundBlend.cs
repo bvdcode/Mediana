@@ -6,7 +6,8 @@ using System.Numerics;
 namespace Mediana.Codecs.Av1
 {
     internal readonly ref struct Av1CompoundBlend<T>(Span<ushort> predictionStorage, Av1CompoundPrediction compound = default,
-        Span<byte> maskStorage = default, int maskStride = 0, int subsampling = 0, int bitDepth = 8) where T : unmanaged, IBinaryInteger<T>
+        Span<byte> maskStorage = default, int maskStride = 0, int subX = 0, int subY = 0, bool luma = true, int bitDepth = 8)
+        where T : unmanaged, IBinaryInteger<T>
     {
         private readonly Span<ushort> prediction = predictionStorage;
         private readonly Span<byte> mask = maskStorage;
@@ -26,10 +27,10 @@ namespace Mediana.Codecs.Av1
                 int shift = precision.PostShift + 4;
                 return T.CreateTruncating(Math.Clamp((sum + (1 << (shift - 1))) >> shift, 0, precision.Maximum));
             }
-            int position = (row << subsampling) * maskStride + (column << subsampling);
             int weight;
-            if (subsampling == 0)
+            if (luma)
             {
+                int position = row * maskStride + column;
                 if (compound.Mask == Av1CompoundMaskType.Difference)
                 {
                     int shift = precision.DifferenceShift;
@@ -41,7 +42,7 @@ namespace Mediana.Codecs.Av1
             }
             else
             {
-                weight = Av1MaskSampling.Weight(mask, maskStride, subsampling, row, column);
+                weight = Av1MaskSampling.Weight(mask, maskStride, subX, subY, row, column);
             }
             int maskShift = precision.PostShift + 6;
             return T.CreateTruncating(Math.Clamp((weight * first + (64 - weight) * value + (1 << (maskShift - 1))) >> maskShift, 0, precision.Maximum));

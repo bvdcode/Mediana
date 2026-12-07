@@ -18,6 +18,10 @@ namespace Mediana.Codecs.Av1.Tests
         [InlineData("missing-header")]
         [InlineData("invalid-header-padding")]
         [InlineData("truncated-obu")]
+        [InlineData("redundant-before-header")]
+        [InlineData("redundant-after-frame")]
+        [InlineData("redundant-changed-header")]
+        [InlineData("redundant-missing-trailing-marker")]
         public void MalformedGroupsFaultTheDecoderAndReleaseAllOwnedBuffers(string mutation)
         {
             byte[] valid = FirstPacket();
@@ -46,6 +50,42 @@ namespace Mediana.Codecs.Av1.Tests
             Assert.Equal(0, storage.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(true, 3)]
+        public void RedundantHeaderPreservesRandomAccessAndDecodedSamples(bool betweenGroups, int padding)
+        {
+            byte[] encoded = FirstPacket();
+            (_, int headerEnd, int payloadStart) = Assert.Single(Obus(encoded, 3));
+            int insertion = betweenGroups ? Obus(encoded, 4)[0].End : headerEnd;
+            byte[] redundant = RedundantHeader(encoded.AsSpan(payloadStart, headerEnd - payloadStart), padding);
+            byte[] repeated = [.. encoded.AsSpan(0, insertion), .. redundant, .. encoded.AsSpan(insertion)];
+
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            Av1DecoderFactory factory = new();
+            EncodedStreamInfo stream = Stream();
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = factory.Create(stream, allocator);
+            using MediaPacket originalPacket = Packet(encoded, allocator);
+            using MediaPacket repeatedPacket = Packet(repeated, allocator);
+            Assert.True(factory.CreateRandomAccessInspector(stream).IsRandomAccess(repeatedPacket));
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(originalPacket));
+            using VideoFrame original = decoder.Receive().Value;
+            decoder.Reset();
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(repeatedPacket));
+            using VideoFrame actual = decoder.Receive().Value;
+            Assert.Equal((original.Format.Width, original.Format.Height, original.Format.PixelFormat),
+                (actual.Format.Width, actual.Format.Height, actual.Format.PixelFormat));
+            Assert.Equal(original.Planes.Count, actual.Planes.Count);
+            for (int plane = 0; plane < original.Planes.Count; plane++)
+            {
+                for (int row = 0; row < original.Planes[plane].Height; row++)
+                {
+                    Assert.True(original.GetRow(plane, row).SequenceEqual(actual.GetRow(plane, row)));
+                }
+            }
+            Assert.Equal(CodecOutputStatus.InputRequired, decoder.Receive().Status);
+        }
+
         [Fact]
         public void MemoryBudgetAndCancellationRemainCallerControlled()
         {
@@ -64,9 +104,10 @@ namespace Mediana.Codecs.Av1.Tests
         private static byte[] Mutate(byte[] valid, string mutation)
         {
             List<(int Start, int End, int Payload)> groups = Obus(valid, 4);
-            (int headerStart, int headerEnd, _) = Assert.Single(Obus(valid, 3));
+            (int headerStart, int headerEnd, int headerPayload) = Assert.Single(Obus(valid, 3));
             (int firstStart, int firstEnd, _) = groups[0];
             (int lastStart, int lastEnd, _) = groups[^1];
+            ReadOnlySpan<byte> header = valid.AsSpan(headerPayload, headerEnd - headerPayload);
             switch (mutation)
             {
                 case "missing-group":
@@ -84,9 +125,32 @@ namespace Mediana.Codecs.Av1.Tests
                     return padding;
                 case "truncated-obu":
                     return valid[..^1];
+                case "redundant-before-header":
+                    return [.. valid.AsSpan(0, headerStart), .. RedundantHeader(header), .. valid.AsSpan(headerStart)];
+                case "redundant-after-frame":
+                    return [.. valid, .. RedundantHeader(header)];
+                case "redundant-changed-header":
+                    byte[] changed = RedundantHeader(header);
+                    changed[2] ^= 1;
+                    return [.. valid.AsSpan(0, firstEnd), .. changed, .. valid.AsSpan(firstEnd)];
+                case "redundant-missing-trailing-marker":
+                    byte[] truncated = RedundantHeader(header.TrimEnd((byte)0));
+                    truncated[^1] &= (byte)(truncated[^1] - 1);
+                    return [.. valid.AsSpan(0, firstEnd), .. truncated, .. valid.AsSpan(firstEnd)];
                 default:
                     throw new ArgumentOutOfRangeException(nameof(mutation));
             }
+        }
+
+        private static byte[] RedundantHeader(ReadOnlySpan<byte> payload, int padding = 0)
+        {
+            int size = payload.Length + padding;
+            Assert.InRange(size, 1, 127);
+            byte[] encoded = new byte[size + 2];
+            encoded[0] = 0x3a;
+            encoded[1] = (byte)size;
+            payload.CopyTo(encoded.AsSpan(2));
+            return encoded;
         }
 
         private static List<(int Start, int End, int Payload)> Obus(byte[] encoded, int expectedType)

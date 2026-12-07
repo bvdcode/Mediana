@@ -24,15 +24,14 @@ namespace Mediana.Codecs.Av1
             if (input.Overlaps(output)) { throw new ArgumentException("Upscaled frames must use distinct storage.", nameof(output)); }
             for (int plane = 0; plane < (coded.Monochrome ? 1 : 3); plane++)
             {
-                int shift = coded.PlaneShift(plane);
-                int width = (coded.Width + shift) >> shift;
-                int height = (coded.Height + shift) >> shift;
-                int targetWidth = (display.Width + shift) >> shift;
+                int width = coded.PlaneVisibleWidth(plane);
+                int height = coded.PlaneVisibleHeight(plane);
+                int targetWidth = display.PlaneVisibleWidth(plane);
                 int stride = coded.PlaneStride(plane), targetStride = display.PlaneStride(plane);
                 for (int row = 0; row < height; row++)
                 {
                     token.ThrowIfCancellationRequested();
-                    ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + row * stride, stride);
+                    ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + row * stride, coded.PlaneWidth(plane));
                     Span<T> target = output.Slice(display.PlaneOffset(plane) + row * targetStride, targetWidth);
                     Av1SuperResolutionFilter.RowCore(source, width, target, maximum);
                 }
@@ -62,12 +61,11 @@ namespace Mediana.Codecs.Av1
             for (int plane = 0; plane < (coded.Monochrome ? 1 : 3); plane++)
             {
                 if (parameters.Type(plane) == Av1RestorationType.None) { continue; }
-                int shift = coded.PlaneShift(plane);
-                int width = (coded.Width + shift) >> shift;
-                int height = (coded.Height + shift) >> shift;
-                int targetWidth = (display.Width + shift) >> shift;
+                int width = coded.PlaneVisibleWidth(plane);
+                int height = coded.PlaneVisibleHeight(plane);
+                int targetWidth = display.PlaneVisibleWidth(plane);
                 int stride = coded.PlaneStride(plane), targetStride = display.PlaneStride(plane);
-                int stripe = 64 >> shift;
+                int stripe = 64 >> coded.PlaneShiftY(plane);
                 for (int boundary = 0; boundary < Av1Restoration.BoundaryCount(display, plane); boundary++)
                 {
                     int row = (boundary + 1) * stripe - stripe / 8;
@@ -75,7 +73,7 @@ namespace Mediana.Codecs.Av1
                     {
                         token.ThrowIfCancellationRequested();
                         int sourceRow = Math.Min(row + line, height - 1);
-                        ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + sourceRow * stride, stride);
+                        ReadOnlySpan<T> source = input.Slice(coded.PlaneOffset(plane) + sourceRow * stride, coded.PlaneWidth(plane));
                         Av1SuperResolutionFilter.RowCore(source, width, boundaries.Slice(offset, targetWidth), maximum);
                         offset += targetStride;
                     }
@@ -85,7 +83,8 @@ namespace Mediana.Codecs.Av1
 
         private static void Validate(int inputLength, Av1SequenceHeader coded, Av1SequenceHeader display)
         {
-            if (inputLength != coded.SampleCount || display.Width < coded.Width || display.Height != coded.Height || display.Monochrome != coded.Monochrome)
+            if (inputLength != coded.SampleCount || display.Width < coded.Width || display.Height != coded.Height ||
+                display.Monochrome != coded.Monochrome || display.FullChromaWidth != coded.FullChromaWidth || display.FullChromaHeight != coded.FullChromaHeight)
             {
                 throw new ArgumentException("The coded and upscaled frame extents are inconsistent.");
             }

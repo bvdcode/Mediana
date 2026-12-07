@@ -9,9 +9,10 @@ using Mediana.Core.Video;
 namespace Mediana.Codecs.Jpeg
 {
     internal class JpegDocument(ReadOnlyMemory<byte> encoded, JpegDecodeOptions options, JpegColorSpace? sourceColorSpace,
-        SampleAspectRatio? sampleAspectRatio, CancellationToken token, int reduction = 1) : IDisposable
+        SampleAspectRatio? sampleAspectRatio, CancellationToken token, int reduction = 1, bool fixedMotionHuffmanTables = false,
+        int? maximumPixels = null, int? maximumMarkers = null) : IDisposable
     {
-        private readonly JpegMarkerReader reader = new(encoded, options.MaximumMarkers, token);
+        private readonly JpegMarkerReader reader = new(encoded, maximumMarkers ?? options.MaximumMarkers, token);
         private readonly int[][] quantization = new int[4][];
         private readonly bool[] wideQuantization = new bool[4];
         private readonly bool[] lockedQuantization = new bool[4];
@@ -22,6 +23,7 @@ namespace Mediana.Codecs.Jpeg
         private int restartInterval;
         private byte frameMarker;
         internal int BytesConsumed => reader.Position;
+        internal int MarkersRead => reader.MarkersRead;
         internal int Width { get; private set; }
         internal int Height { get; private set; }
         internal int MaximumHorizontal { get; private set; }
@@ -200,7 +202,9 @@ namespace Mediana.Codecs.Jpeg
             {
                 throw new InvalidDataException("Baseline JPEG requires Huffman table selectors zero or one.");
             }
-            return huffman[index] ?? throw new InvalidDataException("JPEG scan refers to an undefined Huffman table.");
+            return huffman[index] ?? (fixedMotionHuffmanTables
+                ? Avi1JpegHuffmanTables.Get(index)
+                : throw new InvalidDataException("JPEG scan refers to an undefined Huffman table."));
         }
 
         internal void LockQuantization(JpegComponent component) => lockedQuantization[component.Quantization] = true;
@@ -230,6 +234,10 @@ namespace Mediana.Codecs.Jpeg
             {
                 throw new InvalidDataException("JPEG frame header is duplicated or truncated.");
             }
+            if (fixedMotionHuffmanTables && marker != 192)
+            {
+                throw new NotSupportedException("AVI1 Motion JPEG requires baseline sequential JPEG.");
+            }
             Precision = segment[0];
             if (marker == 195)
             {
@@ -247,7 +255,7 @@ namespace Mediana.Codecs.Jpeg
             {
                 throw new NotSupportedException("JPEG deferred image height (DNL) is not supported.");
             }
-            if (Width == 0 || (long)Width * Height > options.MaximumPixels)
+            if (Width == 0 || (long)Width * Height > (maximumPixels ?? options.MaximumPixels))
             {
                 throw new InvalidDataException("JPEG dimensions are invalid or exceed MaximumPixels.");
             }

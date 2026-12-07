@@ -15,19 +15,20 @@ namespace Mediana.Codecs.Av1
             int planes = hasChroma ? 3 : 1;
             for (int plane = 0; plane < planes; plane++)
             {
-                int sub = sequence.PlaneShift(plane);
-                int x = (column >> sub) * 4;
-                int y = (row >> sub) * 4;
-                int planeWidth = Math.Max(4, (width * 4) >> sub);
-                int planeHeight = Math.Max(4, (height * 4) >> sub);
-                bool subBlocks = plane != 0 && (width == 1 || height == 1);
-                int candidateRow = (row >> sub) << sub;
-                int candidateColumn = (column >> sub) << sub;
+                int subX = sequence.PlaneShiftX(plane);
+                int subY = sequence.PlaneShiftY(plane);
+                int x = (column >> subX) * 4;
+                int y = (row >> subY) * 4;
+                int planeWidth = Math.Max(4, (width * 4) >> subX);
+                int planeHeight = Math.Max(4, (height * 4) >> subY);
+                bool subBlocks = (width == 1 && subX != 0) || (height == 1 && subY != 0);
+                int candidateRow = (row >> subY) << subY;
+                int candidateColumn = (column >> subX) << subX;
                 if (subBlocks)
                 {
-                    for (int dy = 0; dy < planeHeight / 2; dy++)
+                    for (int dy = 0; dy < ((planeHeight / 4) << subY); dy++)
                     {
-                        for (int dx = 0; dx < planeWidth / 2; dx++)
+                        for (int dx = 0; dx < ((planeWidth / 4) << subX); dx++)
                         {
                             if (motionBlocks[(candidateRow + dy) * sequence.MiColumns + candidateColumn + dx].Reference == 0)
                             {
@@ -36,8 +37,8 @@ namespace Mediana.Codecs.Av1
                         }
                     }
                 }
-                int stepX = subBlocks ? width * 2 : planeWidth;
-                int stepY = subBlocks ? height * 2 : planeHeight;
+                int stepX = subBlocks ? (width * 4) >> subX : planeWidth;
+                int stepY = subBlocks ? (height * 4) >> subY : planeHeight;
                 for (int dy = 0; dy < planeHeight; dy += stepY)
                 {
                     for (int dx = 0; dx < planeWidth; dx += stepX)
@@ -49,7 +50,7 @@ namespace Mediana.Codecs.Av1
                         }
                         Av1StoredPicture reference = pictures.Get(header.Inter.References[selected.Reference - 1]);
                         int clippedWidth = Math.Min(stepX, sequence.PlaneStride(plane) - x - dx);
-                        int clippedHeight = Math.Min(stepY, sequence.PlaneHeight(plane) - y - dy);
+                        int clippedHeight = Math.Min(stepY, sequence.PlaneStorageHeight(plane) - y - dy);
                         if (clippedWidth > 0 && clippedHeight > 0)
                         {
                             Av1WarpParameters firstWarp = default;

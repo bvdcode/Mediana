@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import struct
 import subprocess
@@ -14,15 +15,21 @@ import tempfile
 import unittest
 import wave
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from fractions import Fraction
 from pathlib import Path
 
-from comparison_models import MeasuredOutput, Measurement, output_fingerprint
+from comparison_models import (
+    MeasuredOutput,
+    Measurement,
+    load_workloads,
+    output_fingerprint,
+)
 from frame_validation import compare_frames
 from media_validation import VideoTimeline, compare_video_timing
 from pair_validator import PairValidator
 from PIL import Image, ImageCms
+from prepare_video_corpus import VideoTrack, video_workload
 from run_comparison import measure
 from validate_outputs import compare_samples, validate_pair
 
@@ -86,6 +93,65 @@ class ProcessMeasurementTests(unittest.TestCase):
 
 class SampleValidationTests(unittest.TestCase):
     """Compare decoded data rather than file-container identity."""
+
+    def test_float_pcm_compares_finite_samples_on_the_original_grid(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "mediana.f32le"
+            right = Path(directory) / "reference.f32le"
+            left.write_bytes(struct.pack("<ff", 0.5, 0.25))
+            right.write_bytes(struct.pack("<ff", 0.5, 0.0))
+            result = validate_pair(left, right)
+            self.assertEqual(2, result["samples"])
+            self.assertEqual(1, result["different_samples"])
+            self.assertEqual(0.25, result["max_absolute_error"])
+            self.assertEqual(0.5, result["relative_l2"])
+
+            right.write_bytes(struct.pack("<f", 0.5))
+            with self.assertRaisesRegex(ValueError, "sample lengths differ"):
+                validate_pair(left, right)
+
+            right.write_bytes(struct.pack("<ff", 0.5, float("nan")))
+            with self.assertRaisesRegex(ValueError, "samples must be finite"):
+                validate_pair(left, right)
+
+    def test_audio_hash_requires_a_complete_matching_digest(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "mediana.audiohash"
+            right = Path(directory) / "reference.audiohash"
+            digest = "a" * 64
+            left.write_text(f"frames=4; samples=44100; bytes=352800; sha256={digest}\n")
+            right.write_text(f"SHA256={digest}\n")
+            result = validate_pair(left, right)
+            self.assertEqual(44100, result["samples_per_channel"])
+            self.assertEqual(352800, result["decoded_bytes"])
+            self.assertEqual(digest, result["pcm_sha256"])
+
+            right.write_text(f"SHA256={'b' * 64}\n")
+            with self.assertRaisesRegex(ValueError, "Decoded audio SHA-256 differs"):
+                validate_pair(left, right)
+
+            right.write_text(f"SHA256={digest[:63]}\n")
+            with self.assertRaisesRegex(ValueError, "Expected a complete audio"):
+                validate_pair(left, right)
+
+    def test_float_pcm_channel_permutation_keeps_frames_intact(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "mediana.f32le"
+            right = Path(directory) / "reference.f32le"
+            frames = 11_000
+            order = (0, 2, 1, 4, 5, 3)
+            left.write_bytes(struct.pack("<6f", 1, 3, 2, 5, 6, 4) * frames)
+            right.write_bytes(struct.pack("<6f", 1, 2, 3, 4, 5, 6) * frames)
+            compared = validate_pair(left, right, reference_pcm_order=order)
+            self.assertEqual(6, compared["channels"])
+            self.assertEqual(frames, compared["samples_per_channel"])
+            self.assertEqual(0, compared["different_samples"])
+            with self.assertRaisesRegex(ValueError, "channel permutation"):
+                validate_pair(left, right, reference_pcm_order=(0, 0))
+            left.write_bytes(struct.pack("<f", 1))
+            right.write_bytes(struct.pack("<f", 1))
+            with self.assertRaisesRegex(ValueError, "sample lengths differ or"):
+                validate_pair(left, right, reference_pcm_order=order)
 
     def test_signed_pcm_subtraction_does_not_overflow(self) -> None:
         result = compare_samples(
@@ -159,7 +225,100 @@ class SampleValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "frame counts differ"):
                 compare_frames(left, right)
 
-    def test_video_timing_normalizes_start_and_reports_exact_pts_deviation(self) -> None:
+    def test_corpus_workload_keeps_track_index_and_source_precision(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "manifest.json"
+            case = video_workload(
+                Path("webm/sample with spaces.webm"),
+                VideoTrack(2, "vp9", "Profile 2", "yuv420p10le", 512, 256),
+                "FATE",
+                2,
+                "b" * 64,
+            )
+            manifest.write_text(json.dumps([asdict(case)]))
+            self.assertEqual(load_workloads(manifest), [case])
+            self.assertIn("0:2", case.alternative.arguments)
+            self.assertIn("yuv420p10le", case.alternative.arguments)
+            self.assertIn("-noautoscale", case.alternative.arguments)
+            self.assertEqual(case.mediana.arguments[-1], "2")
+            manifest.write_text(
+                json.dumps([asdict(replace(case, input="nested/../outside"))])
+            )
+            with self.assertRaisesRegex(ValueError, "within the input directory"):
+                load_workloads(manifest)
+
+    def test_frame_validation_preserves_clock_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "left.framehash"
+            right = Path(directory) / "right.framehash"
+            digest = "a" * 64
+            left.write_text(
+                f"#tb 0: 1/25\n0, 0, 0, 1, 1536, {digest}\n"
+                f"#tb 0: 1/90000\n0, 3600, 3600, 3600, 1536, {digest}\n"
+            )
+            right.write_text(
+                f"#tb 0: 1/25\n0, 0, 0, 1, 1536, {digest}\n"
+                f"0, 1, 1, 1, 1536, {digest}\n"
+            )
+            self.assertEqual(compare_frames(left, right)["different_frame_timings"], 0)
+
+    def test_strict_frame_validation_rejects_hash_and_clock_differences(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            validator = PairValidator(root, 10, require_identical_frames=True)
+            products: dict[str, MeasuredOutput] = {}
+            for engine, position, digest in (
+                ("mediana", 1, "a" * 64),
+                ("alternative", 2, "b" * 64),
+            ):
+                path = root / f"{engine}.framehash"
+                path.write_text(
+                    f"#tb 0: 1/24\n0, {position}, {position}, 1, 1536, {digest}\n"
+                )
+                size, checksum = output_fingerprint(path)
+                products[engine] = MeasuredOutput(
+                    Measurement(
+                        "fixture", engine, 1, 0, 0, 0, 0, False, size, checksum
+                    ),
+                    path,
+                )
+            result = validator.compare("fixture", 1, root / "source.mp4", products)
+            self.assertFalse(result["validation_succeeded"])
+            self.assertEqual(result["different_frame_hashes"], 1)
+            self.assertEqual(result["different_frame_timings"], 1)
+
+    def test_strict_frame_validation_reports_missing_timing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            validator = PairValidator(root, 10, require_identical_frames=True)
+            products: dict[str, MeasuredOutput] = {}
+            digest = "a" * 64
+            for engine, timestamp, duration in (
+                ("mediana", "N/A", "N/A"),
+                ("alternative", "0", "1"),
+            ):
+                path = root / f"{engine}.framehash"
+                path.write_text(
+                    f"#tb 0: 1/24\n0, {timestamp}, {timestamp}, {duration}, 1536, {digest}\n"
+                )
+                size, checksum = output_fingerprint(path)
+                products[engine] = MeasuredOutput(
+                    Measurement(
+                        "fixture", engine, 1, 0, 0, 0, 0, False, size, checksum
+                    ),
+                    path,
+                )
+            result = validator.compare("fixture", 1, root / "source.mp4", products)
+            self.assertFalse(result["validation_succeeded"])
+            self.assertEqual(result["frames"], 1)
+            self.assertEqual(result["different_frame_hashes"], 0)
+            self.assertEqual(result["different_frame_timings"], 0)
+            self.assertEqual(result["frames_with_unknown_timestamp"], 1)
+            self.assertEqual(result["frames_with_unknown_duration"], 1)
+
+    def test_video_timing_normalizes_start_and_reports_exact_pts_deviation(
+        self,
+    ) -> None:
         source = VideoTimeline(1280, 720, Fraction(1, 24), (12, 13, 14), (10, 11, 12))
         result = VideoTimeline(
             1280, 720, Fraction(1, 90000), (90000, 93750, 97501), (82500, 86250, 90000)

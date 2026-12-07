@@ -11,6 +11,7 @@
     <ProjectReference Include="../../src/Mediana.Images.Apk/Mediana.Images.Apk.csproj" />
     <ProjectReference Include="../../src/Mediana.Images.Metadata/Mediana.Images.Metadata.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Adts/Mediana.Containers.Adts.csproj" />
+    <ProjectReference Include="../../src/Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
     <Compile Include="../Shared/AdtsMultiBlockTestInput.cs" Link="AdtsMultiBlockTestInput.cs" />
     <Compile Include="../Shared/AdtsTransportCopyTestInput.cs" Link="AdtsTransportCopyTestInput.cs" />
     <None Include="../Mediana.Containers.Adts.Tests/Data/*.aac" Link="Data/Adts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

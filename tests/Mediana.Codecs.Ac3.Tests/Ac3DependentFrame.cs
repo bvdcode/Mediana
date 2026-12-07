@@ -18,18 +18,20 @@ namespace Mediana.Codecs.Ac3.Tests
             return data.ToArray();
         }
 
-        public static byte[] Create(int component, int group = 0, bool wide = false, bool dynamicRange = false, bool customMap = true)
+        public static byte[] Create(int component, int group = 0, bool wide = false, bool dynamicRange = false, bool customMap = true,
+            bool sixBlocks = false)
         {
-            const int blocks = 3;
+            int blocks = sixBlocks ? 6 : 3;
             int mode = component switch { 0 => 7, 1 or 2 => 6, 3 => 3, _ => throw new ArgumentOutOfRangeException(nameof(component)) };
             bool lfe = component is 0 or 3;
             int channels = Ac3ChannelLayout.GetChannelCount(mode, lfe), full = channels - (lfe ? 1 : 0);
             int last = wide ? 3 : 1;
             int frameBytes = component switch { 0 => 2560, 1 or 2 => 2048, 3 => 1536, _ => throw new InvalidOperationException() };
+            if (sixBlocks) { frameBytes = checked(frameBytes * 2); }
             Ac3TestBitWriter writer = new(frameBytes);
             writer.Write(0xb77, 16); writer.Write(component == 0 ? 0 : 1, 2);
             writer.Write(component == 0 ? 0 : component - 1, 3); writer.Write(frameBytes / 2 - 1, 11);
-            writer.Write(0, 2); writer.Write(2, 2); writer.Write(mode, 3); writer.Write(lfe ? 1 : 0, 1); writer.Write(16, 5);
+            writer.Write(0, 2); writer.Write(sixBlocks ? 3 : 2, 2); writer.Write(mode, 3); writer.Write(lfe ? 1 : 0, 1); writer.Write(16, 5);
             writer.Write(31, 5); writer.Write(component == last ? 1 : 0, 1);
             if (component == last) { writer.Write(0, 8); }
             if (component != 0)
@@ -40,6 +42,7 @@ namespace Mediana.Codecs.Ac3.Tests
             writer.Write(0, 2);
             if (component == 0) { writer.Write(0, 1); }
             writer.Write(0, 1);
+            if (sixBlocks) { writer.Write(1, 1); writer.Write(0, 1); }
             writer.Write(0, 2); writer.Write(0, 1); writer.Write(1, 1); writer.Write(1, 1); writer.Write(0, 5);
             writer.Write(0, blocks);
             for (int block = 0; block < blocks; block++)

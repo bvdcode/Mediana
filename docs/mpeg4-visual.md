@@ -37,9 +37,10 @@ The same decoder participates in preview generation, indexed seeking and
 Implemented tools include progressive I/P/B pictures, spatial DC/AC prediction,
 H.263 and MPEG quantization, custom matrices, all three coefficient escape modes,
 one/four-vector motion, half/quarter-pixel prediction, bidirectional/direct
-prediction, resynchronization packets and odd picture dimensions. Output metadata
+prediction, global motion with up to three warping points, resynchronization
+packets and odd picture dimensions. Output metadata
 preserves declared sample aspect ratio and available visual-object color signals.
-Interlaced pictures, global-motion sprites, data partitioning, new prediction,
+Interlaced pictures, static sprites, sprite brightness changes, data partitioning, new prediction,
 nonrectangular shapes and extended quantizer precision are rejected explicitly.
 Encoding MPEG-4 Part 2 is separate work.
 
@@ -49,6 +50,18 @@ or in the opening packet. MP4 maps the `mp4v` sample entry and validates the
 `esds` visual object type and decoder configuration. AVI maps declared MPEG-4
 FourCCs to this same stream representation; unrelated FourCCs retain their
 original stored representation.
+
+Legacy Xvid bitstream versions that extend references from the visible picture
+edge are decoded with that boundary. For an unversioned AVI, the combination
+of the Xvid FourCC and an early object-layer header identifies this case.
+The decoder fills the unused part of each reference plane in place. Pass a
+warning handler to `Mpeg4DecoderFactory` to receive a diagnostic when this
+rule applies. [Xvid reference edge handling](https://github.com/arthenica/xvidcore/blob/master/xvidcore/src/image/image.c#L130-L159)
+
+AVI keeps the encoder identification from the opening picture in the decoder
+configuration. DivX 5.0 build 413 uses an older trajectory representation.
+The decoder selects it from that build's user data and emits a diagnostic.
+[DivX trajectory handling in FFmpeg](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/mpeg4videodec.c#L424-L498)
 
 The public codec follows the shared send/receive protocol, including output
 backpressure, end-of-input draining and reset. A failed or cancelled codec releases
@@ -62,7 +75,7 @@ never adds a second full-frame pixel copy.
 The VOP clock uses the layer's exact time-increment resolution and group-of-VOP
 time bases. B pictures use the surrounding reference interval. Presentation
 reordering uses 64-bit positions, including clocks beyond `Int32`. Known packet
-PTS and durations retain the caller's timeline. Missing PTS can be obtained from
+PTS order output and retain the caller's exact timeline. Missing PTS uses
 the encoded VOP clock; frame duration is not guessed from neighboring coded
 packets by the codec.
 
@@ -74,6 +87,10 @@ prefixes without reconstructing pictures. Declared packed DivX/Xvid transport
 structurally scans reference chunks, splits multiple VOPs and removes validated
 transport placeholders; clients receive the same complete access-unit contract. MP4 retains its indexed composition offsets and explicit
 movie edits.
+
+Compatible AVI reads use the container timeline for an unpacked I/P track
+whose VOP times are all equal. The reader emits a diagnostic through
+`AviReadOptions.WarningHandler`. Strict AVI reads reject the conflict.
 
 `Mpeg4RandomAccessInspector` validates a coded intra VOP against the applicable
 layer configuration. Indexed decoding restarts from that point and consumes the
@@ -119,6 +136,18 @@ subpixel motion and adaptive block transforms. WMV2 IntraX8 pictures are
 unsupported.
 
 ## Complete-operation performance
+
+The [AVI corpus comparison](performance/results/2026-12-06-mpeg4-avi/README.md)
+measures complete DivX and Xvid decoding and checks the final B picture
+in two packed inputs against independent elementary-stream decoding.
+
+Vectorized quarter-sample prediction reduces full-decode CPU time on three
+DivX streams by 59–65%. Seven inputs keep the same visible samples, timestamps
+and durations. [Quarter-sample measurements](performance/results/2026-12-06-mpeg4-quarter-sample/README.md)
+
+Vectorized fractional global translation lowers complete decode CPU time on
+DivX 5.0 build 413 from 145.9 to 124.4 ms. The same decoded pictures and
+timing match across seven regression inputs. [Global translation measurements](performance/results/2026-12-06-mpeg4-global-translation/README.md)
 
 [Paired decode measurements](performance/results/2026-11-07-mpeg4/README.md)
 record all trials, CPU, elapsed time, RSS, managed allocations and independent

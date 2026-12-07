@@ -108,6 +108,10 @@ The checked-in fixtures and their provenance are described in
 - Public MBAFF checks read each frame sequentially and seek backwards to every
   frame, comparing samples, timestamps, durations and presentation. Shared
   cases also run under Native AOT.
+- An ITU AVCv1 stream checks four-sample chroma DC reference groups with
+  constrained intra prediction across mixed frame and field macroblocks.
+  All 17 pictures match the archived YUV.
+  [CAMACI3 comparison](performance/results/2026-12-06-avc-mbaff-chroma-dc/README.md)
 - Synthetic checks cover all frame/field neighbour combinations, Table 8-8
   colocated mappings, explicit/implicit weights, both field parities and
   1,728 CABAC pair-flag combinations. Compact syntax history is compared with

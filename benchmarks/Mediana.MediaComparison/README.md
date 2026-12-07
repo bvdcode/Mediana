@@ -97,7 +97,10 @@ successful process exit alone does not establish conformance or visual equality.
 `Operations` is a Native AOT consumer of public video, Ogg, spreadsheet and
 animation APIs. It drains complete streams and releases owned frames. Video
 output contains SHA-256 of every visible YUV plane, with its presentation clock;
-this measures **decoding plus hashing**, rather than decoder work alone. WebP and
+this measures **decoding plus hashing**, rather than decoder work alone. The
+video process log includes `live-buffer-bytes-at-output-max`, the highest
+allocator total sampled immediately after receiving a frame. Peak RSS captures
+the whole process, including memory used between frames. WebP and
 TGS output contains every composited straight RGBA frame. Spreadsheet output
 contains every numeric value as little-endian binary64, including stored formula
 results; both readers buffer a row before asynchronous output.
@@ -151,6 +154,77 @@ Mediana.OperationComparison video-decode-count input.avi 33
 Mediana.OperationComparison video-decode-count input.avi 33 frames.sha256
 Mediana.OperationComparison video-pooled input.mp4 output.sha256
 ```
+
+## External video corpus
+
+The FATE regression manifest pins 13 tracks by input SHA-256. It covers AVC in
+MP4, QuickTime and Matroska, including High 10, 4:4:4, signed composition offsets,
+fragmented MP4 and a 5,401-frame sequence. It also covers HEVC and AV1 in MP4,
+ProRes in QuickTime, Theora in Ogg and VP8 and VP9 in WebM. The VP9 input
+checks segmentation maps retained across pictures with different block sizes.
+Obtain the files from the [FFmpeg FATE suite](https://fate-suite.ffmpeg.org/).
+Keep the original directory structure in the input root and create the scratch directory.
+
+```sh
+python3 benchmarks/Mediana.MediaComparison/run_comparison.py \
+  --manifest benchmarks/Mediana.MediaComparison/workloads-fate.json \
+  --inputs <fate-root> --scratch <scratch-root> \
+  --mediana <absolute-operation-consumer> \
+  --variable mediana_operations=<absolute-operation-consumer> \
+  --revision <product-commit> --cpus 2,4 --repeats 1 \
+  --require-identical-frames --output <new-report-directory>
+```
+
+To prepare additional tracks, pass one or more globs relative to any local
+corpus root. The probe report records each detected codec, profile, pixel
+format and stream index. Add `--pin-inputs` when fixing the selected inputs
+for regression tests.
+
+```sh
+python3 benchmarks/Mediana.MediaComparison/prepare_video_corpus.py \
+  --inputs <fate-root> --glob 'mov/*.mp4' --glob 'mkv/*.webm' \
+  --source https://fate-suite.ffmpeg.org/ --pin-inputs --output <new-manifest.json>
+```
+
+The corpus operation uses the Mediana container and decoder APIs. The
+FFmpeg reference uses the probed native pixel format and disables automatic
+scaling when source dimensions change. Strict framehash validation
+compares every visible frame, presentation timestamp and duration. Unsupported
+framing, decode errors and differing output appear in the per-case report.
+Missing timestamps and durations are counted separately and prevent strict
+agreement. For Annex B elementary video, the corpus operation compares
+native samples in display order with packet timing left unknown.
+Bitstreams in conformance archives require extraction before probing.
+
+The framehash writer uses an exact common clock for each presentation timestamp
+and duration. A `#tb 0:` record applies to frames up to the next clock record.
+Use `Mediana.OperationComparison video-corpus-yuv input output.yuv stream-index`
+to compare native sample values outside the timed framehash runs.
+For scalable AV1, append the operating-point index and `true` to emit every
+shown spatial layer, or `false` to emit the last shown layer of each unit.
+
+### Argon AV1 regression
+
+The [AOMedia Argon 2.1.1 archive](https://aomedia.org/av1-video-decoder-verification-tool/)
+contains `profile0_core/streams/test60.obu`, a Main 10 segment-quantization
+and super-resolution case. Extract the Annex B stream into a local corpus
+directory and remux it with FFmpeg 6.1.1.
+
+```sh
+unzip -p argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip \
+  argon_coveragetool_av1_base_and_extended_profiles_v2.1/profile0_core/streams/test60.obu > test60.obu
+ffmpeg -nostdin -v error -xerror -threads 1 -f av1 -framerate 24 -i test60.obu \
+  -map 0:v:0 -an -c:v copy test60.mp4
+ffmpeg -nostdin -v error -threads 1 -c:v libaom-av1 -i test60.mp4 \
+  -map 0:v:0 -pix_fmt yuv420p10le -c:v rawvideo -threads 1 -f md5 -
+```
+
+The raw OBU SHA-256 is
+`b82caff3a65307a83d9ec08967fb11a71da2e913faa4cd44c1bf1f269dd77886`.
+The decoded YUV MD5 is `d6a5ef4edcf9835f73d52252bf25d5f7`, matching the
+digest in the archive. Use [workloads-argon.json](workloads-argon.json) in the
+corpus command above to compare the pinned MP4 against libaom with exact native
+frame and timestamp verification.
 
 ## H.264 encoder comparison input
 
@@ -217,3 +291,24 @@ and retained allocator bytes. Compare complete fresh processes, with identical
 sample representation and explicit reference threading. ALAC output is signed32;
 DTS Core output is float32 in coded speaker order. Hashes across different lossy
 reconstructions require a separate numerical PCM comparison.
+
+For lossless packed audio, a paired workload can use the `.audiohash` output
+extension. The operation client provides the native PCM digest and sample count.
+FFmpeg provides the digest with `-f hash -hash sha256` after decoding to the
+same PCM format. The validator checks the full digest for equality.
+
+The `audio-corpus input output.f32le stream-index` operation exports native
+interleaved Float32 samples in little-endian order. For these workloads, match
+sample rate and channel order, and decode the complete stream with an independent
+floating-point path. FFmpeg's libopus wrapper needs `-request_sample_fmt flt`
+before the input. FFmpeg 6.1.1's native Vorbis decoder exposes floating-point
+output. The corresponding libvorbis wrapper emits signed 16-bit samples.
+Validation checks equal sample counts, finite data and the signal error on the
+original sample grid.
+
+The corpus consumer also opens raw AC-3 and E-AC-3 with line-mode dynamic range
+compression disabled. Match the FFmpeg setting with `-drc_scale 0`. For streams
+with different speaker ordering, set a workload's `reference_pcm_order` to the
+zero-based reference channel indices in Mediana order. The validator applies
+the permutation after timing and checks that both outputs contain complete
+interleaved frames.

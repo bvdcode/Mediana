@@ -19,8 +19,8 @@ namespace Mediana.Codecs.Av1
             1 or 2 => ChromaSize,
             _ => throw new ArgumentOutOfRangeException(nameof(plane))
         };
-        internal int Rows(Av1SequenceHeader sequence, int plane) => Count(Size(plane), (sequence.Height + sequence.PlaneShift(plane)) >> sequence.PlaneShift(plane));
-        internal int Columns(Av1SequenceHeader sequence, int plane) => Count(Size(plane), (sequence.Width + sequence.PlaneShift(plane)) >> sequence.PlaneShift(plane));
+        internal int Rows(Av1SequenceHeader sequence, int plane) => Count(Size(plane), sequence.PlaneVisibleHeight(plane));
+        internal int Columns(Av1SequenceHeader sequence, int plane) => Count(Size(plane), sequence.PlaneVisibleWidth(plane));
         internal int PlaneUnits(Av1SequenceHeader sequence, int plane) => Type(plane) == Av1RestorationType.None ? 0 : checked(Rows(sequence, plane) * Columns(sequence, plane));
         internal int Offset(Av1SequenceHeader sequence, int plane) => plane switch
         {
@@ -47,7 +47,11 @@ namespace Mediana.Codecs.Av1
                 else if (shift != 0) { shift += bits.Read(1); }
                 size = 64 << shift;
                 uvSize = size;
-                if (!sequence.Monochrome && (u != Av1RestorationType.None || v != Av1RestorationType.None)) { uvSize >>= bits.Read(1); }
+                if (!sequence.FullChromaWidth && !sequence.FullChromaHeight &&
+                    (u != Av1RestorationType.None || v != Av1RestorationType.None))
+                {
+                    uvSize >>= bits.Read(1);
+                }
             }
             return new(y, u, v, size, uvSize);
         }

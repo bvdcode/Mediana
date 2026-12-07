@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
@@ -106,6 +107,43 @@ namespace Mediana.Codecs.H264
             }
             TSample? corner = ReadNeighbour(pixels, plane, x, y, -1, -1, constrained, out TSample sample) ? sample : null;
             return (hasTop, hasLeft, corner);
+        }
+
+        private void PredictMappedChromaDc<TSample>(int plane, int x, int y, Span<TSample> output, int height,
+            bool constrained) where TSample : unmanaged, IBinaryInteger<TSample>
+        {
+            const int BlockSize = 4;
+            const int ChromaWidth = 8;
+            ReadOnlySpan<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(plane));
+            Span<TSample> above = stackalloc TSample[ChromaWidth];
+            Span<TSample> left = stackalloc TSample[BlockSize];
+            ReadOnlySpan<TSample> topLeft = ReadMappedDcEdge(pixels, plane, x, y, 0, -1, constrained, above[..BlockSize])
+                ? above[..BlockSize] : [];
+            ReadOnlySpan<TSample> topRight = ReadMappedDcEdge(pixels, plane, x, y, BlockSize, -1, constrained, above[BlockSize..])
+                ? above[BlockSize..] : [];
+            for (int row = 0; row < height; row += BlockSize)
+            {
+                ReadOnlySpan<TSample> beside = ReadMappedDcEdge(pixels, plane, x, y, -1, row, constrained, left) ? left : [];
+                (int first, int second) = H264IntraPrediction<TSample>.ChromaDcBand(topLeft, topRight, beside, row == 0, MaximumSample);
+                Span<TSample> band = output.Slice(row * ChromaWidth, BlockSize * ChromaWidth);
+                H264IntraPrediction<TSample>.WriteChromaDcBand(band, first, second);
+            }
+        }
+
+        private bool ReadMappedDcEdge<TSample>(ReadOnlySpan<TSample> pixels, int plane, int x, int y,
+            int offsetX, int offsetY, bool constrained, Span<TSample> edge) where TSample : unmanaged
+        {
+            bool vertical = offsetX == -1;
+            for (int index = 0; index < edge.Length; index++)
+            {
+                int neighbourX = vertical ? offsetX : offsetX + index;
+                int neighbourY = vertical ? offsetY + index : offsetY;
+                if (!ReadNeighbour(pixels, plane, x, y, neighbourX, neighbourY, constrained, out edge[index]))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private bool ReadNeighbour<TSample>(ReadOnlySpan<TSample> pixels, int plane, int x, int y,

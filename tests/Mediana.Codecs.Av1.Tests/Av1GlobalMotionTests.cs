@@ -60,13 +60,15 @@ namespace Mediana.Codecs.Av1.Tests
             MediaBufferAllocator allocator = new(1024 * 1024);
             using (Av1PictureDecoder decoder = new(allocator))
             using (Av1Picture template = decoder.Decode(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Data", "yuvNoise32.obu"))))
-            using (WritableMediaBuffer firstWrite = allocator.Allocate(firstPixels.Length))
-            using (WritableMediaBuffer secondWrite = allocator.Allocate(secondPixels.Length))
             using (WritableMediaBuffer probabilities = allocator.Allocate(1))
             {
                 Av1SequenceHeader geometry = template.Sequence with { Width = 96, Height = 80 };
-                firstPixels.CopyTo(firstWrite.Span);
-                secondPixels.CopyTo(secondWrite.Span);
+                byte[] firstPadded = Av1FixturePlanes.FromTight420(firstPixels, geometry);
+                byte[] secondPadded = Av1FixturePlanes.FromTight420(secondPixels, geometry);
+                using WritableMediaBuffer firstWrite = allocator.Allocate(firstPadded.Length);
+                using WritableMediaBuffer secondWrite = allocator.Allocate(secondPadded.Length);
+                firstPadded.CopyTo(firstWrite.Span);
+                secondPadded.CopyTo(secondWrite.Span);
                 using Av1Picture firstPicture = new(template.Header with { Geometry = geometry }, firstWrite.Publish());
                 using Av1Picture secondPicture = new(template.Header with { Geometry = geometry }, secondWrite.Publish());
                 using MediaBuffer cdfs = probabilities.Publish();
@@ -98,8 +100,8 @@ namespace Mediana.Codecs.Av1.Tests
                         Assert.Equal(inside ? expected[row * width + column] : (byte)237, output[sample]);
                     }
                 }
-                Assert.Equal(firstPixels, first.Pixels.Memory.ToArray());
-                Assert.Equal(secondPixels, second.Pixels.Memory.ToArray());
+                Assert.Equal(firstPadded, first.Pixels.Memory.ToArray());
+                Assert.Equal(secondPadded, second.Pixels.Memory.ToArray());
             }
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.Equal(-1, source.ReadByte());

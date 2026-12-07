@@ -25,14 +25,15 @@ namespace Mediana.Containers.Ac3
         {
             this.source = source; this.allocator = allocator; this.locations = locations;
             FirstFrame = first;
+            bool enhanced = program is not null;
             ChannelOrder = Array.AsReadOnly(program is null ? first.GetChannelOrder() : Eac3ChannelMap.GetProgramChannelOrder(program));
             openingMetadata = new(first.SampleRate, ChannelOrder.Count, channelOrder: ChannelOrder)
-            { CodecProfile = new(first.IsEnhanced ? "E-AC-3" : "AC-3") };
+            { CodecProfile = new(enhanced ? "E-AC-3" : "AC-3") };
             TimeBase clock = new(1, first.SampleRate);
             MediaDuration duration = new(samples, clock);
-            string codec = first.IsEnhanced ? Ac3FrameHeader.EnhancedCodecId : Ac3FrameHeader.CodecId;
+            string codec = enhanced ? Ac3FrameHeader.EnhancedCodecId : Ac3FrameHeader.CodecId;
             Streams = Array.AsReadOnly(new[] { new EncodedStreamInfo(0, MediaKind.Audio, codec,
-                first.IsEnhanced ? StreamFormats.Eac3 : StreamFormats.Ac3, clock, codedDuration: duration) });
+                enhanced ? StreamFormats.Eac3 : StreamFormats.Ac3, clock, codedDuration: duration) });
             Info = new(codec, null, [], [new(0, packetIndex: new(locations.Count, payloadBytes, duration))], null, null, duration);
         }
 
@@ -68,8 +69,6 @@ namespace Mediana.Containers.Ac3
                 { throw new InvalidDataException("The AC-3 syncframe extends beyond the source."); }
                 if (header.IsEnhanced && header.StreamType == 1)
                 {
-                    if (current is { IsEnhanced: false })
-                    { throw new NotSupportedException("A combined AC-3 main and E-AC-3 dependent presentation is not supported."); }
                     if (current is null || current.StreamType != 0 || header.SubstreamId != dependent ||
                         header.SampleRate != current.SampleRate || header.SamplesPerFrame != current.SamplesPerFrame)
                     { throw new InvalidDataException("The dependent E-AC-3 syncframe is not ordered and synchronized with its independent frame."); }
@@ -90,8 +89,12 @@ namespace Mediana.Containers.Ac3
                     locations.Add(new(position, samples, header.FrameBytes, header.SamplesPerFrame));
                     samples = checked(samples + header.SamplesPerFrame);
                 }
-                if (first.IsEnhanced && locations.Count == 1)
+                if (header.IsEnhanced && locations.Count == 1)
                 {
+                    if (program.Count == 0 && !first.IsEnhanced)
+                    {
+                        program.Add(new(first, null, null, null));
+                    }
                     int bytes = Math.Min(header.FrameBytes, Eac3FrameMetadata.MaximumPrefixBytes);
                     await source.ReadExactlyAtAsync(position + Ac3FrameHeader.HeaderBytes,
                         scratch.Memory.Slice(Ac3FrameHeader.HeaderBytes, bytes - Ac3FrameHeader.HeaderBytes), cancellationToken).ConfigureAwait(false);
@@ -102,7 +105,7 @@ namespace Mediana.Containers.Ac3
             if (expectedDependents >= 0 && dependent != expectedDependents)
             { throw new InvalidDataException("The final E-AC-3 frame set is missing dependent substreams."); }
             cancellationToken.ThrowIfCancellationRequested();
-            return new(source, allocator, first!, first!.IsEnhanced ? program.ToArray() : null, locations, samples, length);
+            return new(source, allocator, first!, program.Count != 0 ? program.ToArray() : null, locations, samples, length);
         }
 
         private static void RequireConfiguration(Ac3FrameHeader first, Ac3FrameHeader header)
@@ -150,7 +153,7 @@ namespace Mediana.Containers.Ac3
             while (offset < location.ByteLength)
             {
                 Ac3FrameHeader next = Ac3FrameHeader.Read(writable.Span[offset..]);
-                if (!header.IsEnhanced || next.StreamType != 1 || next.SubstreamId != dependent ||
+                if (header.StreamType != 0 || !next.IsEnhanced || next.StreamType != 1 || next.SubstreamId != dependent ||
                     next.SampleRate != header.SampleRate || next.SamplesPerFrame != header.SamplesPerFrame)
                 { throw new InvalidDataException("The E-AC-3 frame set no longer matches its index."); }
                 dependent++; offset = checked(offset + next.FrameBytes);

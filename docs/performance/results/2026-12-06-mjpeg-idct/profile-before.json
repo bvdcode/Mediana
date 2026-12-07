@@ -1,0 +1,30 @@
+{
+  "revision": "ba2ee0bb",
+  "case": "mjpeg-decode-aerial-idct",
+  "method": "Native AOT decoder thread sampling with 3\u20137 ms between debugger interrupts",
+  "affinity": [
+    2,
+    4
+  ],
+  "decoder_stack_samples": 1572,
+  "leaf_samples": {
+    "JpegInverseTransform.Write": 900,
+    "JpegSampleCursor.ReadNext": 260,
+    "JpegHuffmanTable.Decode": 103,
+    "JpegPixelWriter.Write_0": 93,
+    "JpegEntropyReader.ReadBits": 89,
+    "JpegSequentialBlock.Decode": 65,
+    "RhpInterfaceDispatch": 23,
+    "JpegScanReader.Decode": 14,
+    "??": 11,
+    "S_P_CoreLib_System_SpanHelpers.ClearWithoutReferences": 6,
+    ".get_Count": 1,
+    "Mediana_Core_Mediana_Core_Video_VideoFormat.CreateTightLayout": 1,
+    "JpegDocument.GetQuantization": 1,
+    ".GenericLookupFromType_S_P_CoreLib_System_Array_1<System._Canon>_GCStaticBase_S_P_CoreLib_System_SZGenericArrayEnumerator_1<T_System._Canon>": 1,
+    "S_P_CoreLib_System_SpanHelpers.Memmove": 1,
+    "S_P_CoreLib_System_SpanHelpers.Fill_0<Mediana_Codecs_H264_Mediana_Codecs_H264_H264MacroblockFlags>": 1,
+    "JpegReducedTransform.Write": 1,
+    ".get_Item": 1
+  }
+}

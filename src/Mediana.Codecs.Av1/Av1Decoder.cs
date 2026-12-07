@@ -8,8 +8,10 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Av1
 {
-    internal class Av1Decoder(EncodedStreamInfo stream, MediaBufferAllocator allocator, Av1Configuration configuration) : IMediaCodec<MediaPacket, VideoFrame>
+    internal class Av1Decoder(EncodedStreamInfo stream, MediaBufferAllocator allocator, Av1Configuration configuration,
+        bool outputAllSpatialLayers) : IMediaCodec<MediaPacket, VideoFrame>
     {
+        private const int SpatialLayerCount = 4;
         private Av1PictureDecoder? pictures;
         private Av1FrameHeader? layoutHeader;
         private VideoFormat? format;
@@ -17,6 +19,7 @@ namespace Mediana.Codecs.Av1
         private PlaneLayout[]? displayPlanes;
         private int displayLength;
         private VideoFrame? output;
+        private Queue<VideoFrame>? additionalOutput;
         private bool completed;
         private bool disposed;
         private bool faulted;
@@ -46,19 +49,21 @@ namespace Mediana.Codecs.Av1
                 }
                 pictures ??= new(allocator, configuration);
                 Av1FrameUnitReader units = new(packet.Data.Span);
-                bool decoded = false;
+                bool hasFrame = false;
+                int visibleLayer = -1;
                 while (units.TryRead(out ReadOnlySpan<byte> unit, cancellationToken))
                 {
-                    using Av1Picture picture = pictures.Decode(unit, cancellationToken);
-                    decoded = true;
-                    if (!picture.Header.ShowFrame) { continue; }
-                    if (output is not null)
+                    hasFrame = true;
+                    using Av1Picture? picture = pictures.DecodeSelected(unit, out Av1ObuLayer layer, cancellationToken);
+                    if (picture is null || !picture.Header.ShowFrame) { continue; }
+                    if (layer.SpatialId <= visibleLayer)
                     {
-                        throw new NotSupportedException("An AV1 access unit must contain at most one visible picture with its presentation timestamp.");
+                        throw new InvalidDataException("AV1 shown spatial layers must occur once and in ascending order in a temporal unit.");
                     }
+                    visibleLayer = layer.SpatialId;
                     Publish(picture, packet, cancellationToken);
                 }
-                if (!decoded) { throw new InvalidDataException("The AV1 access unit is empty."); }
+                if (!hasFrame) { throw new InvalidDataException("The AV1 access unit is empty."); }
                 success = true;
                 return CodecInputStatus.Accepted;
             }
@@ -75,6 +80,19 @@ namespace Mediana.Codecs.Av1
 
         private void Publish(Av1Picture picture, MediaPacket packet, CancellationToken cancellationToken)
         {
+            if (output is not null && outputAllSpatialLayers)
+            {
+                additionalOutput ??= new(SpatialLayerCount - 1);
+                additionalOutput.Enqueue(CreateFrame(picture, packet, cancellationToken));
+                return;
+            }
+            output?.Dispose();
+            output = null;
+            output = CreateFrame(picture, packet, cancellationToken);
+        }
+
+        private VideoFrame CreateFrame(Av1Picture picture, MediaPacket packet, CancellationToken cancellationToken)
+        {
             Av1FrameHeader header = picture.Header;
             if (layoutHeader is not Av1FrameHeader previous || previous.Geometry != header.Geometry || previous.SuperResolution != header.SuperResolution || previous.RenderWidth != header.RenderWidth || previous.RenderHeight != header.RenderHeight)
             {
@@ -87,26 +105,28 @@ namespace Mediana.Codecs.Av1
             }
             if (header.Grain is not Av1GrainParameters grain)
             {
-                output = new(format!, picture.Pixels, planes!, packet.PresentationTime, packet.Duration);
-                return;
+                return new(format!, picture.Pixels, planes!, packet.PresentationTime, packet.Duration);
             }
             using WritableMediaBuffer display = allocator.Allocate(displayLength);
             switch (header.PixelGeometry.BitDepth)
             {
                 case 8:
                     Av1GrainSynthesis.Apply(grain, header.PixelGeometry.Width, header.PixelGeometry.Height, header.PixelGeometry.Monochrome,
-                        header.Geometry.MatrixCoefficients == 0, picture.Pixels.Memory.Span, planes!, display.Span, displayPlanes!, allocator, cancellationToken);
+                        header.Geometry.MatrixCoefficients == 0, picture.Pixels.Memory.Span, planes!, display.Span, displayPlanes!, allocator, cancellationToken,
+                        header.PixelGeometry.ChromaShiftX, header.PixelGeometry.ChromaShiftY);
                     break;
                 case 10:
-                    Av1GrainSynthesis.Apply(grain, header.PixelGeometry.Width, header.PixelGeometry.Height, 10, header.PixelGeometry.Monochrome,
+                case 12:
+                    Av1GrainSynthesis.Apply(grain, header.PixelGeometry.Width, header.PixelGeometry.Height, header.PixelGeometry.BitDepth, header.PixelGeometry.Monochrome,
                         header.Geometry.MatrixCoefficients == 0, MemoryMarshal.Cast<byte, ushort>(picture.Pixels.Memory.Span), planes!,
-                        MemoryMarshal.Cast<byte, ushort>(display.Span), displayPlanes!, allocator, cancellationToken);
+                        MemoryMarshal.Cast<byte, ushort>(display.Span), displayPlanes!, allocator, cancellationToken,
+                        header.PixelGeometry.ChromaShiftX, header.PixelGeometry.ChromaShiftY);
                     break;
                 default:
-                    throw new NotSupportedException("AV1 grain display requires eight- or ten-bit Main-profile samples.");
+                    throw new InvalidDataException("The AV1 grain sample depth is invalid.");
             }
             using MediaBuffer pixels = display.Publish();
-            output = new(format!, pixels, displayPlanes!, packet.PresentationTime, packet.Duration);
+            return new(format!, pixels, displayPlanes!, packet.PresentationTime, packet.Duration);
         }
 
         public CodecOutput<VideoFrame> Receive(CancellationToken cancellationToken = default)
@@ -120,6 +140,7 @@ namespace Mediana.Codecs.Av1
                 {
                     VideoFrame frame = output;
                     output = null;
+                    additionalOutput?.TryDequeue(out output);
                     return CodecOutput<VideoFrame>.Available(frame);
                 }
                 return completed ? CodecOutput<VideoFrame>.EndOfStream : CodecOutput<VideoFrame>.InputRequired;
@@ -161,6 +182,10 @@ namespace Mediana.Codecs.Av1
         {
             output?.Dispose();
             output = null;
+            if (additionalOutput is not null)
+            {
+                while (additionalOutput.TryDequeue(out VideoFrame? frame)) { frame.Dispose(); }
+            }
             pictures?.Dispose();
             pictures = null;
             layoutHeader = null;

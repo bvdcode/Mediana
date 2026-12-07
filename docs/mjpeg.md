@@ -7,17 +7,26 @@ tracks with progressive display geometry map to this representation without
 requiring `CodecPrivate`, following the
 [Matroska codec mapping](https://www.matroska.org/technical/codec_specs.html#v_mjpeg).
 
-Each packet carries one complete JPEG picture with its own quantization and
+Ordinary packets carry one complete JPEG picture with its own quantization and
 Huffman tables. Baseline, extended sequential and progressive eight-bit Huffman
 pictures reuse the existing grayscale/RGB/YCbCr JPEG decoding path. The output is
 straight RGBA8 with the packet's timestamp and duration. JPEG image orientation,
 density and application metadata do not override video container presentation.
 Explicit container SAR, primaries and transfer labels are retained. YCbCr-to-RGB
 output currently requires the full-range BT.601 JPEG interpretation; other native
-component matrices, interlaced field pairs, arithmetic/lossless JPEG and abbreviated
-table-dependent pictures are rejected.
+component matrices and arithmetic/lossless JPEG are outside this decoder's scope.
 
-Random-access inspection verifies complete picture markers and self-contained
+[OpenDML AVI1](https://www.jmcgowan.com/odmlff2.pdf#page=37) packets may contain one
+baseline picture or two equal-height baseline fields. Both the original APP0
+layout and the layout with field lengths are supported. AVI1 supplies the
+standard Huffman tables when they are absent from the packet. Each field retains
+its own quantization tables. Two fields write directly into alternate rows of
+the same RGBA frame. Unlabelled AVI1 pairs use bottom-field-first row order, as
+in the [FATE AVI1 reference](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/tests/ref/fate/mjpeg-ticket3229).
+An explicit top-field-first stream description supplies the other order.
+Single-field capture and field-subdivided AVI indexes remain open.
+
+Random-access inspection verifies complete picture or field-pair framing and
 JPEG header/table declarations without reconstructing samples. No previous
 picture or entropy state is retained. Backpressure permits one pending output;
 returned frames survive codec reset/disposal. Component planes share one owned
@@ -39,6 +48,19 @@ complete pooled Matroska MJPEG → RGB preparation → AVC/MPEG-TS operation and
 then decode the source again.
 
 ## Complete decode performance
+
+The [OpenDML comparison](performance/results/2026-12-06-mjpeg-avi1/README.md)
+drains the original FATE AVI1 file and checks both field rows and the
+presentation timeline across empty chunks.
+
+The [centered chroma comparison](performance/results/2026-12-06-mjpeg-chroma/README.md)
+measures direct RGBA output from 4:2:0 and 4:2:2 component rows. It verifies
+identical output and adds no intermediate upsampled image.
+
+The [Native AOT corpus comparison](performance/results/2026-12-06-mjpeg-idct/README.md)
+measures full-size inverse transforms on real 4:2:0 and 4:2:2 footage.
+It includes identical before-and-after frame hashes, a centered bilinear
+RGBA reference and a separate encode reference.
 
 The pixel writer advances component coordinates incrementally and retains the
 same integer bilinear rounding, clamped edges, orientation and chroma phase.

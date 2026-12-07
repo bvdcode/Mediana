@@ -20,9 +20,7 @@ namespace Mediana.Documents.OpenDocument
         internal OpenDocumentPackage(ReadOnlyMemory<byte> input, OpenXmlPackageOptions options, CancellationToken token)
         {
             Token = token;
-            if (options.MaximumInputBytes <= 0 || options.MaximumParts <= 0 || options.MaximumPartBytes <= 0
-                || options.MaximumUncompressedBytes <= 0 || options.MaximumXmlDepth <= 0 || options.MaximumXmlElements <= 0)
-            { throw new ArgumentOutOfRangeException(nameof(options)); }
+            options.Validate(nameof(options));
             if (input.Length > options.MaximumInputBytes) { throw new InvalidDataException("OpenDocument exceeds MaximumInputBytes."); }
             Kind = OpenDocumentXml.Kind(OfficeZipMediaType.OpenDocument(input.Span));
             if (Kind == OpenDocumentKind.Unknown) { throw new NotSupportedException("Unsupported OpenDocument package media type."); }

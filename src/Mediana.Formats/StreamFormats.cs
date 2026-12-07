@@ -16,6 +16,8 @@ namespace Mediana.Formats
             new(Avc.ConfigurationSyntax, AvcAnnexB.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Hevc { get; } = new("hevc.decoder-configuration-record", "hevc.length-prefixed", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Av1 { get; } = new("av1.codec-configuration-record", "av1.low-overhead.access-unit", EncodedPacketBoundary.AccessUnit);
+        /// <summary>AV1 temporal units normalized to sized OBUs, with an opening sequence header payload.</summary>
+        public static EncodedStreamFormat Av1Elementary { get; } = new("av1.sequence-header", Av1.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp9 { get; } = new("none", "vp9.access-unit", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp8 { get; } = new("none", "vp8.complete-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat ProRes { get; } = new("none", "prores.frame", EncodedPacketBoundary.AccessUnit);

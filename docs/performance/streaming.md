@@ -1,0 +1,21 @@
+# Streaming performance for ordinary workloads
+
+[Performance index](README.md) · [Measurement contract](methodology.md)
+
+[Heavy streaming workloads](streaming-heavy.md) · [Optimization measurements](streaming-optimizations.md) ·
+[Containers and packet framing](containers.md)
+
+<!-- comparisons:start -->
+
+| Case | Operation / representative workload | Implementation | Track | Compared with | CPU model | Reference CPU / elapsed / peak RSS | Mediana CPU / elapsed / peak RSS | Elapsed Δ | CPU Δ | Evidence |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| <a id="hls-cold-transcode-scaled-720p"></a>`hls-cold-transcode-scaled-720p` | process: Cold 6 s AVC/AAC MP4 to fMP4 HLS with Fast CABAC. Synthetic, scaled to 1280×720 at 24 fps | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 3,298 ms / 1,834 ms / 195 MB | 3,692 ms / 2,020 ms / 82 MB | +10.1% | +11.9% | [Measurements](results/2026-12-01-hls/README.md) · 144 frames, PSNR -0.133 dB, AVC payload +14.7% |
+| <a id="hls-cold-transcode-native-1080p"></a>`hls-cold-transcode-native-1080p` | process: Cold 6 s AVC/AAC MP4 to fMP4 HLS with Fast CABAC. Synthetic, native 1920×1080 at 24 fps | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 4,841 ms / 2,627 ms / 311 MB | 4,294 ms / 2,543 ms / 97 MB | -3.2% | -11.3% | [Measurements](results/2026-12-01-hls/README.md) · 144 frames, PSNR -0.152 dB, AVC payload +10.4% |
+| <a id="hls-cold-transcode-camera-720p"></a>`hls-cold-transcode-camera-720p` | process: Cold 6 s AVC/AAC MP4 to fMP4 HLS with Fast CABAC. Landscape recording, 1280×720 at 30 fps | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 4,976 ms / 2,702 ms / 178 MB | 4,841 ms / 2,667 ms / 84 MB | -1.3% | -2.7% | [Measurements](results/2026-12-01-hls/README.md) · 180 frames, PSNR +0.193 dB, AVC payload -14.9% |
+| <a id="hls-cold-transcode-portrait-720p"></a>`hls-cold-transcode-portrait-720p` | process: Cold 6 s AVC/AAC MP4 to fMP4 HLS with Fast CABAC. Portrait recording, 720×1280 at 30 fps | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 3,104 ms / 1,809 ms / 187 MB | 3,372 ms / 1,879 ms / 141 MB | +3.8% | +8.6% | [Measurements](results/2026-12-01-hls/README.md) · 180 frames, PSNR -0.171 dB, AVC payload +14.8% |
+| <a id="hls-combined-x264-synthetic-720p"></a>`hls-combined-x264-synthetic-720p` | process: Cold six-second AVC/AAC MP4 to fMP4 HLS, Synthetic 1280×720 at 24 fps, E cores 10 and 11 | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 3,490 ms / 1,970 ms / 193 MB | 3,470 ms / 2,000 ms / 82 MB | +1.5% | -0.6% | [Measurements](results/2026-12-03-hls-combined/README.md) · 144 frames and 283 AAC packets, +0.016 dB PSNR, -0.000286 SSIM, +96.0% package bytes |
+| <a id="hls-combined-x264-synthetic-1080p"></a>`hls-combined-x264-synthetic-1080p` | process: Cold six-second AVC/AAC MP4 to fMP4 HLS, Synthetic 1920×1080 at 24 fps, E cores 10 and 11 | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 5,000 ms / 2,670 ms / 309 MB | 4,240 ms / 2,290 ms / 155 MB | -14.2% | -15.2% | [Measurements](results/2026-12-03-hls-combined/README.md) · 144 frames and 283 AAC packets, +0.060 dB PSNR, -0.000437 SSIM, +43.5% package bytes |
+| <a id="hls-combined-x264-film-720p"></a>`hls-combined-x264-film-720p` | process: Cold six-second AVC/AAC MP4 to fMP4 HLS, Film 1280×720 at 24 fps, E cores 10 and 11 | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 2,600 ms / 1,520 ms / 177 MB | 2,850 ms / 1,510 ms / 121 MB | -0.7% | +9.6% | [Measurements](results/2026-12-03-hls-combined/README.md) · 144 frames and 283 AAC packets, +0.008 dB PSNR, -0.000989 SSIM, +32.1% package bytes |
+| <a id="hls-combined-x264-portrait-scaled"></a>`hls-combined-x264-portrait-scaled` | process: Cold six-second AVC/AAC MP4 to fMP4 HLS, Portrait 720×1280 at 30 fps, E cores 10 and 11 | — | ordinary | FFmpeg 6.1.1 / libx264 veryfast | Intel Core i5-12450H | 7,980 ms / 4,220 ms / 205 MB | 8,880 ms / 4,560 ms / 165 MB | +8.1% | +11.3% | [Measurements](results/2026-12-03-hls-combined/README.md) · 180 frames and 283 AAC packets, +0.022 dB PSNR, -0.000198 SSIM, +20.4% package bytes |
+
+<!-- comparisons:end -->

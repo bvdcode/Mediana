@@ -1,0 +1,38 @@
+{
+  "source": "foreman_cif.y4m",
+  "sha256": "b0e3c35eff9fe1da91521a02eb9f0e3ef4bc5aec341ecef1567cd87f1711267b",
+  "bytes": 45621044,
+  "cpu_affinity": [
+    2,
+    4
+  ],
+  "reference": "FFmpeg 6.1.1",
+  "command": [
+    "ffmpeg",
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-i",
+    "{input}",
+    "-map",
+    "0:v:0",
+    "-an",
+    "-c:v",
+    "mpeg4",
+    "-threads",
+    "2",
+    "-bf",
+    "2",
+    "-g",
+    "60",
+    "-flags",
+    "+qpel",
+    "-q:v",
+    "5",
+    "-pix_fmt",
+    "yuv420p",
+    "{output}"
+  ],
+  "validation": "Complete decoded native YUV420P PSNR against the original Y4M with aligned frame indexes"
+}

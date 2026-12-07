@@ -22,7 +22,7 @@ namespace Mediana.Codecs.Av1
             int count = 0;
             for (int plane = 0; plane < (sequence.Monochrome ? 1 : 3); plane++)
             {
-                if (parameters.Type(plane) != Av1RestorationType.None) { count = Math.Max(count, checked(sequence.PlaneStride(plane) * ((4 >> sequence.PlaneShift(plane)) + 6))); }
+                if (parameters.Type(plane) != Av1RestorationType.None) { count = Math.Max(count, checked(sequence.PlaneStride(plane) * ((4 >> sequence.PlaneShiftY(plane)) + 6))); }
             }
             return count;
         }
@@ -38,9 +38,9 @@ namespace Mediana.Codecs.Av1
             for (int plane = 0; plane < (sequence.Monochrome ? 1 : 3); plane++)
             {
                 if (parameters.Type(plane) == Av1RestorationType.None) { continue; }
-                int shift = sequence.PlaneShift(plane);
+                int shift = sequence.PlaneShiftY(plane);
                 int stride = sequence.PlaneStride(plane);
-                int height = (sequence.Height + shift) >> shift;
+                int height = sequence.PlaneVisibleHeight(plane);
                 int stripe = 64 >> shift;
                 for (int boundary = 0; boundary < BoundaryCount(sequence, plane); boundary++)
                 {
@@ -68,11 +68,12 @@ namespace Mediana.Codecs.Av1
             for (int plane = 0; plane < (sequence.Monochrome ? 1 : 3); plane++)
             {
                 if (parameters.Type(plane) == Av1RestorationType.None) { continue; }
-                int shift = sequence.PlaneShift(plane);
+                int shift = sequence.PlaneShiftY(plane);
                 int side = 4 >> shift;
                 int stride = sequence.PlaneStride(plane);
-                int width = (sequence.Width + shift) >> shift;
-                int height = (sequence.Height + shift) >> shift;
+                int width = sequence.PlaneVisibleWidth(plane);
+                int height = sequence.PlaneVisibleHeight(plane);
+                int stripeWidth = 64 >> sequence.PlaneShiftX(plane);
                 int columns = parameters.Columns(sequence, plane);
                 int rows = parameters.Rows(sequence, plane);
                 int size = parameters.Size(plane);
@@ -81,7 +82,7 @@ namespace Mediana.Codecs.Av1
                 ReadOnlySpan<T> planeBoundaries = boundaries.Slice(boundaryOffset, boundaryLength);
                 boundaryOffset += boundaryLength;
                 Span<T> ring = scratch[..(stride * (side + 6))];
-                Span<T> output = pixels.Slice(sequence.PlaneOffset(plane), sequence.LumaSamples >> (2 * shift));
+                Span<T> output = pixels.Slice(sequence.PlaneOffset(plane), stride * height);
                 for (int y = 0; y < height; y += side)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -95,7 +96,7 @@ namespace Mediana.Codecs.Av1
                         int unitColumn = Math.Min(columns - 1, x / size);
                         Av1RestorationUnit unit = units[unitOffset + unitRow * columns + unitColumn];
                         int end = unitColumn == columns - 1 ? width : (unitColumn + 1) * size;
-                        int blockWidth = Math.Min(64 >> shift, end - x);
+                        int blockWidth = Math.Min(stripeWidth, end - x);
                         int blockHeight = Math.Min(side, height - y);
                         switch (unit.Type)
                         {
@@ -119,9 +120,9 @@ namespace Mediana.Codecs.Av1
 
         internal static int BoundaryCount(Av1SequenceHeader sequence, int plane)
         {
-            int shift = sequence.PlaneShift(plane);
+            int shift = sequence.PlaneShiftY(plane);
             int stripe = 64 >> shift;
-            int height = (sequence.Height + shift) >> shift;
+            int height = sequence.PlaneVisibleHeight(plane);
             return (height + stripe / 8 - 1) / stripe;
         }
     }

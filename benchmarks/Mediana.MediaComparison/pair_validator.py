@@ -19,21 +19,26 @@ LOGGER = logging.getLogger(__name__)
 class PairValidator:
     """Cache comparisons only within a run with one immutable input per case."""
 
-    def __init__(self, directory: Path, timeout: float) -> None:
+    def __init__(
+        self, directory: Path, timeout: float, require_identical_frames: bool = False
+    ) -> None:
         self.directory: Path = directory
         self.timeout: float = timeout
+        self.require_identical_frames: bool = require_identical_frames
         self.command: tuple[str, str] = (
             sys.executable,
             str(Path(__file__).with_name("validate_outputs.py")),
         )
         self._verified: dict[
-            tuple[str, str, str], tuple[int, dict[str, int | float | str]]
+            tuple[str, str, str, tuple[int, ...]],
+            tuple[int, dict[str, int | float | str]],
         ] = {}
 
     def check_available(self) -> None:
         """Load the validation process and its dependencies before timing any work."""
         checked = subprocess.run(
             [*self.command, "--help"],
+            check=False,
             capture_output=True,
             text=True,
             timeout=self.timeout,
@@ -49,10 +54,16 @@ class PairValidator:
         repetition: int,
         source: Path,
         outputs: dict[str, MeasuredOutput],
+        reference_pcm_order: tuple[int, ...] = (),
     ) -> dict[str, int | float | str]:
         """Fingerprint every output; compute sample metrics once per distinct pair."""
         left, right = outputs["mediana"], outputs["alternative"]
-        key = (case, left.measurement.output_sha256, right.measurement.output_sha256)
+        key = (
+            case,
+            left.measurement.output_sha256,
+            right.measurement.output_sha256,
+            reference_pcm_order,
+        )
         cached = self._verified.get(key)
         if cached is not None:
             origin, samples = cached
@@ -60,14 +71,17 @@ class PairValidator:
                 "validation_method": "identical complete output fingerprints",
                 "source_validation_repetition": origin,
             }
+        arguments = [
+            *self.command,
+            str(left.path),
+            str(right.path),
+            "--source",
+            str(source),
+        ]
+        if reference_pcm_order:
+            arguments.extend(["--reference-pcm-order", *map(str, reference_pcm_order)])
         checked = subprocess.run(
-            [
-                *self.command,
-                str(left.path),
-                str(right.path),
-                "--source",
-                str(source),
-            ],
+            arguments,
             check=False,
             capture_output=True,
             text=True,
@@ -80,6 +94,13 @@ class PairValidator:
             )
             return {"validation_succeeded": False, "exit_code": checked.returncode}
         samples = {"validation_succeeded": True, **json.loads(checked.stdout)}
+        if self.require_identical_frames and left.path.suffix == ".framehash":
+            samples["validation_succeeded"] = (
+                samples["different_frame_hashes"] == 0
+                and samples["different_frame_timings"] == 0
+                and samples["frames_with_unknown_timestamp"] == 0
+                and samples["frames_with_unknown_duration"] == 0
+            )
         self._verified[key] = (repetition, samples)
         return samples | {
             "validation_method": "complete output comparison",

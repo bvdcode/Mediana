@@ -16,7 +16,8 @@ namespace Mediana.Tests
 {
     internal static class Av1PictureSequenceTestInput
     {
-        internal static void Verify(string root, string fixture, byte[] configuration, ReadOnlySpan<int> randomAccessPackets = default)
+        internal static void Verify(string root, string fixture, byte[] configuration, ReadOnlySpan<int> randomAccessPackets = default,
+            VideoPixelFormat? expectedPixelFormat = null)
         {
             byte[] encoded = File.ReadAllBytes(Path.Combine(root, fixture + ".obu"));
             using FileStream reference = File.OpenRead(Path.Combine(root, fixture + ".sha256"));
@@ -60,10 +61,11 @@ namespace Mediana.Tests
                         Require(frame.Planes.Count == (config.Monochrome ? 1 : 3));
                         if (!config.Monochrome)
                         {
-                            VideoPixelFormat expectedFormat = config.BitDepth switch
+                            VideoPixelFormat expectedFormat = expectedPixelFormat ?? config.BitDepth switch
                             {
                                 8 => VideoPixelFormat.Yuv420P8,
                                 10 => VideoPixelFormat.Yuv420P10,
+                                12 => VideoPixelFormat.Yuv420P12,
                                 _ => throw new InvalidDataException("The AV1 picture reference has an unsupported sample precision.")
                             };
                             Require(frame.Format.PixelFormat == expectedFormat);

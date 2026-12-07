@@ -52,7 +52,7 @@ namespace Mediana.Codecs.Mpeg4Visual.Tests
             MediaBufferAllocator allocator = new(32 * 1024 * 1024, MemoryPool<byte>.Shared);
             int scanned = 0;
             List<(long Time, byte[] Pixels)> pictures = [];
-            using (Mpeg4PictureDecoder decoder = new(config, allocator))
+            using (Mpeg4PictureDecoder decoder = new(config, allocator, visibleReferenceEdges: false))
             {
                 for (int i = 0; i < positions.Count; i++)
                 {

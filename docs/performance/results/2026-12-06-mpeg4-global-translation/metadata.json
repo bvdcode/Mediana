@@ -1,0 +1,127 @@
+{
+  "revision": "1ea0b80f",
+  "mediana_sha256": "5be554733e4d5b361ea94a7a36b0624db1551072468d4ebfcd215031ee133cbc",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 9,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "mpeg4-visual-decode-divx5-sprite",
+      "input": "01.avi",
+      "output_extension": ".framehash",
+      "description": "DivX 5.0 build 413, 89 S-VOPs",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "8a0c64f59f1cf8d115acd61752d493821c9514156e4abc789b710b7640609f86",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg4-visual-decode-packed-sprite",
+      "input": "m.avi",
+      "output_extension": ".framehash",
+      "description": "Packed DivX 5.0.3, 60 S-VOPs",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "bash",
+        "arguments": [
+          "-e",
+          "-c",
+          "stream=$(mktemp \"${{2}}.XXXXXX\")\ntrap 'rm -f -- \"$stream\"' EXIT\nffmpeg -nostdin -v error -xerror -i \"$1\" -map 0:v:0 -an -c:v copy -f m4v -y \"$stream\"\nffmpeg -nostdin -v error -xerror -protocol_whitelist file,pipe -threads 2 -filter_threads 1 -copyts -noautorotate -f m4v -i \"$stream\" -map 0:v:0 -an -sn -dn -c:v rawvideo -pix_fmt yuv420p -fps_mode passthrough -enc_time_base -1 -threads 1 -f framehash -hash sha256 \"$2\"",
+          "ffmpeg-unpack-and-decode",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "2dc1160053b08a9305b5db0bb3e37b742e9bf2968821a54ea41f629425bca83c",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "mpeg4-visual-decode-divx5-sprite",
+      "filename": "01.avi",
+      "bytes": 409600,
+      "sha256": "8a0c64f59f1cf8d115acd61752d493821c9514156e4abc789b710b7640609f86"
+    },
+    {
+      "case": "mpeg4-visual-decode-packed-sprite",
+      "filename": "m.avi",
+      "bytes": 1160626,
+      "sha256": "2dc1160053b08a9305b5db0bb3e37b742e9bf2968821a54ea41f629425bca83c"
+    }
+  ]
+}

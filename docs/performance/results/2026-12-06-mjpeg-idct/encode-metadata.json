@@ -1,0 +1,49 @@
+{
+  "input": "aerial-720p30-420-full.yuv",
+  "input_sha256": "67c33c673c0f7308186763d67e425feb91dfc9e414b6c58405490cf8e96bf49c",
+  "input_bytes": 248832000,
+  "frames": 180,
+  "duration_seconds": 6,
+  "affinity": [
+    2,
+    4
+  ],
+  "cpu": "Intel Core i5-12450H",
+  "arguments": [
+    "ffmpeg",
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "yuvj420p",
+    "-video_size",
+    "1280x720",
+    "-framerate",
+    "30",
+    "-i",
+    "{input}",
+    "-map",
+    "0:v:0",
+    "-an",
+    "-c:v",
+    "mjpeg",
+    "-q:v",
+    "5",
+    "-threads",
+    "2",
+    "-pix_fmt",
+    "yuvj420p",
+    "{output}"
+  ],
+  "quality": {
+    "psnr_db": 36.49461968244738,
+    "psnr_y_cb_cr_db": [
+      35.27493344294088,
+      40.39718332342687,
+      41.78351221218834
+    ]
+  }
+}

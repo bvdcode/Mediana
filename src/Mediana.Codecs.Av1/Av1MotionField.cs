@@ -32,7 +32,6 @@ namespace Mediana.Codecs.Av1
                 throw new ArgumentException("The AV1 stored motion-field workspace has an invalid extent.");
             }
             Span<Av1MotionFieldSample> field = MemoryMarshal.Cast<byte, Av1MotionFieldSample>(storage);
-            field.Clear();
             int columns = sequence.MiColumns >> 1;
             int rows = sequence.MiRows >> 1;
             for (int y = 0; y < rows; y++)
@@ -41,6 +40,7 @@ namespace Mediana.Codecs.Av1
                 for (int x = 0; x < columns; x++)
                 {
                     Av1MotionBlock block = blocks[(y * 2 + 1) * sequence.MiColumns + x * 2 + 1];
+                    Av1MotionFieldSample sample = default;
                     for (int list = 0; list < 2; list++)
                     {
                         int reference = list == 0 ? block.Reference : block.SecondReference;
@@ -48,12 +48,13 @@ namespace Mediana.Codecs.Av1
                         int motionX = list == 0 ? block.Column : block.SecondColumn;
                         if (reference == 0 || Math.Abs(motionY) > MaximumStoredComponent || Math.Abs(motionX) > MaximumStoredComponent) { continue; }
                         int hint = references.OrderHint(header.Inter.References[reference - 1]);
-                        int distance = -Av1ReferenceOrdering.Distance(hint, header.OrderHint, sequence.Tools.OrderHintBits);
-                        if (distance is > 0 and <= MaximumDistance)
-                        {
-                            field[y * columns + x] = new((short)motionY, (short)motionX, (byte)distance);
-                        }
+                        if (Av1ReferenceOrdering.Distance(hint, header.OrderHint, sequence.Tools.OrderHintBits) >= 0) { continue; }
+                        int distance = Av1ReferenceOrdering.Distance(header.OrderHint, hint, sequence.Tools.OrderHintBits);
+                        sample = distance is > 0 and <= MaximumDistance
+                            ? new((short)motionY, (short)motionX, (byte)distance)
+                            : default;
                     }
+                    field[y * columns + x] = sample;
                 }
             }
         }

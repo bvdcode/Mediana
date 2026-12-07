@@ -1,0 +1,159 @@
+{
+  "revision": "b7c878a5",
+  "mediana_sha256": "638126e52e2bdcada1f0f83d9ff2281e34aa1b86465c78dead92d9b5a16c429e",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "mpeg2-es-decode-fate-tcela",
+      "input": "tcela-6.bits",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 and Xiph Chimera \u00b7 tcela-6.bits \u00b7 stream 0 \u00b7 mpeg2video Main yuv420p 720x480",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-framerate",
+          "30",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-vf",
+          "setpts=PTS-STARTPTS",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "3b267fd327ce97ace05119022e5eda0a222d9cd65c0e360c46c8a2cd0664049a",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg2-es-decode-aerial",
+      "input": "xiph-aerial-mpeg2-720p.m2v",
+      "output_extension": ".framehash",
+      "description": "FATE MPEG-2 and Xiph Chimera \u00b7 xiph-aerial-mpeg2-720p.m2v \u00b7 stream 0 \u00b7 mpeg2video Main yuv420p 1280x720",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-framerate",
+          "30",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-vf",
+          "setpts=PTS-STARTPTS",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "315ea9cc301918405b5a78e3e7d9fbc839564a76ec3148fbf5e03966c821bec8",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "mpeg2-es-decode-fate-tcela",
+      "filename": "tcela-6.bits",
+      "bytes": 311007,
+      "sha256": "3b267fd327ce97ace05119022e5eda0a222d9cd65c0e360c46c8a2cd0664049a"
+    },
+    {
+      "case": "mpeg2-es-decode-aerial",
+      "filename": "xiph-aerial-mpeg2-720p.m2v",
+      "bytes": 11888759,
+      "sha256": "315ea9cc301918405b5a78e3e7d9fbc839564a76ec3148fbf5e03966c821bec8"
+    }
+  ]
+}

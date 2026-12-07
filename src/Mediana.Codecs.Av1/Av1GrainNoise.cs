@@ -6,11 +6,12 @@ namespace Mediana.Codecs.Av1
     internal static class Av1GrainNoise
     {
         internal const int LumaWidth = 82, LumaHeight = 73;
-        internal const int ChromaWidth = 44, ChromaHeight = 38;
         internal const int LumaLength = LumaWidth * LumaHeight;
-        internal const int ChromaLength = ChromaWidth * ChromaHeight;
+        internal static int Width(int shift) => shift == 0 ? LumaWidth : 44;
+        private static int Height(int shift) => shift == 0 ? LumaHeight : 38;
+        internal static int Length(int subX, int subY) => Width(subX) * Height(subY);
 
-        internal static void Generate(Av1GrainParameters parameters, int bitDepth, bool monochrome,
+        internal static void Generate(Av1GrainParameters parameters, int bitDepth, bool monochrome, int subX, int subY,
             Span<short> luma, Span<short> u, Span<short> v, CancellationToken token)
         {
             int minimum = -(128 << (bitDepth - 8));
@@ -18,15 +19,17 @@ namespace Mediana.Codecs.Av1
             White(parameters.Seed, !parameters.LumaPoints.IsEmpty, bitDepth, parameters.GrainShift, luma);
             if (!parameters.LumaPoints.IsEmpty)
             {
-                Filter(parameters, parameters.LumaCoefficients.Span, luma, LumaWidth, LumaHeight, default, minimum, maximum, token);
+                Filter(parameters, parameters.LumaCoefficients.Span, luma, LumaWidth, LumaHeight, default, 0, 0, minimum, maximum, token);
             }
             if (monochrome) { return; }
             bool hasU = parameters.ChromaScalingFromLuma || !parameters.U.Points.IsEmpty;
             bool hasV = parameters.ChromaScalingFromLuma || !parameters.V.Points.IsEmpty;
             White((ushort)(parameters.Seed ^ 0xb524), hasU, bitDepth, parameters.GrainShift, u);
             White((ushort)(parameters.Seed ^ 0x49d8), hasV, bitDepth, parameters.GrainShift, v);
-            if (hasU) { Filter(parameters, parameters.U.Coefficients.Span, u, ChromaWidth, ChromaHeight, luma, minimum, maximum, token); }
-            if (hasV) { Filter(parameters, parameters.V.Coefficients.Span, v, ChromaWidth, ChromaHeight, luma, minimum, maximum, token); }
+            int width = Width(subX);
+            int height = Height(subY);
+            if (hasU) { Filter(parameters, parameters.U.Coefficients.Span, u, width, height, luma, subX, subY, minimum, maximum, token); }
+            if (hasV) { Filter(parameters, parameters.V.Coefficients.Span, v, width, height, luma, subX, subY, minimum, maximum, token); }
         }
 
         private static void White(ushort seed, bool active, int bitDepth, int grainShift, Span<short> grain)
@@ -39,7 +42,7 @@ namespace Mediana.Codecs.Av1
         }
 
         private static void Filter(Av1GrainParameters parameters, ReadOnlySpan<sbyte> coefficients, Span<short> grain,
-            int width, int height, ReadOnlySpan<short> luma, int minimum, int maximum, CancellationToken token)
+            int width, int height, ReadOnlySpan<short> luma, int subX, int subY, int minimum, int maximum, CancellationToken token)
         {
             int lag = parameters.Lag;
             for (int y = 3; y < height; y++)
@@ -56,8 +59,9 @@ namespace Mediana.Codecs.Av1
                             {
                                 if (!luma.IsEmpty && !parameters.LumaPoints.IsEmpty)
                                 {
-                                    int offset = ((y - 3) * 2 + 3) * LumaWidth + (x - 3) * 2 + 3;
-                                    int value = Round(luma[offset] + luma[offset + 1] + luma[offset + LumaWidth] + luma[offset + LumaWidth + 1], 2);
+                                    int offset = (((y - 3) << subY) + 3) * LumaWidth + ((x - 3) << subX) + 3;
+                                    int next = offset + subY * LumaWidth;
+                                    int value = Round(luma[offset] + luma[offset + subX] + luma[next] + luma[next + subX], 2);
                                     sum += value * coefficients[position];
                                 }
                                 break;

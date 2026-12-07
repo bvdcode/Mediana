@@ -19,61 +19,53 @@ namespace Mediana.Codecs.Av1
             }
             Av1SequenceHeader? sequence = configuration.Sequence;
             Av1FrameUnitReader units = new(packet.Data.Span);
-            if (!units.TryRead(out ReadOnlySpan<byte> unit, cancellationToken))
+            bool hasFrame = false;
+            while (units.TryRead(out ReadOnlySpan<byte> encoded, cancellationToken))
+            {
+                hasFrame = true;
+                Av1FrameUnit unit = Av1FrameUnit.Read(encoded, configuration, ref sequence, cancellationToken);
+                if (sequence is not Av1SequenceHeader geometry)
+                {
+                    unit.ValidatePicture();
+                    return false;
+                }
+                if (unit.Layer.IsSelected(geometry.OperatingPointIdc))
+                {
+                    return IsRandomAccess(unit, geometry, cancellationToken);
+                }
+            }
+            if (!hasFrame)
             {
                 throw new InvalidDataException("The AV1 access unit contains no frame.");
             }
-            Av1ObuReader obus = new(unit);
-            bool hasSequence = false;
-            while (obus.TryRead(out int type, out ReadOnlySpan<byte> payload))
+            return false;
+        }
+
+        private bool IsRandomAccess(Av1FrameUnit unit, Av1SequenceHeader geometry, CancellationToken cancellationToken)
+        {
+            unit.ValidatePicture();
+            bool separateHeader = unit.Type == 3;
+            Av1BitReader bits = new(unit.Payload);
+            if (!geometry.Tools.ReducedStillPicture)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                switch (type)
+                if (bits.Flag())
                 {
-                    case 1:
-                        if (hasSequence)
-                        {
-                            throw new InvalidDataException("The AV1 access unit contains multiple sequence headers.");
-                        }
-                        sequence = Av1SequenceHeader.Parse(payload);
-                        configuration.Validate(sequence.Value);
-                        hasSequence = true;
-                        break;
-                    case 3:
-                    case 6:
-                        if (payload.IsEmpty)
-                        {
-                            throw new InvalidDataException("The AV1 frame OBU is empty.");
-                        }
-                        if (sequence is not Av1SequenceHeader geometry) { return false; }
-                        Av1BitReader bits = new(payload);
-                        if (!geometry.Tools.ReducedStillPicture)
-                        {
-                            if (bits.Flag())
-                            {
-                                if (type == 6)
-                                {
-                                    throw new InvalidDataException("An AV1 frame OBU must not use show-existing syntax.");
-                                }
-                                return false;
-                            }
-                            if ((Av1FrameType)bits.Read(2) != Av1FrameType.Key) { return false; }
-                        }
-                        Av1FrameHeader header = Av1FrameHeader.Parse(payload, geometry, emptyReferences, type == 3);
-                        ReadOnlySpan<byte> tileData = type == 3 ? unit[obus.ByteOffset..] : payload[header.TileOffset..];
-                        Av1TilePayloadReader tiles = new(tileData, header.Tiles, type == 6);
-                        while (tiles.TryRead(out _, out _, cancellationToken))
-                        {
-                        }
-                        return header.RefreshReferences == Av1ReferencePictures.All;
-                    case 4:
-                        throw new InvalidDataException("An AV1 tile group requires a preceding frame header.");
-                    case 7:
-                    case 8:
-                        throw new NotSupportedException("AV1 redundant frame headers and tile lists are not implemented.");
+                    if (!separateHeader)
+                    {
+                        throw new InvalidDataException("An AV1 frame OBU must not use show-existing syntax.");
+                    }
+                    return false;
                 }
+                if ((Av1FrameType)bits.Read(2) != Av1FrameType.Key) { return false; }
             }
-            throw new InvalidDataException("The AV1 access unit contains no frame.");
+            Av1FrameHeader header = Av1FrameHeader.Parse(unit.Payload, geometry, emptyReferences, separateHeader, unit.Layer);
+            ReadOnlySpan<byte> body = separateHeader ? unit.Following : unit.Payload[header.TileOffset..];
+            ReadOnlySpan<byte> originalHeader = separateHeader ? unit.Payload : default;
+            Av1TilePayloadReader tiles = new(body, header.Tiles, !separateHeader, originalHeader, unit.Layer);
+            while (tiles.TryRead(out _, out _, cancellationToken))
+            {
+            }
+            return header.RefreshReferences == Av1ReferencePictures.All;
         }
     }
 }

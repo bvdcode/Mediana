@@ -186,12 +186,19 @@ namespace Mediana.Formats.Video
 
         public static string? GetUnsupportedReason(H264SequenceParameterSet sequence)
         {
-            if (sequence.ChromaFormat is not (1 or 2 or 3) || sequence.SeparateColourPlane ||
-                sequence.LumaBitDepth is not (8 or 10) || sequence.ChromaBitDepth != sequence.LumaBitDepth)
+            if (sequence.SeparateColourPlane)
             {
-                return "Slice header parsing currently requires 8-bit or 10-bit 4:2:0, 4:2:2 or 4:4:4 pictures.";
+                return "H.264 separate colour planes are not supported.";
             }
-            return null;
+            if (sequence.LumaBitDepth != sequence.ChromaBitDepth)
+            {
+                return "H.264 luma and chroma depths must match.";
+            }
+            return (sequence.ChromaFormat, sequence.LumaBitDepth) switch
+            {
+                (1 or 2 or 3, 8 or 9 or 10) or (3, 14) => null,
+                _ => "H.264 decoding supports 8-, 9- and 10-bit 4:2:0, 4:2:2 and 4:4:4, and 14-bit 4:4:4."
+            };
         }
     }
 }

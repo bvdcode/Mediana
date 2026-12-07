@@ -8,7 +8,12 @@ namespace Mediana.Formats.Video
         bool Rounding, int Quantizer, int IntraDcThreshold, int ForwardCode, int BackwardCode,
         bool TopFieldFirst, bool AlternateScan)
     {
-        public static Mpeg4VopHeader Read(ref Mpeg4VisualBitReader bits, Mpeg4VisualConfiguration configuration)
+        public Mpeg4SpriteTrajectory SpriteTrajectory { get; init; }
+
+        public static Mpeg4VopHeader Read(ref Mpeg4VisualBitReader bits, Mpeg4VisualConfiguration configuration) =>
+            Read(ref bits, configuration, legacyDivxSprite: false);
+
+        public static Mpeg4VopHeader Read(ref Mpeg4VisualBitReader bits, Mpeg4VisualConfiguration configuration, bool legacyDivxSprite)
         {
             Mpeg4VopTiming time = Mpeg4VopTiming.Read(ref bits, configuration);
             Mpeg4VopType type = time.Type; int modulo = time.ModuloTimeBase, increment = time.TimeIncrement; bool coded = time.IsCoded;
@@ -25,13 +30,17 @@ namespace Mediana.Formats.Video
             ReadOnlySpan<byte> thresholds = [32, 13, 15, 17, 19, 21, 23, 1]; int dc = thresholds[bits.Read(3)];
             bool top = false, alternate = false;
             if (configuration.Interlaced) { top = bits.Flag(); alternate = bits.Flag(); }
-            if (type == Mpeg4VopType.Sprite) { throw new NotSupportedException("MPEG-4 Visual sprite pictures are not supported."); }
+            Mpeg4SpriteTrajectory trajectory = type == Mpeg4VopType.Sprite
+                ? Mpeg4SpriteTrajectory.Read(ref bits, configuration, legacyDivxSprite) : default;
             int quantizer = bits.Read(configuration.QuantizerBits);
             if (quantizer == 0) { throw new InvalidDataException("The MPEG-4 Visual quantizer is zero."); }
             int forward = type != Mpeg4VopType.Intra ? bits.Read(3) : 1;
             int backward = type == Mpeg4VopType.Bidirectional ? bits.Read(3) : 1;
             if (forward == 0 || backward == 0) { throw new InvalidDataException("An MPEG-4 Visual motion-vector code is zero."); }
-            return new(type, modulo, increment, true, rounding, quantizer, dc, forward, backward, top, alternate);
+            return new(type, modulo, increment, true, rounding, quantizer, dc, forward, backward, top, alternate)
+            {
+                SpriteTrajectory = trajectory
+            };
         }
     }
 }

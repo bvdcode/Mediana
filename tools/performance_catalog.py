@@ -11,6 +11,42 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+PERFORMANCE_PAGES = {
+    "streaming.md": {"streaming"},
+    "streaming-heavy.md": set(),
+    "streaming-optimizations.md": set(),
+    "containers.md": set(),
+    "video.md": {"video-codec"},
+    "video-avc.md": set(),
+    "video-avc-annexb.md": set(),
+    "video-av1.md": set(),
+    "video-av1-profiles.md": set(),
+    "video-intra.md": set(),
+    "video-mpeg.md": set(),
+    "video-vpx.md": set(),
+    "video-encoding.md": set(),
+    "audio.md": {"audio-codec"},
+    "images.md": {"image-codec", "vector-animation"},
+    "rendering.md": set(),
+}
+
+VIDEO_DECODE_PAGES = {
+    "AV1": "video-av1.md",
+    "DV": "video-intra.md",
+    "FFV1": "video-intra.md",
+    "H.264 / AVC": "video-avc.md",
+    "Motion JPEG": "video-intra.md",
+    "Motion JPEG 2000": "video-intra.md",
+    "MPEG-1 Video": "video-mpeg.md",
+    "MPEG-2 Video": "video-mpeg.md",
+    "MPEG-4 Visual": "video-mpeg.md",
+    "ProRes": "video-intra.md",
+    "VP8": "video-vpx.md",
+    "VP9": "video-vpx.md",
+}
+
+AV1_EXTENDED_VARIANTS = {"av1-high", "av1-professional", "av1-scalable"}
+
 
 @dataclass(frozen=True)
 class Comparison:
@@ -119,8 +155,56 @@ def percent_change(result: Result, metric: str) -> str:
     return f"{change:+.1f}%" if change else "0.0%"
 
 
+def group_comparisons(
+    cases: list[Comparison],
+    format_kinds: dict[str, str],
+    format_names: dict[str, str],
+) -> dict[str, list[Comparison]]:
+    """Route each workload to its primary category, including mixed-format cases."""
+    groups: dict[str, list[Comparison]] = {page: [] for page in PERFORMANCE_PAGES}
+    for item in cases:
+        formats = item.format_ids.split(";")
+        kinds = {format_kinds[identifier] for identifier in formats}
+        kinds -= {"container", "framing"}
+        page = next(
+            (
+                name
+                for name, page_kinds in PERFORMANCE_PAGES.items()
+                if kinds & page_kinds
+            ),
+            "rendering.md" if kinds else "containers.md",
+        )
+        if page == "streaming.md":
+            if item.alternative.partition(" ")[0] == "Mediana":
+                page = "streaming-optimizations.md"
+            elif item.track == "heavy":
+                page = "streaming-heavy.md"
+        if page == "video.md":
+            if item.operation == "encode":
+                page = "video-encoding.md"
+            elif item.operation == "decode":
+                codec_pages = {
+                    VIDEO_DECODE_PAGES.get(format_names[identifier], "video.md")
+                    for identifier in formats
+                    if format_kinds[identifier] == "video-codec"
+                }
+                if len(codec_pages) == 1:
+                    page = codec_pages.pop()
+                    if page == "video-avc.md" and "avc-annexb" in formats:
+                        page = "video-avc-annexb.md"
+                    elif page == "video-av1.md" and AV1_EXTENDED_VARIANTS.intersection(
+                        formats
+                    ):
+                        page = "video-av1-profiles.md"
+        groups[page].append(item)
+    return groups
+
+
 def render_performance(
-    document: str, cases: list[Comparison], results: dict[str, Result]
+    document: str,
+    cases: list[Comparison],
+    results: dict[str, Result],
+    implementation: dict[tuple[str, str], str],
 ) -> str:
     """Replace the comparison table while retaining its methodology text."""
     start = "<!-- comparisons:start -->"
@@ -131,13 +215,22 @@ def render_performance(
     _, suffix = remainder.split(end)
     lines = [
         (
-            "| Case | Operation / representative workload | Track | Compared with | CPU model | "
+            "| Case | Operation / representative workload | Implementation | Track | Compared with | CPU model | "
             "Reference CPU / elapsed / peak RSS | "
             "Mediana CPU / elapsed / peak RSS | Elapsed Δ | CPU Δ | Evidence |"
         ),
-        "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
+        "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
     ]
     for item in cases:
+        states = {
+            implementation[key]
+            for identifier in item.format_ids.split(";")
+            if (key := (identifier, item.operation)) in implementation
+        }
+        if len(states) > 1:
+            coverage = "Partial"
+        else:
+            coverage = next(iter(states), "—").capitalize()
         result = results.get(item.id)
         if result is not None:
             reference_metrics = metrics(result, "alternative")
@@ -158,6 +251,7 @@ def render_performance(
         values = [
             f'<a id="{item.id}"></a>`{item.id}`',
             f"{item.operation}: {item.workload}",
+            coverage,
             item.track,
             item.alternative,
             cpu_model,

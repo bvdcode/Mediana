@@ -37,6 +37,11 @@ fixtures and is not registered as an input container.
 
 ## Verification
 
+The [FATE Profile 0 inventory](performance/results/2026-12-06-vp9-fate-profile0/README.md)
+compares all 214 WebM inputs and 1,897 visible pictures with FFmpeg. It
+includes regression inputs for a retained segmentation map used by
+successive pictures with different block layouts.
+
 The reconstruction corpus contains 14 independently encoded sequences.
 Every visible picture is compared by native-plane SHA-256, including repeated
 decoding after reset. Coverage includes all four profiles, all supported
@@ -49,6 +54,20 @@ transforms, intra prediction, motion vectors, interpolation and filtering.
 The complete Native AOT executable and the VP9 suite with hardware intrinsics disabled also passed. These checks cover the recorded corpus rather than every conforming stream.
 
 ## Complete decode performance
+
+The [FATE Profiles 1–3 series](performance/results/2026-12-06-vp9-fate-profiles/README.md)
+compares complete WebM decode with FFmpeg in five fresh-process pairs per
+input. All 130 native picture hashes and presentation timestamps match across
+eight-, ten- and twelve-bit inputs. These measurements include process startup.
+
+The [Foreman and Bosphorus series](performance/results/2026-12-06-vp9-sustained/README.md)
+measures SIMD motion interpolation on 120- and 300-picture sequences with
+8-bit 4:4:4, 10-bit 4:2:0 and 12-bit 4:4:4 samples. It records whole-process
+CPU, elapsed time, peak RSS and native-frame verification.
+
+The [deblocking series](performance/results/2026-12-06-vp9-loop-filter/README.md)
+repeats those four inputs after sharing filter thresholds and adjacent-edge
+setup. It includes filter profiles at eight, ten and twelve bits.
 
 [December 1 results](performance/results/2026-12-01-video-codecs/README.md)
 compare three complete VP9 decodes with FFmpeg 6.1.1 on .NET 11 Native AOT.

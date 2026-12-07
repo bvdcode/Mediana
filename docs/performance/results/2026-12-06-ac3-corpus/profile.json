@@ -1,0 +1,17 @@
+{
+  "revision": "d5c8b567",
+  "case": "eac3-decode-samples-51",
+  "sampler": "GDB machine interface stack sampling",
+  "cpu_affinity": [
+    2,
+    4
+  ],
+  "interval_ms": [
+    3,
+    7
+  ],
+  "ac3_stack_samples": 73,
+  "synthesis_stack_samples": 34,
+  "bit_allocation_leaf_samples": 11,
+  "matching_mediana_output_sha256": "0d450a124b288c0b9d5a70e373c2b3f343698e679400cea16f9ecdf4896c4302"
+}

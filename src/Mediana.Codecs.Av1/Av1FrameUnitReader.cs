@@ -18,7 +18,7 @@ namespace Mediana.Codecs.Av1
                 cancellationToken.ThrowIfCancellationRequested();
                 Av1ObuReader next = obus;
                 if (!next.TryRead(out int type, out _)) { break; }
-                if (header && type is 1 or 2 or 3 or 6)
+                if (header && type is 1 or 2 or 3 or 6 or 8)
                 {
                     unit = data[offset..obus.ByteOffset];
                     offset = obus.ByteOffset;
@@ -27,19 +27,15 @@ namespace Mediana.Codecs.Av1
                 obus = next;
                 sequence |= type == 1;
                 if (type == 3) { header = true; }
-                if (type == 6)
+                if (type is 6 or 8)
                 {
                     unit = data[offset..obus.ByteOffset];
                     offset = obus.ByteOffset;
                     return true;
                 }
-                if (type == 4 && !header)
+                if (type is 4 or 7 && !header)
                 {
-                    throw new InvalidDataException("An AV1 tile group requires a preceding frame header.");
-                }
-                if (type is 7 or 8)
-                {
-                    throw new NotSupportedException("AV1 redundant frame headers and tile lists are not implemented.");
+                    throw new InvalidDataException("An AV1 tile group or redundant frame header requires a preceding frame header.");
                 }
             }
             if (header)

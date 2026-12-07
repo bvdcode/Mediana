@@ -68,7 +68,7 @@ to the CLI.
 pairs; SVG text applies the resulting horizontal adjustment. This is a subset of
 OpenType positioning. GSUB substitution, script shaping and bidirectional text
 layout are not implemented by this pair API. These distinctions are tracked in
-the [format checklist](formats/README.md#fonts-and-text-presentation-resources).
+the [format checklist](formats/coverage-fonts-and-text-presentation-resources.md).
 
 ## Shared selection and drawing
 

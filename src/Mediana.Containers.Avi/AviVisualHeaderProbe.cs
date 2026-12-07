@@ -12,11 +12,15 @@ namespace Mediana.Containers.Avi
         private const int ScanBytes = 256;
         private const int LayerBytes = 512;
         private const int PackedScanBytes = 4096;
+        private const int UncodedVopFixedHeaderBits = 6;
+        private const byte AlignedStuffingByte = 0x7f;
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
         private WritableMediaBuffer? buffer;
         private byte[] openingLayer = [];
         private byte[] openingSignal = [];
+        private byte[] openingEncoder = [];
+        private byte[] openingDivx = [];
         internal Mpeg4VisualConfiguration? Configuration { get; private set; }
         private bool firstPicture = true;
         internal bool IsPackedBitstream { get; private set; }
@@ -34,14 +38,18 @@ namespace Mediana.Containers.Avi
                     byte code = header[3];
                     if (code is >= 0x20 and <= 0x2f) { Configuration = Mpeg4VisualConfiguration.Read(header); openingLayer = header.ToArray(); }
                     else if (code == 0xb5) { _ = Mpeg4VisualSignal.Read(header[4..]); openingSignal = header.ToArray(); }
-                    else if (code == 0xb2 && IsPacked(header[4..])) { IsPackedBitstream = true; }
+                    else if (code == 0xb2) { ReadUserData(header); }
                 }
             }
         }
         internal byte[] OpeningConfiguration()
         {
-            byte[] result = new byte[checked(openingSignal.Length + openingLayer.Length)];
-            openingSignal.CopyTo(result, 0); openingLayer.CopyTo(result, openingSignal.Length);
+            int codecHeaders = checked(openingSignal.Length + openingLayer.Length);
+            byte[] result = new byte[checked(codecHeaders + openingEncoder.Length + openingDivx.Length)];
+            openingSignal.CopyTo(result, 0);
+            openingLayer.CopyTo(result, openingSignal.Length);
+            openingDivx.CopyTo(result, codecHeaders);
+            openingEncoder.CopyTo(result, codecHeaders + openingDivx.Length);
             return result;
         }
         internal async ValueTask<Mpeg4VopTiming> ReadAsync(AviPacketEntry entry, Mpeg4VisualClock clock, CancellationToken token)
@@ -73,8 +81,7 @@ namespace Mediana.Containers.Avi
                     if (firstPicture) { openingSignal = buffer.Span[..count].ToArray(); }
                 }
                 else if (code == 0xb3) { clock.ReadGroup(buffer.Span.Slice(4, count - 4)); }
-                else if (code == 0xb2 && IsPacked(buffer.Span.Slice(4, count - 4)))
-                { IsPackedBitstream = true; }
+                else if (code == 0xb2) { ReadUserData(buffer.Span[..count]); }
                 else if (code == 0xb6)
                 {
                     Mpeg4VisualConfiguration config = Configuration ?? throw new InvalidDataException("The AVI MPEG-4 Visual layer header is missing.");
@@ -91,6 +98,22 @@ namespace Mediana.Containers.Avi
             }
             throw new InvalidDataException("The AVI MPEG-4 Visual packet contains no complete VOP header.");
         }
+
+        private void ReadUserData(ReadOnlySpan<byte> header)
+        {
+            ReadOnlySpan<byte> data = header[4..];
+            IsPackedBitstream |= IsPacked(data);
+            if (!firstPicture) { return; }
+            if (Mpeg4VisualXvidVersion.TryRead(data, out _))
+            {
+                openingEncoder = header.ToArray();
+            }
+            else if (Mpeg4VisualDivxVersion.TryRead(data, out _))
+            {
+                openingDivx = header.ToArray();
+            }
+        }
+
         internal async ValueTask AppendPackedRangesAsync(AviPacketEntry entry, long pictureOffset, AviPacketIndex index, CancellationToken token)
         {
             index.Add(entry);
@@ -114,14 +137,22 @@ namespace Mediana.Containers.Avi
         internal async ValueTask ValidateUncodedPaddingAsync(AviPacketEntry entry, long pictureOffset, CancellationToken token)
         {
             int length = checked((int)(entry.Offset + entry.Length - pictureOffset - 4));
-            int maximum = (Configuration!.TimeIncrementBits + 6 + 8) / 8;
-            if (length > maximum) { throw new InvalidDataException("The packed AVI uncoded VOP contains data beyond its clock and byte stuffing."); }
+            Mpeg4VisualConfiguration configuration = Configuration!;
+            int headerBits = configuration.TimeIncrementBits + UncodedVopFixedHeaderBits;
+            int maximum = (headerBits + 7) / 8 + 1;
+            if (length > maximum)
+            {
+                throw new InvalidDataException("The packed AVI uncoded VOP contains data beyond its clock and byte stuffing.");
+            }
             await LoadAsync(pictureOffset + 4, length, token).ConfigureAwait(false);
             Mpeg4VisualBitReader bits = new(buffer!.Span[..length]);
-            _ = Mpeg4VopTiming.Read(ref bits, Configuration);
-            int padding = checked((int)bits.RemainingBits);
-            if (padding > 8 || padding != 0 && bits.Read(padding) != (1 << (padding - 1)) - 1)
-            { throw new InvalidDataException("The packed AVI uncoded VOP byte stuffing is invalid."); }
+            _ = Mpeg4VopTiming.Read(ref bits, configuration);
+            int alignmentBits = (int)(bits.RemainingBits & 7);
+            if (alignmentBits != 0 && bits.Read(alignmentBits) != (1 << (alignmentBits - 1)) - 1 ||
+                bits.RemainingBits != 0 && (bits.RemainingBits != 8 || bits.Read(8) != AlignedStuffingByte))
+            {
+                throw new InvalidDataException("The packed AVI uncoded VOP byte stuffing is invalid.");
+            }
         }
         private static bool IsPacked(ReadOnlySpan<byte> data)
         {

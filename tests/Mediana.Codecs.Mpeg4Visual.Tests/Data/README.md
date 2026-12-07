@@ -78,6 +78,12 @@ padded samples from clipping each 8×8 prediction's origin to the visible image
 boundary. Decoder-specific numerical differences are evaluated against the
 stated reconstruction tolerance.
 
+The same fixture checks Xvid bitstream versions 12 and 69 by substituting the
+opening encoder identification. At luma column 72, row 70 of picture 26
+(zero-based), FFmpeg 6.1.1 with `-idct xvid` gives 90 with `-bug edge` and 109
+with `-bug 0`. The version-12 stream must use the visible edge and emit a
+diagnostic. Version 69 must retain macroblock edge reconstruction.
+
 The `xvid.avi` fixture retains the original DivX packed transport declaration.
 Its 24 AVI transport ticks contain 22 coded pictures, two initial empty chunks
 and uncoded transport placeholders. Decoding the original AVI with FFmpeg
@@ -86,3 +92,16 @@ multiple VOPs within a chunk, retains original chunk validation extents and
 physical decode clocks, and exposes separate exact presentation durations.
 Unlike ordinary AVI, opening packed AVI structurally scans reference chunks
 to locate VOP boundaries with bounded scratch; it retains only index entries.
+
+`global-motion.avi` is a synthetic libxvid sequence with packed AVI transport,
+23 coded pictures and ten S-VOPs using three-point trajectories. The test
+compares every visible sample with FFmpeg 6.1.1 and checks backward and forward
+seeks on the AVI timeline. The source and reference are reproducible with
+these commands.
+
+```sh
+ffmpeg -f lavfi -i 'testsrc2=s=96x64:r=24,rotate=0.018*n:fillcolor=black' \
+  -frames:v 24 -c:v libxvid -gmc 1 -q:v 5 -bf 1 -g 24 -threads 1 global-motion.avi
+ffmpeg -threads 1 -i global-motion.avi -map 0:v:0 -an -pix_fmt yuv420p \
+  -fps_mode passthrough -threads 1 -f rawvideo - | gzip -n -9 > global-motion.yuv.gz
+```

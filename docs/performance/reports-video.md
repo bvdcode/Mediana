@@ -1,0 +1,13 @@
+# Video codec reports
+
+[Performance index](README.md) · [All reports](reports.md) · [AV1 reports](reports-av1.md)
+
+| Workload | Compared with | Results |
+| --- | --- | --- |
+| Complete VP8, VP9, Theora and MPEG-4 Visual decode | FFmpeg 6.1.1 single-thread software decode | [CPU, elapsed time, peak RSS and output checks for 12 inputs](results/2026-12-01-video-codecs/README.md) |
+| Complete VP9 Profiles 1–3 decode on Foreman and Bosphorus | Mediana before and after SIMD motion interpolation, plus FFmpeg 6.1.1 | [Decoder profiles, timings, peak RSS and native frame hashes](results/2026-12-06-vp9-sustained/README.md) |
+| Complete VP9 Profiles 1–3 decode with shared deblocking geometry and thresholds | Mediana before and after the filter change, plus FFmpeg 6.1.1 | [Filter profiles, timings, peak RSS and native frame hashes](results/2026-12-06-vp9-loop-filter/README.md) |
+| VP9 Profile 0 on all 214 FATE WebM inputs | Mediana and FFmpeg 6.1.1 with two segmentation regressions measured separately | [Inventory, timing checks and paired measurements](results/2026-12-06-vp9-fate-profile0/README.md) |
+| Complete MPEG-4 Visual quarter-sample decode | Mediana before and after vector filtering, plus FFmpeg 6.1.1 | [CPU profiles, elapsed time, peak RSS and output validation](results/2026-12-06-mpeg4-quarter-sample/README.md) |
+| HEVC motion-field storage | Mediana builds before and after codec changes | [HEVC decode allocations](../hevc-decoding.md) |
+| MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |

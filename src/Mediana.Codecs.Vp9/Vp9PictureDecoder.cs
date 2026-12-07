@@ -16,6 +16,7 @@ namespace Mediana.Codecs.Vp9
         private readonly Vp9SymbolCounts symbols = new();
         private readonly Vp9ReferencePictures references = new();
         private WritableMediaBuffer? priorBlocks, currentBlocks;
+        private WritableMediaBuffer? segmentIds;
         private Vp9FrameHeader? previous;
 
         internal (Vp9FrameHeader Header, Vp9Picture Picture) Decode(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken)
@@ -31,6 +32,11 @@ namespace Mediana.Codecs.Vp9
             if (currentBlocks is null || currentBlocks.Memory.Length != blockBytes)
             { currentBlocks?.Dispose(); currentBlocks = null; currentBlocks = allocator.Allocate(blockBytes); }
             bool sameSize = previous is not null && header.Geometry.Width == previous.Geometry.Width && header.Geometry.Height == previous.Geometry.Height;
+            if (!sameSize || header.IsIntra || header.ErrorResilient)
+            {
+                segmentIds?.Dispose();
+                segmentIds = null;
+            }
             using WritableMediaBuffer output = allocator.Allocate(checked(sampleCount * (header.Geometry.BitDepth == 8 ? 1 : 2)));
             using (MediaBufferWorkspace workspace = new(allocator))
             {
@@ -38,6 +44,15 @@ namespace Mediana.Codecs.Vp9
                 Span<Vp9BlockInfo> blocks = MemoryMarshal.Cast<byte, Vp9BlockInfo>(currentBlocks.Span);
                 if (header.Geometry.BitDepth == 8) { Reconstruct<byte>(encoded, header, compressed, output.Span, workspace, prior, blocks, cancellationToken); }
                 else { Reconstruct<ushort>(encoded, header, compressed, output.Span, workspace, prior, blocks, cancellationToken); }
+                if (header.Segmentation && header.UpdateSegmentMap)
+                {
+                    segmentIds ??= allocator.Allocate(blocks.Length);
+                    Span<byte> map = segmentIds.Span;
+                    for (int i = 0; i < blocks.Length; i++)
+                    {
+                        map[i] = blocks[i].Segment;
+                    }
+                }
             }
             probabilities.End(header, coefficients, symbols); headers.Commit(header);
             (priorBlocks, currentBlocks) = (currentBlocks, priorBlocks); previous = header;
@@ -51,14 +66,17 @@ namespace Mediana.Codecs.Vp9
             Span<byte> output, MediaBufferWorkspace workspace, ReadOnlySpan<Vp9BlockInfo> prior, Span<Vp9BlockInfo> blocks, CancellationToken cancellationToken) where T : unmanaged, IBinaryInteger<T>
         {
             bool usePreviousMotion = !prior.IsEmpty && previous is not null && previous.ShowFrame && !header.IsIntra;
+            ReadOnlySpan<byte> priorSegments = segmentIds is null ? default : segmentIds.Span;
             Vp9ImageDecoder<T> decoder = new(header, headers, compressed, probabilities.Working, output, workspace, coefficients,
-                cancellationToken, symbols, references, prior, blocks, usePreviousMotion);
+                cancellationToken, symbols, references, prior, blocks, usePreviousMotion, priorSegments);
             decoder.Decode(encoded[(header.CompressedOffset + header.CompressedLength)..]); decoder.Filter();
         }
 
         public void Dispose()
         {
             references.Dispose(); priorBlocks?.Dispose(); currentBlocks?.Dispose(); priorBlocks = null; currentBlocks = null;
+            segmentIds?.Dispose();
+            segmentIds = null;
         }
     }
 }

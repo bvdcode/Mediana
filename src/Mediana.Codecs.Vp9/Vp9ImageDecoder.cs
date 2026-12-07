@@ -18,6 +18,7 @@ namespace Mediana.Codecs.Vp9
         private readonly Span<T> pixels;
         private readonly Vp9ReferencePictures? references;
         private readonly ReadOnlySpan<Vp9BlockInfo> previous;
+        private readonly ReadOnlySpan<byte> previousSegments;
         private readonly bool usePreviousMotion;
         private readonly Vp9SymbolCounts symbols;
         private readonly Span<T> predictionWorkspace;
@@ -32,10 +33,12 @@ namespace Mediana.Codecs.Vp9
         internal Vp9ImageDecoder(Vp9FrameHeader header, Vp9HeaderState state, Vp9CompressedHeader compressed,
             Vp9ProbabilityContext probabilities, Span<byte> output, MediaBufferWorkspace workspace,
             Vp9CoefficientCounts? counts, CancellationToken cancellationToken, Vp9SymbolCounts? symbols = null,
-            Vp9ReferencePictures? references = null, ReadOnlySpan<Vp9BlockInfo> previous = default, Span<Vp9BlockInfo> blockStorage = default, bool usePreviousMotion = false)
+            Vp9ReferencePictures? references = null, ReadOnlySpan<Vp9BlockInfo> previous = default, Span<Vp9BlockInfo> blockStorage = default,
+            bool usePreviousMotion = false, ReadOnlySpan<byte> previousSegments = default)
         {
             this.header = header; this.state = state; this.compressed = compressed; this.probabilities = probabilities;
             this.counts = counts; this.cancellationToken = cancellationToken; this.references = references; this.previous = previous;
+            this.previousSegments = previousSegments;
             this.symbols = symbols ?? new(); this.usePreviousMotion = usePreviousMotion;
             stride = header.SuperblockColumns * 64; height = header.SuperblockRows * 64; miStride = stride / 8;
             subX = header.Geometry.SubsamplingX ? 1 : 0; subY = header.Geometry.SubsamplingY ? 1 : 0;

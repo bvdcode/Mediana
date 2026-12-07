@@ -1,0 +1,37 @@
+{
+  "reference": "FFmpeg 6.1.1 prores_ks",
+  "input": "aerial-720p30-422p10.y4m",
+  "input_sha256": "7e8112d8c04bc5e8b02b8e4fb4b893fa93f23ea1b25a71c6ef77f3c3f5995ce6",
+  "input_bytes": 663553157,
+  "arguments": [
+    "ffmpeg",
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-i",
+    "{input}",
+    "-map",
+    "0:v:0",
+    "-an",
+    "-c:v",
+    "prores_ks",
+    "-profile:v",
+    "2",
+    "-threads",
+    "2",
+    "-pix_fmt",
+    "yuv422p10le",
+    "{output}"
+  ],
+  "processor": "Intel Core i5-12450H",
+  "affinity": [
+    2,
+    4
+  ],
+  "frames": 180,
+  "duration_seconds": 6,
+  "quality": {
+    "psnr_db": 40.641431
+  }
+}

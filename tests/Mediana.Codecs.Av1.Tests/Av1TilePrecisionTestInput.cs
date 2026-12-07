@@ -44,7 +44,7 @@ namespace Mediana.Codecs.Av1.Tests
             Require(header.FrameType is Av1FrameType.Key or Av1FrameType.IntraOnly);
             ushort[] output = new ushort[geometry.SampleCount];
             ushort[] probabilities = new ushort[Av1DefaultCdfs.Count];
-            byte[] decoded = new byte[geometry.SampleCount / 16];
+            byte[] decoded = new byte[geometry.DecodedBlockCount];
             Av1BlockContext<ushort>[] contexts = new Av1BlockContext<ushort>[geometry.ContextCount];
             Av1MotionBlock[] motions = header.Intrabc ? new Av1MotionBlock[geometry.MiColumns * geometry.MiRows] : [];
             Av1TilePayloadReader tiles = new(frame[header.TileOffset..], header.Tiles, true);
@@ -60,9 +60,8 @@ namespace Mediana.Codecs.Av1.Tests
             int expectedPosition = 0;
             for (int plane = 0; plane < (geometry.Monochrome ? 1 : 3); plane++)
             {
-                int sub = geometry.PlaneShift(plane);
-                int planeWidth = (geometry.Width + sub) >> sub;
-                int planeHeight = (geometry.Height + sub) >> sub;
+                int planeWidth = geometry.PlaneVisibleWidth(plane);
+                int planeHeight = geometry.PlaneVisibleHeight(plane);
                 int stride = geometry.PlaneStride(plane);
                 int offset = geometry.PlaneOffset(plane);
                 for (int y = 0; y < planeHeight; y++)

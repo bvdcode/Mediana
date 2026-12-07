@@ -13,6 +13,8 @@ namespace Mediana.Codecs.Mpeg4Visual
         private const int SkippedMacroblockMode = 16;
         private readonly Mpeg4VisualConfiguration config;
         private readonly MediaBufferAllocator allocator;
+        private readonly bool visibleReferenceEdges;
+        private readonly Mpeg4VisualDivxVersion? divx;
         private readonly int mbWidth, mbHeight, lumaSize, blockCount;
         private WritableMediaBuffer? predictionStorage, motionStorage, referenceMotion;
         private MediaBuffer? previous, future;
@@ -20,12 +22,16 @@ namespace Mediana.Codecs.Mpeg4Visual
         internal int Width { get; }
         internal int Height { get; }
         internal long PictureTime { get; private set; }
+        internal bool LegacyDivxSprite => divx is { Version: 500, Build: 413 };
         private Span<int> Predictions => MemoryMarshal.Cast<byte, int>(predictionStorage!.Span);
         private Span<int> Motion => MemoryMarshal.Cast<byte, int>(motionStorage!.Span);
         private Span<int> ReferenceMotion => MemoryMarshal.Cast<byte, int>(referenceMotion!.Span);
-        internal Mpeg4PictureDecoder(Mpeg4VisualConfiguration configuration, MediaBufferAllocator allocator)
+        internal Mpeg4PictureDecoder(Mpeg4VisualConfiguration configuration, MediaBufferAllocator allocator, bool visibleReferenceEdges,
+            Mpeg4VisualDivxVersion? divx = null)
         {
             config = configuration; this.allocator = allocator;
+            this.visibleReferenceEdges = visibleReferenceEdges;
+            this.divx = divx;
             mbWidth = (config.Width + 15) / 16; mbHeight = (config.Height + 15) / 16;
             Width = mbWidth * 16; Height = mbHeight * 16; lumaSize = checked(Width * Height); blockCount = checked(mbWidth * mbHeight * 6);
             if (config.DataPartitioned || config.NewPrediction || config.QuantizerBits != 5)
@@ -43,7 +49,7 @@ namespace Mediana.Codecs.Mpeg4Visual
         internal void ReadGroup(ReadOnlySpan<byte> data) => clock.ReadGroup(data);
         internal MediaBuffer? Decode(ReadOnlySpan<byte> payload, out Mpeg4VopHeader header, CancellationToken token)
         {
-            Mpeg4VisualBitReader bits = new(payload); header = Mpeg4VopHeader.Read(ref bits, config);
+            Mpeg4VisualBitReader bits = new(payload); header = Mpeg4VopHeader.Read(ref bits, config, LegacyDivxSprite);
             long pictureTime = clock.Read(header, config);
             PictureTime = pictureTime;
             if (!header.IsCoded)
@@ -58,7 +64,11 @@ namespace Mediana.Codecs.Mpeg4Visual
             if (header.Type != Mpeg4VopType.Bidirectional) { Predictions.Clear(); Motion.Clear(); }
             using WritableMediaBuffer picture = allocator.Allocate(checked(lumaSize + lumaSize / 2));
             if (header.Type == Mpeg4VopType.Bidirectional) { DecodeBidirectional(ref bits, header, picture.Span, pictureTime, token); }
-            else { DecodeMacroblocks(ref bits, header, picture.Span, pictureTime, token); }
+            else { DecodeMacroblocks(ref bits, header, picture.Span, token); }
+            if (header.Type != Mpeg4VopType.Bidirectional && visibleReferenceEdges)
+            {
+                ExtendVisibleEdges(picture.Span);
+            }
             MediaBuffer result = picture.Publish();
             if (header.Type != Mpeg4VopType.Bidirectional)
             {
@@ -67,9 +77,13 @@ namespace Mediana.Codecs.Mpeg4Visual
             }
             return result;
         }
-        private void DecodeMacroblocks(ref Mpeg4VisualBitReader bits, Mpeg4VopHeader header, Span<byte> picture, long pictureTime, CancellationToken token)
+        private void DecodeMacroblocks(ref Mpeg4VisualBitReader bits, Mpeg4VopHeader header, Span<byte> picture, CancellationToken token)
         {
             int quantizer = header.Quantizer, bound = 0;
+            bool sprite = header.Type == Mpeg4VopType.Sprite;
+            Mpeg4GlobalMotion globalMotion = sprite ? Mpeg4GlobalMotion.Create(header.SpriteTrajectory, config, LegacyDivxSprite) : default;
+            (int X, int Y)? translation = sprite && globalMotion.AffineShift == 0
+                ? globalMotion.AverageVector(0, 0, header.ForwardCode, config.QuarterPel) : null;
             Span<int> coefficients = stackalloc int[64];
             for (int mb = 0; mb < mbWidth * mbHeight; mb++)
             {
@@ -78,6 +92,7 @@ namespace Mediana.Codecs.Mpeg4Visual
                 while (bits.RemainingBits >= stuffing && bits.Peek(stuffing) == 1) { bits.Skip(stuffing); }
                 ReadResynchronization(ref bits, header, mb, ref quantizer, ref bound);
                 bool skipped = header.Type != Mpeg4VopType.Intra && bits.Flag();
+                bool useGlobalMotion = skipped && sprite;
                 int cbp = 0, mode = 0; bool acPrediction = false;
                 if (!skipped)
                 {
@@ -97,15 +112,24 @@ namespace Mediana.Codecs.Mpeg4Visual
                     }
                     bool intra = mode is 3 or 4;
                     if (intra) { acPrediction = bits.Flag(); }
+                    useGlobalMotion = sprite && mode is 0 or 1 && bits.Flag();
                     int cbpy = Mpeg4Codebooks.Cbpy.Read(ref bits);
                     if (!intra) { cbpy ^= 15; }
                     cbp = (cbpy << 2) | (symbol & 3);
                     if (mode is 1 or 4)
                     { ReadOnlySpan<int> changes = [-1, -2, 1, 2]; quantizer = Math.Clamp(quantizer + changes[bits.Read(2)], 1, 31); }
-                    if (!intra) { ReadMotion(ref bits, mb, mode == 2, header.ForwardCode, bound); }
+                    if (!intra && !useGlobalMotion) { ReadMotion(ref bits, mb, mode == 2, header.ForwardCode, bound); }
                 }
-                Motion[mb * 10 + 8] = skipped ? SkippedMacroblockMode : mode; Motion[mb * 10 + 9] = quantizer;
-                if (mode is not 3 and not 4) { Predict(picture, future!.Memory.Span, mb, Motion.Slice(mb * 10, 8), mode == 2, header.Rounding, false); }
+                Motion[mb * 10 + 8] = skipped && !sprite ? SkippedMacroblockMode : mode;
+                Motion[mb * 10 + 9] = quantizer;
+                if (useGlobalMotion)
+                {
+                    PredictGlobal(picture, future!.Memory.Span, mb, in globalMotion, translation, header.ForwardCode, header.Rounding);
+                }
+                else if (mode is not 3 and not 4)
+                {
+                    Predict(picture, future!.Memory.Span, mb, Motion.Slice(mb * 10, 8), mode == 2, header.Rounding, false);
+                }
                 for (int block = 0; block < 6; block++)
                 {
                     coefficients.Clear(); bool intra = mode is 3 or 4; ulong nonzero = 0;

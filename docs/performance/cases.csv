@@ -98,3 +98,148 @@ hls-combined-x264-film-720p,mp4-classic;avc-high;hls-fmp4,process,"Cold six-seco
 hls-combined-x264-portrait-native,mp4-classic;avc-high;hls-fmp4,process,"Cold six-second AVC/AAC MP4 to fMP4 HLS, Portrait 1080×1920 at 30 fps, E cores 10 and 11",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-03-hls-combined/README.md
 hls-combined-x264-portrait-scaled,mp4-classic;avc-high;hls-fmp4,process,"Cold six-second AVC/AAC MP4 to fMP4 HLS, Portrait 720×1280 at 30 fps, E cores 10 and 11",FFmpeg 6.1.1 / libx264 veryfast,ordinary,results/2026-12-03-hls-combined/README.md
 avc-fast-cabac-combined-30m,mp4-classic;avc-high;mpeg-ts,encode,Complete 30-minute 720p24 Fast CABAC transcode with local CAVLC decoder and B motion pricing on P cores 0 and 6,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-03-sustained-avc-combined/README.md
+av1-decode-foreman-main8,mp4-classic;av1-main,decode,Initial 300-frame Foreman CIF AV1 Main 8-bit MP4 baseline to native frame hashes,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-video-corpus/README.md
+av1-decode-foreman-cdef,mp4-classic;av1-main,decode,300-frame Foreman CIF AV1 Main 8-bit MP4 with vector CDEF,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-cdef-vector/README.md
+av1-decode-motion-main10-cdef,mp4-classic;av1-main,decode,144-frame 960×540 AV1 Main 10-bit MP4 with vector CDEF,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-cdef-vector/README.md
+av1-decode-uvg-bosphorus,mp4-classic;av1-main,decode,120-frame 1920×1080 AV1 Main 8-bit UVG Bosphorus MP4 to native frame hashes,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-06-av1-uvg/README.md
+av1-decode-uvg-bosphorus-interpolation,mp4-classic;av1-main,decode,120-frame 1920×1080 UVG Bosphorus AV1 Main 8-bit with SIMD motion interpolation,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-06-av1-interpolation/README.md
+av1-decode-foreman-interpolation,mp4-classic;av1-main,decode,300-frame Foreman CIF AV1 Main 8-bit with SIMD motion interpolation,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-interpolation/README.md
+av1-decode-motion-main10-interpolation,mp4-classic;av1-main,decode,144-frame 960×540 AV1 Main 10-bit with SIMD motion interpolation,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-interpolation/README.md
+av1-decode-main10,mp4-classic;av1-main,decode,Sustained AV1 Main 10-bit sequence to native frame hashes,FFmpeg / libdav1d,heavy,results/2026-12-06-video-corpus/README.md
+av1-decode-high,av1-obu;av1-high,decode,Complete six-picture Argon AV1 High ten-bit 4:4:4 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md
+av1-decode-professional,av1-obu;av1-professional,decode,Complete three-picture Argon AV1 Professional twelve-bit 4:2:2 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md
+av1-encode-foreman-main8,mp4-classic;av1-main,encode,300-frame Foreman CIF to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-video-corpus/README.md
+av1-encode-uvg-bosphorus,mp4-classic;av1-main,encode,120-frame 1920×1080 UVG Bosphorus to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,heavy,results/2026-12-06-av1-uvg/README.md
+hevc-decode-main,mp4-classic;hevc-main,decode,Complete 300-frame Foreman CIF HEVC Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
+hevc-decode-main10,mp4-classic;hevc-main10,decode,Complete 300-frame Foreman CIF HEVC Main 10-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
+hevc-decode-itu-main10-initqp,mp4-classic;hevc-main10,decode,Complete 90-frame ITU INITQP Main 10 I/P/B sequence to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-itu/README.md
+hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
+vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
+vp8-encode-video,webm-file;vp8,encode,Source sequence to VP8 WebM at comparable decoded quality,FFmpeg / libvpx,ordinary,results/2026-12-06-video-corpus/README.md
+vp9-decode-profile0,webm-file;vp9-p0,decode,Complete 50-frame FATE Akiyo VP9 Profile 0 WebM to native frame hashes,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-video-formats/README.md
+vp9-encode-profile0,webm-file;vp9-p0,encode,Source sequence to VP9 Profile 0 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,results/2026-12-06-video-corpus/README.md
+theora-decode-video,ogg;theora,decode,Complete 10-frame FATE Theora Ogg with a cropped picture,FFmpeg 6.1.1 Theora,ordinary,results/2026-12-06-video-formats/README.md
+theora-encode-video,ogg;theora,encode,Source sequence to Ogg Theora at comparable decoded quality,FFmpeg / libtheora,ordinary,results/2026-12-06-video-corpus/README.md
+prores-decode-422,mp4-classic;prores-422,decode,Complete FATE ProRes 422 Standard 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-proxy-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 Proxy 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-lt-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 LT 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-hq-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 HQ 1080i MOV to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-gray-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 576i MOV with omitted chroma to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-aerial,mp4-classic;prores-422,decode,Complete six-second Xiph Aerial ProRes 422 Standard 720p30 MOV,FFmpeg 6.1.1 ProRes,heavy,results/2026-12-06-prores-corpus/README.md
+prores-decode-422-aerial-bit-window,mp4-classic;prores-422,decode,Complete Xiph Aerial ProRes 422 MOV with buffered coefficient reads,FFmpeg 6.1.1 ProRes,heavy,results/2026-12-06-prores-bit-window/README.md
+prores-encode-422,prores-422,encode,Six seconds of 720p30 Xiph Aerial to ProRes 422 Standard MOV at comparable quality,FFmpeg 6.1.1 / prores_ks,heavy,results/2026-12-06-prores-corpus/README.md
+mpeg2-decode-video,mpeg-ps;mpeg2-main,decode,Complete FATE MatrixBench MPEG-2 Main program stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-fate-dvd,mpeg-ps;mpeg2-main,decode,Complete FATE single-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-fate-dvd-still,mpeg-ps;mpeg2-main,decode,Complete FATE still-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-fate-422,mpeg-ts;mpeg2-422,decode,Complete progressive FATE XDCAM MPEG-2 4:2:2 transport stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-decode-xiph-720p,mpeg-ts;mpeg2-main,decode,Complete 12-second Xiph Aerial 720p30 MPEG-2 Main transport stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,heavy,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-es-decode-aerial,mpeg2-elementary;mpeg2-main,decode,Complete 12-second Xiph Aerial 720p30 MPEG-2 elementary stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,heavy,results/2026-12-06-mpeg2-elementary/README.md
+mpeg2-es-decode-fate-tcela,mpeg2-elementary;mpeg2-main,decode,Complete FATE Tcela interlaced MPEG-2 elementary frame pictures to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-elementary/README.md
+mpeg2-es-decode-fate-hhi-fields,mpeg2-elementary;mpeg2-422,decode,Complete FATE HHI 720×608 MPEG-2 4:2:2 with a separately coded B-field pair,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-fields/README.md
+mpeg2-es-decode-fate-sony-fields,mpeg2-elementary;mpeg2-main,decode,Complete FATE Sony CT3 MPEG-2 Main with field pairs and repeat-field cadence,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-fields/README.md
+mpeg2-encode-video,mpeg2-main,encode,Source sequence to MPEG-2 Main at comparable decoded quality,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg2-encode-422,mpeg2-422,encode,Source sequence to MPEG-2 4:2:2 at comparable decoded quality,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
+mpeg4-visual-decode-avi,avi;mpeg4-asp,decode,Whole 591-picture Xvid AVI with B-pictures to native frame hashes,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-avi/README.md
+mpeg4-visual-decode-packed-framedrop,avi;mpeg4-asp,decode,Whole 265-picture packed Xvid AVI to native frame hashes,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-avi/README.md
+mpeg4-visual-decode-divx60-qpel,avi;mpeg4-asp,decode,Whole 280-picture DivX 6.0 quarter-pixel AVI to native frame hashes,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-quarter-sample/README.md
+mpeg4-visual-decode-fate-packed,avi;mpeg4-asp,decode,Complete 16-picture FATE packed Xvid AVI including the final B-picture,FFmpeg after MPEG-4 Visual stream copy,ordinary,results/2026-12-06-mpeg4-avi/README.md
+mpeg4-visual-decode-divx661-qpel,avi;mpeg4-asp,decode,Complete 281-picture packed DivX 6.6.1 quarter-pixel AVI,FFmpeg after MPEG-4 Visual stream copy,ordinary,results/2026-12-06-mpeg4-quarter-sample/README.md
+mpeg4-visual-decode-avi-ogg,avi;mpeg4-simple,decode,Complete 201-picture MPEG-4 Visual track in AVI with an unselected Ogg track and trailing JUNK,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-layout/README.md
+mpeg4-visual-decode-avi-numbers,avi;mpeg4-simple,decode,Complete 10-picture Numbers Xvid AVI with constant coded VOP timestamps,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-vop-clock/README.md
+mpeg4-visual-decode-avi-color16,avi;mpeg4-simple,decode,Complete 117-picture Color16 Xvid AVI with constant coded VOP times and legacy reference edges,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-xvid-reference-edges/README.md
+mpeg4-visual-decode-divx5-sprite,avi;mpeg4-asp,decode,Complete DivX 5.0 build 413 AVI with 89 S-VOPs and trailing JUNK,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-global-translation/README.md
+mpeg4-visual-decode-packed-sprite,avi;mpeg4-asp,decode,Complete packed DivX 5.0.3 AVI with 60 S-VOPs and an unselected incomplete MP3 track,FFmpeg 6.1.1 stream copy and MPEG-4,ordinary,results/2026-12-06-mpeg4-global-translation/README.md
+mpeg4-visual-decode-affine-xvid,avi;mpeg4-asp,decode,Complete synthetic packed Xvid with three-point affine motion and B pictures,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-quarter-sample/README.md
+mpeg4-visual-encode-video,mpeg4-asp,encode,Complete 300-frame Foreman CIF to MPEG-4 Visual with B-pictures and quarter-pixel motion,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-avi/README.md
+dv-decode-dv25,avi;dv,decode,Complete six-second Xiph Aerial PAL DV25 Type-2 AVI,FFmpeg 6.1.1 DV,ordinary,results/2026-12-06-video-formats/README.md
+dv-encode-dv25,avi;dv,encode,Source sequence to DV25 Type-2 AVI at comparable decoded quality,FFmpeg DV,ordinary,results/2026-12-06-video-corpus/README.md
+ffv1-decode-v3,avi;ffv1-v3,decode,Complete six-second Xiph Aerial FFV1 v3 AVI with four slices and CRCs,FFmpeg 6.1.1 FFV1,heavy,results/2026-12-06-video-formats/README.md
+ffv1-encode-v3,matroska-indexed;ffv1-v3,encode,Source sequence to lossless FFV1 v3 Matroska with native-sample round trip,FFmpeg FFV1,ordinary,results/2026-12-06-video-corpus/README.md
+mjpeg-decode-avi,avi;mjpeg,decode,Complete six-second Xiph Aerial Motion JPEG AVI to RGBA frame hashes,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-video-formats/README.md
+mjpeg-decode-aerial-idct,avi;mjpeg,decode,Complete six-second Xiph Aerial MJPEG AVI with vector JPEG reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,heavy,results/2026-12-06-mjpeg-idct/README.md
+mjpeg-decode-dancers-idct,avi;mjpeg,decode,Complete two-second Xiph Dancers 4:2:2 MJPEG AVI with vector JPEG reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,ordinary,results/2026-12-06-mjpeg-idct/README.md
+mjpeg-decode-aerial-chroma,avi;mjpeg,decode,Complete Xiph Aerial MJPEG AVI with vector centered 4:2:0 chroma reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,heavy,results/2026-12-06-mjpeg-chroma/README.md
+mjpeg-decode-dancers-chroma,avi;mjpeg,decode,Complete Xiph Dancers MJPEG AVI with vector centered 4:2:2 chroma reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,ordinary,results/2026-12-06-mjpeg-chroma/README.md
+mjpeg-decode-avi1-fields,avi;mjpeg,decode,Full FATE OpenDML AVI1 Motion JPEG decode with field pairs and abbreviated Huffman tables,FFmpeg 6.1.1 MJPEG,ordinary,results/2026-12-06-mjpeg-avi1/README.md
+mjpeg-encode-video,avi;mjpeg,encode,Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-mjpeg-idct/README.md
+ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
+av1-obu-read,av1-obu,read,Read 120 complete UVG Bosphorus low-overhead OBU temporal units,FFmpeg 6.1.1 OBU demuxer and muxer,ordinary,results/2026-12-06-av1-obu/README.md
+av1-annexb-read,av1-annexb,read,Read 120 complete UVG Bosphorus Annex B temporal units to sized OBUs,FFmpeg 6.1.1 AV1 demuxer and OBU muxer,ordinary,results/2026-12-06-av1-annexb/README.md
+opus-decode-ogg,ogg;opus-celt,decode,"FATE stereo tones, CELT packets to Float32 PCM",FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-decode-silk-ogg,ogg;opus-silk,decode,Full FATE speech-derived mono SILK track to Float32 PCM,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-decode-hybrid-ogg,ogg;opus-hybrid,decode,Full FATE speech-derived mono hybrid Opus track to Float32 PCM,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-encode-ogg,ogg;opus-silk,encode,Mono speech to Ogg SILK Opus at 16 kbit/s,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+opus-encode-hybrid-ogg,ogg;opus-hybrid,encode,Mono speech to Ogg hybrid Opus at 36 kbit/s,FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
+vorbis-decode-ogg,ogg;vorbis,decode,FATE mono chapter demonstration to Float32 PCM,FFmpeg 6.1.1 native Vorbis,ordinary,results/2026-12-06-ogg-float-audio/README.md
+vorbis-decode-stereo-ogg,ogg;vorbis,decode,FATE stereo tos.ogg to Float32 PCM,FFmpeg 6.1.1 native Vorbis,ordinary,results/2026-12-06-ogg-float-audio/README.md
+vorbis-encode-ogg,ogg;vorbis,encode,Mono speech to Ogg Vorbis at quality 4,FFmpeg 6.1.1 / libvorbis 1.3.7,ordinary,results/2026-12-06-ogg-float-audio/README.md
+alac-decode-m4a,mp4-classic;alac,decode,Complete stereo FATE inside.m4a to native PCM32 SHA-256,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
+alac-encode-m4a,mp4-classic;alac,encode,FATE inside stereo PCM16 to ALAC M4A with exact PCM round trip,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
+ac3-decode-track,ac3-framing;ac3,decode,Complete 48 kHz stereo AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+ac3-decode-fate-quad,ac3-framing;ac3,decode,Complete FATE 4.0 AC-3 to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+ac3-decode-samples-51,ac3-framing;ac3,decode,Complete Canyon 5.1 AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+ac3-encode-track,ac3,encode,Source track to AC-3 at comparable bitrate and decoded quality,FFmpeg AC-3,ordinary,results/2026-12-06-video-corpus/README.md
+eac3-decode-track,ac3-framing;eac3,decode,Complete FATE stereo E-AC-3 commentary track to Float32 PCM,FFmpeg 6.1.1 E-AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+eac3-decode-fate-spx-stereo,ac3-framing;eac3,decode,Complete FATE stereo E-AC-3 with spectral extension to Float32 PCM,FFmpeg 6.1.1 E-AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+eac3-decode-fate-spx-51,ac3-framing;eac3,decode,Complete FATE 5.1 E-AC-3 with spectral extension to Float32 PCM,FFmpeg 6.1.1 E-AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+eac3-decode-fate-mixed-71,ac3-framing;eac3,decode,Complete FATE 7.1 programme with an AC-3 main and an E-AC-3 dependent,FFmpeg 6.1.1 E-AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
+eac3-decode-samples-51,ac3-framing;eac3,decode,Complete 68-second Serenity 5.1 E-AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 E-AC-3,heavy,results/2026-12-06-ac3-corpus/README.md
+eac3-encode-track,eac3,encode,Source track to E-AC-3 at comparable bitrate and decoded quality,FFmpeg E-AC-3,ordinary,results/2026-12-06-video-corpus/README.md
+dts-decode-mkv,matroska-indexed;dts-core,decode,Whole DTS Core Matroska track to channel-aligned PCM,FFmpeg DTS,ordinary,results/2026-12-06-video-corpus/README.md
+dts-encode-track,dts-core,encode,Source track to DTS Core at comparable bitrate and decoded quality,FFmpeg DCA,ordinary,results/2026-12-06-video-corpus/README.md
+vp9-decode-fate-p1-yuv422,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 160×90, 8-bit 4:2:2",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p1-yuv440,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 160×90, 8-bit 4:4:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p1-yuv444,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 352×288, 8-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p2-10bit-yuv420,webm-file;vp9-p2,decode,"Complete 10-picture FATE VP9 Profile 2 WebM, 160×90, 10-bit 4:2:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p2-12bit-yuv420,webm-file;vp9-p2,decode,"Complete 10-picture FATE VP9 Profile 2 WebM, 160×90, 12-bit 4:2:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-10bit-yuv422,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 10-bit 4:2:2",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-10bit-yuv440,webm-file;vp9-p3,decode,"Complete 20-picture FATE VP9 Profile 3 WebM, 160×90, 10-bit 4:4:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-10bit-yuv444,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 10-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-12bit-yuv422,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 12-bit 4:2:2",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-12bit-yuv440,webm-file;vp9-p3,decode,"Complete 20-picture FATE VP9 Profile 3 WebM, 160×90, 12-bit 4:4:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-decode-fate-p3-12bit-yuv444,webm-file;vp9-p3,decode,"Complete 10-picture FATE VP9 Profile 3 WebM, 160×90, 12-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
+vp9-encode-profile1,webm-file;vp9-p1,encode,Source sequence to 8-bit 4:4:4 VP9 Profile 1 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
+vp9-encode-profile2,webm-file;vp9-p2,encode,Source sequence to 10-bit 4:2:0 VP9 Profile 2 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
+vp9-encode-profile3,webm-file;vp9-p3,encode,Source sequence to 10-bit 4:4:4 VP9 Profile 3 WebM at comparable decoded quality,FFmpeg / libvpx-vp9,ordinary,
+vp9-decode-foreman-p1,webm-file;vp9-p1,decode,"300-picture 352×288 Foreman VP9 Profile 1 WebM, 8-bit 4:4:4",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-bosphorus-p1,webm-file;vp9-p1,decode,"120-picture 1280×720 UVG Bosphorus VP9 Profile 1 WebM, 8-bit 4:4:4",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-bosphorus-p2,webm-file;vp9-p2,decode,"120-picture 1920×1080 UVG Bosphorus VP9 Profile 2 WebM, 10-bit 4:2:0",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-bosphorus-p3,webm-file;vp9-p3,decode,"120-picture 960×540 UVG Bosphorus VP9 Profile 3 WebM, 12-bit 4:4:4",FFmpeg 6.1.1 VP9,heavy,results/2026-12-06-vp9-sustained/README.md
+vp9-decode-fate-p0-segmentation,webm-file;vp9-p0,decode,Complete 25-frame FATE Akiyo VP9 Profile 0 WebM with a retained segmentation map,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profile0/README.md
+vp9-decode-fate-p0-retained-map,webm-file;vp9-p0,decode,Complete 4-frame 1280×720 FATE VP9 Profile 0 WebM with a retained segmentation map,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profile0/README.md
+avc-decode-itu-access-delimiters,avc-annexb;avc-constrained-baseline,decode,Complete 100-picture ITU Annex B Constrained Baseline with access-unit delimiters input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-extended,avc-annexb;avc-extended,decode,Complete 33-picture ITU Annex B Extended profile input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-baseline,avc-annexb;avc-constrained-baseline,decode,Complete 100-picture ITU Annex B Constrained Baseline input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-main-cabac,avc-annexb;avc-main,decode,Complete 17-picture ITU Annex B Main with CABAC input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high10-hd,avc-annexb;avc-high10,decode,Complete 358-picture ITU Annex B 1920×1088 High 10 4:2:0 input,FFmpeg 6.1.1 H.264,heavy,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high,avc-annexb;avc-high,decode,Complete 16-picture ITU Annex B High profile input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high422,avc-annexb;avc-high422,decode,"Complete 5-picture ITU Annex B High 4:2:2, 8-bit input",FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high-field,avc-annexb;avc-high;avc-interlaced,decode,Complete 10-picture ITU Annex B High with separate field pictures input,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high-mbaff,avc-annexb;avc-high;avc-interlaced,decode,Complete 10-picture ITU Annex B High with MBAFF input,FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-high422-10bit,avc-annexb;avc-high422,decode,"Complete 5-picture ITU Annex B High 4:2:2, 10-bit input",FFmpeg 6.1.1 H.264,ordinary,results/2026-12-06-avc-itu/README.md
+avc-decode-itu-mbaff-constrained,avc-annexb;avc-main;avc-interlaced,decode,Complete 17-picture ITU Main/CABAC MBAFF input with constrained chroma DC prediction,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-mbaff-chroma-dc/README.md
+avc-decode-bosphorus-mbaff-720p,avc-annexb;avc-main;avc-interlaced,decode,120-picture 1280×720 UVG Bosphorus MBAFF Annex B with constrained intra prediction,FFmpeg 6.1.1 H.264 (1 decoder thread),heavy,results/2026-12-06-avc-mbaff-chroma-dc/sustained/README.md
+avc-decode-itu-professional-high10-720p,avc-annexb;avc-high10,decode,Complete 10-picture 720p ITU Annex B High 10 Intra input,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-itu-professional/README.md
+avc-decode-itu-professional-high10-1080p,avc-annexb;avc-high10,decode,Complete 10-picture 1080p ITU Annex B High 10 Intra input,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-itu-professional/README.md
+avc-decode-itu-professional-high422-720p,avc-annexb;avc-high422,decode,"Complete 10-picture 720p ITU Annex B High 4:2:2 Intra, 10-bit input",FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-itu-professional/README.md
+avc-decode-itu-professional-high422-1080p,avc-annexb;avc-high422,decode,"Complete 10-picture 1080p ITU Annex B High 4:2:2 Intra, 10-bit input",FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-itu-professional/README.md
+avc-decode-itu-ppcv444i3-2008,avc-annexb;avc-cavlc444,decode,120-picture 1080p ITU Annex B 14-bit RGB CAVLC 4:4:4 Intra,FFmpeg 6.1.1 H.264 (1 decoder thread),heavy,results/2026-12-06-avc-itu-444-14bit/README.md
+avc-decode-itu-pph444i3-2008,avc-annexb;avc-high444,decode,120-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Intra,FFmpeg 6.1.1 H.264 (1 decoder thread),heavy,results/2026-12-06-avc-itu-444-14bit/README.md
+avc-decode-itu-pph444p3-2008,avc-annexb;avc-high444,decode,118-picture 1080p ITU Annex B 14-bit RGB High 4:4:4 Predictive,FFmpeg 6.1.1 H.264 (1 decoder thread),heavy,results/2026-12-06-avc-itu-444-14bit/README.md
+avc-decode-fate-444-9bit,avc-annexb;avc-high444,decode,10-picture FATE 960×540 AVC 9-bit 4:4:4 CAVLC,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-fate-9bit/README.md
+avc-decode-fate-420-9bit,avc-annexb;avc-high10,decode,50-picture FATE 240×196 AVC 9-bit 4:2:0 CABAC,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-fate-9bit/README.md
+avc-decode-fate-422-9bit,avc-annexb;avc-high422,decode,50-picture FATE 240×196 AVC 9-bit 4:2:2 CABAC,FFmpeg 6.1.1 H.264 (1 decoder thread),ordinary,results/2026-12-06-avc-fate-9bit/README.md
+av1-decode-argon-annexb-main10,av1-annexb;av1-main,decode,Complete Argon test60 Main 10 Annex B picture with segmentation and super-resolution,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-av1-annexb/README.md
+av1-decode-annexb-uvg-bosphorus,av1-annexb;av1-main,decode,Complete 120-picture 1920×1080 UVG Bosphorus Annex B decode to native frame hashes,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-06-av1-annexb/README.md
+av1-decode-obu-uvg-bosphorus,av1-obu;av1-main,decode,Complete 120-picture 1920×1080 UVG Bosphorus low-overhead OBU decode to native frame hashes,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-06-av1-obu/README.md
+av1-decode-argon-redundant-header,av1-obu;av1-main,decode,Complete 12-picture Argon AV1 Main 10 OBU with a redundant header and changing geometry and sampling,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-redundant-header/README.md
+av1-decode-argon-motion-order-hint,av1-obu;av1-main,decode,Complete 15-picture Argon AV1 Main OBU with order-hint wraparound and compound temporal motion,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-motion-order-hint/README.md
+av1-decode-argon-nonbase-point,av1-obu;av1-scalable,decode,Complete Argon Main AV1 OBU with the first operating point excluding the base layer,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-scalability/README.md
+av1-decode-argon-two-spatial-layers,av1-obu;av1-scalable,decode,Complete Argon Main AV1 OBU with two spatial layers and decoder model timing,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-scalability/README.md
+av1-decode-argon-nonadjacent-spatial-layers,av1-obu;av1-scalable,decode,Complete Argon Main AV1 OBU selecting nonadjacent spatial layers,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-scalability/README.md
+av1-decode-argon-base-point,av1-obu;av1-scalable,decode,Complete Argon Main AV1 OBU selecting only its base-layer operating point,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-scalability/README.md
+av1-decode-argon-professional-420-12,av1-annexb;av1-professional,decode,Complete Argon AV1 Professional twelve-bit 4:2:0 Annex B picture,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-professional-420/README.md
+av1-decode-argon-professional-12-short,av1-annexb;av1-professional,decode,Complete ten-picture Argon AV1 Professional twelve-bit monochrome Annex B sequence,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-professional-420/README.md
+av1-decode-argon-professional-monochrome,av1-obu;av1-professional,decode,Complete 24-picture Argon AV1 Professional twelve-bit monochrome OBU with changing picture dimensions,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-professional-420/README.md
+av1-decode-argon-high-rgb,av1-obu;av1-high,decode,Complete four-picture Argon AV1 High ten-bit planar RGB OBU stream to native output,AOMedia aomdec 3.8.2,heavy,results/2026-12-06-av1-extended-chroma/README.md
+av1-decode-argon-professional-444-12,av1-obu;av1-professional,decode,Complete nine-picture Argon AV1 Professional twelve-bit 4:4:4 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md

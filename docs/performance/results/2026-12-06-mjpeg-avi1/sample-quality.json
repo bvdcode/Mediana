@@ -1,0 +1,82 @@
+{
+  "case": "mjpeg-decode-avi1-fields",
+  "input_sha256": "ce3e326dc7ce75311b20d85b27ab333986cd27a7f9686887019f40abf8136aaf",
+  "width": 468,
+  "height": 312,
+  "time_base": "1/30",
+  "rgb_samples": 1314144,
+  "maximum_rgb_error": 3,
+  "rgb_psnr_db": 65.06058697716682,
+  "alpha_exact_opaque": true,
+  "frames": [
+    {
+      "pts": 0,
+      "reference_duration": 1,
+      "mediana_duration": 6,
+      "reference_rgba_sha256": "37599937216c50ff6fa39f922cbd3f1db8990c542238f4d000a9a3fb288ad209",
+      "mediana_rgba_sha256": "1d9d3945bfb2912bb86373b3d51e874bd25bd2a76b3bbb35c3602440262fcc5a",
+      "fields": [
+        {
+          "row_parity": 0,
+          "rgb_samples": 219024,
+          "max_error": 3,
+          "sum_squared_error": 3376,
+          "psnr_db": 66.25169629062542
+        },
+        {
+          "row_parity": 1,
+          "rgb_samples": 219024,
+          "max_error": 3,
+          "sum_squared_error": 5611,
+          "psnr_db": 64.045317983127
+        }
+      ]
+    },
+    {
+      "pts": 6,
+      "reference_duration": 1,
+      "mediana_duration": 2,
+      "reference_rgba_sha256": "5703f372932d3e30f6f750fb09530bdbdf74e98beb0ee00ac15575588ed4ce15",
+      "mediana_rgba_sha256": "6e469165eb7c8ce79e506f51dd59002f496354083acbdada98cc692a7793475c",
+      "fields": [
+        {
+          "row_parity": 0,
+          "rgb_samples": 219024,
+          "max_error": 3,
+          "sum_squared_error": 3376,
+          "psnr_db": 66.25169629062542
+        },
+        {
+          "row_parity": 1,
+          "rgb_samples": 219024,
+          "max_error": 3,
+          "sum_squared_error": 5608,
+          "psnr_db": 64.04764062057556
+        }
+      ]
+    },
+    {
+      "pts": 8,
+      "reference_duration": 1,
+      "mediana_duration": 1,
+      "reference_rgba_sha256": "f5b0b72fa1d36fe65740cc1ceff67317c051d4152e1d64a6cf157ed8afb114e9",
+      "mediana_rgba_sha256": "8b2956b281e0367dc87120a367296f0f0529d21f15f3658393684ad440840164",
+      "fields": [
+        {
+          "row_parity": 0,
+          "rgb_samples": 219024,
+          "max_error": 3,
+          "sum_squared_error": 3323,
+          "psnr_db": 66.32041725737447
+        },
+        {
+          "row_parity": 1,
+          "rgb_samples": 219024,
+          "max_error": 3,
+          "sum_squared_error": 5354,
+          "psnr_db": 64.24893700165245
+        }
+      ]
+    }
+  ]
+}

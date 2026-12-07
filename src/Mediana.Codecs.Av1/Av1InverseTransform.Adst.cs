@@ -68,12 +68,24 @@ namespace Mediana.Codecs.Av1
             long b = (long)values[0] * 2482 - (long)values[2] * 1321 - (long)values[3] * 3803;
             long c = (long)values[1] * 3344;
             int combined = values[0] - values[2] + values[3];
-            Validate(combined, maximum);
-            values[0] = Round(a + c);
-            values[1] = Round(b + c);
-            values[2] = Round((long)combined * 3344);
-            values[3] = Round(a + b - c);
-            for (int index = 0; index < 4; index++) { Validate(values[index], maximum); }
+            if (combined < -maximum - 1 || combined > maximum)
+            {
+                throw new InvalidDataException($"The AV1 ADST4 b7 intermediate {combined} exceeds the signed range [{-maximum - 1}, {maximum}].");
+            }
+            long bound = ((long)maximum + 1) << 12;
+            values[0] = RoundAdst4(a + c, bound);
+            values[1] = RoundAdst4(b + c, bound);
+            values[2] = RoundAdst4((long)combined * 3344, bound);
+            values[3] = RoundAdst4(a + b - c, bound);
+        }
+
+        private static int RoundAdst4(long value, long bound)
+        {
+            if (value < -bound || value >= bound)
+            {
+                throw new InvalidDataException($"The AV1 ADST4 accumulator {value} exceeds the signed range [{-bound}, {bound - 1}].");
+            }
+            return Round(value);
         }
     }
 }

@@ -1,0 +1,215 @@
+{
+  "revision": "34b2fffa",
+  "mediana_sha256": "a104e4b49ef26810dee633f18e4dfda2a3fcfe27a69278e7a9c2e66a0d4d42b4",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    0,
+    6
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "avc-decode-itu-ppcv444i3-2008",
+      "input": "PPCV444I3_2008.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC Professional Profiles \u00b7 PPCV444I3_2008.h264 \u00b7 stream 0 \u00b7 h264 CAVLC 4:4:4 gbrp14le 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gbrp14le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "e45845ce2886ba5bd4961d3809cb22a1a308481f5688d949ed158a76e54ae705",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-pph444i3-2008",
+      "input": "PPH444I3_2008.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC Professional Profiles \u00b7 PPH444I3_2008.h264 \u00b7 stream 0 \u00b7 h264 High 4:4:4 Intra gbrp14le 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gbrp14le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "08d597d744e57a4b7fbfad5f27b2a9b4e61b92815b77e27013cad6a08eb7d282",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-pph444p3-2008",
+      "input": "PPH444P3_2008.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC Professional Profiles \u00b7 PPH444P3_2008.h264 \u00b7 stream 0 \u00b7 h264 High 4:4:4 Predictive gbrp14le 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gbrp14le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "37cd73a73de777441a281774485adf229297732eb9ee3bb755a21e3d14f2902b",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "avc-decode-itu-ppcv444i3-2008",
+      "filename": "PPCV444I3_2008.h264",
+      "bytes": 32130930,
+      "sha256": "e45845ce2886ba5bd4961d3809cb22a1a308481f5688d949ed158a76e54ae705"
+    },
+    {
+      "case": "avc-decode-itu-pph444i3-2008",
+      "filename": "PPH444I3_2008.h264",
+      "bytes": 28168695,
+      "sha256": "08d597d744e57a4b7fbfad5f27b2a9b4e61b92815b77e27013cad6a08eb7d282"
+    },
+    {
+      "case": "avc-decode-itu-pph444p3-2008",
+      "filename": "PPH444P3_2008.h264",
+      "bytes": 86519367,
+      "sha256": "37cd73a73de777441a281774485adf229297732eb9ee3bb755a21e3d14f2902b"
+    }
+  ]
+}

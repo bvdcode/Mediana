@@ -1,0 +1,22 @@
+# AV1 reports
+
+[Performance index](README.md) · [All reports](reports.md) ·
+[AV1 Main workloads](video-av1.md) · [AV1 High, Professional and scalable workloads](video-av1-profiles.md)
+
+## Main profile and elementary streams
+
+| Workload | Compared with | Results |
+| --- | --- | --- |
+| Original AV1 Annex B streams and 120-picture UVG Bosphorus | FFmpeg 6.1.1 and packaged Argon YUV digests | [Native verification and separate packet-read and decode measurements](results/2026-12-06-av1-annexb/README.md) |
+| AV1 low-overhead OBU on Argon and UVG Bosphorus | FFmpeg 6.1.1 and packaged Argon YUV digests | [Packet integrity, output checks and paired measurements](results/2026-12-06-av1-obu/README.md) |
+| Argon AV1 with redundant frame headers | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Native YUV comparisons and Bosphorus regression](results/2026-12-06-av1-redundant-header/README.md) |
+| Argon AV1 with circular order hints and compound temporal motion | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Complete decode and remaining scalable operating points](results/2026-12-06-av1-motion-order-hint/README.md) |
+| AV1 reconstruction kernels | Mediana builds before and after kernel changes | [AV1 kernel timings](../av1-sample-precision.md) |
+
+## Extended profiles and scalability
+
+| Workload | Compared with | Results |
+| --- | --- | --- |
+| Scalable AV1 on Argon | AOMedia `aomdec` 3.8.2 and packaged YUV digests | [Layer output, operating-point selection and timing](results/2026-12-06-av1-scalability/README.md) |
+| AV1 Professional monochrome and twelve-bit 4:2:0 on Argon | AOMedia `aomdec` 3.8.2, packaged YUV digests and earlier Mediana | [Coverage, paired process measurements and Main 10 regression](results/2026-12-06-av1-professional-420/README.md) |
+| AV1 High and Professional 4:2:2, 4:4:4 and planar RGB on Argon | AOMedia `aomdec` 3.8.2, packaged native digests and earlier Mediana | [Coverage, native output and paired process measurements](results/2026-12-06-av1-extended-chroma/README.md) |

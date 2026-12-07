@@ -5,9 +5,10 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Mpeg2
 {
-    internal class Mpeg2PictureHeader(Mpeg2PictureKind kind)
+    internal class Mpeg2PictureHeader(Mpeg2PictureKind kind, int temporalReference)
     {
         public Mpeg2PictureKind Kind { get; } = kind;
+        public int TemporalReference { get; } = temporalReference;
         public int DcPrecision { get; private set; }
         public int ForwardHorizontal { get; private set; }
         public int ForwardVertical { get; private set; }
@@ -17,13 +18,17 @@ namespace Mediana.Codecs.Mpeg2
         public bool AlternateIntraVlc { get; private set; }
         public bool AlternateScan { get; private set; }
         public bool ConcealmentVectors { get; private set; }
+        public bool TopFieldFirst { get; private set; }
+        public bool FramePrediction { get; private set; }
+        public bool RepeatFirstField { get; private set; }
+        public VideoFieldParity? Field { get; private set; }
         public VideoScanMode ScanMode { get; private set; }
         public bool HasCodingExtension { get; private set; }
 
         public static Mpeg2PictureHeader Read(ReadOnlySpan<byte> payload)
         {
             Mpeg2BitReader bits = new(payload);
-            bits.Skip(10);
+            int temporalReference = bits.Read(10);
             Mpeg2PictureKind kind = bits.Read(3) switch
             {
                 1 => Mpeg2PictureKind.Intra,
@@ -35,10 +40,10 @@ namespace Mediana.Codecs.Mpeg2
             if (kind is Mpeg2PictureKind.Predictive or Mpeg2PictureKind.Bidirectional) { bits.Skip(4); }
             if (kind == Mpeg2PictureKind.Bidirectional) { bits.Skip(4); }
             while (bits.Flag()) { bits.Skip(8); }
-            return new(kind);
+            return new(kind, temporalReference);
         }
 
-        public void ReadCodingExtension(scoped ref Mpeg2BitReader bits)
+        public void ReadCodingExtension(scoped ref Mpeg2BitReader bits, bool progressiveSequence)
         {
             if (HasCodingExtension) { throw new InvalidDataException("Duplicate MPEG-2 picture coding extension."); }
             ForwardHorizontal = bits.Read(4);
@@ -46,21 +51,28 @@ namespace Mediana.Codecs.Mpeg2
             BackwardHorizontal = bits.Read(4);
             BackwardVertical = bits.Read(4);
             DcPrecision = bits.Read(2);
-            int structure = bits.Read(2);
-            bool topFirst = bits.Flag();
-            bool framePrediction = bits.Flag();
+            Field = bits.Read(2) switch
+            {
+                1 => VideoFieldParity.Top,
+                2 => VideoFieldParity.Bottom,
+                3 => null,
+                _ => throw new InvalidDataException("The MPEG-2 picture structure is reserved.")
+            };
+            TopFieldFirst = bits.Flag();
+            FramePrediction = bits.Flag();
             ConcealmentVectors = bits.Flag();
             NonlinearQuantizer = bits.Flag();
             AlternateIntraVlc = bits.Flag();
             AlternateScan = bits.Flag();
-            bool repeatFirstField = bits.Flag();
+            RepeatFirstField = bits.Flag();
             bits.Skip(1);
             bool progressive = bits.Flag();
-            if (structure != 3 || !framePrediction || repeatFirstField)
+            if (Field is not null && (progressiveSequence || progressive || FramePrediction || RepeatFirstField) ||
+                RepeatFirstField && !progressive)
             {
-                throw new NotSupportedException("MPEG-2 decoding requires frame pictures with frame-based motion and DCT, without repeated fields.");
+                throw new InvalidDataException("The MPEG-2 picture coding flags contradict the picture or sequence structure.");
             }
-            ScanMode = progressive ? VideoScanMode.Progressive : topFirst ? VideoScanMode.TopFieldFirst : VideoScanMode.BottomFieldFirst;
+            ScanMode = progressive ? VideoScanMode.Progressive : TopFieldFirst ? VideoScanMode.TopFieldFirst : VideoScanMode.BottomFieldFirst;
             HasCodingExtension = true;
         }
     }

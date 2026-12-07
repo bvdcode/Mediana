@@ -1,0 +1,283 @@
+{
+  "revision": "fefe9a9b",
+  "mediana_sha256": "9f386c4e81e377d7b9daf4f0a86d827695e6a87c146e842e6912a0773bbd8de1",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp9-decode-foreman-p1",
+      "input": "foreman-p1.webm",
+      "output_extension": ".framehash",
+      "description": "Foreman, 300 frames, 352x288, 8-bit 4:4:4",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "reference_pcm_order": []
+    },
+    {
+      "id": "vp9-decode-bosphorus-p1",
+      "input": "bosphorus-p1.webm",
+      "output_extension": ".framehash",
+      "description": "UVG Bosphorus, 120 frames, 1280x720, 8-bit 4:4:4",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "reference_pcm_order": []
+    },
+    {
+      "id": "vp9-decode-bosphorus-p2",
+      "input": "bosphorus-p2.webm",
+      "output_extension": ".framehash",
+      "description": "UVG Bosphorus, 120 frames, 1920x1080, 10-bit 4:2:0",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "reference_pcm_order": []
+    },
+    {
+      "id": "vp9-decode-bosphorus-p3",
+      "input": "bosphorus-p3.webm",
+      "output_extension": ".framehash",
+      "description": "UVG Bosphorus, 120 frames, 960x540, 12-bit 4:4:4",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p12le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp9-decode-foreman-p1",
+      "filename": "foreman-p1.webm",
+      "bytes": 868828,
+      "sha256": "2c3e954dad56388e8cad3026939cec78a5674c69148753bcc892719a0f8180e4"
+    },
+    {
+      "case": "vp9-decode-bosphorus-p1",
+      "filename": "bosphorus-p1.webm",
+      "bytes": 2411913,
+      "sha256": "4e2b54e7aae5a401bbe4a95b4893c7d2e9084588d6478079a15fea5a150264dd"
+    },
+    {
+      "case": "vp9-decode-bosphorus-p2",
+      "filename": "bosphorus-p2.webm",
+      "bytes": 3756207,
+      "sha256": "c7930ebb1a622b889d5d14426565ba9419df850a3cb3d26b785ef8fbebf0b963"
+    },
+    {
+      "case": "vp9-decode-bosphorus-p3",
+      "filename": "bosphorus-p3.webm",
+      "bytes": 1561779,
+      "sha256": "4ecb1ab5f696371fca33f4c7a753f4b97631bc696c84cea48ec6fe4afde7984b"
+    }
+  ]
+}

@@ -14,6 +14,12 @@ with movie-relative or file-relative addresses, OpenDML standard chunk indexes,
 and super indexes. Each referenced packet's chunk identifier and length are
 checked before publishing it. Indexless files require a scan of chunk headers;
 encoded payload is skipped. Record lists and odd-byte padding are respected.
+After the initial RIFF, file-level `JUNK` chunks are validated against the
+source extent and skipped without reading the filler.
+For single-stream operations, AVI retains the original stream indices and
+indexes only the selected stream. The other tracks expose their declarations
+and opaque codec framing without a packet index.
+[Original AVI corpus and selected-stream boundary checks](performance/results/2026-12-06-avi-layout/README.md)
 These structures follow Microsoft's [AVI RIFF reference](https://learn.microsoft.com/en-us/windows/win32/directshow/avi-riff-file-reference),
 [legacy index](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/api/aviriff/ns-aviriff-avioldindex),
 and [OpenDML indexes](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/api/aviriff/ns-aviriff-avimetaindex).
@@ -30,8 +36,14 @@ identifiers retain native configuration and chunk framing for inspection and
 explicit client handling; they do not claim decoder support. Presentation times
 for unsupported reordered video remain unknown rather than copying decode time.
 Declared MPEG-4 Part 2 FourCCs use the shared [MPEG-4 Visual decoder](mpeg4-visual.md).
+An all-zero bitmap format extension leaves the codec configuration in band.
 AVI chunk decode clocks remain distinct from exact reordered VOP presentation
 clocks. Display duration can differ from a chunk's transport duration.
+An `AviReaderFactory` configured with `AviReadOptions.ValidationMode` set to
+`Compatible` uses the AVI stream clock for unpacked I/P tracks whose coded
+VOP times are all identical. It reports the recovery through `WarningHandler`.
+The CLI uses this policy. Streams with B-pictures or packed transport continue
+to require valid VOP timing.
 
 `MP43`, `DIV3` and `WMV2` map to separate [codec representations](mpeg4-visual.md#microsoft-mpeg-4-v3-and-wmv2)
 with coded dimensions from `strf`. Their presentation clocks follow the AVI
@@ -53,12 +65,14 @@ Opening structurally scans packed reference chunks with bounded scratch storage
 to locate secondary VOPs. It retains only packet ranges and timing metadata,
 without decoding or retaining the complete compressed movie. Only declared
 transport placeholders with matching reference clocks and valid stuffing are
-removed. Uncoded pictures that advance presentation are rejected explicitly.
+removed. This includes the full `0x7F` stuffing byte after alignment in DivX
+placeholders. Uncoded pictures that advance presentation are rejected explicitly.
 Every split packet retains the original physical chunk extent for validation
 when read. Ordinary MPEG-4 AVI retains prefix-only clock indexing.
 
-Field-subdivided indexes and MJPEG packets containing several pictures are
-rejected. The decoder's [JPEG picture requirements](mjpeg.md) also apply.
+Complete-chunk indexes can carry a paired-field [AVI1 Motion JPEG picture](mjpeg.md).
+Field-subdivided indexes and packets containing multiple complete pictures
+remain outside the supported mapping.
 
 The independent interleaved MJPEG/PCM corpus verifies every packet's bytes,
 stream, offset, timestamp and duration against FFprobe. The complete public

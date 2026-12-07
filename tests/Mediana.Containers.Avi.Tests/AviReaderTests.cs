@@ -87,6 +87,32 @@ namespace Mediana.Containers.Avi.Tests
         }
 
         [Fact]
+        public async Task TopLevelJunkKeepsNativeIndexesAndSkipsTheFillerPayload()
+        {
+            byte[] avi = AviTestData.BuildAvix();
+            const int fillerSize = 64 * 1024 + 1;
+            byte[] junk = new byte[8 + fillerSize + 1];
+            "JUNK"u8.CopyTo(junk);
+            BinaryPrimitives.WriteUInt32LittleEndian(junk.AsSpan(4), fillerSize);
+            junk.AsSpan(8, fillerSize).Fill(0x55);
+            await using AviTestSource source = new([.. avi, .. junk], 3);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.True(source.ReadBytes < fillerSize);
+                Assert.Equal(4, reader.GetPacketCount(0));
+                using MediaPacket last = await reader.ReadPacketAtAsync(0, 3);
+                Assert.Equal(6, last.PresentationTime!.Value.Value);
+                Assert.Equal(new byte[] { 0xff, 0xd8, 1, 2, 0xff, 0xd9, 9 }, last.Data.ToArray());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            await using AviTestSource truncated = new([.. avi, .. junk.AsSpan(0, junk.Length - 2)]);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await AviReader.OpenAsync(truncated, allocator));
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task IndependentInterleavedReferenceMatchesEveryPacketWithoutReadingMediaAtOpen()
         {
             string root = Path.Combine(AppContext.BaseDirectory, "Data");

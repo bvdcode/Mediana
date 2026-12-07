@@ -15,7 +15,11 @@ namespace Mediana.Codecs.Av1
                 Av1FrameType.Key or Av1FrameType.IntraOnly or Av1FrameType.Switch => true,
                 _ => throw new InvalidDataException("The AV1 frame type is invalid.")
             };
-            if (update) { return Av1GrainParameters.ReadUpdate(ref bits, seed, context.Geometry.Monochrome); }
+            if (update)
+            {
+                Av1SequenceHeader sequence = context.Geometry;
+                return Av1GrainParameters.ReadUpdate(ref bits, seed, sequence.Monochrome, !sequence.FullChromaWidth && !sequence.FullChromaHeight);
+            }
             int index = bits.Read(3);
             bool selected = false;
             for (int reference = 0; reference < Av1ReferenceIndices.Count; reference++)

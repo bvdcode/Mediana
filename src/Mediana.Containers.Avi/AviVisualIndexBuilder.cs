@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats.Video;
@@ -13,16 +14,20 @@ namespace Mediana.Containers.Avi
         private readonly AviTrack track;
         private readonly MediaBufferAllocator allocator;
         private readonly AviVisualHeaderProbe probe;
+        private readonly AviReadOptions options;
         private readonly Mpeg4VisualClock clock = new();
         private AviPacketIndex? normalized;
         private int resolution;
         private int? lastReferenceIncrement;
         private long? origin, lastKey, pendingReference, previousDisplayed;
+        private string? clockFailure;
+        private bool constantInOrderClock = true;
         private AviPacketIndex Index => normalized ?? track.Packets;
 
-        internal AviVisualIndexBuilder(IRandomAccessByteSource source, MediaBufferAllocator allocator, AviTrack track)
+        internal AviVisualIndexBuilder(IRandomAccessByteSource source, MediaBufferAllocator allocator, AviTrack track, AviReadOptions options)
         {
             this.track = track; this.allocator = allocator;
+            this.options = options;
             probe = new(source, allocator, track.Stream.Configuration);
         }
 
@@ -66,7 +71,11 @@ namespace Mediana.Containers.Avi
                 }
             }
             if (pendingReference is long pending) { ReleasePresentation(pending); }
-            if (previousDisplayed is long last)
+            if (clockFailure is string reason)
+            {
+                ApplyContainerClock(reason, token);
+            }
+            else if (previousDisplayed is long last)
             {
                 AviPacketEntry entry = Index[last];
                 long duration = new MediaTimestamp(entry.Duration, track.Stream.TimeBase).Rescale(track.PresentationClock, TimestampRounding.TowardZero).Value;
@@ -74,6 +83,22 @@ namespace Mediana.Containers.Avi
             }
             if (origin is not null) { track.SetConfiguration(probe.OpeningConfiguration()); }
             if (normalized is not null) { track.SetPackets(normalized); normalized = null; }
+        }
+
+        private void ApplyContainerClock(string failure, CancellationToken token)
+        {
+            if (!constantInOrderClock || probe.IsPackedBitstream)
+            {
+                throw new InvalidDataException(failure);
+            }
+            track.PresentationClock = track.Stream.TimeBase;
+            for (long index = 0; index < Index.Count; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                AviPacketEntry entry = Index[index];
+                Index.Replace(index, entry with { PresentationTime = entry.Time, PresentationDuration = entry.Duration });
+            }
+            options.WarningHandler?.Invoke($"AVI MPEG-4 Visual stream {track.Stream.StreamIndex} has a constant I/P VOP clock. Using AVI presentation timestamps.");
         }
 
         private void EnsureClock()
@@ -99,6 +124,8 @@ namespace Mediana.Containers.Avi
         private AviPacketEntry Map(AviPacketEntry entry, Mpeg4VopTiming header)
         {
             long time = clock.Read(header, probe.Configuration!); origin ??= time;
+            constantInOrderClock &= time == origin.Value &&
+                header.Type is Mpeg4VopType.Intra or Mpeg4VopType.Predictive;
             MediaTimestamp relative = new(time - origin.Value, new(1, resolution));
             long presentation = relative.Rescale(track.PresentationClock, TimestampRounding.TowardZero).Value;
             long start = new MediaTimestamp(track.Start, track.Stream.TimeBase).Rescale(track.PresentationClock, TimestampRounding.TowardZero).Value;
@@ -106,7 +133,7 @@ namespace Mediana.Containers.Avi
             if (keyFrame)
             {
                 if (lastKey is long previous && presentation <= previous)
-                { throw new InvalidDataException("AVI MPEG-4 Visual random-access picture clocks must increase."); }
+                { RecordClockFailure("AVI MPEG-4 Visual random-access picture clocks must increase."); }
                 lastKey = presentation;
             }
             if (header.Type != Mpeg4VopType.Bidirectional) { lastReferenceIncrement = header.TimeIncrement; }
@@ -130,10 +157,25 @@ namespace Mediana.Containers.Avi
             {
                 AviPacketEntry prior = Index[previous];
                 long duration = checked(current.PresentationTime!.Value - prior.PresentationTime!.Value);
-                if (duration <= 0) { throw new InvalidDataException("AVI MPEG-4 Visual presentation clocks must increase after reordering."); }
-                Index.Replace(previous, prior with { PresentationDuration = duration });
+                if (duration <= 0)
+                {
+                    RecordClockFailure("AVI MPEG-4 Visual presentation clocks must increase after reordering.");
+                }
+                else
+                {
+                    Index.Replace(previous, prior with { PresentationDuration = duration });
+                }
             }
             previousDisplayed = index;
+        }
+
+        private void RecordClockFailure(string message)
+        {
+            if (!options.ValidationMode.AllowsRecovery())
+            {
+                throw new InvalidDataException(message);
+            }
+            clockFailure ??= message;
         }
 
         public void Dispose() { probe.Dispose(); normalized?.Dispose(); normalized = null; }

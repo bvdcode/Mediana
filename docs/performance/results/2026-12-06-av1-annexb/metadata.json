@@ -1,0 +1,208 @@
+{
+  "revision": "d175b829",
+  "mediana_sha256": "4e369cf4b72669f354ef478bc8189962b6bd0ba432725f5abd4fa39f1f132a9c",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-annexb-read",
+      "input": "bosphorus.av1",
+      "input_sha256": "0cc85347aceba8c33fcc606b21cde2d63cbeb467dcd446db180593e8149a297b",
+      "output_extension": ".bin",
+      "description": "120 AV1 Annex B temporal units from UVG Bosphorus into sized OBU output.",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "av1-annexb",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-f",
+          "av1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-c",
+          "copy",
+          "-f",
+          "obu",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-annexb-main10",
+      "input": "test60.av1",
+      "output_extension": ".framehash",
+      "description": "AOMedia Argon 2.1.1 AV1 Annex B \u00b7 test60.av1 \u00b7 stream 0 \u00b7 av1 Main yuv420p10le 67x89",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "av1",
+          "-c:v",
+          "libaom-av1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "b82caff3a65307a83d9ec08967fb11a71da2e913faa4cd44c1bf1f269dd77886",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "av1-decode-annexb-uvg-bosphorus",
+      "input": "bosphorus.av1",
+      "output_extension": ".framehash",
+      "description": "UVG Bosphorus AV1 Annex B \u00b7 bosphorus.av1 \u00b7 stream 0 \u00b7 av1 Main yuv420p 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "av1",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "0cc85347aceba8c33fcc606b21cde2d63cbeb467dcd446db180593e8149a297b",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-annexb-read",
+      "filename": "bosphorus.av1",
+      "bytes": 1424314,
+      "sha256": "0cc85347aceba8c33fcc606b21cde2d63cbeb467dcd446db180593e8149a297b"
+    },
+    {
+      "case": "av1-decode-argon-annexb-main10",
+      "filename": "test60.av1",
+      "bytes": 541,
+      "sha256": "b82caff3a65307a83d9ec08967fb11a71da2e913faa4cd44c1bf1f269dd77886"
+    },
+    {
+      "case": "av1-decode-annexb-uvg-bosphorus",
+      "filename": "bosphorus.av1",
+      "bytes": 1424314,
+      "sha256": "0cc85347aceba8c33fcc606b21cde2d63cbeb467dcd446db180593e8149a297b"
+    }
+  ]
+}

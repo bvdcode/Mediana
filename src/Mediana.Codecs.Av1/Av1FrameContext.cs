@@ -9,7 +9,7 @@ namespace Mediana.Codecs.Av1
     {
         internal bool Intra => Type is Av1FrameType.Key or Av1FrameType.IntraOnly;
 
-        internal static Av1FrameContext Read(ref Av1BitReader bits, Av1SequenceHeader sequence, Av1ReferencePictures pictures)
+        internal static Av1FrameContext Read(ref Av1BitReader bits, Av1SequenceHeader sequence, Av1ReferencePictures pictures, Av1ObuLayer layer = default)
         {
             Av1FrameType type = Av1FrameType.Key;
             bool showFrame = true;
@@ -50,7 +50,7 @@ namespace Mediana.Codecs.Av1
             bool overrideSize = type == Av1FrameType.Switch || (!sequence.Tools.ReducedStillPicture && bits.Flag());
             int orderHint = bits.Read(sequence.Tools.OrderHintBits);
             int primary = intra || errorResilient ? Av1InterPrediction.NoPrimaryReference : bits.Read(3);
-            uint? removalTime = sequence.Timing?.ReadBufferRemovalTime(ref bits);
+            uint? removalTime = sequence.Timing?.ReadBufferRemovalTime(ref bits, layer);
             int refresh = type == Av1FrameType.Switch || (type == Av1FrameType.Key && showFrame)
                 ? Av1ReferencePictures.All : bits.Read(8);
             if (type == Av1FrameType.IntraOnly && refresh == Av1ReferencePictures.All)

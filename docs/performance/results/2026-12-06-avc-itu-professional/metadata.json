@@ -1,0 +1,279 @@
+{
+  "revision": "ec1246de",
+  "mediana_sha256": "621a40eccb9395dba7f92865aa3a35fd3060fe9a21fd452e25b023eb172f67e7",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "avc-decode-itu-professional-high10-720p",
+      "input": "PPH10I2_Panasonic_A.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC Professional Profiles \u00b7 PPH10I2_Panasonic_A.h264 \u00b7 stream 0 \u00b7 h264 High 10 Intra yuv420p10le 1280x720",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "80a02559ed20f0e3cc54d84faf7d8f6d79530c10067e7e4bbc663ef6590838c9",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-professional-high10-1080p",
+      "input": "PPH10I7_Panasonic_A.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC Professional Profiles \u00b7 PPH10I7_Panasonic_A.h264 \u00b7 stream 0 \u00b7 h264 High 10 Intra yuv420p10le 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "50046fc1758b1f6bc71e6bdb8f99f8b752f1d590579ebb62ea520f8960599700",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-professional-high422-720p",
+      "input": "PPH422I2_Panasonic_A.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC Professional Profiles \u00b7 PPH422I2_Panasonic_A.h264 \u00b7 stream 0 \u00b7 h264 High 4:2:2 Intra yuv422p10le 1280x720",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "faca58ec834c82c63ddcf406374c7e76e112b3c5cc71adf0f016b1327f60bfbf",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "avc-decode-itu-professional-high422-1080p",
+      "input": "PPH422I7_Panasonic_A.h264",
+      "output_extension": ".framehash",
+      "description": "ITU AVC Professional Profiles \u00b7 PPH422I7_Panasonic_A.h264 \u00b7 stream 0 \u00b7 h264 High 4:2:2 Intra yuv422p10le 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "b0d2b9fd99bc44033a9b22715644fd83fd563bdccabf6a092394a3e1f3507d4e",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "avc-decode-itu-professional-high10-720p",
+      "filename": "PPH10I2_Panasonic_A.h264",
+      "bytes": 1850742,
+      "sha256": "80a02559ed20f0e3cc54d84faf7d8f6d79530c10067e7e4bbc663ef6590838c9"
+    },
+    {
+      "case": "avc-decode-itu-professional-high10-1080p",
+      "filename": "PPH10I7_Panasonic_A.h264",
+      "bytes": 2278978,
+      "sha256": "50046fc1758b1f6bc71e6bdb8f99f8b752f1d590579ebb62ea520f8960599700"
+    },
+    {
+      "case": "avc-decode-itu-professional-high422-720p",
+      "filename": "PPH422I2_Panasonic_A.h264",
+      "bytes": 2239379,
+      "sha256": "faca58ec834c82c63ddcf406374c7e76e112b3c5cc71adf0f016b1327f60bfbf"
+    },
+    {
+      "case": "avc-decode-itu-professional-high422-1080p",
+      "filename": "PPH422I7_Panasonic_A.h264",
+      "bytes": 2534086,
+      "sha256": "b0d2b9fd99bc44033a9b22715644fd83fd563bdccabf6a092394a3e1f3507d4e"
+    }
+  ]
+}

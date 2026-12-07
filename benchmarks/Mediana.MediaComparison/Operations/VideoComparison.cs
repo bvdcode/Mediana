@@ -26,7 +26,8 @@ namespace Mediana.OperationComparison
     internal static class VideoComparison
     {
         internal static async Task RunAsync(string input, string? destination, bool pooled = false, bool writePixels = false,
-            int? frameLimit = null)
+            int? frameLimit = null, int streamIndex = 0, long budget = 64 * 1024 * 1024, MediaEngine? engine = null,
+            bool allowUnknownDuration = false, bool allowUnknownPresentationTime = false)
         {
             if (frameLimit is int limit)
             {
@@ -36,37 +37,48 @@ namespace Mediana.OperationComparison
             long allocated = GC.GetTotalAllocatedBytes(true);
             TimeSpan cpu = process.TotalProcessorTime;
             Stopwatch watch = Stopwatch.StartNew();
-            MediaEngine engine = new MediaEngineBuilder()
+            engine ??= new MediaEngineBuilder()
                 .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
                 .AddContainer(new OggReaderFactory()).AddContainer(new AviReaderFactory()).AddContainer(new MatroskaReaderFactory())
                 .AddVideoDecoder(new ProResDecoderFactory(new() { RecoverLegacyAlpha = true }))
                 .AddVideoDecoder(new Mpeg4DecoderFactory()).AddVideoDecoder(new TheoraDecoderFactory()).AddVideoDecoder(new Vp8DecoderFactory()).AddVideoDecoder(new Vp9DecoderFactory()).AddVideoDecoder(new MjpegDecoderFactory()).AddVideoDecoder(new H264DecoderFactory()).AddVideoDecoder(new H264AnnexBDecoderFactory()).Build();
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
-            long budget = frameLimit.HasValue ? long.MaxValue : 64 * 1024 * 1024;
+            if (frameLimit.HasValue)
+            {
+                budget = long.MaxValue;
+            }
             MediaBufferAllocator allocator = pooled ? new(budget, MemoryPool<byte>.Shared) : new(budget);
-            await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0);
+            await using VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), streamIndex);
             await using FileStream? output = destination is null ? null : new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter? writer = writePixels || output is null ? null : new(output);
-            using IncrementalHash? hash = output is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using IncrementalHash? hash = writer is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            TimeBase? frameHashClock = null;
             int pictures = 0;
+            long maximumLiveBufferBytesAtOutput = 0;
             while ((frameLimit is null || pictures < frameLimit.Value) && await session.ReadFrameAsync() is VideoFrame frame)
             {
                 using (frame)
                 {
-                    MediaTimestamp timestamp = frame.Timestamp ?? throw new InvalidDataException("Missing presentation time.");
-                    MediaDuration duration = frame.Duration ?? throw new InvalidDataException("Missing frame duration.");
-                    if (timestamp.TimeBase != duration.TimeBase)
+                    maximumLiveBufferBytesAtOutput = Math.Max(maximumLiveBufferBytesAtOutput, allocator.AllocatedBytes);
+                    MediaTimestamp? timestamp = frame.Timestamp;
+                    if (timestamp is null && !allowUnknownPresentationTime)
                     {
-                        throw new InvalidDataException("Frame duration uses a different clock.");
+                        throw new InvalidDataException("Missing presentation time.");
+                    }
+                    MediaDuration? duration = frame.Duration;
+                    if (duration is null && !allowUnknownDuration)
+                    {
+                        throw new InvalidDataException("Missing frame duration.");
                     }
                     pictures++;
+                    if (writePixels && output is not null)
+                    {
+                        await WritePixelsAsync(frame, output);
+                        continue;
+                    }
                     if (hash is null)
                     {
                         continue;
-                    }
-                    if (pictures == 1 && writer is not null)
-                    {
-                        await writer.WriteLineAsync($"#tb 0: {timestamp.TimeBase.Numerator}/{timestamp.TimeBase.Denominator}");
                     }
                     int bytes = 0;
                     for (int plane = 0; plane < frame.Planes.Count; plane++)
@@ -74,19 +86,39 @@ namespace Mediana.OperationComparison
                         for (int row = 0; row < frame.Planes[plane].Height; row++)
                         {
                             hash.AppendData(frame.GetRow(plane, row));
-                            if (writePixels)
-                            {
-                                PlaneLayout layout = frame.Planes[plane];
-                                await output!.WriteAsync(frame.Data.Slice(checked(layout.Offset + row * layout.Stride), layout.RowBytes));
-                            }
                             bytes = checked(bytes + frame.Planes[plane].RowBytes);
                         }
                     }
                     string digest = Convert.ToHexStringLower(hash.GetHashAndReset());
                     if (writer is not null)
                     {
+                        TimeBase clock = timestamp?.TimeBase ?? duration?.TimeBase ?? new(1, 1);
+                        string durationField = "N/A";
+                        if (duration is MediaDuration length)
+                        {
+                            long durationTicks = length.Value;
+                            if (length.TimeBase != clock)
+                            {
+                                MediaTimestamp extent = new(length.Value, length.TimeBase);
+                                clock = TimeBase.Common(clock, extent.ReduceClock().TimeBase);
+                                durationTicks = extent.Rescale(clock, TimestampRounding.TowardZero).Value;
+                            }
+                            durationField = durationTicks.ToString(CultureInfo.InvariantCulture);
+                        }
+                        if (frameHashClock != clock)
+                        {
+                            await writer.WriteLineAsync(FormattableString.Invariant($"#tb 0: {clock.Numerator}/{clock.Denominator}"));
+                            frameHashClock = clock;
+                        }
+                        string timestampField = "N/A";
+                        if (timestamp is MediaTimestamp presentation)
+                        {
+                            long timestampTicks = presentation.TimeBase == clock
+                                ? presentation.Value : presentation.Rescale(clock, TimestampRounding.TowardZero).Value;
+                            timestampField = timestampTicks.ToString(CultureInfo.InvariantCulture);
+                        }
                         await writer.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
-                            $"0, {timestamp.Value}, {timestamp.Value}, {duration.Value}, {bytes}, {digest}"));
+                            $"0, {timestampField}, {timestampField}, {durationField}, {bytes}, {digest}"));
                     }
                 }
             }
@@ -112,7 +144,25 @@ namespace Mediana.OperationComparison
             allocated = GC.GetTotalAllocatedBytes(true) - allocated;
             process.Refresh();
             string eof = frameLimit.HasValue ? "false" : "true";
-            await Console.Out.WriteLineAsync(FormattableString.Invariant($"pictures={pictures}; eof={eof}; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}"));
+            await Console.Out.WriteLineAsync(FormattableString.Invariant(
+                $"pictures={pictures}; eof={eof}; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}; live-buffer-bytes-at-output-max={maximumLiveBufferBytesAtOutput}"));
+        }
+
+        private static async ValueTask WritePixelsAsync(VideoFrame frame, FileStream output)
+        {
+            foreach (PlaneLayout plane in frame.Planes)
+            {
+                if (plane.RowBytes == plane.Stride)
+                {
+                    await output.WriteAsync(frame.Data.Slice(plane.Offset, checked(plane.RowBytes * plane.Height)));
+                    continue;
+                }
+                for (int row = 0; row < plane.Height; row++)
+                {
+                    int offset = checked(plane.Offset + row * plane.Stride);
+                    await output.WriteAsync(frame.Data.Slice(offset, plane.RowBytes));
+                }
+            }
         }
     }
 }

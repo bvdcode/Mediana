@@ -46,7 +46,7 @@ namespace Mediana.Codecs.Av1.Tests
                     if ((uint)position < 16) { pixels.Slice(position * 16, 16).CopyTo(scratch.Slice(row * 16, 16)); }
                 }
                 pixels.CopyTo(output);
-                Av1CdefKernel.Filter<ushort>(scratch, output, 16, 16, x, y, side, primary, secondary, damping, direction, depth);
+                Av1CdefKernel.Filter<ushort>(scratch, output, 16, 16, 16, x, y, side, side, primary, secondary, damping, direction, depth);
                 if (!Digest(output).AsSpan().SequenceEqual(expected))
                 {
                     throw new InvalidDataException($"AV1 CDEF vector {index} differs at {depth} bits, side {side}, direction {direction}.");
@@ -57,18 +57,18 @@ namespace Mediana.Codecs.Av1.Tests
                     Copy(scratch, byteScratch);
                     bytePixels.CopyTo(byteOutput);
                     Require(Av1CdefDirection.Find<byte>(bytePixels[68..], 16, out int byteVariance) == expectedDirection && byteVariance == expectedVariance);
-                    Av1CdefKernel.Filter<byte>(byteScratch, byteOutput, 16, 16, x, y, side, primary, secondary, damping, direction);
+                    Av1CdefKernel.Filter<byte>(byteScratch, byteOutput, 16, 16, 16, x, y, side, side, primary, secondary, damping, direction);
                     Equal(output, byteOutput);
                     bytePixels.CopyTo(byteOutput);
                     long byteBefore = GC.GetAllocatedBytesForCurrentThread();
                     _ = Av1CdefDirection.Find<byte>(bytePixels[68..], 16, out _);
-                    Av1CdefKernel.Filter<byte>(byteScratch, byteOutput, 16, 16, x, y, side, primary, secondary, damping, direction);
+                    Av1CdefKernel.Filter<byte>(byteScratch, byteOutput, 16, 16, 16, x, y, side, side, primary, secondary, damping, direction);
                     Require(GC.GetAllocatedBytesForCurrentThread() == byteBefore);
                 }
                 pixels.CopyTo(output);
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 _ = Av1CdefDirection.Find<ushort>(pixels[68..], 16, out _, depth);
-                Av1CdefKernel.Filter<ushort>(scratch, output, 16, 16, x, y, side, primary, secondary, damping, direction, depth);
+                Av1CdefKernel.Filter<ushort>(scratch, output, 16, 16, 16, x, y, side, side, primary, secondary, damping, direction, depth);
                 Require(GC.GetAllocatedBytesForCurrentThread() == before);
                 verified++;
             }

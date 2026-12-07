@@ -19,6 +19,8 @@ namespace Mediana.Codecs.Av1.Tests
             byte[] expected = Read("hidden.yuv");
             MediaBufferAllocator input = new(1024 * 1024);
             MediaBufferAllocator pixels = new(1024 * 1024);
+            Av1SequenceHeader geometry = default(Av1SequenceHeader) with { Width = 48, Height = 40, BitDepth = 8 };
+            int stored = geometry.SampleByteCount + Av1DefaultCdfs.Count * sizeof(ushort);
             EncodedStreamInfo stream = Stream(encoded);
             using (IMediaCodec<MediaPacket, VideoFrame> codec = new Av1DecoderFactory().Create(stream, pixels))
             {
@@ -31,7 +33,7 @@ namespace Mediana.Codecs.Av1.Tests
                         Assert.Equal(CodecInputStatus.Accepted, codec.TrySend(hidden));
                         Assert.Equal(CodecOutputStatus.InputRequired, codec.Receive().Status);
                     }
-                    Assert.Equal(48 * 40 * 3 / 2 + Av1DefaultCdfs.Count * sizeof(ushort), pixels.AllocatedBytes);
+                    Assert.Equal(stored, pixels.AllocatedBytes);
                     using MediaPacket show = Packet(packets[1].Span, input);
                     Assert.Equal(CodecInputStatus.Accepted, codec.TrySend(show));
                 }
@@ -41,7 +43,7 @@ namespace Mediana.Codecs.Av1.Tests
                     Assert.Equal(CodecInputStatus.Accepted, codec.TrySend(packet));
                 }
                 VideoFrame frame = codec.Receive().Value;
-                Assert.Equal(48 * 40 * 3 / 2 + Av1DefaultCdfs.Count * sizeof(ushort), pixels.AllocatedBytes);
+                Assert.Equal(stored, pixels.AllocatedBytes);
                 codec.Reset();
                 int offset = 0;
                 for (int plane = 0; plane < frame.Planes.Count; plane++)
@@ -54,7 +56,7 @@ namespace Mediana.Codecs.Av1.Tests
                     }
                 }
                 Assert.Equal(expected.Length, offset);
-                Assert.Equal(48 * 40 * 3 / 2, pixels.AllocatedBytes);
+                Assert.Equal(geometry.SampleByteCount, pixels.AllocatedBytes);
                 frame.Dispose();
                 Assert.Equal(0, pixels.AllocatedBytes);
                 using MediaPacket missing = Packet([0x1a, 1, 0xf8], input);

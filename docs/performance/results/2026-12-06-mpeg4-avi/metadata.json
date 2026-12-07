@@ -1,0 +1,221 @@
+{
+  "revision": "73d8ea13",
+  "mediana_sha256": "d993a0673273d08159d9cb2da38eaabf94d207ed4169538ec37d7920e1f0c29c",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "mpeg4-visual-decode-divx60-qpel",
+      "input": "divx.6.0-qpel.avi",
+      "output_extension": ".framehash",
+      "description": "Whole DivX 6.0 quarter-pixel 640x480 AVI, 280 displayed pictures",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "0796446b12bab9c9a8f8857547ee527303f6dde7e7bed214d45df7dac98c2ff2",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg4-visual-decode-avi",
+      "input": "avi+mpeg4+mp3++clip.mpg.xvid+mp3.avi",
+      "output_extension": ".framehash",
+      "description": "Whole Xvid 704x320 AVI with B pictures, 591 displayed pictures",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "79f5cff8716b57ac745303389ca4b071486f4249143f2fb80af6ce456089fbca",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "mpeg4-visual-decode-packed-framedrop",
+      "input": "packed_bitstream_framedrop.avi",
+      "output_extension": ".framehash",
+      "description": "Whole packed Xvid 544x304 AVI, 265 displayed pictures",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "5fec8b75780db4d4f1212bdaceafcbe7153520844f8450ff55db6cd3745a2150",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "mpeg4-visual-decode-divx60-qpel",
+      "filename": "divx.6.0-qpel.avi",
+      "bytes": 737376,
+      "sha256": "0796446b12bab9c9a8f8857547ee527303f6dde7e7bed214d45df7dac98c2ff2"
+    },
+    {
+      "case": "mpeg4-visual-decode-avi",
+      "filename": "avi+mpeg4+mp3++clip.mpg.xvid+mp3.avi",
+      "bytes": 1417228,
+      "sha256": "79f5cff8716b57ac745303389ca4b071486f4249143f2fb80af6ce456089fbca"
+    },
+    {
+      "case": "mpeg4-visual-decode-packed-framedrop",
+      "filename": "packed_bitstream_framedrop.avi",
+      "bytes": 1661192,
+      "sha256": "5fec8b75780db4d4f1212bdaceafcbe7153520844f8450ff55db6cd3745a2150"
+    }
+  ]
+}
