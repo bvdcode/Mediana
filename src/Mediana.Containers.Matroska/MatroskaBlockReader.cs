@@ -152,6 +152,19 @@ namespace Mediana.Containers.Matroska
             return new(BinaryPrimitives.ReadInt64BigEndian(entry), BinaryPrimitives.ReadInt32BigEndian(entry[sizeof(long)..]));
         }
 
+        public int CopyBufferedPrefix(long offset, Span<byte> destination)
+        {
+            long relative = offset - position;
+            if (!ready || relative < 0 || relative >= cacheCount - cacheOffset)
+            {
+                return 0;
+            }
+            int start = cacheOffset + (int)relative;
+            int length = Math.Min(destination.Length, cacheCount - start);
+            storage.Memory.Span.Slice(start, length).CopyTo(destination);
+            return length;
+        }
+
         private int StoreLength(int index, long length)
         {
             if (length < 0)

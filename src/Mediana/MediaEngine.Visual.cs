@@ -42,20 +42,9 @@ namespace Mediana
                     MediaBuffer encoded = await EncodedImageInput.ReadAsync(replay, options.Images.MaxInputBytes, allocator, cancellationToken).ConfigureAwait(false);
                     return new ImageVisualSession(this, encoded, allocator, options);
                 }
-                if (options.Request.PageIndex != 0)
-                { throw new NotSupportedException("Video input does not support document page selection."); }
+                ValidateVideoVisualRequest(options);
                 video = await OpenVideoAsync(replay, allocator, options.Media, options.StreamIndex, cancellationToken).ConfigureAwait(false);
-                MediaTimestamp? target = options.Request.Time;
-                if (target is MediaTimestamp elapsed && video.Stream.PresentationOrigin is MediaTimestamp origin)
-                {
-                    TimeBase clock = TimeBase.Common(elapsed.TimeBase, origin.TimeBase);
-                    target = new(checked(origin.Rescale(clock, TimestampRounding.TowardZero).Value
-                        + elapsed.Rescale(clock, TimestampRounding.TowardZero).Value), clock);
-                }
-                if (options.Request.Time is { Value: not 0 } && target is MediaTimestamp start && video.CanSeek)
-                {
-                    await video.SeekAsync(start, cancellationToken).ConfigureAwait(false);
-                }
+                MediaTimestamp? target = await PositionVisualVideoAsync(video, options.Request.Time, cancellationToken).ConfigureAwait(false);
                 VisualSession session = new VideoVisualSession(video, replay, target);
                 transferred = true;
                 return session;
@@ -68,6 +57,31 @@ namespace Mediana
                     finally { await replay.DisposeAsync().ConfigureAwait(false); }
                 }
             }
+        }
+
+        private static void ValidateVideoVisualRequest(VisualOpenOptions options)
+        {
+            if (options.Request.PageIndex != 0)
+            {
+                throw new NotSupportedException("Video input does not support document page selection.");
+            }
+        }
+
+        private static async ValueTask<MediaTimestamp?> PositionVisualVideoAsync(VideoSession video,
+            MediaTimestamp? time, CancellationToken cancellationToken)
+        {
+            MediaTimestamp? target = time;
+            if (time is MediaTimestamp elapsed && video.Stream.PresentationOrigin is MediaTimestamp origin)
+            {
+                TimeBase clock = TimeBase.Common(elapsed.TimeBase, origin.TimeBase);
+                target = new(checked(origin.Rescale(clock, TimestampRounding.TowardZero).Value
+                    + elapsed.Rescale(clock, TimestampRounding.TowardZero).Value), clock);
+            }
+            if (time is { Value: not 0 } && target is MediaTimestamp start && video.CanSeek)
+            {
+                await video.SeekAsync(start, cancellationToken).ConfigureAwait(false);
+            }
+            return target;
         }
     }
 }

@@ -4,6 +4,7 @@
 using Mediana.Codecs;
 using Mediana.Containers;
 using Mediana.Core;
+using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 
 namespace Mediana.Execution
@@ -20,9 +21,14 @@ namespace Mediana.Execution
 
         /// <summary>PresentationStarts assigns every packet to the half-open interval containing its presentation start.
         /// Audio packets may cross the selected end. Video still requires independent decode boundaries.</summary>
-        public static async ValueTask<IndexedPacketRange> CreateAsync(IIndexedPacketTimingReader reader, int streamIndex,
+        public static ValueTask<IndexedPacketRange> CreateAsync(IIndexedPacketTimingReader reader, int streamIndex,
             MediaTimeRange selection, PacketCopyAlignment alignment, IRandomAccessInspector? inspector = null,
-            MediaReadBudget? budget = null, CancellationToken cancellationToken = default)
+            MediaReadBudget? budget = null, CancellationToken cancellationToken = default) =>
+            CreateAsync(reader, streamIndex, selection, alignment, inspector, budget, null, cancellationToken);
+
+        internal static async ValueTask<IndexedPacketRange> CreateAsync(IIndexedPacketTimingReader reader, int streamIndex,
+            MediaTimeRange selection, PacketCopyAlignment alignment, IRandomAccessInspector? inspector,
+            MediaReadBudget? budget, MediaBufferAllocator? allocator, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(reader);
             if (!Enum.IsDefined(alignment)) { throw new ArgumentOutOfRangeException(nameof(alignment)); }
@@ -121,6 +127,23 @@ namespace Mediana.Execution
             async ValueTask VerifyRestartAsync(long index, MediaTimestamp expected)
             {
                 budget?.CountPacketRead();
+                if (allocator is not null && reader is IIndexedPacketRangeReader && inspector is IRangedRandomAccessInspector)
+                {
+                    RandomAccessInspection access = await IndexedRandomAccessInspection.InspectAsync(reader, streamIndex,
+                        index, inspector, allocator, cancellationToken).ConfigureAwait(false);
+                    if (access == RandomAccessInspection.Independent)
+                    {
+                        if (reader.GetPacketTiming(streamIndex, index, cancellationToken).PresentationTime != expected)
+                        {
+                            throw new NotSupportedException("Video copy boundaries require codec-validated independent access packets.");
+                        }
+                        return;
+                    }
+                    if (access == RandomAccessInspection.NotIndependent)
+                    {
+                        throw new NotSupportedException("Video copy boundaries require codec-validated independent access packets.");
+                    }
+                }
                 using MediaPacket packet = await reader.ReadPacketAtAsync(streamIndex, index, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (packet.StreamIndex != streamIndex || packet.PresentationTime != expected || !inspector!.IsRandomAccess(packet, cancellationToken))

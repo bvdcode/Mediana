@@ -88,7 +88,11 @@ namespace Mediana.Containers.Mp4
                 streams[index] = timeline.TimeBase == original.TimeBase ? original :
                     new EncodedStreamInfo(original.StreamIndex, original.Kind, original.CodecId, original.Format,
                         timeline.TimeBase, original.Configuration.Span, original.DisplayMatrix, original.CodedDuration, original.ColorDescription,
-                        original.AspectRatioDescription);
+                        original.AspectRatioDescription)
+                    {
+                        CodecFourCc = original.CodecFourCc,
+                        PresentationOrigin = original.PresentationOrigin
+                    };
             }
             Streams = Array.AsReadOnly(streams);
             this.metadata = metadata.Retain();

@@ -113,17 +113,10 @@ namespace Mediana.Containers.Matroska
         private async ValueTask<MediaPacket> ReadAsync(MatroskaPacketAddress address, CancellationToken token)
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
-            MatroskaBlockExtensions? extra = index.GetExtensions(address.BlockIndex);
             MatroskaCodecConfiguration configuration = configurations[block.StreamIndex];
-            if (((block.Flags & 8) != 0 && configuration.Stream.CodecId is not ("vp8" or "vp9")) ||
-                extra?.CodecState is not null || extra?.BlockAdditions is not null)
+            if (UnsupportedPacketSemantics(address, block) is string reason)
             {
-                throw new NotSupportedException("Matroska invisible frames, codec state and block additions require additional packet semantics.");
-            }
-            if (extra?.DiscardPaddingNanoseconds is long padding && padding != 0 &&
-                (!MatroskaAudioPacketSamples.SupportsEndTrimming(configuration.Stream.Format) || padding < 0))
-            {
-                throw new NotSupportedException("The Matroska packet uses an unsupported discard padding mode.");
+                throw new NotSupportedException(reason);
             }
             MatroskaFrameRange frame = await ReadFrameRangeAsync(address, block, token).ConfigureAwait(false);
             MatroskaPacketTiming timing = GetTiming(address);
@@ -139,6 +132,23 @@ namespace Mediana.Containers.Matroska
             using MediaBuffer buffer = writable.Publish();
             using MediaBuffer payload = buffer.Slice(0, frame.Length);
             return new(block.StreamIndex, payload, timing.PresentationTime, duration: timing.Duration, isKeyFrame: timing.IsKeyFrame);
+        }
+
+        private string? UnsupportedPacketSemantics(MatroskaPacketAddress address, MatroskaIndexedBlock block)
+        {
+            MatroskaBlockExtensions? extra = index.GetExtensions(address.BlockIndex);
+            EncodedStreamInfo stream = configurations[block.StreamIndex].Stream;
+            if (((block.Flags & 8) != 0 && stream.CodecId is not ("vp8" or "vp9")) ||
+                extra?.CodecState is not null || extra?.BlockAdditions is not null)
+            {
+                return "Matroska invisible frames, codec state and block additions require additional packet semantics.";
+            }
+            if (extra?.DiscardPaddingNanoseconds is long padding && padding != 0 &&
+                (!MatroskaAudioPacketSamples.SupportsEndTrimming(stream.Format) || padding < 0))
+            {
+                return "The Matroska packet uses an unsupported discard padding mode.";
+            }
+            return null;
         }
 
         public ContainerPacketTiming GetPacketTiming(int streamIndex, long packetIndex, CancellationToken token)

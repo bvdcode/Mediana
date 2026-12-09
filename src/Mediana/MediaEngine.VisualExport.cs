@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using Mediana.Codecs;
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
@@ -33,12 +34,50 @@ namespace Mediana
                 }
             };
             await using VisualSession session = await OpenVisualAsync(source, allocator, input, cancellationToken).ConfigureAwait(false);
-            using VideoFrame frame = await session.ReadFrameAsync(cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidDataException("There is no frame at or after the requested timestamp.");
-            bool preserveAspect = session.IsImage && (encoder.Features & ImageEncoderFeatures.SampleAspectRatio) != 0;
-            VideoDisplayMatrix matrix = session.DisplayMatrix ?? throw new NotSupportedException("The video stream has no display transform interpretation.");
-            return await ExportImageAsync(frame, destination, encoder, allocator, matrix, preserveAspect, options, cancellationToken).ConfigureAwait(false);
+            return await ExportVisualFrameAsync(session, destination, encoder, allocator, options, cancellationToken).ConfigureAwait(false);
         }
+
+        /// <summary>Exports a video frame at or after the requested elapsed presentation time from an open indexed container.
+        /// Uses the container's index and opening memory and read limits. Borrows the container, encoder and destination.
+        /// The operation preserves sequential cursors and cannot overlap other operations on the same container.</summary>
+        public Task<VisualExportResult> ExportPreviewAsync(ContainerSession container, Stream destination,
+            IImageEncoder encoder, VisualExportOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(container);
+            ArgumentNullException.ThrowIfNull(encoder);
+            ValidateDestination(destination);
+            options ??= new();
+            options.Validate();
+            ValidateVideoVisualRequest(options.Input);
+            return container.UseIndexedReaderAsync(async _ =>
+            {
+                await using VideoSession video = new(CreateDecodeSession(container, options.Input.StreamIndex,
+                    MediaKind.Video, decoders, cancellationToken, ownsContainer: false));
+                MediaTimestamp? start = await PositionVisualVideoAsync(video, options.Input.Request.Time, cancellationToken).ConfigureAwait(false);
+                using VideoFrame? frame = start is MediaTimestamp target
+                    ? await video.ReadFrameAtOrAfterAsync(target, cancellationToken).ConfigureAwait(false)
+                    : await video.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
+                return await ExportVisualFrameAsync(frame, video.Stream.DisplayMatrix, false,
+                    destination, encoder, container.Allocator, options, cancellationToken).ConfigureAwait(false);
+            });
+        }
+
+        private static async Task<VisualExportResult> ExportVisualFrameAsync(VisualSession session, Stream destination,
+            IImageEncoder encoder, MediaBufferAllocator allocator, VisualExportOptions options, CancellationToken cancellationToken)
+        {
+            using VideoFrame? frame = await session.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
+            bool preserveAspect = session.IsImage && (encoder.Features & ImageEncoderFeatures.SampleAspectRatio) != 0;
+            return await ExportVisualFrameAsync(frame, session.DisplayMatrix, preserveAspect,
+                destination, encoder, allocator, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static Task<VisualExportResult> ExportVisualFrameAsync(VideoFrame? frame, VideoDisplayMatrix? displayMatrix,
+            bool preserveAspect, Stream destination, IImageEncoder encoder, MediaBufferAllocator allocator,
+            VisualExportOptions options, CancellationToken cancellationToken) =>
+            ExportImageAsync(frame ?? throw new InvalidDataException("There is no frame at or after the requested timestamp."),
+                destination, encoder, allocator,
+                displayMatrix ?? throw new NotSupportedException("The video stream has no display transform interpretation."),
+                preserveAspect, options, cancellationToken);
 
         /// <summary>Exports borrowed pixels through the same presentation policy as visual previews.</summary>
         public static async Task<VisualExportResult> ExportImageAsync(VideoFrame frame, Stream destination, IImageEncoder encoder,

@@ -16,6 +16,50 @@ namespace Mediana.Tests
 {
     public class VisualSessionTests
     {
+        [Theory]
+        [InlineData("avc-weighted-rotated.mp4")]
+        [InlineData("avc-aac.mp4")]
+        public async Task IndexedPreviewReusesContainerAndMatchesSourceExport(string file)
+        {
+            byte[] bytes = await Mp4TestData.ReadAsync(file);
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+                .AddVideoDecoder(new H264DecoderFactory()).Build();
+            using CountingMemoryPool pool = new();
+            MediaBufferAllocator allocator = new(1024 * 1024, pool);
+            await using TrackingRandomAccessSource expectedSource = new(bytes);
+            await using TrackingRandomAccessSource source = new(bytes);
+            await using (ContainerSession container = await engine.OpenContainerAsync(source, allocator, new()))
+            {
+                long baseline = container.AllocatedBufferBytes;
+                foreach (int time in new[] { 450, 0, 250 })
+                {
+                    VisualExportOptions options = new()
+                    {
+                        MaximumWidth = 78,
+                        MaximumHeight = 55,
+                        Input = new() { StreamIndex = 0, Request = new() { Time = new(time, new(1, 1000)) } }
+                    };
+                    using MemoryStream expected = new(), actual = new();
+                    expectedSource.Reads.Clear();
+                    source.Reads.Clear();
+                    PngImageEncoder encoder = new();
+                    VisualExportResult original = await engine.ExportPreviewAsync(expectedSource, expected, encoder, allocator, options);
+                    VisualExportResult reused = await engine.ExportPreviewAsync(container, actual, encoder, options);
+                    Assert.Equal(original, reused);
+                    Assert.Equal(expected.ToArray(), actual.ToArray());
+                    Assert.True(source.Reads.Sum(read => read.Length) < expectedSource.Reads.Sum(read => read.Length));
+                    Assert.Equal(baseline, container.AllocatedBufferBytes);
+                }
+                using MediaPacket indexed = await container.ReadPacketAtAsync(0, 0);
+                using MediaPacket sequential = Assert.IsType<MediaPacket>(await container.ReadPacketAsync());
+                Assert.Equal(indexed.Data.ToArray(), sequential.Data.ToArray());
+                Assert.False(source.IsDisposed);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Equal(pool.Rentals, pool.Returns);
+        }
+
         [Fact]
         public async Task VideoVisualSessionsUseTheCallerPoolAndKeepRetainedPicturesWithinItsBudget()
         {

@@ -12,6 +12,7 @@ namespace Mediana
     {
         private readonly ContainerSession container;
         private readonly MediaDecodePipeline<TFrame> pipeline;
+        private readonly bool ownsContainer;
         private readonly long? maxFrameReads;
         private long frameReads;
         private bool disposed;
@@ -19,11 +20,12 @@ namespace Mediana
         private int busy;
 
         internal MediaDecodeSession(ContainerSession container, MediaDecodePipeline<TFrame> pipeline,
-            long? maxFrameReads, EncodedStreamInfo stream)
+            long? maxFrameReads, EncodedStreamInfo stream, bool ownsContainer = true)
         {
             this.container = container;
             this.pipeline = pipeline;
             this.maxFrameReads = maxFrameReads;
+            this.ownsContainer = ownsContainer;
             Stream = stream;
         }
 
@@ -91,7 +93,10 @@ namespace Mediana
                     }
                     finally
                     {
-                        await container.DisposeAsync().ConfigureAwait(false);
+                        if (ownsContainer)
+                        {
+                            await container.DisposeAsync().ConfigureAwait(false);
+                        }
                     }
                 }
             }
