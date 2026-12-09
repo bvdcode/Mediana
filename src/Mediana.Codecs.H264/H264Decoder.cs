@@ -22,6 +22,7 @@ namespace Mediana.Codecs.H264
         private H264SequenceParameterSet? checkedBufferLevel;
         private bool reportedBufferLevel;
         private bool reportedSpsPadding;
+        private bool reportedCabacPadding;
         private bool reportedPictureTiming;
         private bool inputCompleted;
         private bool endStream;
@@ -213,12 +214,18 @@ namespace Mediana.Codecs.H264
                 order = nextOrder;
                 return;
             }
-            H264Picture picture = H264MultiSliceDecoder.Decode(slices, references, nextOrder.Current, allocator, cancellationToken);
+            H264Picture picture = H264MultiSliceDecoder.Decode(slices, references, nextOrder.Current, allocator,
+                options.ValidationMode.AllowsRecovery(), cancellationToken, out bool recoveredPadding);
             VideoFrame? frame = null;
             bool stored = false;
             bool queued = false;
             try
             {
+                if (recoveredPadding && !reportedCabacPadding)
+                {
+                    warningHandler?.Invoke("Ignored data after the H.264 CABAC slice terminator that does not form complete zero words.");
+                    reportedCabacPadding = true;
+                }
                 frame = H264FramePublisher.Publish(picture, packet.PresentationTime, packet.Duration, cancellationToken,
                     colorDescription, aspectRatioDescription, presentation);
                 cancellationToken.ThrowIfCancellationRequested();

@@ -315,9 +315,13 @@ namespace Mediana.Formats.Video
         }
 
         /// <summary>Discards unused bits in the arithmetic terminal byte and validates following zero words.</summary>
-        public void ReadCabacPadding()
+        public void ReadCabacPadding() => _ = ReadCabacPadding(allowExtraTrailingData: false);
+
+        internal bool ReadCabacPadding(bool allowExtraTrailingData)
         {
             available -= available & 7;
+            bool oddBytes = false;
+            bool nonzeroBytes = false;
             while (available != 0 || offset < data.Length)
             {
                 if (available == 0 && zeros == 2 && offset == data.Length - 1 && data[offset] == 3)
@@ -326,11 +330,21 @@ namespace Mediana.Formats.Video
                     preventionBytes++;
                     break;
                 }
-                if (ReadBits(16) != 0)
+                if (ReadBits(8) != 0)
                 {
-                    throw new InvalidDataException("The H.264 CABAC zero word is nonzero.");
+                    if (!allowExtraTrailingData)
+                    {
+                        throw new InvalidDataException("The H.264 CABAC zero word is nonzero.");
+                    }
+                    nonzeroBytes = true;
                 }
+                oddBytes = !oddBytes;
             }
+            if (oddBytes && !allowExtraTrailingData)
+            {
+                throw new InvalidDataException("The H.264 CABAC zero word is truncated.");
+            }
+            return oddBytes || nonzeroBytes;
         }
 
         public void AlignZero()
