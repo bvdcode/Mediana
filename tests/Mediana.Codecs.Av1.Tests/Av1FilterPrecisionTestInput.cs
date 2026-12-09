@@ -15,6 +15,7 @@ namespace Mediana.Codecs.Av1.Tests
             using GZipStream source = new(File.OpenRead(Path.Combine(root, "cdef-precision.bin.gz")), CompressionMode.Decompress);
             using BinaryReader reader = new(source);
             Require(reader.ReadBytes(8).AsSpan().SequenceEqual("AV1HCDEF"u8) && reader.ReadInt32() == 3072);
+            using AllocationCheckScope allocation = new(64L * 1024 * 1024);
             Span<ushort> pixels = stackalloc ushort[256];
             Span<ushort> output = stackalloc ushort[256];
             Span<ushort> scratch = stackalloc ushort[192];
@@ -73,6 +74,7 @@ namespace Mediana.Codecs.Av1.Tests
                 verified++;
             }
             Require(verified == 1024 && source.ReadByte() == -1);
+            AllocationCheckScope.VerifyCounter();
         }
 
         internal static void VerifyDeblocking(string root, int bitDepth)
@@ -80,6 +82,7 @@ namespace Mediana.Codecs.Av1.Tests
             using GZipStream source = new(File.OpenRead(Path.Combine(root, "loopfilter-precision.bin.gz")), CompressionMode.Decompress);
             using BinaryReader reader = new(source);
             Require(reader.ReadBytes(8).AsSpan().SequenceEqual("AV1HLPF1"u8) && reader.ReadInt32() == 6144);
+            using AllocationCheckScope allocation = new(64L * 1024 * 1024);
             Span<ushort> pixels = stackalloc ushort[256];
             Span<ushort> output = stackalloc ushort[256];
             Span<byte> bytePixels = stackalloc byte[256];
@@ -127,6 +130,7 @@ namespace Mediana.Codecs.Av1.Tests
                 verified++;
             }
             Require(verified == 2048 && source.ReadByte() == -1);
+            AllocationCheckScope.VerifyCounter();
         }
 
         private static void Deblock<T>(Span<T> pixels, int size, bool chroma, int direction, int limit, int boundary, int threshold, int depth) where T : unmanaged, IBinaryInteger<T>
