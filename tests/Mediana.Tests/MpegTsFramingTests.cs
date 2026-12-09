@@ -89,6 +89,7 @@ namespace Mediana.Tests
         [InlineData("2B098800", "FFF15840015FFC010203")]
         [InlineData("2B118800", "FFF15880015FFC010203")]
         [InlineData("1210", "FFF15080015FFC010203")]
+        [InlineData("12100000000000000000000000000000", "FFF15080015FFC010203")]
         public void AacFramingUsesTheCoreFrequencyForLiteralAdtsHeaders(string configuration, string expected)
         {
             AacAdtsConverter framing = new(Convert.FromHexString(configuration));
@@ -103,7 +104,7 @@ namespace Mediana.Tests
         [Theory]
         [InlineData("118C")]
         [InlineData("1180")]
-        [InlineData("118800")]
+        [InlineData("118801")]
         public void AacRejectsUnsupportedObjectTypesFrameSizesAndExtensions(string configuration) =>
             Assert.Throws<NotSupportedException>(() => new AacAdtsConverter(Convert.FromHexString(configuration)));
 

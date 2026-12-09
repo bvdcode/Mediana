@@ -114,6 +114,32 @@ namespace Mediana.Tests
         }
 
         [Theory]
+        [InlineData("8000", 1, true)]
+        [InlineData("8000000300", 1, true)]
+        [InlineData("80000003", 1, false)]
+        [InlineData("dee0", 7, true)]
+        public void CompatibleCabacPaddingReportsExtraData(string hex, int bitsRead, bool recovered)
+        {
+            H264BitReader bits = new(Convert.FromHexString(hex));
+            bits.ReadBits(bitsRead);
+            Assert.Equal(recovered, bits.ReadCabacPadding(allowExtraTrailingData: true));
+            Assert.False(bits.MoreRbspData());
+        }
+
+        [Theory]
+        [InlineData("00000304")]
+        [InlineData("000000")]
+        public void CompatibleCabacPaddingRejectsMalformedEscapes(string hex)
+        {
+            byte[] bytes = Convert.FromHexString(hex);
+            Assert.Throws<InvalidDataException>(() =>
+            {
+                H264BitReader bits = new(bytes);
+                bits.ReadCabacPadding(allowExtraTrailingData: true);
+            });
+        }
+
+        [Theory]
         [InlineData(0)]
         [InlineData(1)]
         [InlineData(2)]

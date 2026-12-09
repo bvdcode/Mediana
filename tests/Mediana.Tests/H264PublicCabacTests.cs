@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Codecs;
 using Mediana.Codecs.H264;
 using Mediana.Core;
@@ -11,6 +12,45 @@ namespace Mediana.Tests
 {
     public class H264PublicCabacTests
     {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(0xe0)]
+        public async Task CompatibleDecoderReportsExtraCabacTailAndKeepsTheFrame(byte extra)
+        {
+            (EncodedStreamInfo stream, byte[][] packets) = await H264DecoderTests.InputAsync("avc-aac.mp4");
+            byte[] packetBytes = [.. packets[0], extra];
+            int lastNal = 0;
+            for (int offset = 0; offset < packets[0].Length;)
+            {
+                lastNal = offset;
+                offset += sizeof(int) + BinaryPrimitives.ReadInt32BigEndian(packetBytes.AsSpan(offset));
+            }
+            Assert.Equal(5, packetBytes[lastNal + sizeof(int)] & 31);
+            BinaryPrimitives.WriteInt32BigEndian(packetBytes.AsSpan(lastNal), packetBytes.Length - lastNal - sizeof(int));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using MediaPacket packet = H264DecoderTests.Packet(allocator, packetBytes);
+            List<string> warnings = [];
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new H264DecoderFactory(null, warnings.Add).Create(stream, allocator);
+            byte[] expected = await Mp4TestData.ReadAsync("avc-aac.frame0.yuv");
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                decoder.TrySend(packet);
+                decoder.CompleteInput();
+                using VideoFrame frame = decoder.Receive().Value;
+                H264TestInput.VerifyFrame(frame, expected);
+                decoder.Reset();
+            }
+            Assert.Contains("CABAC slice terminator", Assert.Single(warnings), StringComparison.Ordinal);
+            using IMediaCodec<MediaPacket, VideoFrame> strict = new H264DecoderFactory(new() { ValidationMode = MediaValidationMode.Strict })
+                .Create(stream, allocator);
+            Assert.Throws<InvalidDataException>(() => strict.TrySend(packet));
+            byte[] truncated = packets[0][..(lastNal + sizeof(int) + 16)];
+            BinaryPrimitives.WriteInt32BigEndian(truncated.AsSpan(lastNal), 16);
+            using MediaPacket incomplete = H264DecoderTests.Packet(allocator, truncated);
+            Assert.Throws<InvalidDataException>(() => decoder.TrySend(incomplete));
+            Assert.Single(warnings);
+        }
+
         [Fact]
         public async Task HighProfileIntraDrainsAndTheReturnedFrameSurvivesResetAndDisposal()
         {

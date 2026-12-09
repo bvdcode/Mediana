@@ -40,9 +40,9 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        public static void DecodeSlice(ref H264BitReader bits, H264SliceHeader header,
+        public static bool DecodeSlice(ref H264BitReader bits, H264SliceHeader header,
             H264BidirectionalReferences references, H264PictureOrder order, H264Picture result, int endMacroblock,
-            MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
+            MediaBufferAllocator allocator, CancellationToken cancellationToken = default, bool allowExtraTrailingData = false)
         {
             if (header.FirstMacroblock < 0 || endMacroblock <= header.FirstMacroblock || endMacroblock > header.Layout.MacroblockCount)
             {
@@ -206,7 +206,8 @@ namespace Mediana.Codecs.H264
                     reader.ReadSliceBoundary(ref bits, address == endMacroblock - 1);
                 }
             }
-            bits.ReadCabacPadding();
+            // Every macroblock and the final CABAC termination were decoded before inspecting the tail.
+            return bits.ReadCabacPadding(allowExtraTrailingData);
         }
     }
 }
