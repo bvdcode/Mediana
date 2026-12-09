@@ -95,7 +95,13 @@ namespace Mediana.Containers.Mp4
                 EncodedStreamInfo stream = new(streamIndex, kind, description.CodecId, description.Format,
                     trackTimeBase, description.Configuration.Span, displayMatrix, codedDuration: packetIndex.DecodeDuration,
                     colorDescription: Mp4ColorDescriptionParser.Select(description.ColorDescriptions),
-                    aspectRatioDescription: description.AspectRatioDescription);
+                    aspectRatioDescription: description.AspectRatioDescription)
+                {
+                    CodecFourCc = description.SampleEntry is "avc1" or "avc3"
+                        ? (uint)description.SampleEntry[0] | (uint)description.SampleEntry[1] << 8 |
+                            (uint)description.SampleEntry[2] << 16 | (uint)description.SampleEntry[3] << 24
+                        : null
+                };
                 IReadOnlyList<Mp4Edit> edits = ReadEdits(track, timeBase, options, budget);
                 Mp4MetadataScope trackMetadata = new Mp4MetadataParser(metadata, options, budget).Parse(track, "trak", media);
                 tracks.Add(new Mp4TrackInfo(trackId, stream, description.SampleEntry, mediaDuration,
