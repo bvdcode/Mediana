@@ -101,7 +101,8 @@ namespace Mediana
         }
 
         private static MediaDecodeSession<TFrame> CreateDecodeSession<TFrame>(ContainerSession container, int? streamIndex,
-            MediaKind kind, IReadOnlyList<IDecoderFactory<TFrame>> factories, CancellationToken cancellationToken)
+            MediaKind kind, IReadOnlyList<IDecoderFactory<TFrame>> factories, CancellationToken cancellationToken,
+            bool ownsContainer = true)
             where TFrame : class, IDisposable
         {
             if (streamIndex is < 0) { throw new ArgumentOutOfRangeException(nameof(streamIndex)); }
@@ -134,7 +135,7 @@ namespace Mediana
                 IRandomAccessInspector? inspector = decoderFactory is IRandomAccessDecoderFactory randomAccessFactory
                     ? randomAccessFactory.CreateRandomAccessInspector(stream) : null;
                 pipeline = new MediaDecodePipeline<TFrame>(reader, decoder, stream.StreamIndex, options.MaxPacketReads, inspector);
-                MediaDecodeSession<TFrame> session = new(container, pipeline, options.MaxFrameReads, stream);
+                MediaDecodeSession<TFrame> session = new(container, pipeline, options.MaxFrameReads, stream, ownsContainer);
                 cancellationToken.ThrowIfCancellationRequested();
                 transferred = true;
                 return session;
