@@ -14,12 +14,23 @@ namespace Mediana.Codecs.Aac
     public class AacDecoderFactory : IAudioDecoderFactory, IRandomAccessDecoderFactory, IPacketIntegrityValidatorFactory
     {
         private readonly int maxAccessUnitBytes;
+        private readonly MediaValidationMode validationMode;
+        private readonly Action<string>? warningHandler;
 
         public AacDecoderFactory(int maxAccessUnitBytes = int.MaxValue / 8)
+            : this(MediaValidationMode.Compatible, maxAccessUnitBytes: maxAccessUnitBytes)
         {
+        }
+
+        public AacDecoderFactory(MediaValidationMode validationMode, Action<string>? warningHandler = null,
+            int maxAccessUnitBytes = int.MaxValue / 8)
+        {
+            _ = validationMode.AllowsRecovery();
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAccessUnitBytes);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maxAccessUnitBytes, int.MaxValue / 8);
             this.maxAccessUnitBytes = maxAccessUnitBytes;
+            this.validationMode = validationMode;
+            this.warningHandler = warningHandler;
         }
 
         public string ImplementationId => "mediana.aac";
@@ -37,7 +48,8 @@ namespace Mediana.Codecs.Aac
             {
                 return formatReason;
             }
-            AacConfiguration? configuration = AacConfiguration.ReadAudioSpecificConfig(stream.Configuration.Span, out string? reason);
+            AacConfiguration? configuration = AacConfiguration.ReadAudioSpecificConfig(stream.Configuration.Span,
+                validationMode, out string? reason);
             if (configuration is null)
             {
                 return reason;
@@ -62,6 +74,10 @@ namespace Mediana.Codecs.Aac
         {
             ArgumentNullException.ThrowIfNull(allocator);
             AacConfiguration configuration = RequireConfiguration(stream);
+            if (configuration.RecoveredZeroPadding)
+            {
+                warningHandler?.Invoke("Ignored zero padding after the AAC AudioSpecificConfig.");
+            }
             bool adts = stream.Format == StreamFormats.AacAdts;
             return configuration.SpectralBandReplication == true ?
                 new AacSbrDecoder(stream.StreamIndex, configuration, allocator, maxAccessUnitBytes, adts) :
@@ -87,7 +103,7 @@ namespace Mediana.Codecs.Aac
             {
                 throw new NotSupportedException(reason);
             }
-            return AacConfiguration.ReadAudioSpecificConfig(stream.Configuration.Span, out reason)
+            return AacConfiguration.ReadAudioSpecificConfig(stream.Configuration.Span, validationMode, out reason)
                 ?? throw new NotSupportedException(reason);
         }
     }

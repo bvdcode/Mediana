@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Formats.Audio
 {
     /// <summary>AAC-LC core configuration for 1024-sample frames, including optional SBR/PS signaling.</summary>
@@ -34,6 +36,8 @@ namespace Mediana.Formats.Audio
         public int? ExtensionSampleRate { get; }
         /// <summary>Null means no out-of-band declaration; PS may still be present in SBR extension data.</summary>
         public bool? ParametricStereo { get; }
+        /// <summary>The configuration includes redundant zero padding accepted in compatible mode.</summary>
+        public bool RecoveredZeroPadding { get; private init; }
         public int OutputSampleRate => ExtensionSampleRate ?? SampleRate;
         public int OutputSamplesPerFrame => checked(SamplesPerFrame * (OutputSampleRate / SampleRate));
 
@@ -56,8 +60,14 @@ namespace Mediana.Formats.Audio
 
         /// <summary>Returns null for an unsupported configuration and throws for truncated or reserved syntax.
         /// Parsed enhancement signaling describes the stream; it does not imply decoder support.</summary>
-        public static AacConfiguration? ReadAudioSpecificConfig(ReadOnlySpan<byte> data, out string? unsupportedReason)
+        public static AacConfiguration? ReadAudioSpecificConfig(ReadOnlySpan<byte> data, out string? unsupportedReason) =>
+            ReadAudioSpecificConfig(data, MediaValidationMode.Compatible, out unsupportedReason);
+
+        /// <summary>Reads AAC configuration, optionally accepting an all-zero suffix beyond byte alignment.</summary>
+        public static AacConfiguration? ReadAudioSpecificConfig(ReadOnlySpan<byte> data, MediaValidationMode validationMode,
+            out string? unsupportedReason)
         {
+            bool allowZeroPadding = validationMode.AllowsRecovery();
             int position = 0;
             int objectType = ReadObjectType(data, ref position);
             if (objectType is not (2 or 5 or 29))
@@ -112,7 +122,8 @@ namespace Mediana.Formats.Audio
                 unsupportedReason = "AAC configuration extension flag 3 is not supported.";
                 return null;
             }
-            if (objectType == 2 && Remaining(data, position) >= 16)
+            if (objectType == 2 && Remaining(data, position) >= 16 &&
+                !(allowZeroPadding && IsZeroTail(data, position)))
             {
                 if (Read(data, ref position, 11) != 0x2b7 || ReadObjectType(data, ref position) != 5)
                 {
@@ -129,7 +140,7 @@ namespace Mediana.Formats.Audio
                         return null;
                     }
                     extensionRate = SampleRates[extensionFrequency];
-                    if (Remaining(data, position) >= 12)
+                    if (Remaining(data, position) >= 12 && !(allowZeroPadding && IsZeroTail(data, position)))
                     {
                         if (Read(data, ref position, 11) != 0x548)
                         {
@@ -147,6 +158,11 @@ namespace Mediana.Formats.Audio
             }
             if (Remaining(data, position) > 7)
             {
+                if (allowZeroPadding && IsZeroTail(data, position))
+                {
+                    unsupportedReason = null;
+                    return new(frequency, channels, sbr, extensionRate, ps, data.ToArray()) { RecoveredZeroPadding = true };
+                }
                 unsupportedReason = "The AAC configuration contains additional unsupported data.";
                 return null;
             }
@@ -159,6 +175,14 @@ namespace Mediana.Formats.Audio
             }
             unsupportedReason = null;
             return new(frequency, channels, sbr, extensionRate, ps, data.ToArray());
+        }
+
+        private static bool IsZeroTail(ReadOnlySpan<byte> data, int position)
+        {
+            int offset = position >> 3;
+            int remainingInByte = 8 - (position & 7);
+            return (data[offset] & ((1 << remainingInByte) - 1)) == 0 &&
+                !data[(offset + 1)..].ContainsAnyExcept((byte)0);
         }
 
         private static int ReadObjectType(ReadOnlySpan<byte> data, ref int position)

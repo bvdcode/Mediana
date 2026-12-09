@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs;
+using Mediana.Codecs.Aac;
+using Mediana.Core;
 using Mediana.Core.Audio;
-
+using Mediana.Core.Memory;
+using Mediana.Formats;
 using Mediana.Formats.Audio;
 
 namespace Mediana.Tests
@@ -89,11 +93,47 @@ namespace Mediana.Tests
         [Theory]
         [InlineData(new byte[] { 0x11, 0x80 })]
         [InlineData(new byte[] { 0x11, 0x8c })]
-        [InlineData(new byte[] { 0x11, 0x88, 0, 0 })]
+        [InlineData(new byte[] { 0x11, 0x88, 0, 1 })]
         public void UnsupportedToolsDoNotBecomePlainLc(byte[] bytes)
         {
             Assert.Null(AacConfiguration.ReadAudioSpecificConfig(bytes, out string? reason));
             Assert.NotNull(reason);
+        }
+
+        [Theory]
+        [InlineData("12100000000000000000000000000000", 44100, null)]
+        [InlineData("118856E5800000", 96000, true)]
+        [InlineData("118856E50000", 48000, false)]
+        public void CompatibleConfigurationRetainsSignalingWithZeroPadding(string hex, int outputRate, bool? sbr)
+        {
+            byte[] bytes = Convert.FromHexString(hex);
+            AacConfiguration configuration = Assert.IsType<AacConfiguration>(
+                AacConfiguration.ReadAudioSpecificConfig(bytes, out string? reason));
+            Assert.Null(reason);
+            Assert.Equal(outputRate, configuration.OutputSampleRate);
+            Assert.Equal(sbr, configuration.SpectralBandReplication);
+            Assert.True(configuration.RecoveredZeroPadding);
+            Assert.Equal(bytes, configuration.ToAudioSpecificConfig());
+            Assert.Null(AacConfiguration.ReadAudioSpecificConfig(bytes, MediaValidationMode.Strict, out reason));
+            Assert.NotNull(reason);
+        }
+
+        [Fact]
+        public void PaddedAacDecoderReportsRecoveryOnceAtOpen()
+        {
+            EncodedStreamInfo stream = new(0, MediaKind.Audio, "aac", StreamFormats.Aac, new(1, 44100),
+                Convert.FromHexString("12100000000000000000000000000000"));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            List<string> warnings = [];
+            AacDecoderFactory factory = new(MediaValidationMode.Compatible, warnings.Add);
+            Assert.Null(factory.GetUnsupportedReason(stream));
+            using (IMediaCodec<MediaPacket, AudioFrame> decoder = factory.Create(stream, allocator))
+            {
+                _ = factory.CreateRandomAccessInspector(stream);
+                Assert.Contains("zero padding", Assert.Single(warnings), StringComparison.Ordinal);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.NotNull(new AacDecoderFactory(MediaValidationMode.Strict).GetUnsupportedReason(stream));
         }
 
         [Theory]
