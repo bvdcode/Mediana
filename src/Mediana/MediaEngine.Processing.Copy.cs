@@ -27,7 +27,7 @@ namespace Mediana
                         ?? throw new NotSupportedException("Video interval copy requires codec restart inspection.");
                 }
                 range = await IndexedCopyPlanner.CreateAsync(timing, stream.StreamIndex, selection, request.Alignment,
-                    inspector, input.Budget, token).ConfigureAwait(false);
+                    inspector, input.Budget, input.InputAllocator, token).ConfigureAwait(false);
             }
             IndexedCopySource source = new(input.Reader, stream.StreamIndex, request.OutputStreamIndex, range.FirstPacket,
                 range.PacketCount, input.Budget, input.IndexedReadGate);

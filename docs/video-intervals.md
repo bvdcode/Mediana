@@ -63,6 +63,37 @@ codec access points and dependency closure. The on-demand AVC session uses the
 shared audiovisual interval operation and can preserve an accompanying AAC track
 on its original packet grid.
 
+An open indexed container can also export a video preview using its existing
+index and allocator. The timestamp selects the first frame at or after the
+requested elapsed presentation time. The video stream's display transform,
+sample aspect ratio and color use the same policy as source-based previews.
+
+```csharp
+await engine.ExportPreviewAsync(input, destination, pngEncoder, new()
+{
+    Input = new() { StreamIndex = videoStreamIndex, Request = new() { Time = elapsed } },
+    MaximumWidth = 640
+}, cancellationToken);
+```
+
+`engine.InspectRandomAccessAsync(input, videoStreamIndex, packetIndex)` checks
+an individual indexed video packet. For length-prefixed H.264 in MP4 and
+Matroska it reads NAL headers and slice-header ranges, skipping slice data.
+`Independent` confirms a frame IDR under the opening configuration and
+parameter sets in the access unit. `NotIndependent` identifies a non-IDR
+picture or a packet without a picture. `Inconclusive` covers readers without
+packet ranges, Annex B, and syntax or configuration that cannot be certified
+from the inspected ranges. MP4 `avc3` requires the referenced parameter sets
+in the inspected access unit. The result does not validate residual data.
+Use `PacketCopyRequest` to check the whole copy interval, including its closing
+boundary and whether its packets are contiguous in decode order.
+
+For a 1080p AVC test clip with four slices per picture, MP4 IDR inspection
+read 1,735 bytes instead of the 53,872-byte sample. Matroska read 1,739 bytes
+for the same picture, including block framing. Measured after container
+opening, inspection used six and seven source reads respectively. A complete
+packet read used one source read on the cached packet location.
+
 ## Verification
 
 Managed tests cover 24, 30000/1001 and 60000/1001 frames per second, variable intervals,

@@ -9,11 +9,13 @@ namespace Mediana.Codecs.H264
     /// <summary>Inspects AVC packets with slices in increasing macroblock order without reconstructing pictures.
     /// IDR results validate access-unit boundaries and all supported slice headers,
     /// not residual data or complete macroblock coverage. Each call uses the original configuration plus parameters in that packet.</summary>
-    public class H264RandomAccessInspector : IRandomAccessInspector
+    public partial class H264RandomAccessInspector : IRangedRandomAccessInspector
     {
+        private const uint Avc3 = 0x33637661;
         private readonly int streamIndex;
         private readonly bool hasCompleteAccessUnits;
         private readonly bool requirePriorOutput;
+        private readonly bool requiresInBandParameterSets;
         private readonly H264Configuration configuration;
         private readonly H264DecoderOptions options;
 
@@ -32,6 +34,7 @@ namespace Mediana.Codecs.H264
             this.options.Validate();
             configuration = H264Configuration.Parse(stream.Configuration.Span, this.options.HeaderLimits);
             streamIndex = stream.StreamIndex;
+            requiresInBandParameterSets = stream.CodecFourCc == Avc3;
             hasCompleteAccessUnits = true;
         }
 
@@ -43,6 +46,7 @@ namespace Mediana.Codecs.H264
             streamIndex = stream.StreamIndex;
             hasCompleteAccessUnits = stream.Format.Boundary == EncodedPacketBoundary.AccessUnit;
             this.requirePriorOutput = requirePriorOutput;
+            requiresInBandParameterSets = stream.CodecFourCc == Avc3;
         }
 
         /// <summary>Ignores the container key-frame flag. Non-IDR slice headers, including B headers,
