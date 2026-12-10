@@ -79,7 +79,7 @@ namespace Mediana.OperationComparison
                     int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture), scheduling.Buffered,
                     scheduling.FrameCapacity, integerMotionSearch, reordering);
             }
-            if (arguments.Length is >= 6 and <= 10 && arguments[0] == "h264-encode")
+            if (arguments.Length is >= 6 and <= 11 && arguments[0] == "h264-encode")
             {
                 H264EntropyCoding entropy = H264EntropyCoding.Cavlc;
                 if (arguments.Length >= 7)
@@ -112,7 +112,7 @@ namespace Mediana.OperationComparison
                     };
                 }
                 MemoryPool<byte>? bufferPool = null;
-                if (arguments.Length == 10)
+                if (arguments.Length >= 10)
                 {
                     bufferPool = arguments[9] switch
                     {
@@ -121,9 +121,20 @@ namespace Mediana.OperationComparison
                         _ => throw new ArgumentException("Expected pooled or unpooled media buffers.")
                     };
                 }
+                H264BidirectionalEncodingOptions? bidirectionalPrediction = null;
+                if (arguments.Length == 11)
+                {
+                    bidirectionalPrediction = arguments[10] switch
+                    {
+                        "ip" => null,
+                        "adaptive-b" => new() { AdaptiveLumaTransform = true },
+                        _ => throw new ArgumentException("Expected ip or adaptive-b picture analysis.")
+                    };
+                }
                 return H264EncodingComparison.RunAsync(arguments[1], arguments[2], int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture),
                     int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture),
-                    int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture), entropy, analysis, deblocking, bufferPool);
+                    int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture), entropy, analysis, deblocking, bufferPool,
+                    bidirectionalPrediction);
             }
             if (arguments.Length >= 2 && arguments[0] == "video-decode-count")
             {

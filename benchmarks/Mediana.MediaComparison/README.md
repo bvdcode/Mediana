@@ -255,12 +255,16 @@ through the public encoder and MPEG-TS writer APIs:
 ```sh
 Mediana.OperationComparison h264-encode input.y4m output.ts 26 0 48
 Mediana.OperationComparison h264-encode input.y4m output.ts 26 4000000 60 cabac rd filter pooled
+Mediana.OperationComparison h264-encode input.y4m output.ts 26 0 60 cabac fast filter pooled adaptive-b
 ```
 
 Arguments select QP, target bits per second (zero selects fixed QP), and the IDR
 interval in frames. Optional arguments select `cavlc`/`cabac`, `fast`/`rd`,
-`unfiltered`/`filter`, and `unpooled`/`pooled`, in that order. Defaults are CAVLC,
-Fast analysis, disabled deblocking and unpooled media buffers. RD requires CABAC.
+`unfiltered`/`filter`, `unpooled`/`pooled` and `ip`/`adaptive-b`, in that order.
+Defaults are CAVLC, Fast analysis, disabled deblocking, unpooled media buffers
+and I/P pictures. RD requires CABAC. `adaptive-b` measures High Profile with
+fixed-quantizer Fast CABAC, temporal quantization and adaptive B-picture
+transforms, matching the options of the corresponding transcode mode.
 Pooling uses the existing caller-owned `MemoryPool<byte>.Shared` allocation path;
 it changes buffer reuse rather than encoded pixels. Both buffer configurations
 must be reported explicitly when comparing allocation totals and peak RSS.

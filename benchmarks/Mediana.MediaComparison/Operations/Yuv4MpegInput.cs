@@ -77,17 +77,17 @@ namespace Mediana.OperationComparison
             return new(input, format, clock.Value);
         }
 
-        public async Task<VideoFrame?> ReadFrameAsync(MediaBufferAllocator allocator)
+        public async ValueTask<VideoFrame?> ReadFrameAsync(MediaBufferAllocator allocator, CancellationToken cancellationToken)
         {
-            int count = await input.ReadAsync(marker.AsMemory(0, 1));
+            int count = await input.ReadAsync(marker.AsMemory(0, 1), cancellationToken);
             if (count == 0) { return null; }
-            await input.ReadExactlyAsync(marker.AsMemory(1));
+            await input.ReadExactlyAsync(marker.AsMemory(1), cancellationToken);
             if (!marker.AsSpan().SequenceEqual("FRAME\n"u8))
             {
                 throw new InvalidDataException("The comparison requires untagged complete YUV4MPEG2 frames.");
             }
             using WritableMediaBuffer writable = allocator.Allocate(bytes);
-            await input.ReadExactlyAsync(writable.Memory);
+            await input.ReadExactlyAsync(writable.Memory, cancellationToken);
             using MediaBuffer data = writable.Publish();
             return new(Format, data, layout, new(index++, Clock), new(1, Clock));
         }

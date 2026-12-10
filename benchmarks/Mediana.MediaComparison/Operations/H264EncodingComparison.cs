@@ -79,7 +79,8 @@ namespace Mediana.OperationComparison
 
         internal static async Task RunAsync(string inputPath, string destination, int quantizer, int bitRate, int keyFrames,
             H264EntropyCoding entropy = H264EntropyCoding.Cavlc, H264MacroblockAnalysis analysis = H264MacroblockAnalysis.Fast,
-            H264DeblockingOptions? deblocking = null, MemoryPool<byte>? bufferPool = null)
+            H264DeblockingOptions? deblocking = null, MemoryPool<byte>? bufferPool = null,
+            H264BidirectionalEncodingOptions? bidirectionalPrediction = null)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(bitRate);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(keyFrames);
@@ -96,47 +97,30 @@ namespace Mediana.OperationComparison
                 EntropyCoding = entropy,
                 MacroblockAnalysis = analysis,
                 Deblocking = deblocking,
+                BidirectionalPrediction = bidirectionalPrediction,
+                TemporalQuantization = bidirectionalPrediction is not null,
                 KeyFrameInterval = TimeSpan.FromSeconds((double)keyFrames * source.Clock.Numerator / source.Clock.Denominator),
                 RateControl = bitRate == 0 ? null : new() { BitRate = bitRate, BufferDuration = TimeSpan.FromSeconds(2) }
             };
-            int pictures = 0;
-            long packetBytes = 0;
+            MediaOperationProgress result;
             await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, FileOptions.Asynchronous);
             using (H264Encoder encoder = H264Encoder.Create(source.Format, source.Clock, allocator, options))
             {
                 await using MpegTsWriter writer = MpegTsWriter.Create(output, [encoder.Stream], allocator);
-                while (await source.ReadFrameAsync(allocator) is VideoFrame frame)
-                {
-                    using (frame)
-                    {
-                        if (encoder.TrySend(frame) != CodecInputStatus.Accepted)
-                        {
-                            throw new InvalidOperationException("The drained encoder did not accept a picture.");
-                        }
-                        using MediaPacket packet = encoder.Receive().Value ?? throw new InvalidDataException("Missing encoded picture.");
-                        packetBytes += packet.Data.Length;
-                        await writer.WritePacketAsync(packet);
-                        pictures++;
-                    }
-                }
-                encoder.CompleteInput();
-                if (encoder.Receive().Status != CodecOutputStatus.EndOfStream)
-                {
-                    throw new InvalidDataException("The encoder did not reach its end.");
-                }
-                await writer.CompleteAsync();
+                result = await MediaOperations.EncodeVideoAsync(token => source.ReadFrameAsync(allocator, token), encoder, writer);
             }
             await output.FlushAsync();
-            if (pictures == 0 || allocator.AllocatedBytes != 0 || input.Position != input.Length)
+            if (!result.IsComplete || result.Frames == 0 || result.Frames != result.Packets ||
+                allocator.AllocatedBytes != 0 || input.Position != input.Length)
             {
-                throw new InvalidDataException("Encoding left unread input, retained media or no output pictures.");
+                throw new InvalidDataException("Encoding did not complete with one packet per input picture and zero retained buffers.");
             }
             watch.Stop();
             cpu = process.TotalProcessorTime - cpu;
             allocated = GC.GetTotalAllocatedBytes(true) - allocated;
             process.Refresh();
             await Console.Out.WriteLineAsync(FormattableString.Invariant(
-                $"pictures={pictures}; packet-bytes={packetBytes}; eof=true; retained-bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}"));
+                $"pictures={result.Frames}; packet-bytes={result.PayloadBytes}; eof=true; retained-bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}"));
         }
     }
 }
