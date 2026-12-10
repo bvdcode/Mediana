@@ -4,7 +4,7 @@ Mediana's target formats and independently tracked operations.
 
 **489 variants · 1107 operations · 28 groups.**
 
-**Existing implementations: 202 variants · 255 operations.** These counts include implemented subsets.
+**Existing implementations: 205 variants · 258 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -27,7 +27,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="image-and-texture-containers"></a>[Image and texture containers](coverage-image-and-texture-containers.md) | 3 | 9 | 3 | 18 |
 | <a id="elementary-streams-and-packet-representations"></a>[Elementary streams and packet representations](coverage-elementary-streams-and-packet-representations.md) | 11 | 16 | 15 | 32 |
 | <a id="jpeg-families-and-monochrome-coding"></a>[JPEG families and monochrome coding](coverage-jpeg-families-and-monochrome-coding.md) | 10 | 23 | 11 | 46 |
-| <a id="web-images-and-modern-still-image-coding"></a>[Web images and modern still-image coding](coverage-web-images-and-modern-still-image-coding.md) | 12 | 26 | 17 | 52 |
+| <a id="web-images-and-modern-still-image-coding"></a>[Web images and modern still-image coding](coverage-web-images-and-modern-still-image-coding.md) | 15 | 26 | 20 | 52 |
 | <a id="raster-files-archives-and-camera-images"></a>[Raster files, archives and camera images](coverage-raster-files-archives-and-camera-images.md) | 28 | 36 | 32 | 74 |
 | <a id="hdr-scientific-images-and-raw-sample-layouts"></a>[HDR, scientific images and raw sample layouts](coverage-hdr-scientific-images-and-raw-sample-layouts.md) | 2 | 16 | 3 | 33 |
 | <a id="gpu-texture-coding"></a>[GPU texture coding](coverage-gpu-texture-coding.md) | 0 | 14 | 0 | 28 |

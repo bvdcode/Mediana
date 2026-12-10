@@ -35,7 +35,7 @@ au,Audio containers,Sun / NeXT AU,Audio container,container,.au .snd,B,discovery
 flac-native,Audio containers,FLAC,Native file framing and metadata,container,.flac,A,flac,FLAC codec operation is tracked separately.
 mp3-file,Audio containers,MP3,Layer III frame stream with metadata,container,.mp3,A,mpeg-audio;metadata,"Writer means framing/metadata and stream copy, not MP3 compression."
 heif-wrapper,Image and texture containers,HEIF,Image item graph and derived items,container,.heif .heic,A,heif,"Current HEIC item graph includes grids, identity, overlays, transforms and alpha."
-avif-wrapper,Image and texture containers,AVIF,HEIF AV1 image item mapping,container,.avif,A,avif,Requires AV1 decoding/encoding in addition to item-graph support.
+avif-wrapper,Image and texture containers,AVIF,HEIF AV1 image item mapping,container,.avif,A,avif,"Reads primary images, derived grids, alpha relationships, explicit and implied extents. [AVIF API](../image-inspection.md#avif)."
 jp2-wrapper,Image and texture containers,JP2,JPEG 2000 Part 1 file format,container,.jp2,A,jpeg2000,Current reader supports a subset of color and channel boxes.
 jpx-wrapper,Image and texture containers,JPX,JPEG 2000 Part 2 file format,container,.jpx .jpf,B,jpeg2000,"Composition, multiple codestreams and additional color/channel mappings."
 mj2-wrapper,Image and texture containers,Motion JPEG 2000,JPEG 2000 Part 3 file format,container,.mj2 .mjp2,C,jpeg2000,
@@ -92,9 +92,9 @@ webp-lossy,Web images and modern still-image coding,WebP,Lossy VP8 image,image-c
 webp-lossless,Web images and modern still-image coding,WebP,Lossless VP8L image,image-codec,.webp,A,webp,"VP8L encoding and decoding preserve straight RGBA8 exactly, including transparent RGB."
 webp-extended,Web images and modern still-image coding,WebP,"Extended RIFF, alpha and metadata",image-codec,.webp,A,webp,"VP8X canvas flags, raw or lossless-compressed ALPH and unchanged ICC/EXIF/XMP payloads."
 webp-animation,Web images and modern still-image coding,WebP,Animated extended WebP,image-codec,.webp,A,webp,"Incremental VP8/VP8L or mixed frames, partial rectangles, blending, disposal, background, loop count and metadata; CLI exports TGS/video sequences."
-avif-still,Web images and modern still-image coding,AVIF,"Still image, Baseline/Advanced profiles",image-codec,.avif,A,avif;av1,Split profile/precision coverage as AV1 implementation grows.
-avif-alpha,Web images and modern still-image coding,AVIF,Auxiliary alpha images,image-codec,.avif,A,avif,
-avif-hdr,Web images and modern still-image coding,AVIF,10/12-bit and HDR presentation,image-codec,.avif,A,avif;av1,"HDR decoding, color preservation and SDR tone mapping are distinct tasks."
+avif-still,Web images and modern still-image coding,AVIF,"Still image, Baseline/Advanced profiles",image-codec,.avif,A,avif;av1,"Decodes AV1 primary image items and derived grids to source-color RGBA8; CLI converts to sRGB."
+avif-alpha,Web images and modern still-image coding,AVIF,Auxiliary alpha images,image-codec,.avif,A,avif,Decodes straight alpha items and derived grids. Premultiplied AVIF remains open.
+avif-hdr,Web images and modern still-image coding,AVIF,10/12-bit and HDR presentation,image-codec,.avif,A,avif;av1,"Decodes 10/12-bit items to source-color RGBA8 with CICP and ICC metadata. CLI supports HDR preview tone mapping of the base image; gain-map application remains open."
 avif-sequence,Web images and modern still-image coding,AVIF,Image sequences / animation,image-codec,.avif .avifs,A,avif,
 heic-main,Web images and modern still-image coding,HEIC,"HEVC Main still-image coding, 8-bit",image-codec,.heic .heif,A,heif;h265,Current intra-only implementation; general inter-frame HEVC is separate.
 heic-main10,Web images and modern still-image coding,HEIC,HEVC Main 10 still-image coding,image-codec,.heic .heif,A,heif;h265,Current implementation reconstructs a supported 10-bit intra subset.

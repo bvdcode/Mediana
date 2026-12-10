@@ -1,0 +1,7 @@
+{
+  "mediana_source_revision": "10c90225",
+  "source_build_sha256": "3eae74d61db5e2e612e6125a8234d830f75b3aede657f35c1c980eb499056faa",
+  "initial_avif_build_sha256": "52bc953310fe91b42ed1dea285f1018d8b17852fde7cdd5a19660a6813ae70ef",
+  "libavif_1_4_2_sha256": "3a8819e60f0fd7c716ef14776085a81c941db354002a9f9a679da38447e5507f",
+  "c_reference_sha256": "9109f60688f728434c3a761078cc0fcb58b1cc090101cb9f9a7a05766a9c380a"
+}

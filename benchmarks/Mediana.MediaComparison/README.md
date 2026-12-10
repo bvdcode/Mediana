@@ -94,6 +94,17 @@ successful process exit alone does not establish conformance or visual equality.
 
 ## Additional operations
 
+The HEIF comparison executable also reads AVIF primary images through the
+public image decoder. `avif_reference.c` uses libavif with dav1d and writes the
+same source-color RGBA8 row format. Select `nearest` or `bilinear` in both
+executables. The reference's optional `scalar-color` selects libavif's own
+color conversion while keeping the same AV1 decoder.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror benchmarks/Mediana.MediaComparison/avif_reference.c \
+  $(pkg-config --cflags --libs libavif) -o artifacts/comparison/avif-reference
+```
+
 `Operations` is a Native AOT consumer of public video, Ogg, spreadsheet and
 animation APIs. It drains complete streams and releases owned frames. Video
 output contains SHA-256 of every visible YUV plane, with its presentation clock;
