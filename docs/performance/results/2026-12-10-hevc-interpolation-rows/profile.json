@@ -1,0 +1,92 @@
+{
+  "method": "ITIMER_PROF process CPU sampling, executable ELF leaf symbols",
+  "interval_microseconds": 2503,
+  "cpus": [
+    2,
+    4
+  ],
+  "samples": [
+    {
+      "input": "AMP_A_Samsung_6.bit",
+      "revision": "eaa44daa",
+      "total": 1630,
+      "interpolation": 349,
+      "row_expansion": 37,
+      "framehash_sha256": "06102bba358d609074fe7241a97b216f737511ec0e3bd379c216cc4f97d9a893",
+      "leaf_samples": {
+        "HevcByteInterpolationFilter__Apply<Int16>": 123,
+        "HevcInterpolationFilter__Apply_0<Int32>": 84,
+        "HevcByteInterpolationFilter__Apply<Int32>": 49,
+        "HevcInterpolation__ExpandRow<UInt8__ByteSampleFormat__Int32>": 34,
+        "HevcInterpolation__FilterRows<UInt8__ByteSampleFormat__Int16__Int16>": 20,
+        "HevcInterpolation__Predict_0<UInt8__ByteSampleFormat__Int16>": 16,
+        "HevcInterpolation__ReadRows<UInt8__ByteSampleFormat__Int32>": 8,
+        "HevcInterpolationFilter__Apply_0<Int16>": 5,
+        "HevcInterpolation__FilterRows<UInt8__ByteSampleFormat__Int16__Int32>": 4,
+        "HevcInterpolation__ExpandRow<UInt8__ByteSampleFormat__Int16>": 3,
+        "HevcInterpolation__TryFilterVertical<UInt8>": 2,
+        "HevcInterpolation__GetWorkingSampleCount": 1
+      }
+    },
+    {
+      "input": "AMP_A_Samsung_6.bit",
+      "revision": "a06ae856",
+      "total": 1581,
+      "interpolation": 285,
+      "row_expansion": 37,
+      "framehash_sha256": "06102bba358d609074fe7241a97b216f737511ec0e3bd379c216cc4f97d9a893",
+      "leaf_samples": {
+        "HevcByteInterpolationFilter__ApplyHorizontal<Int16>": 76,
+        "HevcInterpolationFilter__Apply_0<Int32>": 53,
+        "HevcByteInterpolationFilter__Apply<Int32>": 36,
+        "HevcInterpolation__ExpandRow<UInt8__ByteSampleFormat__Int32>": 35,
+        "HevcByteInterpolationFilter__Apply<Int16>": 26,
+        "HevcByteInterpolationFilter__ApplyHorizontal<Int32>": 20,
+        "HevcInterpolation__Predict_0<UInt8__ByteSampleFormat__Int16>": 12,
+        "HevcInterpolation__FilterRows<UInt8__ByteSampleFormat__Int16__Int16>": 11,
+        "HevcInterpolation__ReadRows<UInt8__ByteSampleFormat__Int32>": 7,
+        "HevcInterpolation__FilterRows<UInt8__ByteSampleFormat__Int16__Int32>": 4,
+        "HevcInterpolation__TryFilterVertical<UInt8>": 2,
+        "HevcInterpolation__ExpandRow<UInt8__ByteSampleFormat__Int16>": 2,
+        "HevcInterpolation__GetWorkingSampleCount": 1
+      }
+    },
+    {
+      "input": "crowd-run-main10.mp4",
+      "revision": "eaa44daa",
+      "total": 2631,
+      "interpolation": 569,
+      "row_expansion": 114,
+      "framehash_sha256": "4126819674ee8d072550bf9aeefa088f6aee7fe3b43aef06682a4f08f89910f4",
+      "leaf_samples": {
+        "HevcInterpolationFilter__Apply_0<Int32>": 211,
+        "HevcInterpolationFilter__Apply_0<Int16>": 178,
+        "HevcInterpolation__ExpandRow<UInt16__WordSampleFormat__Int16>": 109,
+        "HevcInterpolation__Predict_0<UInt16__WordSampleFormat__Int16>": 59,
+        "HevcInterpolation__ExpandRow<UInt16__WordSampleFormat__Int32>": 5,
+        "HevcInterpolation__TryFilterVertical<UInt16>": 5,
+        "HevcInterpolation__GetWorkingSampleCount": 2
+      }
+    },
+    {
+      "input": "crowd-run-main10.mp4",
+      "revision": "a06ae856",
+      "total": 2420,
+      "interpolation": 385,
+      "row_expansion": 10,
+      "framehash_sha256": "4126819674ee8d072550bf9aeefa088f6aee7fe3b43aef06682a4f08f89910f4",
+      "leaf_samples": {
+        "HevcInterpolationFilter__Apply_0<Int16>": 159,
+        "HevcInterpolationFilter__Apply_0<Int32>": 158,
+        "HevcInterpolation__Predict_0<UInt16__WordSampleFormat__Int16>": 25,
+        "HevcInterpolation__FilterRows<UInt16__WordSampleFormat__Int16__Int16>": 22,
+        "HevcInterpolation__ExpandRow<UInt16__WordSampleFormat__Int32>": 7,
+        "HevcInterpolation__FilterRows<UInt16__WordSampleFormat__Int16__Int32>": 5,
+        "HevcInterpolation__TryFilterVertical<UInt16>": 4,
+        "HevcInterpolation__ExpandRow<UInt16__WordSampleFormat__Int16>": 3,
+        "HevcInterpolation__ReadRows<UInt16__WordSampleFormat__Int32>": 1,
+        "HevcInterpolation__GetWorkingSampleCount": 1
+      }
+    }
+  ]
+}

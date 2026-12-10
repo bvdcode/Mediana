@@ -110,7 +110,7 @@ av1-decode-high,av1-obu;av1-high,decode,Complete six-picture Argon AV1 High ten-
 av1-decode-professional,av1-obu;av1-professional,decode,Complete three-picture Argon AV1 Professional twelve-bit 4:2:2 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md
 av1-encode-foreman-main8,mp4-classic;av1-main,encode,300-frame Foreman CIF to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-video-corpus/README.md
 av1-encode-uvg-bosphorus,mp4-classic;av1-main,encode,120-frame 1920×1080 UVG Bosphorus to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,heavy,results/2026-12-06-av1-uvg/README.md
-hevc-decode-main,mp4-classic;hevc-main,decode,Complete 300-frame Foreman CIF HEVC Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-deblocking/README.md
+hevc-decode-main,mp4-classic;hevc-main,decode,Complete 300-frame Foreman CIF HEVC Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-interpolation-rows/README.md
 hevc-decode-main10,mp4-classic;hevc-main10,decode,Complete 300-frame Foreman CIF HEVC Main 10-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
 hevc-decode-itu-main10-initqp,mp4-classic;hevc-main10,decode,Complete 90-frame ITU INITQP Main 10 I/P/B sequence to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-itu/README.md
 hevc-decode-itu-main10-pcm,mp4-classic;hevc-main10,decode,Complete 8-frame ITU Main 10 PCM conformance sequence to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-itu-pcm/README.md
@@ -120,7 +120,7 @@ hevc-decode-itu-dependent-main,mp4-classic;hevc-main,decode,Complete 50-frame IT
 hevc-decode-itu-dependent-main-wavefront,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments and WPP,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
 hevc-decode-itu-dependent-main-tiles,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments and tiles,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
 hevc-decode-fate-dependent-main10-tiles,mp4-classic;hevc-main10,decode,Complete 16-frame FATE Main 10 sequence with dependent segments in tile-row order,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
-hevc-decode-xiph-crowd-main10-1080p,mp4-classic;hevc-main10,decode,Complete 120-frame Xiph Crowd Run 1080p50 Main 10 MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-deblocking/README.md
+hevc-decode-xiph-crowd-main10-1080p,mp4-classic;hevc-main10,decode,Complete 120-frame Xiph Crowd Run 1080p50 Main 10 MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-interpolation-rows/README.md
 hevc-annexb-decode-itu-main10-pcm,hevc-annexb;hevc-main10,decode,Complete ITU Main 10 PCM Annex B stream with eight pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
 hevc-annexb-decode-itu-main10-initqp,hevc-annexb;hevc-main10,decode,Complete ITU Main 10 INITQP Annex B stream with 90 pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
 hevc-annexb-decode-itu-main-wpp,hevc-annexb;hevc-main,decode,Complete ITU Main dependent WPP Annex B stream with 48 pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
@@ -133,7 +133,7 @@ hevc-annexb-decode-itu-bumping,hevc-annexb;hevc-main,decode,Complete ITU HEVC Ma
 hevc-annexb-decode-fate-rap,hevc-annexb;hevc-main,decode,Complete FATE HEVC stream with CRA following EOS and 80 output pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-sequence-boundaries/README.md
 hevc-annexb-decode-fate-nooutprior,hevc-annexb;hevc-main,decode,Complete FATE HEVC stream with CRA output suppression and 40 output pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-sequence-boundaries/README.md
 hevc-annexb-decode-fate-deltaqp,hevc-annexb;hevc-main,decode,Complete 96-picture FATE HEVC stream with random delta QP and EOS/EOB at 1920x1088,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-sequence-boundaries/README.md
-hevc-rext-decode-fate-422p10,hevc-annexb;hevc-main422-10,decode,Complete FATE Main 4:2:2 10 inter stream with CU chroma QP offsets,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-deblocking/README.md
+hevc-rext-decode-fate-422p10,hevc-annexb;hevc-main422-10,decode,Complete FATE Main 4:2:2 10 inter stream with CU chroma QP offsets,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-interpolation-rows/README.md
 hevc-rext-decode-itu-422p10,hevc-annexb;hevc-main422-10,decode,Complete ITU Main 4:2:2 10 conformance revision 2,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-rext-decode-itu-444p8-ccp,hevc-annexb;hevc-main444,decode,"First complete coded video sequence of the ITU 8-bit 4:4:4 conformance stream, with CCP",FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-rext-decode-itu-444p10-ccp,hevc-annexb;hevc-main444-10,decode,"First complete coded video sequence of the ITU 10-bit 4:4:4 conformance stream, with CCP",FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
@@ -168,7 +168,7 @@ hevc-wide-decode-hm-inter-444p16,hevc-annexb;hevc-main444-16,decode,Complete 17-
 hevc-wide-decode-xiph-foreman-444p16,hevc-annexb;hevc-high-throughput-wide,decode,Complete 120-picture Xiph Foreman High Throughput Intra stream with 16-bit 4:4:4 samples,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-wide/README.md
 hevc-rext-decode-itu-y12c8,hevc-annexb;hevc-rext,decode,Complete ITU HEVC 4:4:4 with 12-bit luma and 8-bit chroma,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-mixed-depth/README.md
 hevc-rext-decode-itu-y8c12,hevc-annexb;hevc-rext,decode,Complete ITU HEVC 4:4:4 with 8-bit luma and 12-bit chroma,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-mixed-depth/README.md
-hevc-fate-decode-legacy-amp,hevc-annexb;hevc-legacy-profile0,decode,Complete 60-picture FATE 2560×1600 HEVC stream with asymmetric motion partitions and unspecified profile,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-deblocking/README.md
+hevc-fate-decode-legacy-amp,hevc-annexb;hevc-legacy-profile0,decode,Complete 60-picture FATE 2560×1600 HEVC stream with asymmetric motion partitions and unspecified profile,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-interpolation-rows/README.md
 hevc-fate-decode-legacy-entropy,hevc-annexb;hevc-legacy-profile0,decode,Complete 50-picture FATE HEVC entropy stream with unspecified profile,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
 hevc-fate-decode-legacy-pcm,hevc-annexb;hevc-main10,decode,Complete eight-picture FATE HEVC Main 10 stream with an undersized declared PCM minimum,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
 hevc-fate-decode-reserved-sps,hevc-annexb;hevc-main,decode,Complete 25-picture FATE HEVC Main stream with reserved SPS extension data,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
