@@ -59,9 +59,13 @@ namespace Mediana.Processing
             transform = new(planar, sourceDisplayMatrix, options.OutputPixelFormat ?? DefaultOutput(planar.PixelFormat), allocator);
             if (options.WarningHandler is not null &&
                 inputFormat.PixelFormat is PlanarVideoPixelFormat source &&
-                transform.OutputFormat.PixelFormat is PlanarVideoPixelFormat output && source.BitDepth > output.BitDepth)
+                transform.OutputFormat.PixelFormat is PlanarVideoPixelFormat output &&
+                (source.BitDepth > output.BitDepth || source.ChromaBitDepth > output.ChromaBitDepth))
             {
-                options.WarningHandler($"Source sample precision is reduced from {source.BitDepth} to {output.BitDepth} bits using rounded conversion for the selected output pixel format.");
+                string precision = source.BitDepth == source.ChromaBitDepth && output.BitDepth == output.ChromaBitDepth
+                    ? $"from {source.BitDepth} to {output.BitDepth} bits"
+                    : $"from luma/chroma {source.BitDepth}/{source.ChromaBitDepth} to {output.BitDepth}/{output.ChromaBitDepth} bits";
+                options.WarningHandler($"Source sample precision is reduced {precision} using rounded conversion for the selected output pixel format.");
             }
             VideoFormat geometry = transform.OutputFormat;
             bool align = options.FitEvenDimensions && ((geometry.Width | geometry.Height) & 1) != 0;
@@ -87,6 +91,11 @@ namespace Mediana.Processing
         {
             if (input is not PlanarVideoPixelFormat planar || planar.ColorModel != PlanarColorModel.Yuv ||
                 planar.HorizontalSubsampling == 2 && planar.VerticalSubsampling == 2) { return input; }
+            if (planar.BitDepth != planar.ChromaBitDepth)
+            {
+                return new PlanarVideoPixelFormat($"yuv420p{planar.BitDepth}c{planar.ChromaBitDepth}", PlanarColorModel.Yuv,
+                    planar.BitDepth, 2, 2, planar.AlphaBitDepth, planar.ChromaBitDepth);
+            }
             return planar.BitDepth switch
             {
                 8 => VideoPixelFormat.Yuv420P8,

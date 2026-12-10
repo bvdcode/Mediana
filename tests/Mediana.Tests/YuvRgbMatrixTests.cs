@@ -29,6 +29,20 @@ namespace Mediana.Tests
         }
 
         [Theory]
+        [InlineData(ColorRange.Full)]
+        [InlineData(ColorRange.Limited)]
+        public void YCgCoWithAnAdditionalChromaBitUsesReversibleLifting(ColorRange range)
+        {
+            YuvRgbMatrix matrix = YuvRgbMatrix.CreateForDecoding(Color(MatrixCoefficients.YCgCo, range), 8, 9);
+            (double red, double green, double blue) = matrix.Convert(61, 256 - 53, 256 - 67);
+            int black = range == ColorRange.Limited ? 16 : 0;
+            int span = range == ColorRange.Limited ? 219 : 255;
+            Assert.Equal((55 - black) / (double)span, red, 12);
+            Assert.Equal((35 - black) / (double)span, green, 12);
+            Assert.Equal((122 - black) / (double)span, blue, 12);
+        }
+
+        [Theory]
         [InlineData(MatrixCoefficients.YCgCoRe, 10, ColorRange.Full)]
         [InlineData(MatrixCoefficients.YCgCoRe, 10, ColorRange.Limited)]
         [InlineData(MatrixCoefficients.YCgCoRo, 9, ColorRange.Full)]

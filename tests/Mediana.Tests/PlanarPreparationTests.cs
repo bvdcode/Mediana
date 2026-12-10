@@ -11,11 +11,13 @@ namespace Mediana.Tests
     public class PlanarPreparationTests
     {
         [Theory]
-        [InlineData(8)]
-        [InlineData(10)]
-        [InlineData(12)]
-        [InlineData(16)]
-        public void SamplingOrientationAndPrecisionMatchContinuousCoordinates(int depth)
+        [InlineData(8, 8)]
+        [InlineData(10, 10)]
+        [InlineData(12, 12)]
+        [InlineData(16, 16)]
+        [InlineData(8, 12)]
+        [InlineData(12, 8)]
+        public void SamplingOrientationAndPrecisionMatchContinuousCoordinates(int lumaDepth, int chromaDepth)
         {
             foreach ((int horizontal, int vertical) in new[] { (1, 1), (1, 2), (2, 1), (2, 2) })
             {
@@ -23,10 +25,10 @@ namespace Mediana.Tests
                     (0, 1, 1, 0), (0, 1, -1, 0), (0, -1, 1, 0), (0, -1, -1, 0) })
                 {
                     MediaBufferAllocator allocator = new(65536);
-                    PlanarVideoPixelFormat pixels = new("planar", PlanarColorModel.Yuv, depth, horizontal, vertical);
+                    PlanarVideoPixelFormat pixels = new("planar", PlanarColorModel.Yuv, lumaDepth, horizontal, vertical, 0, chromaDepth);
                     VideoColorInfo color = new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Center);
                     using (VideoFrame input = PlanarSrgbTests.Create(new(7, 5, pixels, color), allocator,
-                        (plane, x, y) => (plane * 31 + x * 13 + y * 19) << (depth - 8)))
+                        (plane, x, y) => (plane * 31 + x * 13 + y * 19) << (pixels.GetPlaneBitDepth(plane) - 8)))
                     {
                         VideoDisplayMatrix matrix = new(a, b, 0, c, d, 0, 0, 0, 1);
                         Yuv420FrameTransform operation = new(input.Format, matrix, VideoPixelFormat.Yuv420P8, allocator);
@@ -34,6 +36,7 @@ namespace Mediana.Tests
                         decimal minimumX = Math.Min(0, 6 * a) + Math.Min(0, 4 * c), minimumY = Math.Min(0, 6 * b) + Math.Min(0, 4 * d);
                         for (int plane = 0; plane < 3; plane++)
                         {
+                            int depth = pixels.GetPlaneBitDepth(plane);
                             for (int y = 0; y < output.Planes[plane].Height; y++)
                             {
                                 ReadOnlySpan<byte> row = output.GetRow(plane, y);

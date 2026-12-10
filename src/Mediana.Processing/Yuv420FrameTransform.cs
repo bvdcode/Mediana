@@ -17,10 +17,11 @@ namespace Mediana.Processing
         private readonly VideoFormat inputFormat;
         private readonly OrthogonalTransform orientation;
         private readonly MediaBufferAllocator allocator;
-        private readonly int inputDepth, outputDepth, inputSubsamplingX, inputSubsamplingY;
+        private readonly PlanarVideoPixelFormat inputPixels;
+        private readonly PlanarVideoPixelFormat outputPixels;
+        private readonly int inputSubsamplingX;
+        private readonly int inputSubsamplingY;
         private readonly bool resampleChroma;
-        private readonly int inputBytes;
-        private readonly int outputBytes;
         private readonly int horizontalPhase;
         private readonly int verticalPhase;
 
@@ -31,8 +32,8 @@ namespace Mediana.Processing
             VideoScanGeometry.RequireProgressive(inputFormat);
             ArgumentNullException.ThrowIfNull(outputPixelFormat);
             ArgumentNullException.ThrowIfNull(allocator);
-            inputDepth = SamplePrecision(inputFormat.PixelFormat); outputDepth = SamplePrecision(outputPixelFormat);
-            PlanarVideoPixelFormat inputPixels = (PlanarVideoPixelFormat)inputFormat.PixelFormat, outputPixels = (PlanarVideoPixelFormat)outputPixelFormat;
+            inputPixels = RequirePlanarYuv(inputFormat.PixelFormat);
+            outputPixels = RequirePlanarYuv(outputPixelFormat);
             if (outputPixels.HorizontalSubsampling != 2 || outputPixels.VerticalSubsampling != 2) { throw new NotSupportedException("YUV420 transform output requires 4:2:0 subsampling."); }
             if (inputPixels.AlphaBitDepth != 0 || outputPixels.AlphaBitDepth != 0)
             {
@@ -40,8 +41,7 @@ namespace Mediana.Processing
             }
             inputSubsamplingX = inputPixels.HorizontalSubsampling; inputSubsamplingY = inputPixels.VerticalSubsampling;
             resampleChroma = inputSubsamplingX != 2 || inputSubsamplingY != 2;
-            inputBytes = inputDepth == 8 ? 1 : 2; outputBytes = outputDepth == 8 ? 1 : 2;
-            if (outputDepth > inputDepth)
+            if (outputPixels.BitDepth > inputPixels.BitDepth || outputPixels.ChromaBitDepth > inputPixels.ChromaBitDepth)
             {
                 throw new NotSupportedException("YUV precision expansion must be performed explicitly by a precision-expansion converter.");
             }
@@ -76,12 +76,17 @@ namespace Mediana.Processing
             ArgumentNullException.ThrowIfNull(input);
             cancellationToken.ThrowIfCancellationRequested();
             ValidateFormat(input.Format);
-            if (orientation == OrthogonalTransform.Identity && inputDepth == outputDepth && !resampleChroma) { return input.WithFormat(OutputFormat); }
+            if (orientation == OrthogonalTransform.Identity && inputPixels == outputPixels) { return input.WithFormat(OutputFormat); }
             PlaneLayout[] planes = OutputFormat.CreateTightLayout();
             using WritableMediaBuffer writable = allocator.Allocate(checked((int)planes[^1].EndOffset));
             for (int plane = 0; plane < planes.Length; plane++)
             {
                 PlaneLayout target = planes[plane];
+                int inputDepth = inputPixels.GetPlaneBitDepth(plane);
+                int outputDepth = outputPixels.GetPlaneBitDepth(plane);
+                int inputBytes = inputPixels.Planes[plane].BytesPerElement;
+                int outputBytes = outputPixels.Planes[plane].BytesPerElement;
+                int outputMaximum = (1 << outputDepth) - 1;
                 for (int y = 0; y < target.Height; y++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -89,7 +94,7 @@ namespace Mediana.Processing
                     if (orientation == OrthogonalTransform.Identity && (plane == 0 || !resampleChroma))
                     {
                         if (inputDepth == outputDepth) { input.GetRow(plane, y).CopyTo(output); }
-                        else { ReduceRow(input.GetRow(plane, y), output, cancellationToken); }
+                        else { ReduceRow(input.GetRow(plane, y), output, inputDepth, outputDepth, outputBytes, cancellationToken); }
                         continue;
                     }
                     for (int x = 0; x < target.RowBytes / outputBytes; x++)
@@ -101,7 +106,7 @@ namespace Mediana.Processing
                         {
                             int sourceX = orientation.SourceX(x, y, inputFormat.Width);
                             int sourceY = orientation.SourceY(x, y, inputFormat.Height);
-                            value = ReadSample(input.GetRow(plane, sourceY), sourceX);
+                            value = ReadSample(input.GetRow(plane, sourceY), sourceX, inputBytes, inputDepth);
                             fractionalBits = 0;
                         }
                         else
@@ -112,12 +117,13 @@ namespace Mediana.Processing
                                 + (orientation.A + orientation.B < 0 ? 2L * (inputFormat.Width - 1) : 0) - horizontalPhase;
                             long sourceY = orientation.C * lumaX + orientation.D * lumaY
                                 + (orientation.C + orientation.D < 0 ? 2L * (inputFormat.Height - 1) : 0) - verticalPhase;
-                            value = Interpolate(input, plane, sourceX, sourceY);
+                            value = Interpolate(input, plane, sourceX, sourceY, inputBytes, inputDepth);
                             fractionalBits = 4;
                         }
                         int shift = fractionalBits + inputDepth - outputDepth;
                         if (shift != 0) { value = (value + (1 << (shift - 1))) >> shift; }
-                        if (outputBytes == 1) { output[x] = (byte)Math.Min(255, value); }
+                        value = Math.Min(outputMaximum, value);
+                        if (outputBytes == 1) { output[x] = (byte)value; }
                         else { MemoryMarshal.Cast<byte, ushort>(output)[x] = (ushort)value; }
                     }
                 }
@@ -127,7 +133,7 @@ namespace Mediana.Processing
             return new(OutputFormat, buffer, planes, input.Timestamp, input.Duration, input.Presentation);
         }
 
-        private int Interpolate(VideoFrame input, int plane, long x, long y)
+        private int Interpolate(VideoFrame input, int plane, long x, long y, int inputBytes, int inputDepth)
         {
             x *= 2 / inputSubsamplingX; y *= 2 / inputSubsamplingY;
             int width = input.Planes[plane].RowBytes / inputBytes;
@@ -140,12 +146,13 @@ namespace Mediana.Processing
             int fractionY = (int)(y & 3);
             ReadOnlySpan<byte> upper = input.GetRow(plane, top);
             ReadOnlySpan<byte> lower = input.GetRow(plane, bottom);
-            int a = ReadSample(upper, left) * (4 - fractionX) + ReadSample(upper, right) * fractionX;
-            int b = ReadSample(lower, left) * (4 - fractionX) + ReadSample(lower, right) * fractionX;
+            int a = ReadSample(upper, left, inputBytes, inputDepth) * (4 - fractionX) + ReadSample(upper, right, inputBytes, inputDepth) * fractionX;
+            int b = ReadSample(lower, left, inputBytes, inputDepth) * (4 - fractionX) + ReadSample(lower, right, inputBytes, inputDepth) * fractionX;
             return a * (4 - fractionY) + b * fractionY;
         }
 
-        private void ReduceRow(ReadOnlySpan<byte> input, Span<byte> output, CancellationToken token)
+        private static void ReduceRow(ReadOnlySpan<byte> input, Span<byte> output, int inputDepth, int outputDepth, int outputBytes,
+            CancellationToken token)
         {
             ReadOnlySpan<ushort> samples = MemoryMarshal.Cast<byte, ushort>(input);
             int x = 0, shift = inputDepth - outputDepth, maximum = (1 << inputDepth) - 1, saturation = (1 << outputDepth) - 1;
@@ -176,7 +183,7 @@ namespace Mediana.Processing
             }
         }
 
-        private int ReadSample(ReadOnlySpan<byte> row, int x)
+        private static int ReadSample(ReadOnlySpan<byte> row, int x, int inputBytes, int inputDepth)
         {
             if (inputBytes == 1) { return row[x]; }
             int value = MemoryMarshal.Cast<byte, ushort>(row)[x];
@@ -195,10 +202,10 @@ namespace Mediana.Processing
             }
         }
 
-        private static int SamplePrecision(VideoPixelFormat format)
+        private static PlanarVideoPixelFormat RequirePlanarYuv(VideoPixelFormat format)
         {
             if (format is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Yuv } planar)
-            { return planar.BitDepth; }
+            { return planar; }
             throw new NotSupportedException("YUV420 transforms require planar integer YUV input.");
         }
     }

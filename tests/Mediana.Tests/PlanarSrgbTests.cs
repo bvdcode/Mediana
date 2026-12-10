@@ -11,6 +11,27 @@ namespace Mediana.Tests
     public class PlanarSrgbTests
     {
         [Theory]
+        [InlineData(12, 8)]
+        [InlineData(8, 12)]
+        [InlineData(10, 12)]
+        public void YuvPlanesWithDifferentPrecisionUseTheirOwnSampleRanges(int lumaDepth, int chromaDepth)
+        {
+            PlanarVideoPixelFormat pixels = new("mixed", PlanarColorModel.Yuv, lumaDepth, 1, 1, 0, chromaDepth);
+            VideoColorInfo color = new(ColorPrimaries.Bt709, TransferFunction.Srgb, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Center);
+            MediaBufferAllocator allocator = new(4096);
+            using VideoFrame input = Create(new(2, 2, pixels, color), allocator,
+                (plane, x, _) => plane switch
+                {
+                    0 => (x == 0 ? 16 : 126) << (lumaDepth - 8),
+                    1 => (x == 0 ? 128 : 184) << (chromaDepth - 8),
+                    2 => 128 << (chromaDepth - 8),
+                    _ => throw new ArgumentOutOfRangeException(nameof(plane))
+                });
+            using VideoFrame output = SrgbConverter.Apply(input, allocator);
+            Assert.Equal(new byte[] { 0, 0, 0, 255, 128, 116, 246, 255 }, output.GetRow(0, 0).ToArray());
+        }
+
+        [Theory]
         [InlineData(8)]
         [InlineData(10)]
         [InlineData(12)]

@@ -7,16 +7,20 @@ namespace Mediana.Processing
 {
     internal readonly record struct YuvSampleRange(double LumaOffset, double LumaScale, double ChromaOffset, double ChromaScale)
     {
-        public static YuvSampleRange Create(ColorRange range, int bitDepth)
+        public static YuvSampleRange Create(ColorRange range, int bitDepth) => Create(range, bitDepth, bitDepth);
+
+        public static YuvSampleRange Create(ColorRange range, int lumaBitDepth, int chromaBitDepth)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(bitDepth, 8);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(bitDepth, 16);
-            int scale = 1 << (bitDepth - 8);
-            int maximum = (1 << bitDepth) - 1;
+            ArgumentOutOfRangeException.ThrowIfLessThan(lumaBitDepth, 8);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(lumaBitDepth, 16);
+            ArgumentOutOfRangeException.ThrowIfLessThan(chromaBitDepth, 8);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(chromaBitDepth, 16);
+            int lumaScale = 1 << (lumaBitDepth - 8);
+            int chromaScale = 1 << (chromaBitDepth - 8);
             return range switch
             {
-                ColorRange.Limited => new(16 * scale, 219 * scale, 128 * scale, 224 * scale),
-                ColorRange.Full => new(0, maximum, 128 * scale, maximum),
+                ColorRange.Limited => new(16 * lumaScale, 219 * lumaScale, 128 * chromaScale, 224 * chromaScale),
+                ColorRange.Full => new(0, (1 << lumaBitDepth) - 1, 128 * chromaScale, (1 << chromaBitDepth) - 1),
                 ColorRange.Unspecified => throw new NotSupportedException("YCbCr conversion requires an explicit color range."),
                 _ => throw new ArgumentOutOfRangeException(nameof(range))
             };

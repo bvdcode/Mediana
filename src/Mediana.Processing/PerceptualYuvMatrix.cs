@@ -21,9 +21,9 @@ namespace Mediana.Processing
 
         public static bool ProducesLinearRgb => true;
 
-        public PerceptualYuvMatrix(VideoColorInfo color, int bitDepth)
+        public PerceptualYuvMatrix(VideoColorInfo color, int lumaBitDepth, int chromaBitDepth)
         {
-            range = YuvSampleRange.Create(color.Range, bitDepth);
+            range = YuvSampleRange.Create(color.Range, lumaBitDepth, chromaBitDepth);
             (encodedToLms, lmsToRgb, transfer) = (color.Matrix, color.Transfer, color.Primaries) switch
             {
                 (MatrixCoefficients.ICtCp, TransferFunction.Pq, ColorPrimaries.Bt2020) => (IctcpPqToLms, IctcpLmsToRgb, HdrTransfer.Pq),
