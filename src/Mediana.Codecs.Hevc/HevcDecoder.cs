@@ -35,7 +35,8 @@ namespace Mediana.Codecs.Hevc
                 if (unit.Slices.Count != 0) { DecodePicture(unit.Slices, input, cancellationToken); }
                 if (unit.EndSequence || unit.EndStream)
                 {
-                    frames.Drain(); references.Dispose(); references = new();
+                    if (unit.EndStream) { frames.Drain(); }
+                    references.Dispose(); references = new();
                     orderCounter = null; firstPicture = true; noRaslOutput = false;
                 }
                 cancellationToken.ThrowIfCancellationRequested();
@@ -63,7 +64,7 @@ namespace Mediana.Codecs.Hevc
             if (beginSequence)
             {
                 references.Dispose(); references = new();
-                frames.BeginSequence(first.NoOutputOfPriorPictures);
+                frames.BeginSequence(first.NalType == 21 || first.NoOutputOfPriorPictures);
             }
             HevcReferenceSet selected = references.Select(first.References, order, log2Order);
             SequenceParameters sequence = first.Picture.Sequence;

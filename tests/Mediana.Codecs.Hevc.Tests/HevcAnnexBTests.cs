@@ -106,7 +106,7 @@ namespace Mediana.Codecs.Hevc.Tests
                     output.Write(unit.Encoded.Span);
                 }
             }
-            output.Write(new byte[] { 0, 0, 1, 0x48, 1, 0x80, 0, 0, 1, 0x4a, 1, 0x80, 0, 0 });
+            output.Write(new byte[] { 0, 0, 1, 0x48, 1, 0, 0, 1, 0x4a, 1, 0, 0 });
             return (output.ToArray(), count);
         }
     }

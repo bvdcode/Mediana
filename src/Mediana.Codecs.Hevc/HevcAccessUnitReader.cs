@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Formats.Video;
+
 namespace Mediana.Codecs.Hevc
 {
     internal static class HevcAccessUnitReader
@@ -29,7 +31,10 @@ namespace Mediana.Codecs.Hevc
                         slices.Add(slice); break;
                     case 33 or 34: configuration = configuration.WithParameter(nal, options); break;
                     case 36 or 37:
-                        HevcSyntax.TrailingBits(HevcSyntax.Open(nal, nal.Type));
+                        if (nal.Bytes.Count != HevcNalHeader.Length)
+                        {
+                            throw new InvalidDataException("HEVC sequence and bitstream end markers must have an empty payload.");
+                        }
                         if (nal.Type == 36) { endSequence = true; }
                         else { endStream = true; }
                         break;
