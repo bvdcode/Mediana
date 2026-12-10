@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.IO.Compression;
+using System.Security.Cryptography;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
@@ -24,14 +25,7 @@ namespace Mediana.Codecs.Hevc.Tests
         {
             string fixture = Path.Combine(AppContext.BaseDirectory, "Data", name);
             (byte[] annexB, int count) = await MakeAnnexBAsync(fixture + ".mp4");
-            HevcElementaryReaderFactory elementary = new();
-            MediaEngine engine = new MediaEngineBuilder()
-                .AddContainer(elementary)
-                .AddContainer(new H264ElementaryReaderFactory())
-                .AddContainer(new Mpeg2ElementaryReaderFactory())
-                .AddStreamMetadataReader(new HevcStreamMetadataReader())
-                .AddVideoDecoder(new HevcDecoderFactory())
-                .Build();
+            MediaEngine engine = CreateEngine();
 
             await using ShortReadSource probe = new(annexB);
             MediaInfo info = await engine.ProbeAsync(probe);
@@ -68,12 +62,61 @@ namespace Mediana.Codecs.Hevc.Tests
         }
 
         [Fact]
+        public async Task HighThroughputWithAlignedBypassReconstructsTheHmEncoderPictures()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "high-throughput-444p10.hevc");
+            byte[] annexB = await File.ReadAllBytesAsync(path);
+            MediaEngine engine = CreateEngine();
+            await using ShortReadSource probe = new(annexB);
+            MediaInfo info = await engine.ProbeAsync(probe);
+            VideoStreamMetadata metadata = Assert.IsType<VideoStreamMetadata>(info.StreamMetadata[0]);
+            VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
+            Assert.Equal("High Throughput", configuration.CodecProfile?.Name);
+            Assert.Equal(VideoPixelFormat.Yuv444P10, configuration.PixelFormat);
+
+            using IncrementalHash digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using ShortReadSource source = new(annexB);
+            int frames = 0;
+            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), streamIndex: 0))
+            {
+                while (await session.ReadFrameAsync() is VideoFrame frame)
+                {
+                    using (frame)
+                    {
+                        for (int plane = 0; plane < frame.Planes.Count; plane++)
+                        {
+                            for (int row = 0; row < frame.Planes[plane].Height; row++)
+                            {
+                                digest.AppendData(frame.GetRow(plane, row));
+                            }
+                        }
+                    }
+                    frames++;
+                }
+            }
+            Assert.Equal(6, frames);
+            Assert.Equal("b2cc1b3b1e44b50dd4ae2c96ebb52cea6e33b13a2629fd7f0e2bb8a01daa1053",
+                Convert.ToHexStringLower(digest.GetHashAndReset()));
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public void CabacPaddingAllowsATerminalEmulationPreventionByteOnlyInVclNals()
         {
             NalPayload slice = new(new byte[] { 0x26, 1, 0x80, 0, 0, 3 });
             Assert.Equal(new byte[] { 0x26, 1, 0x80, 0, 0 }, slice.Bytes.ToArray());
             Assert.Throws<InvalidDataException>(() => new NalPayload(new byte[] { 0x42, 1, 0x80, 0, 0, 3 }));
         }
+
+        private static MediaEngine CreateEngine() =>
+            new MediaEngineBuilder()
+                .AddContainer(new HevcElementaryReaderFactory())
+                .AddContainer(new H264ElementaryReaderFactory())
+                .AddContainer(new Mpeg2ElementaryReaderFactory())
+                .AddStreamMetadataReader(new HevcStreamMetadataReader())
+                .AddVideoDecoder(new HevcDecoderFactory())
+                .Build();
 
         private static async Task<(byte[] AnnexB, int Count)> MakeAnnexBAsync(string filename)
         {

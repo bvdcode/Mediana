@@ -28,6 +28,14 @@ The x265 settings are
 `pools=none:frame-threads=1:wpp=0:keyint=12:min-keyint=12:scenecut=0:bframes=2:repeat-headers=0`.
 The test hashes one native ten-bit luma plane per picture in display order.
 
+`high-throughput-444p10.hevc` contains six 96×80 synthetic ten-bit 4:4:4
+pictures from FFmpeg `testsrc2=s=96x80:r=12,noise=alls=4:allf=t:all_seed=42`.
+HM 18.0 encodes the `yuv444p10le` input with
+`cfg/encoder_intra_high_throughput_rext.cfg`, QP 24,
+`MaxBitDepthConstraint=16`, `AlignCABACBeforeBypass=1` and `ExtendedPrecision=1`.
+The input, internal and reconstruction depths are ten bits. The test
+compares all visible samples with the encoder reconstruction digest.
+
 `interpolation.bin.gz` contains 1,280 HM-18.0 predictions: both bit depths, every quarter-luma and eighth-chroma phase, rectangles from 4x4 through 64x16 and 48x48, interior and extended picture borders. The reference stores unrounded fourteen-bit values without the HM internal offset. Decompressed header `HEVCINT1` is followed by the 32-bit case count. Each case stores ten 32-bit integers (depth, chroma flag, source width/height, source x/y, fractional x/y, block width/height), unsigned 16-bit source samples and signed 32-bit output values. Fields are little endian.
 
 SHA-256: `bbd3ce2b6d3c44b127a5b6a5cc42a39e512ce362afc3e9e62fb874b20300daf1`.
