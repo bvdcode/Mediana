@@ -1,0 +1,291 @@
+{
+  "revision": "f8113706",
+  "mediana_sha256": "2de2bda35c428de87a515e25293369f3be845538f9537be0d815f46a14464e5e",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp8-decode-fate-webm-alpha",
+      "description": "Decode the original 320\u00d7213 FATE WebM with its independent VP8 alpha plane",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "vp8_alpha/vp8_video_with_alpha.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "86868f1098a8f89ea781786260fd7b0c791451857aa13ed82dbe62fb9502a209"
+    },
+    {
+      "id": "vp8-decode-fate-dash-360",
+      "description": "Decode the complete 640\u00d7360 FATE VP8 DASH WebM",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "vp8/dash_video1.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "id": "vp8-decode-fate-dash-360-before",
+      "description": "Decode the complete 640\u00d7360 FATE VP8 DASH WebM before and after the alpha support change",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "vp8/dash_video1.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "id": "vp8-decode-fate-dash-240",
+      "description": "Decode the complete 320\u00d7240 FATE VP8 DASH WebM",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "vp8/dash_video4.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    },
+    {
+      "id": "vp8-decode-fate-dash-240-before",
+      "description": "Decode the complete 320\u00d7240 FATE VP8 DASH WebM before and after the alpha support change",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "vp8/dash_video4.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp8-decode-fate-webm-alpha",
+      "filename": "vp8_alpha/vp8_video_with_alpha.webm",
+      "bytes": 238011,
+      "sha256": "86868f1098a8f89ea781786260fd7b0c791451857aa13ed82dbe62fb9502a209"
+    },
+    {
+      "case": "vp8-decode-fate-dash-360",
+      "filename": "vp8/dash_video1.webm",
+      "bytes": 1116098,
+      "sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "case": "vp8-decode-fate-dash-360-before",
+      "filename": "vp8/dash_video1.webm",
+      "bytes": 1116098,
+      "sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "case": "vp8-decode-fate-dash-240",
+      "filename": "vp8/dash_video4.webm",
+      "bytes": 871646,
+      "sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    },
+    {
+      "case": "vp8-decode-fate-dash-240-before",
+      "filename": "vp8/dash_video4.webm",
+      "bytes": 871646,
+      "sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    }
+  ]
+}

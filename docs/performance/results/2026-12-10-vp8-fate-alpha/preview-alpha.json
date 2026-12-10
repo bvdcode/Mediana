@@ -1,0 +1,18 @@
+[
+  {
+    "pts_ms": 1,
+    "width": 320,
+    "height": 213,
+    "alpha_sha256": "6c6233fee1ebe774669c316f6a92401e9f98d05eb7cacaeadd07265b613ededf",
+    "alpha_samples": 68160,
+    "non_opaque_samples": 65412
+  },
+  {
+    "pts_ms": 1700,
+    "width": 320,
+    "height": 213,
+    "alpha_sha256": "a0a1eb1e71b444041fc7925f95038a77209c31298036c0e59d2950158c344e2b",
+    "alpha_samples": 68160,
+    "non_opaque_samples": 66513
+  }
+]

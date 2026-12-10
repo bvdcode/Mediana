@@ -381,3 +381,6 @@ avif-uvg-4k-bilinear-coded-rows,avif-wrapper;avif-still;avif-hdr,decode,"Complet
 av1-decode-fate-raw-obu-rgb,av1-obu;av1-high,decode,"Complete FATE decode to native frame hashes: High RGB low-overhead OBU, 256×256",FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-av1-fate-framing/README.md
 av1-decode-fate-annexb,av1-annexb;av1-main,decode,"Complete FATE decode to native frame hashes: Main Annex B, 300×300",FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-av1-fate-framing/README.md
 av1-decode-fate-matroska-base,matroska-indexed;av1-main,decode,"Complete FATE decode to native frame hashes: Main Matroska with LCEVC side data, 428×240",FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-av1-fate-framing/README.md
+vp8-decode-fate-webm-alpha,webm-file;vp8-alpha,decode,Complete original FATE VP8 decode: 320×213 WebM with color and alpha,FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-fate-alpha/README.md
+vp8-decode-fate-dash-360,webm-file;vp8,decode,Complete original FATE VP8 decode: 640×360 DASH color,FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-fate-alpha/README.md
+vp8-decode-fate-dash-240,webm-file;vp8,decode,Complete original FATE VP8 decode: 320×240 DASH color,FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-fate-alpha/README.md

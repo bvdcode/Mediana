@@ -11,7 +11,7 @@ matroska-indexed,read,partial,partial,partial,planned,planned,partial,../matrosk
 matroska-indexed,write,planned,planned,planned,planned,planned,planned,
 matroska-live,read,planned,planned,planned,planned,planned,planned,
 matroska-live,write,planned,planned,planned,planned,planned,planned,
-webm-file,read,partial,partial,partial,planned,planned,partial,../vp8.md;../../tests/Mediana.Tests/Data/Vp8/README.md
+webm-file,read,partial,partial,partial,planned,planned,partial,../vp8.md;../../tests/Mediana.Tests/Data/Vp8/README.md;../performance/results/2026-12-10-vp8-fate-alpha/README.md
 webm-file,write,planned,planned,planned,planned,planned,planned,
 webm-live,read,planned,planned,planned,planned,planned,planned,
 webm-live,write,planned,planned,planned,planned,planned,planned,
@@ -423,8 +423,10 @@ vvc-main444,decode,planned,planned,planned,planned,planned,planned,
 vvc-main444,encode,planned,planned,planned,planned,planned,planned,
 vvc-multilayer,decode,planned,planned,planned,planned,planned,planned,
 vvc-multilayer,encode,planned,planned,planned,planned,planned,planned,
-vp8,decode,partial,partial,partial,partial,partial,partial,../vp8.md;../../tests/Mediana.Tests/Data/Vp8/README.md
+vp8,decode,partial,partial,partial,partial,partial,partial,../vp8.md;../../tests/Mediana.Tests/Data/Vp8/README.md;../performance/results/2026-12-10-vp8-fate-alpha/README.md
 vp8,encode,planned,planned,planned,planned,planned,planned,
+vp8-alpha,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-10-vp8-fate-alpha/README.md;../vp8.md
+vp8-alpha,encode,planned,planned,planned,planned,planned,planned,
 vp9-p0,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-06-video-formats/README.md
 vp9-p0,encode,planned,planned,planned,planned,planned,planned,
 vp9-p1,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-06-vp9-fate-profiles/README.md
