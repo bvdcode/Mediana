@@ -20,11 +20,12 @@ namespace Mediana.OperationComparison
                 int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 return Av1EncodingComparison.RunAsync(arguments[1], arguments[2], frames);
             }
-            if (arguments.Length == 5 && arguments[0] == "av1-encode")
+            if (arguments.Length is 5 or 6 && arguments[0] == "av1-encode")
             {
                 int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 int quantizer = int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture);
-                return Av1EncodingComparison.RunAsync(arguments[1], arguments[2], frames, quantizer);
+                int interval = arguments.Length == 6 ? int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture) : 1;
+                return Av1EncodingComparison.RunAsync(arguments[1], arguments[2], frames, quantizer, interval);
             }
             if (arguments.Length is 4 or 5 && arguments[0] == "h264-baseline-transcode")
             {

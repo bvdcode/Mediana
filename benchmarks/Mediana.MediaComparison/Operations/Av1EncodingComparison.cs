@@ -14,13 +14,14 @@ namespace Mediana.OperationComparison
 {
     internal static class Av1EncodingComparison
     {
-        internal static async Task RunAsync(string inputPath, string outputPath, int frameCount, int? quantizerIndex = null)
+        internal static async Task RunAsync(string inputPath, string outputPath, int frameCount, int? quantizerIndex = null, int keyFrameInterval = 1)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameCount);
             MediaBufferAllocator allocator = new(512L * 1024 * 1024, MemoryPool<byte>.Shared);
             await using FileStream source = File.OpenRead(inputPath);
             Yuv4MpegInput input = await Yuv4MpegInput.OpenAsync(source);
-            IVideoEncoderFactory factory = quantizerIndex is int quantizer ? new Av1EncoderFactory(quantizer) : new Av1LosslessEncoderFactory();
+            IVideoEncoderFactory factory = quantizerIndex is int quantizer
+                ? new Av1EncoderFactory(quantizer, keyFrameInterval) : new Av1LosslessEncoderFactory();
             using IMediaEncoder<VideoFrame> encoder = factory.Create(input.Format, input.Clock, allocator);
             await using FileStream output = new(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using IContainerWriter? writer = quantizerIndex is not null ? new Mp4WriterFactory().Create(output, [encoder.Stream], allocator) : null;

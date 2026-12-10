@@ -7,6 +7,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| AV1 Main encoding with periodic key pictures | FFmpeg 6.1.1 / libaom and Mediana independent-picture encoding | [Matched-size and matched-PSNR measurements](results/2026-12-10-av1-inter-encode/README.md) |
 | Quantized AV1 Main MP4 on Xiph Foreman, Xiph Ducks Take Off and UVG Bosphorus | FFmpeg 6.1.1 / libaom | [Independent quality and payload comparisons](results/2026-12-10-av1-quantized-encode/README.md) |
 | AV1 Main lossless intra encoder on Xiph Foreman, Xiph Ducks Take Off and UVG Bosphorus | FFmpeg 6.1.1 / libaom and earlier Mediana | [Paired timings, OBU size and exact decoded sample verification](results/2026-12-10-av1-lossless-encode/README.md) |
 | AV1 Main 8-bit encoder reference on UVG Bosphorus and Xiph Ducks Take Off | FFmpeg 6.1.1 / libaom | [CPU, elapsed time, peak RSS, compressed size, PSNR and SSIM](results/2026-12-10-av1-encode-reference/README.md) |

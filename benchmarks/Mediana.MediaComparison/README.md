@@ -274,14 +274,15 @@ write YUV1D through `video-corpus-av1-tiles-yuv1d input.obu output.yuv anchor-co
 
 ```sh
 Mediana.OperationComparison av1-lossless-encode input.y4m output.obu 120
-Mediana.OperationComparison av1-encode input.y4m output.mp4 120 112
+Mediana.OperationComparison av1-encode input.y4m output.mp4 120 112 60
 ```
 
 Both operations read the requested number of progressive 8-bit 4:2:0 frames
 through the same YUV4MPEG2 input as the H.264 comparison. The lossless command
 writes low-overhead AV1 temporal units. The MP4 command uses the supplied
 quantizer index and writes an indexed MP4 through the library container
-writer. Compare compressed payload and file bytes, CPU, elapsed time and
+writer. The optional final argument sets the key-picture interval in frames.
+Omit it to encode every picture independently. Compare compressed payload and file bytes, CPU, elapsed time and
 peak RSS. For quantized output, validate native decoded samples against an
 independent decoder and measure PSNR and SSIM against the source.
 
