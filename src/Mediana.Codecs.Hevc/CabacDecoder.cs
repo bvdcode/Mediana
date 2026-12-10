@@ -80,6 +80,16 @@ namespace Mediana.Codecs.Hevc
             return value;
         }
 
+        public void AlignBypass()
+        {
+            EnsureActive();
+            if (offset >= 256)
+            {
+                throw new InvalidDataException("CABAC offset exceeds the aligned bypass range.");
+            }
+            range = 256;
+        }
+
         public uint ReadBypassBits(int count)
         {
             if ((count < 0) || (count > 32))

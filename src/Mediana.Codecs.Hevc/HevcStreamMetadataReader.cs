@@ -26,7 +26,7 @@ namespace Mediana.Codecs.Hevc
             }
             if (stream.Format != StreamFormats.Hevc) { return null; }
             HevcDecoderConfiguration record = HevcDecoderConfiguration.Read(stream.Configuration);
-            if (record.ProfileSpace != 0 || record.Profile is not (1 or 2 or 3 or 4)) { return null; }
+            if (record.ProfileSpace != 0 || !HevcSyntax.IsSupportedProfile(record.Profile)) { return null; }
             List<VideoStreamConfiguration> configurations = [];
             foreach (HevcNalArray array in record.Arrays)
             {
@@ -56,6 +56,7 @@ namespace Mediana.Codecs.Hevc
                 2 => "Main 10",
                 3 => "Main Still Picture",
                 4 => "Range Extensions",
+                5 => "High Throughput",
                 _ => string.Concat("Profile ", sequence.Profile.ToString(CultureInfo.InvariantCulture))
             };
             string? level = levelIdc != 0 ? (levelIdc / 30m).ToString("0.#", CultureInfo.InvariantCulture) : null;

@@ -62,13 +62,15 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
+        public static bool IsSupportedProfile(int profile) => profile is >= 1 and <= 5;
+
         public static int ProfileTierLevel(BitReader reader, int maxSubLayer, out int level)
         {
             reader.SkipBits(3);
             int profile = reader.Read(5);
             reader.SkipBits(32 + 48);
             level = reader.Read(8);
-            if ((profile < 1) || (profile > 4))
+            if (!IsSupportedProfile(profile))
             {
                 throw new UnsupportedHevcFeatureException("HEVC profile " + profile);
             }
@@ -116,12 +118,9 @@ namespace Mediana.Codecs.Hevc
             bool intraSmoothingDisabled = reader.ReadFlag();
             bool highPrecisionOffsets = reader.ReadFlag();
             bool persistentRice = reader.ReadFlag();
-            if (reader.ReadFlag())
-            {
-                throw new UnsupportedHevcFeatureException("HEVC CABAC bypass alignment");
-            }
+            bool bypassAlignment = reader.ReadFlag();
             return new(rotation, transformSkipContexts, implicitRdpcm, explicitRdpcm, extendedPrecision, intraSmoothingDisabled,
-                highPrecisionOffsets, persistentRice);
+                highPrecisionOffsets, persistentRice, bypassAlignment);
         }
     }
 }

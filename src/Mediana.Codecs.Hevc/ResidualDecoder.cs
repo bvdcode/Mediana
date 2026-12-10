@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.IO;
 
@@ -18,6 +19,7 @@ namespace Mediana.Codecs.Hevc
     internal class ResidualDecoder(HevcCabacReader reader, PictureParameters picture)
     {
         private const uint InitialGroupLevels = 0x55555555;
+        private const uint GreaterOneLevelMask = 0xAAAAAAAA;
         private readonly HevcSequenceRangeExtension range = picture.Sequence.RangeExtension;
         private readonly HevcTransformPrecision precision = picture.Sequence.TransformPrecision;
         private readonly bool fullResolutionChroma = picture.Sequence.ChromaFormat == 3;
@@ -109,6 +111,10 @@ namespace Mediana.Codecs.Hevc
             int group, int component, bool hideSign, int riceClass, ref int previousGreater)
         {
             uint levels = ReadGreaterFlags(positions.Length, group, component, ref previousGreater, out int firstGreater);
+            if (range.BypassAlignment && HasEscapeData(positions.Length, levels, firstGreater))
+            {
+                reader.AlignBypass();
+            }
 
             bool hidden = hideSign && ((positions[0] - positions[positions.Length - 1]) > 3);
             int signCount = positions.Length - (hidden ? 1 : 0);
@@ -155,6 +161,10 @@ namespace Mediana.Codecs.Hevc
                 output[scan[positions[i]]] = signed;
             }
         }
+
+        private static bool HasEscapeData(int count, uint levels, int firstGreater) =>
+            count > 8 || BitOperations.PopCount(levels & GreaterOneLevelMask) > 1 ||
+            firstGreater >= 0 && ((levels >> (2 * firstGreater)) & 3) == 3;
 
         private int LastPrefix(int log2Size, int component, CabacElement element)
         {

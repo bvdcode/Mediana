@@ -5,5 +5,5 @@ namespace Mediana.Codecs.Hevc
 {
     internal readonly record struct HevcSequenceRangeExtension(bool TransformSkipRotation, bool TransformSkipContexts,
         bool ImplicitRdpcm, bool ExplicitRdpcm, bool ExtendedPrecision, bool IntraSmoothingDisabled,
-        bool HighPrecisionOffsets, bool PersistentRice);
+        bool HighPrecisionOffsets, bool PersistentRice, bool BypassAlignment);
 }

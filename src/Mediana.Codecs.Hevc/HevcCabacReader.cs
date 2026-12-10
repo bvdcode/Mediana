@@ -82,6 +82,7 @@ namespace Mediana.Codecs.Hevc
             return decoder.ReadBin(ref contexts.AsSpan(start, groups[group + 1] - start)[index]);
         }
 
+        public void AlignBypass() => decoder.AlignBypass();
         public bool Bypass() => decoder.ReadBypass();
         public int Bits(int count) => unchecked((int)decoder.ReadBypassBits(count));
         public bool Termination() => decoder.ReadTermination();

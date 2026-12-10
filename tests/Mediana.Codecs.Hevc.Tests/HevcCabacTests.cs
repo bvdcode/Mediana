@@ -14,6 +14,22 @@ namespace Mediana.Codecs.Hevc.Tests
         }
 
         [Fact]
+        public void AlignedBypassPreservesLookaheadAndDoesNotConsumeAnAlignmentByte()
+        {
+            BitReader bits = new(new ArraySegment<byte>([0x52, 0xbe, 0x71]));
+            CabacDecoder decoder = new(bits);
+
+            decoder.AlignBypass();
+
+            Assert.Equal(256, decoder.Range);
+            Assert.Equal(165, decoder.Offset);
+            Assert.Equal(9ul, bits.GetBitPosition());
+            Assert.Equal(165u, decoder.ReadBypassBits(8));
+            Assert.Equal(124, decoder.Offset);
+            Assert.Equal(17ul, bits.GetBitPosition());
+        }
+
+        [Fact]
         public void EntropyLoopDoesNotAllocateWorkingStorage()
         {
             string root = Path.Combine(AppContext.BaseDirectory, "Data");
