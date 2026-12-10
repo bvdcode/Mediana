@@ -18,4 +18,5 @@
 | <a id="caf"></a>`caf` | Core Audio Format — Chunked audio container | .caf | R □ · W □ | B | [caf](sources.md#caf) | — |
 | <a id="au"></a>`au` | Sun / NeXT AU — Audio container | .au .snd | R □ · W □ | B | [discovery](sources.md#discovery) | — |
 | <a id="flac-native"></a>`flac-native` | FLAC — Native file framing and metadata | .flac | R ◐ · W □ | A | FLAC codec operation is tracked separately. [flac](sources.md#flac) | [Audio codec and processing performance (2)](../performance/audio.md#flac-track) |
+| <a id="flac-id3v2"></a>`flac-id3v2` | FLAC — Native framing after a leading ID3v2 tag | .flac | R □ · D □ | B | The leading identification belongs to the metadata tag. Media recognition must inspect the FLAC signature after the tag. [flac](sources.md#flac), [metadata](sources.md#metadata) | [flac-decode-id3v2](../performance/containers.md#flac-decode-id3v2) |
 | <a id="mp3-file"></a>`mp3-file` | MP3 — Layer III frame stream with metadata | .mp3 | R ◐ · W □ | A | Writer means framing/metadata and stream copy, not MP3 compression. [mpeg-audio](sources.md#mpeg-audio), [metadata](sources.md#metadata) | [mp3-long](../performance/audio.md#mp3-long) |

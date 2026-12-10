@@ -1,0 +1,344 @@
+{
+  "revision": "cd4ccbaa",
+  "mediana_sha256": "36bda6b07db7199bc6382e3ae771c3fae8bf82821eaae68eb05b3413a70fb4c4",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 7,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "flac-decode-ogg",
+      "input": "01_-_dungeon.ogg",
+      "output_extension": ".bin",
+      "description": "Complete 84.6-second stereo FLAC-in-Ogg 1.0 to interleaved S32LE",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "flac",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_s32le",
+          "-f",
+          "s32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "be67d426aa7f4f5e44788527a5e1a013fd91a03c57ed1509b384f6eee96cabba"
+    },
+    {
+      "id": "flac-decode-ogg-192k",
+      "input": "24-bit-192khz.ogg",
+      "output_extension": ".bin",
+      "description": "Complete 192 kHz stereo 24-bit FLAC bitstream in Ogg",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "flac",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_s32le",
+          "-f",
+          "s32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1ff1956a77bbab30a426ef077aa945eb62f3bf0dc08c34702936de0ed6026950"
+    },
+    {
+      "id": "flac-decode-ogg-24bit",
+      "input": "seq-24bit.ogg",
+      "output_extension": ".bin",
+      "description": "Complete 48 kHz stereo 24-bit FATE FLAC bitstream in Ogg",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "flac",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_s32le",
+          "-f",
+          "s32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "e088675b960fe3f34d3f679832e548716c516bf2aeac8ff5cf991aebf0cf1c5e"
+    },
+    {
+      "id": "flac-decode-ogg-rice2",
+      "input": "24-bit_96kHz_RICE2_pop.ogg",
+      "output_extension": ".bin",
+      "description": "96 kHz stereo 24-bit FLAC Rice2 example in Ogg",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "flac",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_s32le",
+          "-f",
+          "s32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "baf194db05ad390dfee44cfcc56beb902c480c4d783d590aa221be9b32e0d2fe"
+    },
+    {
+      "id": "flac-decode-ogg-mono",
+      "input": "short.ogg",
+      "output_extension": ".bin",
+      "description": "Complete 11.025 kHz 16-bit mono FLAC in Ogg",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "flac",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_s32le",
+          "-f",
+          "s32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "9dfba4e383197f7700767134bd403a0344dc3b961c216db2d81781c1665d6ed7"
+    },
+    {
+      "id": "flac-decode-ogg-six-channel",
+      "input": "51.ogg",
+      "output_extension": ".bin",
+      "description": "Complete 48 kHz six-channel 16-bit FLAC track in Ogg",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-c:a",
+          "flac",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-c:a",
+          "pcm_s32le",
+          "-f",
+          "s32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "9c9f915374359c7337df830f3e13d0d5106eec9dca1a2c4ba45114a3589fbc84"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "flac-decode-ogg",
+      "filename": "01_-_dungeon.ogg",
+      "bytes": 6197323,
+      "sha256": "be67d426aa7f4f5e44788527a5e1a013fd91a03c57ed1509b384f6eee96cabba"
+    },
+    {
+      "case": "flac-decode-ogg-192k",
+      "filename": "24-bit-192khz.ogg",
+      "bytes": 2906450,
+      "sha256": "1ff1956a77bbab30a426ef077aa945eb62f3bf0dc08c34702936de0ed6026950"
+    },
+    {
+      "case": "flac-decode-ogg-24bit",
+      "filename": "seq-24bit.ogg",
+      "bytes": 4410943,
+      "sha256": "e088675b960fe3f34d3f679832e548716c516bf2aeac8ff5cf991aebf0cf1c5e"
+    },
+    {
+      "case": "flac-decode-ogg-rice2",
+      "filename": "24-bit_96kHz_RICE2_pop.ogg",
+      "bytes": 1707678,
+      "sha256": "baf194db05ad390dfee44cfcc56beb902c480c4d783d590aa221be9b32e0d2fe"
+    },
+    {
+      "case": "flac-decode-ogg-mono",
+      "filename": "short.ogg",
+      "bytes": 12444,
+      "sha256": "9dfba4e383197f7700767134bd403a0344dc3b961c216db2d81781c1665d6ed7"
+    },
+    {
+      "case": "flac-decode-ogg-six-channel",
+      "filename": "51.ogg",
+      "bytes": 729283,
+      "sha256": "9c9f915374359c7337df830f3e13d0d5106eec9dca1a2c4ba45114a3589fbc84"
+    }
+  ],
+  "alternative": {
+    "implementation": "FFmpeg 6.1.1 native FLAC"
+  }
+}

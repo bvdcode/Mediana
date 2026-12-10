@@ -2,7 +2,7 @@
 
 Mediana's target formats and independently tracked operations.
 
-**493 variants · 1115 operations · 28 groups.**
+**494 variants · 1117 operations · 28 groups.**
 
 **Existing implementations: 208 variants · 261 operations.** These counts include implemented subsets.
 
@@ -23,7 +23,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | Group | Implemented variants | Target variants | Implemented operations | Target operations |
 | --- | ---: | ---: | ---: | ---: |
 | <a id="multimedia-containers"></a>[Multimedia containers](coverage-multimedia-containers.md) | 13 | 24 | 15 | 48 |
-| <a id="audio-containers"></a>[Audio containers](coverage-audio-containers.md) | 6 | 13 | 8 | 26 |
+| <a id="audio-containers"></a>[Audio containers](coverage-audio-containers.md) | 6 | 14 | 8 | 28 |
 | <a id="image-and-texture-containers"></a>[Image and texture containers](coverage-image-and-texture-containers.md) | 3 | 9 | 3 | 18 |
 | <a id="elementary-streams-and-packet-representations"></a>[Elementary streams and packet representations](coverage-elementary-streams-and-packet-representations.md) | 11 | 16 | 15 | 32 |
 | <a id="jpeg-families-and-monochrome-coding"></a>[JPEG families and monochrome coding](coverage-jpeg-families-and-monochrome-coding.md) | 10 | 23 | 11 | 46 |

@@ -19,7 +19,7 @@ ogg,read,partial,partial,partial,partial,partial,planned,../ogg-reading.md;../..
 ogg,write,planned,planned,planned,planned,planned,planned,
 ogg-chained,read,partial,partial,partial,planned,planned,planned,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggReaderTests.cs
 ogg-chained,write,planned,planned,planned,planned,planned,planned,
-ogg-flac,read,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac/README.md
+ogg-flac,read,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
 ogg-flac,write,planned,planned,planned,planned,planned,planned,
 ogg-flac-legacy,read,planned,planned,planned,planned,planned,planned,
 ogg-flac-legacy,decode,planned,planned,planned,planned,planned,planned,
@@ -69,8 +69,10 @@ caf,read,planned,planned,planned,planned,planned,planned,
 caf,write,planned,planned,planned,planned,planned,planned,
 au,read,planned,planned,planned,planned,planned,planned,
 au,write,planned,planned,planned,planned,planned,planned,
-flac-native,read,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/Data/Flac/README.md
+flac-native,read,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
 flac-native,write,planned,planned,planned,planned,planned,planned,
+flac-id3v2,read,planned,planned,planned,planned,planned,planned,
+flac-id3v2,decode,planned,planned,planned,planned,planned,planned,
 mp3-file,read,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/Data/Mp3/README.md
 mp3-file,write,planned,planned,planned,planned,planned,planned,
 heif-wrapper,read,partial,partial,partial,planned,planned,planned,../heif.md;../../tests/Mediana.Tests/Data/Heif/README.md
@@ -577,7 +579,7 @@ mpeg-surround,decode,planned,planned,planned,planned,planned,planned,
 mpeg-surround,encode,planned,planned,planned,planned,planned,planned,
 mpegh-audio,decode,planned,planned,planned,planned,planned,planned,
 mpegh-audio,encode,planned,planned,planned,planned,planned,planned,
-flac-codec,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-11-06/README.md;../performance/results/2026-11-06-expanded/README.md;../performance/results/2026-12-10-ogg-flac/README.md
+flac-codec,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-11-06/README.md;../performance/results/2026-11-06-expanded/README.md;../performance/results/2026-12-10-ogg-flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
 flac-codec,encode,planned,planned,planned,planned,planned,planned,
 alac,decode,partial,partial,partial,partial,partial,partial,../alac.md;../../tests/Mediana.Codecs.Alac.Tests/Data/README.md;../performance/results/2026-12-06-alac-fate/README.md
 alac,encode,planned,planned,planned,planned,planned,planned,
