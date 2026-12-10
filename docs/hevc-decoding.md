@@ -33,8 +33,9 @@ For a raw `.hevc` or `.h265` file, register `HevcElementaryReaderFactory` from
 complete opening SPS in the first 4,096 bytes. The reader supplies forward-only
 bytes and the decoder assembles single-layer access units. Frames are returned in
 display order with unknown timestamps and durations. [Annex B measurements](performance/results/2026-12-10-hevc-annexb/README.md)
+· [FATE coverage and temporal layers](performance/results/2026-12-10-hevc-fate/README.md)
 
-The decoder supports I/P/B pictures, short/long-term reference selection,
+The decoder supports I/P/B pictures, short/long-term reference selection across temporal layers,
 spatial/temporal motion prediction, merge and asymmetric partitions, explicit
 weights, fractional interpolation, transform residuals, PCM coding units,
 deblocking, SAO, WPP, uniform/explicit tiles and independent or dependent

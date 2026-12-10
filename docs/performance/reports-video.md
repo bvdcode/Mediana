@@ -16,4 +16,5 @@
 | HEVC interpolation sample storage on ITU, Foreman and Xiph Crowd Run | Mediana before and after the sample storage change, plus FFmpeg 6.1.1 | [Main and Main 10 timings, RSS and frame checks](results/2026-12-10-hevc-short-interpolation/README.md) |
 | HEVC sample adaptive offset filtering on ITU, FATE and Xiph | Mediana before and after the filter change, plus FFmpeg 6.1.1 | [Paired measurements, decode profile and native sample checks](results/2026-12-10-hevc-sao/README.md) |
 | HEVC Annex B on ITU, FATE and Xiph | FFmpeg 6.1.1 and ITU native sample digests | [Corpus coverage and paired complete decode](results/2026-12-10-hevc-annexb/README.md) |
+| HEVC Annex B on all 188 FATE inputs and ITU temporal-layer streams | FFmpeg 6.1.1, ITU native sample digests and earlier Mediana | [Per-input coverage and temporal reference measurements](results/2026-12-10-hevc-fate/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |
