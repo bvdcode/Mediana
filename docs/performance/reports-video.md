@@ -29,4 +29,5 @@
 | HEVC component precisions from eight through sixteen bits | High-bit-depth HM 18.0, published ITU digests and FFmpeg 6.1.1 | [Odd precision coverage, complete corpus checks and paired measurements](results/2026-12-10-hevc-precision-range/README.md) |
 | HEVC motion fields and deblocking on AMP, Crowd Run and controls | Earlier Mediana and FFmpeg 6.1.1 | [CPU profiles, paired decode and FATE verification](results/2026-12-10-hevc-deblocking/README.md) |
 | Direct HEVC interpolation reads and reused filter coefficients | Earlier Mediana and FFmpeg 6.1.1 | [Complete decode timings, CPU profiles and FATE verification](results/2026-12-10-hevc-interpolation-rows/README.md) |
+| HEVC version 1 SPS and PPS extensions in FATE | HM 10.0 and published ITU reconstruction digests | [Native sample checks, complete decode timings and FATE coverage](results/2026-12-10-hevc-v1-extensions/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |

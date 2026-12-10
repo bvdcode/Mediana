@@ -37,6 +37,11 @@ display order with unknown timestamps and durations. [Annex B measurements](perf
 · [FATE coverage and temporal layers](performance/results/2026-12-10-hevc-fate/README.md)
 · [FATE sequence boundary coverage](performance/results/2026-12-10-hevc-sequence-boundaries/README.md)
 
+`MediaValidationMode.Compatible` can read reserved extension data from
+version 1 parameter sets in the original 4:2:0 profiles. The decoder reports
+the interpretation through `HevcDecoderOptions.WarningHandler`.
+[Version 1 verification](performance/results/2026-12-10-hevc-v1-extensions/README.md)
+
 The decoder supports I/P/B pictures, short/long-term reference selection across temporal layers,
 spatial/temporal motion prediction, merge and asymmetric partitions, explicit
 weights, fractional interpolation, transform residuals, PCM coding units,

@@ -378,7 +378,7 @@ avc-mvc,decode,planned,planned,planned,planned,planned,planned,
 avc-mvc,encode,planned,planned,planned,planned,planned,planned,
 avc-3d,decode,planned,planned,planned,planned,planned,planned,
 avc-3d,encode,planned,planned,planned,planned,planned,planned,
-hevc-main,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.NativeTests/NativeHevcTests.cs;../performance/results/2026-12-06-hevc-corpus/README.md;../performance/results/2026-12-06-hevc-itu/README.md;../performance/results/2026-12-10-hevc-dependent/README.md
+hevc-main,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.NativeTests/NativeHevcTests.cs;../performance/results/2026-12-06-hevc-corpus/README.md;../performance/results/2026-12-06-hevc-itu/README.md;../performance/results/2026-12-10-hevc-dependent/README.md;../performance/results/2026-12-10-hevc-v1-extensions/README.md
 hevc-main,encode,planned,planned,planned,planned,planned,planned,
 hevc-main10,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.NativeTests/NativeHevcTests.cs;../performance/results/2026-12-06-hevc-corpus/README.md;../performance/results/2026-12-06-hevc-itu/README.md;../performance/results/2026-12-10-hevc-itu-pcm/README.md;../performance/results/2026-12-10-hevc-dependent/README.md
 hevc-main10,encode,planned,planned,planned,planned,planned,planned,
@@ -415,7 +415,7 @@ hevc-scc,decode,planned,planned,planned,planned,planned,planned,
 hevc-scc,encode,planned,planned,planned,planned,planned,planned,
 hevc-shvc,decode,planned,planned,planned,planned,planned,planned,
 hevc-shvc,encode,planned,planned,planned,planned,planned,planned,
-hevc-multiview,decode,planned,planned,planned,planned,planned,planned,
+hevc-multiview,decode,planned,partial,planned,planned,planned,planned,../performance/results/2026-12-10-hevc-v1-extensions/README.md
 hevc-multiview,encode,planned,planned,planned,planned,planned,planned,
 vvc-main10,decode,planned,planned,planned,planned,planned,planned,
 vvc-main10,encode,planned,planned,planned,planned,planned,planned,

@@ -1,0 +1,95 @@
+{
+  "revision": "053d4eb8",
+  "mediana_sha256": "bf444bbea3b6b327c24a794c464aaecf08d9f74c15fce4aba6e3d86e908cbef8",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-fate-decode-legacy-sps",
+      "input": "PS_B_VIDYO_3.bit",
+      "description": "Complete FATE 25-picture Main stream with reserved extension data in the SPS",
+      "output_extension": ".framehash",
+      "input_sha256": "3f16134cdcaea5a2cc33a4b539693c3af1bf0e78b7c5ca051a7fb1d8ddc41ce3",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-rext-decode-fate-422p10",
+      "input": "Main_422_10_A_RExt_Sony_1.bin",
+      "description": "Complete FATE Main 4:2:2 10 inter stream with CU chroma QP offsets",
+      "output_extension": ".framehash",
+      "input_sha256": "91f796b1ef99c5391a4e1a2f3c5d64471290b642e272965201e7c7bb1bdac3be",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-fate-decode-legacy-sps",
+      "filename": "PS_B_VIDYO_3.bit",
+      "bytes": 17052,
+      "sha256": "3f16134cdcaea5a2cc33a4b539693c3af1bf0e78b7c5ca051a7fb1d8ddc41ce3"
+    },
+    {
+      "case": "hevc-rext-decode-fate-422p10",
+      "filename": "Main_422_10_A_RExt_Sony_1.bin",
+      "bytes": 4072670,
+      "sha256": "91f796b1ef99c5391a4e1a2f3c5d64471290b642e272965201e7c7bb1bdac3be"
+    }
+  ],
+  "baseline_revision": "9efcfcdf",
+  "baseline_sha256": "11362311e1ffb41220ac887a024b152b4ddc036d71bcb0c6471102ac7a26f379"
+}
