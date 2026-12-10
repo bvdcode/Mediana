@@ -40,3 +40,40 @@ the earlier extended-profile selection also yields eight matching pictures
 in compatible mode. Its native output MD5 is `9b16dfd38ceb77a2e30ac2c0617f47a5`.
 
 [Input hashes, baseline and compatible-mode output checks](coverage.jsonl)
+
+## Paired decode
+
+Three alternating fresh-process pairs use logical CPUs 2 and 4 on an Intel
+Core i5-12450H with Ubuntu 24.04 x64. Mediana runs as .NET 11 Native AOT at
+`841611c6`. AOMedia `aomdec` 3.8.2 uses one decoder thread and writes all
+layers. Both decode from start to end and write native samples to temporary
+files on NVMe. Output validation follows timing. Every byte matches in all
+pairs. The inputs have no container timestamps.
+
+| Argon stream | Pictures | Output bytes | `aomdec` CPU / elapsed / peak RSS | Mediana CPU / elapsed / peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| `test10684_10584`, Main with changing geometry | 15 | 216,228,932 | 5.917 s / 5.920 s / 805.7 MB | 23.377 s / 23.376 s / 296.2 MB |
+| `test7513`, High 4:4:4 opening at 3991×3659 | 6 | 303,986,490 | 9.093 s / 9.138 s / 942.4 MB | 21.093 s / 21.055 s / 454.3 MB |
+| `test15823`, Professional 10-bit monochrome opening at 16384×2176 | 9 | 641,728,512 | 6.662 s / 6.662 s / 1036.6 MB | 11.402 s / 11.591 s / 555.1 MB |
+| `test7820_4781`, Main to High | 16 | 467,938 | 8.2 ms / 8.5 ms / 13.0 MB | 36.1 ms / 36.0 ms / 14.9 MB |
+
+Values are medians. The three larger outputs take 1.74–3.95× the elapsed
+time at 37–54% of the reference peak RSS.
+
+[Individual measurements](measurements.jsonl) · [Metric ranges](ranges.csv) ·
+[Byte comparisons](validation.jsonl) · [Input hashes and commands](metadata.json)
+
+## Valid Annex B before and after
+
+Three fresh-process pairs compare `41887efd` with `841611c6` on the valid
+nine-picture Argon High stream `test7113`, with the same CPU affinity.
+All 49,141,272 native output bytes match. Elapsed medians differ by less
+than 1 ms in this workload.
+
+| Revision | CPU | Elapsed | Peak RSS |
+| --- | ---: | ---: | ---: |
+| `41887efd` | 0.948 s | 0.942 s | 79.8 MB |
+| `841611c6` | 0.964 s | 0.942 s | 74.4 MB |
+
+[Individual measurements](regression-measurements.jsonl) · [Metric ranges](regression-ranges.csv) ·
+[Byte comparisons](regression-validation.jsonl) · [Commands and revisions](regression-metadata.json)

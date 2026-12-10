@@ -1,0 +1,67 @@
+{
+  "revision": "841611c6",
+  "mediana_sha256": "c7c02ffa859b55601ad756bc0e75052eb844d4d4db1884986b2a5802ba742d26",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary files on NVMe; validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-annexb-boundary-before-after",
+      "input": "profile1_core-test7113.av1",
+      "output_extension": ".bin",
+      "description": "Valid Annex B High profile to native YUV before and after recovery option",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_previous",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "f97630d608428077c53a1ba755f26c612c0c7ffc1a2874997de4dbd3b2d5901c"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-annexb-boundary-before-after",
+      "filename": "profile1_core-test7113.av1",
+      "bytes": 262577,
+      "sha256": "f97630d608428077c53a1ba755f26c612c0c7ffc1a2874997de4dbd3b2d5901c"
+    }
+  ],
+  "reference": {
+    "tool": "Mediana.OperationComparison",
+    "revision": "41887efd",
+    "sha256": "6a143ee235d064fadf6ffc76993f49751785e43044b6fe5e07913a7142306968"
+  }
+}

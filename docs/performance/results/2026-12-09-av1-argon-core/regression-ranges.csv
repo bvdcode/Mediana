@@ -1,0 +1,7 @@
+case,engine,metric,minimum,median,maximum
+av1-annexb-boundary-before-after,alternative,elapsed_seconds,0.9411053829826415,0.9423934869701043,1.1544258619542234
+av1-annexb-boundary-before-after,alternative,cpu_seconds,0.947865,0.948395,0.954599
+av1-annexb-boundary-before-after,alternative,peak_rss_bytes,74317824,79822848,80871424
+av1-annexb-boundary-before-after,mediana,elapsed_seconds,0.9384221219806932,0.9420603300095536,1.037801742029842
+av1-annexb-boundary-before-after,mediana,cpu_seconds,0.955743,0.964347,1.056153
+av1-annexb-boundary-before-after,mediana,peak_rss_bytes,73531392,74448896,79560704
