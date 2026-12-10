@@ -105,3 +105,5 @@ CPU. The listed counts group leaf symbols from the shared AV1 decoder.
 | Professional Special `test23` | 448 | 409 | 152 | 2,285 |
 
 [Per-symbol profiles](profile.json)
+
+[Subsequent warped motion optimization and paired measurements](../2026-12-10-av1-warp-prediction/README.md)
