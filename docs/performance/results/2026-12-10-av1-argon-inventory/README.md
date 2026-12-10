@@ -130,15 +130,15 @@ MD5 output. Each of the six runs matches the Argon digest.
 
 The later selection covers the 204 outstanding Stress inputs with Mediana
 `acc71d6f`. Mediana reached EOF and matched the packaged digests on
-10,950 shown pictures across 186 inputs. With the separate retry and the
-earlier selections, this verifies 235 of the 252 inputs. Two independent processes
+12,040 shown pictures across 202 inputs. With the separate retry and the
+earlier selections, this verifies 251 of the 252 inputs. Two independent processes
 use logical CPUs 8 and 10 with a 600-second limit per stream.
 
 | Group | Inputs | Matching pictures |
 | --- | ---: | ---: |
 | `profile0_stress` | 72 | 4,240 |
-| `profile1_stress` | 55 | 3,280 |
-| `profile2_stress` | 59 | 3,430 |
+| `profile1_stress` | 60 | 3,630 |
+| `profile2_stress` | 70 | 4,170 |
 
 The High-profile input `test8848.obu`, SHA-256
 `34257dcbaacc393aecc8bffbae98f37a1d763c3538b65a6e47aaa61613da76a9`,
