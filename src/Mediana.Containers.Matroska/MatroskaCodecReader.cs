@@ -148,8 +148,9 @@ namespace Mediana.Containers.Matroska
                 (1, "V_AV1") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect, requireYuv420: false, maximumBitDepth: 12) =>
                     (kind, Av1CodecConfigurationRecord.CodecId, StreamFormats.Av1, aspect),
                 (1, "V_AV1") => (kind, track.CodecId, MatroskaStreamFormats.StoredFrames, null),
-                (1, "V_VP9") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect, requireYuv420: false, maximumBitDepth: 12) =>
-                    (kind, "vp9", StreamFormats.Vp9, aspect),
+                (1, "V_VP9") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect,
+                    requireYuv420: false, maximumBitDepth: 12, supportsAlpha: true) =>
+                    (kind, "vp9", track.Video!.AlphaMode == 1 ? StreamFormats.Vp9WithAlpha : StreamFormats.Vp9, aspect),
                 (1, "V_VP9") => (kind, track.CodecId, MatroskaStreamFormats.StoredFrames, null),
                 (1, "V_VP8") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect, supportsAlpha: true) =>
                     (kind, "vp8", track.Video!.AlphaMode == 1 ? StreamFormats.Vp8WithAlpha : StreamFormats.Vp8, aspect),

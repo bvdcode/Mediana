@@ -1,8 +1,9 @@
 # VP9 video decoding
 
 `Mediana.Codecs.Vp9` exposes `Vp9DecoderFactory` for VP9 access units
-(`StreamFormats.Vp9`). Register it with `MediaEngineBuilder` and use the
-shared Matroska reader for WebM or MKV. The CLI uses the same factory.
+(`StreamFormats.Vp9` and `StreamFormats.Vp9WithAlpha`). Register it with
+`MediaEngineBuilder` and use the shared Matroska reader for WebM or MKV.
+The CLI uses the same factory.
 
 The decoder reconstructs profiles 0–3 with 8-, 10- and 12-bit samples,
 4:2:0, 4:2:2, 4:4:0 and 4:4:4 sampling, planar RGB, lossless transforms,
@@ -21,6 +22,14 @@ leases. Retaining a frame keeps its allocation alive without copying pixels.
 Cancellation, reset, failure and disposal release decoder-owned leases.
 Reset requires a new keyframe.
 
+The Matroska reader maps VP9 tracks with `AlphaMode=1` to
+`StreamFormats.Vp9WithAlpha`. The decoder combines Profile 0 color with
+the luma from the separately coded `EncodedAlphaPlane.Kind` access unit,
+publishing straight YUVA420 at eight bits. The two access units have
+independent reference state. A seek can restart only at a packet that
+starts with a keyframe in both units. A show-existing color picture uses
+the current packet's alpha. [Matroska AlphaMode](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1.28.4)
+
 The shared processing API converts these planar formats to SDR sRGB previews
 without a full-resolution RGB intermediate. Explicit video preparation can
 reduce precision and chroma sampling directly before AVC encoding. The
@@ -31,9 +40,8 @@ operation.
 
 Container color and sample geometry descriptions keep their normal precedence.
 Native VP9 rendering dimensions determine sample aspect when the container
-does not override it. The common indexed video session supplies seeking;
-there is no separate VP9 demuxer or seek pipeline. IVF is used for packet
-fixtures and is not registered as an input container.
+does not override it. The common indexed video session supplies seeking.
+The shared IVF reader supplies complete access units for standalone VP9.
 
 ## Verification
 

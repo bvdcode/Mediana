@@ -4,6 +4,7 @@
 using System.Numerics;
 using Mediana.Core;
 using Mediana.Core.Video;
+using Mediana.Formats;
 
 namespace Mediana.Codecs.Vp9
 {
@@ -12,7 +13,12 @@ namespace Mediana.Codecs.Vp9
         internal static VideoFormat Create(Vp9PictureGeometry geometry, EncodedStreamInfo stream)
         {
             VideoPixelFormat pixels;
-            if (geometry.SubsamplingX && geometry.SubsamplingY)
+            if (stream.Format == StreamFormats.Vp9WithAlpha)
+            {
+                ValidateAlphaColorGeometry(geometry);
+                pixels = VideoPixelFormat.Yuva420P8;
+            }
+            else if (geometry.SubsamplingX && geometry.SubsamplingY)
             {
                 pixels = geometry.BitDepth switch
                 { 8 => VideoPixelFormat.Yuv420P8, 10 => VideoPixelFormat.Yuv420P10, 12 => VideoPixelFormat.Yuv420P12, _ => throw new InvalidDataException("Invalid VP9 sample precision.") };
@@ -45,13 +51,29 @@ namespace Mediana.Codecs.Vp9
             return new(geometry.Width, geometry.Height, pixels, color, stream.AspectRatioDescription?.Resolve(aspect) ?? aspect, stream.ColorDescription);
         }
 
-        internal static PlaneLayout[] Layout(Vp9Picture picture)
+        internal static void ValidateAlphaColorGeometry(Vp9PictureGeometry geometry)
+        {
+            if (geometry.Profile != 0)
+            {
+                throw new NotSupportedException("VP9 with alpha requires 8-bit 4:2:0 color.");
+            }
+        }
+
+        internal static PlaneLayout[] Layout(Vp9Picture picture, bool hasAlpha)
         {
             int bytes = picture.Geometry.BitDepth == 8 ? 1 : 2, sx = picture.Geometry.SubsamplingX ? 1 : 0, sy = picture.Geometry.SubsamplingY ? 1 : 0;
             int yLength = picture.Stride * picture.PaddedHeight * bytes, uvLength = yLength >> (sx + sy);
-            return [new(0, picture.Stride * bytes, picture.Geometry.Width * bytes, picture.Geometry.Height),
-                new(yLength, (picture.Stride >> sx) * bytes, ((picture.Geometry.Width + sx) >> sx) * bytes, (picture.Geometry.Height + sy) >> sy),
-                new(yLength + uvLength, (picture.Stride >> sx) * bytes, ((picture.Geometry.Width + sx) >> sx) * bytes, (picture.Geometry.Height + sy) >> sy)];
+            PlaneLayout luma = new(0, picture.Stride * bytes, picture.Geometry.Width * bytes, picture.Geometry.Height);
+            PlaneLayout chroma = new(yLength, (picture.Stride >> sx) * bytes, ((picture.Geometry.Width + sx) >> sx) * bytes,
+                (picture.Geometry.Height + sy) >> sy);
+            PlaneLayout secondChroma = chroma with { Offset = yLength + uvLength };
+            if (hasAlpha)
+            {
+                int width = picture.Geometry.Width;
+                PlaneLayout alpha = new(yLength + 2 * uvLength, width, width, picture.Geometry.Height);
+                return [luma, chroma, secondChroma, alpha];
+            }
+            return [luma, chroma, secondChroma];
         }
     }
 }

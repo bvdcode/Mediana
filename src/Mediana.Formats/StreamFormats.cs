@@ -23,6 +23,8 @@ namespace Mediana.Formats
         /// <summary>AV1 temporal units with sequence configuration carried in the encoded packets.</summary>
         public static EncodedStreamFormat Av1InBand { get; } = new("none", Av1.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp9 { get; } = new("none", "vp9.access-unit", EncodedPacketBoundary.AccessUnit);
+        /// <summary>VP9 access units with a separately coded alpha plane in packet side data.</summary>
+        public static EncodedStreamFormat Vp9WithAlpha { get; } = new("none", "vp9.access-unit-with-alpha", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp8 { get; } = new("none", "vp8.complete-frame", EncodedPacketBoundary.AccessUnit);
         /// <summary>VP8 color frames and independently coded VP8 alpha frames in packet side data.</summary>
         public static EncodedStreamFormat Vp8WithAlpha { get; } = new("none", "vp8.complete-frame-with-alpha", EncodedPacketBoundary.AccessUnit);
