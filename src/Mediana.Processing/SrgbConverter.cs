@@ -13,7 +13,7 @@ namespace Mediana.Processing
         private static readonly VideoColorInfo SrgbColor = new(ColorPrimaries.Bt709, TransferFunction.Srgb,
             MatrixCoefficients.Rgb, ColorRange.Full, ChromaLocation.Unspecified);
 
-        /// <summary>Converts SDR planar integer YUV/GBR, straight RGBA32, black and white, ICC-tagged CMYK32 or premultiplied float32 RGBA to full-range straight sRGB RGBA32.
+        /// <summary>Converts SDR planar integer YUV/GBR, monochrome luma, straight RGBA32, black and white, ICC-tagged CMYK32 or premultiplied float32 RGBA to full-range straight sRGB RGBA32.
         /// Uses supported ICC v2/v4 matrix/TRC or CMYK LUT profiles, or known source color parameters.
         /// Borrows input; returns an independently disposable frame.
         /// Tightly packed RGBA can share pixel storage when its resolved sRGB interpretation agrees with all declared color labels.
@@ -49,7 +49,20 @@ namespace Mediana.Processing
             SampleAspectRatio? aspectRatio, MediaBufferAllocator allocator, TTransform transform, CancellationToken cancellationToken)
             where TTransform : struct, IRgbPixelTransform
         {
-            PlanarVideoPixelFormat? planar = input.Format.PixelFormat as PlanarVideoPixelFormat;
+            VideoPixelFormat pixels = input.Format.PixelFormat;
+            if (pixels == VideoPixelFormat.Gray8)
+            {
+                return ApplyGray<byte, TTransform>(input, sourceColor.Range, 8, map, aspectRatio, allocator, transform, cancellationToken);
+            }
+            if (pixels == VideoPixelFormat.Gray10)
+            {
+                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 10, map, aspectRatio, allocator, transform, cancellationToken);
+            }
+            if (pixels == VideoPixelFormat.Gray12)
+            {
+                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 12, map, aspectRatio, allocator, transform, cancellationToken);
+            }
+            PlanarVideoPixelFormat? planar = pixels as PlanarVideoPixelFormat;
             bool gbr = planar?.ColorModel == PlanarColorModel.Gbr;
             bool floating = input.Format.PixelFormat == VideoPixelFormat.RgbaFloat32Premultiplied;
             if (planar?.ColorModel == PlanarColorModel.Yuv)

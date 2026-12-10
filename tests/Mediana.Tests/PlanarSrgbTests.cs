@@ -53,6 +53,31 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(8)]
+        [InlineData(10)]
+        [InlineData(12)]
+        public void MonochromeLumaUsesDeclaredRangeWithoutChromaPlanes(int depth)
+        {
+            VideoPixelFormat pixels = depth switch
+            {
+                8 => VideoPixelFormat.Gray8,
+                10 => VideoPixelFormat.Gray10,
+                12 => VideoPixelFormat.Gray12,
+                _ => throw new ArgumentOutOfRangeException(nameof(depth))
+            };
+            VideoColorInfo color = new(ColorPrimaries.Bt709, TransferFunction.Srgb, MatrixCoefficients.Unspecified, ColorRange.Limited);
+            MediaBufferAllocator allocator = new(4096);
+            using (VideoFrame input = Create(new(3, 1, pixels, color), allocator, (_, x, _) =>
+                (x switch { 0 => 16, 1 => 126, _ => 235 }) << (depth - 8)))
+            using (VideoFrame output = SrgbConverter.Apply(input, allocator))
+            {
+                Assert.Single(input.Planes);
+                Assert.Equal(new byte[] { 0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255 }, output.GetRow(0, 0).ToArray());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         internal static VideoFrame Create(VideoFormat format, MediaBufferAllocator allocator, Func<int, int, int, int> sample)
         {
             PlaneLayout[] layout = format.CreateTightLayout();
