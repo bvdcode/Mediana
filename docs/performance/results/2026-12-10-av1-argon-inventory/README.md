@@ -130,15 +130,15 @@ MD5 output. Each of the six runs matches the Argon digest.
 
 The later selection covers the 204 outstanding Stress inputs with Mediana
 `acc71d6f`. Mediana reached EOF and matched the packaged digests on
-7,970 shown pictures across 135 inputs. With the separate retry and the
-earlier selections, this verifies 184 of the 252 inputs. Two independent processes
+9,040 shown pictures across 152 inputs. With the separate retry and the
+earlier selections, this verifies 201 of the 252 inputs. Two independent processes
 use logical CPUs 8 and 10 with a 600-second limit per stream.
 
 | Group | Inputs | Matching pictures |
 | --- | ---: | ---: |
-| `profile0_stress` | 59 | 3,560 |
-| `profile1_stress` | 36 | 2,170 |
-| `profile2_stress` | 40 | 2,240 |
+| `profile0_stress` | 64 | 3,780 |
+| `profile1_stress` | 43 | 2,660 |
+| `profile2_stress` | 45 | 2,600 |
 
 The High-profile input `test8848.obu`, SHA-256
 `34257dcbaacc393aecc8bffbae98f37a1d763c3538b65a6e47aaa61613da76a9`,
@@ -156,10 +156,9 @@ digest. This retry uses a different core type and timeout.
 The archive contains 415 large-scale tile inputs and 156 large-scale tile
 Special inputs. The packaged commands supply an anchor-frame count and a
 tile-list count to AOMedia's light-field decoder. The normal Mediana AV1
-decode path stopped at the first incomplete tile grid on the smallest
-input of each of the six groups. These flows require the camera-frame
-header, anchor references and tile-list output placement.
-[Tile-list layout and reference verification](../2026-12-10-av1-argon-tile-lists/README.md) ·
-[Probe results](large-scale-tile-probes.jsonl) ·
+decode path requires a complete tile grid. The dedicated `Av1TileListDecoder`
+uses the camera-frame header and anchor references to compose every list.
+All 571 original streams match the packaged YUV1D digests.
+[Tile-list compatibility and measurements](../2026-12-10-av1-argon-tile-lists/README.md) ·
 [AV1 tile list syntax](https://aomediacodec.github.io/av1-spec/#tile-list-obu-syntax) ·
 [AOMedia tile-list example](https://aomedia.googlesource.com/aom/+/refs/tags/v3.8.2/examples/lightfield_tile_list_decoder.c)
