@@ -56,25 +56,26 @@ QuickTime `mebx` tracks alongside the video retain their sample description and
 native packets as indexed data streams.
 
 Output preserves planar 4:2:0, 4:2:2 and 4:4:4 Y/Cb/Cr. A 4:4:4 sequence
-with the RGB matrix uses G/B/R plane order. Ten-bit samples occupy the low ten
-bits of native-endian unsigned 16-bit words. `GetRow` returns bytes. Use
-`MemoryMarshal.Cast<byte, ushort>` to read ten-bit samples. Plane stride can
+with the RGB matrix uses G/B/R plane order. Ten- and twelve-bit samples occupy
+the low bits of native-endian unsigned 16-bit words. `GetRow` returns bytes.
+Use `MemoryMarshal.Cast<byte, ushort>` to read these samples. Plane stride can
 retain coded padding after cropping.
 
 The supported Range Extensions tools include coding-unit chroma QP offsets,
 cross-component residual prediction, transform skip rotation and contexts,
 implicit and explicit RDPCM, persistent Rice adaptation, high-precision
-weighted offsets and the intra-reference smoothing switch.
-[Range Extensions coverage and measurements](performance/results/2026-12-10-hevc-rext-residual/README.md)
+weighted offsets, scaled SAO offsets, extended transform precision and the
+intra-reference smoothing switch.
+[Range Extensions coverage and measurements](performance/results/2026-12-10-hevc-depth/README.md)
 Output/reference pictures share pixel storage; frame publication does not copy a
 picture. Each frame owns an independent lease which survives decoder reset or
 disposal. Applications must dispose frames individually.
 
-`SrgbConverter` and `SrgbPreview` accept both precisions for SDR conversion without
-an intermediate eight-bit YUV buffer. Color conversion retains ten-bit precision
-until RGBA output. HDR transfer functions require a separate tone-mapping operation.
-The H.264 encoder currently accepts eight-bit YUV; a ten-bit source requires an
-explicit precision conversion before encoding.
+`SrgbConverter` and `SrgbPreview` accept native eight-, ten- and twelve-bit
+samples for SDR conversion without an intermediate eight-bit YUV buffer.
+HDR transfer functions require a separate tone-mapping operation. The H.264
+encoder accepts eight-bit YUV and requires an explicit precision conversion
+for higher bit depths.
 
 CLI preview and animation commands register both AVC and HEVC decoding:
 
@@ -109,6 +110,8 @@ The [sample storage comparison](performance/results/2026-12-10-hevc-short-interp
 adds Xiph Crowd Run at 1080p50 and measures the 16-bit intermediate workspace.
 The [SAO comparison](performance/results/2026-12-10-hevc-sao/README.md) records
 native picture checks for band and edge filtering and the effect on complete decoding.
+Range Extensions container tests also compare all 24 native pictures of a
+twelve-bit 4:4:4 MP4 against an independent FFmpeg decode.
 
 The `hevc-aac-mebx.mov` fixture combines a 64×64 Main10 `testsrc2` encode
 at 4 fps with a 44.1 kHz AAC stereo sine wave. Three indexed `mebx` tracks

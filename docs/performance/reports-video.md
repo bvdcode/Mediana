@@ -20,4 +20,5 @@
 | HEVC display order and coded sequence boundaries | FFmpeg 6.1.1, ITU native sample digests and earlier Mediana | [FATE coverage and paired decode](results/2026-12-10-hevc-sequence-boundaries/README.md) |
 | HEVC Range Extensions 4:2:2 and 4:4:4 | FFmpeg 6.1.1, ITU streams and earlier Mediana | [FATE and ITU coverage and paired decode](results/2026-12-10-hevc-rext/README.md) |
 | HEVC Range Extensions residual coding | FFmpeg 6.1.1, ITU native sample digests and earlier Mediana | [RDPCM, transform skip and complete RExt coverage](results/2026-12-10-hevc-rext-residual/README.md) |
+| HEVC twelve-bit decoding and extended transform precision | FFmpeg 6.1.1, ITU native sample digests and earlier Mediana | [Twelve-bit decode and extended-range verification](results/2026-12-10-hevc-depth/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |

@@ -193,7 +193,11 @@ hevc-main-still,"AVC, HEVC and VVC video",H.265 / HEVC,Main Still Picture,video-
 hevc-main422-10,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:2:2 10,video-codec,.h265 .hevc,B,h265,Native eight- and ten-bit 4:2:2 output with CU chroma QP offsets.
 hevc-main444,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4,video-codec,.h265 .hevc,B,h265,Eight-bit planar 4:4:4 Y/Cb/Cr or G/B/R with cross-component residual prediction.
 hevc-main444-10,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4 10,video-codec,.h265 .hevc,B,h265,Ten-bit planar 4:4:4 Y/Cb/Cr or G/B/R with cross-component residual prediction.
-hevc-rext,"AVC, HEVC and VVC video",H.265 / HEVC,Remaining Range Extensions profiles and tools,video-codec,.h265 .hevc,B,h265,Monochrome and higher bit depths plus extended transform precision and CABAC bypass alignment.
+hevc-main12,"AVC, HEVC and VVC video",H.265 / HEVC,Main 12,video-codec,.h265 .hevc,B,h265,Native twelve-bit 4:2:0 decoding.
+hevc-main422-12,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:2:2 12,video-codec,.h265 .hevc,B,h265,Native twelve-bit 4:2:2 decoding.
+hevc-main444-12,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4 12,video-codec,.h265 .hevc,B,h265,Native twelve-bit planar Y/Cb/Cr or G/B/R with scaled SAO offsets.
+hevc-rext-extended-intra,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4 16 Intra with 8/10/12-bit samples,video-codec,.h265 .hevc,B,h265,Extended coefficient range and inverse transform precision verified against published ITU YUV digests.
+hevc-rext,"AVC, HEVC and VVC video",H.265 / HEVC,Remaining Range Extensions profiles and tools,video-codec,.h265 .hevc,B,h265,Monochrome output and sixteen-bit samples plus high-throughput profiles and CABAC bypass alignment.
 hevc-scc,"AVC, HEVC and VVC video",H.265 / HEVC,Screen-content extensions,video-codec,.h265 .hevc,B,h265,
 hevc-shvc,"AVC, HEVC and VVC video",H.265 / HEVC,Scalable extensions,video-codec,.h265 .hevc,C,h265,
 hevc-multiview,"AVC, HEVC and VVC video",H.265 / HEVC,Multiview / 3D extensions,video-codec,.h265 .hevc,C,h265,

@@ -74,3 +74,5 @@ RSS on that input.
 [Direct alternating measurements](alternating-422-measurements.jsonl) ·
 [Direct frame verification](alternating-422-validation.jsonl) · [Direct commands](alternating-422-metadata.json) ·
 [Decoder buffer counters](alternating-422-buffers.jsonl)
+
+[Subsequent twelve-bit and extended transform precision coverage](../2026-12-10-hevc-depth/README.md)

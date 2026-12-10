@@ -142,6 +142,16 @@ hevc-rext-decode-itu-rdpcm,hevc-annexb;hevc-main444,decode,Complete 600-picture 
 hevc-rext-decode-itu-tsctx,hevc-annexb;hevc-main444-10,decode,Complete nine-picture ITU 1080p 4:4:4 10-bit transform skip context stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext-residual/README.md
 hevc-rext-decode-itu-ccp-full,hevc-annexb;hevc-main444-10,decode,Complete nine-picture ITU 1080p 4:4:4 10-bit cross-component prediction stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext-residual/README.md
 hevc-rext-decode-itu-general-44410,hevc-annexb;hevc-main444-10,decode,Complete twelve-picture ITU 4:4:4 10-bit multi-sequence stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext-residual/README.md
+hevc-rext-decode-itu-420p12,hevc-annexb;hevc-main12,decode,Complete ITU Main 12 4:2:0 stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-depth/README.md
+hevc-rext-decode-itu-422p12,hevc-annexb;hevc-main422-12,decode,Complete ITU Main 4:2:2 12 stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-depth/README.md
+hevc-rext-decode-itu-444p12,hevc-annexb;hevc-main444-12,decode,Complete fourteen-picture ITU Main 4:4:4 12 multi-sequence stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-depth/README.md
+hevc-rext-decode-itu-sao12,hevc-annexb;hevc-main444-12,decode,Complete eight-picture ITU 2560×1600 12-bit 4:4:4 stream with scaled SAO offsets,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-depth/README.md
+hevc-rext-decode-itu-rdpcm12,hevc-annexb;hevc-main444-12,decode,Complete 150-picture ITU 2560×1600 12-bit 4:4:4 stream with explicit RDPCM,FFmpeg 6.1.1 HEVC,heavy,results/2026-12-10-hevc-depth/README.md
+hevc-rext-decode-itu-extended8,hevc-annexb;hevc-rext-extended-intra,decode,Complete two-picture ITU 8-bit 4:4:4 intra stream with extended transform precision,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-depth/README.md
+hevc-main12-encode,mp4-classic;hevc-main12,encode,Xiph Crowd Run to HEVC Main 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,
+hevc-main422-12-encode,mp4-classic;hevc-main422-12,encode,Xiph Crowd Run to HEVC Main 4:2:2 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,
+hevc-main444-12-encode,mp4-classic;hevc-main444-12,encode,Xiph Crowd Run to HEVC Main 4:4:4 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,
+hevc-rext-extended-intra-encode,hevc-annexb;hevc-rext-extended-intra,encode,Source sequence to HEVC 4:4:4 with extended transform precision at comparable decoded quality,HEVC Test Model Range Extensions,ordinary,
 hevc-main422-10-encode,mp4-classic;hevc-main422-10,encode,Xiph Crowd Run 720p50 to HEVC Main 4:2:2 10 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-main444-encode,mp4-classic;hevc-main444,encode,Xiph Crowd Run 720p50 to HEVC Main 4:4:4 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-main444-10-encode,mp4-classic;hevc-main444-10,encode,Xiph Crowd Run 720p50 to HEVC Main 4:4:4 10 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
