@@ -16,7 +16,9 @@ namespace Mediana.Formats.Video
         private int ReferenceOrderLsb { get; init; }
         public H264PictureOrder Current { get; private init; }
 
-        public H264PictureOrderState Advance(H264SliceHeader header)
+        public H264PictureOrderState Advance(H264SliceHeader header) => Advance(header, out _);
+
+        public H264PictureOrderState Advance(H264SliceHeader header, out H264FrameNumberGap gap)
         {
             H264SequenceParameterSet sequence = header.Sequence;
             if (!header.IsIdr && Sequence != sequence)
@@ -30,17 +32,8 @@ namespace Mediana.Formats.Video
             bool pairCandidate = !PreviousFieldPaired && H264FieldPairing.IsCandidate(PreviousStructure,
                 PreviousFrameNumber, PreviousWasReference, header);
             bool complementaryField = pairCandidate && !reset;
-            if (!header.IsIdr && header.FrameNumber != (PreviousReferenceFrameNumber + 1) % maximumNumber &&
-                !(pairCandidate && reference))
-            {
-                if (header.FrameNumber == PreviousReferenceFrameNumber || !sequence.FrameNumberGapsAllowed)
-                {
-                    throw new InvalidDataException("The H.264 frame number repeats a reference frame or indicates missing pictures.");
-                }
-                throw new NotSupportedException("H.264 non-existing reference pictures from frame number gaps are not implemented.");
-            }
-            long frameOffset = header.IsIdr || sequence.PictureOrderType == 0 ? 0
-                : (long)FrameNumberOffset + (PreviousFrameNumber > header.FrameNumber ? maximumNumber : 0);
+            gap = FindGap(header, maximumNumber, pairCandidate && reference);
+            long frameOffset = ReadFrameOffset(header, maximumNumber, gap);
             long msb = 0;
             long top;
             long bottom;
@@ -63,29 +56,7 @@ namespace Mediana.Formats.Video
                     bottom = fieldPicture ? top : top + header.DeltaPictureOrderBottom;
                     break;
                 case 1:
-                    long absoluteFrame = sequence.PictureOrderCycle.Count == 0 ? 0 : frameOffset + header.FrameNumber;
-                    if (header.ReferenceIndicator == 0 && absoluteFrame > 0)
-                    {
-                        absoluteFrame--;
-                    }
-                    long expected = 0;
-                    if (absoluteFrame > 0)
-                    {
-                        long delta = 0;
-                        for (int index = 0; index < sequence.PictureOrderCycle.Count; index++)
-                        {
-                            delta += sequence.PictureOrderCycle[index];
-                        }
-                        expected = (absoluteFrame - 1) / sequence.PictureOrderCycle.Count * delta;
-                        for (int index = 0; index <= (absoluteFrame - 1) % sequence.PictureOrderCycle.Count; index++)
-                        {
-                            expected += sequence.PictureOrderCycle[index];
-                        }
-                    }
-                    if (header.ReferenceIndicator == 0)
-                    {
-                        expected += sequence.NonReferencePictureOrderOffset;
-                    }
+                    long expected = ExpectedTypeOneOrder(sequence, frameOffset + header.FrameNumber, reference);
                     top = expected + header.DeltaPictureOrder0;
                     bottom = top + sequence.TopToBottomPictureOrderOffset + (fieldPicture ? 0 : header.DeltaPictureOrder1);
                     break;
@@ -113,7 +84,8 @@ namespace Mediana.Formats.Video
             {
                 Sequence = sequence,
                 PreviousFrameNumber = reset ? 0 : header.FrameNumber,
-                PreviousReferenceFrameNumber = header.ReferenceIndicator == 0 ? PreviousReferenceFrameNumber : reset ? 0 : header.FrameNumber,
+                PreviousReferenceFrameNumber = reference ? (reset ? 0 : header.FrameNumber)
+                    : gap.Count == 0 ? PreviousReferenceFrameNumber : (header.FrameNumber + maximumNumber - 1) % maximumNumber,
                 PreviousStructure = header.Structure,
                 PreviousWasReference = reference,
                 PreviousFieldPaired = complementaryField,
@@ -122,6 +94,76 @@ namespace Mediana.Formats.Video
                 ReferenceOrderLsb = header.ReferenceIndicator == 0 ? ReferenceOrderLsb : reset ? order.Top : header.PictureOrderLsb,
                 Current = order
             };
+        }
+
+        private H264FrameNumberGap FindGap(H264SliceHeader header, int maximum, bool complementaryReference)
+        {
+            int expected = (PreviousReferenceFrameNumber + 1) % maximum;
+            if (header.IsIdr || header.FrameNumber == expected || complementaryReference)
+            {
+                return default;
+            }
+            if (header.FrameNumber == PreviousReferenceFrameNumber || !header.Sequence.FrameNumberGapsAllowed)
+            {
+                throw new InvalidDataException("The H.264 frame number repeats a reference frame or indicates missing pictures.");
+            }
+            int count = (header.FrameNumber - expected + maximum) % maximum;
+            return new(expected, count, OffsetAfterPrevious(expected, maximum));
+        }
+
+        private long ReadFrameOffset(H264SliceHeader header, int maximum, H264FrameNumberGap gap)
+        {
+            if (header.IsIdr || header.Sequence.PictureOrderType == 0)
+            {
+                return 0;
+            }
+            return gap.Count == 0 ? OffsetAfterPrevious(header.FrameNumber, maximum) : gap.FrameOffset(header.FrameNumber, maximum);
+        }
+
+        private long OffsetAfterPrevious(int frameNumber, int maximum) =>
+            (long)FrameNumberOffset + (PreviousFrameNumber > frameNumber ? maximum : 0);
+
+        internal static H264PictureOrder InferNonExistingOrder(H264SequenceParameterSet sequence, long absoluteFrame)
+        {
+            (long top, long bottom) = sequence.PictureOrderType switch
+            {
+                0 => (0, 0),
+                1 => InferTypeOneOrder(sequence, absoluteFrame),
+                2 => (2 * absoluteFrame, 2 * absoluteFrame),
+                _ => throw new InvalidDataException("Invalid H.264 picture order type.")
+            };
+            return CreateOrder(top, bottom, H264PictureStructure.Frame);
+        }
+
+        private static (long Top, long Bottom) InferTypeOneOrder(H264SequenceParameterSet sequence, long absoluteFrame)
+        {
+            long top = ExpectedTypeOneOrder(sequence, absoluteFrame, reference: true);
+            return (top, top + sequence.TopToBottomPictureOrderOffset);
+        }
+
+        private static long ExpectedTypeOneOrder(H264SequenceParameterSet sequence, long frameNumber, bool reference)
+        {
+            H264PictureOrderCycle cycle = sequence.PictureOrderCycle;
+            long absoluteFrame = cycle.Count == 0 ? 0 : frameNumber;
+            if (!reference && absoluteFrame > 0)
+            {
+                absoluteFrame--;
+            }
+            long expected = 0;
+            if (absoluteFrame > 0)
+            {
+                long delta = 0;
+                for (int index = 0; index < cycle.Count; index++)
+                {
+                    delta += cycle[index];
+                }
+                expected = (absoluteFrame - 1) / cycle.Count * delta;
+                for (int index = 0; index <= (absoluteFrame - 1) % cycle.Count; index++)
+                {
+                    expected += cycle[index];
+                }
+            }
+            return reference ? expected : expected + sequence.NonReferencePictureOrderOffset;
         }
 
         private static H264PictureOrder CreateOrder(long top, long bottom, H264PictureStructure structure) => structure switch

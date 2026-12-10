@@ -193,7 +193,11 @@ namespace Mediana.Codecs.H264
                 reportedSpsPadding = true;
             }
             ReportUnderstatedBufferLevel(header.Sequence);
-            H264PictureOrderState nextOrder = order.Advance(header);
+            H264PictureOrderState nextOrder = order.Advance(header, out H264FrameNumberGap gap);
+            if (gap.Count != 0)
+            {
+                references.AddNonExistingFrames(header, gap, cancellationToken);
+            }
             H264PictureTiming? timing = H264SeiReader.ReadPictureTiming(unit.PictureTimingNal.Span, header.Sequence.Vui, cancellationToken);
             VideoFramePresentation presentation = H264Presentation.Create(header, nextOrder.Current, timing,
                 options.IgnoreInconsistentPictureTiming, out bool ignoredTiming);

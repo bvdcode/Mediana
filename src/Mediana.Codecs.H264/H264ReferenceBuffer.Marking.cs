@@ -34,6 +34,10 @@ namespace Mediana.Codecs.H264
                         break;
                     case 3:
                         H264ReferencePicture selected = FindShort(header.Layout.IsField ? next : GetFrames(next), targetNumber, numbering);
+                        if (selected.IsNonExisting)
+                        {
+                            throw new InvalidDataException("A non-existing H.264 picture cannot be marked as a long-term reference.");
+                        }
                         ValidateLongIndex(operation.LongTermFrameIndex, maximumLongTerm,
                             selected.FrameIdentity == currentIdentity ? null : currentLongTerm);
                         ValidateFieldAssignment(next, selected, operation.LongTermFrameIndex, numbering, currentIdentity);

@@ -43,7 +43,8 @@ namespace Mediana.Codecs.H264
                 return GetFieldBidirectionalLists(header, order);
             }
             IReadOnlyList<H264ReferencePicture> frames = GetFrames(references);
-            H264ReferencePicture[] shortTerm = frames.Where(value => value.LongTermIndex is null).ToArray();
+            H264ReferencePicture[] shortTerm = frames.Where(value => value.LongTermIndex is null &&
+                (header.Sequence.PictureOrderType != 0 || !value.IsNonExisting)).ToArray();
             H264ReferencePicture[] longTerm = frames.Where(value => value.LongTermIndex is not null)
                 .OrderBy(value => value.LongTermIndex).ToArray();
             List<H264ReferencePicture?> l0 = shortTerm.Where(value => value.Order.Value < order.Value)
@@ -99,6 +100,10 @@ namespace Mediana.Codecs.H264
                     default:
                         throw new InvalidDataException("Invalid H.264 reference list modification.");
                 }
+                if (selected.IsNonExisting)
+                {
+                    throw new InvalidDataException("An H.264 reference list modification cannot select a non-existing picture.");
+                }
                 list.Insert(index, selected);
                 for (int position = list.Count - 1; position > index; position--)
                 {
@@ -108,6 +113,16 @@ namespace Mediana.Codecs.H264
                     }
                 }
                 ResizeList(list, activeCount);
+            }
+            if (header.Sequence.FrameNumberGapsAllowed)
+            {
+                for (int index = 0; index < list.Count; index++)
+                {
+                    if (list[index] is { IsNonExisting: true })
+                    {
+                        list[index] = null;
+                    }
+                }
             }
             return list.AsReadOnly();
         }

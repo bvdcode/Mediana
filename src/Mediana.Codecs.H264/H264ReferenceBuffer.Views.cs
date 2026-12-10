@@ -54,15 +54,15 @@ namespace Mediana.Codecs.H264
         {
             for (int index = 0; index < references.Count; index++)
             {
-                H264Picture picture = references[index].Picture;
-                if (remaining.Any(value => ReferenceEquals(value.Picture, picture)))
+                H264Picture? picture = references[index].DecodedPicture;
+                if (picture is null || remaining.Any(value => ReferenceEquals(value.DecodedPicture, picture)))
                 {
                     continue;
                 }
                 bool first = true;
                 for (int previous = 0; previous < index; previous++)
                 {
-                    if (ReferenceEquals(references[previous].Picture, picture))
+                    if (ReferenceEquals(references[previous].DecodedPicture, picture))
                     {
                         first = false;
                         break;
