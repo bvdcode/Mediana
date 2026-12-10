@@ -96,21 +96,26 @@ namespace Mediana.Codecs.Hevc
             return profile;
         }
 
-        public static void SequenceExtensions(BitReader reader)
+        public static bool ReadIntraSmoothingDisabled(BitReader reader)
         {
             if (!reader.ReadFlag())
             {
-                return;
+                return false;
             }
             bool range = reader.ReadFlag();
             if (reader.Read(7) != 0)
             {
                 throw new UnsupportedHevcFeatureException("HEVC sequence extensions");
             }
-            if (range && (reader.Read(9) != 0))
+            if (!range) { return false; }
+            int unsupported = reader.Read(5);
+            bool intraSmoothingDisabled = reader.ReadFlag();
+            unsupported |= reader.Read(3);
+            if (unsupported != 0)
             {
                 throw new UnsupportedHevcFeatureException("HEVC range extension tools");
             }
+            return intraSmoothingDisabled;
         }
     }
 }

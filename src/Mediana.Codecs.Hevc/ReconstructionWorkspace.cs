@@ -14,10 +14,12 @@ namespace Mediana.Codecs.Hevc
         private readonly int[] coefficients = new int[MaximumBlockSamples];
         private readonly int[] prediction = new int[MaximumBlockSamples];
         private readonly int[] residual = new int[MaximumBlockSamples];
+        private int[]? crossComponentLuma;
 
         public Span<int> Coefficients => coefficients;
         public Span<int> Prediction => prediction;
         public Span<int> Residual => residual;
+        public Span<int> CrossComponentLuma => crossComponentLuma ??= new int[MaximumBlockSamples];
         public TransformWorkspace Transform { get; } = new TransformWorkspace();
 
         public void Dispose() => Transform.Dispose();

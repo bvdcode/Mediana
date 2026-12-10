@@ -57,6 +57,7 @@ namespace Mediana.Codecs.Hevc
         public ReferencePictureSyntax ReferencePictures { get; private set; } = null!;
         public bool TemporalMvpEnabled { get; private set; }
         public bool StrongIntraSmoothing { get; private set; }
+        public bool IntraSmoothingDisabled { get; private set; }
         public ScalingLists Scaling { get; private set; } = ScalingLists.Flat;
         public VideoInformation Video { get; private set; } = new VideoInformation();
 
@@ -115,7 +116,7 @@ namespace Mediana.Codecs.Hevc
             {
                 sps.Video = VideoInformation.Read(reader, subLayers);
             }
-            HevcSyntax.SequenceExtensions(reader);
+            sps.IntraSmoothingDisabled = HevcSyntax.ReadIntraSmoothingDisabled(reader);
             HevcSyntax.TrailingBits(reader);
             return sps;
         }

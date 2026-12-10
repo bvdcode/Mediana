@@ -29,7 +29,8 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
-        public void Reconstruct(int x, int y, int log2Size, int component, int mode, bool coded, bool bypass, bool intra = true)
+        public void Reconstruct(int x, int y, int log2Size, int component, int mode, bool coded, bool bypass,
+            bool intra = true, bool retainLumaResidual = false, int crossComponentScale = 0)
         {
             Span<int> coefficients = workspace.Coefficients;
             Span<int> prediction = workspace.Prediction;
@@ -49,7 +50,9 @@ namespace Mediana.Codecs.Hevc
                 }
 
                 IntraReferenceSamples.Substitute(top, left, size, depth);
-                IntraPredictor.Predict(top, left, prediction, size, mode, depth, component == 0, parameters.Sequence.StrongIntraSmoothing, parameters.Sequence.ChromaFormat == 3);
+                IntraPredictor.Predict(top, left, prediction, size, mode, depth, component == 0,
+                    parameters.Sequence.StrongIntraSmoothing, parameters.Sequence.ChromaFormat == 3,
+                    filterReferences: !parameters.Sequence.IntraSmoothingDisabled);
             }
             Span<int> output = workspace.Residual.Slice(0, size * size);
             output.Clear();
@@ -80,8 +83,18 @@ namespace Mediana.Codecs.Hevc
                 }
             }
 
+            if (retainLumaResidual) { output.CopyTo(workspace.CrossComponentLuma); }
+            if (crossComponentScale != 0)
+            {
+                ReadOnlySpan<int> luma = workspace.CrossComponentLuma[..output.Length];
+                for (int i = 0; i < output.Length; i++)
+                {
+                    output[i] += (crossComponentScale * luma[i]) >> 3;
+                }
+            }
+
             if (intra) { plane.Store(x, y, size, prediction, output); }
-            else if (coded) { plane.AddResidual(x, y, size, output); }
+            else if (coded || crossComponentScale != 0) { plane.AddResidual(x, y, size, output); }
             else { plane.MarkAvailable(x, y, size, size); }
         }
 

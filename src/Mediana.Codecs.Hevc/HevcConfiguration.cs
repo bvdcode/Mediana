@@ -99,7 +99,7 @@ namespace Mediana.Codecs.Hevc
             }
             foreach (SequenceParameters sequence in Sequences.Values)
             {
-                if (sequence.ChromaFormat != 1) { return "HEVC video output requires YUV 4:2:0 samples."; }
+                if (HevcVideoFormat.GetPixelFormat(sequence) is null) { return "The HEVC sample layout is not supported."; }
                 if (sequence.Video.ChromaLocation != sequence.Video.BottomChromaLocation)
                 { return "Different top and bottom chroma locations are not represented in progressive HEVC video output."; }
             }

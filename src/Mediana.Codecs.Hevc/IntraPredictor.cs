@@ -24,7 +24,8 @@ namespace Mediana.Codecs.Hevc
         };
 
         public static void Predict(ReadOnlySpan<int> top, ReadOnlySpan<int> left, Span<int> destination,
-            int size, int mode, int bitDepth, bool luma, bool strongSmoothing, bool fullResolutionChroma = false)
+            int size, int mode, int bitDepth, bool luma, bool strongSmoothing, bool fullResolutionChroma = false,
+            bool filterReferences = true)
         {
             IntraReferenceSamples.Validate(top, left, size, bitDepth);
             if ((mode < 0) || (mode > 34))
@@ -47,7 +48,7 @@ namespace Mediana.Codecs.Hevc
             Span<int> filteredLeft = stackalloc int[65];
             top.Slice(0, (2 * size) + 1).CopyTo(filteredTop);
             left.Slice(0, (2 * size) + 1).CopyTo(filteredLeft);
-            if (luma || fullResolutionChroma)
+            if (filterReferences && (luma || fullResolutionChroma))
             {
                 IntraReferenceFilter.Apply(filteredTop, filteredLeft, size, mode, bitDepth, strongSmoothing && luma);
             }

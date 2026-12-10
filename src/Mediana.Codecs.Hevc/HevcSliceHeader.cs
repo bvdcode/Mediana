@@ -49,6 +49,7 @@ namespace Mediana.Codecs.Hevc
         public int Qp { get; private set; }
         public int CbQpOffset { get; private set; }
         public int CrQpOffset { get; private set; }
+        public bool ChromaQpOffsetEnabled { get; private set; }
         public bool SaoLuma { get; private set; }
         public bool SaoChroma { get; private set; }
         public bool DeblockingDisabled { get; private set; }
@@ -231,6 +232,7 @@ namespace Mediana.Codecs.Hevc
                     throw new InvalidDataException("Combined chroma QP offset is out of range.");
                 }
             }
+            this.ChromaQpOffsetEnabled = picture.ChromaQpOffsets.Length != 0 && reader.ReadFlag();
         }
 
         private void ReadFilters()

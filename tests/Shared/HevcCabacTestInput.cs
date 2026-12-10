@@ -20,7 +20,7 @@ namespace Mediana.Tests
                 ReadOnlySpan<int> offsets = HevcCabacInitialization.GetOffsets(type).Span;
                 CabacContext[] contexts = new CabacContext[offsets[^1]];
                 HevcCabacInitialization.Initialize(contexts, type, qp);
-                if (groups != offsets.Length - 1) { throw new InvalidDataException("The HEVC context group count differs."); }
+                VerifyRangeExtensionContexts(groups, offsets, contexts);
                 for (int group = 0; group < groups; group++)
                 {
                     int count = input.ReadInt32();
@@ -59,6 +59,32 @@ namespace Mediana.Tests
             }
             if (file.ReadByte() != -1) { throw new InvalidDataException("The HEVC reference has trailing data."); }
             return total;
+        }
+
+        private static void VerifyRangeExtensionContexts(int referenceGroups, ReadOnlySpan<int> offsets,
+            ReadOnlySpan<CabacContext> contexts)
+        {
+            ReadOnlySpan<int> lengths = [1, 1, 8, 2];
+            if (referenceGroups != (int)CabacElement.ChromaQpOffsetFlag ||
+                offsets.Length != referenceGroups + lengths.Length + 1)
+            {
+                throw new InvalidDataException("The HEVC context group count differs.");
+            }
+            for (int i = 0; i < lengths.Length; i++)
+            {
+                int group = referenceGroups + i;
+                if (offsets[group + 1] - offsets[group] != lengths[i])
+                {
+                    throw new InvalidDataException("The HEVC range extension context group size differs.");
+                }
+            }
+            foreach (CabacContext context in contexts[offsets[referenceGroups]..])
+            {
+                if (context.State != 0 || !context.MostProbableSymbol)
+                {
+                    throw new InvalidDataException("The HEVC range extension context does not start at initialization value 154.");
+                }
+            }
         }
 
         private static void Decode(HevcCabacReader reader, ReadOnlySpan<byte> operations)

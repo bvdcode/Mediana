@@ -10,13 +10,8 @@ namespace Mediana.Codecs.Hevc
         public static VideoFormat Create(SequenceParameters sequence, VideoColorDescription? color,
             VideoAspectRatioDescription? aspect)
         {
-            if (sequence.ChromaFormat != 1) { throw new NotSupportedException("HEVC video output requires YUV 4:2:0 samples."); }
-            VideoPixelFormat pixels = sequence.BitDepth switch
-            {
-                8 => VideoPixelFormat.Yuv420P8,
-                10 => VideoPixelFormat.Yuv420P10,
-                _ => throw new NotSupportedException("HEVC video output requires eight or ten-bit components.")
-            };
+            VideoPixelFormat pixels = GetPixelFormat(sequence) ??
+                throw new NotSupportedException("The HEVC sample layout is not supported.");
             VideoInformation video = sequence.Video;
             if (video.ChromaLocation != video.BottomChromaLocation)
             {
@@ -26,6 +21,20 @@ namespace Mediana.Codecs.Hevc
             SampleAspectRatio? resolvedAspect = aspect is null ? video.AspectRatio : aspect.Resolve(video.AspectRatio);
             return new(sequence.VisibleWidth, sequence.VisibleHeight, pixels, labels, resolvedAspect, color);
         }
+
+        internal static VideoPixelFormat? GetPixelFormat(SequenceParameters sequence) =>
+            (sequence.ChromaFormat, sequence.BitDepth, sequence.Video.MatrixCoefficients) switch
+            {
+                (1, 8, _) => VideoPixelFormat.Yuv420P8,
+                (1, 10, _) => VideoPixelFormat.Yuv420P10,
+                (2, 8, _) => VideoPixelFormat.Yuv422P8,
+                (2, 10, _) => VideoPixelFormat.Yuv422P10,
+                (3, 8, 0) => VideoPixelFormat.GbrP8,
+                (3, 10, 0) => VideoPixelFormat.GbrP10,
+                (3, 8, _) => VideoPixelFormat.Yuv444P8,
+                (3, 10, _) => VideoPixelFormat.Yuv444P10,
+                _ => null
+            };
 
         internal static VideoColorInfo ReadColor(VideoInformation video)
         {

@@ -75,6 +75,20 @@ namespace Mediana.Codecs.Hevc
         public BitReader BeginPcm() => decoder.BeginPcm();
         public void RestartAfterPcm() => decoder.RestartAfterPcm();
 
+        public int ReadCrossComponentScale(int component)
+        {
+            int chroma = component - 1;
+            int magnitude = 0;
+            while (magnitude < 4 && Read(CabacElement.CrossComponentScaleMagnitude, 4 * chroma + magnitude))
+            {
+                magnitude++;
+            }
+            if (magnitude == 0) { return 0; }
+
+            int scale = 1 << (magnitude - 1);
+            return Read(CabacElement.CrossComponentScaleSign, chroma) ? -scale : scale;
+        }
+
         public int Unary(int maximum)
         {
             int value = 0;

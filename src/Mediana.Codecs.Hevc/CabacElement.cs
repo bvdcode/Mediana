@@ -31,6 +31,10 @@ namespace Mediana.Codecs.Hevc
         InterDirection,
         ReferenceIndex,
         MotionPredictor,
-        MotionDifference
+        MotionDifference,
+        ChromaQpOffsetFlag,
+        ChromaQpOffsetIndex,
+        CrossComponentScaleMagnitude,
+        CrossComponentScaleSign
     }
 }

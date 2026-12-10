@@ -29,6 +29,9 @@ namespace Mediana.Codecs.Hevc
         public int CbQpOffset { get; private set; }
         public int CrQpOffset { get; private set; }
         public bool SliceChromaQpOffsets { get; private set; }
+        public int Log2MinChromaQpOffsetSize { get; private set; }
+        public (int Cb, int Cr)[] ChromaQpOffsets { get; private set; } = [];
+        public bool CrossComponentPrediction { get; private set; }
         public bool TransquantBypass { get; private set; }
         public bool EntropyCodingSync { get; private set; }
         public HevcTileLayout Tiles { get; private set; } = null!;
@@ -96,12 +99,47 @@ namespace Mediana.Codecs.Hevc
             pps.ListModificationPresent = reader.ReadFlag();
             pps.Log2ParallelMergeLevel = HevcSyntax.Ue(reader, sequence.Log2Ctb - 2, "log2_parallel_merge_level_minus2") + 2;
             pps.HeaderExtension = reader.ReadFlag();
-            if (reader.ReadFlag() && (reader.Read(8) != 0))
+            if (reader.ReadFlag()) { pps.ReadExtensions(reader); }
+            HevcSyntax.TrailingBits(reader);
+            return pps;
+        }
+
+        private void ReadExtensions(BitReader reader)
+        {
+            bool range = reader.ReadFlag();
+            if (reader.Read(7) != 0)
             {
                 throw new UnsupportedHevcFeatureException("HEVC picture extensions");
             }
-            HevcSyntax.TrailingBits(reader);
-            return pps;
+            if (!range) { return; }
+
+            if (TransformSkip && HevcSyntax.Ue(reader, Sequence.Log2MaxTransform - 2, "log2_max_transform_skip_block_size_minus2") != 0)
+            {
+                throw new UnsupportedHevcFeatureException("HEVC transform skip above 4x4");
+            }
+            CrossComponentPrediction = reader.ReadFlag();
+            if (CrossComponentPrediction && Sequence.ChromaFormat != 3)
+            {
+                throw new InvalidDataException("HEVC cross-component prediction requires 4:4:4 chroma.");
+            }
+            if (reader.ReadFlag())
+            {
+                if (Sequence.ChromaFormat == 0)
+                {
+                    throw new InvalidDataException("Monochrome HEVC pictures cannot signal chroma QP offsets.");
+                }
+                int depth = HevcSyntax.Ue(reader, Sequence.Log2Ctb - Sequence.Log2MinCodingBlock, "diff_cu_chroma_qp_offset_depth");
+                Log2MinChromaQpOffsetSize = Sequence.Log2Ctb - depth;
+                ChromaQpOffsets = new (int Cb, int Cr)[1 + HevcSyntax.Ue(reader, 5, "chroma_qp_offset_list_len_minus1")];
+                for (int i = 0; i < ChromaQpOffsets.Length; i++)
+                {
+                    int cb = HevcSyntax.Se(reader, -12, 12, "cb_qp_offset_list");
+                    int cr = HevcSyntax.Se(reader, -12, 12, "cr_qp_offset_list");
+                    ChromaQpOffsets[i] = (cb, cr);
+                }
+            }
+            HevcSyntax.Ue(reader, 0, "log2_sao_offset_scale_luma");
+            HevcSyntax.Ue(reader, 0, "log2_sao_offset_scale_chroma");
         }
     }
 }
