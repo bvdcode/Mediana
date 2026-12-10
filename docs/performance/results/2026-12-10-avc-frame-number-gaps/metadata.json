@@ -1,0 +1,13 @@
+{
+  "mediana_revision": "86f3dff5",
+  "baseline_revision": "89699378",
+  "cpu": "Intel Core i5-12450H",
+  "cpu_affinity": 0,
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "repetitions": 5,
+  "ffmpeg": "6.1.1 single-threaded decode and raw output",
+  "mediana_sha256": "d14450b5ec684a290e559923801a42c2e4ac69b94a2010adfc4221609ebff5e0",
+  "baseline_sha256": "f3d3447b73d41ae765e97a08c27de5492aae92bf469f4aefb01b22f746a8fef5",
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41"
+}

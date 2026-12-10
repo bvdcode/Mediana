@@ -360,7 +360,7 @@ basis-uastc,decode,planned,planned,planned,planned,planned,planned,
 basis-uastc,encode,planned,planned,planned,planned,planned,planned,
 avc-constrained-baseline,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/H264/README.md;../performance/results/2026-12-06-avc-itu/README.md
 avc-constrained-baseline,encode,partial,partial,partial,partial,partial,planned,../h264-encoding.md;../performance/results/2026-11-06-expanded/README.md
-avc-baseline,decode,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/Data/H264/README.md
+avc-baseline,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/H264/README.md;../performance/results/2026-12-10-avc-frame-number-gaps/README.md
 avc-baseline,encode,planned,planned,planned,planned,planned,planned,
 avc-main,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/H264/README.md;../performance/results/2026-11-06-expanded/README.md;../performance/results/2026-12-06-avc-itu/README.md
 avc-main,encode,partial,partial,partial,partial,partial,partial,../h264-encoding-matrix.md;../h264-cabac-encoding.md;../performance/results/2026-12-10-avc-corpus-encode/README.md
