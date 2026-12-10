@@ -53,7 +53,10 @@ namespace Mediana.Codecs.Hevc.Tests
 
         [Theory]
         [InlineData(10, 33_247)]
+        [InlineData(12, 33_271)]
+        [InlineData(13, 66_551)]
         [InlineData(14, 133_111)]
+        [InlineData(15, 266_231)]
         [InlineData(16, 532_471)]
         public void TwoDimensionalWordPredictionKeepsUnroundedValues(int depth, int expected)
         {
@@ -72,7 +75,7 @@ namespace Mediana.Codecs.Hevc.Tests
             int[] output = new int[width];
             ReadOnlySamplePlaneView<ushort> reference = new(source, width + taps - 1, taps);
             int workingSamples = HevcInterpolation.GetWorkingSampleCount(width, 1, false);
-            if (depth == 10)
+            if (depth <= 12)
             {
                 HevcInterpolation.Predict<ushort, WordSampleFormat>(reference,
                     3, 3, 2, 2, false, depth, width, 1, output, new short[workingSamples]);

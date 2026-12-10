@@ -10,17 +10,17 @@ namespace Mediana.Codecs.Hevc
 {
     internal static class HevcInterpolation
     {
-        private static readonly short[][] Luma =
+        private static readonly HevcInterpolationTaps[] Luma =
         [
-            [0, 0, 0, 64, 0, 0, 0, 0],
-            [-1, 4, -10, 58, 17, -5, 1, 0],
-            [-1, 4, -11, 40, 40, -11, 4, -1],
-            [0, 1, -5, 17, 58, -10, 4, -1]
+            new(0, 0, 0, 64, 0, 0, 0, 0),
+            new(-1, 4, -10, 58, 17, -5, 1, 0),
+            new(-1, 4, -11, 40, 40, -11, 4, -1),
+            new(0, 1, -5, 17, 58, -10, 4, -1)
         ];
-        private static readonly short[][] Chroma =
+        private static readonly HevcInterpolationTaps[] Chroma =
         [
-            [0, 64, 0, 0], [-2, 58, 10, -2], [-4, 54, 16, -2], [-6, 46, 28, -4],
-            [-4, 36, 36, -4], [-4, 28, 46, -6], [-2, 16, 54, -4], [-2, 10, 58, -2]
+            new(0, 64, 0, 0), new(-2, 58, 10, -2), new(-4, 54, 16, -2), new(-6, 46, 28, -4),
+            new(-4, 36, 36, -4), new(-4, 28, 46, -6), new(-2, 16, 54, -4), new(-2, 10, 58, -2)
         ];
 
         public static int GetWorkingSampleCount(int width, int height, bool chroma)
@@ -70,8 +70,8 @@ namespace Mediana.Codecs.Hevc
                 ReadRows<TSample, TFormat, int>(source, sourceX, sourceY, width, height, HevcSamplePrecision.PredictionShift(bitDepth), output);
                 return;
             }
-            short[][] filters = chroma ? Chroma : Luma;
-            ReadOnlySpan<short> horizontal = filters[fractionX], vertical = filters[fractionY];
+            HevcInterpolationTaps[] filters = chroma ? Chroma : Luma;
+            HevcInterpolationTaps horizontal = filters[fractionX], vertical = filters[fractionY];
             int taps = horizontal.Length, margin = taps / 2 - 1;
             int horizontalShift = Math.Min(4, bitDepth - 8);
             int rows = height + taps - 1;
@@ -80,7 +80,7 @@ namespace Mediana.Codecs.Hevc
             if (fractionY == 0)
             {
                 FilterRows<TSample, TFormat, TWorking, int>(source, (long)sourceX - margin, sourceY,
-                    width, height, horizontal, horizontalShift, expanded, output);
+                    width, height, horizontal, horizontalShift, bitDepth, expanded, output);
                 return;
             }
 
@@ -102,7 +102,7 @@ namespace Mediana.Codecs.Hevc
             {
                 // The largest positive tap sum is 88. Even at 12 bits, (88 * 4095) >> 4 fits a signed short.
                 FilterRows<TSample, TFormat, TWorking, TWorking>(source, (long)sourceX - margin, firstY,
-                    width, rows, horizontal, horizontalShift, expanded, intermediate);
+                    width, rows, horizontal, horizontalShift, bitDepth, expanded, intermediate);
                 verticalShift = 6;
             }
             for (int y = 0; y < height; y++)
@@ -112,18 +112,28 @@ namespace Mediana.Codecs.Hevc
         }
 
         private static void FilterRows<TSample, TFormat, TWorking, TOutput>(ReadOnlySamplePlaneView<TSample> source, long x, long y,
-            int width, int height, ReadOnlySpan<short> taps, int shift, Span<TWorking> expanded, Span<TOutput> output)
+            int width, int height, HevcInterpolationTaps taps, int shift, int bitDepth, Span<TWorking> expanded, Span<TOutput> output)
             where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
             where TWorking : unmanaged, IBinaryInteger<TWorking>
             where TOutput : unmanaged, IBinaryInteger<TOutput>
         {
-            if (typeof(TSample) == typeof(byte) && HevcByteInterpolationFilter.IsSupported && shift == 0 &&
-                x >= 0 && x <= source.Width - expanded.Length)
+            bool interior = x >= 0 && x <= source.Width - expanded.Length;
+            if (interior && typeof(TSample) == typeof(byte) && HevcByteInterpolationFilter.IsSupported && shift == 0)
             {
                 for (int row = 0; row < height; row++)
                 {
                     ReadOnlySpan<TSample> samples = source.Row(Clamp(y + row, source.Height));
                     HevcByteInterpolationFilter.Apply(MemoryMarshal.AsBytes(samples)[(int)x..], 1, taps, output.Slice(row * width, width));
+                }
+                return;
+            }
+            if (interior && typeof(TSample) == typeof(ushort) && bitDepth < 16)
+            {
+                for (int row = 0; row < height; row++)
+                {
+                    ReadOnlySpan<TSample> samples = source.Row(Clamp(y + row, source.Height));
+                    HevcInterpolationFilter.Apply(MemoryMarshal.Cast<TSample, short>(samples)[(int)x..],
+                        1, taps, shift, output.Slice(row * width, width));
                 }
                 return;
             }
@@ -136,7 +146,7 @@ namespace Mediana.Codecs.Hevc
         }
 
         private static bool TryFilterVertical<T>(ReadOnlySamplePlaneView<T> source, int x, long y, int width,
-            int height, int rows, ReadOnlySpan<short> taps, int shift, Span<int> output) where T : unmanaged
+            int height, int rows, HevcInterpolationTaps taps, int shift, Span<int> output) where T : unmanaged
         {
             if (x < 0 || x > source.Width - width || y < 0 || y > source.Height - rows)
             {

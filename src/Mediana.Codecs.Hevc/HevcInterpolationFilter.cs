@@ -11,7 +11,7 @@ namespace Mediana.Codecs.Hevc
 {
     internal static class HevcInterpolationFilter
     {
-        public static void Apply<TSource, TOutput>(ReadOnlySpan<TSource> source, int stride, ReadOnlySpan<short> taps,
+        public static void Apply<TSource, TOutput>(ReadOnlySpan<TSource> source, int stride, HevcInterpolationTaps taps,
             int shift, Span<TOutput> output)
             where TSource : unmanaged, IBinaryInteger<TSource>
             where TOutput : unmanaged, IBinaryInteger<TOutput>
@@ -22,7 +22,7 @@ namespace Mediana.Codecs.Hevc
             }
             else if (typeof(TSource) == typeof(int) && typeof(TOutput) == typeof(int))
             {
-                ApplyWide(MemoryMarshal.Cast<TSource, int>(source), stride, taps, shift, MemoryMarshal.Cast<TOutput, int>(output));
+                ApplyWide(MemoryMarshal.Cast<TSource, int>(source), stride, taps.Weights, shift, MemoryMarshal.Cast<TOutput, int>(output));
             }
             else
             {
@@ -30,20 +30,24 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
-        public static void Apply<T>(ReadOnlySpan<short> source, int stride, ReadOnlySpan<short> taps, int shift, Span<T> output)
+        public static void Apply<T>(ReadOnlySpan<short> source, int stride, HevcInterpolationTaps taps, int shift, Span<T> output)
             where T : unmanaged, IBinaryInteger<T>
         {
+            if (typeof(T) != typeof(short) && typeof(T) != typeof(int))
+            {
+                throw new NotSupportedException("Unsupported HEVC interpolation destination type.");
+            }
             source = source[..checked(output.Length + (taps.Length - 1) * stride)];
             ref short samples = ref MemoryMarshal.GetReference(source);
             ref T destination = ref MemoryMarshal.GetReference(output);
             int column = 0;
             if (Vector128.IsHardwareAccelerated && output.Length >= Vector128<int>.Count)
             {
-                Vector128<short> taps01 = Pair(taps[0], taps[1]);
-                Vector128<short> taps23 = Pair(taps[2], taps[3]);
+                Vector128<short> taps01 = taps.Word01;
+                Vector128<short> taps23 = taps.Word23;
                 bool luma = taps.Length == 8;
-                Vector128<short> taps45 = luma ? Pair(taps[4], taps[5]) : default;
-                Vector128<short> taps67 = luma ? Pair(taps[6], taps[7]) : default;
+                Vector128<short> taps45 = taps.Word45;
+                Vector128<short> taps67 = taps.Word67;
                 int stride2 = stride * 2;
                 int stride4 = stride * 4;
                 int stride6 = stride * 6;
@@ -72,12 +76,13 @@ namespace Mediana.Codecs.Hevc
                     column += Vector128<int>.Count;
                 }
             }
+            ReadOnlySpan<short> weights = taps.Weights;
             for (; column < output.Length; column++)
             {
                 int sum = 0;
-                for (int tap = 0; tap < taps.Length; tap++)
+                for (int tap = 0; tap < weights.Length; tap++)
                 {
-                    sum += Unsafe.Add(ref samples, column + tap * stride) * taps[tap];
+                    sum += Unsafe.Add(ref samples, column + tap * stride) * weights[tap];
                 }
                 output[column] = T.CreateTruncating(sum >> shift);
             }
@@ -111,10 +116,6 @@ namespace Mediana.Codecs.Hevc
                 output[column] = sum >> shift;
             }
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector128<short> Pair(short first, short second) =>
-            Vector128.Create(first, second, first, second, first, second, first, second);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void AddPair(ref short samples, int column, int stride, Vector128<short> taps,
