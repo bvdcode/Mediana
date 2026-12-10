@@ -11,6 +11,7 @@ namespace Mediana.Codecs.Hevc
     {
         private const int MaximumBlockSize = 64;
         private const int PredictionSamples = MaximumBlockSize * MaximumBlockSize;
+        private const int PredictionBytes = 2 * PredictionSamples * sizeof(int);
         private readonly WritableMediaBuffer storage;
         private bool disposed;
 
@@ -18,7 +19,7 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(allocator);
             int working = HevcInterpolation.GetWorkingSampleCount(MaximumBlockSize, MaximumBlockSize, false);
-            storage = allocator.Allocate(checked((2 * PredictionSamples + working) * sizeof(int)));
+            storage = allocator.Allocate(checked(PredictionBytes + working * sizeof(short)));
         }
 
         public void Predict(DecodedPicture target, int x, int y, int width, int height,
@@ -33,8 +34,9 @@ namespace Mediana.Codecs.Hevc
             { throw new ArgumentOutOfRangeException(nameof(width)); }
             ValidateReference(first, target); ValidateReference(second, target);
             int componentCount = sequence.ChromaFormat == 0 ? 1 : 3;
-            Span<int> buffers = MemoryMarshal.Cast<byte, int>(storage.Memory.Span);
-            Span<int> working = buffers[(2 * PredictionSamples)..];
+            Span<byte> bytes = storage.Memory.Span;
+            Span<int> buffers = MemoryMarshal.Cast<byte, int>(bytes[..PredictionBytes]);
+            Span<short> working = MemoryMarshal.Cast<byte, short>(bytes[PredictionBytes..]);
             for (int component = 0; component < componentCount; component++)
             {
                 int scaleX = component == 0 ? 1 : sequence.SubWidthC, scaleY = component == 0 ? 1 : sequence.SubHeightC;
@@ -85,7 +87,7 @@ namespace Mediana.Codecs.Hevc
         }
 
         private static void Interpolate(HevcPredictionReference reference, int x, int y, int width, int height,
-            int component, Span<int> output, Span<int> working)
+            int component, Span<int> output, Span<short> working)
         {
             SequenceParameters sequence = reference.Picture.Sequence;
             bool chroma = component != 0;

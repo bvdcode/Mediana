@@ -4,19 +4,20 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Mediana.Codecs.Hevc
 {
     internal static class HevcInterpolation
     {
-        private static readonly int[][] Luma =
+        private static readonly short[][] Luma =
         [
             [0, 0, 0, 64, 0, 0, 0, 0],
             [-1, 4, -10, 58, 17, -5, 1, 0],
             [-1, 4, -11, 40, 40, -11, 4, -1],
             [0, 1, -5, 17, 58, -10, 4, -1]
         ];
-        private static readonly int[][] Chroma =
+        private static readonly short[][] Chroma =
         [
             [0, 64, 0, 0], [-2, 58, 10, -2], [-4, 54, 16, -2], [-6, 46, 28, -4],
             [-4, 36, 36, -4], [-4, 28, 46, -6], [-2, 16, 54, -4], [-2, 10, 58, -2]
@@ -34,7 +35,7 @@ namespace Mediana.Codecs.Hevc
         /// Luma fractions are quarters, chroma fractions are eighths. Working and output spans must be disjoint.</summary>
         public static void Predict<TSample, TFormat>(ReadOnlySamplePlaneView<TSample> source, int sourceX, int sourceY,
             int fractionX, int fractionY, bool chroma, int bitDepth, int width, int height,
-            Span<int> output, Span<int> working)
+            Span<int> output, Span<short> working)
             where TSample : unmanaged
             where TFormat : struct, ISampleFormat<TSample>
         {
@@ -43,127 +44,177 @@ namespace Mediana.Codecs.Hevc
             int phases = chroma ? 8 : 4;
             if ((uint)fractionX >= phases || (uint)fractionY >= phases) { throw new ArgumentOutOfRangeException(nameof(fractionX)); }
             output = output[..checked(width * height)]; working = working[..count];
-            if (output.Overlaps(working)) { throw new ArgumentException("HEVC interpolation working storage overlaps its output.", nameof(working)); }
-            if (MemoryMarshal.AsBytes(output).Overlaps(MemoryMarshal.AsBytes(source.Samples)) ||
-                MemoryMarshal.AsBytes(working).Overlaps(MemoryMarshal.AsBytes(source.Samples))) { throw new ArgumentException("HEVC interpolation output overlaps its reference samples.", nameof(output)); }
-            int headroom = 14 - bitDepth;
+            ReadOnlySpan<byte> outputBytes = MemoryMarshal.AsBytes(output);
+            ReadOnlySpan<byte> workingBytes = MemoryMarshal.AsBytes(working);
+            if (outputBytes.Overlaps(workingBytes)) { throw new ArgumentException("HEVC interpolation working storage overlaps its output.", nameof(working)); }
+            ReadOnlySpan<byte> referenceBytes = MemoryMarshal.AsBytes(source.Samples);
+            if (outputBytes.Overlaps(referenceBytes) || workingBytes.Overlaps(referenceBytes))
+            {
+                throw new ArgumentException("HEVC interpolation output overlaps its reference samples.", nameof(output));
+            }
             if ((fractionX | fractionY) == 0)
             {
-                for (int y = 0; y < height; y++)
-                {
-                    ReadOnlySpan<TSample> row = source.Row(Clamp((long)sourceY + y, source.Height));
-                    ExpandRow<TSample, TFormat>(row, sourceX, headroom, output.Slice(y * width, width));
-                }
+                ReadRows<TSample, TFormat, int>(source, sourceX, sourceY, width, height, 14 - bitDepth, output);
                 return;
             }
-            int[][] filters = chroma ? Chroma : Luma;
-            ReadOnlySpan<int> horizontal = filters[fractionX], vertical = filters[fractionY];
+            short[][] filters = chroma ? Chroma : Luma;
+            ReadOnlySpan<short> horizontal = filters[fractionX], vertical = filters[fractionY];
             int taps = horizontal.Length, margin = taps / 2 - 1;
-            int rows = fractionY == 0 ? height : height + taps - 1;
-            Span<int> intermediate = fractionY == 0 ? output : working[..checked(rows * width)];
-            Span<int> expanded = working.Slice(checked(width * (height + taps - 1)), width + taps - 1);
-            int firstY = fractionY == 0 ? 0 : -margin;
-            for (int y = 0; y < rows; y++)
+            int horizontalShift = bitDepth - 8;
+            int rows = height + taps - 1;
+            int intermediateCount = checked(rows * width);
+            Span<short> expanded = working[intermediateCount..];
+            if (fractionY == 0)
             {
-                ReadOnlySpan<TSample> row = source.Row(Clamp((long)sourceY + firstY + y, source.Height));
-                Span<int> destination = intermediate.Slice(y * width, width);
-                if (fractionX == 0)
-                {
-                    ExpandRow<TSample, TFormat>(row, sourceX, headroom, destination);
-                }
-                else
-                {
-                    ExpandRow<TSample, TFormat>(row, (long)sourceX - margin, 0, expanded);
-                    Filter(expanded, 1, horizontal, bitDepth - 8, destination);
-                }
+                FilterRows<TSample, TFormat, int>(source, (long)sourceX - margin, sourceY,
+                    width, height, horizontal, horizontalShift, expanded, output);
+                return;
             }
-            if (fractionY == 0) { return; }
+
+            Span<short> intermediate = working[..intermediateCount];
+            long firstY = (long)sourceY - margin;
+            int verticalShift;
+            if (fractionX == 0)
+            {
+                if (TryFilterVertical<TSample>(source, sourceX, firstY, width, height, rows, vertical, horizontalShift, output))
+                {
+                    return;
+                }
+                // Moving the integer-axis scale after the sum is exact for both supported precisions.
+                ReadRows<TSample, TFormat, short>(source, sourceX, firstY, width, rows, 0, intermediate);
+                verticalShift = horizontalShift;
+            }
+            else
+            {
+                // The largest positive tap sum is 88. At Main 10 precision, (88 * 1023) >> 2 fits a signed short.
+                FilterRows<TSample, TFormat, short>(source, (long)sourceX - margin, firstY,
+                    width, rows, horizontal, horizontalShift, expanded, intermediate);
+                verticalShift = 6;
+            }
             for (int y = 0; y < height; y++)
             {
-                Filter(intermediate[(y * width)..], width, vertical, 6, output.Slice(y * width, width));
+                HevcInterpolationFilter.Apply(intermediate[(y * width)..], width, vertical, verticalShift, output.Slice(y * width, width));
             }
         }
 
-        private static void ExpandRow<TSample, TFormat>(ReadOnlySpan<TSample> source, long start, int shift, Span<int> output)
+        private static void FilterRows<TSample, TFormat, T>(ReadOnlySamplePlaneView<TSample> source, long x, long y,
+            int width, int height, ReadOnlySpan<short> taps, int shift, Span<short> expanded, Span<T> output)
             where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            if (typeof(TSample) == typeof(byte) && HevcByteInterpolationFilter.IsSupported && shift == 0 &&
+                x >= 0 && x <= source.Width - expanded.Length)
+            {
+                for (int row = 0; row < height; row++)
+                {
+                    ReadOnlySpan<TSample> samples = source.Row(Clamp(y + row, source.Height));
+                    HevcByteInterpolationFilter.Apply(MemoryMarshal.AsBytes(samples)[(int)x..], 1, taps, output.Slice(row * width, width));
+                }
+                return;
+            }
+            for (int row = 0; row < height; row++)
+            {
+                ReadOnlySpan<TSample> samples = source.Row(Clamp(y + row, source.Height));
+                ExpandRow<TSample, TFormat, short>(samples, x, 0, expanded);
+                HevcInterpolationFilter.Apply(expanded, 1, taps, shift, output.Slice(row * width, width));
+            }
+        }
+
+        private static bool TryFilterVertical<T>(ReadOnlySamplePlaneView<T> source, int x, long y, int width,
+            int height, int rows, ReadOnlySpan<short> taps, int shift, Span<int> output) where T : unmanaged
+        {
+            if (x < 0 || x > source.Width - width || y < 0 || y > source.Height - rows)
+            {
+                return false;
+            }
+            int start = checked((int)y * source.Width + x);
+            if (typeof(T) == typeof(byte) && HevcByteInterpolationFilter.IsSupported && shift == 0)
+            {
+                ReadOnlySpan<byte> pixels = MemoryMarshal.AsBytes(source.Samples);
+                for (int row = 0; row < height; row++)
+                {
+                    HevcByteInterpolationFilter.Apply(pixels[(start + row * source.Width)..], source.Width, taps, output.Slice(row * width, width));
+                }
+                return true;
+            }
+            if (typeof(T) == typeof(ushort))
+            {
+                ReadOnlySpan<short> pixels = MemoryMarshal.Cast<T, short>(source.Samples);
+                for (int row = 0; row < height; row++)
+                {
+                    HevcInterpolationFilter.Apply(pixels[(start + row * source.Width)..], source.Width, taps, shift, output.Slice(row * width, width));
+                }
+                return true;
+            }
+            return false;
+        }
+
+        private static void ReadRows<TSample, TFormat, T>(ReadOnlySamplePlaneView<TSample> source, long x, long y,
+            int width, int height, int shift, Span<T> output)
+            where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            for (int row = 0; row < height; row++)
+            {
+                ReadOnlySpan<TSample> samples = source.Row(Clamp(y + row, source.Height));
+                ExpandRow<TSample, TFormat, T>(samples, x, shift, output.Slice(row * width, width));
+            }
+        }
+
+        private static void ExpandRow<TSample, TFormat, T>(ReadOnlySpan<TSample> source, long start, int shift, Span<T> output)
+            where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
+            where T : unmanaged, IBinaryInteger<T>
         {
             TFormat format = default;
             int first = (int)Math.Clamp(-start, 0, output.Length);
             int end = (int)Math.Clamp(source.Length - start, first, output.Length);
             if (first > 0)
             {
-                output[..first].Fill(format.Read(source[0]) << shift);
+                output[..first].Fill(T.CreateTruncating(format.Read(source[0]) << shift));
             }
             if (first < end)
             {
                 ReadOnlySpan<TSample> pixels = source.Slice((int)(start + first), end - first);
-                Span<int> destination = output[first..end];
-                for (int x = 0; x < destination.Length; x++)
+                Span<T> destination = output[first..end];
+                int column = 0;
+                if (Vector128.IsHardwareAccelerated && (typeof(TSample) == typeof(byte) || typeof(TSample) == typeof(ushort)))
                 {
-                    destination[x] = format.Read(pixels[x]) << shift;
+                    ref TSample input = ref MemoryMarshal.GetReference(pixels);
+                    ref T result = ref MemoryMarshal.GetReference(destination);
+                    for (; column <= destination.Length - Vector128<short>.Count; column += Vector128<short>.Count)
+                    {
+                        Vector128<ushort> samples = ReadEight(ref Unsafe.Add(ref input, column));
+                        if (typeof(T) == typeof(short))
+                        {
+                            (samples << shift).AsInt16().StoreUnsafe(ref Unsafe.As<T, short>(ref result), (nuint)column);
+                        }
+                        else
+                        {
+                            HevcInterpolationFilter.StoreEight(ref result, column,
+                                Vector128.WidenLower(samples).AsInt32() << shift, Vector128.WidenUpper(samples).AsInt32() << shift);
+                        }
+                    }
+                }
+                for (; column < destination.Length; column++)
+                {
+                    destination[column] = T.CreateTruncating(format.Read(pixels[column]) << shift);
                 }
             }
             if (end < output.Length)
             {
-                output[end..].Fill(format.Read(source[^1]) << shift);
-            }
-        }
-
-        private static void Filter(ReadOnlySpan<int> source, int tapStride, ReadOnlySpan<int> coefficients, int shift, Span<int> output)
-        {
-            source = source[..checked(output.Length + (coefficients.Length - 1) * tapStride)];
-            ref int samples = ref MemoryMarshal.GetReference(source);
-            ref int result = ref MemoryMarshal.GetReference(output);
-            int x = 0;
-            int limit = output.Length - Vector<int>.Count;
-            if (Vector.IsHardwareAccelerated && limit >= 0)
-            {
-                Vector<int> tap0 = new(coefficients[0]);
-                Vector<int> tap1 = new(coefficients[1]);
-                Vector<int> tap2 = new(coefficients[2]);
-                Vector<int> tap3 = new(coefficients[3]);
-                if (coefficients.Length == 4)
-                {
-                    for (; x <= limit; x += Vector<int>.Count)
-                    {
-                        Vector<int> sum = FilterFour(ref samples, x, tapStride, tap0, tap1, tap2, tap3);
-                        (sum >> shift).StoreUnsafe(ref result, (nuint)x);
-                    }
-                }
-                else
-                {
-                    Vector<int> tap4 = new(coefficients[4]);
-                    Vector<int> tap5 = new(coefficients[5]);
-                    Vector<int> tap6 = new(coefficients[6]);
-                    Vector<int> tap7 = new(coefficients[7]);
-                    int second = tapStride * 4;
-                    for (; x <= limit; x += Vector<int>.Count)
-                    {
-                        Vector<int> sum = FilterFour(ref samples, x, tapStride, tap0, tap1, tap2, tap3) +
-                            FilterFour(ref samples, x + second, tapStride, tap4, tap5, tap6, tap7);
-                        (sum >> shift).StoreUnsafe(ref result, (nuint)x);
-                    }
-                }
-            }
-            for (; x < output.Length; x++)
-            {
-                int sum = 0;
-                for (int tap = 0; tap < coefficients.Length; tap++)
-                {
-                    sum += Unsafe.Add(ref samples, x + tap * tapStride) * coefficients[tap];
-                }
-                output[x] = sum >> shift;
+                output[end..].Fill(T.CreateTruncating(format.Read(source[^1]) << shift));
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector<int> FilterFour(ref int samples, int start, int stride,
-            Vector<int> tap0, Vector<int> tap1, Vector<int> tap2, Vector<int> tap3)
+        private static Vector128<ushort> ReadEight<T>(ref T samples) where T : unmanaged
         {
-            return (Vector.LoadUnsafe(ref samples, (nuint)start) * tap0 +
-                Vector.LoadUnsafe(ref samples, (nuint)(start + stride)) * tap1) +
-                (Vector.LoadUnsafe(ref samples, (nuint)(start + stride * 2)) * tap2 +
-                Vector.LoadUnsafe(ref samples, (nuint)(start + stride * 3)) * tap3);
+            if (typeof(T) == typeof(byte))
+            {
+                Vector64<byte> bytes = Vector64.LoadUnsafe(ref Unsafe.As<T, byte>(ref samples));
+                return Vector128.WidenLower(bytes.ToVector128Unsafe());
+            }
+            return Vector128.LoadUnsafe(ref Unsafe.As<T, ushort>(ref samples));
         }
 
         private static int Clamp(long coordinate, int size) => (int)Math.Clamp(coordinate, 0, size - 1);

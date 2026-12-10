@@ -28,7 +28,7 @@ namespace Mediana.Codecs.Hevc.Tests
             byte[] source = new byte[256]; int[] output = new int[16];
             Assert.Throws<ArgumentException>(() => HevcInterpolation.Predict<byte, ByteSampleFormat>(
                 new(source, 8, 8), 0, 0, 1, 1, false, 8, 4, 4, output,
-                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(source.AsSpan())));
+                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(source.AsSpan())));
         }
 
         [Theory]
@@ -41,7 +41,7 @@ namespace Mediana.Codecs.Hevc.Tests
             int width = expected.Length;
             int[] output = new int[width + 2];
             Array.Fill(output, int.MinValue);
-            int[] working = new int[HevcInterpolation.GetWorkingSampleCount(width, 1, false)];
+            short[] working = new short[HevcInterpolation.GetWorkingSampleCount(width, 1, false)];
 
             HevcInterpolation.Predict<byte, ByteSampleFormat>(new(source, source.Length, 1),
                 -2, int.MinValue, 2, fractionY, false, 8, width, 1, output.AsSpan(1, width), working);
@@ -49,6 +49,29 @@ namespace Mediana.Codecs.Hevc.Tests
             Assert.Equal(expected, output[1..^1]);
             Assert.Equal(int.MinValue, output[0]);
             Assert.Equal(int.MinValue, output[^1]);
+        }
+
+        [Fact]
+        public void Main10KeepsTwoDimensionalPredictionsAboveSignedSixteenBitRange()
+        {
+            const int width = 8;
+            const int taps = 8;
+            short[] signs = [-1, 1, -1, 1, 1, -1, 1, -1];
+            ushort[] source = new ushort[(width + taps - 1) * taps];
+            for (int row = 0; row < taps; row++)
+            {
+                for (int column = 0; column < taps; column++)
+                {
+                    source[row * (width + taps - 1) + column] = signs[row] == signs[column] ? (ushort)1023 : (ushort)0;
+                }
+            }
+            int[] output = new int[width];
+            short[] working = new short[HevcInterpolation.GetWorkingSampleCount(width, 1, false)];
+
+            HevcInterpolation.Predict<ushort, WordSampleFormat>(new(source, width + taps - 1, taps),
+                3, 3, 2, 2, false, 10, width, 1, output, working);
+
+            Assert.Equal(33247, output[0]);
         }
     }
 }
