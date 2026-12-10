@@ -184,6 +184,9 @@ CAVLC supports all seven slice-group map types and arbitrary slice order
 when permitted by the profile. See [the ITU slice-group verification](performance/results/2026-12-10-avc-fmo/README.md).
 Extended-profile decoding also supports primary SP, secondary SP and SI slices.
 See [switching slice verification](performance/results/2026-12-10-avc-switching/README.md).
+An auxiliary picture declared by an AVC sequence extension can supply a
+full-resolution straight alpha plane in Annex B and MP4 decoding.
+See [auxiliary alpha verification](performance/results/2026-12-10-avc-alpha/README.md).
 Compatible validation accepts zero padding after the SPS or PPS trailing bits
 and reports it through the decoder warning handler. Strict validation rejects
 the padding.

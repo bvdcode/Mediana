@@ -492,3 +492,8 @@ avc-decode-switching-itu-sp1,avc-annexb;avc-extended,decode,"ITU SP1_BT_A, 400 p
 avc-decode-switching-itu-sp2,avc-annexb;avc-extended,decode,"ITU sp2_bt_b, 400 pictures with 39 primary SP pictures to native YUV",JM 19.1,ordinary,results/2026-12-10-avc-switching/README.md
 avc-decode-switching-regression-extended,avc-annexb;avc-extended,decode,"ITU BA3_SVA_C without SP or SI, 33 pictures to native hashes",Mediana before SP and SI support,ordinary,results/2026-12-10-avc-switching/README.md
 avc-decode-switching-regression-high,avc-annexb;avc-high,decode,"ITU HPCALQ_BRCM_B High, 300 pictures to native hashes",Mediana before SP and SI support,ordinary,results/2026-12-10-avc-switching/README.md
+avc-decode-alpha-itu-annexb,avc-annexb;avc-alpha,decode,"ITU alphaconformanceG Annex B, complete 40-picture native color and alpha decode",FFmpeg 6.1.1 H.264 with alpha assembly,ordinary,results/2026-12-10-avc-alpha/README.md
+avc-decode-alpha-itu-mp4,mp4-classic;avc-alpha,decode,"ITU alphaconformanceG in MP4, 40 pictures with indexed movie timestamps",FFmpeg 6.1.1 H.264 with alpha assembly,ordinary,results/2026-12-10-avc-alpha/README.md
+avc-decode-alpha-control-color,avc-annexb;avc-main,decode,"ITU test8b43 color control, 40 pictures without alpha",Mediana before auxiliary alpha support,ordinary,results/2026-12-10-avc-alpha/README.md
+avc-decode-alpha-control-mono,avc-annexb;avc-monochrome,decode,"ITU test7a43 monochrome control, 40 pictures without auxiliary signaling",Mediana before auxiliary alpha support,ordinary,results/2026-12-10-avc-alpha/README.md
+avc-encode-alpha,avc-annexb;avc-alpha,encode,Encode color with an auxiliary alpha picture at comparable color and alpha quality,Independent AVC color and alpha encode and auxiliary assembly,ordinary,

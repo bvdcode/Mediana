@@ -378,6 +378,8 @@ avc-cavlc444,decode,partial,partial,partial,partial,partial,partial,../performan
 avc-cavlc444,encode,planned,planned,planned,planned,planned,planned,
 avc-interlaced,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-avc-itu/README.md
 avc-interlaced,encode,planned,planned,planned,planned,planned,planned,
+avc-alpha,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/H264AuxiliaryVideoTests.cs;../performance/results/2026-12-10-avc-alpha/README.md
+avc-alpha,encode,planned,planned,planned,planned,planned,planned,
 avc-svc,decode,planned,planned,planned,planned,planned,planned,
 avc-svc,encode,planned,planned,planned,planned,planned,planned,
 avc-mvc,decode,planned,planned,planned,planned,planned,planned,

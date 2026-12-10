@@ -81,7 +81,7 @@ The [slice group comparison](../2026-12-10-avc-fmo/README.md) verifies the three
 original FMO inputs against JM and their packaged YUV. These follow-up checks
 are included in the [SP and SI report](../2026-12-10-avc-switching/README.md).
 It verifies 200 of the 201 input streams on one build, including the original
-SP streams against JM. The stream with a sequence parameter set extension
-remains open.
+SP streams against JM. The [auxiliary alpha report](../2026-12-10-avc-alpha/README.md)
+verifies the final original input and rechecks the previous 200 on the same build.
 
 [Inventory by archive member](inventory.jsonl)

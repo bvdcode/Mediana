@@ -187,6 +187,7 @@ avc-high422,"AVC, HEVC and VVC video",H.264 / AVC,High 4:2:2 / High 4:2:2 Intra,
 avc-high444,"AVC, HEVC and VVC video",H.264 / AVC,High 4:4:4 Predictive / Intra,video-codec,.h264 .264,B,h264,"8/9/10/14-bit YUV and RGB CABAC/CAVLC decoding with SPS/PPS scaling lists. Separate planes and transform bypass remain open. [API](../h264-chroma-444.md)."
 avc-cavlc444,"AVC, HEVC and VVC video",H.264 / AVC,CAVLC 4:4:4 Intra,video-codec,.h264 .264,C,h264,Jointly coded colour planes. Separate planes and slice groups remain open.
 avc-interlaced,"AVC, HEVC and VVC video",H.264 / AVC,Field pictures / PAFF / MBAFF,video-codec,.h264 .264,B,h264,Tool-specific coverage across applicable profiles.
+avc-alpha,"AVC, HEVC and VVC video",H.264 / AVC,Auxiliary straight alpha picture,video-codec,.h264 .264 .mp4,B,h264,Paired color and monochrome auxiliary pictures in Annex B and MP4 decode to native planar video with straight alpha. [Verification](../performance/results/2026-12-10-avc-alpha/README.md).
 avc-svc,"AVC, HEVC and VVC video",H.264 / AVC,Scalable extension profiles,video-codec,.h264,C,h264,
 avc-mvc,"AVC, HEVC and VVC video",H.264 / AVC,Multiview / stereo extension profiles,video-codec,.h264,C,h264,
 avc-3d,"AVC, HEVC and VVC video",H.264 / AVC,Depth and 3D extensions,video-codec,.h264,C,h264,

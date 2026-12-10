@@ -1,0 +1,24 @@
+{
+  "mediana_revision": "82100c46",
+  "baseline_revision": "7ac539e2",
+  "cpu": "Intel Core i5-12450H",
+  "cpu_affinity": 2,
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "repetitions": 9,
+  "mediana_sha256": "e89f06c3c2802888d6cafd3068d2347c5d0416594132aaf814ccd7a51d966942",
+  "baseline_sha256": "595fe50b5a9ccc7502415e195676f6cb2b5791a2666087c71baf3d1c1688be28",
+  "ffmpeg": "6.1.1-3ubuntu5; one thread per decoder, filter graph and rawvideo output",
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "reference_color_sha256": "898ae7ce220f93591e9518ead701a58df735c2c60de4b2a5871465ab9847ab78",
+  "reference_alpha_sha256": "79c704ce7e701514ce514b7aed05a6ce8f47cc17d0ca142dc61e262fb492d131",
+  "archived_yuva_sha256": "8be96dd12e815c2b044d8e9deea06a1f026dffabac7870a67dc44b801de3aa00",
+  "native_cli_check": {
+    "preview_size": [
+      960,
+      544
+    ],
+    "alpha_sha256": "232985caa9f207a38f027c6ea605d7b7b5e0e8d4aadb8f6619ca53ca89e908de"
+  },
+  "normal_alpha_allocates_one_pixel_surface_per_pair": true
+}
