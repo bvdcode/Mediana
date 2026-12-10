@@ -14,7 +14,6 @@ namespace Mediana.Codecs.Av1
         private const int PartitionNone = 0;
         private const int PartitionSplit = 3;
         private const int DcMode = 0;
-        private static readonly Av1TransformSize Transform = new(4, 4);
         private readonly Span<ushort> probabilities = cdfs;
         private readonly Span<byte> contexts = neighbors;
         private Av1SymbolWriter symbols = new(destination);

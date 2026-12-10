@@ -7,6 +7,10 @@ namespace Mediana.Codecs.Av1
 {
     internal ref partial struct Av1LosslessTileEncoder
     {
+        private const int LevelStride = 8;
+        private const int LevelRows = 6;
+        private const int BaseLevelShift = 8;
+
         private byte WriteCoefficients(int plane, scoped ReadOnlySpan<int> coefficients, byte top, byte prior)
         {
             ReadOnlySpan<ushort> scan = Av1CoefficientTables.Scan(4, 4);
@@ -19,7 +23,7 @@ namespace Mediana.Codecs.Av1
 
             int planeType = luma ? 0 : 1;
             WriteEnd(end, planeType);
-            Span<int> levels = stackalloc int[16];
+            Span<ushort> levels = stackalloc ushort[LevelStride * LevelRows];
             levels.Clear();
             int total = 0;
             for (int ordinal = end - 1; ordinal >= 0; ordinal--)
@@ -27,13 +31,12 @@ namespace Mediana.Codecs.Av1
                 int position = scan[ordinal];
                 int level = Math.Abs(coefficients[position]);
                 WriteMagnitude(levels, position, level, ordinal, end, planeType);
-                levels[position] = level;
                 total += level;
             }
             for (int ordinal = 0; ordinal < end; ordinal++)
             {
                 int position = scan[ordinal];
-                int level = levels[position];
+                int level = Math.Abs(coefficients[position]);
                 if (level == 0) { continue; }
                 bool negative = coefficients[position] < 0;
                 if (ordinal == 0)
@@ -74,8 +77,12 @@ namespace Mediana.Codecs.Av1
             }
         }
 
-        private void WriteMagnitude(scoped ReadOnlySpan<int> levels, int position, int level, int ordinal, int end, int planeType)
+        private void WriteMagnitude(scoped Span<ushort> levels, int position, int level, int ordinal, int end, int planeType)
         {
+            int row = position >> 2;
+            int column = position & 3;
+            int address = row * LevelStride + column;
+            int neighbors = levels[address + 1] + levels[address + LevelStride] + levels[address + LevelStride + 1];
             if (ordinal == end - 1)
             {
                 int context = ordinal switch { 0 => 0, <= 2 => 1, <= 4 => 2, _ => 3 };
@@ -84,13 +91,23 @@ namespace Mediana.Codecs.Av1
             }
             else
             {
-                int context = Av1CoefficientNeighbors.BaseContext(levels, position, 0, Transform);
+                int context = 0;
+                if (position != 0)
+                {
+                    int magnitude = (neighbors + levels[address + 2] + levels[address + LevelStride * 2]) >> BaseLevelShift;
+                    context = Math.Min((magnitude + 1) >> 1, 4) + Av1CoefficientTables.BaseOffset(0, row, column);
+                }
                 int offset = Av1DefaultCdfs.CoeffBaseOffset + planeType * 210 + context * 5;
                 symbols.WriteSymbol(probabilities.Slice(offset, 5), Math.Min(level, 3));
             }
             if (level > 2)
             {
-                int context = Av1CoefficientNeighbors.RangeContext(levels, position, 0, Transform);
+                int magnitude = neighbors & byte.MaxValue;
+                int context = Math.Min((magnitude + 1) >> 1, 6);
+                if (position != 0)
+                {
+                    context += (row | column) < 2 ? 7 : 14;
+                }
                 Span<ushort> cdf = probabilities.Slice(Av1DefaultCdfs.CoeffBrOffset + planeType * 105 + context * 5, 5);
                 int remaining = level - 3;
                 for (int index = 0; index < 4; index++)
@@ -101,6 +118,8 @@ namespace Mediana.Codecs.Av1
                     remaining -= extra;
                 }
             }
+            // The zero border supplies off-block neighbors. The two fields sum independently.
+            levels[address] = (ushort)(Math.Min(level, 15) | (Math.Min(level, 3) << BaseLevelShift));
         }
     }
 }
