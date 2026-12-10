@@ -59,7 +59,7 @@ namespace Mediana.Codecs.Hevc
                 throw new ArgumentOutOfRangeException(nameof(size));
             }
 
-            if ((bitDepth != 8) && (bitDepth != 10))
+            if (bitDepth is not (8 or 10 or 12))
             {
                 throw new ArgumentOutOfRangeException(nameof(bitDepth));
             }

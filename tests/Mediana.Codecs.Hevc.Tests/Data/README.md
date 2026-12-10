@@ -10,10 +10,11 @@ The four `.headers.json` files retain independently parsed SPS/PPS and slice fie
 
 `cabac.bin.gz` contains 129,888 independently encoded HM-18.0 arithmetic bins across 18 streams: all I/P/B context initializations, six quantizers, bypass/termination, and WPP checkpoints restored both locally and into another reader. Each case stores group sizes and initial packed probability states, the checkpoint operation index, then two arithmetic byte streams with three-byte `(group, index, symbol)` operations. Group 255 denotes bypass. Integers are little-endian 32-bit. Decompressed header: `HEVCCAB1`, followed by the case count.
 
-`rext-422p10.mp4` and `rext-gbrp8.mp4` contain 24 synthetic 96×80 pictures at
-12 fps, with 10-bit Y/Cb/Cr 4:2:2 and eight-bit G/B/R respectively. FFmpeg
+`rext-422p10.mp4`, `rext-gbrp8.mp4` and `rext-444p12.mp4` each contain 24
+synthetic 96×80 pictures at 12 fps. They use ten-bit Y/Cb/Cr 4:2:2, eight-bit
+G/B/R and twelve-bit Y/Cb/Cr 4:4:4, respectively. FFmpeg
 6.1.1/libx265 encodes `testsrc2=s=96x80:r=12,noise=alls=5:allf=t:all_seed=42`
-as `yuv422p10le` or `gbrp` with preset `medium` and x265 settings
+as `yuv422p10le`, `gbrp` or `yuv444p12le` with preset `medium` and x265 settings
 `pools=none:frame-threads=1:keyint=12:min-keyint=12:scenecut=0`. The test compares
 the SHA-256 of the visible rows in display order with FFmpeg rawvideo output.
 

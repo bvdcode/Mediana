@@ -13,7 +13,7 @@ namespace Mediana.Codecs.Hevc
     /// Borders use the layout documented by IntraReferenceSamples and must have been
     /// substituted. Input borders remain unchanged. Scratch storage belongs to this call.
     /// All interpolation rounds with a positive half-unit before an arithmetic right shift;
-    /// intermediate products fit in signed 32 bits for the supported 8/10-bit samples.
+    /// intermediate products fit in signed 32 bits for the supported sample depths.
     /// </remarks>
     internal static class IntraPredictor
     {

@@ -26,7 +26,7 @@ namespace Mediana.Codecs.Hevc
         /// <param name="coefficients">Row-major signed 16-bit coefficients; index = y * size + x.</param>
         /// <param name="residual">Worker-owned destination of at least size * size integers.</param>
         /// <param name="size">The transform width and height: 4, 8, 16 or 32.</param>
-        /// <param name="bitDepth">The reconstructed sample depth: 8 or 10.</param>
+        /// <param name="bitDepth">The reconstructed sample depth: 8, 10 or 12.</param>
         /// <param name="intraLuma">Whether a four-sample luma block requires the inverse sine transform.</param>
         /// <param name="workspace">Scratch storage owned exclusively by the current worker.</param>
         /// <remarks>
@@ -39,10 +39,11 @@ namespace Mediana.Codecs.Hevc
         public static void Inverse(ReadOnlySpan<int> coefficients, Span<int> residual, int size,
             int bitDepth, bool intraLuma, TransformWorkspace workspace)
         {
-            if (((size != 4) && (size != 8) && (size != 16) && (size != 32)) || ((bitDepth != 8) && (bitDepth != 10)))
+            if (size is not (4 or 8 or 16 or 32))
             {
                 throw new ArgumentOutOfRangeException(nameof(size));
             }
+            if (bitDepth is not (8 or 10 or 12)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
 
             int count = size * size;
             if ((coefficients.Length < count) || (residual.Length < count))

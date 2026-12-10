@@ -27,12 +27,16 @@ namespace Mediana.Codecs.Hevc
             {
                 (1, 8, _) => VideoPixelFormat.Yuv420P8,
                 (1, 10, _) => VideoPixelFormat.Yuv420P10,
+                (1, 12, _) => VideoPixelFormat.Yuv420P12,
                 (2, 8, _) => VideoPixelFormat.Yuv422P8,
                 (2, 10, _) => VideoPixelFormat.Yuv422P10,
+                (2, 12, _) => VideoPixelFormat.Yuv422P12,
                 (3, 8, 0) => VideoPixelFormat.GbrP8,
                 (3, 10, 0) => VideoPixelFormat.GbrP10,
+                (3, 12, 0) => VideoPixelFormat.GbrP12,
                 (3, 8, _) => VideoPixelFormat.Yuv444P8,
                 (3, 10, _) => VideoPixelFormat.Yuv444P10,
+                (3, 12, _) => VideoPixelFormat.Yuv444P12,
                 _ => null
             };
 

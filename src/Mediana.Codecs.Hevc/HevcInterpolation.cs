@@ -40,7 +40,7 @@ namespace Mediana.Codecs.Hevc
             where TFormat : struct, ISampleFormat<TSample>
         {
             int count = GetWorkingSampleCount(width, height, chroma);
-            if (bitDepth is not (8 or 10)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
+            if (bitDepth is not (8 or 10 or 12)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
             int phases = chroma ? 8 : 4;
             if ((uint)fractionX >= phases || (uint)fractionY >= phases) { throw new ArgumentOutOfRangeException(nameof(fractionX)); }
             output = output[..checked(width * height)]; working = working[..count];
@@ -80,13 +80,13 @@ namespace Mediana.Codecs.Hevc
                 {
                     return;
                 }
-                // Moving the integer-axis scale after the sum is exact for both supported precisions.
+                // Moving the integer-axis scale after the sum is exact.
                 ReadRows<TSample, TFormat, short>(source, sourceX, firstY, width, rows, 0, intermediate);
                 verticalShift = horizontalShift;
             }
             else
             {
-                // The largest positive tap sum is 88. At Main 10 precision, (88 * 1023) >> 2 fits a signed short.
+                // The largest positive tap sum is 88. Even at 12 bits, (88 * 4095) >> 4 fits a signed short.
                 FilterRows<TSample, TFormat, short>(source, (long)sourceX - margin, firstY,
                     width, rows, horizontal, horizontalShift, expanded, intermediate);
                 verticalShift = 6;

@@ -70,7 +70,8 @@ namespace Mediana.Codecs.Hevc
                 switch (sequence.BitDepth)
                 {
                     case 8: Store<byte, ByteSampleFormat>(output.ByteView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0); break;
-                    case 10: Store<ushort, WordSampleFormat>(output.WordView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0); break;
+                    case 10:
+                    case 12: Store<ushort, WordSampleFormat>(output.WordView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0); break;
                     default: throw new InvalidOperationException("Unsupported HEVC prediction precision.");
                 }
             }
@@ -108,8 +109,9 @@ namespace Mediana.Codecs.Hevc
                     HevcInterpolation.Predict<byte, ByteSampleFormat>(source.ReadByteView, sourceX, sourceY, fractionX, fractionY,
                     chroma, 8, width, height, output, working); break;
                 case 10:
+                case 12:
                     HevcInterpolation.Predict<ushort, WordSampleFormat>(source.ReadWordView, sourceX, sourceY, fractionX, fractionY,
-                    chroma, 10, width, height, output, working); break;
+                    chroma, sequence.BitDepth, width, height, output, working); break;
                 default: throw new InvalidOperationException("Unsupported HEVC reference precision.");
             }
         }

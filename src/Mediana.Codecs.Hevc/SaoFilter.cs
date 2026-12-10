@@ -76,8 +76,9 @@ namespace Mediana.Codecs.Hevc
             {
                 if (component == 0 ? currentSlice.SaoLuma : currentSlice.SaoChroma)
                 {
-                    parameters[current + component] = SaoParameters.Read(reader, component, slice.Picture.Sequence.BitDepth,
-                        component == 2 ? parameters[current + 1] : default);
+                    int offsetShift = component == 0 ? currentSlice.Picture.SaoLumaOffsetShift : currentSlice.Picture.SaoChromaOffsetShift;
+                    parameters[current + component] = SaoParameters.Read(reader, component, currentSlice.Picture.Sequence.BitDepth,
+                        component == 2 ? parameters[current + 1] : default, offsetShift);
                 }
             }
         }
@@ -110,6 +111,7 @@ namespace Mediana.Codecs.Hevc
                     ApplyPlane<byte>(plane.ByteView, blocks, component);
                     break;
                 case 10:
+                case 12:
                     ApplyPlane<ushort>(plane.WordView, blocks, component);
                     break;
                 default:

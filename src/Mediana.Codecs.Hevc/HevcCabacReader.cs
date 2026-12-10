@@ -164,7 +164,7 @@ namespace Mediana.Codecs.Hevc
             }
             if (magnitude > 38)
             {
-                throw new InvalidDataException("Luma QP delta exceeds the 8/10-bit range.");
+                throw new InvalidDataException("Luma QP delta exceeds the supported range.");
             }
             return (magnitude != 0) && Bypass() ? -magnitude : magnitude;
         }

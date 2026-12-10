@@ -33,6 +33,8 @@ namespace Mediana.Codecs.Hevc
         public int Log2MinChromaQpOffsetSize { get; private set; }
         public (int Cb, int Cr)[] ChromaQpOffsets { get; private set; } = [];
         public bool CrossComponentPrediction { get; private set; }
+        public int SaoLumaOffsetShift { get; private set; }
+        public int SaoChromaOffsetShift { get; private set; }
         public bool TransquantBypass { get; private set; }
         public bool EntropyCodingSync { get; private set; }
         public HevcTileLayout Tiles { get; private set; } = null!;
@@ -140,8 +142,9 @@ namespace Mediana.Codecs.Hevc
                     ChromaQpOffsets[i] = (cb, cr);
                 }
             }
-            HevcSyntax.Ue(reader, 0, "log2_sao_offset_scale_luma");
-            HevcSyntax.Ue(reader, 0, "log2_sao_offset_scale_chroma");
+            int maximumSaoShift = Math.Max(0, Sequence.BitDepth - 10);
+            SaoLumaOffsetShift = HevcSyntax.Ue(reader, maximumSaoShift, "log2_sao_offset_scale_luma");
+            SaoChromaOffsetShift = HevcSyntax.Ue(reader, maximumSaoShift, "log2_sao_offset_scale_chroma");
         }
     }
 }

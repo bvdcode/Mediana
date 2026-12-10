@@ -25,6 +25,7 @@ namespace Mediana.Codecs.Hevc.Tests
         [Theory]
         [InlineData("rext-422p10.mp4", "yuv422p10", "0d14013c180e5ad60552638d91de2851462e106aefa0ad04ab50f4fed6531d17")]
         [InlineData("rext-gbrp8.mp4", "gbrp8", "50b5d0b812a3f52d302edf634f2ba36b05a7c58ac49f0784b3afdbb72c3993dd")]
+        [InlineData("rext-444p12.mp4", "yuv444p12", "2e5850558406d2ad478dd2d5fae32ad8eff09367cf4a49b4916bba1bffdabd78")]
         public async Task RangeExtensionTracksPreserveNativeSamples(string fixture, string pixelFormat, string expectedHash)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Data", fixture);

@@ -60,7 +60,7 @@ namespace Mediana.Codecs.Hevc
 
         private static int Validate(int bitDepth, int denominator, int weight, int offset, bool highPrecisionOffsets)
         {
-            if (bitDepth is not (8 or 10)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
+            if (bitDepth is not (8 or 10 or 12)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
             ArgumentOutOfRangeException.ThrowIfNegative(denominator);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(denominator, 7);
             if (weight < (1 << denominator) - 128 || weight > (1 << denominator) + 127)
