@@ -1,0 +1,14 @@
+{
+  "source": "WPP_AND_TILE_10Bit422Test_HIGH_TP_444_10BIT_RExt_Apple_2.hevc",
+  "source_sha256": "25dbd378d19e10b020f413213a3ca183ff4c5132500ddecf84d7d9d22218f301",
+  "mp4_sha256": "0bb58675f061974e90837c2b4a1598e671cbe2fdc4d606444a403bd1dc0da50c",
+  "mp4_bytes": 50805,
+  "profile": "High Throughput",
+  "width": 1920,
+  "height": 1080,
+  "chroma": "4:2:2",
+  "luma_bit_depth": 10,
+  "mediana_yuv_md5": "32e6b91c9497e161fe66c1fbd3cec51e",
+  "itu_yuv_md5": "32e6b91c9497e161fe66c1fbd3cec51e",
+  "decoded_bytes": 24883200
+}

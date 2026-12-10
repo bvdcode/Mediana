@@ -1,0 +1,16 @@
+{
+  "url": "https://vcgit.hhi.fraunhofer.de/jvet/HM/-/archive/HM-18.0/HM-HM-18.0.tar.gz",
+  "archive_sha256": "c91b0f678cf8a77599cfcd72484c2ef1c10cbbf3850982fb7d43f2b54c3edfd8",
+  "decoder_sha256": "58f12752cf188d3da7cdff77dfae0b3c984067ded93f6eecabde3e51003380a7",
+  "encoder_sha256": "8ba21a8f35ef9ff9e71c2fdeb2189e3266345077ca871504b37b96738bad440c",
+  "config_sha256": "a99a6e269a50924d1f689e2a778c6db181b8cb7fb019e99e6d73a31eeea89bea",
+  "build_configuration": "Release, HIGH_BITDEPTH=ON",
+  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "cmake": "3.28.3",
+  "compiler_flags": [
+    "-Wno-error=array-bounds"
+  ],
+  "benchmark_environment": {
+    "OMP_NUM_THREADS": "2"
+  }
+}

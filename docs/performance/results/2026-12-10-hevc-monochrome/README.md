@@ -97,3 +97,5 @@ elapsed time medians differ by less than 2% on both controls.
 [Before measurements](regression-before-measurements.jsonl) · [After measurements](regression-after-measurements.jsonl) ·
 [Before frame checks](regression-before-validation.jsonl) · [After frame checks](regression-after-validation.jsonl) ·
 [Before commands](regression-before-metadata.json) · [After commands](regression-after-metadata.json)
+
+[Subsequent High Throughput decoding and corpus coverage](../2026-12-10-hevc-high-throughput/README.md)

@@ -69,6 +69,10 @@ implicit and explicit RDPCM, persistent Rice adaptation, high-precision
 weighted offsets, scaled SAO offsets, extended transform precision and the
 intra-reference smoothing switch.
 [Range Extensions coverage and measurements](performance/results/2026-12-10-hevc-depth/README.md)
+The decoder also accepts High Throughput profile 5 with supported sample
+precisions. For residual groups with coefficient escape data, it applies
+the signalled CABAC bypass alignment before sign and remaining-level bits.
+[High Throughput conformance and measurements](performance/results/2026-12-10-hevc-high-throughput/README.md)
 Output/reference pictures share pixel storage; frame publication does not copy a
 picture. Each frame owns an independent lease which survives decoder reset or
 disposal. Applications must dispose frames individually.

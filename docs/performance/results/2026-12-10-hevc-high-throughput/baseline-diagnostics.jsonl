@@ -1,0 +1,13 @@
+{"input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_10BIT_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_12BIT_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_16BIT_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_8BIT_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "GENERAL_16b_444_highThroughput_RExt_Sony_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "WAVETILES_RExt_Sony_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "WPP_AND_TILE_10Bit422Test_HIGH_TP_444_10BIT_RExt_Apple_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "WPP_AND_TILE_AND_CABAC_BYPASS_ALIGN_0_HIGH_TP_444_14BIT_RExt_Apple_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "WPP_AND_TILE_AND_CABAC_BYPASS_ALIGN_1_HIGH_TP_444_14BIT_RExt_Apple_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "WPP_AND_TILE_AND_CABAC_EXT_PREC_1_HIGH_TP_444_14BIT_RExt_Apple_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "WPP_AND_TILE_HIGH_TP_444_8BIT_RExt_Apple_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "WPP_HIGH_TP_444_8BIT_RExt_Apple_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}
+{"input": "high-throughput-422.mp4", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC profile 5"}

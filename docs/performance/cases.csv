@@ -152,6 +152,14 @@ hevc-mono-decode-itu-8,hevc-annexb;hevc-monochrome,decode,Complete ITU Monochrom
 hevc-mono-decode-itu-12,hevc-annexb;hevc-monochrome,decode,Complete ITU Monochrome 12 HEVC stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-monochrome/README.md
 hevc-mono-decode-mp4-10,mp4-classic;hevc-monochrome,decode,Complete 24-frame monochrome 10-bit HEVC MP4,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-monochrome/README.md
 hevc-mono-decode-xiph-12,mp4-classic;hevc-monochrome,decode,Complete 300-frame Xiph Old Town Cross 12-bit monochrome HEVC MP4,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-monochrome/README.md
+hevc-ht-decode-itu-wpp8,hevc-annexb;hevc-high-throughput,decode,Complete ITU High Throughput 8-bit WPP stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-high-throughput/README.md
+hevc-ht-decode-itu-tiles422p10,hevc-annexb;hevc-high-throughput,decode,Complete ITU 1080p High Throughput 4:2:2 10-bit WPP and tile stream,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-high-throughput/README.md
+hevc-ht-decode-itu-aligned-420p8,hevc-annexb;hevc-high-throughput,decode,Complete ITU 8-bit 4:2:0 WPP and tile stream with aligned bypass,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-high-throughput/README.md
+hevc-ht-decode-itu-aligned-444p8,hevc-annexb;hevc-high-throughput,decode,Complete ITU High Throughput Intra stream with eight-bit 4:4:4 samples,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-high-throughput/README.md
+hevc-ht-decode-itu-aligned-444p10,hevc-annexb;hevc-high-throughput,decode,Complete ITU High Throughput Intra stream with ten-bit 4:4:4 samples,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-high-throughput/README.md
+hevc-ht-decode-itu-aligned-444p12,hevc-annexb;hevc-high-throughput,decode,Complete ITU High Throughput Intra stream with twelve-bit 4:4:4 samples,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-high-throughput/README.md
+hevc-ht-decode-xiph-foreman-444p10,hevc-annexb;hevc-high-throughput,decode,Complete 150-picture Xiph Foreman High Throughput Intra stream with ten-bit 4:4:4 samples,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-high-throughput/README.md
+hevc-ht-encode-xiph-foreman-444p10,hevc-annexb;hevc-high-throughput,encode,Xiph Foreman to HEVC High Throughput Intra at comparable decoded quality,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-high-throughput/README.md
 hevc-mono-encode,mp4-classic;hevc-monochrome,encode,Xiph Old Town Cross to Monochrome 12 HEVC MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-10-hevc-monochrome/README.md
 hevc-main12-encode,mp4-classic;hevc-main12,encode,Xiph Crowd Run to HEVC Main 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,
 hevc-main422-12-encode,mp4-classic;hevc-main422-12,encode,Xiph Crowd Run to HEVC Main 4:2:2 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,

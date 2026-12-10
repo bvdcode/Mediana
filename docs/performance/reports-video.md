@@ -22,4 +22,5 @@
 | HEVC Range Extensions residual coding | FFmpeg 6.1.1, ITU native sample digests and earlier Mediana | [RDPCM, transform skip and complete RExt coverage](results/2026-12-10-hevc-rext-residual/README.md) |
 | HEVC twelve-bit decoding and extended transform precision | FFmpeg 6.1.1, ITU native sample digests and earlier Mediana | [Twelve-bit decode and extended-range verification](results/2026-12-10-hevc-depth/README.md) |
 | HEVC monochrome video decoding | FFmpeg 6.1.1, ITU native sample digests and earlier Mediana | [Eight-, ten- and twelve-bit decode and Xiph timing](results/2026-12-10-hevc-monochrome/README.md) |
+| HEVC High Throughput video decoding | HM 18.0, FFmpeg 6.1.1 and ITU reconstruction digests | [Aligned CABAC bypass, complete corpus checks and Xiph timing](results/2026-12-10-hevc-high-throughput/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |

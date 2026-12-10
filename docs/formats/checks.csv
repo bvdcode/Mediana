@@ -400,7 +400,9 @@ hevc-rext-extended-intra,decode,partial,partial,partial,partial,partial,partial,
 hevc-rext-extended-intra,encode,planned,planned,planned,planned,planned,planned,
 hevc-monochrome,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../performance/results/2026-12-10-hevc-monochrome/README.md
 hevc-monochrome,encode,planned,planned,planned,planned,planned,planned,
-hevc-rext,decode,planned,planned,planned,planned,planned,planned,../performance/results/2026-12-10-hevc-depth/README.md
+hevc-high-throughput,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../performance/results/2026-12-10-hevc-high-throughput/README.md
+hevc-high-throughput,encode,planned,planned,planned,planned,planned,planned,
+hevc-rext,decode,planned,planned,planned,planned,planned,planned,../performance/results/2026-12-10-hevc-high-throughput/README.md
 hevc-rext,encode,planned,planned,planned,planned,planned,planned,
 hevc-scc,decode,planned,planned,planned,planned,planned,planned,
 hevc-scc,encode,planned,planned,planned,planned,planned,planned,
