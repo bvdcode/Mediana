@@ -11,7 +11,7 @@ namespace Mediana.Cli
 {
     internal static class ImageSequenceCommand
     {
-        internal static async Task<int> RunAsync(string input, CommandOutputFile outputFile, int? stream, long milliseconds,
+        internal static async Task<int> RunAsync(string input, CommandOutputFile outputFile, int? stream, long? milliseconds,
             ILogger logger, TextWriter writer, IImageSequenceEncoder encoder, CancellationToken token)
         {
             MediaEngine engine = ImageEngineFactory.CreateVisual(logger);
@@ -24,7 +24,7 @@ namespace Mediana.Cli
                     Media = CommandMediaResources.OpenOptions,
                     StreamIndex = stream,
                     Images = CommandImageResources.OpenOptions,
-                    Request = new() { Time = new MediaTimestamp(milliseconds, new(1, 1000)) }
+                    Request = new() { Time = milliseconds is long time ? new MediaTimestamp(time, new(1, 1000)) : null }
                 },
                 WarningHandler = message => logger.LogWarning("{Warning}", message)
             };

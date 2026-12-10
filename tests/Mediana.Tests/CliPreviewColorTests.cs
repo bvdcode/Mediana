@@ -32,6 +32,21 @@ namespace Mediana.Tests
             Assert.Single(Directory.GetFiles(directory));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task BothPreviewCommandsSelectAnUntimedVideoFrameWhenNoTimeWasRequested(bool explicitCommand)
+        {
+            string input = Path.Combine(AppContext.BaseDirectory, "Data", "H264", "intra8-modes.h264");
+            string output = Path.Combine(directory, "preview.png");
+            string[] args = explicitCommand ? ["video", "preview", input, output] : ["-i", input, output];
+
+            (int code, _, string error) = await CliTests.RunAsync(args);
+
+            Assert.True(code == 0, error);
+            Assert.NotEmpty(PngTestInput.ReadChunks(await File.ReadAllBytesAsync(output))["IDAT"]);
+        }
+
         [Fact]
         public async Task InferenceLogsOnceProducesExplicitInterpretationAndLeavesLibraryMetadataStrict()
         {

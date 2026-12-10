@@ -13,7 +13,7 @@ namespace Mediana.Cli
         /// <param name="output">Optional output file. Omit to inspect the input; its extension selects the conversion format.</param>
         /// <param name="input">-i, Existing input file; its content determines the input format.</param>
         /// <param name="stream">Audio or video stream index; defaults to the first stream of the required kind.</param>
-        /// <param name="timeMs">Video/animation frame timestamp in milliseconds for image output.</param>
+        /// <param name="timeMs">Video/animation frame timestamp in milliseconds. Defaults to the first frame.</param>
         /// <param name="page">One-based document page number for image output.</param>
         /// <param name="videoCodec">TS or MP4 video mode. MP4 Copy preserves all tracks; H264 encodes video and any audio tracks to a faststart MP4.</param>
         /// <param name="videoOnly">Explicitly omit audio when encoding H264 to TS.</param>
@@ -31,7 +31,7 @@ namespace Mediana.Cli
         /// <param name="chromaSampling">JPEG sampling: Sampling420 (default), Sampling422, Sampling444 or Monochrome.</param>
         /// <param name="animate">Encode all animation or video frames to an animated image instead of one preview frame.</param>
         [Command("")]
-        public Task<int> Convert(string input, [Argument] string? output = null, int? stream = null, long timeMs = 0, int page = 1,
+        public Task<int> Convert(string input, [Argument] string? output = null, int? stream = null, long? timeMs = null, int page = 1,
             VideoCodecMode videoCodec = VideoCodecMode.Copy, bool videoOnly = false, int? qp = null,
             int? videoQuality = null, int? width = null, int? height = null, int? videoBitRate = null, long? videoBufferMs = null,
             AudioCodecMode? audioCodec = null, int? audioBitRate = null, int? audioChannels = null,
