@@ -34,6 +34,7 @@ complete opening SPS in the first 4,096 bytes. The reader supplies forward-only
 bytes and the decoder assembles single-layer access units. Frames are returned in
 display order with unknown timestamps and durations. [Annex B measurements](performance/results/2026-12-10-hevc-annexb/README.md)
 · [FATE coverage and temporal layers](performance/results/2026-12-10-hevc-fate/README.md)
+· [FATE sequence boundary coverage](performance/results/2026-12-10-hevc-sequence-boundaries/README.md)
 
 The decoder supports I/P/B pictures, short/long-term reference selection across temporal layers,
 spatial/temporal motion prediction, merge and asymmetric partitions, explicit
@@ -42,6 +43,9 @@ deblocking, SAO, WPP, uniform/explicit tiles and independent or dependent
 slice segments.
 Output is in display order, with source packet PTS
 and duration, conformance cropping, color labels and sample aspect ratio.
+Before decoding a picture, output advances if the decoded picture buffer needs
+space. At a sequence boundary the next IRAP determines the fate of pictures
+still awaiting output. An end-of-bitstream marker drains pending output.
 `HevcRandomAccessInspector` validates slice headers independently of container
 key-frame flags.
 

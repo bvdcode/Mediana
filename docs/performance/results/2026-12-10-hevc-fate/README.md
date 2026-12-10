@@ -60,3 +60,5 @@ bitstream diagnostics (3) and a PCM block-size diagnostic (1). In
 specified by ITU and matches its YUV MD5 `64f213eb1cf45614f0eeb50fd1b725bf`.
 
 [Input hashes, frame counts and diagnostics for both revisions](coverage.jsonl)
+
+[Subsequent FATE coverage, including the picture output and sequence boundary fixes](../2026-12-10-hevc-sequence-boundaries/README.md)
