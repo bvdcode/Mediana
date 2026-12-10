@@ -43,6 +43,37 @@ namespace Mediana.Codecs.Hevc.Tests
         }
 
         [Theory]
+        [InlineData(8, 4)]
+        [InlineData(8, 16)]
+        [InlineData(10, 8)]
+        [InlineData(16, 4)]
+        public void ReconstructionClampsEverySampleAtTheComponentPrecision(int depth, int size)
+        {
+            int maximum = (1 << depth) - 1;
+            int[] corrections = [-100_000, -255, 0, 1, 255, 10_000, 100_000];
+            int[] prediction = new int[size * size];
+            int[] residual = new int[prediction.Length];
+            for (int i = 0; i < prediction.Length; i++)
+            {
+                prediction[i] = i % 2 == 0 ? i % 256 : maximum - i % 256;
+                residual[i] = corrections[i % corrections.Length];
+            }
+
+            using SamplePlane plane = new(size + 8, size + 8, depth);
+            plane.Store(4, 4, size, prediction, residual);
+
+            for (int row = 0; row < size; row++)
+            {
+                for (int column = 0; column < size; column++)
+                {
+                    int index = row * size + column;
+                    Assert.Equal(Math.Clamp(prediction[index] + residual[index], 0, maximum), plane.Neighbour(column + 4, row + 4));
+                }
+                Assert.Equal(-1, plane.Neighbour(size + 4, row + 4));
+            }
+        }
+
+        [Theory]
         [InlineData(8)]
         [InlineData(16)]
         public void IntraBorderReadsKeepUnavailableCellsAndPictureEdgesSeparate(int depth)

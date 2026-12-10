@@ -3,7 +3,10 @@
 
 using System;
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -302,6 +305,11 @@ namespace Mediana.Codecs.Hevc
             where TFormat : struct, ISampleFormat<TSample>
         {
             int maximum = (1 << BitDepth) - 1;
+            if (Vector128.IsHardwareAccelerated && (size & 3) == 0)
+            {
+                StoreVector(plane, x, y, size, prediction, residual, maximum);
+                return;
+            }
             for (int row = 0; row < size; row++)
             {
                 Span<TSample> destination = plane.Row(y + row).Slice(x, size);
@@ -312,6 +320,49 @@ namespace Mediana.Codecs.Hevc
                     destination[column] = default(TFormat).Write(sample);
                 }
             }
+        }
+
+        private static void StoreVector<TSample>(SamplePlaneView<TSample> plane, int x, int y, int size,
+            ReadOnlySpan<int> prediction, ReadOnlySpan<int> residual, int maximum) where TSample : unmanaged
+        {
+            int samples = checked(size * size);
+            ref int source = ref MemoryMarshal.GetReference(prediction[..samples]);
+            ref int correction = ref MemoryMarshal.GetReference(residual[..samples]);
+            Vector128<int> cap = Vector128.Create(maximum);
+            for (int row = 0; row < size; row++)
+            {
+                ref TSample destination = ref MemoryMarshal.GetReference(plane.Row(y + row).Slice(x, size));
+                for (int column = 0; column < size; column += Vector128<int>.Count)
+                {
+                    nuint index = (nuint)(row * size + column);
+                    Vector128<int> values = Vector128.LoadUnsafe(ref source, index) + Vector128.LoadUnsafe(ref correction, index);
+                    ref TSample output = ref Unsafe.Add(ref destination, column);
+                    if (typeof(TSample) == typeof(byte))
+                    {
+                        uint packed = PackBytes(values).AsUInt32().ToScalar();
+                        Unsafe.WriteUnaligned(ref Unsafe.As<TSample, byte>(ref output), packed);
+                    }
+                    else
+                    {
+                        Vector128<uint> clipped = Vector128.Clamp(values, Vector128<int>.Zero, cap).AsUInt32();
+                        Vector128.Narrow(clipped, Vector128<uint>.Zero).GetLower().StoreUnsafe(ref Unsafe.As<TSample, ushort>(ref output));
+                    }
+                }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<byte> PackBytes(Vector128<int> values)
+        {
+            if (Sse2.IsSupported)
+            {
+                Vector128<short> words = Sse2.PackSignedSaturate(values, Vector128<int>.Zero);
+                return Sse2.PackUnsignedSaturate(words, Vector128<short>.Zero);
+            }
+
+            Vector128<uint> clipped = Vector128.Clamp(values, Vector128<int>.Zero, Vector128.Create(255)).AsUInt32();
+            Vector128<ushort> packed = Vector128.Narrow(clipped, Vector128<uint>.Zero);
+            return Vector128.Narrow(packed, Vector128<ushort>.Zero);
         }
 
         public void Dispose()
