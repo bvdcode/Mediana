@@ -129,15 +129,15 @@ MD5 output. Each of the six runs matches the Argon digest.
 ## Coded-row decoder Stress checkpoint
 
 The later selection covers the 204 outstanding Stress inputs with Mediana
-`acc71d6f`. The first 52 recorded results reached EOF and matched the
-packaged digests on all 2,940 shown pictures. Together with the earlier
-selections, this verifies 100 of the 252 inputs. Two independent processes
+`acc71d6f`. The first 59 recorded results reached EOF and matched the
+packaged digests on all 3,280 shown pictures. Together with the earlier
+selections, this verifies 107 of the 252 inputs. Two independent processes
 use logical CPUs 8 and 10 with a 600-second limit per stream.
 
 | Group | Inputs | Matching pictures |
 | --- | ---: | ---: |
-| `profile0_stress` | 20 | 1,050 |
-| `profile1_stress` | 14 | 830 |
+| `profile0_stress` | 25 | 1,320 |
+| `profile1_stress` | 16 | 900 |
 | `profile2_stress` | 18 | 1,060 |
 
 [Per-input checks](stress-coded-rows-checkpoint.jsonl) · [Selection metadata](stress-coded-rows-selection.metadata.json)
