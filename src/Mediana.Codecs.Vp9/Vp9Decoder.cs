@@ -32,7 +32,7 @@ namespace Mediana.Codecs.Vp9
                 if (packet.StreamIndex != stream.StreamIndex) { throw new ArgumentException("The packet belongs to a different VP9 stream.", nameof(packet)); }
                 pictures ??= new(allocator, appendAlpha: hasAlpha);
                 using Vp9Picture? alpha = hasAlpha && packet.TryGetSideData(EncodedAlphaPlane.Kind, out MediaPacketSideDataView sideData)
-                    ? DecodeAccessUnit(alphaPictures ??= new(allocator), sideData.Data, null, cancellationToken) : null;
+                    ? DecodeAccessUnit(alphaPictures ??= new(allocator, reconstructChroma: false), sideData.Data, null, cancellationToken) : null;
                 using Vp9Picture? picture = DecodeAccessUnit(pictures, packet.Data, alpha, cancellationToken);
                 if (picture is not null)
                 {

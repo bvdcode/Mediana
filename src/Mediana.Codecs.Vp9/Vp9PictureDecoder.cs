@@ -8,7 +8,7 @@ using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.Vp9
 {
-    internal class Vp9PictureDecoder(MediaBufferAllocator allocator, bool appendAlpha = false) : IDisposable
+    internal class Vp9PictureDecoder(MediaBufferAllocator allocator, bool appendAlpha = false, bool reconstructChroma = true) : IDisposable
     {
         private readonly Vp9HeaderState headers = new();
         private readonly Vp9ProbabilityState probabilities = new();
@@ -30,14 +30,18 @@ namespace Mediana.Codecs.Vp9
                 return (header, references.Get(header.ExistingReference).Retain());
             }
             int sampleCount = checked(header.SuperblockColumns * 64 * header.SuperblockRows * 64);
-            sampleCount = checked(sampleCount + 2 * (sampleCount >> ((header.Geometry.SubsamplingX ? 1 : 0) + (header.Geometry.SubsamplingY ? 1 : 0))));
-            int colorBytes = checked(sampleCount * (header.Geometry.BitDepth == 8 ? 1 : 2));
+            if (reconstructChroma)
+            {
+                int chromaShift = (header.Geometry.SubsamplingX ? 1 : 0) + (header.Geometry.SubsamplingY ? 1 : 0);
+                sampleCount = checked(sampleCount + 2 * (sampleCount >> chromaShift));
+            }
+            int pictureBytes = checked(sampleCount * (header.Geometry.BitDepth == 8 ? 1 : 2));
             if (header.ShowExisting)
             {
                 Vp9Picture reference = references.Get(header.ExistingReference);
-                using WritableMediaBuffer displayed = allocator.Allocate(checked(colorBytes + alphaBytes));
-                reference.Pixels.Memory.Span[..colorBytes].CopyTo(displayed.Span);
-                CopyAlpha(alpha!, displayed.Span[colorBytes..]);
+                using WritableMediaBuffer displayed = allocator.Allocate(checked(pictureBytes + alphaBytes));
+                reference.Pixels.Memory.Span[..pictureBytes].CopyTo(displayed.Span);
+                CopyAlpha(alpha!, displayed.Span[pictureBytes..]);
                 return (header, new(header.Geometry, displayed.Publish()));
             }
             probabilities.Begin(header); coefficients.Clear(); symbols.Clear();
@@ -51,7 +55,7 @@ namespace Mediana.Codecs.Vp9
                 segmentIds?.Dispose();
                 segmentIds = null;
             }
-            using WritableMediaBuffer output = allocator.Allocate(checked(colorBytes + alphaBytes));
+            using WritableMediaBuffer output = allocator.Allocate(checked(pictureBytes + alphaBytes));
             using (MediaBufferWorkspace workspace = new(allocator))
             {
                 ReadOnlySpan<Vp9BlockInfo> prior = sameSize && !header.ErrorResilient && priorBlocks is not null ? MemoryMarshal.Cast<byte, Vp9BlockInfo>(priorBlocks.Span) : default;
@@ -70,7 +74,7 @@ namespace Mediana.Codecs.Vp9
             }
             if (alphaBytes != 0)
             {
-                CopyAlpha(alpha!, output.Span[colorBytes..]);
+                CopyAlpha(alpha!, output.Span[pictureBytes..]);
             }
             probabilities.End(header, coefficients, symbols); headers.Commit(header);
             (priorBlocks, currentBlocks) = (currentBlocks, priorBlocks); previous = header;
@@ -116,7 +120,7 @@ namespace Mediana.Codecs.Vp9
             bool usePreviousMotion = !prior.IsEmpty && previous is not null && previous.ShowFrame && !header.IsIntra;
             ReadOnlySpan<byte> priorSegments = segmentIds is null ? default : segmentIds.Span;
             Vp9ImageDecoder<T> decoder = new(header, headers, compressed, probabilities.Working, output, workspace, coefficients,
-                cancellationToken, symbols, references, prior, blocks, usePreviousMotion, priorSegments);
+                cancellationToken, symbols, references, prior, blocks, usePreviousMotion, priorSegments, reconstructChroma);
             decoder.Decode(encoded[(header.CompressedOffset + header.CompressedLength)..]); decoder.Filter();
         }
 

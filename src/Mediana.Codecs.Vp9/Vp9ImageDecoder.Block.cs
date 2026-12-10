@@ -88,13 +88,17 @@ namespace Mediana.Codecs.Vp9
             {
                 int sx = plane == 0 ? 0 : subX, sy = plane == 0 ? 0 : subY, planeStride = stride >> sx;
                 int planeOffset = plane switch { 0 => 0, 1 => yLength, 2 => yLength + uvLength, _ => throw new InvalidDataException("Invalid VP9 plane.") };
-                Span<T> samples = pixels[planeOffset..];
+                bool reconstruct = plane == 0 || reconstructChroma;
+                Span<T> samples = reconstruct ? pixels[planeOffset..] : [];
                 int width4 = Math.Max(8, (int)Widths[block.Size]) >> (2 + sx), height4 = Math.Max(8, (int)Heights[block.Size]) >> (2 + sy);
                 int transform = plane == 0 ? block.Transform : Math.Min(block.Transform, Math.Min(BitOperations.Log2((uint)width4), BitOperations.Log2((uint)height4)));
                 int step = 1 << transform, size = step * 4, baseX = column * 8 >> sx, baseY = row * 8 >> sy;
                 int maxX = (header.MiColumns * 8 >> sx) - 1, maxY = (header.MiRows * 8 >> sy) - 1;
                 int contextOffset = plane * miStride * 2, leftOffset = plane * 16, blockIndex = 0;
-                if (block.Inter) { PredictInter(samples, planeStride, row, column, block, plane, baseX, baseY, width4, height4); }
+                if (reconstruct && block.Inter)
+                {
+                    PredictInter(samples, planeStride, row, column, block, plane, baseX, baseY, width4, height4);
+                }
                 (int dc, int ac) = Vp9Quantizer.Get(header, state, block.Segment, plane);
                 for (int y = 0; y < height4; y += step)
                 {
@@ -105,7 +109,7 @@ namespace Mediana.Codecs.Vp9
                         if (startX <= maxX && startY <= maxY)
                         {
                             int mode = plane == 0 ? block.Size < 3 ? block.SubMode(blockIndex) : block.Mode : chromaMode;
-                            if (!block.Inter)
+                            if (reconstruct && !block.Inter)
                             {
                                 Vp9IntraPrediction.Predict(samples, planeStride, maxX, maxY, startX, startY, size, mode,
                                 column > tile.ColumnStart || x > 0, row > 0 || y > 0, x + step < width4, depth);
@@ -123,13 +127,20 @@ namespace Mediana.Codecs.Vp9
                                 end = Vp9CoefficientReader.Read(ref bits, coefficients, transform, type, depth, probabilities.Coefficient, probabilityContext, upper + lower, counts);
                                 if (end > 0)
                                 {
-                                    totalNonzero++; Dequantize(coefficients, transform, type, dc, ac, depth, end);
-                                    Vp9Transform.Inverse(coefficients, transform + 2, type, header.Lossless);
-                                    for (int iy = 0; iy < size; iy++)
+                                    totalNonzero++;
+                                    Dequantize(coefficients, transform, type, dc, ac, depth, end);
+                                    if (reconstruct)
                                     {
-                                        Span<T> destination = samples.Slice((startY + iy) * planeStride + startX, size);
-                                        for (int ix = 0; ix < size; ix++)
-                                        { destination[ix] = T.CreateTruncating(Math.Clamp(int.CreateTruncating(destination[ix]) + coefficients[iy * size + ix], 0, (1 << depth) - 1)); }
+                                        Vp9Transform.Inverse(coefficients, transform + 2, type, header.Lossless);
+                                        for (int iy = 0; iy < size; iy++)
+                                        {
+                                            Span<T> destination = samples.Slice((startY + iy) * planeStride + startX, size);
+                                            for (int ix = 0; ix < size; ix++)
+                                            {
+                                                int sample = int.CreateTruncating(destination[ix]) + coefficients[iy * size + ix];
+                                                destination[ix] = T.CreateTruncating(Math.Clamp(sample, 0, (1 << depth) - 1));
+                                            }
+                                        }
                                     }
                                 }
                             }

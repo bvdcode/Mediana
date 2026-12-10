@@ -105,6 +105,51 @@ namespace Mediana.Codecs.Vp9.Tests
             AssertPlaneEqual(second, repeated, 3);
         }
 
+        [Fact]
+        public async Task AlphaLumaMatchesTheFullDecoderWhenItsCodedChromaIsNonUniform()
+        {
+            MediaBufferAllocator packetAllocator = new(4 << 20);
+            MediaBufferAllocator decoderAllocator = new(8 << 20);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Input));
+            await using MatroskaReader reader = await MatroskaReader.OpenAsync(source, packetAllocator);
+            EncodedStreamInfo withAlpha = Assert.Single(reader.Streams);
+            EncodedStreamInfo color = new(0, MediaKind.Video, "vp9", StreamFormats.Vp9, withAlpha.TimeBase);
+            Vp9DecoderFactory factory = new();
+            bool hasVaryingChroma = false;
+            int frameCount = 0;
+            using (IMediaCodec<MediaPacket, VideoFrame> fullDecoder = factory.Create(color, decoderAllocator))
+            using (IMediaCodec<MediaPacket, VideoFrame> alphaDecoder = factory.Create(withAlpha, decoderAllocator))
+            {
+                while (await reader.ReadPacketAsync() is MediaPacket original)
+                {
+                    using (original)
+                    {
+                        using MediaBuffer payload = original.RetainData();
+                        using MediaPacketSideData alpha = new(EncodedAlphaPlane.Kind, payload);
+                        using MediaPacket colorAsAlpha = new(0, payload, original.PresentationTime, duration: original.Duration, sideData: [alpha]);
+                        Assert.Equal(CodecInputStatus.Accepted, fullDecoder.TrySend(original));
+                        Assert.Equal(CodecInputStatus.Accepted, alphaDecoder.TrySend(colorAsAlpha));
+                        using VideoFrame full = fullDecoder.Receive().Value;
+                        using VideoFrame combined = alphaDecoder.Receive().Value;
+                        for (int plane = 0; plane < 3; plane++)
+                        {
+                            AssertPlaneEqual(full, combined, plane);
+                        }
+                        for (int row = 0; row < full.Format.Height; row++)
+                        {
+                            Assert.True(full.GetRow(0, row).SequenceEqual(combined.GetRow(3, row)));
+                        }
+                        ReadOnlySpan<byte> chroma = full.GetRow(1, 0);
+                        hasVaryingChroma |= chroma.ContainsAnyExcept(chroma[0]);
+                        frameCount++;
+                    }
+                }
+            }
+            Assert.True(hasVaryingChroma);
+            Assert.Equal(12, frameCount);
+            Assert.Equal(0, decoderAllocator.AllocatedBytes);
+        }
+
         private static string Hash(VideoFrame frame, IncrementalHash hash)
         {
             for (int plane = 0; plane < frame.Planes.Count; plane++)

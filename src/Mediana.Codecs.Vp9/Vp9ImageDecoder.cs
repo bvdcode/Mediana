@@ -20,6 +20,7 @@ namespace Mediana.Codecs.Vp9
         private readonly ReadOnlySpan<Vp9BlockInfo> previous;
         private readonly ReadOnlySpan<byte> previousSegments;
         private readonly bool usePreviousMotion;
+        private readonly bool reconstructChroma;
         private readonly Vp9SymbolCounts symbols;
         private readonly Span<T> predictionWorkspace;
         private readonly Span<int> coefficientWorkspace;
@@ -34,17 +35,18 @@ namespace Mediana.Codecs.Vp9
             Vp9ProbabilityContext probabilities, Span<byte> output, MediaBufferWorkspace workspace,
             Vp9CoefficientCounts? counts, CancellationToken cancellationToken, Vp9SymbolCounts? symbols = null,
             Vp9ReferencePictures? references = null, ReadOnlySpan<Vp9BlockInfo> previous = default, Span<Vp9BlockInfo> blockStorage = default,
-            bool usePreviousMotion = false, ReadOnlySpan<byte> previousSegments = default)
+            bool usePreviousMotion = false, ReadOnlySpan<byte> previousSegments = default, bool reconstructChroma = true)
         {
             this.header = header; this.state = state; this.compressed = compressed; this.probabilities = probabilities;
             this.counts = counts; this.cancellationToken = cancellationToken; this.references = references; this.previous = previous;
             this.previousSegments = previousSegments;
             this.symbols = symbols ?? new(); this.usePreviousMotion = usePreviousMotion;
+            this.reconstructChroma = reconstructChroma;
             stride = header.SuperblockColumns * 64; height = header.SuperblockRows * 64; miStride = stride / 8;
             subX = header.Geometry.SubsamplingX ? 1 : 0; subY = header.Geometry.SubsamplingY ? 1 : 0;
             yLength = checked(stride * height); uvLength = yLength >> (subX + subY);
             coefficientWorkspace = MemoryMarshal.Cast<byte, int>(workspace.Allocate(1024 * sizeof(int)).Span);
-            pixels = MemoryMarshal.Cast<byte, T>(output)[..checked(yLength + 2 * uvLength)];
+            pixels = MemoryMarshal.Cast<byte, T>(output)[..(reconstructChroma ? checked(yLength + 2 * uvLength) : yLength)];
             blocks = blockStorage.IsEmpty ? MemoryMarshal.Cast<byte, Vp9BlockInfo>(workspace.Allocate(checked(miStride * (height / 8) * Unsafe.SizeOf<Vp9BlockInfo>())).Span) : blockStorage;
             blocks.Clear();
             abovePartition = workspace.Allocate(miStride).Span; abovePartition.Clear();
