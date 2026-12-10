@@ -17,6 +17,10 @@ namespace Mediana.Codecs.Hevc
         PictureParameters parameters, QuantizationGroup quantization, ReconstructionWorkspace workspace,
         CodingBlockMap blocks, PicturePartitions? partitions = null)
     {
+        private readonly PicturePartitions? predictionRegions = partitions is not null &&
+            (partitions.Slices.Count > 1 || parameters.Tiles.ColumnCount > 1 || parameters.Tiles.RowCount > 1)
+            ? partitions : null;
+
         public void ReadPcm(BitReader reader, int x, int y, int size, HevcPcmParameters pcm)
         {
             picture.Luma.ReadPcm(reader, x, y, size, size, pcm.LumaDepth);
@@ -40,17 +44,13 @@ namespace Mediana.Codecs.Hevc
             HevcSequenceRangeExtension range = parameters.Sequence.RangeExtension;
             if (intra)
             {
+                int referenceLength = 2 * size + 1;
                 Span<int> top = stackalloc int[65];
                 Span<int> left = stackalloc int[65];
-                top[0] = Neighbour(plane, x - 1, y - 1, x, y, component);
-                left[0] = top[0];
-                for (int i = 0; i < (2 * size); i++)
+                if (!ReadIntraReferences(plane, x, y, component, top[..referenceLength], left[..referenceLength]))
                 {
-                    top[i + 1] = Neighbour(plane, x + i, y - 1, x, y, component);
-                    left[i + 1] = Neighbour(plane, x - 1, y + i, x, y, component);
+                    IntraReferenceSamples.Substitute(top, left, size, depth);
                 }
-
-                IntraReferenceSamples.Substitute(top, left, size, depth);
                 IntraPredictor.Predict(top, left, prediction, size, mode, depth, component == 0,
                     parameters.Sequence.StrongIntraSmoothing, parameters.Sequence.ChromaFormat == 3,
                     filterReferences: !range.IntraSmoothingDisabled,
@@ -138,20 +138,35 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
-        private int Neighbour(SamplePlane plane, int x, int y, int currentX, int currentY, int component)
+        private bool ReadIntraReferences(SamplePlane plane, int x, int y, int component, Span<int> top, Span<int> left)
         {
-            if (partitions is not null || parameters.ConstrainedIntraPrediction)
+            if (predictionRegions is null && !parameters.ConstrainedIntraPrediction)
             {
-                int scaleX = component == 0 ? 1 : parameters.Sequence.SubWidthC;
-                int scaleY = component == 0 ? 1 : parameters.Sequence.SubHeightC;
-                if ((partitions is not null && !partitions.SamePredictionRegion(x * scaleX, y * scaleY, currentX * scaleX, currentY * scaleY)) ||
-                    (parameters.ConstrainedIntraPrediction && !blocks.IsIntra(x * scaleX, y * scaleY)))
-                {
-                    return -1;
-                }
+                return plane.ReadIntraReferences(x, y, top, left, uint.MaxValue, uint.MaxValue, cornerAllowed: true);
             }
-            return plane.Neighbour(x, y);
+
+            int scaleX = component == 0 ? 1 : parameters.Sequence.SubWidthC;
+            int scaleY = component == 0 ? 1 : parameters.Sequence.SubHeightC;
+            int currentX = x * scaleX;
+            int currentY = y * scaleY;
+            int leftX = currentX - scaleX;
+            int topY = currentY - scaleY;
+            uint topGroups = 0;
+            uint leftGroups = 0;
+            // Four aligned component samples stay in one CTB and one CU even with 2:1 subsampling.
+            for (int offset = 0; offset < top.Length - 1; offset += 4)
+            {
+                uint group = 1u << (offset / 4);
+                if (CanUseReference(currentX + offset * scaleX, topY, currentX, currentY)) { topGroups |= group; }
+                if (CanUseReference(leftX, currentY + offset * scaleY, currentX, currentY)) { leftGroups |= group; }
+            }
+            bool cornerAllowed = CanUseReference(leftX, topY, currentX, currentY);
+            return plane.ReadIntraReferences(x, y, top, left, topGroups, leftGroups, cornerAllowed);
         }
+
+        private bool CanUseReference(int x, int y, int currentX, int currentY) =>
+            (predictionRegions is null || predictionRegions.SamePredictionRegion(x, y, currentX, currentY)) &&
+            (!parameters.ConstrainedIntraPrediction || blocks.IsIntra(x, y));
 
         private SamplePlane Plane(int component)
         {

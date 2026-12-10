@@ -44,6 +44,28 @@ namespace Mediana.Codecs.Hevc.Tests
 
         [Theory]
         [InlineData(8)]
+        [InlineData(16)]
+        public void IntraBorderReadsKeepUnavailableCellsAndPictureEdgesSeparate(int depth)
+        {
+            using SamplePlane plane = new(16, 16, depth);
+            int[] pixels = new int[16];
+            for (int i = 0; i < pixels.Length; i++) { pixels[i] = i + 100; }
+            plane.Store(8, 0, 4, pixels, new int[16]);
+            plane.Store(4, 0, 4, pixels, new int[16]);
+            plane.Store(4, 4, 4, pixels, new int[16]);
+            plane.Store(4, 8, 4, pixels, new int[16]);
+            int[] top = new int[9];
+            int[] left = new int[9];
+
+            Assert.False(plane.ReadIntraReferences(8, 4, top, left, uint.MaxValue, 0b01, cornerAllowed: true));
+            Assert.Equal(new int[] { 115, 112, 113, 114, 115, -1, -1, -1, -1 }, top);
+            Assert.Equal(new int[] { 115, 103, 107, 111, 115, -1, -1, -1, -1 }, left);
+            Assert.False(plane.ReadIntraReferences(12, 0, top, left, uint.MaxValue, uint.MaxValue, cornerAllowed: true));
+            Assert.All(top, sample => Assert.Equal(-1, sample));
+        }
+
+        [Theory]
+        [InlineData(8)]
         [InlineData(10)]
         public void ReducedDepthPcmStoresRectangularChromaDirectlyInThePicture(int bitDepth)
         {

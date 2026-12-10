@@ -179,6 +179,69 @@ namespace Mediana.Codecs.Hevc
             return BitDepth == 8 ? bytes[index] : words[index];
         }
 
+        public bool ReadIntraReferences(int x, int y, Span<int> top, Span<int> left, uint topGroups, uint leftGroups,
+            bool cornerAllowed)
+        {
+            ThrowIfDisposed();
+            ThrowIfFrozen();
+            int corner = cornerAllowed ? Neighbour(x - 1, y - 1) : -1;
+            top[0] = left[0] = corner;
+            bool topAvailable;
+            bool leftAvailable;
+            if (BitDepth == 8)
+            {
+                ReadOnlySpan<byte> samples = ReadByteView.Samples;
+                topAvailable = ReadBorder<byte, ByteSampleFormat>(samples, x, y - 1, top[1..], topGroups, horizontal: true);
+                leftAvailable = ReadBorder<byte, ByteSampleFormat>(samples, x - 1, y, left[1..], leftGroups, horizontal: false);
+            }
+            else
+            {
+                ReadOnlySpan<ushort> samples = ReadWordView.Samples;
+                topAvailable = ReadBorder<ushort, WordSampleFormat>(samples, x, y - 1, top[1..], topGroups, horizontal: true);
+                leftAvailable = ReadBorder<ushort, WordSampleFormat>(samples, x - 1, y, left[1..], leftGroups, horizontal: false);
+            }
+            return corner >= 0 && topAvailable && leftAvailable;
+        }
+
+        private bool ReadBorder<TSample, TFormat>(ReadOnlySpan<TSample> samples, int x, int y, Span<int> target,
+            uint allowedGroups, bool horizontal) where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
+        {
+            if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
+            {
+                target.Fill(-1);
+                return false;
+            }
+
+            int boundedLength = Math.Min(target.Length, horizontal ? Width - x : Height - y);
+            int step = horizontal ? 1 : Stride;
+            int cellStep = horizontal ? 1 : Width / 4;
+            int start = y * Stride + x;
+            int cell = (y / 4) * (Width / 4) + x / 4;
+            bool allAvailable = boundedLength == target.Length;
+            TFormat format = default;
+            for (int offset = 0; offset < boundedLength; offset += 4)
+            {
+                Span<int> destination = target.Slice(offset, 4);
+                if ((allowedGroups & 1) != 0 && available[cell])
+                {
+                    int index = start + offset * step;
+                    destination[0] = format.Read(samples[index]);
+                    destination[1] = format.Read(samples[index + step]);
+                    destination[2] = format.Read(samples[index + 2 * step]);
+                    destination[3] = format.Read(samples[index + 3 * step]);
+                }
+                else
+                {
+                    destination.Fill(-1);
+                    allAvailable = false;
+                }
+                allowedGroups >>= 1;
+                cell += cellStep;
+            }
+            target[boundedLength..].Fill(-1);
+            return allAvailable;
+        }
+
         public void Store(int x, int y, int size, ReadOnlySpan<int> prediction, ReadOnlySpan<int> residual)
         {
             ThrowIfDisposed();
