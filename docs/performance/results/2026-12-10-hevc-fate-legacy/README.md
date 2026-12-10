@@ -29,6 +29,8 @@ multilayer, 3D and screen-content extension flags in the PPS. `EXT_A_ericsson_3`
 fails FFmpeg SPS parsing, and `TSUNEQBD_A_MAIN10_Technicolor_2` uses 10-bit
 luma and 9-bit chroma. [Per-input hashes and diagnostics](fate-coverage.jsonl)
 
+[Subsequent full corpus verification with 10/9-bit decoding](../2026-12-10-hevc-precision-range/README.md)
+
 The CLI probe reports `Unspecified` for `TMVP_A_MS_2.bit`. Both probe and
 PNG creation report the declaration warning. The preview is 416×240.
 [CLI verification](cli-preview.json)
