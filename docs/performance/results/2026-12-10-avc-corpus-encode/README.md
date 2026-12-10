@@ -53,6 +53,14 @@ its High output is 2.66 dB lower in PSNR and 0.0309 lower in SSIM. Foreman
 High also diverges more than Main at its size point, while Ducks Take Off
 High is within 0.39 dB at 2.2% smaller payload.
 
+Both Bosphorus High encoders output two I pictures, 60 P pictures and 58 B
+pictures. At the PSNR point, Mediana's P pictures use 2,985,218 bytes versus
+1,470,538 for x264. This accounts for 68.8% of the 2,202,380-byte payload gap
+with identical picture-type counts. B pictures account for another 29.7%.
+FFprobe groups bytes by decoded picture type on the same compressed output
+fingerprints used in the paired measurements.
+[Picture counts and payload by type](bosphorus-high-picture-types.json)
+
 ## CPU profile
 
 Four separate runs per selected workload sample the Native AOT leaf symbol
