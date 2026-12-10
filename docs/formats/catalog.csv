@@ -213,6 +213,7 @@ vvc-multilayer,"AVC, HEVC and VVC video",H.266 / VVC,Multilayer and still-pictur
 vp8,"AV1, AV2 and VPx video",VP8,Video bitstream,video-codec,.ivf,A,webm;ivf,Managed key/inter decoding shares VP8 kernels with WebP. WebM and IVF map to the same packet format.
 vp8-alpha,"AV1, AV2 and VPx video",VP8,Independent coded alpha channel,video-codec,.webm .mkv,B,webm,Paired VP8 color and alpha access units decode to native YUVA420 with independent reference state. [API](../vp8.md).
 vp9-p0,"AV1, AV2 and VPx video",VP9,"Profile 0, 8-bit 4:2:0",video-codec,.ivf,A,webm;ivf,"Managed profile 0 video decoding, including references and tiles. WebM and IVF map to the same packet format. [API](../vp9.md)."
+vp9-alpha,"AV1, AV2 and VPx video",VP9,"Profile 0, independent coded alpha channel",video-codec,.webm .mkv,B,webm;matroska,Paired VP9 color and alpha access units decode to native YUVA420 with independent reference state. [API](../vp9.md).
 vp9-p1,"AV1, AV2 and VPx video",VP9,"Profile 1, 8-bit other sampling",video-codec,.ivf,B,webm,Managed profile 1 decoding with native 4:2:2/4:4:0/4:4:4/GBR sampling. [API](../vp9.md).
 vp9-p2,"AV1, AV2 and VPx video",VP9,"Profile 2, 10/12-bit 4:2:0",video-codec,.ivf,A,webm,Managed profile 2 decoding with native 10/12-bit planes. [API](../vp9.md).
 vp9-p3,"AV1, AV2 and VPx video",VP9,"Profile 3, 10/12-bit other sampling",video-codec,.ivf,B,webm,Managed profile 3 decoding with native high precision and sampling. [API](../vp9.md).

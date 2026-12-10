@@ -50,5 +50,6 @@
 | <a id="vp9-encode-profile1"></a>`vp9-encode-profile1` | encode: Source sequence to 8-bit 4:4:4 VP9 Profile 1 WebM at comparable decoded quality | Planned | ordinary | FFmpeg / libvpx-vp9 | — | — | — | — | — | Target run open |
 | <a id="vp9-encode-profile2"></a>`vp9-encode-profile2` | encode: Source sequence to 10-bit 4:2:0 VP9 Profile 2 WebM at comparable decoded quality | Planned | ordinary | FFmpeg / libvpx-vp9 | — | — | — | — | — | Target run open |
 | <a id="vp9-encode-profile3"></a>`vp9-encode-profile3` | encode: Source sequence to 10-bit 4:4:4 VP9 Profile 3 WebM at comparable decoded quality | Planned | ordinary | FFmpeg / libvpx-vp9 | — | — | — | — | — | Target run open |
+| <a id="vp9-encode-alpha"></a>`vp9-encode-alpha` | encode: Encode transparent source sequences to VP9 Profile 0 WebM at comparable color and alpha quality | Planned | heavy | FFmpeg / libvpx-vp9 | — | — | — | — | — | Target run open |
 
 <!-- comparisons:end -->

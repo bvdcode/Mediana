@@ -400,3 +400,8 @@ vp8-filter-xiph-1080,webm-file;vp8-alpha,decode,"Complete VP8 decode with SIMD l
 vp8-filter-fate-dash-360,webm-file;vp8,decode,"Complete VP8 decode with SIMD loop filtering: FATE DASH, 640×360",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-loop-filter/README.md
 vp8-filter-fate-dash-240,webm-file;vp8,decode,"Complete VP8 decode with SIMD loop filtering: FATE DASH, 320×240",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-loop-filter/README.md
 vp8-filter-fate-sintel,ivf;vp8,decode,"Complete VP8 decode with SIMD loop filtering: FATE Sintel, 854×480",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-loop-filter/README.md
+vp9-alpha-reference,webm-file;vp9-alpha,decode,"Reference fixture, 96×64",FFmpeg 6.1.1 / libvpx-vp9,ordinary,results/2026-12-10-vp9-alpha/README.md
+vp9-alpha-xiph-720,webm-file;vp9-alpha,decode,"Xiph Park Joy and Old Town Cross, 720p50",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-alpha/README.md
+vp9-alpha-xiph-1080,webm-file;vp9-alpha,decode,"Xiph Crowd Run and Ducks Take Off, 1080p50",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-alpha/README.md
+vp9-alpha-fate-opaque-control,webm-file;vp9-p0,decode,FATE opaque intra-only control,FFmpeg 6.1.1 / libvpx-vp9,ordinary,results/2026-12-10-vp9-alpha/README.md
+vp9-encode-alpha,webm-file;vp9-alpha,encode,Encode transparent source sequences to VP9 Profile 0 WebM at comparable color and alpha quality,FFmpeg / libvpx-vp9,heavy,

@@ -45,6 +45,10 @@ The shared IVF reader supplies complete access units for standalone VP9.
 
 ## Verification
 
+The [WebM alpha comparisons](performance/results/2026-12-10-vp9-alpha/README.md)
+verify all four native planes, indexed seeks and independently coded Xiph
+720p50 and 1080p50 sequences.
+
 The [FATE Profile 0 inventory](performance/results/2026-12-06-vp9-fate-profile0/README.md)
 compares all 214 WebM inputs and 1,897 visible pictures with FFmpeg. It
 includes regression inputs for a retained segmentation map used by
