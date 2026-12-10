@@ -1,0 +1,13 @@
+case,engine,metric,minimum,median,maximum
+av1-decode-xiph-hearthstone-high-rgb,alternative,elapsed_seconds,4.402455927978735,4.657324783038348,4.728850228013471
+av1-decode-xiph-hearthstone-high-rgb,alternative,cpu_seconds,5.576184,5.622367000000001,5.693727
+av1-decode-xiph-hearthstone-high-rgb,alternative,peak_rss_bytes,165928960,166465536,166686720
+av1-decode-xiph-hearthstone-high-rgb,mediana,elapsed_seconds,11.743538271985017,11.916029860964045,12.079460343986284
+av1-decode-xiph-hearthstone-high-rgb,mediana,cpu_seconds,11.740691,11.866375,11.922593999999998
+av1-decode-xiph-hearthstone-high-rgb,mediana,peak_rss_bytes,90177536,90570752,92274688
+av1-decode-xiph-hearthstone-professional-422,alternative,elapsed_seconds,2.985540230991319,3.064641611999832,3.0848749059950933
+av1-decode-xiph-hearthstone-professional-422,alternative,cpu_seconds,3.6449900000000004,3.704943,3.715174
+av1-decode-xiph-hearthstone-professional-422,alternative,peak_rss_bytes,128217088,128323584,129089536
+av1-decode-xiph-hearthstone-professional-422,mediana,elapsed_seconds,8.40546112501761,8.532070790010039,8.968645081971772
+av1-decode-xiph-hearthstone-professional-422,mediana,cpu_seconds,8.414752,8.539099,8.964402
+av1-decode-xiph-hearthstone-professional-422,mediana,peak_rss_bytes,69730304,69992448,75759616
