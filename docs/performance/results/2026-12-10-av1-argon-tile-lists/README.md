@@ -35,16 +35,17 @@ that output through a pipe and discards separate anchor-frame dumps.
 
 ## Reference results
 
-| Argon group | Inputs | Recorded | Matching | Composed tile lists |
-| --- | ---: | ---: | ---: | ---: |
-| `profile0_large_scale_tile` | 140 | 140 | 140 | 769 |
-| `profile0_large_scale_tile_special` | 54 | 52 | 52 | 1,520 |
-| `profile1_large_scale_tile` | 136 | 136 | 136 | 744 |
-| `profile1_large_scale_tile_special` | 54 | 51 | 51 | 1,470 |
-| `profile2_large_scale_tile` | 139 | 139 | 139 | 735 |
-| `profile2_large_scale_tile_special` | 48 | 47 | 47 | 1,470 |
-| Total | 571 | 565 | 565 | 6,708 |
+| Argon group | Inputs | Matching | Composed tile lists |
+| --- | ---: | ---: | ---: |
+| `profile0_large_scale_tile` | 140 | 140 | 769 |
+| `profile0_large_scale_tile_special` | 54 | 54 | 1,580 |
+| `profile1_large_scale_tile` | 136 | 136 | 744 |
+| `profile1_large_scale_tile_special` | 54 | 54 | 1,580 |
+| `profile2_large_scale_tile` | 139 | 139 | 735 |
+| `profile2_large_scale_tile_special` | 48 | 48 | 1,520 |
+| Total | 571 | 571 | 6,928 |
 
-The measured reference output matches the packaged MD5 on 565 inputs,
-covering 23,581,644,800 native tile bytes.
+All 571 reference outputs match their packaged MD5, totaling 35,666,352,128
+native tile bytes. The largest stream is 121,718,216 encoded bytes and
+decodes to 4,698,144,768 native bytes. The run leaves the scratch directory empty.
 [Per-input reference results](reference-checkpoint.jsonl) · [Run settings](reference-checkpoint.metadata.json)
