@@ -69,10 +69,10 @@ caf,read,planned,planned,planned,planned,planned,planned,
 caf,write,planned,planned,planned,planned,planned,planned,
 au,read,planned,planned,planned,planned,planned,planned,
 au,write,planned,planned,planned,planned,planned,planned,
-flac-native,read,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
+flac-native,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md;../performance/results/2026-12-10-flac-id3-framing/README.md
 flac-native,write,planned,planned,planned,planned,planned,planned,
-flac-id3v2,read,planned,planned,planned,planned,planned,planned,
-flac-id3v2,decode,planned,planned,planned,planned,planned,planned,
+flac-id3v2,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Id3PrefixedFlacTests.cs;../performance/results/2026-12-10-flac-id3-framing/README.md
+flac-id3v2,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Id3PrefixedFlacTests.cs;../performance/results/2026-12-10-flac-id3-framing/README.md
 mp3-file,read,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/Data/Mp3/README.md
 mp3-file,write,planned,planned,planned,planned,planned,planned,
 heif-wrapper,read,partial,partial,partial,planned,planned,planned,../heif.md;../../tests/Mediana.Tests/Data/Heif/README.md
