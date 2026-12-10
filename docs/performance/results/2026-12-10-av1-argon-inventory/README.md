@@ -126,6 +126,22 @@ MD5 output. Each of the six runs matches the Argon digest.
 
 [Measurements](stress-test82775-measurements.jsonl) · [Input and expected digest](stress-test82775-check.json)
 
+## Coded-row decoder Stress checkpoint
+
+The later selection covers the 204 outstanding Stress inputs with Mediana
+`acc71d6f`. The first 30 recorded results reached EOF and matched the
+packaged digests on all 1,760 shown pictures. Together with the earlier
+selections, this verifies 78 of the 252 inputs. Two independent processes
+use logical CPUs 8 and 10 with a 600-second limit per stream.
+
+| Group | Inputs | Matching pictures |
+| --- | ---: | ---: |
+| `profile0_stress` | 7 | 360 |
+| `profile1_stress` | 8 | 530 |
+| `profile2_stress` | 15 | 870 |
+
+[Per-input checks](stress-coded-rows-checkpoint.jsonl) · [Selection metadata](stress-coded-rows-selection.metadata.json)
+
 ## Large-scale tiles
 
 The archive contains 415 large-scale tile inputs and 156 large-scale tile
