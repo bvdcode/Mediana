@@ -121,6 +121,14 @@ namespace Mediana.Codecs.Hevc
             return loopFilterDisabled[Index(x, y)];
         }
 
+        public ReadOnlySpan<bool> LoopFilterDisabledRow(int y)
+        {
+            ThrowIfDisposed();
+            ArgumentOutOfRangeException.ThrowIfNegative(y);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y / 4, Height);
+            return loopFilterDisabled.AsSpan((y / 4) * Width, Width);
+        }
+
         public bool Boundary(int x, int y, bool vertical)
         {
             ThrowIfDisposed();

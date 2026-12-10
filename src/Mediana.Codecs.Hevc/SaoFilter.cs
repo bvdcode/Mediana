@@ -3,6 +3,7 @@
 
 using System;
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace Mediana.Codecs.Hevc
@@ -25,6 +26,7 @@ namespace Mediana.Codecs.Hevc
         private readonly bool enabled;
         private readonly bool lumaEnabled;
         private readonly bool chromaEnabled;
+        private readonly bool canDisableLoopFilter;
         private readonly PicturePartitions? partitions;
 
         public SaoFilter(HevcSliceHeader slice, PicturePartitions? partitions = null)
@@ -35,6 +37,7 @@ namespace Mediana.Codecs.Hevc
             columns = ((slice.Picture.Sequence.Width + ctb) - 1) / ctb;
             int rows = ((slice.Picture.Sequence.Height + ctb) - 1) / ctb;
             components = slice.Picture.Sequence.ChromaFormat == 0 ? 1 : 3;
+            canDisableLoopFilter = slice.Picture.TransquantBypass || slice.Picture.Sequence.Pcm is { LoopFilterDisabled: true };
             lumaEnabled = slice.SaoLuma;
             chromaEnabled = slice.SaoChroma;
             if (partitions is not null)
@@ -104,19 +107,18 @@ namespace Mediana.Codecs.Hevc
             switch (plane.BitDepth)
             {
                 case 8:
-                    ApplyPlane<byte, ByteSampleFormat>(plane.ByteView, blocks, component);
+                    ApplyPlane<byte>(plane.ByteView, blocks, component);
                     break;
                 case 10:
-                    ApplyPlane<ushort, WordSampleFormat>(plane.WordView, blocks, component);
+                    ApplyPlane<ushort>(plane.WordView, blocks, component);
                     break;
                 default:
                     throw new InvalidOperationException("Unsupported component sample depth.");
             }
         }
 
-        private void ApplyPlane<TSample, TFormat>(SamplePlaneView<TSample> plane, CodingBlockMap blocks, int component)
-            where TSample : unmanaged
-            where TFormat : struct, ISampleFormat<TSample>
+        private void ApplyPlane<TSample>(SamplePlaneView<TSample> plane, CodingBlockMap blocks, int component)
+            where TSample : unmanaged, IBinaryInteger<TSample>
         {
             int depth = slice.Picture.Sequence.BitDepth;
             int scaleX = component == 0 ? 1 : slice.Picture.Sequence.SubWidthC;
@@ -133,6 +135,7 @@ namespace Mediana.Codecs.Hevc
                     ReadOnlySpan<TSample> above = y == 0 ? ReadOnlySpan<TSample>.Empty : buffer.AsSpan(((y - 1) & 1) * plane.Width, plane.Width);
                     ReadOnlySpan<TSample> below = (y + 1) == plane.Height ? ReadOnlySpan<TSample>.Empty : plane.Row(y + 1);
                     Span<TSample> output = plane.Row(y);
+                    ReadOnlySpan<bool> disabled = canDisableLoopFilter ? blocks.LoopFilterDisabledRow(y * scaleY) : [];
                     int parameterRow = ((y / ctbHeight) * columns * components) + component;
                     for (int start = 0, index = parameterRow; start < plane.Width; start += ctbWidth, index += components)
                     {
@@ -145,18 +148,12 @@ namespace Mediana.Codecs.Hevc
                         int end = Math.Min(start + ctbWidth, plane.Width);
                         if (parameter.Type == 1)
                         {
-                            for (int x = start; x < end; x++)
-                            {
-                                if (!blocks.LoopFilterDisabled(x * scaleX, y * scaleY))
-                                {
-                                    output[x] = default(TFormat).Write(SaoKernel.Band(default(TFormat).Read(current[x]), depth, parameter));
-                                }
-                            }
+                            SaoKernel.Apply<TSample>(parameter, depth, output, current, [], [], start, end, 0, disabled, 4 / scaleX);
                         }
                         else
                         {
-                            ApplyEdge<TSample, TFormat>(plane, blocks, parameter, output, above, current, below,
-                                y, start, end, scaleX, scaleY, depth);
+                            ApplyEdge<TSample>(parameter, depth, output, above, current, below,
+                                y, start, end, scaleX, scaleY, disabled);
                         }
                     }
                 }
@@ -222,15 +219,13 @@ namespace Mediana.Codecs.Hevc
             return previous;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ApplyEdge<TSample, TFormat>(SamplePlaneView<TSample> plane, CodingBlockMap blocks, SaoParameters parameter,
-            Span<TSample> output, ReadOnlySpan<TSample> above, ReadOnlySpan<TSample> current, ReadOnlySpan<TSample> below,
-            int y, int start, int end, int scaleX, int scaleY, int depth)
-            where TSample : unmanaged
-            where TFormat : struct, ISampleFormat<TSample>
+        private void ApplyEdge<TSample>(SaoParameters parameter, int depth, Span<TSample> output,
+            ReadOnlySpan<TSample> above, ReadOnlySpan<TSample> current, ReadOnlySpan<TSample> below,
+            int y, int start, int end, int scaleX, int scaleY, ReadOnlySpan<bool> disabled)
+            where TSample : unmanaged, IBinaryInteger<TSample>
         {
             Direction(parameter.Edge, out int dx, out int dy);
-            if ((y < Math.Abs(dy)) || (y >= (plane.Height - Math.Abs(dy))))
+            if (dy != 0 && (above.IsEmpty || below.IsEmpty))
             {
                 return;
             }
@@ -238,18 +233,45 @@ namespace Mediana.Codecs.Hevc
             ReadOnlySpan<TSample> first = NeighbourRow<TSample>(above, current, below, dy);
             ReadOnlySpan<TSample> second = NeighbourRow<TSample>(above, current, below, -dy);
             int firstX = Math.Max(start, Math.Abs(dx));
-            int lastX = Math.Min(end, plane.Width - Math.Abs(dx));
-            for (int x = firstX; x < lastX; x++)
+            int lastX = Math.Min(end, output.Length - Math.Abs(dx));
+            int cellWidth = 4 / scaleX;
+            if (firstX >= lastX)
             {
-                if (!blocks.LoopFilterDisabled(x * scaleX, y * scaleY) &&
-                    (partitions is null ||
-                        (partitions.CanFilter(x * scaleX, y * scaleY, (x + dx) * scaleX, (y + dy) * scaleY) &&
-                         partitions.CanFilter(x * scaleX, y * scaleY, (x - dx) * scaleX, (y - dy) * scaleY))))
+                return;
+            }
+            if (partitions is not null)
+            {
+                // Only the end samples of a CTB row can have neighbours across a CTB column.
+                bool left = dx != 0 && firstX == start;
+                bool right = dx != 0 && lastX == end;
+                if (dy != 0 && !CanFilterEdge(partitions, start, y, 0, dy, scaleX, scaleY))
                 {
-                    output[x] = default(TFormat).Write(SaoKernel.Edge(default(TFormat).Read(current[x]),
-                        default(TFormat).Read(first[x + dx]), default(TFormat).Read(second[x - dx]), depth, parameter));
+                    if (left && CanFilterEdge(partitions, firstX, y, dx, dy, scaleX, scaleY))
+                    {
+                        SaoKernel.Apply<TSample>(parameter, depth, output, current, first, second, firstX, firstX + 1, dx, disabled, cellWidth);
+                    }
+                    int corner = lastX - 1;
+                    if (right && (!left || corner != firstX) && CanFilterEdge(partitions, corner, y, dx, dy, scaleX, scaleY))
+                    {
+                        SaoKernel.Apply<TSample>(parameter, depth, output, current, first, second, corner, lastX, dx, disabled, cellWidth);
+                    }
+                    return;
+                }
+                if (left && !CanFilterEdge(partitions, firstX, y, dx, dy, scaleX, scaleY))
+                {
+                    firstX++;
+                }
+                if (right && !CanFilterEdge(partitions, lastX - 1, y, dx, dy, scaleX, scaleY))
+                {
+                    lastX--;
                 }
             }
+            SaoKernel.Apply<TSample>(parameter, depth, output, current, first, second, firstX, lastX, dx, disabled, cellWidth);
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool CanFilterEdge(PicturePartitions regions, int x, int y, int dx, int dy, int scaleX, int scaleY) =>
+            regions.CanFilter(x * scaleX, y * scaleY, (x + dx) * scaleX, (y + dy) * scaleY) &&
+            regions.CanFilter(x * scaleX, y * scaleY, (x - dx) * scaleX, (y - dy) * scaleY);
     }
 }

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -66,7 +67,13 @@ namespace Mediana.Codecs.Hevc
             (owners[Address(x, y)] == owners[Address(currentX, currentY)]) &&
             (picture.Tiles.TileId(Address(x, y)) == picture.Tiles.TileId(Address(currentX, currentY)));
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool CanFilter(int x, int y, int otherX, int otherY)
+        {
+            return (((x ^ otherX) | (y ^ otherY)) >> log2Ctb) == 0 || CanFilterAcrossCtbs(x, y, otherX, otherY);
+        }
+
+        private bool CanFilterAcrossCtbs(int x, int y, int otherX, int otherY)
         {
             int address = Address(x, y), otherAddress = Address(otherX, otherY);
             if (!picture.LoopFilterAcrossTiles && picture.Tiles.TileId(address) != picture.Tiles.TileId(otherAddress)) { return false; }

@@ -11,6 +11,14 @@ namespace Mediana.Codecs.Hevc
         public int Band { get; } = band;
         public int Edge { get; } = edge;
 
+        public int First { get; } = first;
+
+        public int Second { get; } = second;
+
+        public int Third { get; } = third;
+
+        public int Fourth { get; } = fourth;
+
         public int Offset(int category)
         {
             switch (category)
@@ -18,13 +26,13 @@ namespace Mediana.Codecs.Hevc
                 case 0:
                     return 0;
                 case 1:
-                    return first;
+                    return First;
                 case 2:
-                    return second;
+                    return Second;
                 case 3:
-                    return third;
+                    return Third;
                 case 4:
-                    return fourth;
+                    return Fourth;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(category));
             }
