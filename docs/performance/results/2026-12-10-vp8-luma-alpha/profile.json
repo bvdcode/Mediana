@@ -1,0 +1,130 @@
+{
+  "source": "park-town-alpha-720.webm",
+  "cpu": 0,
+  "interval_microseconds": 2503,
+  "repetitions": [
+    {
+      "build": "before",
+      "repetition": 1,
+      "framehash_sha256": "7d4b275eae94ef297c9b33aa9f5d77735f7978dbb00bb93c9d4519d2d198e5c8",
+      "samples": 2556
+    },
+    {
+      "build": "after",
+      "repetition": 1,
+      "framehash_sha256": "7d4b275eae94ef297c9b33aa9f5d77735f7978dbb00bb93c9d4519d2d198e5c8",
+      "samples": 2159
+    },
+    {
+      "build": "after",
+      "repetition": 2,
+      "framehash_sha256": "7d4b275eae94ef297c9b33aa9f5d77735f7978dbb00bb93c9d4519d2d198e5c8",
+      "samples": 2190
+    },
+    {
+      "build": "before",
+      "repetition": 2,
+      "framehash_sha256": "7d4b275eae94ef297c9b33aa9f5d77735f7978dbb00bb93c9d4519d2d198e5c8",
+      "samples": 2458
+    },
+    {
+      "build": "before",
+      "repetition": 3,
+      "framehash_sha256": "7d4b275eae94ef297c9b33aa9f5d77735f7978dbb00bb93c9d4519d2d198e5c8",
+      "samples": 2421
+    },
+    {
+      "build": "after",
+      "repetition": 3,
+      "framehash_sha256": "7d4b275eae94ef297c9b33aa9f5d77735f7978dbb00bb93c9d4519d2d198e5c8",
+      "samples": 2117
+    }
+  ],
+  "samples": {
+    "before": {
+      "total": 7435,
+      "leaf_samples": {
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8InterPrediction__Predict": 3796,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Edge": 2341,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Decode_0": 326,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8BooleanReader__Read": 264,
+        "[outside executable]": 201,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8CoefficientReader__ReadNonzeroEnd": 182,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8Transform__ReconstructDc": 91,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Filter": 70,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8Transform__Reconstruct": 33,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8MotionReader__Read": 30,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8CoefficientReader__Walsh": 14,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8MotionReader__Accumulate": 11,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Neighbors": 9,
+        "S_P_CoreLib_System_SpanHelpers__Memmove": 8,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8InterPrediction__Chroma": 7,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8IntraPrediction__Predict": 6,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Dc": 6,
+        "S_P_CoreLib_System_SpanHelpers__NonPackedIndexOfValueType<Int32__S_P_CoreLib_System_SpanHelpers_Negate_1<Int32>>": 6,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ChromaPrediction__Predict": 5,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8MotionReader__Component": 4,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Ac": 3,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Mediana_Codecs_H264_Mediana_Codecs_H264_H264MacroblockFlags>": 2,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8FrameHeader__InterFilter": 2,
+        "[unmapped]": 2,
+        "S_P_CoreLib_System_IO_FileStream__<AsyncCallable>S_P_CoreLib_System_IO_FileStream__ReadAsync_0": 1,
+        "_ZN3WKS7gc_heap19mark_object_simple1EPhS1_": 1,
+        "Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaPresentationIndex__Units": 1,
+        "Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__<AsyncCallable>Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__RunAsync": 1,
+        "Mediana_Execution_Mediana_Execution_MediaDecodePipeline_1<System___Canon>__<AsyncCallable>Mediana_Execution_Mediana_Execution_MediaDecodePipeline_1__ReadAsync": 1,
+        "S_P_CoreLib_System_Threading_Lock__EnterAndGetCurrentThreadId": 1,
+        "Mediana_Core_Mediana_Core_Memory_MediaBufferAllocator__AllocatePooled": 1,
+        "Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaBlockReader__<AsyncCallable>Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaBlockReader__EnsureAsync": 1,
+        "Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaPacketSource__<AsyncCallable>Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaPacketSource__ReadAsync": 1,
+        "S_P_CoreLib_System_Int128__op_Division": 1,
+        "System_Security_Cryptography_Interop_Crypto___EvpDigestUpdate_g____PInvoke_132_0": 1,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8FrameHeader__Filter": 1,
+        "S_P_CoreLib_System_Runtime_CompilerServices_CastCache__TrySet": 1,
+        "Internal_CompilerGenerated__Module___<Resume>Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaBlockAdditionsReader__<AsyncCallable>Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaBlockAdditionsReader__ReadAsync": 1,
+        "S_P_CoreLib_System_Runtime_CompilerServices_DefaultInterpolatedStringHandler__AppendFormatted<Int32>": 1,
+        "RhpNewFast": 1
+      }
+    },
+    "after": {
+      "total": 6466,
+      "leaf_samples": {
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8InterPrediction__Predict": 3166,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Edge": 2084,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8BooleanReader__Read": 275,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Decode_0": 267,
+        "[outside executable]": 188,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8CoefficientReader__ReadNonzeroEnd": 171,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8Transform__ReconstructDc": 117,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Filter": 52,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8Transform__Reconstruct": 30,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8MotionReader__Read": 26,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8MotionReader__Accumulate": 12,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8CoefficientReader__Walsh": 11,
+        "S_P_CoreLib_System_SpanHelpers__Memmove": 10,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Dc": 8,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Neighbors": 7,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ChromaPrediction__Predict": 7,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8FrameHeader__InterFilter": 7,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__ReadChromaContexts": 4,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8IntraPrediction__Predict": 3,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8InterPrediction__Chroma": 3,
+        "Mediana_Codecs_Vp8_Mediana_Codecs_Vp8_Vp8ImageDecoder__Ac": 2,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Mediana_Codecs_H264_Mediana_Codecs_H264_H264MacroblockFlags>": 2,
+        "S_P_CoreLib_System_SpanHelpers__NonPackedIndexOfValueType<Int32__S_P_CoreLib_System_SpanHelpers_Negate_1<Int32>>": 2,
+        "S_P_CoreLib_Microsoft_Win32_SafeHandles_SafeFileHandle__get_SupportsRandomAccess": 1,
+        "RhpInterfaceDispatch": 1,
+        "S_P_CoreLib_System_Number__TryParseBinaryIntegerStyle<Char__Int32>": 1,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1DecoderFactory___ctor_0": 1,
+        "_ZN3WKS7gc_heap11soh_try_fitEimP13alloc_contextjiPiS3_": 1,
+        "S_P_CoreLib_System_Runtime_CompilerServices_AsyncHelpers_RuntimeAsyncTask_1<S_P_CoreLib_System_Threading_Tasks_VoidTaskResult>__DispatchContinuations": 1,
+        "System_Linq_System_Linq_Enumerable__ToArray<Mediana_Core_Mediana_Core_Video_PlaneLayout>": 1,
+        "S_P_CoreLib_System_HexConverter__EncodeTo_Vector128<UInt16>": 1,
+        "S_P_CoreLib_System_SpanHelpers__ZeroMemoryNative": 1,
+        "Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaMetadataReader__<AsyncCallable>Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaMetadataReader__ReadChildAsync": 1,
+        "[unmapped]": 1,
+        "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 1
+      }
+    }
+  }
+}

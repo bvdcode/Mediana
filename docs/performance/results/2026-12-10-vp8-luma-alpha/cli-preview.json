@@ -1,0 +1,8 @@
+{
+  "input": "park-town-alpha-720.webm",
+  "pts_ms": 700,
+  "width": 1280,
+  "height": 720,
+  "alpha_samples": 921600,
+  "alpha_sha256": "976405cb074d657ec9075cddbc668ff7d240dfcb1a55423e8b4e831a3ca1a466"
+}

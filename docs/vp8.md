@@ -25,7 +25,9 @@ VP8 reference state for color and alpha. The visible output is planar
 requires a matching displayed alpha picture in this representation. An indexed
 restart verifies independent coded frames for both layers. The color planes
 are reconstructed in the output allocation, and the fourth plane receives
-the luma samples from the alpha decoder.
+the luma samples from the alpha decoder. Alpha reference surfaces store only
+luma. The decoder consumes the chroma coefficient syntax and preserves its
+effect on luma filtering.
 [WebM alpha channel](https://wiki.webmproject.org/alpha-channel)
 
 Correctness checks compare every visible YUV sample against independent
@@ -41,6 +43,10 @@ corpus and do not establish conformance for every possible VP8 stream.
 - [Reconstruction corpus](../tests/Mediana.Tests/Data/Vp8/README.md)
 
 ## Complete decode performance
+
+[FATE and Xiph alpha measurements](performance/results/2026-12-10-vp8-luma-alpha/README.md)
+compare full process costs and native output before and after luma-only alpha
+reconstruction, with a two-thread libvpx reference.
 
 [December 1 results](performance/results/2026-12-01-video-codecs/README.md)
 compare three complete VP8 decodes with FFmpeg 6.1.1 on .NET 11 Native AOT.
