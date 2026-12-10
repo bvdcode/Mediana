@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../Mediana.Codecs.Av1/Mediana.Codecs.Av1.csproj" />
     <ProjectReference Include="../Mediana.Codecs.Hevc/Mediana.Codecs.Hevc.csproj" />
     <InternalsVisibleTo Include="Mediana.Tests" />
     <InternalsVisibleTo Include="Mediana.NativeTests" />

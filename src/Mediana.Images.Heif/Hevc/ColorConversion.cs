@@ -31,7 +31,7 @@ namespace Mediana.Images.Heif.Hevc
 
         public ColorConversion(int depth, bool fullRange, int matrix)
         {
-            if ((depth != 8) && (depth != 10))
+            if (depth is not (8 or 10 or 12))
             {
                 throw new ArgumentOutOfRangeException(nameof(depth));
             }
@@ -48,6 +48,14 @@ namespace Mediana.Images.Heif.Hevc
                 case 6:
                     kr = 0.299;
                     kb = 0.114;
+                    break;
+                case 4:
+                    kr = 0.30;
+                    kb = 0.11;
+                    break;
+                case 7:
+                    kr = 0.2122;
+                    kb = 0.0865;
                     break;
                 case 9:
                     kr = 0.2627;

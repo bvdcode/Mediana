@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 namespace Mediana.Images.Heif.Hevc
 {
     /// <summary>
-    /// Converts reconstructed 8/10-bit samples in vector lanes with exact Q20 rounding.
+    /// Converts reconstructed 8-, 10- and 12-bit samples in vector lanes with exact Q20 rounding.
     /// </summary>
     /// <remarks>
     /// For supported matrices and sample ranges, accumulator magnitudes stay below 2^30.

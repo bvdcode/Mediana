@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Buffers;
 using System.Numerics;
 using Mediana.Codecs.Hevc;
 using Mediana.Core.Video;
@@ -48,36 +47,13 @@ namespace Mediana.Images.Heif.Hevc
             Span<byte> output, CancellationToken cancellationToken)
             where T : unmanaged, IBinaryInteger<T>, IUnsignedNumber<T>
         {
-            float[] workspace = ArrayPool<float>.Shared.Rent(upsampler.WorkspaceLength);
-            T[] rows = [];
-            try
-            {
-                rows = ArrayPool<T>.Shared.Rent(checked(upsampler.OutputWidth * 2));
-                Span<T> cbRow = rows.AsSpan(0, upsampler.OutputWidth);
-                Span<T> crRow = rows.AsSpan(upsampler.OutputWidth, upsampler.OutputWidth);
-                int offset = (sequence.CropTop / sequence.SubHeightC) * cb.Width + sequence.CropLeft / sequence.SubWidthC;
-                ReadOnlySpan<T> cbSamples = cb.Samples[offset..];
-                ReadOnlySpan<T> crSamples = cr.Samples[offset..];
-                ColorPlaneLayout layout = new(crop.Width, 1, crop.Width, crop.Width, 1, 1);
-                int maximum = (1 << sequence.ChromaBitDepth) - 1;
-                for (int y = 0; y < crop.Height; y++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    upsampler.CopyRow(cbSamples, cb.Width, y + crop.Top, cbRow, workspace, maximum, cancellationToken);
-                    upsampler.CopyRow(crSamples, cr.Width, y + crop.Top, crRow, workspace, maximum, cancellationToken);
-                    ReadOnlySpan<T> lumaRow = luma.Row(y + sequence.CropTop + crop.Top).Slice(sequence.CropLeft + crop.Left, crop.Width);
-                    convert(lumaRow, cbRow.Slice(crop.Left, crop.Width), crRow.Slice(crop.Left, crop.Width), layout,
-                        output.Slice(y * crop.Width * 4, crop.Width * 4));
-                }
-            }
-            finally
-            {
-                if (rows.Length != 0)
-                {
-                    ArrayPool<T>.Shared.Return(rows);
-                }
-                ArrayPool<float>.Shared.Return(workspace);
-            }
+            int lumaOffset = sequence.CropTop * luma.Width + sequence.CropLeft;
+            int chromaLeft = sequence.CropLeft / sequence.SubWidthC;
+            int chromaTop = sequence.CropTop / sequence.SubHeightC;
+            FilteredColorRenderer.Render(luma.Samples[lumaOffset..], luma.Width,
+                cb.Samples[(chromaTop * cb.Width + chromaLeft)..], cb.Width,
+                cr.Samples[(chromaTop * cr.Width + chromaLeft)..], cr.Width, crop, upsampler,
+                (1 << sequence.ChromaBitDepth) - 1, convert, output, cancellationToken);
         }
     }
 }

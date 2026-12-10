@@ -7,6 +7,9 @@ namespace Mediana.Images.Heif.Container
 {
     internal static class HeifFileType
     {
+        internal static bool IsAvif(ReadOnlySpan<byte> prefix) =>
+            ContainsBrand(prefix, [HeifBox.Code("avif"), HeifBox.Code("avis")]);
+
         internal static bool ContainsBrand(ReadOnlySpan<byte> prefix, ReadOnlySpan<uint> brands)
         {
             if (prefix.Length < 16 || !prefix.Slice(4, 4).SequenceEqual("ftyp"u8)) { return false; }

@@ -7,5 +7,6 @@
     <ProjectReference Include="../Mediana.Codecs/Mediana.Codecs.csproj" />
     <ProjectReference Include="../Mediana.Formats/Mediana.Formats.csproj" />
     <InternalsVisibleTo Include="Mediana.Codecs.Av1.Tests" />
+    <InternalsVisibleTo Include="Mediana.Images.Heif" />
   </ItemGroup>
 </Project>

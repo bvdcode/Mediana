@@ -13,8 +13,7 @@ namespace Mediana.Images.Heif
         private readonly HeicDecodeOptions limits = options ?? HeicDecodeOptions.Default;
         public string ImplementationId => "avif.managed.metadata";
         public int ProbeLength => 512;
-        public bool CanRead(ReadOnlySpan<byte> prefix, long? encodedLength = null) =>
-            HeifFileType.ContainsBrand(prefix, [HeifBox.Code("avif"), HeifBox.Code("avis")]);
+        public bool CanRead(ReadOnlySpan<byte> prefix, long? encodedLength = null) => HeifFileType.IsAvif(prefix);
 
         public ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default)
         {
