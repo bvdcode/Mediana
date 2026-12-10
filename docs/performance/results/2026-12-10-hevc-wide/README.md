@@ -84,6 +84,8 @@ files use unequal luma and chroma sample depths. One uses 12-bit luma
 with 8-bit chroma. The other uses 8-bit luma with 12-bit chroma.
 [Per-file ITU results](itu-coverage.jsonl) · [Mixed-depth HM reference](mixed-depth-reference.jsonl)
 
+[Subsequent verification of both mixed-precision streams](../2026-12-10-hevc-mixed-depth/README.md)
+
 The full FATE rerun retains 164 of 188 matches and 8,783 matching
 pictures. The other inputs retain their prior outcomes.
 [Per-file FATE results](fate-coverage.jsonl)

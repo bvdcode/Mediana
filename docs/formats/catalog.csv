@@ -202,7 +202,7 @@ hevc-high-throughput,"AVC, HEVC and VVC video",H.265 / HEVC,High Throughput with
 hevc-high-throughput-wide,"AVC, HEVC and VVC video",H.265 / HEVC,High Throughput with 14/16-bit samples,video-codec,.h265 .hevc,B,h265,Native fourteen- and sixteen-bit output with aligned CABAC and wide reconstruction.
 hevc-main444-16,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4 16 with 16-bit samples,video-codec,.h265 .hevc,B,h265,Sixteen-bit intra reconstruction and verification of wide inter prediction with HM development streams.
 hevc-mono16,"AVC, HEVC and VVC video",H.265 / HEVC,Monochrome 16,video-codec,.h265 .hevc,B,h265,Native one-plane unsigned 16-bit output verified with the Sony multi-sequence input.
-hevc-rext,"AVC, HEVC and VVC video",H.265 / HEVC,Remaining Range Extensions profiles and tools,video-codec,.h265 .hevc,B,h265,Unequal sample precision across luma and chroma components.
+hevc-rext,"AVC, HEVC and VVC video",H.265 / HEVC,Range Extensions with unequal luma and chroma precision,video-codec,.h265 .hevc,B,h265,Independent byte or word storage for luma and chroma. The two ITU 4:4:4 mixed-precision streams match HM 18.0.
 hevc-scc,"AVC, HEVC and VVC video",H.265 / HEVC,Screen-content extensions,video-codec,.h265 .hevc,B,h265,
 hevc-shvc,"AVC, HEVC and VVC video",H.265 / HEVC,Scalable extensions,video-codec,.h265 .hevc,C,h265,
 hevc-multiview,"AVC, HEVC and VVC video",H.265 / HEVC,Multiview / 3D extensions,video-codec,.h265 .hevc,C,h265,

@@ -166,6 +166,9 @@ hevc-wide-decode-itu-ht-tiles16,hevc-annexb;hevc-high-throughput-wide,decode,"Co
 hevc-wide-decode-hm-inter-444p14,hevc-annexb;hevc-high-throughput-wide,decode,Complete 17-picture High Throughput 14-bit stream with reordered B pictures,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-wide/README.md
 hevc-wide-decode-hm-inter-444p16,hevc-annexb;hevc-main444-16,decode,Complete 17-picture HM development stream with 16-bit 4:4:4 reordered B pictures,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-wide/README.md
 hevc-wide-decode-xiph-foreman-444p16,hevc-annexb;hevc-high-throughput-wide,decode,Complete 120-picture Xiph Foreman High Throughput Intra stream with 16-bit 4:4:4 samples,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-wide/README.md
+hevc-rext-decode-itu-y12c8,hevc-annexb;hevc-rext,decode,Complete ITU HEVC 4:4:4 with 12-bit luma and 8-bit chroma,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-mixed-depth/README.md
+hevc-rext-decode-itu-y8c12,hevc-annexb;hevc-rext,decode,Complete ITU HEVC 4:4:4 with 8-bit luma and 12-bit chroma,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-mixed-depth/README.md
+hevc-rext-encode-mixed-depth,hevc-annexb;hevc-rext,encode,HEVC 4:4:4 with different luma and chroma precisions at comparable decoded quality,HEVC Test Model Range Extensions,ordinary,
 hevc-wide-encode-mono16,hevc-annexb;hevc-mono16,encode,Xiph Foreman to HEVC Monochrome 16 at comparable decoded quality,HM 18.0 high bit depth,ordinary,
 hevc-wide-encode-444p16,hevc-annexb;hevc-main444-16,encode,Xiph Foreman to HEVC Main 4:4:4 16 Intra at comparable decoded quality,HM 18.0 high bit depth,ordinary,
 hevc-wide-encode-ht-444p16,hevc-annexb;hevc-high-throughput-wide,encode,Xiph Foreman to HEVC High Throughput 16-bit Intra at comparable decoded quality,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-wide/README.md

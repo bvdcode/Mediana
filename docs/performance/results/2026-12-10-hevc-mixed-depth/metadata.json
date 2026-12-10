@@ -1,0 +1,97 @@
+{
+  "revision": "bf5b9eca",
+  "mediana_sha256": "1dc0237257da03c756830ed3bf078593edcccbceca542e4e6d23a9bd3dd7b34c",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-rext-decode-itu-y12c8",
+      "input": "Bitdepth_A_RExt_Sony_1.hevc",
+      "input_sha256": "0519f266d11fad0a25878f29d5dac153ba00629aacef34ecd78f5f5ad0fb2174",
+      "output_extension": ".bin",
+      "description": "Complete ITU HEVC 4:4:4 with 12-bit luma and 8-bit chroma",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv-words",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-rext-decode-itu-y8c12",
+      "input": "Bitdepth_B_RExt_Sony_1.hevc",
+      "input_sha256": "c8b03a11e8453e430e41bc499f686be9e75cef269f80ccab85c971d048a91ea8",
+      "output_extension": ".bin",
+      "description": "Complete ITU HEVC 4:4:4 with 8-bit luma and 12-bit chroma",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv-words",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-rext-decode-itu-y12c8",
+      "filename": "Bitdepth_A_RExt_Sony_1.hevc",
+      "bytes": 34577,
+      "sha256": "0519f266d11fad0a25878f29d5dac153ba00629aacef34ecd78f5f5ad0fb2174"
+    },
+    {
+      "case": "hevc-rext-decode-itu-y8c12",
+      "filename": "Bitdepth_B_RExt_Sony_1.hevc",
+      "bytes": 34518,
+      "sha256": "c8b03a11e8453e430e41bc499f686be9e75cef269f80ccab85c971d048a91ea8"
+    }
+  ]
+}
