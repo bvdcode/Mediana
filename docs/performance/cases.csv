@@ -114,6 +114,12 @@ hevc-decode-main,mp4-classic;hevc-main,decode,Complete 300-frame Foreman CIF HEV
 hevc-decode-main10,mp4-classic;hevc-main10,decode,Complete 300-frame Foreman CIF HEVC Main 10-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
 hevc-decode-itu-main10-initqp,mp4-classic;hevc-main10,decode,Complete 90-frame ITU INITQP Main 10 I/P/B sequence to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-itu/README.md
 hevc-decode-itu-main10-pcm,mp4-classic;hevc-main10,decode,Complete 8-frame ITU Main 10 PCM conformance sequence to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-itu-pcm/README.md
+hevc-decode-itu-dependent-main-wpp,mp4-classic;hevc-main,decode,Complete 48-frame ITU Main sequence with dependent WPP segments and one CTU per row,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
+hevc-decode-itu-dependent-main10-wpp,mp4-classic;hevc-main10,decode,Complete 48-frame ITU Main 10 sequence with dependent WPP segments and one CTU per row,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
+hevc-decode-itu-dependent-main,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments inside CTU rows,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
+hevc-decode-itu-dependent-main-wavefront,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments and WPP,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
+hevc-decode-itu-dependent-main-tiles,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments and tiles,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
+hevc-decode-fate-dependent-main10-tiles,mp4-classic;hevc-main10,decode,Complete 16-frame FATE Main 10 sequence with dependent segments in tile-row order,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
 hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
 vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
 vp8-encode-video,webm-file;vp8,encode,Source sequence to VP8 WebM at comparable decoded quality,FFmpeg / libvpx,ordinary,results/2026-12-06-video-corpus/README.md

@@ -11,4 +11,5 @@
 | Complete MPEG-4 Visual quarter-sample decode | Mediana before and after vector filtering, plus FFmpeg 6.1.1 | [CPU profiles, elapsed time, peak RSS and output validation](results/2026-12-06-mpeg4-quarter-sample/README.md) |
 | HEVC motion-field storage | Mediana builds before and after codec changes | [HEVC decode allocations](../hevc-decoding.md) |
 | Complete HEVC Main 10 PCM conformance input | FFmpeg 6.1.1 and the ITU native sample digest | [PCM frame hashes, timings and ordinary Main 10 regression](results/2026-12-10-hevc-itu-pcm/README.md) |
+| HEVC dependent segments from ITU and FATE | FFmpeg 6.1.1 and the ITU native sample digests | [Frame hashes, clocks and paired measurements for WPP and tiles](results/2026-12-10-hevc-dependent/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |
