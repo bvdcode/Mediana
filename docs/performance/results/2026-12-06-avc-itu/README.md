@@ -77,5 +77,9 @@ The [monochrome comparison](../2026-12-10-avc-monochrome/README.md) verifies
 all three monochrome inputs and rechecks the 189 previously matching streams.
 The [frame number gap comparison](../2026-12-10-avc-frame-number-gaps/README.md)
 verifies the three original TANDBERG inputs across all picture order count types.
+The [slice group comparison](../2026-12-10-avc-fmo/README.md) verifies the three
+original FMO inputs against JM and their packaged YUV. These follow-up checks
+bring coverage to 198 of 201 input streams. Two SP/SI streams and one stream
+with a sequence parameter set extension remain open.
 
 [Inventory by archive member](inventory.jsonl)

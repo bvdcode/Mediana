@@ -1,0 +1,24 @@
+{
+  "mediana_revision": "6ae27a2e",
+  "baseline_revision": "f588b83c",
+  "cpu": "Intel Core i5-12450H",
+  "cpu_affinity": 0,
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "repetitions": 5,
+  "mediana_sha256": "bb1e1385fec4507373ac189165707198db92c237322c3343267a6c13281c2eca",
+  "baseline_sha256": "039db960496b54e997a256d1a90b50f59f9cacd312dda96f00291282c71869d5",
+  "jm_version": "19.1",
+  "jm_source": "https://vcgit.hhi.fraunhofer.de/jvet/JM",
+  "jm_source_archive_sha256": "86d97502b3e22316e95ee4b8af32f3469e22f0dc17f9eea0086f55543bd46217",
+  "jm_binary_sha256": "d73de5e2a86a4b7562d724490cc65c17b8d93588ccc2106746d9a835c9101cb7",
+  "compiler": "GCC 13.3.0",
+  "compiler_flags": [
+    "-std=gnu11",
+    "-O3",
+    "-DNDEBUG",
+    "-DTRACE=0",
+    "-pthread",
+    "-lm"
+  ]
+}
