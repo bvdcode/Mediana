@@ -1,0 +1,71 @@
+{
+  "case": "ducks",
+  "frames": 50,
+  "logical_cpu": 2,
+  "builds": {
+    "initial": {
+      "samples": 3142,
+      "interval_microseconds": 2503,
+      "symbols": {
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteCoefficients": 745,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1SymbolWriter__WriteInterval": 459,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteMagnitude": 439,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1CoefficientNeighbors__BaseContext": 426,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1Cdf__Update": 328,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1SymbolWriter__FlushByte": 177,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1CoefficientNeighbors__RangeContext": 136,
+        "Mediana_Core_Mediana_Core_Memory_WritableMediaBuffer__get_Span": 67,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1EncodedBuffer__Reserve": 65,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteTransform": 65,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1EncodedBuffer__PropagateCarry": 51,
+        "Mediana_Core_Mediana_Core_Memory_WritableMediaBuffer__GetStorage": 29,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTransform__ReverseWalsh": 27,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1TransformSize__get_Index": 23,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteEnd": 21,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTransform__Forward": 19,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__PredictDc": 16,
+        "(other)": 11,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1SequenceHeader__PlaneShift": 7,
+        "RhpInterfaceDispatch": 6,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__Partition": 6,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteBlock": 5,
+        "S_P_CoreLib_System_Array_1<Mediana_Core_Mediana_Core_Video_PlaneLayout>__get_Item": 4,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1PartitionProbabilities__Get": 3,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1CoefficientNeighbors__SkipContext": 2,
+        "S_P_CoreLib_System_Collections_ObjectModel_ReadOnlyCollection_1<Mediana_Core_Mediana_Core_Video_PlaneLayout>__get_Item": 2,
+        "Mediana_Core_Mediana_Core_Memory_MediaBuffer__get_Memory": 1,
+        "RhBulkMoveWithWriteBarrier": 1,
+        "SystemNative_GetLowResolutionTimestamp": 1
+      }
+    },
+    "padded": {
+      "samples": 2099,
+      "interval_microseconds": 2503,
+      "symbols": {
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteCoefficients": 558,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteMagnitude": 467,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1SymbolWriter__WriteInterval": 322,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1Cdf__Update": 288,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1SymbolWriter__FlushByte": 132,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteTransform": 50,
+        "Mediana_Core_Mediana_Core_Memory_WritableMediaBuffer__get_Span": 49,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1EncodedBuffer__Reserve": 47,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1EncodedBuffer__PropagateCarry": 41,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteEnd": 30,
+        "Mediana_Core_Mediana_Core_Memory_WritableMediaBuffer__GetStorage": 23,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTransform__ReverseWalsh": 20,
+        "(other)": 16,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTransform__Forward": 15,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__PredictDc": 15,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1SequenceHeader__PlaneShift": 6,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__WriteBlock": 5,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1PartitionProbabilities__Get": 5,
+        "S_P_CoreLib_System_Collections_ObjectModel_ReadOnlyCollection_1<Mediana_Core_Mediana_Core_Video_PlaneLayout>__get_Item": 3,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1LosslessTileEncoder__Partition": 3,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1CoefficientTables__Scan": 2,
+        "Mediana_Codecs_Av1_Mediana_Codecs_Av1_Av1CoefficientNeighbors__SkipContext": 1,
+        "RhpInterfaceDispatch": 1
+      }
+    }
+  }
+}

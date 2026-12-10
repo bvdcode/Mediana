@@ -7,7 +7,9 @@ The encoder reference is FFmpeg 6.1.1 with libaom, Main 8-bit 4:2:0 output,
 `cpu-used 7`, `lag-in-frames 19` and CRF 32. Three fresh-process encodes per
 source run on logical CPUs 0 and 6 of an Intel Core i5-12450H, with two
 encoder threads. Separate cores run AV1 conformance and H.264 calibration.
-The AV1 encoder in Mediana is planned.
+These lossy encoding points have libaom measurements. The separate
+[lossless AV1 comparison](../2026-12-10-av1-lossless-encode/README.md)
+covers the Mediana all-intra encoder at exact sample quality.
 
 | Source | Pictures | CPU / elapsed / peak RSS | MP4 bytes | PSNR | SSIM |
 | --- | ---: | ---: | ---: | ---: | ---: |
