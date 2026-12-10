@@ -47,15 +47,22 @@ namespace Mediana.Codecs.Av1.Tests
                 Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(frame));
                 using MediaPacket encoded = encoder.Receive().Value;
                 Assert.Equal(1, encoded.Data.Span[0] >> 3);
+                using MediaPacket invalidSync = WithoutSequenceHeader(encoded);
                 if (fragmented)
                 {
                     Mp4VideoTrackDefinition track = new(encoder.Stream, format);
                     await Mp4EncodedFragmentWriter.WriteInitializationAsync([track], movie, allocator);
+                    long before = movie.Length;
+                    await Assert.ThrowsAsync<InvalidDataException>(async () =>
+                        await Mp4EncodedFragmentWriter.WriteFragmentAsync([new(track, [invalidSync])], 1, movie, allocator));
+                    Assert.Equal(before, movie.Length);
                     await Mp4EncodedFragmentWriter.WriteFragmentAsync([new(track, [encoded])], 1, movie, allocator);
                 }
                 else
                 {
                     await using IContainerWriter writer = new Mp4WriterFactory().Create(movie, [encoder.Stream], allocator);
+                    await Assert.ThrowsAsync<InvalidDataException>(async () => await writer.WritePacketAsync(invalidSync));
+                    Assert.Equal(0, movie.Length);
                     await writer.WritePacketAsync(encoded);
                     await writer.CompleteAsync();
                 }
@@ -73,6 +80,15 @@ namespace Mediana.Codecs.Av1.Tests
                 Assert.Null(await reader.ReadPacketAsync());
             }
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static MediaPacket WithoutSequenceHeader(MediaPacket packet)
+        {
+            using MediaBuffer source = packet.RetainData();
+            Av1ObuReader obus = new(source.Memory.Span);
+            Assert.True(obus.TryRead(out int type, out _) && type == 1);
+            using MediaBuffer frame = source.Slice(obus.ByteOffset, source.Memory.Length - obus.ByteOffset);
+            return new(packet.StreamIndex, frame, packet.PresentationTime, packet.DecodeTime, packet.Duration, isKeyFrame: true);
         }
 
         private static int EncodeAndDecode(VideoFormat format, TimeBase clock, MediaBufferAllocator allocator, int quantizer)
