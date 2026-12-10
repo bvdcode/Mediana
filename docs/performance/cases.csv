@@ -121,7 +121,8 @@ av1-decode-main10,mp4-classic;av1-main,decode,Sustained AV1 Main 10-bit sequence
 av1-decode-high,av1-obu;av1-high,decode,Complete six-picture Argon AV1 High ten-bit 4:4:4 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md
 av1-decode-professional,av1-obu;av1-professional,decode,Complete three-picture Argon AV1 Professional twelve-bit 4:2:2 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md
 av1-encode-foreman-main8,mp4-classic;av1-main,encode,300-frame Foreman CIF to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-06-video-corpus/README.md
-av1-encode-uvg-bosphorus,mp4-classic;av1-main,encode,120-frame 1920×1080 UVG Bosphorus to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,heavy,results/2026-12-06-av1-uvg/README.md
+av1-encode-uvg-bosphorus,mp4-classic;av1-main,encode,120-frame 1920×1080 UVG Bosphorus to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,heavy,results/2026-12-10-av1-encode-reference/README.md
+av1-encode-xiph-ducks,mp4-classic;av1-main,encode,100-frame 1280×720 Xiph Ducks Take Off to AV1 Main 8-bit MP4 at comparable decoded quality,FFmpeg 6.1.1 / libaom,heavy,results/2026-12-10-av1-encode-reference/README.md
 hevc-decode-main,mp4-classic;hevc-main,decode,Complete 300-frame Foreman CIF HEVC Main 8-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-interpolation-rows/README.md
 hevc-decode-main10,mp4-classic;hevc-main10,decode,Complete 300-frame Foreman CIF HEVC Main 10-bit MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-corpus/README.md
 hevc-decode-itu-main10-initqp,mp4-classic;hevc-main10,decode,Complete 90-frame ITU INITQP Main 10 I/P/B sequence to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-06-hevc-itu/README.md

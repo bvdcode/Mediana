@@ -7,6 +7,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| AV1 Main 8-bit encoder reference on UVG Bosphorus and Xiph Ducks Take Off | FFmpeg 6.1.1 / libaom | [CPU, elapsed time, peak RSS, compressed size, PSNR and SSIM](results/2026-12-10-av1-encode-reference/README.md) |
 | Original AV1 Annex B streams and 120-picture UVG Bosphorus | FFmpeg 6.1.1 and packaged Argon YUV digests | [Native verification and separate packet-read and decode measurements](results/2026-12-06-av1-annexb/README.md) |
 | AV1 low-overhead OBU on Argon and UVG Bosphorus | FFmpeg 6.1.1 and packaged Argon YUV digests | [Packet integrity, output checks and paired measurements](results/2026-12-06-av1-obu/README.md) |
 | Argon AV1 with redundant frame headers | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Native YUV comparisons and Bosphorus regression](results/2026-12-06-av1-redundant-header/README.md) |
