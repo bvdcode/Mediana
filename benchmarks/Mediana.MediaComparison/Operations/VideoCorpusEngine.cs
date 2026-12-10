@@ -16,6 +16,7 @@ using Mediana.Codecs.Vp9;
 using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Av1;
+using Mediana.Containers.Ivf;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.MpegTs;
@@ -47,6 +48,7 @@ namespace Mediana.OperationComparison
                 WarningHandler = Console.Error.WriteLine
             }))
             .AddContainer(new Av1ObuReaderFactory())
+            .AddContainer(new IvfReaderFactory())
             .AddContainer(new OggReaderFactory())
             .AddVideoDecoder(new H264DecoderFactory())
             .AddVideoDecoder(new H264AnnexBDecoderFactory())

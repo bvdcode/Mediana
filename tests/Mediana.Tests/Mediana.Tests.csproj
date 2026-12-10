@@ -12,6 +12,7 @@
     <ProjectReference Include="../../src/Mediana.Images.Metadata/Mediana.Images.Metadata.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Adts/Mediana.Containers.Adts.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
+    <ProjectReference Include="../../src/Mediana.Containers.Ivf/Mediana.Containers.Ivf.csproj" />
     <Compile Include="../Shared/AdtsMultiBlockTestInput.cs" Link="AdtsMultiBlockTestInput.cs" />
     <Compile Include="../Shared/AdtsTransportCopyTestInput.cs" Link="AdtsTransportCopyTestInput.cs" />
     <None Include="../Mediana.Containers.Adts.Tests/Data/*.aac" Link="Data/Adts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -22,6 +23,7 @@
     <None Include="Data/Vp8/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Av1.Tests/Data/interOrdered.mp4;../Mediana.Codecs.Av1.Tests/Data/interOrdered.mkv" Link="Data/Av1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Av1.Tests/Data/main10Default.mp4;../Mediana.Codecs.Av1.Tests/Data/main10Default.mkv" Link="Data/Av1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Mediana.Codecs.Av1.Tests/Data/yuvNoise32.obu" Link="Data/Av1/yuvNoise32.obu" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Vp9.Tests/Data/*.webm" Link="Data/Vp9/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Vp9.Tests/Data/*.sha256" Link="Data/Vp9/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data/Mjpeg/*" CopyToOutputDirectory="PreserveNewest" />

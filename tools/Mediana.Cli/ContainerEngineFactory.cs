@@ -21,6 +21,7 @@ using Mediana.Containers.Av1;
 using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Flac;
+using Mediana.Containers.Ivf;
 using Mediana.Containers.Mp3;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.Matroska;
@@ -87,6 +88,7 @@ namespace Mediana.Cli
                 WarningHandler = LogContainerWarning
             }))
             .AddContainer(new Av1ObuReaderFactory())
+            .AddContainer(new IvfReaderFactory())
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new OggReaderFactory())
             .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = LogContainerWarning }));
