@@ -86,6 +86,8 @@ The [motion interpolation comparison](performance/results/2026-12-10-hevc-interp
 measures CPU, elapsed time and peak RSS on five complete Main and Main 10 inputs.
 The [sample storage comparison](performance/results/2026-12-10-hevc-short-interpolation/README.md)
 adds Xiph Crowd Run at 1080p50 and measures the 16-bit intermediate workspace.
+The [SAO comparison](performance/results/2026-12-10-hevc-sao/README.md) records
+native picture checks for band and edge filtering and the effect on complete decoding.
 
 The `hevc-aac-mebx.mov` fixture combines a 64×64 Main10 `testsrc2` encode
 at 4 fps with a 44.1 kHz AAC stereo sine wave. Three indexed `mebx` tracks
