@@ -65,14 +65,13 @@ namespace Mediana.Codecs.Hevc
                 { HevcWeightedPrediction.Unidirectional(prediction0, prediction0, depth, denominator, multiplier0, offset0, highPrecisionOffsets); }
                 else
                 { HevcWeightedPrediction.Unidirectional(prediction1, prediction0, depth, denominator, multiplier1, offset1, highPrecisionOffsets); }
-                switch (depth)
+                if (depth == 8)
                 {
-                    case 8: Store<byte, ByteSampleFormat>(output.ByteView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0); break;
-                    case 10:
-                    case 12:
-                    case 14:
-                    case 16: Store<ushort, WordSampleFormat>(output.WordView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0); break;
-                    default: throw new InvalidOperationException("Unsupported HEVC prediction precision.");
+                    Store<byte, ByteSampleFormat>(output.ByteView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0);
+                }
+                else
+                {
+                    Store<ushort, WordSampleFormat>(output.WordView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0);
                 }
             }
         }
@@ -115,20 +114,20 @@ namespace Mediana.Codecs.Hevc
             int fractionX = reference.Motion.X & ((1 << fractionBitsX) - 1), fractionY = reference.Motion.Y & ((1 << fractionBitsY) - 1);
             if (chroma) { fractionX <<= 3 - fractionBitsX; fractionY <<= 3 - fractionBitsY; }
             SamplePlane source = Plane(reference.Picture, component);
-            switch (source.BitDepth)
+            if (source.BitDepth == 8)
             {
-                case 8:
-                    HevcInterpolation.Predict<byte, ByteSampleFormat>(source.ReadByteView, sourceX, sourceY, fractionX, fractionY,
-                        chroma, 8, width, height, output, MemoryMarshal.Cast<byte, short>(working)); break;
-                case 10:
-                case 12:
-                    HevcInterpolation.Predict<ushort, WordSampleFormat>(source.ReadWordView, sourceX, sourceY, fractionX, fractionY,
-                        chroma, source.BitDepth, width, height, output, MemoryMarshal.Cast<byte, short>(working)); break;
-                case 14:
-                case 16:
-                    HevcInterpolation.PredictWide(source.ReadWordView, sourceX, sourceY, fractionX, fractionY,
-                        chroma, source.BitDepth, width, height, output, MemoryMarshal.Cast<byte, int>(working)); break;
-                default: throw new InvalidOperationException("Unsupported HEVC reference precision.");
+                HevcInterpolation.Predict<byte, ByteSampleFormat>(source.ReadByteView, sourceX, sourceY, fractionX, fractionY,
+                    chroma, 8, width, height, output, MemoryMarshal.Cast<byte, short>(working));
+            }
+            else if (source.BitDepth <= 12)
+            {
+                HevcInterpolation.Predict<ushort, WordSampleFormat>(source.ReadWordView, sourceX, sourceY, fractionX, fractionY,
+                    chroma, source.BitDepth, width, height, output, MemoryMarshal.Cast<byte, short>(working));
+            }
+            else
+            {
+                HevcInterpolation.PredictWide(source.ReadWordView, sourceX, sourceY, fractionX, fractionY,
+                    chroma, source.BitDepth, width, height, output, MemoryMarshal.Cast<byte, int>(working));
             }
         }
 

@@ -56,9 +56,10 @@ QuickTime `mebx` tracks alongside the video retain their sample description and
 native packets as indexed data streams.
 
 Output preserves planar 4:2:0, 4:2:2 and 4:4:4 Y/Cb/Cr. A 4:4:4 sequence
-with the RGB matrix uses G/B/R plane order. Monochrome sequences return one
-luma plane in `Gray8`, `Gray10`, `Gray12`, `Gray14` or `Gray16`, with no
-chroma siting. Samples above eight bits occupy the low bits of native-endian
+with the RGB matrix uses G/B/R plane order. Component precisions from eight
+through sixteen bits retain their native values. Monochrome sequences return
+one luma plane described by `VideoPixelFormat.GetGray` at the signalled
+precision. Samples above eight bits occupy the low bits of native-endian
 unsigned 16-bit words. `GetRow` returns bytes.
 Use `MemoryMarshal.Cast<byte, ushort>` to read these samples. Plane stride can
 retain coded padding after cropping.
@@ -79,8 +80,8 @@ The decoder also accepts High Throughput profile 5 with supported sample
 precisions. For residual groups with coefficient escape data, it applies
 the signalled CABAC bypass alignment before sign and remaining-level bits.
 [High Throughput conformance and measurements](performance/results/2026-12-10-hevc-high-throughput/README.md)
-Fourteen- and sixteen-bit decoding uses wider transform accumulators and
-interpolation storage where needed.
+Decoding above twelve bits uses wider interpolation storage. Inverse
+transforms widen their accumulators when the coefficient bounds require it.
 [Wide-precision conformance and measurements](performance/results/2026-12-10-hevc-wide/README.md)
 Output/reference pictures share pixel storage; frame publication does not copy a
 picture. Each frame owns an independent lease which survives decoder reset or

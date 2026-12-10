@@ -45,6 +45,23 @@ profile 5 with WPP and aligned bypass. The sixteen-bit stream uses HM's
 inter-capable development configuration for Main Range Extensions.
 The test verifies both complete native reconstructions in display order.
 
+`inter-444p9.hevc`, `inter-gray11.hevc`, `inter-444p13.hevc` and
+`inter-444p15.hevc` contain 17 synthetic 96×80 pictures at 12 fps, with B-picture
+reordering. Prepare eight-bit 4:4:4 rows with FFmpeg 6.1.1 from
+`testsrc2=s=96x80:r=12`, `fade=t=in:st=0:d=1,format=yuv444p`. For each component
+precision `D`, map each eight-bit code `X` to `(X × (2^D − 1) + 127) / 255`
+with integer division and write little-endian words. Use only the Y plane for
+monochrome. HM 18.0 encodes with `cfg/encoder_randomaccess_main_rext.cfg`,
+level 3.1, QP 26 and matching input, internal and reconstruction depths.
+The maximum depth constraints are 10, 12, 16 and 16 respectively. The maximum
+chroma format matches the encoded sampling. The monochrome configuration
+disables RDPCM, residual rotation, single significance map context, Golomb-Rice
+parameter adaptation and cross-component prediction. The 13- and 15-bit
+streams use extended precision with HM's development profile for inter coding.
+Each complete reconstruction matches both the encoder reconstruction and an
+independent HM decoder. The tests compare all visible sample bytes in display
+order through the public elementary video API.
+
 `interpolation.bin.gz` contains 1,280 HM-18.0 predictions: both bit depths, every quarter-luma and eighth-chroma phase, rectangles from 4x4 through 64x16 and 48x48, interior and extended picture borders. The reference stores unrounded fourteen-bit values without the HM internal offset. Decompressed header `HEVCINT1` is followed by the 32-bit case count. Each case stores ten 32-bit integers (depth, chroma flag, source width/height, source x/y, fractional x/y, block width/height), unsigned 16-bit source samples and signed 32-bit output values. Fields are little endian.
 
 SHA-256: `bbd3ce2b6d3c44b127a5b6a5cc42a39e512ce362afc3e9e62fb874b20300daf1`.

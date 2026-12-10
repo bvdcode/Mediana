@@ -91,11 +91,6 @@ namespace Mediana.Codecs.Hevc
             sps.ReadDimensions(reader, maximumPixels);
             sps.LumaBitDepth = HevcSyntax.Ue(reader, 8, "bit_depth_luma_minus8") + 8;
             sps.ChromaBitDepth = HevcSyntax.Ue(reader, 8, "bit_depth_chroma_minus8") + 8;
-            if (!HevcSamplePrecision.IsSupported(sps.LumaBitDepth) ||
-                (sps.ChromaFormat != 0 && !HevcSamplePrecision.IsSupported(sps.ChromaBitDepth)))
-            {
-                throw new UnsupportedHevcFeatureException("HEVC component depths other than 8/10/12/14/16 bits");
-            }
 
             int log2Poc = HevcSyntax.Ue(reader, 12, "log2_max_pic_order_cnt_lsb_minus4") + 4;
             bool allOrdering = reader.ReadFlag();

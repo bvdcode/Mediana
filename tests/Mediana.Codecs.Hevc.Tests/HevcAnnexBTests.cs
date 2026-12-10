@@ -77,6 +77,10 @@ namespace Mediana.Codecs.Hevc.Tests
         [InlineData("high-throughput-444p10.hevc", "High Throughput", "yuv444p10", 6, "b2cc1b3b1e44b50dd4ae2c96ebb52cea6e33b13a2629fd7f0e2bb8a01daa1053")]
         [InlineData("inter-444p14.hevc", "High Throughput", "yuv444p14", 17, "99ca66791343b9acd6062dfd338467b0707118de96aa37a1d2b0ff6db6078660")]
         [InlineData("inter-444p16.hevc", "Range Extensions", "yuv444p16", 17, "14e72f2165f5cc4986431d26908fd3c540637ddea61030321c19894bf1e8d77c")]
+        [InlineData("inter-444p9.hevc", "Range Extensions", "yuv444p9", 17, "06156b353ef23bb60352a82135bc8a808edd12bc83d4625e6ff11dc5ea74d831")]
+        [InlineData("inter-gray11.hevc", "Range Extensions", "gray11", 17, "ef2b1efa6ba0c157a37e88d390a948e5c5773671b805915b82c66724b7c33e3f")]
+        [InlineData("inter-444p13.hevc", "Range Extensions", "yuv444p13", 17, "ececdc2f434369ec88e7f7cd33589b757b4842b41728473f940e625b6d4e74ae")]
+        [InlineData("inter-444p15.hevc", "Range Extensions", "yuv444p15", 17, "723e6124c766d9ddefef6913665388118d4a0492c7f72f48ab2a6af900247453")]
         public async Task RangeExtensionsReconstructHmEncoderPictures(
             string filename, string profile, string pixelFormat, int frameCount, string expectedHash)
         {

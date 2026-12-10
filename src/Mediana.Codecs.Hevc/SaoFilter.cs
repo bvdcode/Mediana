@@ -107,19 +107,13 @@ namespace Mediana.Codecs.Hevc
 
         private void ApplyPlane(SamplePlane plane, CodingBlockMap blocks, int component)
         {
-            switch (plane.BitDepth)
+            if (plane.BitDepth == 8)
             {
-                case 8:
-                    ApplyPlane<byte>(plane.ByteView, blocks, component, plane.BitDepth);
-                    break;
-                case 10:
-                case 12:
-                case 14:
-                case 16:
-                    ApplyPlane<ushort>(plane.WordView, blocks, component, plane.BitDepth);
-                    break;
-                default:
-                    throw new InvalidOperationException("Unsupported component sample depth.");
+                ApplyPlane<byte>(plane.ByteView, blocks, component, 8);
+            }
+            else
+            {
+                ApplyPlane<ushort>(plane.WordView, blocks, component, plane.BitDepth);
             }
         }
 

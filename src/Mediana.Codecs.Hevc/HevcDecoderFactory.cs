@@ -10,7 +10,7 @@ using Mediana.Formats.Video;
 namespace Mediana.Codecs.Hevc
 {
     /// <summary>Decodes progressive HEVC Main, Main 10 and supported Range Extensions pictures from length-prefixed
-    /// access units or Annex B fragments. Output preserves native 8-, 10-, 12-, 14- and 16-bit samples, conformance cropping,
+    /// access units or Annex B fragments. Output preserves native eight- through sixteen-bit samples, conformance cropping,
     /// color labels, SAR and packet timing.</summary>
     public class HevcDecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {

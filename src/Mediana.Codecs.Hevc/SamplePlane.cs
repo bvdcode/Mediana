@@ -48,21 +48,15 @@ namespace Mediana.Codecs.Hevc
             {
                 if (rentPixels)
                 {
-                    switch (bitDepth)
+                    if (bitDepth == 8)
                     {
-                        case 8:
-                            bytes = ArrayPool<byte>.Shared.Rent(count);
-                            bytes.AsSpan(0, count).Clear();
-                            break;
-                        case 10:
-                        case 12:
-                        case 14:
-                        case 16:
-                            words = ArrayPool<ushort>.Shared.Rent(count);
-                            words.AsSpan(0, count).Clear();
-                            break;
-                        default:
-                            throw new InvalidOperationException("Unsupported component sample depth.");
+                        bytes = ArrayPool<byte>.Shared.Rent(count);
+                        bytes.AsSpan(0, count).Clear();
+                    }
+                    else
+                    {
+                        words = ArrayPool<ushort>.Shared.Rent(count);
+                        words.AsSpan(0, count).Clear();
                     }
                 }
                 available = ArrayPool<bool>.Shared.Rent(count / 16);
@@ -180,37 +174,21 @@ namespace Mediana.Codecs.Hevc
             int index = (y * Stride) + x;
             if (!borrowed.IsEmpty)
             {
-                return BitDepth switch
-                {
-                    8 => borrowed.Span[index],
-                    10 or 12 or 14 or 16 => MemoryMarshal.Cast<byte, ushort>(borrowed.Span)[index],
-                    _ => throw new InvalidOperationException("Unsupported component sample depth.")
-                };
+                return BitDepth == 8 ? borrowed.Span[index] : MemoryMarshal.Cast<byte, ushort>(borrowed.Span)[index];
             }
-            return BitDepth switch
-            {
-                8 => bytes[index],
-                10 or 12 or 14 or 16 => words[index],
-                _ => throw new InvalidOperationException("Unsupported component sample depth.")
-            };
+            return BitDepth == 8 ? bytes[index] : words[index];
         }
 
         public void Store(int x, int y, int size, ReadOnlySpan<int> prediction, ReadOnlySpan<int> residual)
         {
             ThrowIfDisposed();
-            switch (BitDepth)
+            if (BitDepth == 8)
             {
-                case 8:
-                    Store<byte, ByteSampleFormat>(ByteView, x, y, size, prediction, residual);
-                    break;
-                case 10:
-                case 12:
-                case 14:
-                case 16:
-                    Store<ushort, WordSampleFormat>(WordView, x, y, size, prediction, residual);
-                    break;
-                default:
-                    throw new InvalidOperationException("Unsupported component sample depth.");
+                Store<byte, ByteSampleFormat>(ByteView, x, y, size, prediction, residual);
+            }
+            else
+            {
+                Store<ushort, WordSampleFormat>(WordView, x, y, size, prediction, residual);
             }
             MarkAvailable(x, y, size, size);
         }
@@ -229,14 +207,13 @@ namespace Mediana.Codecs.Hevc
         public void AddResidual(int x, int y, int size, ReadOnlySpan<int> residual)
         {
             ThrowIfDisposed();
-            switch (BitDepth)
+            if (BitDepth == 8)
             {
-                case 8: AddResidual<byte, ByteSampleFormat>(ByteView, x, y, size, residual); break;
-                case 10:
-                case 12:
-                case 14:
-                case 16: AddResidual<ushort, WordSampleFormat>(WordView, x, y, size, residual); break;
-                default: throw new InvalidOperationException("Unsupported component sample depth.");
+                AddResidual<byte, ByteSampleFormat>(ByteView, x, y, size, residual);
+            }
+            else
+            {
+                AddResidual<ushort, WordSampleFormat>(WordView, x, y, size, residual);
             }
             MarkAvailable(x, y, size, size);
         }
