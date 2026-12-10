@@ -90,6 +90,13 @@ digests. All nine pilot inputs now have a complete native output check.
 [`test82775` repeat](stress-test82775-check.json) ·
 [`test63365` and `test57539` repeats](stress-retry.jsonl) · [Run metadata](stress-retry.metadata.json)
 
+The next three smallest unchecked inputs from each profile add nine
+complete streams and 250 matching pictures. Mediana `250eaaac` runs up to
+three independent processes on logical CPUs 8, 10 and 11, with a 510-second
+budget per stream. Across both selections, 18 of the 252 Stress inputs have
+complete native output checks against the packaged digests.
+[Additional Stress checks](stress-next.jsonl) · [Run metadata](stress-next.metadata.json)
+
 ### Paired 8K decode
 
 Three alternating fresh-process pairs decode all 40 pictures from
