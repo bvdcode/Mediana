@@ -7,8 +7,10 @@ matroska-indexed,Multimedia containers,Matroska,Indexed file presentation,contai
 matroska-live,Multimedia containers,Matroska,Live / unknown-size stream,container,.mkv,B,matroska,
 webm-file,Multimedia containers,WebM,File presentation,container,.webm,A,webm,Codec mappings and track constraints must conform to WebM.
 webm-live,Multimedia containers,WebM,Incremental / live presentation,container,.webm,B,webm,"Track metadata, unknown sizes and incremental clusters need separate fixtures."
-ogg,Multimedia containers,Ogg,Single and multiplexed logical streams,container,.ogg .oga .ogv .opus .spx,A,ogg,"Current indexed reader exposes Opus/Vorbis packets, headers, tags and granule timing; codec decoding and writing are separate."
+ogg,Multimedia containers,Ogg,Single and multiplexed logical streams,container,.ogg .oga .ogv .opus .spx,A,ogg,"The indexed reader exposes Theora, Opus, Vorbis and FLAC packets, codec headers and granule timing."
 ogg-chained,Multimedia containers,Ogg,Chained logical streams,container,.ogg .opus,B,ogg,Current reader keeps chained links separately selectable; selecting a link does not concatenate links.
+ogg-flac,Multimedia containers,Ogg,FLAC mapping 1.0,container,.ogg .oga,A,ogg;flac,"Reads and indexes FLAC frames, STREAMINFO and Vorbis comments, including separately selectable chained links."
+ogg-flac-legacy,Multimedia containers,Ogg,FLAC mappings before libFLAC 1.1.1,container,.ogg .oga,C,ogg;flac,Historical mappings use an unversioned identification packet and their page boundaries and granules differ from mapping 1.0.
 avi,Multimedia containers,AVI,RIFF AVI 1.0,container,.avi,B,riff,Indexed input includes MJPEG/AVC/MPEG-4 Visual/VP8/VP9/PCM/MP3. Packed DivX/Xvid normalizes into complete VOPs. [API](../avi.md).
 avi-opendml,Multimedia containers,AVI,OpenDML / AVI 2.0,container,.avi,B,riff;discovery,
 asf,Multimedia containers,ASF,File and streaming structure,container,.asf .wmv .wma,B,asf,

@@ -19,6 +19,10 @@ ogg,read,partial,partial,partial,partial,partial,planned,../ogg-reading.md;../..
 ogg,write,planned,planned,planned,planned,planned,planned,
 ogg-chained,read,partial,partial,partial,planned,planned,planned,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggReaderTests.cs
 ogg-chained,write,planned,planned,planned,planned,planned,planned,
+ogg-flac,read,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac/README.md
+ogg-flac,write,planned,planned,planned,planned,planned,planned,
+ogg-flac-legacy,read,planned,planned,planned,planned,planned,planned,
+ogg-flac-legacy,decode,planned,planned,planned,planned,planned,planned,
 avi,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md;../performance/results/2026-12-06-avi-layout/README.md;../performance/results/2026-12-06-avi-vop-clock/README.md;../performance/results/2026-12-10-avi-vpx/README.md
 avi,write,planned,planned,planned,planned,planned,planned,
 avi-opendml,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md
@@ -573,7 +577,7 @@ mpeg-surround,decode,planned,planned,planned,planned,planned,planned,
 mpeg-surround,encode,planned,planned,planned,planned,planned,planned,
 mpegh-audio,decode,planned,planned,planned,planned,planned,planned,
 mpegh-audio,encode,planned,planned,planned,planned,planned,planned,
-flac-codec,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-11-06/README.md;../performance/results/2026-11-06-expanded/README.md
+flac-codec,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-11-06/README.md;../performance/results/2026-11-06-expanded/README.md;../performance/results/2026-12-10-ogg-flac/README.md
 flac-codec,encode,planned,planned,planned,planned,planned,planned,
 alac,decode,partial,partial,partial,partial,partial,partial,../alac.md;../../tests/Mediana.Codecs.Alac.Tests/Data/README.md;../performance/results/2026-12-06-alac-fate/README.md
 alac,encode,planned,planned,planned,planned,planned,planned,

@@ -30,6 +30,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 | --- | --- | --- |
 | MP3 encoding, two 30-second stereo inputs at 192 kbit/s | FFmpeg 6.1.1 with libmp3lame | [CPU, elapsed time, peak RSS, size and SNR](results/2026-12-01-mp3/README.md) |
 | AAC-LC encoding on ten audio inputs | 3GPP TS 26.410 reference AAC core | [Actual bitrate and decoded SNR](../aac-reference-comparison.md#numeric-results) |
+| FLAC-in-Ogg decoding to native PCM | FFmpeg 6.1.1 and Mediana before table-driven CRC | [Chained links, exact PCM, CPU and peak RSS](results/2026-12-10-ogg-flac/README.md) |
 
 ## Drawing, rendering and compression
 

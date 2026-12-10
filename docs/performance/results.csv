@@ -376,3 +376,6 @@ vp9-luma-crowd-ducks-vp9-alpha,4.782676751958206,4.781778999999999,101126144,12.
 vp9-luma-ducks-parkrun-vp9-alpha,8.083768468000926,8.082754,74948608,21.386774123064242,21.385455,52166656,results/2026-12-10-vp9-luma-alpha/README.md,"All 300 native YUVA hashes, PTS and durations match",Intel Core i5-12450H
 vp9-luma-foreman-p1,0.4806664069183171,0.47979199999999994,57806848,1.1494203520705923,1.1489759999999998,22937600,results/2026-12-10-vp9-luma-alpha/README.md,All 300 native YUV hashes match; WebM cadence differs,Intel Core i5-12450H
 vp9-luma-bosphorus-p2,3.221569519955665,3.220693,141008896,5.568255032994784,5.567524,57671680,results/2026-12-10-vp9-luma-alpha/README.md,All 120 native YUV hashes match; WebM cadence differs,Intel Core i5-12450H
+flac-decode-ogg,0.10765919601544738,0.117779,55488512,0.22544574399944395,0.269588,21364736,results/2026-12-10-ogg-flac/README.md,"3,730,860 samples/channel in identical S32LE",Intel Core i5-12450H
+flac-decode-ogg-192k,0.052212682901881635,0.056185,55357440,0.06819108594208956,0.081535,14024704,results/2026-12-10-ogg-flac/README.md,"883,968 samples/channel in identical S32LE",Intel Core i5-12450H
+flac-decode-ogg-24bit,0.06136144103948027,0.06842799999999999,55357440,0.10132403403986245,0.119964,14417920,results/2026-12-10-ogg-flac/README.md,"1,343,998 samples/channel in identical S32LE",Intel Core i5-12450H

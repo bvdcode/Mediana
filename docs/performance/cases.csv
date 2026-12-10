@@ -33,6 +33,11 @@ jp2-scan,jp2-wrapper;j2k-reversible,decode,2560-square 8-bit reversible JP2 phot
 jbig2-scan,jbig2-sequential,process,Complete 2048x3072 monochrome MMR text/rule page to PNG,jbig2dec 0.20,heavy,
 flac-track,flac-native;flac-codec,decode,Complete 596-second stereo film soundtrack to PCM16 WAVE,FFmpeg,ordinary,
 flac-sustained,flac-native;flac-codec,decode,Complete 10-minute stereo stress stream to PCM16 WAVE,FFmpeg,heavy,
+flac-decode-ogg,ogg-flac;flac-codec,decode,Complete 84.6-second stereo FLAC-in-Ogg music track to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
+flac-decode-ogg-192k,ogg-flac;flac-codec,decode,Complete 192 kHz stereo 24-bit FLAC bitstream in Ogg to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
+flac-decode-ogg-24bit,ogg-flac;flac-codec,decode,Complete 48 kHz stereo 24-bit FATE FLAC bitstream in Ogg to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
+flac-decode-ogg-legacy,ogg-flac-legacy,decode,Complete 67.8-second stereo legacy FLAC-in-Ogg track to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
+flac-encode-ogg,ogg-flac;flac-codec,encode,Stereo music to lossless FLAC in Ogg with byte-identical decoded PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
 mp3-long,mp3-file;mp3-mpeg1,decode,Complete 2460.096-second 48 kHz stereo MP3 CBR film soundtrack to PCM16 WAVE,FFmpeg,heavy,
 aac-multichannel,mp4-classic;aac-lc,decode,Complete 596-second AAC-LC 5.1 soundtrack in M4A to PCM16 WAVE,FFmpeg,heavy,
 audio-resample,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; mono downmix and 48-to-16 kHz resampling,FFmpeg / libswresample,heavy,
