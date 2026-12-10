@@ -1,0 +1,8 @@
+{"input": "Bitdepth_A_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}
+{"input": "Bitdepth_B_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}
+{"input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_16BIT_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}
+{"input": "EXTPREC_MAIN_444_16_INTRA_16BIT_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}
+{"input": "GENERAL_16b_400_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}
+{"input": "GENERAL_16b_444_RExt_Sony_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}
+{"input": "GENERAL_16b_444_highThroughput_RExt_Sony_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}
+{"input": "WAVETILES_RExt_Sony_2.hevc", "exit_code": -6, "diagnostic": "Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC bit depths other than equal 8/10/12-bit components"}

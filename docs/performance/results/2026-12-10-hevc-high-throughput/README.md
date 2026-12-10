@@ -86,6 +86,8 @@ In FATE, the Apple WPP-only file adds three matching pictures. The total is
 164 of 188 files and 8,783 pictures matching FFmpeg. The other 187 files
 retain their prior outcomes. [Per-file FATE results](fate-coverage.jsonl)
 
+[Subsequent fourteen- and sixteen-bit decoding](../2026-12-10-hevc-wide/README.md)
+
 ## Before and after on previously supported inputs
 
 Both Mediana revisions produce identical native frame hashes. The elapsed

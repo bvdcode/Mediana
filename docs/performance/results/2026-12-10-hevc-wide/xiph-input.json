@@ -1,0 +1,8 @@
+{
+  "source": "foreman_cif.y4m",
+  "source_sha256": "b0e3c35eff9fe1da91521a02eb9f0e3ef4bc5aec341ecef1567cd87f1711267b",
+  "encoder_sha256": "ae32be7ff28f9cc7e23c52a3b9f51040535cb583429c0df2bafda57f38083e65",
+  "config_sha256": "a99a6e269a50924d1f689e2a778c6db181b8cb7fb019e99e6d73a31eeea89bea",
+  "encoder_reconstruction_sha256": "6849a828b0e4c2c256c91128b5b70811b30f8802c813ac4ae757295db1766b1b",
+  "encoded_sha256": "1826acc1cfdfcef842b53ca09de1fc425e3f02cde3bce62ae6b59d9df3b5e415"
+}

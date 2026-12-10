@@ -199,7 +199,10 @@ hevc-main444-12,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4 12,video-codec
 hevc-rext-extended-intra,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4 16 Intra with 8/10/12-bit samples,video-codec,.h265 .hevc,B,h265,Extended coefficient range and inverse transform precision verified against published ITU YUV digests.
 hevc-monochrome,"AVC, HEVC and VVC video",H.265 / HEVC,"Monochrome 8, 10 and 12",video-codec,.h265 .hevc,B,h265,Native single-plane output with conformance cropping and display-order reconstruction.
 hevc-high-throughput,"AVC, HEVC and VVC video",H.265 / HEVC,High Throughput with 8/10/12-bit samples,video-codec,.h265 .hevc,B,h265,Profile 5 with ordinary or aligned CABAC bypass and verified mixed WPP/tile streams.
-hevc-rext,"AVC, HEVC and VVC video",H.265 / HEVC,Remaining Range Extensions profiles and tools,video-codec,.h265 .hevc,B,h265,Higher sample precision including actual sixteen-bit High Throughput streams.
+hevc-high-throughput-wide,"AVC, HEVC and VVC video",H.265 / HEVC,High Throughput with 14/16-bit samples,video-codec,.h265 .hevc,B,h265,Native fourteen- and sixteen-bit output with aligned CABAC and wide reconstruction.
+hevc-main444-16,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4 16 with 16-bit samples,video-codec,.h265 .hevc,B,h265,Sixteen-bit intra reconstruction and verification of wide inter prediction with HM development streams.
+hevc-mono16,"AVC, HEVC and VVC video",H.265 / HEVC,Monochrome 16,video-codec,.h265 .hevc,B,h265,Native one-plane unsigned 16-bit output verified with the Sony multi-sequence input.
+hevc-rext,"AVC, HEVC and VVC video",H.265 / HEVC,Remaining Range Extensions profiles and tools,video-codec,.h265 .hevc,B,h265,Unequal sample precision across luma and chroma components.
 hevc-scc,"AVC, HEVC and VVC video",H.265 / HEVC,Screen-content extensions,video-codec,.h265 .hevc,B,h265,
 hevc-shvc,"AVC, HEVC and VVC video",H.265 / HEVC,Scalable extensions,video-codec,.h265 .hevc,C,h265,
 hevc-multiview,"AVC, HEVC and VVC video",H.265 / HEVC,Multiview / 3D extensions,video-codec,.h265 .hevc,C,h265,

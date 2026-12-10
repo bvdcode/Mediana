@@ -57,9 +57,9 @@ native packets as indexed data streams.
 
 Output preserves planar 4:2:0, 4:2:2 and 4:4:4 Y/Cb/Cr. A 4:4:4 sequence
 with the RGB matrix uses G/B/R plane order. Monochrome sequences return one
-luma plane in `Gray8`, `Gray10` or `Gray12`, with no chroma siting.
-Ten- and twelve-bit samples occupy
-the low bits of native-endian unsigned 16-bit words. `GetRow` returns bytes.
+luma plane in `Gray8`, `Gray10`, `Gray12`, `Gray14` or `Gray16`, with no
+chroma siting. Samples above eight bits occupy the low bits of native-endian
+unsigned 16-bit words. `GetRow` returns bytes.
 Use `MemoryMarshal.Cast<byte, ushort>` to read these samples. Plane stride can
 retain coded padding after cropping.
 
@@ -73,12 +73,15 @@ The decoder also accepts High Throughput profile 5 with supported sample
 precisions. For residual groups with coefficient escape data, it applies
 the signalled CABAC bypass alignment before sign and remaining-level bits.
 [High Throughput conformance and measurements](performance/results/2026-12-10-hevc-high-throughput/README.md)
+Fourteen- and sixteen-bit decoding uses wider transform accumulators and
+interpolation storage where needed.
+[Wide-precision conformance and measurements](performance/results/2026-12-10-hevc-wide/README.md)
 Output/reference pictures share pixel storage; frame publication does not copy a
 picture. Each frame owns an independent lease which survives decoder reset or
 disposal. Applications must dispose frames individually.
 
-`SrgbConverter` and `SrgbPreview` accept native eight-, ten- and twelve-bit
-samples for SDR conversion without an intermediate eight-bit YUV buffer.
+`SrgbConverter` and `SrgbPreview` accept these native sample precisions for
+SDR conversion without an intermediate eight-bit YUV buffer.
 Monochrome conversion respects the declared luma range and transfer.
 HDR transfer functions require a separate tone-mapping operation. The H.264
 encoder accepts eight-bit YUV and requires an explicit precision conversion
