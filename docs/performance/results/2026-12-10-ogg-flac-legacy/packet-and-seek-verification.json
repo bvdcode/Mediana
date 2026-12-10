@@ -1,0 +1,92 @@
+[
+  {
+    "input": "Yesterday.ogg",
+    "complete_audio_packets": 1212,
+    "matching_packet_payloads": 1212,
+    "matching_decoded_clocks": 1212,
+    "matching_explicit_demux_pts": 1212,
+    "matching_seek_checks": [
+      {
+        "target": 5582016,
+        "packet_pts": 5580288,
+        "samples": 3456,
+        "s32le_sha256": "91b0df876dd4639dc0b72afc201100928dedbc6f1cb84cd2bafdc9bbd4ae8c01"
+      },
+      {
+        "target": 2304,
+        "packet_pts": 0,
+        "samples": 4608,
+        "s32le_sha256": "7c158e6b06f85b1fb93abaf17009fda2e3cd43291a66e88b663c9a81263edebe"
+      },
+      {
+        "target": 2794752,
+        "packet_pts": 2792448,
+        "samples": 4608,
+        "s32le_sha256": "7707d028352c1a261a8cca6948a679be4702d94f44f103c43d76e1bfc92cd5a5"
+      },
+      {
+        "target": 6912,
+        "packet_pts": 4608,
+        "samples": 4608,
+        "s32le_sha256": "158aecd8ef79af71e98a0e21c68fdbc92be1c6cdac9e5665ec424a57ae3237fe"
+      },
+      {
+        "target": 1863936,
+        "packet_pts": 1861632,
+        "samples": 4608,
+        "s32le_sha256": "e056f67224f55565c919b8aaec0619091d207deeae3a9fc19af60ecb7ccf2b7c"
+      },
+      {
+        "target": 5577984,
+        "packet_pts": 5575680,
+        "samples": 4608,
+        "s32le_sha256": "875c89d78e907ff5dab259df7e695898be2933d00f85c00d28ad3f7f02b26f46"
+      }
+    ]
+  },
+  {
+    "input": "When I Grow Up.ogg",
+    "complete_audio_packets": 1967,
+    "matching_packet_payloads": 1967,
+    "matching_decoded_clocks": 1967,
+    "matching_explicit_demux_pts": 1941,
+    "matching_seek_checks": [
+      {
+        "target": 9061056,
+        "packet_pts": 9059328,
+        "samples": 3456,
+        "s32le_sha256": "177812e2271e8c3f89f14df641a83366a844e2c3dc3cfbfad0370ec398e8c090"
+      },
+      {
+        "target": 2304,
+        "packet_pts": 0,
+        "samples": 4608,
+        "s32le_sha256": "da2689bbd20e6b53d303b17aa9800b46d5cbbf3bb6ff6e24f24a889fd1f33ae0"
+      },
+      {
+        "target": 4531968,
+        "packet_pts": 4529664,
+        "samples": 4608,
+        "s32le_sha256": "7fc10769a0c71a11de216a9c36d4680f4f12d1dca6c14a9e704fdf3c8bde46ec"
+      },
+      {
+        "target": 6912,
+        "packet_pts": 4608,
+        "samples": 4608,
+        "s32le_sha256": "c37597fa8b7e6dd87cf1b3880361912525bbaa090795d02897d3b54ae85eb1d1"
+      },
+      {
+        "target": 3020544,
+        "packet_pts": 3018240,
+        "samples": 4608,
+        "s32le_sha256": "20e84a7be5f107929e2fe8070811762f7a17882a2a5c7e0f5021473c436c39c4"
+      },
+      {
+        "target": 9057024,
+        "packet_pts": 9054720,
+        "samples": 4608,
+        "s32le_sha256": "dadc7da2bd9e3d972b8937989a03eacf37e8ee505ce963394796add3e1e53369"
+      }
+    ]
+  }
+]

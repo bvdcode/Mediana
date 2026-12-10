@@ -1,0 +1,134 @@
+{
+  "revision": "f7952485",
+  "mediana_sha256": "ba285f5fa2ceeaee58535535e8d457a201403d032f67e496c795b0cbd459f9ce",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 7,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "flac-decode-ogg-legacy",
+      "input": "Yesterday.ogg",
+      "output_extension": ".bin",
+      "input_sha256": "3efb25d3693b0d3fd28b6ad1323ed78904a84f1f329b12c62079e622a1c880db",
+      "description": "Complete unversioned 126.6-second 44.1 kHz stereo track",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0",
+          "--compatible"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "baseline",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0",
+          "--compatible"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "flac-decode-ogg-legacy-shared-page",
+      "input": "When I Grow Up.ogg",
+      "output_extension": ".bin",
+      "input_sha256": "16145b8a83496bca393bc88674de0447a50c9700d983e3bf67721011c0d95bd5",
+      "description": "Complete unversioned 205.5-second 44.1 kHz stereo track with shared header and audio page",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0",
+          "--compatible"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "baseline",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0",
+          "--compatible"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "flac-decode-ogg-legacy-control",
+      "input": "01_-_dungeon.ogg",
+      "output_extension": ".bin",
+      "input_sha256": "be67d426aa7f4f5e44788527a5e1a013fd91a03c57ed1509b384f6eee96cabba",
+      "description": "Complete modern Ogg FLAC 1.0 control",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "baseline",
+        "arguments": [
+          "audio-corpus-s32",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "flac-decode-ogg-legacy",
+      "filename": "Yesterday.ogg",
+      "bytes": 11333652,
+      "sha256": "3efb25d3693b0d3fd28b6ad1323ed78904a84f1f329b12c62079e622a1c880db"
+    },
+    {
+      "case": "flac-decode-ogg-legacy-shared-page",
+      "filename": "When I Grow Up.ogg",
+      "bytes": 24087101,
+      "sha256": "16145b8a83496bca393bc88674de0447a50c9700d983e3bf67721011c0d95bd5"
+    },
+    {
+      "case": "flac-decode-ogg-legacy-control",
+      "filename": "01_-_dungeon.ogg",
+      "bytes": 6197323,
+      "sha256": "be67d426aa7f4f5e44788527a5e1a013fd91a03c57ed1509b384f6eee96cabba"
+    }
+  ],
+  "alternative_revision": "1f108f5a",
+  "alternative_sha256": "167354139f829d806e46b5e57f33b0a491202f90a089a5a72c315b866b2e96be"
+}

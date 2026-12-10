@@ -107,4 +107,5 @@ uses the unversioned mapping documented as historical by
 [Xiph](https://xiph.org/flac/ogg_mapping.html). FFmpeg decodes its 2,990,592
 samples per channel at 44.1 kHz to S32LE SHA-256
 `f2824cc183d6dad71303a3c285d0a9cb7f15f8f1a894515c0c4eb513d6ad1141`.
-The Mediana reader currently accepts the standardized version 1.0 mapping.
+The reader in `0eccbc09` accepts the standardized version 1.0 mapping.
+[Historical Ogg FLAC coverage](../2026-12-10-ogg-flac-legacy/README.md)

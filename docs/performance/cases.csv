@@ -42,7 +42,8 @@ flac-decode-ogg-six-channel,ogg-flac;flac-codec,decode,Complete 20-second six-ch
 flac-decode-id3v2,flac-id3v2,decode,Complete native FLAC with leading ID3v2 and trailing ID3v1 to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-flac-id3-framing/README.md
 flac-decode-native-rice2,flac-native;flac-codec,decode,Complete native 96 kHz 24-bit stereo Rice2 FLAC to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-flac-id3-framing/README.md
 flac-decode-native-six-channel,flac-native;flac-codec,decode,Complete 20-second native six-channel FLAC to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-flac-id3-framing/README.md
-flac-decode-ogg-legacy,ogg-flac-legacy,decode,Complete 67.8-second stereo legacy FLAC-in-Ogg track to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
+flac-decode-ogg-legacy,ogg-flac-legacy,decode,Complete 126.6-second stereo legacy FLAC-in-Ogg track to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac-legacy/README.md
+flac-decode-ogg-legacy-shared-page,ogg-flac-legacy,decode,Complete 205.5-second stereo legacy Ogg FLAC with metadata and audio on the same page,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac-legacy/README.md
 flac-encode-ogg,ogg-flac;flac-codec,encode,Stereo music to lossless FLAC in Ogg with byte-identical decoded PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
 mp3-long,mp3-file;mp3-mpeg1,decode,Complete 2460.096-second 48 kHz stereo MP3 CBR film soundtrack to PCM16 WAVE,FFmpeg,heavy,
 aac-multichannel,mp4-classic;aac-lc,decode,Complete 596-second AAC-LC 5.1 soundtrack in M4A to PCM16 WAVE,FFmpeg,heavy,

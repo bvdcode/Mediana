@@ -10,7 +10,7 @@ webm-live,Multimedia containers,WebM,Incremental / live presentation,container,.
 ogg,Multimedia containers,Ogg,Single and multiplexed logical streams,container,.ogg .oga .ogv .opus .spx,A,ogg,"The indexed reader exposes Theora, Opus, Vorbis and FLAC packets, codec headers and granule timing."
 ogg-chained,Multimedia containers,Ogg,Chained logical streams,container,.ogg .opus,B,ogg,Current reader keeps chained links separately selectable; selecting a link does not concatenate links.
 ogg-flac,Multimedia containers,Ogg,FLAC mapping 1.0,container,.ogg .oga,A,ogg;flac,"Reads and indexes FLAC frames, STREAMINFO and Vorbis comments, including separately selectable chained links."
-ogg-flac-legacy,Multimedia containers,Ogg,FLAC mappings before libFLAC 1.1.1,container,.ogg .oga,C,ogg;flac,Historical mappings use an unversioned identification packet and their page boundaries and granules differ from mapping 1.0.
+ogg-flac-legacy,Multimedia containers,Ogg,Unversioned FLAC mapping,container,.ogg .oga,C,ogg;flac,"Compatible reading supports the historical fLaC packet, separate STREAMINFO and audio on the final metadata page."
 avi,Multimedia containers,AVI,RIFF AVI 1.0,container,.avi,B,riff,Indexed input includes MJPEG/AVC/MPEG-4 Visual/VP8/VP9/PCM/MP3. Packed DivX/Xvid normalizes into complete VOPs. [API](../avi.md).
 avi-opendml,Multimedia containers,AVI,OpenDML / AVI 2.0,container,.avi,B,riff;discovery,
 asf,Multimedia containers,ASF,File and streaming structure,container,.asf .wmv .wma,B,asf,

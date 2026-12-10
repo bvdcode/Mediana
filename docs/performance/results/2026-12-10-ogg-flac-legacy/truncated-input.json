@@ -1,0 +1,17 @@
+{
+  "input": "ogg/flac-in-ogg/old_flac_in_ogg_flac_1_0_4.ogg",
+  "input_bytes": 7621280,
+  "input_sha256": "f34168f4faa6284e9f4606db8a5acacc751154bf5d9deb9c8bee7eaf185c1b17",
+  "declared_samples_per_channel": 10581167,
+  "sample_rate": 44100,
+  "complete_audio_packets": 649,
+  "last_complete_granule": 2990592,
+  "truncated_page": {
+    "sequence": 1757,
+    "offset": 7618119,
+    "required_payload_bytes": 4187,
+    "available_payload_bytes": 3117
+  },
+  "mediana_error": "An Ogg page extends past the source.",
+  "ffmpeg_partial_s32le_sha256": "f2824cc183d6dad71303a3c285d0a9cb7f15f8f1a894515c0c4eb513d6ad1141"
+}

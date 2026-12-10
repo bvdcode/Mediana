@@ -21,8 +21,8 @@ ogg-chained,read,partial,partial,partial,planned,planned,planned,../ogg-reading.
 ogg-chained,write,planned,planned,planned,planned,planned,planned,
 ogg-flac,read,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
 ogg-flac,write,planned,planned,planned,planned,planned,planned,
-ogg-flac-legacy,read,planned,planned,planned,planned,planned,planned,
-ogg-flac-legacy,decode,planned,planned,planned,planned,planned,planned,
+ogg-flac-legacy,read,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac-legacy/README.md
+ogg-flac-legacy,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac-legacy/README.md
 avi,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md;../performance/results/2026-12-06-avi-layout/README.md;../performance/results/2026-12-06-avi-vop-clock/README.md;../performance/results/2026-12-10-avi-vpx/README.md
 avi,write,planned,planned,planned,planned,planned,planned,
 avi-opendml,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md

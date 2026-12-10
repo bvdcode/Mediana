@@ -29,6 +29,11 @@ PCM decoding; see [Opus decoding](opus-decoding.md) and
 FLAC mapping 1.0 preserves STREAMINFO and Vorbis comments for each logical link.
 The index derives packet lengths in samples from the native FLAC frame headers
 and locates them on the granule clock, including streams with a nonzero origin.
+With `OggReadOptions.ValidationMode` set to `Compatible`, the reader also
+accepts the historical unversioned FLAC mapping. The exact `fLaC` identification
+packet precedes STREAMINFO, and the last metadata packet can share a page with
+audio. The warning handler reports this mapping once per logical stream. Page,
+packet, checksum and end-of-stream validation still apply.
 Register `FlacDecoderFactory` for signed 32-bit PCM with the source precision
 left-aligned and for indexed access to independently coded frames.
 
