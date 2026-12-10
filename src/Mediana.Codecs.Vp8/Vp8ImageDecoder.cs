@@ -21,12 +21,20 @@ namespace Mediana.Codecs.Vp8
             Decode(header, planes, width, height, workspace, workspace.Allocate(checked((width + 15) / 16 * ((height + 15) / 16))).Span, [], token);
         }
         internal static void Decode(Vp8FrameHeader header, Span<byte> planes, int width, int height,
-            MediaBufferWorkspace workspace, Span<byte> segmentMap, ReadOnlyMemory<byte>[] references, CancellationToken token)
+            MediaBufferWorkspace workspace, Span<byte> segmentMap, ReadOnlyMemory<byte>[] references, CancellationToken token,
+            bool reconstructChroma = true)
         {
             int columns = (width + 15) / 16, rows = (height + 15) / 16, stride = checked(columns * 16), paddedHeight = checked(rows * 16);
             int yLength = checked(stride * paddedHeight), uvLength = yLength / 4;
-            if (planes.Length != checked(yLength + 2 * uvLength)) { throw new ArgumentException("VP8 reconstruction requires complete padded YUV planes.", nameof(planes)); }
-            Span<byte> yPlane = planes[..yLength], uPlane = planes.Slice(yLength, uvLength), vPlane = planes[(yLength + uvLength)..];
+            int requiredLength = reconstructChroma ? checked(yLength + 2 * uvLength) : yLength;
+            if (planes.Length != requiredLength)
+            {
+                throw new ArgumentException("VP8 plane storage does not match the padded picture layout.", nameof(planes));
+            }
+            Span<byte> yPlane = planes[..yLength];
+            Span<byte> uPlane = reconstructChroma ? planes.Slice(yLength, uvLength) : [];
+            Span<byte> vPlane = reconstructChroma ? planes[(yLength + uvLength)..] : [];
+            int reconstructedPlanes = reconstructChroma ? 3 : 1;
             Span<byte> aboveModes = workspace.Allocate(columns * 4).Span, aboveContexts = workspace.Allocate(columns * 9).Span;
             Span<byte> filters = workspace.Allocate(checked(columns * rows * 2)).Span;
             int metadataBytes = checked((columns + 1) * 2 * Unsafe.SizeOf<Vp8Macroblock>());
@@ -106,7 +114,7 @@ namespace Mediana.Codecs.Vp8
                             for (int line = 0; line < 16; line++) { prediction.Slice(line * 16, 16).CopyTo(yPlane.Slice((row * 16 + line) * stride + column * 16, 16)); }
                         }
                     }
-                    for (int plane = 0; plane < 3; plane++)
+                    for (int plane = 0; plane < reconstructedPlanes; plane++)
                     {
                         Span<byte> pixels = plane switch { 0 => yPlane, 1 => uPlane, 2 => vPlane, _ => throw new InvalidDataException("Invalid VP8 plane.") };
                         int size = plane == 0 ? 16 : 8, planeStride = plane == 0 ? stride : stride / 2, across = size / 4;
@@ -164,14 +172,51 @@ namespace Mediana.Codecs.Vp8
                             }
                         }
                     }
+                    if (!reconstructChroma)
+                    {
+                        any |= ReadChromaContexts(tokens, header.Probabilities, coefficients, above[4..8], leftContexts[4..8], skip);
+                    }
                     int filterOffset = (row * columns + column) * 2;
                     filters[filterOffset] = (byte)(inter ? header.InterFilter(segment, block.Reference, block.Mode) : header.Filter(segment, blocks));
                     filters[filterOffset + 1] = !secondOrder || any ? (byte)1 : (byte)0;
                 }
             }
-            if (header.LoopFilterEnabled) { Filter(yPlane, uPlane, vPlane, stride, columns, rows, filters, header, token); }
+            if (header.LoopFilterEnabled)
+            {
+                Filter(yPlane, uPlane, vPlane, stride, columns, rows, filters, header, reconstructedPlanes, token);
+            }
             header.CommitEntropy();
         }
+
+        private static bool ReadChromaContexts(Vp8BooleanReader tokens, ReadOnlySpan<byte> probabilities,
+            Span<int> coefficients, Span<byte> above, Span<byte> left, bool skip)
+        {
+            if (skip)
+            {
+                above.Clear();
+                left.Clear();
+                return false;
+            }
+
+            bool any = false;
+            for (int plane = 0; plane < 4; plane += 2)
+            {
+                for (int y = 0; y < 2; y++)
+                {
+                    for (int x = 0; x < 2; x++)
+                    {
+                        int aboveIndex = plane + x;
+                        int leftIndex = plane + y;
+                        int context = above[aboveIndex] + left[leftIndex];
+                        bool nonzero = Vp8CoefficientReader.Read(tokens, probabilities, coefficients, 2, context, 1, 1);
+                        above[aboveIndex] = left[leftIndex] = nonzero ? (byte)1 : (byte)0;
+                        any |= nonzero;
+                    }
+                }
+            }
+            return any;
+        }
+
         private static byte Neighbors(ReadOnlySpan<byte> pixels, int stride, int x, int y, int size, Span<byte> top, Span<byte> left)
         {
             for (int index = 0; index < size; index++)

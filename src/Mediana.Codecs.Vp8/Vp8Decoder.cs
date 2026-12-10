@@ -12,7 +12,8 @@ namespace Mediana.Codecs.Vp8
     internal class Vp8Decoder(EncodedStreamInfo stream, MediaBufferAllocator allocator) : IMediaCodec<MediaPacket, VideoFrame>
     {
         private readonly Vp8PictureDecoder colorPictures = new(allocator);
-        private readonly Vp8PictureDecoder? alphaPictures = stream.Format == StreamFormats.Vp8WithAlpha ? new(allocator) : null;
+        private readonly Vp8PictureDecoder? alphaPictures = stream.Format == StreamFormats.Vp8WithAlpha
+            ? new(allocator, reconstructChroma: false) : null;
         private Vp8PictureLayout layout;
         private PlaneLayout[]? planes;
         private VideoFormat? format;

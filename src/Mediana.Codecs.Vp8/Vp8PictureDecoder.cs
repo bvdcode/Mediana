@@ -5,7 +5,7 @@ using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.Vp8
 {
-    internal class Vp8PictureDecoder(MediaBufferAllocator allocator)
+    internal class Vp8PictureDecoder(MediaBufferAllocator allocator, bool reconstructChroma = true)
     {
         private readonly Vp8CodingState state = new();
         private readonly Vp8ReferencePictures references = new();
@@ -36,14 +36,14 @@ namespace Mediana.Codecs.Vp8
                 throw new InvalidDataException("A VP8 layer changed dimensions without a keyframe.");
             }
             Vp8FrameHeader header = new(data, state, token);
-            int colorBytes = layout.ColorBytes;
-            using WritableMediaBuffer writable = allocator.Allocate(checked(colorBytes + appendedAlpha.Length));
+            int pictureBytes = reconstructChroma ? layout.ColorBytes : layout.LumaBytes;
+            using WritableMediaBuffer writable = allocator.Allocate(checked(pictureBytes + appendedAlpha.Length));
             using (MediaBufferWorkspace workspace = new(allocator))
             {
-                Vp8ImageDecoder.Decode(header, writable.Span[..colorBytes], layout.Width, layout.Height, workspace,
-                    segmentMap.Span, references.GetMemory(), token);
+                Vp8ImageDecoder.Decode(header, writable.Span[..pictureBytes], layout.Width, layout.Height, workspace,
+                    segmentMap.Span, references.GetMemory(), token, reconstructChroma);
             }
-            appendedAlpha.CopyTo(writable.Span[colorBytes..]);
+            appendedAlpha.CopyTo(writable.Span[pictureBytes..]);
             MediaBuffer picture = writable.Publish();
             bool succeeded = false;
             try
