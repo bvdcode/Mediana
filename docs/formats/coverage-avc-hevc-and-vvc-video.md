@@ -38,7 +38,7 @@
 | <a id="hevc-rext"></a>`hevc-rext` | H.265 / HEVC — Range Extensions with unequal luma and chroma precision | .h265 .hevc | D ◐ · E □ | B | Independent byte or word storage for luma and chroma. The two ITU 4:4:4 mixed-precision streams match HM 18.0. [h265](sources.md#h265) | [HEVC and other video decoding performance (2)](../performance/video.md#hevc-rext-decode-itu-y12c8), [hevc-rext-encode-mixed-depth](../performance/video-encoding.md#hevc-rext-encode-mixed-depth) |
 | <a id="hevc-scc"></a>`hevc-scc` | H.265 / HEVC — Screen-content extensions | .h265 .hevc | D □ · E □ | B | [h265](sources.md#h265) | — |
 | <a id="hevc-shvc"></a>`hevc-shvc` | H.265 / HEVC — Scalable extensions | .h265 .hevc | D □ · E □ | C | [h265](sources.md#h265) | — |
-| <a id="hevc-multiview"></a>`hevc-multiview` | H.265 / HEVC — Multiview / 3D extensions | .h265 .hevc | D □ · E □ | C | [h265](sources.md#h265) | — |
+| <a id="hevc-multiview"></a>`hevc-multiview` | H.265 / HEVC — Multiview / 3D extensions | .h265 .hevc | D ◐ · E □ | C | Base-view decode verified on two- and three-layer inputs and a six-layer input. Dependent views and depth layers remain open. [h265](sources.md#h265) | [HEVC and other video decoding performance (9)](../performance/video.md#hevc-multiview-base-itu-a) |
 | <a id="vvc-main10"></a>`vvc-main10` | H.266 / VVC — Main 10 | .h266 .vvc | D □ · E □ | B | [h266](sources.md#h266) | — |
 | <a id="vvc-main444"></a>`vvc-main444` | H.266 / VVC — Main 10 4:4:4 | .h266 .vvc | D □ · E □ | C | [h266](sources.md#h266) | — |
 | <a id="vvc-multilayer"></a>`vvc-multilayer` | H.266 / VVC — Multilayer and still-picture profiles | .h266 .vvc | D □ · E □ | C | Split the selected profiles before implementation. [h266](sources.md#h266) | — |

@@ -30,4 +30,5 @@
 | HEVC motion fields and deblocking on AMP, Crowd Run and controls | Earlier Mediana and FFmpeg 6.1.1 | [CPU profiles, paired decode and FATE verification](results/2026-12-10-hevc-deblocking/README.md) |
 | Direct HEVC interpolation reads and reused filter coefficients | Earlier Mediana and FFmpeg 6.1.1 | [Complete decode timings, CPU profiles and FATE verification](results/2026-12-10-hevc-interpolation-rows/README.md) |
 | HEVC version 1 SPS and PPS extensions in FATE | HM 10.0 and published ITU reconstruction digests | [Native sample checks, complete decode timings and FATE coverage](results/2026-12-10-hevc-v1-extensions/README.md) |
+| Base-view HEVC on ITU multi-view inputs | FFmpeg 6.1.1, FFmpeg 8.0 and published ITU reconstruction digests | [Base-view benchmarks, MP4 timing and FATE verification](results/2026-12-10-hevc-base-layer/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |

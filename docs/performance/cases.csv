@@ -331,3 +331,12 @@ av1-decode-argon-core-professional-16k,av1-annexb;av1-professional,decode,Comple
 av1-decode-argon-switching-recovered,av1-annexb;av1-main;av1-high,decode,Complete 16-picture Argon Annex B decode switching from Main to High with a recovered sequence boundary,AOMedia aomdec 3.8.2,ordinary,results/2026-12-09-av1-argon-core/README.md
 hevc-fate-decode-v1-pps,hevc-annexb;hevc-main,decode,Complete FATE 25-picture Main stream with HEVC version 1 PPS extension data,HM 10.0 HEVC,ordinary,results/2026-12-10-hevc-v1-extensions/README.md
 hevc-fate-decode-v1-sps-pps,hevc-annexb;hevc-main,decode,Complete FATE three-picture Main stream with HEVC version 1 SPS and PPS extension data,HM 10.0 HEVC,ordinary,results/2026-12-10-hevc-v1-extensions/README.md
+hevc-multiview-base-itu-a,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case A with 2 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-b,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case B with 2 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-c,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case C with 2 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-d,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case D with 2 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-e,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case E with 2 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-f,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case F with 2 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-g,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case G with 3 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-h,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case H with 3 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
+hevc-multiview-base-itu-i,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case I with 6 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md

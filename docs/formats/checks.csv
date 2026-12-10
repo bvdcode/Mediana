@@ -415,7 +415,7 @@ hevc-scc,decode,planned,planned,planned,planned,planned,planned,
 hevc-scc,encode,planned,planned,planned,planned,planned,planned,
 hevc-shvc,decode,planned,planned,planned,planned,planned,planned,
 hevc-shvc,encode,planned,planned,planned,planned,planned,planned,
-hevc-multiview,decode,planned,partial,planned,planned,planned,planned,../performance/results/2026-12-10-hevc-v1-extensions/README.md
+hevc-multiview,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-10-hevc-base-layer/README.md
 hevc-multiview,encode,planned,planned,planned,planned,planned,planned,
 vvc-main10,decode,planned,planned,planned,planned,planned,planned,
 vvc-main10,encode,planned,planned,planned,planned,planned,planned,

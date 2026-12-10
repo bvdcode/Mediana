@@ -31,8 +31,8 @@ suppressed according to H.265 random-access rules.
 
 For a raw `.hevc` or `.h265` file, register `HevcElementaryReaderFactory` from
 `Mediana.Containers.MpegTs` and read frames sequentially. Recognition finds a
-complete opening SPS in the first 4,096 bytes. The reader supplies forward-only
-bytes and the decoder assembles single-layer access units. Frames are returned in
+complete opening base-layer SPS in the first 4,096 bytes. The reader supplies
+forward-only bytes and the decoder assembles base-layer access units. Frames are returned in
 display order with unknown timestamps and durations. [Annex B measurements](performance/results/2026-12-10-hevc-annexb/README.md)
 · [FATE coverage and temporal layers](performance/results/2026-12-10-hevc-fate/README.md)
 · [FATE sequence boundary coverage](performance/results/2026-12-10-hevc-sequence-boundaries/README.md)
@@ -41,6 +41,11 @@ display order with unknown timestamps and durations. [Annex B measurements](perf
 version 1 parameter sets in the original 4:2:0 profiles. The decoder reports
 the interpretation through `HevcDecoderOptions.WarningHandler`.
 [Version 1 verification](performance/results/2026-12-10-hevc-v1-extensions/README.md)
+
+For multilayer streams the decoder returns the independently decodable base
+view and reports additional coded layers through `HevcDecoderOptions.WarningHandler`.
+Dependent views remain open.
+[Annex B and MP4 base-view verification](performance/results/2026-12-10-hevc-base-layer/README.md)
 
 The decoder supports I/P/B pictures, short/long-term reference selection across temporal layers,
 spatial/temporal motion prediction, merge and asymmetric partitions, explicit

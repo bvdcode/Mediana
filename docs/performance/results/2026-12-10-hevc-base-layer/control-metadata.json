@@ -1,0 +1,95 @@
+{
+  "revision": "ccedc619",
+  "mediana_sha256": "bd4c33d1805ca61d982c743551c83bc1b929503316accb6bbc5dd301d5e4dfb4",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-fate-decode-legacy-amp",
+      "input": "AMP_A_Samsung_6.bit",
+      "description": "Complete FATE 60-picture AMP HEVC Main stream",
+      "output_extension": ".framehash",
+      "input_sha256": "51ce631db13a8207706182544d9ec9c69aacb85ead5805dd2b3196e352100183",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-rext-decode-fate-422p10",
+      "input": "Main_422_10_A_RExt_Sony_1.bin",
+      "description": "Complete FATE Main 4:2:2 10 stream",
+      "output_extension": ".framehash",
+      "input_sha256": "91f796b1ef99c5391a4e1a2f3c5d64471290b642e272965201e7c7bb1bdac3be",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-fate-decode-legacy-amp",
+      "filename": "AMP_A_Samsung_6.bit",
+      "bytes": 2096976,
+      "sha256": "51ce631db13a8207706182544d9ec9c69aacb85ead5805dd2b3196e352100183"
+    },
+    {
+      "case": "hevc-rext-decode-fate-422p10",
+      "filename": "Main_422_10_A_RExt_Sony_1.bin",
+      "bytes": 4072670,
+      "sha256": "91f796b1ef99c5391a4e1a2f3c5d64471290b642e272965201e7c7bb1bdac3be"
+    }
+  ],
+  "baseline_revision": "1b70c0d4",
+  "baseline_sha256": "b925233752482b70a047d4a51a4961f7d150adefc4e9b37c0ed075a291705a8b"
+}

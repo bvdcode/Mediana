@@ -206,7 +206,7 @@ hevc-mono16,"AVC, HEVC and VVC video",H.265 / HEVC,Monochrome 16,video-codec,.h2
 hevc-rext,"AVC, HEVC and VVC video",H.265 / HEVC,Range Extensions with unequal luma and chroma precision,video-codec,.h265 .hevc,B,h265,Independent byte or word storage for luma and chroma. The two ITU 4:4:4 mixed-precision streams match HM 18.0.
 hevc-scc,"AVC, HEVC and VVC video",H.265 / HEVC,Screen-content extensions,video-codec,.h265 .hevc,B,h265,
 hevc-shvc,"AVC, HEVC and VVC video",H.265 / HEVC,Scalable extensions,video-codec,.h265 .hevc,C,h265,
-hevc-multiview,"AVC, HEVC and VVC video",H.265 / HEVC,Multiview / 3D extensions,video-codec,.h265 .hevc,C,h265,
+hevc-multiview,"AVC, HEVC and VVC video",H.265 / HEVC,Multiview / 3D extensions,video-codec,.h265 .hevc,C,h265,Base-view decode verified on two- and three-layer inputs and a six-layer input. Dependent views and depth layers remain open.
 vvc-main10,"AVC, HEVC and VVC video",H.266 / VVC,Main 10,video-codec,.h266 .vvc,B,h266,
 vvc-main444,"AVC, HEVC and VVC video",H.266 / VVC,Main 10 4:4:4,video-codec,.h266 .vvc,C,h266,
 vvc-multilayer,"AVC, HEVC and VVC video",H.266 / VVC,Multilayer and still-picture profiles,video-codec,.h266 .vvc,C,h266,Split the selected profiles before implementation.
