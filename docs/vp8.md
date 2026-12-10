@@ -44,6 +44,11 @@ corpus and do not establish conformance for every possible VP8 stream.
 
 ## Complete decode performance
 
+[Loop filtering on FATE and Xiph](performance/results/2026-12-10-vp8-loop-filter/README.md)
+compares eight-lane SIMD edge filtering with the previous scalar filter.
+Vertical edges use the shared x86 byte transpose. Both builds retain
+the original YUV and YUVA samples.
+
 [Sub-pixel prediction on FATE and Xiph](performance/results/2026-12-10-vp8-motion/README.md)
 compares the four-lane SIMD predictor with the earlier scalar predictor on
 opaque and alpha video, including 720p50 and 1080p50.
