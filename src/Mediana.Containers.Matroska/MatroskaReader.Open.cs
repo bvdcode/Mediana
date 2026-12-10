@@ -37,7 +37,7 @@ namespace Mediana.Containers.Matroska
                     new MatroskaTrackInfo(track, configurations[stream].Stream)).ToArray());
                 ContainerInfo commonInfo = CreateInfo(metadata, descriptions, index, header.DocumentType);
                 packets = new(source, allocator, index, tracks, configurations, info.TimestampScale,
-                    options.IndexOptions, options.MetadataLimits, header.MaximumSizeWidth);
+                    options.IndexOptions, options.MetadataLimits, header.MaximumSizeWidth, header.DocumentType);
                 await packets.InitializePresentationAsync(options.IndexOptions, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 MatroskaAttachmentSource attachmentSource = new(source, allocator, attachments, options.MaxAttachmentBytes);

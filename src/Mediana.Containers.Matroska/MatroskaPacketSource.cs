@@ -23,7 +23,10 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaMetadataLimits metadataLimits;
         private readonly int maximumSizeWidth;
         private readonly int maximumFrameBytes;
+        private readonly bool allowImplicitWebmAdditions;
+        private readonly Action<string>? warningHandler;
         private MatroskaBlockAdditionsReader? additionsReader;
+        private HashSet<int>? ituT35Warnings;
         private int cachedBlock = -1;
         private int nextBlock;
         private int nextFrame;
@@ -32,7 +35,8 @@ namespace Mediana.Containers.Matroska
 
         public MatroskaPacketSource(IRandomAccessByteSource source, MediaBufferAllocator allocator, MatroskaPacketIndex index,
             IReadOnlyList<MatroskaTrack> tracks, IReadOnlyList<MatroskaCodecConfiguration> configurations,
-            ulong timestampScale, MatroskaIndexOptions options, MatroskaMetadataLimits? metadataLimits = null, int maximumSizeWidth = 8)
+            ulong timestampScale, MatroskaIndexOptions options, MatroskaMetadataLimits? metadataLimits = null,
+            int maximumSizeWidth = 8, string documentType = "matroska")
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -51,6 +55,8 @@ namespace Mediana.Containers.Matroska
             this.metadataLimits = metadataLimits ?? new(int.MaxValue, int.MaxValue, int.MaxValue);
             this.maximumSizeWidth = maximumSizeWidth;
             maximumFrameBytes = options.MaximumFrameBytes;
+            allowImplicitWebmAdditions = documentType == "webm" && options.ValidationMode.AllowsRecovery();
+            warningHandler = options.WarningHandler;
             this.tracks = tracks.ToArray();
             this.configurations = configurations.ToArray();
             clocks = new MatroskaTrackClock[tracks.Count];
@@ -155,8 +161,14 @@ namespace Mediana.Containers.Matroska
             try
             {
                 MatroskaTrack track = tracks[streamIndex];
-                await additionsReader.ReadAsync(additions, index.GetBlockAdditionLimit(streamIndex), track.Video?.AlphaMode == 1,
-                    sideData, token).ConfigureAwait(false);
+                bool allowImplicitItuT35 = allowImplicitWebmAdditions && track.CodecId == "V_VP9" && track.MaximumBlockAdditionId == 0;
+                bool recoveredItuT35 = await additionsReader.ReadAsync(additions, index.GetBlockAdditionLimit(streamIndex),
+                    track.Video?.AlphaMode == 1, allowImplicitItuT35, sideData, token).ConfigureAwait(false);
+                if (recoveredItuT35 && warningHandler is not null && ituT35Warnings?.Contains(streamIndex) != true)
+                {
+                    warningHandler($"Accepted WebM ITU-T T.35 BlockAddID 4 on track {track.Number} without a positive MaxBlockAdditionID.");
+                    (ituT35Warnings ??= []).Add(streamIndex);
+                }
                 MediaPacket packet = new(streamIndex, payload, timing.PresentationTime, duration: timing.Duration,
                     isKeyFrame: timing.IsKeyFrame, sideData: sideData);
                 succeeded = true;

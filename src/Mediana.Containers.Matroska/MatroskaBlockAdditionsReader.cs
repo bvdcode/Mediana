@@ -14,6 +14,7 @@ namespace Mediana.Containers.Matroska
         private const uint MoreId = 0xA6;
         private const uint AdditionalId = 0xA5;
         private const uint AddId = 0xEE;
+        private const ulong WebmVp9ItuT35Id = 4;
         private static ReadOnlySpan<uint> Fields => [AdditionalId, AddId];
 
         private readonly IRandomAccessByteSource source;
@@ -32,12 +33,13 @@ namespace Mediana.Containers.Matroska
             metadata = new(source, allocator, limits, maximumSizeWidth, budget);
         }
 
-        public async ValueTask ReadAsync(EbmlElement additions, ulong maximumId, bool hasAlpha, List<MediaPacketSideData> sideData,
-            CancellationToken token)
+        public async ValueTask<bool> ReadAsync(EbmlElement additions, ulong maximumId, bool hasAlpha,
+            bool allowImplicitItuT35, List<MediaPacketSideData> sideData, CancellationToken token)
         {
             budget.Reset();
             metadata.ValidateMaster(additions, AdditionsId);
             HashSet<ulong> ids = [];
+            bool recoveredItuT35 = false;
             long offset = additions.DataOffset;
             while (await metadata.ReadChildAsync(additions, offset, token).ConfigureAwait(false) is EbmlElement child)
             {
@@ -47,10 +49,12 @@ namespace Mediana.Containers.Matroska
                     continue;
                 }
                 (ulong id, EbmlElement payload) = await ReadMoreAsync(child, token).ConfigureAwait(false);
-                if (id == 0 || id > maximumId || !ids.Add(id))
+                bool implicitItuT35 = id == WebmVp9ItuT35Id && id > maximumId && allowImplicitItuT35;
+                if (id == 0 || (id > maximumId && !implicitItuT35) || !ids.Add(id))
                 {
                     throw new InvalidDataException("Matroska BlockAddID must be positive, unique within the block and within the track maximum.");
                 }
+                recoveredItuT35 |= implicitItuT35;
                 if (payload.DataSize > maximumFrameBytes)
                 {
                     throw new NotSupportedException("Matroska BlockAdditional exceeds the configured frame byte limit.");
@@ -74,6 +78,7 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("Matroska BlockAdditions requires at least one BlockMore.");
             }
+            return recoveredItuT35;
         }
 
         private async ValueTask<(ulong Id, EbmlElement Payload)> ReadMoreAsync(EbmlElement more, CancellationToken token)

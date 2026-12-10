@@ -9,8 +9,10 @@ namespace Mediana.Tests
 {
     internal static class MatroskaReaderTestData
     {
-        public static byte[] Document(params byte[][] fields) =>
-            [.. Field(0x1A45DFA3, Field(0x4282, "matroska"u8)),
+        public static byte[] Document(params byte[][] fields) => DocumentWithType("matroska"u8, fields);
+
+        public static byte[] DocumentWithType(ReadOnlySpan<byte> documentType, params byte[][] fields) =>
+            [.. Field(0x1A45DFA3, Field(0x4282, documentType)),
                 .. Field(0x18538067, fields.SelectMany(value => value).ToArray())];
 
         public static byte[] NativeTrack(ulong number = 5) => Field(0xAE,

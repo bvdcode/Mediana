@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Text;
 using Mediana.Containers.Matroska;
 using Mediana.Core;
 using Mediana.Core.Memory;
@@ -74,6 +75,93 @@ namespace Mediana.Tests
                 }
                 Assert.Equal(0, allocator.AllocatedBytes);
             }
+        }
+
+        [Theory]
+        [InlineData(MediaValidationMode.Compatible, 0, true)]
+        [InlineData(MediaValidationMode.Strict, 4, false)]
+        public async Task WebmVp9RetainsT35SideDataAcrossSequentialAndIndexedReads(
+            MediaValidationMode mode, int maximumId, bool expectWarning)
+        {
+            byte[] t35 = [0xb5, 0, 0x3c, 0, 1, 4, 0];
+            byte[] document = VpxDocument("webm", "V_VP9", maximumId, BlockMore(4, t35));
+            List<string> warnings = [];
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using TrackingRandomAccessSource source = new(document);
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator,
+                new() { ValidationMode = mode, WarningHandler = warnings.Add }))
+            {
+                Assert.Equal((ulong)maximumId, Assert.Single(reader.Tracks).MaximumBlockAdditionId);
+                Assert.Empty(warnings);
+                using MediaPacket first = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Equal(1, first.SideDataCount);
+                MediaPacketSideDataView metadata = first.GetSideData(0);
+                Assert.Equal(MatroskaBlockAdditional.GetKind(4), metadata.Kind);
+                Assert.Equal(t35, metadata.Data.ToArray());
+                using MediaPacket repeated = await reader.ReadPacketAtAsync(0, 0);
+                Assert.True(repeated.TryGetSideData(metadata.Kind, out MediaPacketSideDataView indexedMetadata));
+                Assert.Equal(t35, indexedMetadata.Data.ToArray());
+                Assert.Null(await reader.ReadPacketAsync());
+                if (expectWarning)
+                {
+                    Assert.Contains("ITU-T T.35 BlockAddID 4", Assert.Single(warnings), StringComparison.Ordinal);
+                }
+                else
+                {
+                    Assert.Empty(warnings);
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData("webm", "V_VP9", MediaValidationMode.Strict, 0, 4, false)]
+        [InlineData("matroska", "V_VP9", MediaValidationMode.Compatible, 0, 4, false)]
+        [InlineData("webm", "V_VP8", MediaValidationMode.Compatible, 0, 4, false)]
+        [InlineData("webm", "V_VP9", MediaValidationMode.Compatible, 3, 4, false)]
+        [InlineData("webm", "V_VP9", MediaValidationMode.Compatible, 0, 3, false)]
+        [InlineData("webm", "V_VP9", MediaValidationMode.Compatible, 0, 4, true)]
+        public async Task ImplicitT35StillRejectsUnsupportedIdsAndDuplicateEntries(string docType, string codec,
+            MediaValidationMode mode, int maximumId, int id, bool duplicate)
+        {
+            byte[] entry = BlockMore(id, [0xb5, 0, 0x3c, 0, 1, 4]);
+            byte[] additions = duplicate ? [.. entry, .. entry] : entry;
+            byte[] document = VpxDocument(docType, codec, maximumId, additions);
+            List<string> warnings = [];
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using TrackingRandomAccessSource source = new(document);
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator,
+                new() { ValidationMode = mode, WarningHandler = warnings.Add }))
+            {
+                long allocated = allocator.AllocatedBytes;
+                InvalidDataException error = await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPacketAsync().AsTask());
+                Assert.Contains("Matroska BlockAddID", error.Message, StringComparison.Ordinal);
+                Assert.Equal(allocated, allocator.AllocatedBytes);
+                await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPacketAsync().AsTask());
+                Assert.Equal(allocated, allocator.AllocatedBytes);
+                Assert.Empty(warnings);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static byte[] BlockMore(int id, byte[] payload) =>
+            Field(0xA6, [.. Unsigned(0xEE, (ulong)id), .. Field(0xA5, payload)]);
+
+        private static byte[] VpxDocument(string docType, string codec, int maximumId, byte[] additions)
+        {
+            byte[] maximum = maximumId == 0 ? [] : Unsigned(0x55EE, (ulong)maximumId);
+            byte[] track = Field(0xAE, [.. Unsigned(0xD7, 1), .. Unsigned(0x73C5, 1), .. Unsigned(0x83, 1),
+                .. Field(0x86, Encoding.ASCII.GetBytes(codec)), .. maximum,
+                .. Field(0xE0, [.. Unsigned(0xB0, 128), .. Unsigned(0xBA, 80)])]);
+            byte[] frame = codec switch
+            {
+                "V_VP8" => [0x51, 0, 0, 0, 0],
+                "V_VP9" => [0xaa],
+                _ => throw new ArgumentOutOfRangeException(nameof(codec))
+            };
+            byte[] group = Field(0xA0, [.. Block(0xA1, flags: 0, payload: frame), .. Field(0x75A1, additions)]);
+            return MatroskaReaderTestData.DocumentWithType(Encoding.ASCII.GetBytes(docType), Field(0x1549A966, InfoFields),
+                Field(0x1654AE6B, track), Cluster(Unsigned(0xE7, 0), group));
         }
 
         private static byte[] Document(byte[] additions, byte[]? mapping = null)

@@ -161,6 +161,11 @@ For a track declaring `AlphaMode=1`, BlockAddID 1 is also available through
 the common `EncodedAlphaPlane.Kind`. Both side-data entries share the same
 backing allocation. Compatible mode accepts BlockAddID 1 with a warning when
 the alpha track has no nonzero `MaxBlockAdditionID`.
+For VP9 in WebM, compatible mode also accepts the defined ITU-T T.35
+BlockAddID 4 when the track has no positive maximum. The original bytes are
+available as `MatroskaBlockAdditional.GetKind(4)` on the packet. The first
+recovered packet on each track reports the missing declaration.
+[WebM BlockAddID](https://www.webmproject.org/docs/container/#BlockAddID)
 
 Invisible frames, codec state changes and other nonzero DiscardPadding modes
 require additional packet semantics. Native index metadata preserves these
