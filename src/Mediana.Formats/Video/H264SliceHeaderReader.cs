@@ -117,6 +117,7 @@ namespace Mediana.Formats.Video
                 alphaOffset = bits.ReadSe(-6, 6) * 2;
                 betaOffset = bits.ReadSe(-6, 6) * 2;
             }
+            int sliceGroupChangeCycle = picture.SliceGroups?.ReadChangeCycle(ref bits, sequence) ?? 0;
             return new H264SliceHeader(sequence, picture, structure)
             {
                 Kind = kind,
@@ -124,6 +125,7 @@ namespace Mediana.Formats.Video
                 IsIdr = idr,
                 ReferenceIndicator = referenceIndicator,
                 FirstMacroblock = firstMacroblock,
+                SliceGroupChangeCycle = sliceGroupChangeCycle,
                 FrameNumber = frameNumber,
                 IdrPictureId = idrPictureId,
                 PictureOrderLsb = orderLsb,

@@ -67,7 +67,7 @@ namespace Mediana.Containers.Avi
                     H264Configuration configuration = parameters.Configuration;
                     H264SliceHeader picture = ReadSlicePrefix(header.Span, type, configuration, annexB, header.Length == nalLength)
                         ?? await ReadLongSliceAsync(nalStart, header.Length, nalLength, annexB, type, configuration, token).ConfigureAwait(false);
-                    if (picture.FirstMacroblock != 0)
+                    if (picture.FirstMacroblock != 0 && !picture.Sequence.AllowsArbitrarySliceOrder)
                     {
                         throw new InvalidDataException("An AVI AVC chunk must begin with the first slice of its picture.");
                     }

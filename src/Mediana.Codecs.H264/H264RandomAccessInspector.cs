@@ -6,7 +6,7 @@ using Mediana.Formats;
 
 namespace Mediana.Codecs.H264
 {
-    /// <summary>Inspects AVC packets with slices in increasing macroblock order without reconstructing pictures.
+    /// <summary>Inspects AVC packet headers without reconstructing pictures.
     /// IDR results validate access-unit boundaries and all supported slice headers,
     /// not residual data or complete macroblock coverage. Each call uses the original configuration plus parameters in that packet.</summary>
     public partial class H264RandomAccessInspector : IRangedRandomAccessInspector
@@ -49,8 +49,8 @@ namespace Mediana.Codecs.H264
             requiresInBandParameterSets = stream.CodecFourCc == Avc3;
         }
 
-        /// <summary>Ignores the container key-frame flag. Non-IDR slice headers, including B headers,
-        /// are not fully parsed. IDR headers require a supported coded picture starting at macroblock zero.</summary>
+        /// <summary>Checks the slice headers of an IDR picture. The container key-frame flag is ignored.
+        /// Non-IDR pictures receive only access-unit inspection.</summary>
         public bool IsIdr(MediaPacket packet, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(packet);

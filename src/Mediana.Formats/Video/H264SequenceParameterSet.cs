@@ -35,6 +35,7 @@ namespace Mediana.Formats.Video
         public int CropTop { get; init; }
         public int Width { get; init; }
         public int Height { get; init; }
+        internal bool AllowsArbitrarySliceOrder => Profile is 66 or 88 && (Constraints & 0x40) == 0;
         public int CodedWidth => checked(WidthInMbs * 16);
         public int CodedHeight => checked(HeightInMapUnits * (FrameMbsOnly ? 16 : 32));
     }

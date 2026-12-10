@@ -28,6 +28,10 @@ namespace Mediana.Codecs.H264
             bool complete = false;
             try
             {
+                if (H264SliceMap.IsRequired(slices))
+                {
+                    picture.SliceMap = H264SliceMap.Create(slices, allocator, cancellationToken);
+                }
                 H264BidirectionalReferences[] sliceReferences = new H264BidirectionalReferences[slices.Count];
                 for (int index = 0; index < slices.Count; index++)
                 {
@@ -37,7 +41,7 @@ namespace Mediana.Codecs.H264
                     sliceReferences[index] = lists;
                     picture.CaptureReferences(header.FirstMacroblock, lists.L0, lists.L1);
                 }
-                if (SupportsParallelReconstruction(slices, first))
+                if (picture.SliceMap is null && SupportsParallelReconstruction(slices, first))
                 {
                     DecodeInParallel(slices, sliceReferences, picture, order, allocator, cancellationToken);
                 }
@@ -49,10 +53,10 @@ namespace Mediana.Codecs.H264
                         H264SliceRegion region = slices[index];
                         picture.FirstMacroblock = region.Header.FirstMacroblock;
                         recoveredPadding |= DecodeSlice(region, sliceReferences[index], order, picture, allocator,
-                            cancellationToken, allowExtraTrailingData);
+                            cancellationToken, allowExtraTrailingData, index);
                     }
                 }
-                picture.FirstMacroblock = 0;
+                picture.EndSliceReconstruction();
                 H264Deblocking.Apply(picture, slices, cancellationToken);
                 complete = true;
                 return picture;
@@ -113,7 +117,7 @@ namespace Mediana.Codecs.H264
         }
 
         private static bool DecodeSlice(H264SliceRegion region, H264BidirectionalReferences lists, H264PictureOrder order,
-            H264Picture picture, MediaBufferAllocator allocator, CancellationToken token, bool allowExtraTrailingData = false)
+            H264Picture picture, MediaBufferAllocator allocator, CancellationToken token, bool allowExtraTrailingData = false, int sliceIndex = 0)
         {
             H264SliceHeader header = region.Header;
             H264BitReader bits = region.CreatePayloadReader();
@@ -124,11 +128,11 @@ namespace Mediana.Codecs.H264
             }
             else if (header.Kind == H264SliceKind.B)
             {
-                H264BidirectionalPictureDecoder.DecodeSlice(ref bits, header, lists, order, picture, region.EndMacroblock, token);
+                H264BidirectionalPictureDecoder.DecodeSlice(ref bits, header, lists, order, picture, region.EndMacroblock, token, sliceIndex);
             }
             else
             {
-                H264PictureDecoder.DecodeSlice(ref bits, header, lists.L0, picture, region.EndMacroblock, token);
+                H264PictureDecoder.DecodeSlice(ref bits, header, lists.L0, picture, region.EndMacroblock, token, sliceIndex);
             }
             return false;
         }

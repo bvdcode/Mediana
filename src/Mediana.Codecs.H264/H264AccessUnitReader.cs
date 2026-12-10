@@ -33,13 +33,9 @@ namespace Mediana.Codecs.H264
                     case 5:
                         H264BitReader sliceBits = H264Nal.Payload(nal.Span, type);
                         int firstMacroblock = sliceBits.ReadUe();
-                        if (firstMacroblock <= previousMacroblock)
+                        if (firstMacroblock == previousMacroblock)
                         {
-                            throw new InvalidDataException("AVC slice macroblock ranges must be strictly increasing within one picture.");
-                        }
-                        if (slices.Count == 0 && firstMacroblock != 0)
-                        {
-                            throw new NotSupportedException("AVC pictures must start at macroblock zero; arbitrary slice order is not supported.");
+                            throw new InvalidDataException("Two H.264 slices start at the same macroblock.");
                         }
                         previousMacroblock = firstMacroblock;
                         slices.Add(nal);

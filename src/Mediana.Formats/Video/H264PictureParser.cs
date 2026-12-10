@@ -32,10 +32,9 @@ namespace Mediana.Formats.Video
             (int id, int sequenceId) = ReadIdentity(ref bits, sequences);
             bool cabac = bits.ReadFlag();
             bool bottomOrder = bits.ReadFlag();
-            if (bits.ReadUe(7, "num_slice_groups_minus1") != 0)
-            {
-                throw new NotSupportedException("H.264 slice groups are not supported.");
-            }
+            H264SequenceParameterSet sequence = sequences[sequenceId];
+            int groups = bits.ReadUe(7, "num_slice_groups_minus1") + 1;
+            H264SliceGroups? sliceGroups = groups == 1 ? null : H264SliceGroups.Read(ref bits, groups, sequence);
             int referencesL0 = bits.ReadUe(31, "num_ref_idx_l0_default_active_minus1") + 1;
             int referencesL1 = bits.ReadUe(31, "num_ref_idx_l1_default_active_minus1") + 1;
             bool weighted = bits.ReadFlag();
@@ -44,7 +43,6 @@ namespace Mediana.Formats.Video
             {
                 throw new InvalidDataException("The H.264 weighted biprediction mode is invalid.");
             }
-            H264SequenceParameterSet sequence = sequences[sequenceId];
             H264Quantizer quantizer = new(sequence.LumaBitDepth);
             int initialQp = bits.ReadSe(-26 - quantizer.Offset, 25) + 26;
             bits.ReadSe(-26, 25);
@@ -69,7 +67,8 @@ namespace Mediana.Formats.Video
                 chromaOffset, secondOffset, deblocking, constrained, redundant, transform8,
                 referencesL0, referencesL1, weighted, biWeighted)
             {
-                ScalingLists = scaling
+                ScalingLists = scaling,
+                SliceGroups = sliceGroups
             };
         }
     }

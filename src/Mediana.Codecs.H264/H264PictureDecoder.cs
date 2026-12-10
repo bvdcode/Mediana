@@ -45,7 +45,7 @@ namespace Mediana.Codecs.H264
 
         public static void DecodeSlice(ref H264BitReader bits, H264SliceHeader header,
             IReadOnlyList<H264ReferencePicture?> references, H264Picture result, int endMacroblock,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, int sliceIndex = 0)
         {
             result.SetScaling(header.Picture);
             int qp = header.Qp;
@@ -54,13 +54,18 @@ namespace Mediana.Codecs.H264
             {
                 adaptive = new(new(references, []));
             }
-            H264Picture? stationaryReference = header.Kind == H264SliceKind.P
+            H264SliceMap? map = result.SliceMap;
+            H264Picture? stationaryReference = header.Kind == H264SliceKind.P && map is null
                 ? H264InterPrediction.FindStationaryReference(result, header, references) : null;
             int columns = header.Sequence.WidthInMbs;
-            H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock);
+            H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock, map, sliceIndex);
             while (cursor.MoveNext(ref bits, result.Grid, out int address, out bool skipped))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (map is not null)
+                {
+                    result.BeginMappedMacroblock(address);
+                }
                 if (skipped && stationaryReference is not null && cursor.RemainingSkip > 0)
                 {
                     (int row, int column) = Math.DivRem(address, columns);

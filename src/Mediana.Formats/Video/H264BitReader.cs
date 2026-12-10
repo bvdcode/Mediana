@@ -41,6 +41,7 @@ namespace Mediana.Formats.Video
 
         public bool ByteAligned => (available & 7) == 0;
         public int BitPosition => checked((int)(((long)offset - preventionBytes) * 8 - available));
+        internal long MaximumRemainingBits => (long)(data.Length - offset) * 8 + available;
         internal bool NeedsMoreInput { get; private set; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

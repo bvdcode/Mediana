@@ -346,14 +346,25 @@ namespace Mediana.Codecs.H264
             {
                 writablePixels?.Dispose();
                 publishedPixels?.Dispose();
+                SliceMap?.Dispose();
                 storage.Dispose();
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool IsInCurrentSlice(int x, int y) =>
-            (uint)x < (uint)Width && (uint)y < (uint)Height &&
-            (FirstMacroblock == 0 || (y >> 4) * Sequence.WidthInMbs + (x >> 4) >= FirstMacroblock);
+        public bool IsInCurrentSlice(int x, int y)
+        {
+            if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
+            {
+                return false;
+            }
+            if (mappedMacroblock >= 0)
+            {
+                int address = Grid.Address(x, y);
+                return address <= mappedMacroblock && SliceOwners[address] == SliceOwners[mappedMacroblock];
+            }
+            return FirstMacroblock == 0 || (y >> 4) * Sequence.WidthInMbs + (x >> 4) >= FirstMacroblock;
+        }
 
         private bool IsAvailable(int x, int y, bool constrained)
         {

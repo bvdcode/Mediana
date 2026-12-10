@@ -6,7 +6,8 @@ using Mediana.Core.Memory;
 
 namespace Mediana.Codecs
 {
-    internal class StartCodePictureReader(int streamIndex, MediaBufferAllocator allocator, StartCodeUnitClassifier classify) : IDisposable
+    internal class StartCodePictureReader(int streamIndex, MediaBufferAllocator allocator, StartCodeUnitClassifier classify,
+        Action? resetClassifier = null) : IDisposable
     {
         private static ReadOnlySpan<byte> Prefix => [0, 0, 1];
         private readonly Queue<StartCodePacketTiming> timing = [];
@@ -17,6 +18,7 @@ namespace Mediana.Codecs
         private int scan;
         private bool sawCode;
         private bool sawPicture;
+        private StartCodeUnitKind? pendingKind;
 
         public void Append(MediaPacket packet)
         {
@@ -58,7 +60,8 @@ namespace Mediana.Codecs
                 }
                 int boundary = scan + relative;
                 ReadOnlySpan<byte> beginning = bytes[(boundary + Prefix.Length)..];
-                StartCodeUnitKind kind = beginning.IsEmpty ? StartCodeUnitKind.Incomplete : classify(beginning);
+                StartCodeUnitKind kind = pendingKind ?? (beginning.IsEmpty ? StartCodeUnitKind.Incomplete : classify(beginning));
+                pendingKind = null;
                 if (kind == StartCodeUnitKind.Incomplete)
                 {
                     if (complete)
@@ -79,6 +82,7 @@ namespace Mediana.Codecs
                 if (sawPicture && kind is StartCodeUnitKind.Picture or StartCodeUnitKind.NextPicturePrefix)
                 {
                     packet = Extract(boundary);
+                    pendingKind = kind;
                     return true;
                 }
                 sawPicture |= kind is StartCodeUnitKind.Picture or StartCodeUnitKind.PictureContinuation;
@@ -152,6 +156,8 @@ namespace Mediana.Codecs
             origin = 0;
             start = length = scan = 0;
             sawCode = sawPicture = false;
+            pendingKind = null;
+            resetClassifier?.Invoke();
         }
     }
 }

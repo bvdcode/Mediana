@@ -25,11 +25,13 @@ namespace Mediana.Tests
             H264MetadataTestInput.VerifyMultipleConfigurations();
 
         [Fact]
-        public void MetadataCanReadSliceGroupConfigurationThatTheDecoderRejects()
+        public void MetadataAndDecoderReadTheSameSliceGroupConfiguration()
         {
             byte[] bytes = H264MetadataTestInput.Configuration([H264MetadataTestInput.Sequence()], [H264MetadataTestInput.Picture(groups: true)]);
             Assert.IsType<VideoStreamMetadata>(new H264StreamMetadataReader().Read(H264MetadataTestInput.Stream(bytes)));
-            Assert.Throws<NotSupportedException>(() => H264Configuration.Parse(bytes));
+            H264Configuration configuration = H264Configuration.Parse(bytes);
+            Assert.Equal(2, Assert.Single(configuration.Pictures.Values).SliceGroups?.Count);
+            Assert.Null(new H264DecoderFactory().GetUnsupportedReason(H264MetadataTestInput.Stream(bytes)));
         }
 
         [Theory]

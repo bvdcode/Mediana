@@ -12,6 +12,7 @@ namespace Mediana.Formats.Video
         public bool IsIdr { get; init; }
         public int ReferenceIndicator { get; init; }
         public int FirstMacroblock { get; init; }
+        public int SliceGroupChangeCycle { get; init; }
         public int FrameNumber { get; init; }
         public int? IdrPictureId { get; init; }
         public int PictureOrderLsb { get; init; }

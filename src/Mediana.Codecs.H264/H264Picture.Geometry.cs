@@ -34,7 +34,7 @@ namespace Mediana.Codecs.H264
             int width = 16 / horizontalScale;
             int height = 16 / verticalScale;
             int address = Grid.Address(x * horizontalScale, y * verticalScale);
-            return Grid.Neighbour(address, x % width + offsetX, y % height + offsetY, width, height, FirstMacroblock);
+            return Grid.Neighbour(address, x % width + offsetX, y % height + offsetY, width, height, FirstMacroblock, owners: SliceOwners);
         }
 
         private int NeighbourBlockIndex(int plane, H264NeighbourLocation neighbour)

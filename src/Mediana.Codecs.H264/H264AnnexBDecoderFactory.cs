@@ -32,8 +32,12 @@ namespace Mediana.Codecs.H264
             H264Configuration configuration = ReadSupportedConfiguration(stream);
             H264Decoder decoder = new(stream.StreamIndex, configuration, allocator, decoderOptions,
                 stream.ColorDescription, stream.AspectRatioDescription, warningHandler);
-            return stream.Format.Boundary == EncodedPacketBoundary.AccessUnit
-                ? decoder : new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Classify), decoder);
+            if (stream.Format.Boundary == EncodedPacketBoundary.AccessUnit)
+            {
+                return decoder;
+            }
+            H264AnnexBPictureClassifier classifier = new(configuration, decoderOptions);
+            return new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, classifier.Classify, classifier.Reset), decoder);
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream) =>
@@ -77,17 +81,5 @@ namespace Mediana.Codecs.H264
                 : configuration.WithParameterSet(stream.Configuration.Span, decoderOptions.HeaderLimits);
         }
 
-        private static StartCodeUnitKind Classify(ReadOnlySpan<byte> unit)
-        {
-            int type = H264Nal.Type(unit);
-            return type switch
-            {
-                1 or 5 when unit.Length < 2 => StartCodeUnitKind.Incomplete,
-                1 or 5 when (unit[1] & 128) != 0 => StartCodeUnitKind.Picture,
-                1 or 5 => StartCodeUnitKind.PictureContinuation,
-                6 or 7 or 8 or 9 => StartCodeUnitKind.NextPicturePrefix,
-                _ => StartCodeUnitKind.Other
-            };
-        }
     }
 }

@@ -29,6 +29,10 @@ namespace Mediana.Codecs.H264
             {
                 return reason;
             }
+            if (header.Picture.SliceGroups is not null && (header.Picture.Cabac || !header.Sequence.AllowsArbitrarySliceOrder))
+            {
+                return "H.264 slice groups require CAVLC in a profile that permits flexible macroblock ordering.";
+            }
             return header.Kind switch
             {
                 H264SliceKind.I or H264SliceKind.P or H264SliceKind.B => null,
@@ -50,6 +54,10 @@ namespace Mediana.Codecs.H264
                 if (sequence.Profile is not (66 or 77 or 88 or 100 or 110 or 122 or 244 or 44))
                 {
                     return "The H.264 profile is not supported.";
+                }
+                if (picture.SliceGroups is not null && (picture.Cabac || !sequence.AllowsArbitrarySliceOrder))
+                {
+                    return "H.264 slice groups require CAVLC in a profile that permits flexible macroblock ordering.";
                 }
                 if (H264PictureBufferLimits.LevelMacroblocks(sequence) is null)
                 {
