@@ -27,4 +27,5 @@
 | HEVC video with different luma and chroma precision | High-bit-depth HM 18.0 and published ITU reconstruction digests | [Mixed-precision output, corpus checks and timings](results/2026-12-10-hevc-mixed-depth/README.md) |
 | Legacy HEVC parameter declarations on FATE | FFmpeg 6.1.1 and earlier Mediana | [Full corpus, paired decode and performance controls](results/2026-12-10-hevc-fate-legacy/README.md) |
 | HEVC component precisions from eight through sixteen bits | High-bit-depth HM 18.0, published ITU digests and FFmpeg 6.1.1 | [Odd precision coverage, complete corpus checks and paired measurements](results/2026-12-10-hevc-precision-range/README.md) |
+| HEVC motion fields and deblocking on AMP, Crowd Run and controls | Earlier Mediana and FFmpeg 6.1.1 | [CPU profiles, paired decode and FATE verification](results/2026-12-10-hevc-deblocking/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |
