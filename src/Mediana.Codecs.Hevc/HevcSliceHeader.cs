@@ -193,7 +193,9 @@ namespace Mediana.Codecs.Hevc
             if ((Picture.WeightedPrediction && Type == HevcSliceType.P) ||
                 (Picture.WeightedBiprediction && Type == HevcSliceType.B))
             {
-                Weights = HevcPredictionWeights.Read(Reader, Picture.Sequence.ChromaFormat != 0, ActiveReferences0, ActiveReferences1);
+                SequenceParameters sequence = Picture.Sequence;
+                int offsetHalfRange = 1 << (sequence.RangeExtension.HighPrecisionOffsets ? sequence.BitDepth - 1 : 7);
+                Weights = HevcPredictionWeights.Read(Reader, sequence.ChromaFormat != 0, ActiveReferences0, ActiveReferences1, offsetHalfRange);
             }
             MaximumMergeCandidates = 5 - HevcSyntax.Ue(Reader, 4, "five_minus_max_num_merge_cand");
         }

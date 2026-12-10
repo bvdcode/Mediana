@@ -13,6 +13,8 @@ namespace Mediana.Codecs.Hevc
     {
         private CabacDecoder decoder;
         private CabacContext[]? wavefrontContexts;
+        private HevcRiceStatistics riceStatistics;
+        private HevcRiceStatistics wavefrontRiceStatistics;
         private bool hasWavefrontContexts;
         private readonly CabacContext[] contexts;
         private readonly ReadOnlyMemory<int> offsets;
@@ -31,6 +33,7 @@ namespace Mediana.Codecs.Hevc
         {
             wavefrontContexts ??= new CabacContext[contexts.Length];
             contexts.CopyTo(wavefrontContexts, 0);
+            wavefrontRiceStatistics = riceStatistics;
             hasWavefrontContexts = true;
         }
 
@@ -38,14 +41,23 @@ namespace Mediana.Codecs.Hevc
         {
             decoder = new CabacDecoder(reader);
             HevcCabacInitialization.Initialize(contexts, initializationType, sliceQp);
+            riceStatistics = default;
             hasWavefrontContexts = false;
         }
 
         public void StartWavefrontRow(BitReader reader, int sliceQp)
         {
             decoder = new CabacDecoder(reader);
-            if (!hasWavefrontContexts) { HevcCabacInitialization.Initialize(contexts, initializationType, sliceQp); }
-            else { wavefrontContexts!.CopyTo(contexts, 0); }
+            if (!hasWavefrontContexts)
+            {
+                HevcCabacInitialization.Initialize(contexts, initializationType, sliceQp);
+                riceStatistics = default;
+            }
+            else
+            {
+                wavefrontContexts!.CopyTo(contexts, 0);
+                riceStatistics = wavefrontRiceStatistics;
+            }
         }
 
         public void ContinueSlice(BitReader reader)
@@ -60,6 +72,7 @@ namespace Mediana.Codecs.Hevc
             CabacContext[] snapshot = previous.wavefrontContexts ??
                 throw new InvalidOperationException("The preceding WPP row has not stored its contexts.");
             snapshot.CopyTo(contexts, 0);
+            riceStatistics = previous.wavefrontRiceStatistics;
         }
 
         public bool Read(CabacElement element, int index = 0)
@@ -116,7 +129,7 @@ namespace Mediana.Codecs.Hevc
 
         public int RemainingLevel(int rice)
         {
-            if ((rice < 0) || (rice > 4))
+            if (rice is < 0 or > 15)
             {
                 throw new ArgumentOutOfRangeException(nameof(rice));
             }
@@ -126,6 +139,16 @@ namespace Mediana.Codecs.Hevc
                 return (4 << rice) + ExpGolomb(rice + 1);
             }
             return (prefix << rice) + Bits(rice);
+        }
+
+        public int InitialRiceParameter(int coefficientClass) => riceStatistics[coefficientClass] >> 2;
+
+        public void UpdateRiceStatistic(int coefficientClass, int remaining)
+        {
+            ref int statistic = ref riceStatistics[coefficientClass];
+            int threshold = 1 << (statistic >> 2);
+            if (remaining >= 3 * threshold) { statistic++; }
+            else if (statistic > 0 && 2 * remaining < threshold) { statistic--; }
         }
 
         public int QpDelta()

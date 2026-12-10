@@ -37,6 +37,7 @@ namespace Mediana.Codecs.Hevc
             SamplePlane plane = Plane(component);
             int size = 1 << log2Size;
             int depth = parameters.Sequence.BitDepth;
+            HevcSequenceRangeExtension range = parameters.Sequence.RangeExtension;
             if (intra)
             {
                 Span<int> top = stackalloc int[65];
@@ -52,13 +53,14 @@ namespace Mediana.Codecs.Hevc
                 IntraReferenceSamples.Substitute(top, left, size, depth);
                 IntraPredictor.Predict(top, left, prediction, size, mode, depth, component == 0,
                     parameters.Sequence.StrongIntraSmoothing, parameters.Sequence.ChromaFormat == 3,
-                    filterReferences: !parameters.Sequence.IntraSmoothingDisabled);
+                    filterReferences: !range.IntraSmoothingDisabled,
+                    filterAngularBoundary: !(range.ImplicitRdpcm && bypass));
             }
             Span<int> output = workspace.Residual.Slice(0, size * size);
             output.Clear();
             if (coded)
             {
-                bool skip = residualDecoder.Read(coefficients, log2Size, component, intra ? mode : -1, bypass);
+                (bool skip, HevcRdpcmDirection rdpcm) = residualDecoder.Read(coefficients, log2Size, component, intra ? mode : -1, bypass);
                 if (bypass)
                 {
                     coefficients.Slice(0, size * size).CopyTo(output);
@@ -66,7 +68,8 @@ namespace Mediana.Codecs.Hevc
                 else
                 {
                     int qp = quantization.ForComponent(component);
-                    CoefficientMath.Dequantize(coefficients, parameters.Scaling, component + (intra ? 0 : 3), qp, log2Size, depth);
+                    ScalingLists scaling = skip && log2Size > 2 ? ScalingLists.Flat : parameters.Scaling;
+                    CoefficientMath.Dequantize(coefficients, scaling, component + (intra ? 0 : 3), qp, log2Size, depth);
 
                     if (skip)
                     {
@@ -81,6 +84,8 @@ namespace Mediana.Codecs.Hevc
                         IntegerTransform.Inverse(coefficients, output, size, depth, intra && component == 0, workspace.Transform);
                     }
                 }
+                if ((skip || bypass) && intra && log2Size == 2 && range.TransformSkipRotation) { output.Reverse(); }
+                RestoreResidualDifferences(output, size, rdpcm);
             }
 
             if (retainLumaResidual) { output.CopyTo(workspace.CrossComponentLuma); }
@@ -96,6 +101,27 @@ namespace Mediana.Codecs.Hevc
             if (intra) { plane.Store(x, y, size, prediction, output); }
             else if (coded || crossComponentScale != 0) { plane.AddResidual(x, y, size, output); }
             else { plane.MarkAvailable(x, y, size, size); }
+        }
+
+        private static void RestoreResidualDifferences(Span<int> output, int size, HevcRdpcmDirection direction)
+        {
+            switch (direction)
+            {
+                case HevcRdpcmDirection.None:
+                    return;
+                case HevcRdpcmDirection.Horizontal:
+                    for (int y = 0; y < size; y++)
+                    {
+                        Span<int> row = output.Slice(y * size, size);
+                        for (int x = 1; x < row.Length; x++) { row[x] += row[x - 1]; }
+                    }
+                    break;
+                case HevcRdpcmDirection.Vertical:
+                    for (int i = size; i < output.Length; i++) { output[i] += output[i - size]; }
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(direction));
+            }
         }
 
         private int Neighbour(SamplePlane plane, int x, int y, int currentX, int currentY, int component)

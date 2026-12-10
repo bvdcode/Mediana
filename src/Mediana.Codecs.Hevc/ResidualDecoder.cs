@@ -15,16 +15,25 @@ namespace Mediana.Codecs.Hevc
     /// coefficients[y * (1 &lt;&lt; log2Size) + x]. Quantized levels are signed 16-bit values;
     /// malformed magnitudes are rejected before dequantization. Contexts remain slice-local.
     /// </remarks>
-    internal class ResidualDecoder(HevcCabacReader reader, bool transformSkipEnabled, bool signDataHiding, bool fullResolutionChroma = false)
+    internal class ResidualDecoder(HevcCabacReader reader, PictureParameters picture)
     {
         private const uint InitialGroupLevels = 0x55555555;
+        private readonly HevcSequenceRangeExtension range = picture.Sequence.RangeExtension;
+        private readonly bool fullResolutionChroma = picture.Sequence.ChromaFormat == 3;
 
-        public bool Read(Span<int> coefficients, int log2Size, int component, int intraMode, bool bypass)
+        public (bool Skip, HevcRdpcmDirection Rdpcm) Read(Span<int> coefficients, int log2Size, int component, int intraMode, bool bypass)
         {
             int size = 1 << log2Size;
             Span<int> output = coefficients.Slice(0, size * size);
             output.Clear();
-            bool skip = transformSkipEnabled && !bypass && (log2Size == 2) && reader.Read(CabacElement.TransformSkip, component == 0 ? 0 : 1);
+            int chromaCategory = component == 0 ? 0 : 1;
+            bool skip = picture.TransformSkip && !bypass && log2Size <= picture.Log2MaxTransformSkipSize &&
+                reader.Read(CabacElement.TransformSkip, chromaCategory);
+            bool transformBypassed = skip || bypass;
+            HevcRdpcmDirection rdpcm = ReadRdpcm(intraMode, chromaCategory, transformBypassed);
+            bool hideSign = picture.SignDataHiding && !bypass && rdpcm == HevcRdpcmDirection.None;
+            int riceClass = range.PersistentRice ? (component == 0 ? 2 : 0) + (transformBypassed ? 1 : 0) : -1;
+            bool useSkipContexts = range.TransformSkipContexts && transformBypassed;
             int scanIndex = ScanIndex(log2Size, component, intraMode);
             int prefixX = LastPrefix(log2Size, component, CabacElement.LastX);
             int prefixY = LastPrefix(log2Size, component, CabacElement.LastY);
@@ -58,27 +67,53 @@ namespace Mediana.Codecs.Hevc
                 {
                     continue;
                 }
-                ReadOnlySpan<byte> contexts = CoefficientContexts.SignificantGroup(gx, gy, log2Size, scanIndex, component, codedGroups);
-                int count = ReadSignificantPositions(positions, contexts, group, last);
+                int count = useSkipContexts
+                    ? ReadSignificantPositions(positions, CoefficientContexts.TransformSkipGroup(chromaCategory), group, last,
+                        CabacElement.TransformSkipSignificantCoefficient)
+                    : ReadSignificantPositions(positions,
+                        CoefficientContexts.SignificantGroup(gx, gy, log2Size, scanIndex, component, codedGroups), group, last,
+                        CabacElement.SignificantCoefficient);
 
                 if (count != 0)
                 {
-                    ReadLevels(output, scan.Slice(group * 16, 16), positions.Slice(0, count), group, component, bypass, ref previousGreater);
+                    ReadLevels(output, scan.Slice(group * 16, 16), positions.Slice(0, count), group, component,
+                        hideSign, riceClass, ref previousGreater);
                 }
             }
 
-            return skip;
+            return (skip, rdpcm);
+        }
+
+        private HevcRdpcmDirection ReadRdpcm(int intraMode, int chromaCategory, bool transformBypassed)
+        {
+            if (!transformBypassed) { return HevcRdpcmDirection.None; }
+            if (intraMode >= 0 && range.ImplicitRdpcm)
+            {
+                return intraMode switch
+                {
+                    10 => HevcRdpcmDirection.Horizontal,
+                    26 => HevcRdpcmDirection.Vertical,
+                    _ => HevcRdpcmDirection.None
+                };
+            }
+            if (intraMode < 0 && range.ExplicitRdpcm && reader.Read(CabacElement.ExplicitRdpcm, chromaCategory))
+            {
+                if (reader.Read(CabacElement.ExplicitRdpcmDirection, chromaCategory)) { return HevcRdpcmDirection.Vertical; }
+                return HevcRdpcmDirection.Horizontal;
+            }
+            return HevcRdpcmDirection.None;
         }
 
         private void ReadLevels(Span<int> output, ReadOnlySpan<int> scan, ReadOnlySpan<int> positions,
-            int group, int component, bool bypass, ref int previousGreater)
+            int group, int component, bool hideSign, int riceClass, ref int previousGreater)
         {
             uint levels = ReadGreaterFlags(positions.Length, group, component, ref previousGreater, out int firstGreater);
 
-            bool hidden = signDataHiding && !bypass && ((positions[0] - positions[positions.Length - 1]) > 3);
+            bool hidden = hideSign && ((positions[0] - positions[positions.Length - 1]) > 3);
             int signCount = positions.Length - (hidden ? 1 : 0);
             int signs = reader.Bits(signCount) << (32 - signCount);
-            int rice = 0;
+            bool persistentRice = riceClass >= 0;
+            int rice = persistentRice ? reader.InitialRiceParameter(riceClass) : 0;
             int previousAbsolute = 0;
             int sum = 0;
             for (int i = 0; i < positions.Length; i++)
@@ -90,9 +125,14 @@ namespace Mediana.Codecs.Hevc
                 {
                     if (previousAbsolute > (3 << rice))
                     {
-                        rice = Math.Min(4, rice + 1);
+                        rice = persistentRice ? rice + 1 : Math.Min(4, rice + 1);
                     }
-                    level += reader.RemainingLevel(rice);
+                    int remaining = reader.RemainingLevel(rice);
+                    level += remaining;
+                    if (persistentRice && previousAbsolute == 0 && level <= 32768)
+                    {
+                        reader.UpdateRiceStatistic(riceClass, remaining);
+                    }
                     previousAbsolute = level;
                 }
 
@@ -153,7 +193,8 @@ namespace Mediana.Codecs.Hevc
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int ReadSignificantPositions(Span<int> positions, ReadOnlySpan<byte> contexts, int group, int last)
+        private int ReadSignificantPositions(Span<int> positions, ReadOnlySpan<byte> contexts, int group, int last,
+            CabacElement significantCoefficient)
         {
             int count = 0;
             bool inferDc = (group != 0) && (group != (last / 16));
@@ -161,7 +202,7 @@ namespace Mediana.Codecs.Hevc
             for (int n = upper; n >= 0; n--)
             {
                 bool significant = (((group * 16) + n) == last) || ((n == 0) && inferDc) ||
-                    reader.Read(CabacElement.SignificantCoefficient, contexts[n]);
+                    reader.Read(significantCoefficient, contexts[n]);
                 if (significant)
                 {
                     positions[count++] = n;

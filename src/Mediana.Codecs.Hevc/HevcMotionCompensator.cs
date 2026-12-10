@@ -34,6 +34,7 @@ namespace Mediana.Codecs.Hevc
             { throw new ArgumentOutOfRangeException(nameof(width)); }
             ValidateReference(first, target); ValidateReference(second, target);
             int componentCount = sequence.ChromaFormat == 0 ? 1 : 3;
+            bool highPrecisionOffsets = sequence.RangeExtension.HighPrecisionOffsets;
             Span<byte> bytes = storage.Memory.Span;
             Span<int> buffers = MemoryMarshal.Cast<byte, int>(bytes[..PredictionBytes]);
             Span<short> working = MemoryMarshal.Cast<byte, short>(bytes[PredictionBytes..]);
@@ -59,12 +60,12 @@ namespace Mediana.Codecs.Hevc
                 if (first.HasValue && second.HasValue)
                 {
                     HevcWeightedPrediction.Bidirectional(prediction0, prediction1, prediction0, sequence.BitDepth,
-                        denominator, multiplier0, multiplier1, offset0, offset1);
+                        denominator, multiplier0, multiplier1, offset0, offset1, highPrecisionOffsets);
                 }
                 else if (first.HasValue)
-                { HevcWeightedPrediction.Unidirectional(prediction0, prediction0, sequence.BitDepth, denominator, multiplier0, offset0); }
+                { HevcWeightedPrediction.Unidirectional(prediction0, prediction0, sequence.BitDepth, denominator, multiplier0, offset0, highPrecisionOffsets); }
                 else
-                { HevcWeightedPrediction.Unidirectional(prediction1, prediction0, sequence.BitDepth, denominator, multiplier1, offset1); }
+                { HevcWeightedPrediction.Unidirectional(prediction1, prediction0, sequence.BitDepth, denominator, multiplier1, offset1, highPrecisionOffsets); }
                 SamplePlane output = Plane(target, component);
                 switch (sequence.BitDepth)
                 {

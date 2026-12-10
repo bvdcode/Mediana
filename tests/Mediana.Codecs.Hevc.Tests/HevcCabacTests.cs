@@ -31,6 +31,29 @@ namespace Mediana.Codecs.Hevc.Tests
         }
 
         [Fact]
+        public void WavefrontRestoresRiceStatisticsAndTilesResetThem()
+        {
+            ArraySegment<byte> bytes = new(new byte[4]);
+            HevcCabacReader first = new(new(bytes), 26);
+            for (int i = 0; i < 4; i++) { first.UpdateRiceStatistic(2, 3); }
+            first.StoreWavefrontContexts();
+            first.UpdateRiceStatistic(2, 0);
+            Assert.Equal(0, first.InitialRiceParameter(2));
+
+            HevcCabacReader next = new(new(bytes), 26);
+            next.CopyWavefrontContexts(first);
+            Assert.Equal(1, next.InitialRiceParameter(2));
+            Assert.Equal(0, next.InitialRiceParameter(3));
+
+            first.StartWavefrontRow(new(bytes), 26);
+            Assert.Equal(1, first.InitialRiceParameter(2));
+            first.StartTile(new(bytes), 26);
+            Assert.Equal(0, first.InitialRiceParameter(2));
+            first.StartWavefrontRow(new(bytes), 26);
+            Assert.Equal(0, first.InitialRiceParameter(2));
+        }
+
+        [Fact]
         public void PcmConsumesAlignedSamplesBeforeRestartingTheArithmeticEngine()
         {
             BitReader bits = new(new ArraySegment<byte>([0xfe, 0x80, 0x37, 0xfe, 0x80]));

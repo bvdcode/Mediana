@@ -96,26 +96,35 @@ namespace Mediana.Codecs.Hevc
             return profile;
         }
 
-        public static bool ReadIntraSmoothingDisabled(BitReader reader)
+        public static HevcSequenceRangeExtension ReadSequenceExtensions(BitReader reader)
         {
             if (!reader.ReadFlag())
             {
-                return false;
+                return default;
             }
             bool range = reader.ReadFlag();
             if (reader.Read(7) != 0)
             {
                 throw new UnsupportedHevcFeatureException("HEVC sequence extensions");
             }
-            if (!range) { return false; }
-            int unsupported = reader.Read(5);
-            bool intraSmoothingDisabled = reader.ReadFlag();
-            unsupported |= reader.Read(3);
-            if (unsupported != 0)
+            if (!range) { return default; }
+            bool rotation = reader.ReadFlag();
+            bool transformSkipContexts = reader.ReadFlag();
+            bool implicitRdpcm = reader.ReadFlag();
+            bool explicitRdpcm = reader.ReadFlag();
+            if (reader.ReadFlag())
             {
-                throw new UnsupportedHevcFeatureException("HEVC range extension tools");
+                throw new UnsupportedHevcFeatureException("HEVC extended transform precision");
             }
-            return intraSmoothingDisabled;
+            bool intraSmoothingDisabled = reader.ReadFlag();
+            bool highPrecisionOffsets = reader.ReadFlag();
+            bool persistentRice = reader.ReadFlag();
+            if (reader.ReadFlag())
+            {
+                throw new UnsupportedHevcFeatureException("HEVC CABAC bypass alignment");
+            }
+            return new(rotation, transformSkipContexts, implicitRdpcm, explicitRdpcm, intraSmoothingDisabled,
+                highPrecisionOffsets, persistentRice);
         }
     }
 }

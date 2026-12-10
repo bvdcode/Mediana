@@ -25,7 +25,7 @@ namespace Mediana.Codecs.Hevc
 
         public static void Predict(ReadOnlySpan<int> top, ReadOnlySpan<int> left, Span<int> destination,
             int size, int mode, int bitDepth, bool luma, bool strongSmoothing, bool fullResolutionChroma = false,
-            bool filterReferences = true)
+            bool filterReferences = true, bool filterAngularBoundary = true)
         {
             IntraReferenceSamples.Validate(top, left, size, bitDepth);
             if ((mode < 0) || (mode > 34))
@@ -61,7 +61,7 @@ namespace Mediana.Codecs.Hevc
                     Dc(filteredTop, filteredLeft, destination, size, luma);
                     break;
                 default:
-                    Angular(filteredTop, filteredLeft, destination, size, mode, bitDepth, luma);
+                    Angular(filteredTop, filteredLeft, destination, size, mode, bitDepth, luma && filterAngularBoundary);
                     break;
             }
         }
@@ -100,7 +100,7 @@ namespace Mediana.Codecs.Hevc
         }
 
         private static void Angular(ReadOnlySpan<int> top, ReadOnlySpan<int> left, Span<int> output,
-            int size, int mode, int bitDepth, bool luma)
+            int size, int mode, int bitDepth, bool filterBoundary)
         {
             bool vertical = mode >= 18;
             ReadOnlySpan<int> main = vertical ? top : left;
@@ -136,7 +136,7 @@ namespace Mediana.Codecs.Hevc
                 }
             }
 
-            if ((angle == 0) && luma && (size < 32))
+            if ((angle == 0) && filterBoundary && (size < 32))
             {
                 for (int i = 0; i < size; i++)
                 {

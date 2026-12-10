@@ -27,7 +27,7 @@ namespace Mediana.Codecs.Hevc
             qp = slice.Qp;
             quantization = new QuantizationGroup(slice, reader, blocks);
             tree = new CodingTreeDecoder(slice, reader, blocks, quantization, prediction);
-            ResidualDecoder residual = new(reader, parameters.TransformSkip, parameters.SignDataHiding, parameters.Sequence.ChromaFormat == 3);
+            ResidualDecoder residual = new(reader, parameters);
             reconstruction = new BlockReconstructor(picture, residual, parameters, quantization, workspace, blocks, blocks.Partitions);
         }
 

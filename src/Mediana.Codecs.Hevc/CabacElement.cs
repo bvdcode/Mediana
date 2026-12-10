@@ -35,6 +35,9 @@ namespace Mediana.Codecs.Hevc
         ChromaQpOffsetFlag,
         ChromaQpOffsetIndex,
         CrossComponentScaleMagnitude,
-        CrossComponentScaleSign
+        CrossComponentScaleSign,
+        TransformSkipSignificantCoefficient,
+        ExplicitRdpcm,
+        ExplicitRdpcmDirection
     }
 }

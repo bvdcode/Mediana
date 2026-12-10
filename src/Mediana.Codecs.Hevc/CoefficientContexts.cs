@@ -10,6 +10,13 @@ namespace Mediana.Codecs.Hevc
         private static readonly byte[] SmallMap = { 0, 1, 4, 5, 2, 3, 4, 5, 6, 6, 8, 8, 7, 7, 8, 8 };
         private static readonly byte[] SignificantMaps = CreateSignificantMaps();
 
+        public static ReadOnlySpan<byte> TransformSkipGroup(int chromaCategory)
+        {
+            ReadOnlySpan<byte> maps = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+            return maps.Slice(chromaCategory * 16, 16);
+        }
+
         public static ReadOnlySpan<byte> SignificantGroup(int gx, int gy, int log2Size, int scanIndex,
             int component, ReadOnlySpan<byte> codedGroups)
         {

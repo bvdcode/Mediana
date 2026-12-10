@@ -24,6 +24,7 @@ namespace Mediana.Codecs.Hevc
         public int Log2ParallelMergeLevel { get; private set; }
         public int InitialQp { get; private set; }
         public bool TransformSkip { get; private set; }
+        public int Log2MaxTransformSkipSize { get; private set; } = 2;
         public bool CuQpDelta { get; private set; }
         public int QpDeltaDepth { get; private set; }
         public int CbQpOffset { get; private set; }
@@ -113,9 +114,10 @@ namespace Mediana.Codecs.Hevc
             }
             if (!range) { return; }
 
-            if (TransformSkip && HevcSyntax.Ue(reader, Sequence.Log2MaxTransform - 2, "log2_max_transform_skip_block_size_minus2") != 0)
+            if (TransformSkip)
             {
-                throw new UnsupportedHevcFeatureException("HEVC transform skip above 4x4");
+                Log2MaxTransformSkipSize = 2 + HevcSyntax.Ue(reader, Sequence.Log2MaxTransform - 2,
+                    "log2_max_transform_skip_block_size_minus2");
             }
             CrossComponentPrediction = reader.ReadFlag();
             if (CrossComponentPrediction && Sequence.ChromaFormat != 3)
