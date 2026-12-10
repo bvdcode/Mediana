@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Transforms;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -142,12 +143,8 @@ namespace Mediana.Codecs.H264
                     Q3 = strongTaps ? Read8(pixels, position + 3 * stride) : default
                 };
             }
-            int left = position - 4;
-            Vector128<byte> first = Vector128.Create(ReadRow(pixels, left), ReadRow(pixels, left + 4 * stride));
-            Vector128<byte> second = Vector128.Create(ReadRow(pixels, left + stride), ReadRow(pixels, left + 5 * stride));
-            Vector128<byte> third = Vector128.Create(ReadRow(pixels, left + 2 * stride), ReadRow(pixels, left + 6 * stride));
-            Vector128<byte> fourth = Vector128.Create(ReadRow(pixels, left + 3 * stride), ReadRow(pixels, left + 7 * stride));
-            Transpose(ref first, ref second, ref third, ref fourth);
+            ByteTranspose8x8.ReadColumns(pixels, position - 4, stride, out Vector128<byte> first,
+                out Vector128<byte> second, out Vector128<byte> third, out Vector128<byte> fourth);
             return new()
             {
                 P3 = strongTaps ? Vector128.WidenLower(first).AsInt16() : default,
@@ -178,16 +175,7 @@ namespace Mediana.Codecs.H264
             Vector128<byte> second = Sse2.PackUnsignedSaturate(samples.P2, samples.Q1);
             Vector128<byte> third = Sse2.PackUnsignedSaturate(samples.P1, samples.Q2);
             Vector128<byte> fourth = Sse2.PackUnsignedSaturate(samples.P0, samples.Q3);
-            Transpose(ref first, ref second, ref third, ref fourth);
-            int left = position - 4;
-            first.GetLower().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)left);
-            first.GetUpper().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)(left + stride));
-            second.GetLower().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)(left + 2 * stride));
-            second.GetUpper().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)(left + 3 * stride));
-            third.GetLower().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)(left + 4 * stride));
-            third.GetUpper().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)(left + 5 * stride));
-            fourth.GetLower().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)(left + 6 * stride));
-            fourth.GetUpper().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)(left + 7 * stride));
+            ByteTranspose8x8.WriteColumns(pixels, position - 4, stride, first, second, third, fourth);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -202,22 +190,5 @@ namespace Mediana.Codecs.H264
         private static void Write8(Span<byte> pixels, int position, Vector128<short> value) =>
             Sse2.PackUnsignedSaturate(value, Vector128<short>.Zero).GetLower().StoreUnsafe(ref MemoryMarshal.GetReference(pixels), (nuint)position);
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Transpose(ref Vector128<byte> first, ref Vector128<byte> second,
-            ref Vector128<byte> third, ref Vector128<byte> fourth)
-        {
-            Vector128<ushort> topLeft = Sse2.UnpackLow(first, second).AsUInt16();
-            Vector128<ushort> bottomLeft = Sse2.UnpackHigh(first, second).AsUInt16();
-            Vector128<ushort> topRight = Sse2.UnpackLow(third, fourth).AsUInt16();
-            Vector128<ushort> bottomRight = Sse2.UnpackHigh(third, fourth).AsUInt16();
-            Vector128<uint> upper = Sse2.UnpackLow(topLeft, topRight).AsUInt32();
-            Vector128<uint> lower = Sse2.UnpackHigh(topLeft, topRight).AsUInt32();
-            Vector128<uint> upperBottom = Sse2.UnpackLow(bottomLeft, bottomRight).AsUInt32();
-            Vector128<uint> lowerBottom = Sse2.UnpackHigh(bottomLeft, bottomRight).AsUInt32();
-            first = Sse2.UnpackLow(upper, upperBottom).AsByte();
-            second = Sse2.UnpackHigh(upper, upperBottom).AsByte();
-            third = Sse2.UnpackLow(lower, lowerBottom).AsByte();
-            fourth = Sse2.UnpackHigh(lower, lowerBottom).AsByte();
-        }
     }
 }
