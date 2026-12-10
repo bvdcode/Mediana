@@ -33,16 +33,21 @@ namespace Mediana
                 throw new NotSupportedException("Registered media recognition exceeds the configured probe byte limit.");
             }
             MediaBufferAllocator allocator = new(options.BufferBudgetBytes);
-            using WritableMediaBuffer writable = allocator.Allocate(probeLength);
-            int read = await MediaInputProbe.ReadAsync(source, writable.Memory, cancellationToken).ConfigureAwait(false);
-            IImageInfoReader? reader = FindImageInfoReader(writable.Memory.Span[..read], source.Length ?? (read < writable.Memory.Length ? read : null));
-            using MediaBuffer prefix = writable.Publish();
-            await using IByteSource replay = MediaInputProbe.Replay(source, prefix, read);
-            IContainerReaderFactory? factory = reader is null ? FindContainer(prefix.Memory.Span[..read]) : null;
+            (MediaBuffer signature, int read, IByteSource inputSource, bool leadingId3) =
+                await OpenProbeInputAsync(source, allocator, probeLength, options.MaxProbeBytes, cancellationToken).ConfigureAwait(false);
+            using MediaBuffer prefix = signature;
+            await using IByteSource replay = inputSource;
+            IImageInfoReader? reader = leadingId3 ? null : FindImageInfoReader(prefix.Memory.Span[..read],
+                source.Length ?? (read < prefix.Memory.Length ? read : null));
+            IContainerReaderFactory? factory = reader is null ? FindContainer(prefix.Memory.Span[..read], leadingId3) : null;
             if (factory is not null)
             {
                 await using IContainerReader container = await factory.OpenAsync(replay, allocator, cancellationToken).ConfigureAwait(false);
                 return await ReadContainerInfoAsync(container, allocator, options.MaxProbeBytes, cancellationToken).ConfigureAwait(false);
+            }
+            if (leadingId3)
+            {
+                throw new NotSupportedException("No registered container reader recognizes the input after the ID3 tag.");
             }
             using MediaBuffer input = await EncodedImageInput.ReadAsync(replay, options.MaxImageInputBytes, allocator, cancellationToken).ConfigureAwait(false);
             reader ??= FindImageInfoReader(input.Memory.Span[..Math.Min(ImageInspectionProbeLength, input.Memory.Length)], input.Memory.Length)

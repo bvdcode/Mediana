@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Containers.Id3;
 using Mediana.Core;
-using Mediana.Core.Metadata;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -14,7 +14,7 @@ using Mediana.Formats;
 
 namespace Mediana.Containers.Flac
 {
-    /// <summary>Forward-only native FLAC metadata and compressed byte chunks; borrows its source at the file signature.
+    /// <summary>Forward-only native FLAC metadata and compressed byte chunks; borrows its source at the file start.
     /// Packet boundaries are arbitrary and carry no frame timestamps. Audio framing, CRCs, PCM and MD5 verification
     /// belong to a decoder. Pictures retain their original metadata backing storage within the caller's budget.</summary>
     public partial class FlacReader : IContainerReader
@@ -25,6 +25,7 @@ namespace Mediana.Containers.Flac
         private readonly FlacReadOptions options;
         private readonly WritableMediaBuffer scratch;
         private readonly List<FlacPicture> pictures = [];
+        private Id3Tag? id3Tag;
         private long position;
         private bool ended;
         private bool disposed;
@@ -64,10 +65,8 @@ namespace Mediana.Containers.Flac
             {
                 await reader.InitializeAsync(cancellationToken).ConfigureAwait(false);
                 reader.InitializePictureInfo();
-                MediaDuration? declaredDuration = reader.Duration;
-                IReadOnlyList<FlacComment> comments = reader.Comments;
-                reader.info = new Lazy<ContainerInfo>(() => new ContainerInfo("flac", declaredDuration,
-                    comments.Select(comment => new MediaTag("vorbis", comment.Name, comment.Value))));
+                await reader.InitializeTrailerAsync(cancellationToken).ConfigureAwait(false);
+                reader.SetContainerInfo();
                 opened = true;
                 return reader;
             }
@@ -83,6 +82,13 @@ namespace Mediana.Containers.Flac
         private async ValueTask InitializeAsync(CancellationToken cancellationToken)
         {
             await ReadExactlyAsync(scratch.Memory[..4], cancellationToken).ConfigureAwait(false);
+            if (Id3TagHeader.HasSignature(scratch.Memory.Span[..4]))
+            {
+                Id3ReadLimits limits = new(options.MaxMetadataBytes, int.MaxValue, options.MaxTextBytes, options.MaxPictures);
+                id3Tag = await Id3Tag.ReadAsync(source, scratch.Memory, allocator, limits, cancellationToken).ConfigureAwait(false);
+                position = id3Tag.EncodedBytes;
+                await ReadExactlyAsync(scratch.Memory[..4], cancellationToken).ConfigureAwait(false);
+            }
             if (!scratch.Memory.Span[..4].SequenceEqual("fLaC"u8))
             {
                 throw new NotSupportedException("The source is not a native FLAC file.");
@@ -147,14 +153,17 @@ namespace Mediana.Containers.Flac
                 }
             } while (!last);
             Comments = comments.AsReadOnly();
-            Pictures = Array.AsReadOnly(pictures.Select(picture => picture.Info).ToArray());
+            IEnumerable<FlacPictureInfo> leadingPictures = id3Tag?.Pictures.Select(picture =>
+                new FlacPictureInfo(picture.Info.PictureType!.Value, picture.Info.MediaType!, picture.Info.Description!,
+                    0, 0, 0, 0, picture.Info.ByteLength)) ?? [];
+            Pictures = Array.AsReadOnly(pictures.Select(picture => picture.Info).Concat(leadingPictures).ToArray());
             AudioOffset = position;
             cancellationToken.ThrowIfCancellationRequested();
         }
 
         private async ValueTask ReadMetadataAsync(int type, int length, List<FlacComment> comments, CancellationToken cancellationToken)
         {
-            if (type == 6 && pictures.Count == options.MaxPictures)
+            if (type == 6 && pictures.Count == options.MaxPictures - (id3Tag?.Pictures.Count ?? 0))
             {
                 throw new NotSupportedException("The FLAC picture count exceeds its configured limit.");
             }
@@ -214,13 +223,8 @@ namespace Mediana.Containers.Flac
                     succeeded = true;
                     return null;
                 }
-                using WritableMediaBuffer writable = allocator.Allocate(options.PacketBytes);
-                int count = await source.ReadAsync(writable.Memory, cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (count < 0 || count > options.PacketBytes)
-                {
-                    throw new InvalidDataException("The FLAC source returned an invalid read length.");
-                }
+                using WritableMediaBuffer writable = allocator.Allocate(AudioBufferBytes);
+                int count = await ReadAudioAsync(writable.Memory, cancellationToken).ConfigureAwait(false);
                 if (count == 0)
                 {
                     ended = true;
@@ -251,7 +255,11 @@ namespace Mediana.Containers.Flac
             {
                 RequireActive();
                 ArgumentOutOfRangeException.ThrowIfNegative(index);
-                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, pictures.Count);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Pictures.Count);
+                if (index >= pictures.Count)
+                {
+                    return id3Tag!.ReadPicture(index - pictures.Count);
+                }
                 FlacPicture picture = pictures[index];
                 return picture.Block.Slice(picture.DataOffset, picture.Info.ByteLength);
             }
@@ -273,6 +281,7 @@ namespace Mediana.Containers.Flac
         private void ReleaseStorage()
         {
             scratch.Dispose();
+            id3Tag?.Dispose();
             foreach (FlacPicture picture in pictures)
             {
                 picture.Block.Dispose();

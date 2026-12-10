@@ -11,6 +11,11 @@ namespace Mediana.Containers
         string ImplementationId { get; }
         int ProbeLength { get; }
         bool CanRead(ReadOnlySpan<byte> prefix);
+
+        /// <summary>Indicates that the reader accepts a leading ID3v2 tag. Recognition can inspect
+        /// the signature after the tag; opening still receives the complete input.</summary>
+        bool SupportsLeadingId3v2 => false;
+
         /// <summary>Borrows the source for the reader lifetime. Failure must release all internal resources.</summary>
         ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default);

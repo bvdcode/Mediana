@@ -3,12 +3,14 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Mediana.Core.Metadata;
 
-namespace Mediana.Containers.Mp3
+namespace Mediana.Containers.Id3
 {
     internal static class Id3TagParser
     {
-        public static Id3TagData Read(Span<byte> data, int version, int flags, Mp3ReadOptions options,
+        public static (IReadOnlyList<MediaTag> Tags, IReadOnlyList<Id3Picture> Pictures) Read(
+            Span<byte> data, int version, int flags, Id3ReadLimits limits,
             CancellationToken cancellationToken)
         {
             if (version == 3 && (flags & 0x80) != 0)
@@ -16,7 +18,7 @@ namespace Mediana.Containers.Mp3
                 data = data[..Id3Binary.RemoveUnsynchronisation(data, cancellationToken)];
             }
             int position = ReadExtendedHeader(data, version, flags, out uint? declaredPadding);
-            List<Id3TextFrame> text = [];
+            List<MediaTag> text = [];
             List<Id3Picture> pictures = [];
             HashSet<string> textIds = new(StringComparer.Ordinal);
             HashSet<string> descriptions = new(StringComparer.Ordinal);
@@ -34,7 +36,7 @@ namespace Mediana.Containers.Mp3
                     padding = data.Length - position;
                     break;
                 }
-                if (frames++ == options.MaxMetadataFrames)
+                if (frames++ == limits.MaximumFrames)
                 {
                     throw new NotSupportedException("The ID3 frame count exceeds its configured limit.");
                 }
@@ -68,7 +70,7 @@ namespace Mediana.Containers.Mp3
                 ReadOnlySpan<byte> body = data.Slice(offset, length);
                 if (id[0] == 'T')
                 {
-                    Id3TextFrame frame = Id3FrameParser.ReadText(id, body, version, options);
+                    MediaTag frame = Id3FrameParser.ReadText(id, body, version, limits.MaximumTextBytes);
                     string key = id == "TXXX" ? id + ":" + frame.Description : id;
                     if (!textIds.Add(key))
                     {
@@ -78,12 +80,12 @@ namespace Mediana.Containers.Mp3
                 }
                 else if (id == "APIC")
                 {
-                    if (pictures.Count == options.MaxPictures)
+                    if (pictures.Count == limits.MaximumPictures)
                     {
                         throw new NotSupportedException("The ID3 picture count exceeds its configured limit.");
                     }
-                    Id3Picture picture = Id3FrameParser.ReadPicture(body, offset, version, options);
-                    if (!descriptions.Add(picture.Info.Description)
+                    Id3Picture picture = Id3FrameParser.ReadPicture(body, offset, version, limits.MaximumTextBytes);
+                    if (!descriptions.Add(picture.Info.Description!)
                         || (picture.Info.PictureType is 1 or 2 && pictures.Any(value => value.Info.PictureType == picture.Info.PictureType)))
                     {
                         throw new InvalidDataException("The ID3 tag contains duplicate picture descriptions or icons.");
@@ -96,7 +98,7 @@ namespace Mediana.Containers.Mp3
             {
                 throw new InvalidDataException("The ID3 tag contains no frames or disagrees with its declared padding size.");
             }
-            return new Id3TagData(text.AsReadOnly(), pictures.AsReadOnly());
+            return (text.AsReadOnly(), pictures.AsReadOnly());
         }
 
         private static (int Offset, int Length) PrepareFrame(Span<byte> body, int version, int tagFlags, int flags,

@@ -3,7 +3,7 @@
 
 using System.Text;
 
-namespace Mediana.Containers.Mp3
+namespace Mediana.Containers.Id3
 {
     internal ref struct Id3StringReader
     {
