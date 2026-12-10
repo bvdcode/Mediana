@@ -19,13 +19,15 @@ namespace Mediana.Codecs.Hevc.Tests
     public class HevcAnnexBTests
     {
         [Theory]
-        [InlineData("slices8", 8, false)]
-        [InlineData("tiles-slices10", 10, false)]
-        [InlineData("slices8", 8, true)]
-        public async Task ForwardOnlyFragmentsPreserveEverySampleAndLeaveContainerClocksUnknown(string name, int depth, bool unspecifiedProfile)
+        [InlineData("slices8", 8, false, false)]
+        [InlineData("tiles-slices10", 10, false, false)]
+        [InlineData("slices8", 8, true, false)]
+        [InlineData("slices8", 8, false, true)]
+        public async Task ForwardOnlyFragmentsPreserveEverySampleAndLeaveContainerClocksUnknown(string name, int depth,
+            bool unspecifiedProfile, bool includeOtherLayer)
         {
             string fixture = Path.Combine(AppContext.BaseDirectory, "Data", name);
-            (byte[] annexB, int count) = await MakeAnnexBAsync(fixture + ".mp4", unspecifiedProfile);
+            (byte[] annexB, int count) = await MakeAnnexBAsync(fixture + ".mp4", unspecifiedProfile, includeOtherLayer);
             List<string> warnings = [];
             MediaValidationMode mode = unspecifiedProfile ? MediaValidationMode.Compatible : MediaValidationMode.Strict;
             MediaEngine engine = CreateEngine(mode, warnings.Add);
@@ -68,6 +70,7 @@ namespace Mediana.Codecs.Hevc.Tests
             }
             Assert.Equal(count, frames);
             if (unspecifiedProfile) { Assert.Contains("profile 0", Assert.Single(warnings), StringComparison.Ordinal); }
+            else if (includeOtherLayer) { Assert.Contains("base layer", Assert.Single(warnings), StringComparison.Ordinal); }
             else { Assert.Empty(warnings); }
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.False(source.IsDisposed);
@@ -137,7 +140,7 @@ namespace Mediana.Codecs.Hevc.Tests
                 .AddVideoDecoder(new HevcDecoderFactory(new() { ValidationMode = validationMode, WarningHandler = warningHandler }))
                 .Build();
 
-        private static async Task<(byte[] AnnexB, int Count)> MakeAnnexBAsync(string filename, bool unspecifiedProfile)
+        private static async Task<(byte[] AnnexB, int Count)> MakeAnnexBAsync(string filename, bool unspecifiedProfile, bool includeOtherLayer)
         {
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(filename));
@@ -146,6 +149,10 @@ namespace Mediana.Codecs.Hevc.Tests
             using MemoryStream output = new();
             output.WriteByte(0);
             output.Write(new byte[] { 0, 0, 0, 1, 0x46, 1, 0x50 });
+            if (includeOtherLayer)
+            {
+                output.Write(new byte[] { 0, 0, 1, 0x42, 9, 0x80 });
+            }
             foreach (HevcNalArray array in configuration.Arrays.Where(array => array.Type is >= 32 and <= 34))
             {
                 foreach (ReadOnlyMemory<byte> unit in array.Units)
@@ -176,6 +183,10 @@ namespace Mediana.Codecs.Hevc.Tests
                 {
                     output.Write(new byte[] { 0, 0, 1 });
                     output.Write(unit.Encoded.Span);
+                }
+                if (includeOtherLayer)
+                {
+                    output.Write(new byte[] { 0, 0, 1, 0x4e, 9, 0x80, 0, 0, 1, 0x26, 9, 0x80 });
                 }
             }
             output.Write(new byte[] { 0, 0, 1, 0x48, 1, 0, 0, 1, 0x4a, 1, 0, 0 });

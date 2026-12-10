@@ -11,7 +11,7 @@ using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    /// <summary>Reads a forward-only single-layer HEVC Annex B stream as untimed byte fragments.</summary>
+    /// <summary>Reads a forward-only HEVC Annex B stream with an opening base-layer SPS as untimed byte fragments.</summary>
     public class HevcElementaryReaderFactory : IContainerReaderFactory
     {
         public string ImplementationId => "hevc.managed";
@@ -47,8 +47,15 @@ namespace Mediana.Containers.MpegTs
             while (AnnexBNalReader.Read(data, ref offset, complete: false, out Range range) == OperationStatus.Done)
             {
                 ReadOnlySpan<byte> unit = data[range];
-                if (!HevcNalHeader.TryRead(unit, out HevcNalHeader header) || header.Layer != 0 ||
-                    !header.StartsAccessUnit)
+                if (!HevcNalHeader.TryRead(unit, out HevcNalHeader header))
+                {
+                    break;
+                }
+                if (!header.IsBaseLayer)
+                {
+                    continue;
+                }
+                if (!header.StartsAccessUnit)
                 {
                     break;
                 }

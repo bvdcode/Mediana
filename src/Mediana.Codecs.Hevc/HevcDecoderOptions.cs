@@ -13,7 +13,7 @@ namespace Mediana.Codecs.Hevc
         public int MaxNalsPerPacket { get; init; } = int.MaxValue;
         /// <summary>Strict by default. Compatible mode accepts supported legacy parameter declarations.</summary>
         public MediaValidationMode ValidationMode { get; init; } = MediaValidationMode.Strict;
-        /// <summary>Called once per recovery category when decoding uses the affected parameter sets.</summary>
+        /// <summary>Called once per diagnostic category when decoding uses recovered parameters or encounters additional layers.</summary>
         public Action<string>? WarningHandler { get; init; }
 
         internal void Validate()

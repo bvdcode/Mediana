@@ -51,24 +51,16 @@ namespace Mediana.Codecs.Hevc
             Dictionary<int, SequenceParameters> sequences = [];
             Dictionary<int, int> sequenceLengths = [];
             Dictionary<int, ReadOnlyMemory<byte>> rawPictures = [];
-            foreach (HevcNalArray array in configuration.Arrays)
+            foreach (ReadOnlyMemory<byte> bytes in configuration.EnumerateLayerUnits(type: 33, layer: 0))
             {
-                if (array.Type != 33) { continue; }
-                foreach (ReadOnlyMemory<byte> bytes in array.Units)
-                {
-                    SequenceParameters sequence = SequenceParameters.Read(new(bytes), options.MaxPicturePixels, options.ValidationMode);
-                    if (!sequences.TryAdd(sequence.Id, sequence)) { throw new InvalidDataException("Duplicate HEVC SPS identifier."); }
-                    sequenceLengths.Add(sequence.Id, bytes.Length);
-                }
+                SequenceParameters sequence = SequenceParameters.Read(new(bytes), options.MaxPicturePixels, options.ValidationMode);
+                if (!sequences.TryAdd(sequence.Id, sequence)) { throw new InvalidDataException("Duplicate HEVC SPS identifier."); }
+                sequenceLengths.Add(sequence.Id, bytes.Length);
             }
-            foreach (HevcNalArray array in configuration.Arrays)
+            foreach (ReadOnlyMemory<byte> bytes in configuration.EnumerateLayerUnits(type: 34, layer: 0))
             {
-                if (array.Type != 34) { continue; }
-                foreach (ReadOnlyMemory<byte> bytes in array.Units)
-                {
-                    PictureParameters picture = PictureParameters.Read(new(bytes), sequences, options.ValidationMode);
-                    if (!rawPictures.TryAdd(picture.Id, bytes.ToArray())) { throw new InvalidDataException("Duplicate HEVC PPS identifier."); }
-                }
+                PictureParameters picture = PictureParameters.Read(new(bytes), sequences, options.ValidationMode);
+                if (!rawPictures.TryAdd(picture.Id, bytes.ToArray())) { throw new InvalidDataException("Duplicate HEVC PPS identifier."); }
             }
             return new(configuration.LengthSize, sequences, rawPictures, sequenceLengths, options);
         }

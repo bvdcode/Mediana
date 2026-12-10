@@ -13,13 +13,20 @@ namespace Mediana.Codecs.Hevc
             List<HevcSliceHeader> slices = [];
             int count = 0;
             bool endSequence = false, endStream = false;
-            IEnumerable<NalPayload> units = configuration.LengthSize == 0
-                ? NalPayload.ReadAnnexB(data) : NalPayload.ReadLengthPrefixed(data, configuration.LengthSize);
-            foreach (NalPayload nal in units)
+            bool containsOtherLayerPicture = false;
+            HevcNalUnitReader reader = new(data, configuration.LengthSize);
+            while (reader.TryRead(out HevcNalHeader header, out ReadOnlyMemory<byte> encoded))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (++count > options.MaxNalsPerPacket) { throw new NotSupportedException("HEVC packet exceeds its configured NAL count limit."); }
                 if (endStream) { throw new InvalidDataException("HEVC packet contains NAL units after end of bitstream."); }
+                if (!header.IsBaseLayer)
+                {
+                    containsOtherLayerPicture |= header.IsVcl;
+                    continue;
+                }
+
+                NalPayload nal = new(encoded, header);
                 switch (nal.Type)
                 {
                     case >= 0 and <= 9 or >= 16 and <= 21:
@@ -45,7 +52,7 @@ namespace Mediana.Codecs.Hevc
                 }
             }
             if (count == 0) { throw new InvalidDataException("HEVC access unit is empty."); }
-            return new(configuration, slices.AsReadOnly(), endSequence, endStream);
+            return new(configuration, slices.AsReadOnly(), endSequence, endStream, containsOtherLayerPicture);
         }
     }
 }

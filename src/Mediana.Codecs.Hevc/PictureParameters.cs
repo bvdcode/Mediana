@@ -121,12 +121,13 @@ namespace Mediana.Codecs.Hevc
             }
 
             bool range = reader.ReadFlag();
-            const int allAdditionalExtensions = 0b111;
-            int additionalExtensions = reader.Read(3);
+            bool multilayer = reader.ReadFlag();
+            const int depthAndScreenContentExtensions = 0b11;
+            int unsupportedExtensions = reader.Read(2);
             bool extensionData = reader.Read(4) != 0;
-            if (additionalExtensions != 0)
+            if (unsupportedExtensions != 0)
             {
-                if (allowVersionOne && range && additionalExtensions == allAdditionalExtensions && extensionData &&
+                if (allowVersionOne && range && multilayer && unsupportedExtensions == depthAndScreenContentExtensions && extensionData &&
                     HasNonconformingRangePrefix(reader))
                 {
                     ReadVersionOneExtension(reader);
@@ -135,7 +136,28 @@ namespace Mediana.Codecs.Hevc
                 throw new UnsupportedHevcFeatureException("HEVC picture extensions");
             }
             if (range) { ReadRangeExtension(reader, validationMode); }
+            if (multilayer) { ReadBaseLayerExtension(reader); }
             if (extensionData) { HevcSyntax.SkipExtensionData(reader); }
+        }
+
+        private static void ReadBaseLayerExtension(BitReader reader)
+        {
+            if (reader.ReadFlag())
+            {
+                throw new UnsupportedHevcFeatureException("multilayer HEVC picture order resets");
+            }
+            if (reader.ReadFlag())
+            {
+                throw new InvalidDataException("An HEVC base-layer PPS cannot inherit another layer's scaling lists.");
+            }
+            if (reader.ReadUev() != 0)
+            {
+                throw new UnsupportedHevcFeatureException("HEVC inter-layer location offsets");
+            }
+            if (reader.ReadFlag())
+            {
+                throw new UnsupportedHevcFeatureException("HEVC inter-layer colour mapping");
+            }
         }
 
         private bool HasNonconformingRangePrefix(BitReader reader)

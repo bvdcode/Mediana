@@ -42,15 +42,11 @@ namespace Mediana.Codecs.Hevc
             if (record.ProfileSpace != 0 || !HevcSyntax.IsSupportedProfile(record.Profile, validationMode)) { return null; }
             List<VideoStreamConfiguration> configurations = [];
             HevcCompatibilityNotice notices = HevcCompatibilityNotice.None;
-            foreach (HevcNalArray array in record.Arrays)
+            foreach (ReadOnlyMemory<byte> nal in record.EnumerateLayerUnits(type: 33, layer: 0))
             {
-                if (array.Type != 33) { continue; }
-                foreach (ReadOnlyMemory<byte> nal in array.Units)
-                {
-                    SequenceParameters sequence = SequenceParameters.Read(new(nal), int.MaxValue, validationMode);
-                    notices |= sequence.CompatibilityNotices;
-                    configurations.Add(Describe(sequence, record.Level));
-                }
+                SequenceParameters sequence = SequenceParameters.Read(new(nal), int.MaxValue, validationMode);
+                notices |= sequence.CompatibilityNotices;
+                configurations.Add(Describe(sequence, record.Level));
             }
             Report(notices);
             return configurations.Count == 0 ? null : new VideoStreamMetadata(configurations);

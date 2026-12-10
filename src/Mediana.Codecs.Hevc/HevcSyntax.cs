@@ -125,6 +125,10 @@ namespace Mediana.Codecs.Hevc
             {
                 report("Ignoring reserved HEVC version 1 parameter-set extension data.");
             }
+            if ((notices & HevcCompatibilityNotice.AdditionalCodedLayers) != 0)
+            {
+                report("The HEVC stream contains additional coded layers. Video output uses the base layer.");
+            }
         }
 
         public static HevcSequenceRangeExtension ReadSequenceExtensions(BitReader reader, bool allowVersionOne,
@@ -143,12 +147,14 @@ namespace Mediana.Codecs.Hevc
             }
 
             bool range = reader.ReadFlag();
-            if (reader.Read(3) != 0)
+            bool multilayer = reader.ReadFlag();
+            if (reader.Read(2) != 0)
             {
                 throw new UnsupportedHevcFeatureException("HEVC sequence extensions");
             }
             bool extensionData = reader.Read(4) != 0;
             HevcSequenceRangeExtension result = range ? ReadSequenceRangeExtension(reader) : default;
+            if (multilayer) { reader.SkipBits(1); } // inter_view_mv_vert_constraint_flag
             if (extensionData) { SkipExtensionData(reader); }
             return result;
         }

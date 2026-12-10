@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using Mediana.Formats.Video;
@@ -13,14 +12,11 @@ namespace Mediana.Codecs.Hevc
     {
         private readonly ReadOnlyMemory<byte> encoded;
 
-        public NalPayload(ReadOnlyMemory<byte> encoded)
-        {
-            if (!HevcNalHeader.TryRead(encoded.Span, out HevcNalHeader header))
-            {
-                throw new InvalidDataException("Invalid NAL header.");
-            }
+        public NalPayload(ReadOnlyMemory<byte> encoded) : this(encoded, HevcNalHeader.Read(encoded.Span)) { }
 
-            if (header.Layer != 0)
+        public NalPayload(ReadOnlyMemory<byte> encoded, HevcNalHeader header)
+        {
+            if (!header.IsBaseLayer)
             {
                 throw new UnsupportedHevcFeatureException("multilayer HEVC");
             }
@@ -53,19 +49,6 @@ namespace Mediana.Codecs.Hevc
             }
 
             Bytes = new ArraySegment<byte>(rbsp, 0, target);
-        }
-
-        public static IEnumerable<NalPayload> ReadAnnexB(ReadOnlyMemory<byte> data)
-        {
-            int offset = 0;
-            while (offset < data.Length)
-            {
-                if (AnnexBNalReader.Read(data.Span, ref offset, complete: true, out Range unit) != OperationStatus.Done)
-                {
-                    throw new InvalidDataException("The HEVC Annex B start code or NAL unit is missing.");
-                }
-                yield return new NalPayload(data[unit]);
-            }
         }
 
         public int Type { get; }
@@ -126,24 +109,10 @@ namespace Mediana.Codecs.Hevc
                 throw new InvalidDataException("Invalid NAL length field size.");
             }
             List<NalPayload> units = new List<NalPayload>();
-            int offset = 0;
-            while (offset < data.Length)
+            HevcNalUnitReader reader = new(data, lengthSize);
+            while (reader.TryRead(out HevcNalHeader header, out ReadOnlyMemory<byte> unit))
             {
-                if (lengthSize > data.Length - offset)
-                {
-                    throw new InvalidDataException("Truncated HEVC NAL length field.");
-                }
-                uint length = 0;
-                for (int index = 0; index < lengthSize; index++)
-                {
-                    length = (length << 8) | data.Span[offset++];
-                }
-                if (length > data.Length - offset)
-                {
-                    throw new InvalidDataException("HEVC NAL length exceeds its access unit.");
-                }
-                units.Add(new NalPayload(data.Slice(offset, (int)length)));
-                offset += (int)length;
+                units.Add(new NalPayload(unit, header));
             }
 
             return units;

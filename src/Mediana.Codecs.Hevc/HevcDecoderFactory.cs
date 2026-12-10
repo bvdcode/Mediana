@@ -63,13 +63,10 @@ namespace Mediana.Codecs.Hevc
             {
                 return StartCodeUnitKind.Incomplete;
             }
-            if (!HevcNalHeader.TryRead(unit, out HevcNalHeader header))
+            HevcNalHeader header = HevcNalHeader.Read(unit);
+            if (!header.IsBaseLayer)
             {
-                throw new InvalidDataException("Invalid HEVC Annex B NAL header.");
-            }
-            if (header.Layer != 0)
-            {
-                throw new UnsupportedHevcFeatureException("multilayer HEVC");
+                return StartCodeUnitKind.Other;
             }
             if (header.IsVcl)
             {

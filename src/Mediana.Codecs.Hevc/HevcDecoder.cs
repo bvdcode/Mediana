@@ -33,6 +33,7 @@ namespace Mediana.Codecs.Hevc
                 HevcAccessUnit unit = HevcAccessUnitReader.Read(input.Data, configuration, options, cancellationToken);
                 string? reason = unit.Configuration.GetUnsupportedReason();
                 if (reason is not null) { throw new NotSupportedException(reason); }
+                if (unit.ContainsOtherLayerPicture) { ReportNotices(HevcCompatibilityNotice.AdditionalCodedLayers); }
                 if (unit.Slices.Count != 0) { DecodePicture(unit.Slices, input, cancellationToken); }
                 if (unit.EndSequence || unit.EndStream)
                 {
@@ -69,12 +70,7 @@ namespace Mediana.Codecs.Hevc
             }
             HevcReferenceSet selected = references.Select(first.References, order, log2Order);
             SequenceParameters sequence = first.Picture.Sequence;
-            if (options.WarningHandler is not null)
-            {
-                HevcCompatibilityNotice notices = (sequence.CompatibilityNotices | first.Picture.CompatibilityNotices) & ~reportedNotices;
-                HevcSyntax.ReportCompatibilityNotices(notices, options.WarningHandler);
-                reportedNotices |= notices;
-            }
+            ReportNotices(sequence.CompatibilityNotices | first.Picture.CompatibilityNotices);
             BumpBeforeDecode(sequence);
             pictures ??= new(allocator);
             HevcReferencePicture picture = pictures.Decode(slices, selected, order, cancellationToken);
@@ -95,6 +91,15 @@ namespace Mediana.Codecs.Hevc
                 if (!stored) { picture.Dispose(); }
                 if (!queued) { frame?.Dispose(); }
             }
+        }
+
+        private void ReportNotices(HevcCompatibilityNotice notices)
+        {
+            notices &= ~reportedNotices;
+            if (notices == HevcCompatibilityNotice.None || options.WarningHandler is null) { return; }
+
+            HevcSyntax.ReportCompatibilityNotices(notices, options.WarningHandler);
+            reportedNotices |= notices;
         }
 
         private void BumpBeforeDecode(SequenceParameters sequence)

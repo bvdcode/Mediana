@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Containers.Mp4;
 using Mediana.Core;
 using Mediana.Core.Memory;
@@ -26,7 +27,7 @@ namespace Mediana.Codecs.Hevc.Tests
                 sequence.CompatibilityNotices);
             if (legacySequence)
             {
-                Assert.Throws<UnsupportedHevcFeatureException>(() => SequenceParameters.Read(sequenceNal, 1_000_000));
+                Assert.Throws<InvalidDataException>(() => SequenceParameters.Read(sequenceNal, 1_000_000));
             }
 
             Dictionary<int, SequenceParameters> sequences = new() { [sequence.Id] = sequence };
@@ -49,6 +50,54 @@ namespace Mediana.Codecs.Hevc.Tests
             NalPayload missingStopBit = new(Convert.FromHexString("4401c190958117c6dfffff00"));
             Assert.Throws<UnsupportedHevcFeatureException>(() => PictureParameters.Read(screenContent, sequences, MediaValidationMode.Compatible));
             Assert.Throws<InvalidDataException>(() => PictureParameters.Read(missingStopBit, sequences, MediaValidationMode.Compatible));
+        }
+
+        [Fact]
+        public async Task OtherLayersLeaveLengthPrefixedBaseParametersIntactAndCountTowardsPacketLimits()
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "main8.mp4")));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator);
+            ReadOnlyMemory<byte> original = reader.Streams[0].Configuration;
+            HevcDecoderConfiguration record = HevcDecoderConfiguration.Read(original);
+            using MemoryStream layered = new();
+            layered.Write(original.Span[..(HevcDecoderConfiguration.HeaderBytes - 1)]);
+            layered.WriteByte(2);
+            WriteParameterArray(layered, Assert.Single(record.Arrays, array => array.Type == 33));
+            WriteParameterArray(layered, Assert.Single(record.Arrays, array => array.Type == 34));
+            HevcDecoderOptions options = new();
+            HevcConfiguration configuration = HevcConfiguration.Read(layered.ToArray(), options);
+            Assert.Single(configuration.Sequences);
+            PictureParameters picture = Assert.Single(configuration.Pictures.Values);
+
+            using MediaPacket packet = await reader.ReadPacketAtAsync(0, 0);
+            Assert.Equal(4, configuration.LengthSize);
+            byte[] codedLayer = [0, 0, 0, 3, 0x26, 9, 0x80];
+            byte[] packetBytes = new byte[packet.Data.Length + codedLayer.Length];
+            packet.Data.Span.CopyTo(packetBytes);
+            codedLayer.CopyTo(packetBytes, packet.Data.Length);
+            HevcAccessUnit unit = HevcAccessUnitReader.Read(packetBytes, configuration, options, default);
+
+            Assert.True(unit.ContainsOtherLayerPicture);
+            Assert.Same(picture, Assert.Single(unit.Slices).Picture);
+            int originalCount = NalPayload.ReadLengthPrefixed(packet.Data, configuration.LengthSize).Count;
+            Assert.Throws<NotSupportedException>(() => HevcAccessUnitReader.Read(packetBytes, configuration,
+                options with { MaxNalsPerPacket = originalCount }, default));
+        }
+
+        private static void WriteParameterArray(MemoryStream target, HevcNalArray array)
+        {
+            byte[] baseLayer = Assert.Single(array.Units).ToArray();
+            Span<byte> length = stackalloc byte[2];
+            target.WriteByte((byte)array.Type);
+            target.WriteByte(0);
+            target.WriteByte(2);
+            BinaryPrimitives.WriteUInt16BigEndian(length, checked((ushort)baseLayer.Length));
+            target.Write(length);
+            target.Write(baseLayer);
+            target.Write(length);
+            baseLayer[1] |= 8;
+            target.Write(baseLayer);
         }
 
         [Fact]
