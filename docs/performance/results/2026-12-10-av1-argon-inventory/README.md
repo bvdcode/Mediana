@@ -97,6 +97,19 @@ budget per stream. Across both selections, 18 of the 252 Stress inputs have
 complete native output checks against the packaged digests.
 [Additional Stress checks](stress-next.jsonl) · [Run metadata](stress-next.metadata.json)
 
+The next ten smallest unchecked inputs in each profile all reach EOF on
+Mediana `1c49a47f`. All 1,620 shown pictures match their packaged digests.
+Two independent processes share logical CPUs 8 and 10 with a 600-second
+budget per stream. The three selections cover 48 of 252 Stress inputs.
+
+| Group | Inputs | Matching pictures |
+| --- | ---: | ---: |
+| `profile0_stress` | 10 | 550 |
+| `profile1_stress` | 10 | 560 |
+| `profile2_stress` | 10 | 510 |
+
+[Stress checks](stress-followup.jsonl) · [Run metadata](stress-followup.metadata.json)
+
 ### Paired 8K decode
 
 Three alternating fresh-process pairs decode all 40 pictures from
