@@ -157,8 +157,8 @@ namespace Mediana.Codecs.Av1
         }
         private static void Dct4(Span<int> values, int maximum)
         {
-            int first = Round((long)(values[0] + values[2]) * 2896);
-            int second = Round((long)(values[0] - values[2]) * 2896);
+            int first = Round((long)(values[0] + values[2]) * CosPiOverFour);
+            int second = Round((long)(values[0] - values[2]) * CosPiOverFour);
             int third = Round((long)values[1] * 1567 - (long)values[3] * 3784);
             int fourth = Round((long)values[1] * 3784 + (long)values[3] * 1567);
             Validate(first, maximum); Validate(second, maximum); Validate(third, maximum); Validate(fourth, maximum);

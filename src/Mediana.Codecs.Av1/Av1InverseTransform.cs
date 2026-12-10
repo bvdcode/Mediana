@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Numerics;
-
 namespace Mediana.Codecs.Av1
 {
     internal static partial class Av1InverseTransform
     {
+        private const int CosPiOverFour = 2896;
+
         internal static void Inverse(Span<int> values, int width, int height, int type, int bitDepth = 8)
         {
-            int rowMaximum = Maximum(bitDepth switch
-            {
-                8 => 16,
-                10 => 18,
-                12 => 20,
-                _ => throw new ArgumentOutOfRangeException(nameof(bitDepth))
-            });
+            int rowMaximum = RowMaximum(bitDepth);
             int columnMaximum = Maximum(Math.Max(bitDepth + 6, 16));
             int horizontal = Horizontal(type);
             int vertical = Vertical(type);
@@ -25,21 +19,14 @@ namespace Mediana.Codecs.Av1
             {
                 throw new ArgumentException("The AV1 transform geometry is invalid.", nameof(values));
             }
-            int rowShift = (width, height) switch
-            {
-                (4, 4) or (4, 8) or (8, 4) => 0,
-                (8, 8) or (8, 16) or (16, 8) or (16, 32) or (32, 16) or (32, 64) or (64, 32) or
-                    (4, 16) or (16, 4) => 1,
-                (16, 16) or (32, 32) or (64, 64) or (8, 32) or (32, 8) or (16, 64) or (64, 16) => 2,
-                _ => throw new ArgumentException("The AV1 transform geometry is invalid.", nameof(values))
-            };
-            bool scaleRectangle = Math.Abs(BitOperations.Log2((uint)width) - BitOperations.Log2((uint)height)) == 1;
+            int rowShift = RowShift(width, height);
+            bool scaleRectangle = NeedsRectangularScaling(width, height);
             for (int row = 0; row < height; row++)
             {
                 Span<int> samples = values.Slice(row * width, width);
                 if (scaleRectangle)
                 {
-                    for (int index = 0; index < width; index++) { samples[index] = Round((long)samples[index] * 2896); }
+                    for (int index = 0; index < width; index++) { samples[index] = Round((long)samples[index] * CosPiOverFour); }
                 }
                 TransformInRange(samples, horizontal, rowMaximum);
                 for (int index = 0; index < width; index++)
@@ -72,6 +59,24 @@ namespace Mediana.Codecs.Av1
             }
         }
 
+        internal static void InverseDctDcOnly(Span<int> values, Av1TransformSize size, int bitDepth)
+        {
+            int rowMaximum = RowMaximum(bitDepth);
+            int columnMaximum = Maximum(Math.Max(bitDepth + 6, 16));
+            int rowShift = RowShift(size.Width, size.Height);
+            int dc = values[0];
+            if (NeedsRectangularScaling(size.Width, size.Height))
+            {
+                dc = Round((long)dc * CosPiOverFour);
+            }
+            dc = Round((long)dc * CosPiOverFour);
+            Validate(dc, rowMaximum);
+            dc = Clip(Round(dc, rowShift), columnMaximum);
+            dc = Round((long)dc * CosPiOverFour);
+            Validate(dc, columnMaximum);
+            values.Fill(Round(dc, 4));
+        }
+
         internal static void Transform(Span<int> values, int type, int precision = 16)
         {
             TransformInRange(values, type, Maximum(precision));
@@ -98,6 +103,26 @@ namespace Mediana.Codecs.Av1
                 default: throw new ArgumentOutOfRangeException(nameof(type));
             }
         }
+
+        private static int RowMaximum(int bitDepth) => Maximum(bitDepth switch
+        {
+            8 => 16,
+            10 => 18,
+            12 => 20,
+            _ => throw new ArgumentOutOfRangeException(nameof(bitDepth))
+        });
+
+        private static int RowShift(int width, int height) => (width, height) switch
+        {
+            (4, 4) or (4, 8) or (8, 4) => 0,
+            (8, 8) or (8, 16) or (16, 8) or (16, 32) or (32, 16) or (32, 64) or (64, 32) or
+                (4, 16) or (16, 4) => 1,
+            (16, 16) or (32, 32) or (64, 64) or (8, 32) or (32, 8) or (16, 64) or (64, 16) => 2,
+            _ => throw new ArgumentException("The AV1 transform geometry is invalid.")
+        };
+
+        private static bool NeedsRectangularScaling(int width, int height) =>
+            width == height * 2 || height == width * 2;
 
         private static int Horizontal(int type) => type switch
         {

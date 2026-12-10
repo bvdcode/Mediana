@@ -7,18 +7,17 @@ namespace Mediana.Codecs.Av1
 {
     internal ref partial struct Av1TileDecoder<T> where T : unmanaged, IBinaryInteger<T>
     {
-        private void Coefficients(int plane, int x4, int y4, int blockWidth, int blockHeight, bool skip, int mode, scoped Span<int> quant, bool inter = false, int lumaRow = 0, int lumaColumn = 0, int transformWidth = 4, int transformHeight = 4)
+        private bool ReadResidual(int plane, int x4, int y4, int blockWidth, int blockHeight, bool skip, int mode, scoped Span<int> quant, bool inter, int lumaRow, int lumaColumn, Av1TransformSize size)
         {
-            quant.Clear();
-            Av1TransformSize size = new(transformWidth, transformHeight);
             int planeType = plane == 0 ? 0 : 1;
             int context = CoefficientSkipContext(plane, x4, y4, blockWidth, blockHeight, size);
             if (skip || symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.AllZeroOffset + size.Context * 39 + context * 3, 3)) != 0)
             {
                 StoreCoefficientContext(plane, x4, y4, size, 0, 0);
                 StoreTransform(plane, x4, y4, size, 0);
-                return;
+                return false;
             }
+            quant.Clear();
             int transform = ReadTransform(plane, mode, inter, x4, y4, lumaRow, lumaColumn, size);
             ReadOnlySpan<byte> matrix = quantization.Matrix.Weights(plane, size, transform, lossless);
             StoreTransform(plane, x4, y4, size, transform);
@@ -116,6 +115,11 @@ namespace Mediana.Codecs.Av1
                 quant[position] = Av1Quantization.Dequantize(level, multiplier, negative, dequantizationShift, SampleBitDepth);
             }
             StoreCoefficientContext(plane, x4, y4, size, (byte)Math.Min(63, total), dc);
+            if (end == 1 && transform == 0 && !lossless)
+            {
+                Av1InverseTransform.InverseDctDcOnly(quant, size, SampleBitDepth);
+                return true;
+            }
             if (size.Width != size.CodedWidth)
             {
                 for (int row = size.CodedHeight - 1; row >= 0; row--)
@@ -132,6 +136,7 @@ namespace Mediana.Codecs.Av1
             {
                 Av1InverseTransform.Inverse(quant, size.Width, size.Height, transform, SampleBitDepth);
             }
+            return true;
         }
 
         private int ReadCoefficientEscape()
