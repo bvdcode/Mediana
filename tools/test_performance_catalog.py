@@ -185,7 +185,14 @@ class PerformanceCatalogTests(unittest.TestCase):
                     )
                 )
                 for row in selected:
-                    self.assertRegex(row["output_sha256"], r"^[0-9a-f]{64}$")
+                    if "output_md5" in row:
+                        comparison = next(
+                            item for item in checked if item["repetition"] == row["repetition"]
+                        )
+                        self.assertRegex(row["output_md5"], r"^[0-9a-f]{32}$")
+                        self.assertEqual(row["output_md5"], comparison["expected_output_md5"])
+                    else:
+                        self.assertRegex(row["output_sha256"], r"^[0-9a-f]{64}$")
                 for metric in ("elapsed_seconds", "cpu_seconds", "peak_rss_bytes"):
                     self.assertEqual(
                         float(getattr(result, f"{engine}_{metric}")),

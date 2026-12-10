@@ -80,5 +80,5 @@ measured [WebM clock rounding](../2026-12-10-vp9-interpolation/clocks.jsonl).
 | Xiph Foreman, opaque CIF 8-bit 4:4:4 | 300 | 0.480 s / 0.481 s / 57.8 MB | 1.149 s / 1.149 s / 22.9 MB | 2.39× |
 | UVG Bosphorus, opaque 1080p 10-bit 4:2:0 | 120 | 3.221 s / 3.222 s / 141.0 MB | 5.568 s / 5.568 s / 57.7 MB | 1.73× |
 
-[Process measurements](reference-measurements.jsonl) · [Validation](reference-validation.jsonl) ·
+[Process measurements](measurements.jsonl) · [Validation](validation.jsonl) ·
 [Commands and input fingerprints](reference-metadata.json)

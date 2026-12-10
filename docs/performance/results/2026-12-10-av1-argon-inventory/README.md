@@ -124,7 +124,7 @@ MD5 output. Each of the six runs matches the Argon digest.
 | AOMedia aomdec | 75.828 s | 75.829 s | 1022.5 MB |
 | Mediana | 228.674 s | 229.723 s | 606.1 MB |
 
-[Measurements](stress-test82775-measurements.jsonl) · [Input and expected digest](stress-test82775-check.json)
+[Measurements](measurements.jsonl) · [Validation](validation.jsonl) · [Input and expected digest](stress-test82775-check.json)
 
 ## Coded-row decoder Stress checkpoint
 

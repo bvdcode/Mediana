@@ -62,9 +62,9 @@ The mono fixture lasts 0.64 seconds and its whole-process time includes startup.
 [Before/after measurement runs](before-after-measurements.jsonl) ·
 [Before/after commands](before-after-metadata.json) ·
 [Before/after validation](before-after-validation.jsonl) ·
-[FFmpeg measurement runs](against-ffmpeg-measurements.jsonl) ·
+[FFmpeg measurement runs](measurements.jsonl) ·
 [FFmpeg comparison commands](against-ffmpeg-metadata.json) ·
-[FFmpeg comparison validation](against-ffmpeg-validation.jsonl)
+[FFmpeg comparison validation](validation.jsonl)
 
 ## Original native FLAC files
 

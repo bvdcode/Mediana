@@ -68,7 +68,7 @@ changes the presentation times by at most 0.501 ms.
 | UVG Bosphorus, 1080p 10-bit 4:2:0 | 120 | 3.272 s / 3.278 s / 140.9 MB | 5.760 s / 5.761 s / 58.6 MB | 1.76× |
 | UVG Bosphorus, 540p 12-bit 4:4:4 | 120 | 1.542 s / 1.543 s / 96.1 MB | 2.484 s / 2.488 s / 39.6 MB | 1.61× |
 
-[Process measurements](reference-measurements.jsonl) · [Validation](reference-validation.jsonl) ·
+[Process measurements](measurements.jsonl) · [Validation](validation.jsonl) ·
 [Commands](reference-metadata.json) · [Clock differences](clocks.jsonl)
 
 ## Original FATE inputs

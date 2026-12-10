@@ -44,7 +44,7 @@ lists medians as CPU ms / elapsed ms / peak RSS MB.
 Every pair produces identical PCM. The legacy outputs are 44,669,952 and
 72,502,272 bytes, respectively. Mediana uses 1.97× and 2.09× the reference CPU
 time and 38% and 39% of its peak RSS.
-[Measurements](final-measurements.jsonl) · [Validation](final-validation.jsonl) ·
+[Measurements](measurements.jsonl) · [Validation](validation.jsonl) ·
 [Commands and fingerprints](final-metadata.json)
 
 ## Ogg page checksums
