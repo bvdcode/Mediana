@@ -47,9 +47,8 @@ namespace Mediana.Tests
         private static int VerifyPicture(DecodedPicture picture, ReadOnlySpan<byte> reference, int order, string name)
         {
             SequenceParameters sequence = picture.Sequence;
-            int sampleBytes = (sequence.BitDepth + 7) / 8;
-            int lumaSize = sequence.VisibleWidth * sequence.VisibleHeight * sampleBytes;
-            int chromaSize = sequence.VisibleWidth / sequence.SubWidthC * (sequence.VisibleHeight / sequence.SubHeightC) * sampleBytes;
+            int lumaSize = sequence.VisibleWidth * sequence.VisibleHeight * ((sequence.LumaBitDepth + 7) / 8);
+            int chromaSize = sequence.VisibleWidth / sequence.SubWidthC * (sequence.VisibleHeight / sequence.SubHeightC) * ((sequence.ChromaBitDepth + 7) / 8);
             int frameSize = lumaSize + 2 * chromaSize, offset = checked(order * frameSize);
             for (int component = 0; component < 3; component++)
             {
@@ -60,6 +59,7 @@ namespace Mediana.Tests
                     2 => picture.Cr ?? throw new InvalidDataException("Missing reference Cr."),
                     _ => throw new ArgumentOutOfRangeException(nameof(component))
                 };
+                int sampleBytes = (plane.BitDepth + 7) / 8;
                 int scaleX = component == 0 ? 1 : sequence.SubWidthC, scaleY = component == 0 ? 1 : sequence.SubHeightC;
                 int width = sequence.VisibleWidth / scaleX, height = sequence.VisibleHeight / scaleY;
                 for (int y = 0; y < height; y++)
@@ -67,12 +67,7 @@ namespace Mediana.Tests
                     for (int x = 0; x < width; x++)
                     {
                         int sourceX = x + sequence.CropLeft / scaleX, sourceY = y + sequence.CropTop / scaleY;
-                        int actual = sequence.BitDepth switch
-                        {
-                            8 => plane.ReadByteView.Row(sourceY)[sourceX],
-                            10 => plane.ReadWordView.Row(sourceY)[sourceX],
-                            _ => throw new InvalidDataException("Unsupported reference precision.")
-                        };
+                        int actual = sampleBytes == 1 ? plane.ReadByteView.Row(sourceY)[sourceX] : plane.ReadWordView.Row(sourceY)[sourceX];
                         int wanted = sampleBytes == 1 ? reference[offset] : BinaryPrimitives.ReadUInt16LittleEndian(reference[offset..]);
                         if (actual != wanted)
                         { throw new InvalidDataException($"HEVC {name}, POC {order}, component {component} at {x},{y}: {actual}, expected {wanted}."); }

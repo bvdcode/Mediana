@@ -63,6 +63,12 @@ unsigned 16-bit words. `GetRow` returns bytes.
 Use `MemoryMarshal.Cast<byte, ushort>` to read these samples. Plane stride can
 retain coded padding after cropping.
 
+For YUV with different luma and chroma precisions, use
+`PlanarVideoPixelFormat.GetPlaneBitDepth` and the corresponding
+`Planes[index].BytesPerElement`. Each plane keeps its own byte or word
+storage. The shared sRGB converter and YUV420 preparation handle both
+precisions directly.
+
 The supported Range Extensions tools include coding-unit chroma QP offsets,
 cross-component residual prediction, transform skip rotation and contexts,
 implicit and explicit RDPCM, persistent Rice adaptation, high-precision

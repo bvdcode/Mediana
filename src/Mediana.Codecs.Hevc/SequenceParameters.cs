@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -12,7 +13,7 @@ namespace Mediana.Codecs.Hevc
     /// <remarks>
     /// Width/Height are coded luma dimensions without CTB padding. CropLeft/CropTop are
     /// luma sample offsets; VisibleWidth/VisibleHeight exclude the conformance window.
-    /// Bit depth is shared by all present components.
+    /// Luma and chroma retain their individually signalled precision.
     /// </remarks>
     internal class SequenceParameters
     {
@@ -25,7 +26,9 @@ namespace Mediana.Codecs.Hevc
         public int CropTop { get; private set; }
         public int VisibleWidth { get; private set; }
         public int VisibleHeight { get; private set; }
-        public int BitDepth { get; private set; }
+        public int LumaBitDepth { get; private set; }
+        public int ChromaBitDepth { get; private set; }
+        public VideoPixelFormat? PixelFormat { get; private set; }
         public int ChromaFormat { get; private set; }
         public int SubWidthC => ChromaFormat switch
         {
@@ -58,7 +61,9 @@ namespace Mediana.Codecs.Hevc
         public bool TemporalMvpEnabled { get; private set; }
         public bool StrongIntraSmoothing { get; private set; }
         public HevcSequenceRangeExtension RangeExtension { get; private set; }
-        public HevcTransformPrecision TransformPrecision { get; private set; }
+        private HevcTransformPrecision LumaPrecision { get; set; }
+        private HevcTransformPrecision ChromaPrecision { get; set; }
+        public HevcTransformPrecision TransformPrecision(int component) => component == 0 ? LumaPrecision : ChromaPrecision;
         public ScalingLists Scaling { get; private set; } = ScalingLists.Flat;
         public VideoInformation Video { get; private set; } = new VideoInformation();
 
@@ -81,11 +86,12 @@ namespace Mediana.Codecs.Hevc
                 throw new UnsupportedHevcFeatureException("separate HEVC colour planes");
             }
             sps.ReadDimensions(reader, maximumPixels);
-            sps.BitDepth = HevcSyntax.Ue(reader, 8, "bit_depth_luma_minus8") + 8;
-            int chromaDepth = HevcSyntax.Ue(reader, 8, "bit_depth_chroma_minus8") + 8;
-            if ((sps.ChromaFormat != 0 && sps.BitDepth != chromaDepth) || !HevcSamplePrecision.IsSupported(sps.BitDepth))
+            sps.LumaBitDepth = HevcSyntax.Ue(reader, 8, "bit_depth_luma_minus8") + 8;
+            sps.ChromaBitDepth = HevcSyntax.Ue(reader, 8, "bit_depth_chroma_minus8") + 8;
+            if (!HevcSamplePrecision.IsSupported(sps.LumaBitDepth) ||
+                (sps.ChromaFormat != 0 && !HevcSamplePrecision.IsSupported(sps.ChromaBitDepth)))
             {
-                throw new UnsupportedHevcFeatureException("HEVC bit depths other than equal 8/10/12/14/16-bit components");
+                throw new UnsupportedHevcFeatureException("HEVC component depths other than 8/10/12/14/16 bits");
             }
 
             int log2Poc = HevcSyntax.Ue(reader, 12, "log2_max_pic_order_cnt_lsb_minus4") + 4;
@@ -118,8 +124,10 @@ namespace Mediana.Codecs.Hevc
                 sps.Video = VideoInformation.Read(reader, subLayers);
             }
             sps.RangeExtension = HevcSyntax.ReadSequenceExtensions(reader);
-            sps.TransformPrecision = new(sps.BitDepth, sps.RangeExtension.ExtendedPrecision);
+            sps.LumaPrecision = new(sps.LumaBitDepth, sps.RangeExtension.ExtendedPrecision);
+            sps.ChromaPrecision = new(sps.ChromaBitDepth, sps.RangeExtension.ExtendedPrecision);
             HevcSyntax.TrailingBits(reader);
+            sps.PixelFormat = HevcVideoFormat.ResolvePixelFormat(sps);
             return sps;
         }
 

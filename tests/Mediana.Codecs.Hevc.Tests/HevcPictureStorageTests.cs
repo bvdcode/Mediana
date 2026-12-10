@@ -29,7 +29,7 @@ namespace Mediana.Codecs.Hevc.Tests
             using (DecodedPicture picture = new(sequence, allocator))
             using (MediaBuffer buffer = picture.PublishPixels())
             {
-                if (sequence.BitDepth == 8) { Assert.Throws<InvalidOperationException>(() => picture.Luma.ByteView.Samples.Clear()); }
+                if (sequence.LumaBitDepth == 8) { Assert.Throws<InvalidOperationException>(() => picture.Luma.ByteView.Samples.Clear()); }
                 else { Assert.Throws<InvalidOperationException>(() => picture.Luma.WordView.Samples.Clear()); }
                 Assert.Throws<InvalidOperationException>(() => picture.Luma.Neighbour(0, 0));
             }

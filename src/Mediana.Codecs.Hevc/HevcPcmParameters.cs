@@ -15,7 +15,7 @@ namespace Mediana.Codecs.Hevc
         {
             int lumaDepth = reader.Read(4) + 1;
             int chromaDepth = reader.Read(4) + 1;
-            if (lumaDepth > sequence.BitDepth || (sequence.ChromaFormat != 0 && chromaDepth > sequence.BitDepth))
+            if (lumaDepth > sequence.LumaBitDepth || (sequence.ChromaFormat != 0 && chromaDepth > sequence.ChromaBitDepth))
             {
                 throw new InvalidDataException("HEVC PCM sample depth exceeds the picture sample depth.");
             }

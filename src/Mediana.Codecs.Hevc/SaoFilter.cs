@@ -77,7 +77,9 @@ namespace Mediana.Codecs.Hevc
                 if (component == 0 ? currentSlice.SaoLuma : currentSlice.SaoChroma)
                 {
                     int offsetShift = component == 0 ? currentSlice.Picture.SaoLumaOffsetShift : currentSlice.Picture.SaoChromaOffsetShift;
-                    parameters[current + component] = SaoParameters.Read(reader, component, currentSlice.Picture.Sequence.BitDepth,
+                    SequenceParameters sequence = currentSlice.Picture.Sequence;
+                    int depth = component == 0 ? sequence.LumaBitDepth : sequence.ChromaBitDepth;
+                    parameters[current + component] = SaoParameters.Read(reader, component, depth,
                         component == 2 ? parameters[current + 1] : default, offsetShift);
                 }
             }
@@ -108,23 +110,22 @@ namespace Mediana.Codecs.Hevc
             switch (plane.BitDepth)
             {
                 case 8:
-                    ApplyPlane<byte>(plane.ByteView, blocks, component);
+                    ApplyPlane<byte>(plane.ByteView, blocks, component, plane.BitDepth);
                     break;
                 case 10:
                 case 12:
                 case 14:
                 case 16:
-                    ApplyPlane<ushort>(plane.WordView, blocks, component);
+                    ApplyPlane<ushort>(plane.WordView, blocks, component, plane.BitDepth);
                     break;
                 default:
                     throw new InvalidOperationException("Unsupported component sample depth.");
             }
         }
 
-        private void ApplyPlane<TSample>(SamplePlaneView<TSample> plane, CodingBlockMap blocks, int component)
+        private void ApplyPlane<TSample>(SamplePlaneView<TSample> plane, CodingBlockMap blocks, int component, int depth)
             where TSample : unmanaged, IBinaryInteger<TSample>
         {
-            int depth = slice.Picture.Sequence.BitDepth;
             int scaleX = component == 0 ? 1 : slice.Picture.Sequence.SubWidthC;
             int scaleY = component == 0 ? 1 : slice.Picture.Sequence.SubHeightC;
             int ctbWidth = (1 << slice.Picture.Sequence.Log2Ctb) / scaleX;

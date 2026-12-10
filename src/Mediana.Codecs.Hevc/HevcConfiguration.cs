@@ -99,8 +99,8 @@ namespace Mediana.Codecs.Hevc
             }
             foreach (SequenceParameters sequence in Sequences.Values)
             {
-                if (HevcVideoFormat.GetPixelFormat(sequence) is null) { return "The HEVC sample layout is not supported."; }
-                if (sequence.Video.ChromaLocation != sequence.Video.BottomChromaLocation)
+                if (sequence.PixelFormat is null) { return "The HEVC sample layout is not supported."; }
+                if (HevcVideoFormat.HasDifferentFieldChromaLocations(sequence))
                 { return "Different top and bottom chroma locations are not represented in progressive HEVC video output."; }
             }
             return null;

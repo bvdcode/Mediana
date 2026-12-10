@@ -13,32 +13,32 @@ namespace Mediana.Codecs.Hevc
             for (int direction = 0; direction < 2; direction++)
             {
                 bool vertical = direction == 0;
-                switch (picture.Sequence.BitDepth)
+                if (picture.Luma.BitDepth == 8)
                 {
-                    case 8:
-                        LumaEdges<byte, ByteSampleFormat>(picture.Luma.ByteView, slice, blocks, motion, vertical);
-
-                        if (picture.Cb is not null && picture.Cr is not null)
-                        {
-                            ChromaEdges<byte, ByteSampleFormat>(picture.Cb.ByteView, slice, blocks, motion, vertical, slice.Picture.CbQpOffset);
-                            ChromaEdges<byte, ByteSampleFormat>(picture.Cr.ByteView, slice, blocks, motion, vertical, slice.Picture.CrQpOffset);
-                        }
-                        break;
-                    case 10:
-                    case 12:
-                    case 14:
-                    case 16:
-                        LumaEdges<ushort, WordSampleFormat>(picture.Luma.WordView, slice, blocks, motion, vertical);
-
-                        if (picture.Cb is not null && picture.Cr is not null)
-                        {
-                            ChromaEdges<ushort, WordSampleFormat>(picture.Cb.WordView, slice, blocks, motion, vertical, slice.Picture.CbQpOffset);
-                            ChromaEdges<ushort, WordSampleFormat>(picture.Cr.WordView, slice, blocks, motion, vertical, slice.Picture.CrQpOffset);
-                        }
-                        break;
-                    default:
-                        throw new InvalidOperationException("Unsupported component sample depth.");
+                    LumaEdges<byte, ByteSampleFormat>(picture.Luma.ByteView, slice, blocks, motion, vertical);
                 }
+                else
+                {
+                    LumaEdges<ushort, WordSampleFormat>(picture.Luma.WordView, slice, blocks, motion, vertical);
+                }
+                if (picture.Cb is SamplePlane cb && picture.Cr is SamplePlane cr)
+                {
+                    ApplyChroma(cb, slice, blocks, motion, vertical, slice.Picture.CbQpOffset);
+                    ApplyChroma(cr, slice, blocks, motion, vertical, slice.Picture.CrQpOffset);
+                }
+            }
+        }
+
+        private static void ApplyChroma(SamplePlane plane, HevcSliceHeader slice, CodingBlockMap blocks, HevcMotionField? motion,
+            bool vertical, int qpOffset)
+        {
+            if (plane.BitDepth == 8)
+            {
+                ChromaEdges<byte, ByteSampleFormat>(plane.ByteView, slice, blocks, motion, vertical, qpOffset);
+            }
+            else
+            {
+                ChromaEdges<ushort, WordSampleFormat>(plane.WordView, slice, blocks, motion, vertical, qpOffset);
             }
         }
 
@@ -77,7 +77,7 @@ namespace Mediana.Codecs.Hevc
             int strength = HevcBoundaryStrength.Get(blocks, motion, x, y, vertical);
             if (strength == 0) { return; }
             int qp = (blocks.Qp(x, y) + blocks.Qp(px, py) + 1) >> 1;
-            int depth = slice.Picture.Sequence.BitDepth;
+            int depth = slice.Picture.Sequence.LumaBitDepth;
             int beta = DeblockingThresholds.Beta(qp + slice.BetaOffset, depth);
             int tc = DeblockingThresholds.Tc(qp + 2 * (strength - 1) + slice.TcOffset, depth);
             if ((beta == 0) || (tc == 0))
@@ -181,7 +181,7 @@ namespace Mediana.Codecs.Hevc
             }
             if (HevcBoundaryStrength.Get(blocks, motion, x, y, x != px) != 2) { return 0; }
             int qp = ((blocks.Qp(x, y) + blocks.Qp(px, py) + 1) >> 1) + qpOffset;
-            int depth = slice.Picture.Sequence.BitDepth;
+            int depth = slice.Picture.Sequence.ChromaBitDepth;
             return DeblockingThresholds.Tc(QuantizationMath.Chroma(qp, current.Picture.Sequence.ChromaFormat) + 2 + current.TcOffset, depth);
         }
 
@@ -191,7 +191,7 @@ namespace Mediana.Codecs.Hevc
             where TSample : unmanaged
             where TFormat : struct, ISampleFormat<TSample>
         {
-            int depth = slice.Picture.Sequence.BitDepth;
+            int depth = slice.Picture.Sequence.ChromaBitDepth;
             int scaleX = slice.Picture.Sequence.SubWidthC;
             int scaleY = slice.Picture.Sequence.SubHeightC;
             int px = vertical ? (x * scaleX) - 1 : x * scaleX;

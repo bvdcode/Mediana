@@ -21,7 +21,6 @@ namespace Mediana.Codecs.Hevc
         private const uint InitialGroupLevels = 0x55555555;
         private const uint GreaterOneLevelMask = 0xAAAAAAAA;
         private readonly HevcSequenceRangeExtension range = picture.Sequence.RangeExtension;
-        private readonly HevcTransformPrecision precision = picture.Sequence.TransformPrecision;
         private readonly bool fullResolutionChroma = picture.Sequence.ChromaFormat == 3;
 
         public (bool Skip, HevcRdpcmDirection Rdpcm) Read(Span<int> coefficients, int log2Size, int component, int intraMode, bool bypass)
@@ -57,6 +56,7 @@ namespace Mediana.Codecs.Hevc
             codedGroups.Clear();
             int groupWidth = size / 4;
             int previousGreater = 1;
+            HevcTransformPrecision precision = picture.Sequence.TransformPrecision(component);
             Span<int> positions = stackalloc int[16];
             for (int group = last / 16; group >= 0; group--)
             {
@@ -80,7 +80,7 @@ namespace Mediana.Codecs.Hevc
                 if (count != 0)
                 {
                     ReadLevels(output, scan.Slice(group * 16, 16), positions.Slice(0, count), group, component,
-                        hideSign, riceClass, ref previousGreater);
+                        hideSign, riceClass, precision, ref previousGreater);
                 }
             }
 
@@ -108,7 +108,7 @@ namespace Mediana.Codecs.Hevc
         }
 
         private void ReadLevels(Span<int> output, ReadOnlySpan<int> scan, ReadOnlySpan<int> positions,
-            int group, int component, bool hideSign, int riceClass, ref int previousGreater)
+            int group, int component, bool hideSign, int riceClass, HevcTransformPrecision precision, ref int previousGreater)
         {
             uint levels = ReadGreaterFlags(positions.Length, group, component, ref previousGreater, out int firstGreater);
             if (range.BypassAlignment && HasEscapeData(positions.Length, levels, firstGreater))

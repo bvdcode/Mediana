@@ -33,6 +33,10 @@ namespace Mediana.Images.Heif.Hevc
                     break;
                 case 33:
                     SequenceParameters sequence = SequenceParameters.Read(unit, options.MaxPixels);
+                    if (sequence.ChromaFormat != 0 && sequence.LumaBitDepth != sequence.ChromaBitDepth)
+                    {
+                        throw new UnsupportedHeicFeatureException("unequal HEVC luma and chroma sample precision");
+                    }
                     if (!sequences.TryAdd(sequence.Id, sequence))
                     {
                         throw new InvalidDataException("Duplicate HEVC SPS identifier.");

@@ -17,8 +17,6 @@ namespace Mediana.Codecs.Hevc
         PictureParameters parameters, QuantizationGroup quantization, ReconstructionWorkspace workspace,
         CodingBlockMap blocks, PicturePartitions? partitions = null)
     {
-        private readonly HevcTransformPrecision precision = parameters.Sequence.TransformPrecision;
-
         public void ReadPcm(BitReader reader, int x, int y, int size, HevcPcmParameters pcm)
         {
             picture.Luma.ReadPcm(reader, x, y, size, size, pcm.LumaDepth);
@@ -38,7 +36,7 @@ namespace Mediana.Codecs.Hevc
             Span<int> prediction = workspace.Prediction;
             SamplePlane plane = Plane(component);
             int size = 1 << log2Size;
-            int depth = parameters.Sequence.BitDepth;
+            int depth = plane.BitDepth;
             HevcSequenceRangeExtension range = parameters.Sequence.RangeExtension;
             if (intra)
             {
@@ -71,14 +69,26 @@ namespace Mediana.Codecs.Hevc
                 {
                     int qp = quantization.ForComponent(component);
                     ScalingLists scaling = skip && log2Size > 2 ? ScalingLists.Flat : parameters.Scaling;
+                    HevcTransformPrecision precision = parameters.Sequence.TransformPrecision(component);
                     CoefficientMath.Dequantize(coefficients, scaling, component + (intra ? 0 : 3), qp, log2Size, precision);
 
                     if (skip)
                     {
-                        int shift = precision.ResidualShift;
-                        for (int i = 0; i < output.Length; i++)
+                        int shift = precision.ResidualShift - (5 + log2Size);
+                        if (shift > 0)
                         {
-                            output[i] = ((coefficients[i] << (5 + log2Size)) + (1 << (shift - 1))) >> shift;
+                            int rounding = 1 << (shift - 1);
+                            for (int i = 0; i < output.Length; i++)
+                            {
+                                output[i] = (coefficients[i] + rounding) >> shift;
+                            }
+                        }
+                        else
+                        {
+                            for (int i = 0; i < output.Length; i++)
+                            {
+                                output[i] = coefficients[i] << -shift;
+                            }
                         }
                     }
                     else
@@ -94,9 +104,11 @@ namespace Mediana.Codecs.Hevc
             if (crossComponentScale != 0)
             {
                 ReadOnlySpan<int> luma = workspace.CrossComponentLuma[..output.Length];
+                int depthDifference = parameters.Sequence.LumaBitDepth - depth;
                 for (int i = 0; i < output.Length; i++)
                 {
-                    output[i] += (crossComponentScale * luma[i]) >> 3;
+                    long reference = depthDifference >= 0 ? luma[i] >> depthDifference : (long)luma[i] << -depthDifference;
+                    output[i] += (int)((crossComponentScale * reference) >> 3);
                 }
             }
 

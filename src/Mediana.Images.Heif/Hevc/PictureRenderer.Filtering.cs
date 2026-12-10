@@ -28,7 +28,7 @@ namespace Mediana.Images.Heif.Hevc
             };
             ChromaUpsampler upsampler = new(sequence.VisibleWidth / sequence.SubWidthC, sequence.VisibleHeight / sequence.SubHeightC,
                 sequence.SubWidthC, sequence.SubHeightC, location, filter);
-            switch (sequence.BitDepth)
+            switch (sequence.LumaBitDepth)
             {
                 case 8:
                     RenderFiltered(picture.Luma.ByteView, picture.Cb!.ByteView, picture.Cr!.ByteView,
@@ -59,7 +59,7 @@ namespace Mediana.Images.Heif.Hevc
                 ReadOnlySpan<T> cbSamples = cb.Samples[offset..];
                 ReadOnlySpan<T> crSamples = cr.Samples[offset..];
                 ColorPlaneLayout layout = new(crop.Width, 1, crop.Width, crop.Width, 1, 1);
-                int maximum = (1 << sequence.BitDepth) - 1;
+                int maximum = (1 << sequence.ChromaBitDepth) - 1;
                 for (int y = 0; y < crop.Height; y++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();

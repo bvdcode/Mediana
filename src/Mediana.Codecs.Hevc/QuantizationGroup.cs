@@ -57,7 +57,7 @@ namespace Mediana.Codecs.Hevc
             {
                 return;
             }
-            int offset = 6 * (slice.Picture.Sequence.BitDepth - 8);
+            int offset = 6 * (slice.Picture.Sequence.LumaBitDepth - 8);
             int delta = reader.QpDelta(offset);
             currentQp = ((currentQp + delta + 52 + (2 * offset)) % (52 + offset)) - offset;
             deltaCoded = true;
@@ -65,11 +65,11 @@ namespace Mediana.Codecs.Hevc
 
         public int ForComponent(int component)
         {
-            int depthOffset = 6 * (slice.Picture.Sequence.BitDepth - 8);
             if (component == 0)
             {
-                return currentQp + depthOffset;
+                return currentQp + 6 * (slice.Picture.Sequence.LumaBitDepth - 8);
             }
+            int depthOffset = 6 * (slice.Picture.Sequence.ChromaBitDepth - 8);
             int colourOffset;
             switch (component)
             {

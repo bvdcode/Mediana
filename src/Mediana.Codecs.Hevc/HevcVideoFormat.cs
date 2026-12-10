@@ -10,10 +10,10 @@ namespace Mediana.Codecs.Hevc
         public static VideoFormat Create(SequenceParameters sequence, VideoColorDescription? color,
             VideoAspectRatioDescription? aspect)
         {
-            VideoPixelFormat pixels = GetPixelFormat(sequence) ??
+            VideoPixelFormat pixels = sequence.PixelFormat ??
                 throw new NotSupportedException("The HEVC sample layout is not supported.");
             VideoInformation video = sequence.Video;
-            if (sequence.ChromaFormat != 0 && video.ChromaLocation != video.BottomChromaLocation)
+            if (HasDifferentFieldChromaLocations(sequence))
             {
                 throw new NotSupportedException("Different top and bottom chroma locations are not represented in progressive HEVC output.");
             }
@@ -22,8 +22,27 @@ namespace Mediana.Codecs.Hevc
             return new(sequence.VisibleWidth, sequence.VisibleHeight, pixels, labels, resolvedAspect, color);
         }
 
-        internal static VideoPixelFormat? GetPixelFormat(SequenceParameters sequence) =>
-            (sequence.ChromaFormat, sequence.BitDepth, sequence.Video.MatrixCoefficients) switch
+        internal static bool HasDifferentFieldChromaLocations(SequenceParameters sequence) =>
+            sequence.ChromaFormat != 0 && sequence.Video.ChromaLocation != sequence.Video.BottomChromaLocation;
+
+        internal static VideoPixelFormat? ResolvePixelFormat(SequenceParameters sequence)
+        {
+            if (sequence.ChromaFormat != 0 && sequence.LumaBitDepth != sequence.ChromaBitDepth)
+            {
+                if (sequence.Video.MatrixCoefficients == 0) { return null; }
+                string subsampling = sequence.ChromaFormat switch
+                {
+                    1 => "420",
+                    2 => "422",
+                    3 => "444",
+                    _ => throw new InvalidDataException("Invalid HEVC chroma format.")
+                };
+                string name = FormattableString.Invariant($"yuv{subsampling}p{sequence.LumaBitDepth}c{sequence.ChromaBitDepth}");
+                return new PlanarVideoPixelFormat(name, PlanarColorModel.Yuv, sequence.LumaBitDepth,
+                    sequence.SubWidthC, sequence.SubHeightC, 0, sequence.ChromaBitDepth);
+            }
+
+            return (sequence.ChromaFormat, sequence.LumaBitDepth, sequence.Video.MatrixCoefficients) switch
             {
                 (0, 8, _) => VideoPixelFormat.Gray8,
                 (0, 10, _) => VideoPixelFormat.Gray10,
@@ -52,6 +71,7 @@ namespace Mediana.Codecs.Hevc
                 (3, 16, _) => VideoPixelFormat.Yuv444P16,
                 _ => null
             };
+        }
 
         internal static VideoColorInfo ReadColor(SequenceParameters sequence)
         {

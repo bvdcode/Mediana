@@ -65,7 +65,7 @@ namespace Mediana.Codecs.Hevc
             pps.CabacInitPresent = reader.ReadFlag();
             pps.DefaultReferences0 = HevcSyntax.Ue(reader, 14, "num_ref_idx_l0_default_active_minus1") + 1;
             pps.DefaultReferences1 = HevcSyntax.Ue(reader, 14, "num_ref_idx_l1_default_active_minus1") + 1;
-            pps.InitialQp = 26 + HevcSyntax.Se(reader, -26 - (6 * (sequence.BitDepth - 8)), 25, "init_qp_minus26");
+            pps.InitialQp = 26 + HevcSyntax.Se(reader, -26 - (6 * (sequence.LumaBitDepth - 8)), 25, "init_qp_minus26");
             pps.ConstrainedIntraPrediction = reader.ReadFlag();
             pps.TransformSkip = reader.ReadFlag();
             pps.CuQpDelta = reader.ReadFlag();
@@ -142,9 +142,8 @@ namespace Mediana.Codecs.Hevc
                     ChromaQpOffsets[i] = (cb, cr);
                 }
             }
-            int maximumSaoShift = Math.Max(0, Sequence.BitDepth - 10);
-            SaoLumaOffsetShift = HevcSyntax.Ue(reader, maximumSaoShift, "log2_sao_offset_scale_luma");
-            SaoChromaOffsetShift = HevcSyntax.Ue(reader, maximumSaoShift, "log2_sao_offset_scale_chroma");
+            SaoLumaOffsetShift = HevcSyntax.Ue(reader, Math.Max(0, Sequence.LumaBitDepth - 10), "log2_sao_offset_scale_luma");
+            SaoChromaOffsetShift = HevcSyntax.Ue(reader, Math.Max(0, Sequence.ChromaBitDepth - 10), "log2_sao_offset_scale_chroma");
         }
     }
 }

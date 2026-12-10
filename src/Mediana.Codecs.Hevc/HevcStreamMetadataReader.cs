@@ -60,12 +60,12 @@ namespace Mediana.Codecs.Hevc
                 _ => string.Concat("Profile ", sequence.Profile.ToString(CultureInfo.InvariantCulture))
             };
             string? level = levelIdc != 0 ? (levelIdc / 30m).ToString("0.#", CultureInfo.InvariantCulture) : null;
-            return new(sequence.VisibleWidth, sequence.VisibleHeight, chroma, sequence.BitDepth,
-                chroma == VideoChromaSampling.Monochrome ? null : sequence.BitDepth,
+            return new(sequence.VisibleWidth, sequence.VisibleHeight, chroma, sequence.LumaBitDepth,
+                chroma == VideoChromaSampling.Monochrome ? null : sequence.ChromaBitDepth,
                 sampleAspectRatio: sequence.Video.AspectRatio, color: HevcVideoFormat.ReadColor(sequence))
             {
                 CodecProfile = new(profile, level),
-                PixelFormat = HevcVideoFormat.GetPixelFormat(sequence)
+                PixelFormat = sequence.PixelFormat
             };
         }
     }

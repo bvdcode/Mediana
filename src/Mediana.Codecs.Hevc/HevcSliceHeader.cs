@@ -194,8 +194,11 @@ namespace Mediana.Codecs.Hevc
                 (Picture.WeightedBiprediction && Type == HevcSliceType.B))
             {
                 SequenceParameters sequence = Picture.Sequence;
-                int offsetHalfRange = 1 << (sequence.RangeExtension.HighPrecisionOffsets ? sequence.BitDepth - 1 : 7);
-                Weights = HevcPredictionWeights.Read(Reader, sequence.ChromaFormat != 0, ActiveReferences0, ActiveReferences1, offsetHalfRange);
+                bool highPrecision = sequence.RangeExtension.HighPrecisionOffsets;
+                int lumaOffsetHalfRange = 1 << (highPrecision ? sequence.LumaBitDepth - 1 : 7);
+                int chromaOffsetHalfRange = 1 << (highPrecision ? sequence.ChromaBitDepth - 1 : 7);
+                Weights = HevcPredictionWeights.Read(Reader, sequence.ChromaFormat != 0, ActiveReferences0, ActiveReferences1,
+                    lumaOffsetHalfRange, chromaOffsetHalfRange);
             }
             MaximumMergeCandidates = 5 - HevcSyntax.Ue(Reader, 4, "five_minus_max_num_merge_cand");
         }
@@ -219,7 +222,7 @@ namespace Mediana.Codecs.Hevc
         {
             BitReader reader = Reader;
             PictureParameters picture = Picture;
-            int depthOffset = 6 * (picture.Sequence.BitDepth - 8);
+            int depthOffset = 6 * (picture.Sequence.LumaBitDepth - 8);
             this.Qp = picture.InitialQp + HevcSyntax.Se(reader, -51 - depthOffset, 51 + depthOffset, "slice_qp_delta");
             if ((this.Qp < -depthOffset) || (this.Qp > 51))
             {

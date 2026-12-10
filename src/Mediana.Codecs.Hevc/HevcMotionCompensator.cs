@@ -30,7 +30,8 @@ namespace Mediana.Codecs.Hevc
             ValidateReference(first, target); ValidateReference(second, target);
             int componentCount = sequence.ChromaFormat == 0 ? 1 : 3;
             bool highPrecisionOffsets = sequence.RangeExtension.HighPrecisionOffsets;
-            int workingBytes = WorkingSamples * (sequence.BitDepth > 12 ? sizeof(int) : sizeof(short));
+            bool wide = sequence.LumaBitDepth > 12 || (sequence.ChromaFormat != 0 && sequence.ChromaBitDepth > 12);
+            int workingBytes = WorkingSamples * (wide ? sizeof(int) : sizeof(short));
             Span<byte> bytes = GetStorage(PredictionBytes + workingBytes);
             Span<int> buffers = MemoryMarshal.Cast<byte, int>(bytes[..PredictionBytes]);
             Span<byte> working = bytes[PredictionBytes..];
@@ -53,17 +54,18 @@ namespace Mediana.Codecs.Hevc
                 }
                 (int multiplier0, int offset0) = ComponentWeight(weight0, component);
                 (int multiplier1, int offset1) = ComponentWeight(weight1, component);
+                SamplePlane output = Plane(target, component);
+                int depth = output.BitDepth;
                 if (first.HasValue && second.HasValue)
                 {
-                    HevcWeightedPrediction.Bidirectional(prediction0, prediction1, prediction0, sequence.BitDepth,
+                    HevcWeightedPrediction.Bidirectional(prediction0, prediction1, prediction0, depth,
                         denominator, multiplier0, multiplier1, offset0, offset1, highPrecisionOffsets);
                 }
                 else if (first.HasValue)
-                { HevcWeightedPrediction.Unidirectional(prediction0, prediction0, sequence.BitDepth, denominator, multiplier0, offset0, highPrecisionOffsets); }
+                { HevcWeightedPrediction.Unidirectional(prediction0, prediction0, depth, denominator, multiplier0, offset0, highPrecisionOffsets); }
                 else
-                { HevcWeightedPrediction.Unidirectional(prediction1, prediction0, sequence.BitDepth, denominator, multiplier1, offset1, highPrecisionOffsets); }
-                SamplePlane output = Plane(target, component);
-                switch (sequence.BitDepth)
+                { HevcWeightedPrediction.Unidirectional(prediction1, prediction0, depth, denominator, multiplier1, offset1, highPrecisionOffsets); }
+                switch (depth)
                 {
                     case 8: Store<byte, ByteSampleFormat>(output.ByteView, x / scaleX, y / scaleY, blockWidth, blockHeight, prediction0); break;
                     case 10:
@@ -92,7 +94,8 @@ namespace Mediana.Codecs.Hevc
             if (value.Picture is null || ReferenceEquals(value.Picture, target))
             { throw new InvalidDataException("HEVC motion compensation requires a different reconstructed reference picture."); }
             SequenceParameters a = value.Picture.Sequence, b = target.Sequence;
-            if (a.Width != b.Width || a.Height != b.Height || a.BitDepth != b.BitDepth || a.ChromaFormat != b.ChromaFormat)
+            if (a.Width != b.Width || a.Height != b.Height || a.LumaBitDepth != b.LumaBitDepth || a.ChromaFormat != b.ChromaFormat ||
+                (a.ChromaFormat != 0 && a.ChromaBitDepth != b.ChromaBitDepth))
             { throw new InvalidDataException("HEVC motion references have incompatible picture geometry."); }
             ArgumentOutOfRangeException.ThrowIfNegative(value.Index);
         }
@@ -112,7 +115,7 @@ namespace Mediana.Codecs.Hevc
             int fractionX = reference.Motion.X & ((1 << fractionBitsX) - 1), fractionY = reference.Motion.Y & ((1 << fractionBitsY) - 1);
             if (chroma) { fractionX <<= 3 - fractionBitsX; fractionY <<= 3 - fractionBitsY; }
             SamplePlane source = Plane(reference.Picture, component);
-            switch (sequence.BitDepth)
+            switch (source.BitDepth)
             {
                 case 8:
                     HevcInterpolation.Predict<byte, ByteSampleFormat>(source.ReadByteView, sourceX, sourceY, fractionX, fractionY,
@@ -120,11 +123,11 @@ namespace Mediana.Codecs.Hevc
                 case 10:
                 case 12:
                     HevcInterpolation.Predict<ushort, WordSampleFormat>(source.ReadWordView, sourceX, sourceY, fractionX, fractionY,
-                        chroma, sequence.BitDepth, width, height, output, MemoryMarshal.Cast<byte, short>(working)); break;
+                        chroma, source.BitDepth, width, height, output, MemoryMarshal.Cast<byte, short>(working)); break;
                 case 14:
                 case 16:
                     HevcInterpolation.PredictWide(source.ReadWordView, sourceX, sourceY, fractionX, fractionY,
-                        chroma, sequence.BitDepth, width, height, output, MemoryMarshal.Cast<byte, int>(working)); break;
+                        chroma, source.BitDepth, width, height, output, MemoryMarshal.Cast<byte, int>(working)); break;
                 default: throw new InvalidOperationException("Unsupported HEVC reference precision.");
             }
         }

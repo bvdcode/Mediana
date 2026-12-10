@@ -188,9 +188,10 @@ namespace Mediana.Images.Heif.Container
                 throw new InvalidDataException("Pixel information component count disagrees with the HEVC sequence.");
             }
 
-            foreach (byte depth in depths)
+            for (int component = 0; component < depths.Length; component++)
             {
-                if (depth != sequence.BitDepth)
+                int expected = component == 0 ? sequence.LumaBitDepth : sequence.ChromaBitDepth;
+                if (depths[component] != expected)
                 {
                     throw new InvalidDataException("Pixel information depth disagrees with the HEVC sequence.");
                 }
