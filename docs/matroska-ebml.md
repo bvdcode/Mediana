@@ -157,6 +157,9 @@ each `BlockAdditional` from `MediaPacket` side data with
 of a laced block. Its payload is read on demand through the media allocator, so
 seeking and opening the index do not load additions unless checksum verification
 requires the bytes. The codec or caller interprets the side data.
+For a track declaring `AlphaMode=1`, BlockAddID 1 is also available through
+the common `EncodedAlphaPlane.Kind`. Both side-data entries share the same
+backing allocation.
 
 Invisible frames, codec state changes and other nonzero DiscardPadding modes
 require additional packet semantics. Native index metadata preserves these
@@ -291,8 +294,11 @@ BlockGroup requires exactly one Block and rejects duplicate singleton fields.
 A track with DefaultDuration requires BlockDuration in its BlockGroups, as
 specified in [RFC 9559, section 5.1.3.5.3](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.3.5.3).
 Compatible mode accepts an omitted BlockDuration with a warning and uses the
-available codec or track period. Undeclared track numbers and lacing forbidden
-by the track reject explicitly.
+available codec or track period. It also accepts a misplaced SimpleBlock
+key-frame flag inside a BlockGroup with a warning. The block index retains the
+raw flags and determines dependencies from ReferenceBlock. Undeclared track
+numbers and lacing forbidden by the track reject explicitly.
+[RFC 9559, sections 10.1 and 10.2](https://www.rfc-editor.org/rfc/rfc9559.html#section-10.1)
 
 Allocator-backed pages share an index byte limit. Pages grow to a bounded size
 without copying earlier entries, and BlockGroup extensions use a separate sparse

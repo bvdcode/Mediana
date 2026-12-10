@@ -73,7 +73,7 @@ namespace Mediana.Containers.Matroska
                 }
                 framePeriods[stream] = period;
             }
-            blocks = new(source, allocator, options.MaximumBlockHeaderBytes, options.MaximumFrameBytes);
+            blocks = new(source, allocator, options);
         }
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken token = default)
@@ -154,7 +154,9 @@ namespace Mediana.Containers.Matroska
             bool succeeded = false;
             try
             {
-                await additionsReader.ReadAsync(additions, tracks[streamIndex].MaximumBlockAdditionId, sideData, token).ConfigureAwait(false);
+                MatroskaTrack track = tracks[streamIndex];
+                await additionsReader.ReadAsync(additions, track.MaximumBlockAdditionId, track.Video?.AlphaMode == 1,
+                    sideData, token).ConfigureAwait(false);
                 MediaPacket packet = new(streamIndex, payload, timing.PresentationTime, duration: timing.Duration,
                     isKeyFrame: timing.IsKeyFrame, sideData: sideData);
                 succeeded = true;

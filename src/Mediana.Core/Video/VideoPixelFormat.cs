@@ -91,6 +91,9 @@ namespace Mediana.Core.Video
         public static VideoPixelFormat RgbaFloat32Premultiplied { get; } = new("rgba-float32-premultiplied", new VideoPlaneFormat(1, 1, 16));
         public static VideoPixelFormat Yuv420P8 { get; } =
             new PlanarVideoPixelFormat("yuv420p8", PlanarColorModel.Yuv, 8, 2, 2);
+        /// <summary>8-bit planar YUV 4:2:0 with a full-resolution straight alpha plane.</summary>
+        public static VideoPixelFormat Yuva420P8 { get; } =
+            new PlanarVideoPixelFormat("yuva420p8", PlanarColorModel.Yuv, 8, 2, 2, 8);
         public static VideoPixelFormat Yuv420P9 { get; } = new PlanarVideoPixelFormat("yuv420p9", PlanarColorModel.Yuv, 9, 2, 2);
         /// <summary>Planar Y/Cb/Cr with 4:2:0 subsampling. Samples occupy the low ten bits of native-endian unsigned 16-bit words.</summary>
         public static VideoPixelFormat Yuv420P10 { get; } =

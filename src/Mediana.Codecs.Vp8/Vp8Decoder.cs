@@ -4,14 +4,17 @@
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
+using Mediana.Formats;
+using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Vp8
 {
     internal class Vp8Decoder(EncodedStreamInfo stream, MediaBufferAllocator allocator) : IMediaCodec<MediaPacket, VideoFrame>
     {
-        private readonly Vp8CodingState state = new();
-        private readonly Vp8ReferencePictures references = new();
-        private WritableMediaBuffer? segmentMap;
+        private readonly Vp8PictureDecoder colorPictures = new(allocator);
+        private readonly Vp8PictureDecoder? alphaPictures = stream.Format == StreamFormats.Vp8WithAlpha ? new(allocator) : null;
+        private Vp8PictureLayout layout;
+        private PlaneLayout[]? planes;
         private VideoFormat? format;
         private VideoFrame? output;
         private bool completed, disposed, faulted;
@@ -28,24 +31,12 @@ namespace Mediana.Codecs.Vp8
                 if (packet.StreamIndex != stream.StreamIndex) { throw new ArgumentException("The packet belongs to a different VP8 stream.", nameof(packet)); }
                 Vp8UncompressedHeader tag = Vp8UncompressedHeader.Parse(packet.Data.Span);
                 if (tag.KeyFrame) { OpenPicture(tag); }
-                if (format is null || segmentMap is null) { throw new InvalidDataException("VP8 decoding requires an opening keyframe."); }
-                Vp8FrameHeader header = new(packet.Data, state, cancellationToken);
-                int stride = checked((format.Width + 15) / 16 * 16), paddedHeight = checked((format.Height + 15) / 16 * 16);
-                int yLength = checked(stride * paddedHeight), uvLength = yLength / 4;
-                using WritableMediaBuffer writable = allocator.Allocate(checked(yLength + 2 * uvLength));
-                using (MediaBufferWorkspace workspace = new(allocator))
-                {
-                    Vp8ImageDecoder.Decode(header, writable.Span, format.Width, format.Height, workspace,
-                        segmentMap.Span, references.GetMemory(), cancellationToken);
-                }
-                using MediaBuffer picture = writable.Publish();
-                references.Update(header, picture);
+                if (format is null || planes is null) { throw new InvalidDataException("VP8 decoding requires an opening keyframe."); }
+                using MediaBuffer? alpha = alphaPictures is null ? null : DecodeAlpha(packet, tag.ShowFrame, cancellationToken);
+                ReadOnlySpan<byte> alphaPlane = tag.ShowFrame && alpha is not null ? alpha.Memory.Span[..layout.LumaBytes] : [];
+                using MediaBuffer picture = colorPictures.Decode(packet.Data, tag, layout, cancellationToken, alphaPlane);
                 if (tag.ShowFrame)
                 {
-                    PlaneLayout[] planes =
-                    [new(0, stride, format.Width, format.Height),
-                     new(yLength, stride / 2, (format.Width + 1) / 2, (format.Height + 1) / 2),
-                     new(yLength + uvLength, stride / 2, (format.Width + 1) / 2, (format.Height + 1) / 2)];
                     output = new(format, picture, planes, packet.PresentationTime, packet.Duration);
                 }
                 success = true; return CodecInputStatus.Accepted;
@@ -59,13 +50,32 @@ namespace Mediana.Codecs.Vp8
 
         private void OpenPicture(Vp8UncompressedHeader tag)
         {
-            references.Dispose(); segmentMap?.Dispose(); segmentMap = null;
-            segmentMap = allocator.Allocate(checked((tag.Width + 15) / 16 * ((tag.Height + 15) / 16)));
+            bool hasAlpha = alphaPictures is not null;
+            layout = new(tag.Width, tag.Height);
+            planes = layout.CreatePlanes(hasAlpha);
             SampleAspectRatio horizontal = Scale(tag.HorizontalScale), vertical = Scale(tag.VerticalScale);
             SampleAspectRatio aspect = new(horizontal.Numerator * vertical.Denominator, horizontal.Denominator * vertical.Numerator);
             VideoColorInfo color = new(Matrix: MatrixCoefficients.Bt601, Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Center);
-            format = new(tag.Width, tag.Height, VideoPixelFormat.Yuv420P8, color,
+            format = new(tag.Width, tag.Height, hasAlpha ? VideoPixelFormat.Yuva420P8 : VideoPixelFormat.Yuv420P8, color,
                 stream.AspectRatioDescription?.Resolve(aspect) ?? aspect, stream.ColorDescription);
+        }
+
+        private MediaBuffer? DecodeAlpha(MediaPacket packet, bool visible, CancellationToken token)
+        {
+            if (!packet.TryGetSideData(EncodedAlphaPlane.Kind, out MediaPacketSideDataView data))
+            {
+                if (visible)
+                {
+                    throw new InvalidDataException("A visible VP8 picture in the alpha representation requires a coded alpha frame.");
+                }
+                return null;
+            }
+            Vp8UncompressedHeader tag = Vp8UncompressedHeader.Parse(data.Data.Span);
+            if (visible && !tag.ShowFrame)
+            {
+                throw new InvalidDataException("A visible VP8 picture requires a visible alpha frame.");
+            }
+            return alphaPictures!.Decode(data.Data, tag, layout, token);
         }
 
         private static SampleAspectRatio Scale(int code) => code switch
@@ -99,7 +109,7 @@ namespace Mediana.Codecs.Vp8
         public void Reset()
         {
             Enter();
-            try { ObjectDisposedException.ThrowIf(disposed, this); ReleasePictures(); state.Reset(); completed = faulted = false; }
+            try { ObjectDisposedException.ThrowIf(disposed, this); ReleasePictures(); completed = faulted = false; }
             finally { Volatile.Write(ref busy, 0); }
         }
 
@@ -112,7 +122,12 @@ namespace Mediana.Codecs.Vp8
 
         private void ReleasePictures()
         {
-            output?.Dispose(); output = null; references.Dispose(); segmentMap?.Dispose(); segmentMap = null; format = null;
+            output?.Dispose();
+            output = null;
+            colorPictures.Reset();
+            alphaPictures?.Reset();
+            format = null;
+            planes = null;
         }
 
         private void EnsureUsable()

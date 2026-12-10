@@ -24,6 +24,8 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Av1InBand { get; } = new("none", Av1.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp9 { get; } = new("none", "vp9.access-unit", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp8 { get; } = new("none", "vp8.complete-frame", EncodedPacketBoundary.AccessUnit);
+        /// <summary>VP8 color frames and independently coded VP8 alpha frames in packet side data.</summary>
+        public static EncodedStreamFormat Vp8WithAlpha { get; } = new("none", "vp8.complete-frame-with-alpha", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat ProRes { get; } = new("none", "prores.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Dv { get; } = new("none", "dv.dif-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Ffv1 { get; } = new("ffv1.coded-size-and-extradata", "ffv1.frame", EncodedPacketBoundary.AccessUnit);

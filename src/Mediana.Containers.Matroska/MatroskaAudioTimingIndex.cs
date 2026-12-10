@@ -37,7 +37,7 @@ namespace Mediana.Containers.Matroska
             bool success = false;
             try
             {
-                using MatroskaBlockReader blocks = new(source, allocator, options.MaximumBlockHeaderBytes, options.MaximumFrameBytes);
+                using MatroskaBlockReader blocks = new(source, allocator, options);
                 using WritableMediaBuffer prefix = allocator.Allocate(Math.Max(FlacFrameHeader.MaximumHeaderBytes,
                     Math.Max(Eac3FrameMetadata.MaximumPrefixBytes, DtsFrameHeader.MaximumHeaderBytes)));
                 for (int stream = 0; stream < tracks.Count; stream++)

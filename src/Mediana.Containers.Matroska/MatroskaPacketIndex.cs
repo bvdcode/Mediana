@@ -18,6 +18,7 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaIndexOptions options;
         private readonly MatroskaIndexBudget budget;
         private int missingBlockDurations;
+        private int misplacedKeyFrameFlags;
         private bool complete;
         private bool disposed;
 
@@ -82,6 +83,10 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("A Matroska block uses lacing forbidden by its track.");
             }
+            if (!header.IsSimpleBlock && (header.Flags & 0x80) != 0)
+            {
+                misplacedKeyFrameFlags++;
+            }
             if (!header.IsSimpleBlock && track.Track.Timing.DefaultDurationNanoseconds is not null && extra.DurationTicks is null)
             {
                 if (!options.ValidationMode.AllowsRecovery())
@@ -115,6 +120,10 @@ namespace Mediana.Containers.Matroska
             if (missingBlockDurations != 0)
             {
                 options.WarningHandler?.Invoke($"Accepted {missingBlockDurations} Matroska BlockGroup entries without BlockDuration on tracks that declare DefaultDuration.");
+            }
+            if (misplacedKeyFrameFlags != 0)
+            {
+                options.WarningHandler?.Invoke($"Ignored a SimpleBlock key-frame flag on {misplacedKeyFrameFlags} Matroska BlockGroup blocks. BlockGroup references determine whether the packets can be used for seeking.");
             }
             complete = true;
         }

@@ -15,10 +15,18 @@ their common precedence. Reserved bitstream versions and color spaces are
 rejected.
 
 The shared Matroska reader accepts both `matroska` and `webm` document types
-and maps `V_VP8` without requiring CodecPrivate. Unsupported alpha or stereo
-track presentation remains outside this mapping. The CLI registers the
-same public decoder used by library clients. The IVF files in the test
-corpus supply coded packets; an IVF container reader is a separate feature.
+and maps `V_VP8` without requiring CodecPrivate. IVF also supplies complete
+VP8 coded-frame packets. The CLI registers the same decoder as library clients.
+
+WebM with `AlphaMode=1` uses `StreamFormats.Vp8WithAlpha`. The decoder reads
+the coded alpha plane from `EncodedAlphaPlane.Kind` and maintains separate
+VP8 reference state for color and alpha. The visible output is planar
+`VideoPixelFormat.Yuva420P8` with straight alpha. Each displayed color picture
+requires a matching displayed alpha picture in this representation. An indexed
+restart verifies independent coded frames for both layers. The color planes
+are reconstructed in the output allocation, and the fourth plane receives
+the luma samples from the alpha decoder.
+[WebM alpha channel](https://wiki.webmproject.org/alpha-channel)
 
 Correctness checks compare every visible YUV sample against independent
 native decoding on eight synthetic streams: versions 0–3, odd dimensions,

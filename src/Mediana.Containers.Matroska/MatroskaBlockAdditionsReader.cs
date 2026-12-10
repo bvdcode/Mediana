@@ -3,6 +3,7 @@
 
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Formats.Video;
 using Mediana.IO;
 
 namespace Mediana.Containers.Matroska
@@ -31,7 +32,7 @@ namespace Mediana.Containers.Matroska
             metadata = new(source, allocator, limits, maximumSizeWidth, budget);
         }
 
-        public async ValueTask ReadAsync(EbmlElement additions, ulong maximumId, List<MediaPacketSideData> sideData,
+        public async ValueTask ReadAsync(EbmlElement additions, ulong maximumId, bool hasAlpha, List<MediaPacketSideData> sideData,
             CancellationToken token)
         {
             budget.Reset();
@@ -61,8 +62,13 @@ namespace Mediana.Containers.Matroska
                 token.ThrowIfCancellationRequested();
                 using MediaBuffer buffer = writable.Publish();
                 using MediaBuffer data = buffer.Slice(0, length);
-                sideData.EnsureCapacity(sideData.Count + 1);
+                bool isAlpha = hasAlpha && id == 1;
+                sideData.EnsureCapacity(sideData.Count + (isAlpha ? 2 : 1));
                 sideData.Add(new(kind, data));
+                if (isAlpha)
+                {
+                    sideData.Add(new(EncodedAlphaPlane.Kind, data));
+                }
             }
             if (ids.Count == 0)
             {
