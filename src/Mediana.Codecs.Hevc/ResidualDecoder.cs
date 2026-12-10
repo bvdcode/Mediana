@@ -12,13 +12,14 @@ namespace Mediana.Codecs.Hevc
     /// </summary>
     /// <remarks>
     /// Output belongs to the caller and is cleared before use. Coordinates map to
-    /// coefficients[y * (1 &lt;&lt; log2Size) + x]. Quantized levels are signed 16-bit values;
-    /// malformed magnitudes are rejected before dequantization. Contexts remain slice-local.
+    /// coefficients[y * (1 &lt;&lt; log2Size) + x]. Levels are checked against the signalled
+    /// transform range before dequantization. Contexts remain slice-local.
     /// </remarks>
     internal class ResidualDecoder(HevcCabacReader reader, PictureParameters picture)
     {
         private const uint InitialGroupLevels = 0x55555555;
         private readonly HevcSequenceRangeExtension range = picture.Sequence.RangeExtension;
+        private readonly HevcTransformPrecision precision = picture.Sequence.TransformPrecision;
         private readonly bool fullResolutionChroma = picture.Sequence.ChromaFormat == 3;
 
         public (bool Skip, HevcRdpcmDirection Rdpcm) Read(Span<int> coefficients, int log2Size, int component, int intraMode, bool bypass)
@@ -116,6 +117,9 @@ namespace Mediana.Codecs.Hevc
             int rice = persistentRice ? reader.InitialRiceParameter(riceClass) : 0;
             int previousAbsolute = 0;
             int sum = 0;
+            int minimum = precision.MinimumCoefficient;
+            int maximum = precision.MaximumCoefficient;
+            int extendedLog2Range = precision.Extended ? precision.Log2CoefficientRange : 0;
             for (int i = 0; i < positions.Length; i++)
             {
                 int level = (int)(levels & 3);
@@ -127,9 +131,9 @@ namespace Mediana.Codecs.Hevc
                     {
                         rice = persistentRice ? rice + 1 : Math.Min(4, rice + 1);
                     }
-                    int remaining = reader.RemainingLevel(rice);
+                    int remaining = reader.RemainingLevel(rice, extendedLog2Range);
                     level += remaining;
-                    if (persistentRice && previousAbsolute == 0 && level <= 32768)
+                    if (persistentRice && previousAbsolute == 0 && level <= -minimum)
                     {
                         reader.UpdateRiceStatistic(riceClass, remaining);
                     }
@@ -144,9 +148,9 @@ namespace Mediana.Codecs.Hevc
                     negative = !negative;
                 }
                 int signed = negative ? -level : level;
-                if ((signed < short.MinValue) || (signed > short.MaxValue))
+                if (signed < minimum || signed > maximum)
                 {
-                    throw new InvalidDataException("Transform coefficient exceeds signed 16-bit precision.");
+                    throw new InvalidDataException("HEVC transform coefficient exceeds the signalled precision.");
                 }
                 output[scan[positions[i]]] = signed;
             }

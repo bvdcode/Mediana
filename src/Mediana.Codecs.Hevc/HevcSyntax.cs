@@ -112,10 +112,7 @@ namespace Mediana.Codecs.Hevc
             bool transformSkipContexts = reader.ReadFlag();
             bool implicitRdpcm = reader.ReadFlag();
             bool explicitRdpcm = reader.ReadFlag();
-            if (reader.ReadFlag())
-            {
-                throw new UnsupportedHevcFeatureException("HEVC extended transform precision");
-            }
+            bool extendedPrecision = reader.ReadFlag();
             bool intraSmoothingDisabled = reader.ReadFlag();
             bool highPrecisionOffsets = reader.ReadFlag();
             bool persistentRice = reader.ReadFlag();
@@ -123,7 +120,7 @@ namespace Mediana.Codecs.Hevc
             {
                 throw new UnsupportedHevcFeatureException("HEVC CABAC bypass alignment");
             }
-            return new(rotation, transformSkipContexts, implicitRdpcm, explicitRdpcm, intraSmoothingDisabled,
+            return new(rotation, transformSkipContexts, implicitRdpcm, explicitRdpcm, extendedPrecision, intraSmoothingDisabled,
                 highPrecisionOffsets, persistentRice);
         }
     }

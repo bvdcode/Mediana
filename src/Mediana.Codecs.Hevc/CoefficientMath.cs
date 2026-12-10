@@ -32,30 +32,32 @@ namespace Mediana.Codecs.Hevc
                 throw new ArgumentOutOfRangeException(nameof(scalingFactor));
             }
             long multiplier = scalingFactor * LevelScale[qp % 6] * (1L << (qp / 6));
-            return Scale(coefficient, multiplier, (bitDepth + log2Size) - 5);
+            return Scale(coefficient, multiplier, (bitDepth + log2Size) - 5, short.MinValue, short.MaxValue);
         }
 
         /// <summary>
         /// Scales a transform block in place, preparing shared quantization parameters once.
         /// </summary>
         public static void Dequantize(Span<int> coefficients, ScalingLists scaling, int matrixId,
-            int qp, int log2Size, int bitDepth)
+            int qp, int log2Size, HevcTransformPrecision precision)
         {
-            ValidateQuantizer(qp, log2Size, bitDepth);
+            ValidateQuantizer(qp, log2Size, precision.BitDepth);
             int size = 1 << log2Size;
             int count = size * size;
             if (coefficients.Length < count)
             {
                 throw new ArgumentException("Coefficient buffer is shorter than the transform block.", nameof(coefficients));
             }
-            int shift = (bitDepth + log2Size) - 5;
+            int shift = precision.BitDepth + log2Size + 10 - precision.Log2CoefficientRange;
+            int minimum = precision.MinimumCoefficient;
+            int maximum = precision.MaximumCoefficient;
             long multiplier = LevelScale[qp % 6] * (1L << (qp / 6));
             if (scaling.IsFlat)
             {
                 multiplier *= scaling.Factor(log2Size, matrixId, 0, 0);
                 for (int i = 0; i < count; i++)
                 {
-                    coefficients[i] = Scale(coefficients[i], multiplier, shift);
+                    coefficients[i] = Scale(coefficients[i], multiplier, shift, minimum, maximum);
                 }
                 return;
             }
@@ -65,7 +67,7 @@ namespace Mediana.Codecs.Hevc
                 {
                     int index = (row * size) + column;
                     coefficients[index] = Scale(coefficients[index],
-                        multiplier * scaling.Factor(log2Size, matrixId, column, row), shift);
+                        multiplier * scaling.Factor(log2Size, matrixId, column, row), shift, minimum, maximum);
                 }
             }
         }
@@ -78,14 +80,14 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
-        private static int Scale(int coefficient, long multiplier, int shift)
+        private static int Scale(int coefficient, long multiplier, int shift, int minimum, int maximum)
         {
-            if ((coefficient < short.MinValue) || (coefficient > short.MaxValue))
+            if (coefficient < minimum || coefficient > maximum)
             {
                 throw new ArgumentOutOfRangeException(nameof(coefficient));
             }
             long scaled = ((coefficient * multiplier) + (1L << (shift - 1))) >> shift;
-            return (int)Math.Max(short.MinValue, Math.Min(short.MaxValue, scaled));
+            return (int)Math.Max(minimum, Math.Min(maximum, scaled));
         }
 
         public static int ClipSample(int value, int bitDepth) => Math.Max(0, Math.Min((1 << bitDepth) - 1, value));

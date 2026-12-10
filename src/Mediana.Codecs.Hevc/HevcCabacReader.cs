@@ -127,18 +127,34 @@ namespace Mediana.Codecs.Hevc
             return value + Bits(order);
         }
 
-        public int RemainingLevel(int rice)
+        public int RemainingLevel(int rice, int extendedLog2Range = 0)
         {
-            if (rice is < 0 or > 15)
+            int maximumRice = extendedLog2Range == 0 ? 15 : extendedLog2Range;
+            if (rice < 0 || rice > maximumRice)
             {
                 throw new ArgumentOutOfRangeException(nameof(rice));
             }
             int prefix = Unary(4);
             if (prefix == 4)
             {
-                return (4 << rice) + ExpGolomb(rice + 1);
+                if (extendedLog2Range == 0) { return (4 << rice) + ExpGolomb(rice + 1); }
+                return ExtendedRemainingLevel(rice, extendedLog2Range);
             }
             return (prefix << rice) + Bits(rice);
+        }
+
+        private int ExtendedRemainingLevel(int rice, int log2Range)
+        {
+            int maximumExtension = 28 - log2Range;
+            int extension = Unary(maximumExtension);
+            int order = rice + 1;
+            int escapeLength = extension == maximumExtension ? log2Range : extension + order;
+            long value = (4L << rice) + (((1L << extension) - 1) << order) + Bits(escapeLength);
+            if (value > (1 << log2Range))
+            {
+                throw new InvalidDataException("HEVC extended coefficient remainder exceeds the signalled transform range.");
+            }
+            return (int)value;
         }
 
         public int InitialRiceParameter(int coefficientClass) => riceStatistics[coefficientClass] >> 2;

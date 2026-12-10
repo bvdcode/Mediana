@@ -23,28 +23,25 @@ namespace Mediana.Codecs.Hevc
         /// <summary>
         /// Applies the HEVC inverse integer transform to one square coefficient block.
         /// </summary>
-        /// <param name="coefficients">Row-major signed 16-bit coefficients; index = y * size + x.</param>
+        /// <param name="coefficients">Row-major coefficients within the signalled transform range.</param>
         /// <param name="residual">Worker-owned destination of at least size * size integers.</param>
         /// <param name="size">The transform width and height: 4, 8, 16 or 32.</param>
-        /// <param name="bitDepth">The reconstructed sample depth: 8, 10 or 12.</param>
+        /// <param name="precision">The coefficient limits and residual shift for the sequence.</param>
         /// <param name="intraLuma">Whether a four-sample luma block requires the inverse sine transform.</param>
         /// <param name="workspace">Scratch storage owned exclusively by the current worker.</param>
         /// <remarks>
-        /// The first, vertical pass adds 64, shifts arithmetically by seven bits and clips
-        /// to signed 16-bit. The horizontal pass adds half the divisor and shifts by
-        /// 20 - bitDepth. No input or output includes picture padding. Accumulators are
-        /// bounded by 32 * 90 * 32768, so signed 32-bit lanes cannot overflow.
+        /// The vertical pass rounds by seven bits and clips to the coefficient range.
+        /// The horizontal pass rounds by the sequence's residual shift. The largest
+        /// supported magnitude is 262144, so 32 * 90 * 262144 fits a signed 32-bit lane.
         /// Input and destination may overlap because the first pass reads all coefficients.
         /// </remarks>
         public static void Inverse(ReadOnlySpan<int> coefficients, Span<int> residual, int size,
-            int bitDepth, bool intraLuma, TransformWorkspace workspace)
+            HevcTransformPrecision precision, bool intraLuma, TransformWorkspace workspace)
         {
             if (size is not (4 or 8 or 16 or 32))
             {
                 throw new ArgumentOutOfRangeException(nameof(size));
             }
-            if (bitDepth is not (8 or 10 or 12)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
-
             int count = size * size;
             if ((coefficients.Length < count) || (residual.Length < count))
             {
@@ -53,11 +50,13 @@ namespace Mediana.Codecs.Hevc
 
             if (size == 4)
             {
-                IntegerTransform4.Inverse(coefficients, residual, bitDepth, intraLuma, workspace);
+                IntegerTransform4.Inverse(coefficients, residual, precision, intraLuma, workspace);
                 return;
             }
 
-            (int activeWidth, int activeHeight) = ActiveExtent(coefficients, size);
+            int minimum = precision.MinimumCoefficient;
+            int maximum = precision.MaximumCoefficient;
+            (int activeWidth, int activeHeight) = ActiveExtent(coefficients, size, minimum, maximum);
 
             Span<int> intermediate = workspace.Intermediate.Slice(0, count);
             intermediate.Clear();
@@ -74,11 +73,11 @@ namespace Mediana.Codecs.Hevc
                 Multiply(column.Slice(0, activeHeight), sums.Slice(0, size), matrix, size);
                 for (int y = 0; y < size; y++)
                 {
-                    intermediate[(y * size) + x] = Math.Max(short.MinValue, Math.Min(short.MaxValue, (sums[y] + 64) >> 7));
+                    intermediate[(y * size) + x] = Math.Max(minimum, Math.Min(maximum, (sums[y] + 64) >> 7));
                 }
             }
 
-            int shift = 20 - bitDepth;
+            int shift = precision.ResidualShift;
             int offset = 1 << (shift - 1);
             for (int y = 0; y < size; y++)
             {
@@ -161,14 +160,14 @@ namespace Mediana.Codecs.Hevc
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static (int Width, int Height) ActiveExtent(ReadOnlySpan<int> coefficients, int size)
+        private static (int Width, int Height) ActiveExtent(ReadOnlySpan<int> coefficients, int size, int minimum, int maximum)
         {
             int activeWidth = 0;
             int activeHeight = 0;
             for (int i = 0; i < (size * size); i++)
             {
                 int value = coefficients[i];
-                if ((value < short.MinValue) || (value > short.MaxValue))
+                if (value < minimum || value > maximum)
                 {
                     throw new ArgumentOutOfRangeException(nameof(coefficients));
                 }

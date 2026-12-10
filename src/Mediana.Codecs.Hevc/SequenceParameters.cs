@@ -58,6 +58,7 @@ namespace Mediana.Codecs.Hevc
         public bool TemporalMvpEnabled { get; private set; }
         public bool StrongIntraSmoothing { get; private set; }
         public HevcSequenceRangeExtension RangeExtension { get; private set; }
+        public HevcTransformPrecision TransformPrecision { get; private set; }
         public ScalingLists Scaling { get; private set; } = ScalingLists.Flat;
         public VideoInformation Video { get; private set; } = new VideoInformation();
 
@@ -117,6 +118,7 @@ namespace Mediana.Codecs.Hevc
                 sps.Video = VideoInformation.Read(reader, subLayers);
             }
             sps.RangeExtension = HevcSyntax.ReadSequenceExtensions(reader);
+            sps.TransformPrecision = new(sps.BitDepth, sps.RangeExtension.ExtendedPrecision);
             HevcSyntax.TrailingBits(reader);
             return sps;
         }

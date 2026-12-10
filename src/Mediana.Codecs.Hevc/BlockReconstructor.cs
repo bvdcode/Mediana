@@ -11,12 +11,14 @@ namespace Mediana.Codecs.Hevc
     /// <remarks>
     /// Scratch arrays and the pooled transform intermediate belong to the current worker.
     /// Completed samples are copied into picture-owned planes before the next block reuses
-    /// scratch storage. Transform skip uses (d * 2^(5 + log2Size) + half) / 2^(20 - depth).
+    /// scratch storage. Transform skip uses the sequence's residual shift after scaling.
     /// </remarks>
     internal class BlockReconstructor(DecodedPicture picture, ResidualDecoder residualDecoder,
         PictureParameters parameters, QuantizationGroup quantization, ReconstructionWorkspace workspace,
         CodingBlockMap blocks, PicturePartitions? partitions = null)
     {
+        private readonly HevcTransformPrecision precision = parameters.Sequence.TransformPrecision;
+
         public void ReadPcm(BitReader reader, int x, int y, int size, HevcPcmParameters pcm)
         {
             picture.Luma.ReadPcm(reader, x, y, size, size, pcm.LumaDepth);
@@ -69,11 +71,11 @@ namespace Mediana.Codecs.Hevc
                 {
                     int qp = quantization.ForComponent(component);
                     ScalingLists scaling = skip && log2Size > 2 ? ScalingLists.Flat : parameters.Scaling;
-                    CoefficientMath.Dequantize(coefficients, scaling, component + (intra ? 0 : 3), qp, log2Size, depth);
+                    CoefficientMath.Dequantize(coefficients, scaling, component + (intra ? 0 : 3), qp, log2Size, precision);
 
                     if (skip)
                     {
-                        int shift = 20 - depth;
+                        int shift = precision.ResidualShift;
                         for (int i = 0; i < output.Length; i++)
                         {
                             output[i] = ((coefficients[i] << (5 + log2Size)) + (1 << (shift - 1))) >> shift;
@@ -81,7 +83,7 @@ namespace Mediana.Codecs.Hevc
                     }
                     else
                     {
-                        IntegerTransform.Inverse(coefficients, output, size, depth, intra && component == 0, workspace.Transform);
+                        IntegerTransform.Inverse(coefficients, output, size, precision, intra && component == 0, workspace.Transform);
                     }
                 }
                 if ((skip || bypass) && intra && log2Size == 2 && range.TransformSkipRotation) { output.Reverse(); }
