@@ -33,7 +33,8 @@ namespace Mediana.Containers.Ogg
             using WritableMediaBuffer storage = allocator.Allocate(size);
             header.Memory[..headerBytes].CopyTo(storage.Memory);
             await source.ReadExactlyAsync(storage.Memory[headerBytes..], cancellationToken).ConfigureAwait(false);
-            if (options.VerifyChecksums && OggCrc.Compute(storage.Span) != BinaryPrimitives.ReadUInt32LittleEndian(storage.Span[22..]))
+            if (options.VerifyChecksums &&
+                OggCrc.Compute(storage.Span) != BinaryPrimitives.ReadUInt32LittleEndian(storage.Span[OggPage.ChecksumOffset..]))
             {
                 throw new InvalidDataException("An Ogg page checksum does not match its contents.");
             }

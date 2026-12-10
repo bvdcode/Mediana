@@ -9,6 +9,7 @@ namespace Mediana.Containers.Ogg
     internal class OggPage(MediaBuffer data, long offset) : IDisposable
     {
         public const int FixedHeaderBytes = 27;
+        public const int ChecksumOffset = 22;
         public long Offset { get; } = offset;
         public ReadOnlyMemory<byte> Data => data.Memory;
         public byte Flags => Data.Span[5];
