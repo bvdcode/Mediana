@@ -84,7 +84,7 @@ namespace Mediana.Codecs.H264
                 context.BeginMacroblock(address);
                 FillStrengths(picture, header, address, lumaX, lumaY, true, ref context, strengths[..16]);
                 FillStrengths(picture, header, address, lumaX, lumaY, false, ref context, strengths[16..]);
-                for (int plane = 0; plane < 3; plane++)
+                for (int plane = 0; plane < picture.PlaneCount; plane++)
                 {
                     int scale = picture.HorizontalScale(plane);
                     int verticalScale = picture.VerticalScale(plane);
@@ -100,8 +100,12 @@ namespace Mediana.Codecs.H264
             for (int qp = 0; qp <= picture.LumaQuantizer.Maximum; qp++)
             {
                 int luma = qp - picture.LumaQuantizer.Offset;
-                int chroma = picture.ChromaQuantizer.ChromaValue(luma, chromaOffset) - picture.ChromaQuantizer.Offset;
-                int highest = Math.Max(luma, chroma);
+                int highest = luma;
+                if (picture.HasChroma)
+                {
+                    int chroma = picture.ChromaQuantizer.ChromaValue(luma, chromaOffset) - picture.ChromaQuantizer.Offset;
+                    highest = Math.Max(luma, chroma);
+                }
                 if (Alpha[Math.Clamp(highest + header.AlphaOffset, 0, 51)] != 0
                     && Beta[Math.Clamp(highest + header.BetaOffset, 0, 51)] != 0)
                 {

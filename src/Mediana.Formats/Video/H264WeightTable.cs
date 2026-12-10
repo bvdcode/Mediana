@@ -5,20 +5,20 @@ namespace Mediana.Formats.Video
 {
     internal record H264WeightTable(int LumaDenominator, int ChromaDenominator, IReadOnlyList<H264PredictionWeight> Entries)
     {
-        public static (H264WeightTable L0, H264WeightTable? L1) Read(ref H264BitReader bits, int referencesL0, int referencesL1)
+        public static (H264WeightTable L0, H264WeightTable? L1) Read(ref H264BitReader bits, int referencesL0, int referencesL1, bool hasChroma = true)
         {
             if (referencesL0 is < 1 or > 32 || referencesL1 is < 0 or > 32)
             {
                 throw new InvalidDataException("Invalid H.264 prediction weight reference counts.");
             }
             int lumaDenominator = bits.ReadUe(7);
-            int chromaDenominator = bits.ReadUe(7);
-            H264WeightTable l0 = ReadEntries(ref bits, referencesL0, lumaDenominator, chromaDenominator);
-            H264WeightTable? l1 = referencesL1 == 0 ? null : ReadEntries(ref bits, referencesL1, lumaDenominator, chromaDenominator);
+            int chromaDenominator = hasChroma ? bits.ReadUe(7) : 0;
+            H264WeightTable l0 = ReadEntries(ref bits, referencesL0, lumaDenominator, chromaDenominator, hasChroma);
+            H264WeightTable? l1 = referencesL1 == 0 ? null : ReadEntries(ref bits, referencesL1, lumaDenominator, chromaDenominator, hasChroma);
             return (l0, l1);
         }
 
-        private static H264WeightTable ReadEntries(ref H264BitReader bits, int referenceCount, int lumaDenominator, int chromaDenominator)
+        private static H264WeightTable ReadEntries(ref H264BitReader bits, int referenceCount, int lumaDenominator, int chromaDenominator, bool hasChroma)
         {
             H264PredictionWeight[] weights = new H264PredictionWeight[referenceCount];
             for (int index = 0; index < referenceCount; index++)
@@ -34,7 +34,7 @@ namespace Mediana.Formats.Video
                     lumaWeight = bits.ReadSe(-128, 127);
                     lumaOffset = bits.ReadSe(-128, 127);
                 }
-                if (bits.ReadFlag())
+                if (hasChroma && bits.ReadFlag())
                 {
                     cbWeight = bits.ReadSe(-128, 127);
                     cbOffset = bits.ReadSe(-128, 127);

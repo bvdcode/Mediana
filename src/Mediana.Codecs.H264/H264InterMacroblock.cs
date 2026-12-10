@@ -10,10 +10,10 @@ namespace Mediana.Codecs.H264
             [0, 16, 1, 2, 4, 8, 32, 3, 5, 10, 12, 15, 47, 7, 11, 13, 14, 6, 9, 31, 35, 37, 42, 44,
                 33, 34, 36, 40, 39, 43, 45, 46, 17, 18, 20, 24, 19, 21, 26, 28, 23, 27, 29, 30, 22, 25, 38, 41];
 
-        private static ReadOnlySpan<byte> FullResolutionPatterns => [0, 1, 2, 4, 8, 3, 5, 10, 12, 15, 7, 11, 13, 14, 6, 9];
+        private static ReadOnlySpan<byte> LumaPatterns => [0, 1, 2, 4, 8, 3, 5, 10, 12, 15, 7, 11, 13, 14, 6, 9];
 
-        private static int ReadPattern(ref H264BitReader bits, H264Picture target) => target.FullResolutionChroma
-            ? FullResolutionPatterns[bits.ReadUe(15)] : CodedPatterns[bits.ReadUe(47)];
+        private static int ReadPattern(ref H264BitReader bits, H264Picture target) => target.HasSubsampledChroma
+            ? CodedPatterns[bits.ReadUe(47)] : LumaPatterns[bits.ReadUe(15)];
 
         public static void Read(ref H264BitReader bits, H264Picture target, H264SliceHeader header,
             IReadOnlyList<H264ReferencePicture?> references, int address, ref int qp, bool skip = false)

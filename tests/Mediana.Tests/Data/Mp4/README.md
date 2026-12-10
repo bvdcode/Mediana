@@ -1,5 +1,22 @@
 # MP4/MOV fixtures
 
+## Monochrome H.264
+
+Both `avc-monochrome` clips contain twelve 48×32 pictures at 12 fps, with
+I, P and B pictures in two closed GOPs. The companion files contain only
+the native decoded luma samples. Generate each clip with FFmpeg 6.1.1
+using `format=gray`, CAVLC and the `cavlc8` suffix, or `format=gray10le`,
+CABAC and the `cabac10` suffix.
+
+```sh
+ffmpeg -filter_threads 1 -f lavfi -i 'testsrc2=size=48x32:rate=12' -an -frames:v 12 \
+  -vf "format=$pixel_format" -c:v libx264 -threads 1 -preset slow \
+  -x264-params "cabac=$cabac:weightp=2:weightb=1:keyint=6:min-keyint=6:scenecut=0:bframes=2:b-adapt=0" \
+  -pix_fmt "$pixel_format" -movflags +faststart "avc-monochrome-$suffix.mp4"
+ffmpeg -threads 1 -i "avc-monochrome-$suffix.mp4" -map 0:v:0 -an -vf extractplanes=y \
+  -threads 1 -c:v rawvideo -fps_mode passthrough -f rawvideo - | gzip -n > "avc-monochrome-$suffix.yuv.gz"
+```
+
 ## Progressive CAVLC row slices
 
 `avc-progressive-row-slices.mp4` contains six 512×512 pictures at 6 fps.

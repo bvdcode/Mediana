@@ -130,7 +130,7 @@ namespace Mediana.Codecs.H264
             target.SetMotion(H264ReferenceList.L0, x, y, width, height, referenceIndex, motionX, motionY);
             H264MacroblockPredictionContext context = H264MacroblockPredictionContext.Create(target, x, y);
             Span<byte> scratch = width == 16 ? [] : stackalloc byte[target.LumaMacroblockBytes];
-            for (int plane = 0; plane < 3; plane++)
+            for (int plane = 0; plane < target.PlaneCount; plane++)
             {
                 H264PredictionPartition partition = new(target, plane, x, y, width, height, prediction);
                 Span<byte> samples = partition.PackedSamples(scratch);

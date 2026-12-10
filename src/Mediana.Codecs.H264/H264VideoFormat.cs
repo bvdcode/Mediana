@@ -15,6 +15,7 @@ namespace Mediana.Codecs.H264
             {
                 1 => (vui.ChromaLocationTop ?? 0, vui.ChromaLocationBottom ?? 0),
                 2 or 3 => (2, 2),
+                0 => (0, 0),
                 _ => throw new NotSupportedException("The H.264 decoded chroma layout is unsupported.")
             };
             if (scanMode == VideoScanMode.Progressive && topLocation != bottomLocation)
@@ -31,9 +32,9 @@ namespace Mediana.Codecs.H264
                 VideoScanMode.TopField or VideoScanMode.BottomField => sequence.Height / 2,
                 _ => throw new ArgumentOutOfRangeException(nameof(scanMode))
             };
-            bool rgb = pixels is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Gbr };
-            VideoColorInfo color = ReadColor(vui, !rgb && topLocation == bottomLocation ? topLocation : null);
-            if (scanMode != VideoScanMode.Progressive && !rgb)
+            bool hasChromaLocation = pixels is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Yuv };
+            VideoColorInfo color = ReadColor(vui, hasChromaLocation && topLocation == bottomLocation ? topLocation : null);
+            if (scanMode != VideoScanMode.Progressive && hasChromaLocation)
             {
                 color = color with { FieldChromaLocations = new(H264VuiParameters.GetChromaLocation(topLocation), H264VuiParameters.GetChromaLocation(bottomLocation)) };
             }
@@ -43,6 +44,7 @@ namespace Mediana.Codecs.H264
         internal static VideoPixelFormat? ReadPixelFormat(H264SequenceParameterSet sequence) =>
             (sequence.ChromaFormat, sequence.LumaBitDepth) switch
             {
+                (0, >= 8 and <= 14) => VideoPixelFormat.GetGray(sequence.LumaBitDepth),
                 (1, 8) => VideoPixelFormat.Yuv420P8,
                 (2, 8) => VideoPixelFormat.Yuv422P8,
                 (1, 9) => VideoPixelFormat.Yuv420P9,

@@ -183,7 +183,8 @@ checks the slice headers and their parameter sets.
 
 The decoder handles CAVLC and CABAC I/P/B pictures with SPS/PPS scaling lists,
 8-bit and 10-bit planar 4:2:0, 4:2:2 and 4:4:4, and interlaced frame/field
-reconstruction. See [10-bit decoding](h264-high10.md), [4:2:2](h264-chroma-422.md),
+reconstruction. Monochrome pictures expose one native luma plane at the
+coded precision. See [10-bit decoding](h264-high10.md), [4:2:2](h264-chroma-422.md),
 [4:4:4 and RGB planes](h264-chroma-444.md), and [PAFF and MBAFF](h264-interlaced.md).
 Output frames retain the decoded picture allocation and expose visible plane
 geometry, sample aspect ratio, color, presentation timestamp and duration.

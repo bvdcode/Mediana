@@ -27,8 +27,11 @@ namespace Mediana.Codecs.H264
                 }
                 return;
             }
-            ReadChroma(ref bits, reader, target, picture, x / target.ChromaHorizontalScale,
-                y / target.ChromaVerticalScale, pattern >> 4, qp, prediction[target.LumaMacroblockBytes..]);
+            if (target.HasChroma)
+            {
+                ReadChroma(ref bits, reader, target, picture, x / target.ChromaHorizontalScale,
+                    y / target.ChromaVerticalScale, pattern >> 4, qp, prediction[target.LumaMacroblockBytes..]);
+            }
         }
 
         public static void ReadInterLuma(ref H264BitReader bits, H264Picture target, int x, int y,

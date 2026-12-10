@@ -57,7 +57,7 @@ namespace Mediana.Codecs.H264
         internal static void WriteStrip(H264Picture target, int x, int y, int blocks, H264Picture first,
             H264Picture? second, int futureWeight)
         {
-            for (int plane = 0; plane < 3; plane++)
+            for (int plane = 0; plane < target.PlaneCount; plane++)
             {
                 int horizontal = target.HorizontalScale(plane);
                 int vertical = target.VerticalScale(plane);

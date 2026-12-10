@@ -14,7 +14,7 @@ namespace Mediana.Codecs.H264
             for (int address = header.FirstMacroblock; address < endMacroblock; address++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                for (int plane = 0; plane < 3; plane++)
+                for (int plane = 0; plane < picture.PlaneCount; plane++)
                 {
                     if (picture.SampleBytes == 1)
                     {

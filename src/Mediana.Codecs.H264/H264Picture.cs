@@ -64,17 +64,17 @@ namespace Mediana.Codecs.H264
             ChromaVerticalScale = sequence.ChromaFormat switch
             {
                 1 => 2,
-                2 or 3 => 1,
-                _ => throw new NotSupportedException("H.264 picture storage requires 4:2:0, 4:2:2 or 4:4:4 chroma.")
+                0 or 2 or 3 => 1,
+                _ => throw new NotSupportedException("The H.264 picture has an unsupported chroma layout.")
             };
-            ChromaHorizontalScale = sequence.ChromaFormat == 3 ? 1 : 2;
-            ChromaMacroblockHeight = 16 / ChromaVerticalScale;
+            ChromaHorizontalScale = HasSubsampledChroma ? 2 : 1;
+            ChromaMacroblockHeight = HasChroma ? 16 / ChromaVerticalScale : 0;
             ChromaMacroblockSamples = 16 / ChromaHorizontalScale * ChromaMacroblockHeight;
             MacroblockSamples = 256 + 2 * ChromaMacroblockSamples;
             LumaMacroblockBytes = 256 * SampleBytes;
             ChromaMacroblockBytes = ChromaMacroblockSamples * SampleBytes;
             MacroblockBytes = MacroblockSamples * SampleBytes;
-            int chromaBytes = lumaBytes / (ChromaHorizontalScale * ChromaVerticalScale);
+            int chromaBytes = HasChroma ? lumaBytes / (ChromaHorizontalScale * ChromaVerticalScale) : 0;
             lumaBlocks = lumaSamples / 16;
             chromaBlocks = chromaBytes / (16 * SampleBytes);
             macroblocks = lumaSamples / 256;
@@ -132,7 +132,10 @@ namespace Mediana.Codecs.H264
         public int Height { get; }
         public int ChromaVerticalScale { get; }
         public int ChromaHorizontalScale { get; }
-        public bool FullResolutionChroma => ChromaHorizontalScale == 1;
+        public bool HasChroma => Sequence.ChromaFormat != 0;
+        public bool HasSubsampledChroma => Sequence.ChromaFormat is 1 or 2;
+        public bool FullResolutionChroma => Sequence.ChromaFormat == 3;
+        public int PlaneCount => HasChroma ? 3 : 1;
         public int HorizontalScale(int plane) => plane == 0 ? 1 : ChromaHorizontalScale;
         public int SampleBytes { get; }
         public int LumaMacroblockBytes { get; }

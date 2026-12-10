@@ -64,7 +64,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Av1` | Managed Main, High and Professional decoding and eight-bit Main intra and single-reference inter encoding ([coverage](../src/Mediana.Codecs.Av1/README.md)) |
 | `Mediana.Codecs.Dv` | Managed PAL and NTSC DV25 video decode and AVI seeking ([API](dv.md)) |
 | `Mediana.Codecs.Ffv1` | Managed planar 8-bit FFV1 versions 0, 1 and 3 with indexed AVI seeking ([API](avi.md)) |
-| `Mediana.Codecs.H264` | AVC and Annex B decoding, 8/10-bit planar output, and Constrained Baseline/Main encoding ([API](video-guide.md#decoding-h264)) |
+| `Mediana.Codecs.H264` | AVC and Annex B decoding, native monochrome and planar colour output, and Constrained Baseline/Main encoding ([API](video-guide.md#decoding-h264)) |
 | `Mediana.Codecs.Hevc` | Managed Main/Main10 I/P/B decoding, native ten-bit frames and indexed seeking ([API](hevc-decoding.md)) |
 | `Mediana.Codecs.Mpeg2` | MPEG-2 Simple, Main and 4:2:2 profile frame and field decoding ([coverage](formats/coverage-mpeg-and-other-inter-frame-video.md#mpeg2-main)) |
 | `Mediana.Codecs.Mpeg4Visual` | Managed MPEG-4 Part 2 I/P/B video, half/quarter-pixel motion and indexed AVI/MP4 seeking ([API](mpeg4-visual.md)) |
