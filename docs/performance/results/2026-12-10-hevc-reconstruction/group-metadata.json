@@ -1,0 +1,95 @@
+{
+  "revision": "f3802cd7",
+  "mediana_sha256": "aafa1719fb23113fb0245570c4da07199ce35a8eb3a0b42e9c76197d9fa83e15",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-multiview-base-itu-b",
+      "input": "MVHEVCS_B.bit",
+      "description": "Complete base view of ITU MV-HEVC case B with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "bd34a09a13754b290c435f34744c53d41dec004b5796e03520b19f2c5d088696",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-a",
+      "input": "MVHEVCS_A.bit",
+      "description": "Complete base view of ITU MV-HEVC case A with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "f9358ead8ba3f7433713f4429d20ba7c75878a2a19090730026bb0926a2e9fa2",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-multiview-base-itu-b",
+      "filename": "MVHEVCS_B.bit",
+      "bytes": 616300,
+      "sha256": "bd34a09a13754b290c435f34744c53d41dec004b5796e03520b19f2c5d088696"
+    },
+    {
+      "case": "hevc-multiview-base-itu-a",
+      "filename": "MVHEVCS_A.bit",
+      "bytes": 214382,
+      "sha256": "f9358ead8ba3f7433713f4429d20ba7c75878a2a19090730026bb0926a2e9fa2"
+    }
+  ],
+  "baseline_revision": "ed6e2e0f",
+  "baseline_sha256": "9f4b8e559377d25ab6484119dba2332d3d65d4905b41a6b41051f6c45e7536b9"
+}
