@@ -67,6 +67,23 @@ using the groups in the table and `--reference all`.
 [Low-overhead checks](low-overhead.jsonl) · [Run metadata](low-overhead.metadata.json) ·
 [Profile-switching checks](switching.jsonl) · [Run metadata](switching.metadata.json)
 
+## Stress pilot
+
+The three Stress groups contain 252 inputs. The pilot selects the smallest
+input, the first quartile and the median-sized input by encoded bytes from
+each profile. On a single efficiency core with a 180-second limit per
+decoder, Mediana `e3cf3592` completes five of the nine inputs. Their
+270 shown pictures match Argon. AOMedia `aomdec` 3.8.2 completes the four
+inputs that reached the Mediana limit and matches their packaged digests.
+
+Repeats on a performance core with Mediana `a50b5c52` complete
+`test21383` and `test82775`. All 40 shown pictures in each input match
+Argon. The repeats change both CPU type and decoder revision.
+
+[Stress pilot checks](stress-pilot.jsonl) · [Run metadata](stress-pilot.metadata.json) ·
+[`test21383` repeat](stress-test21383.jsonl) · [Run metadata](stress-test21383.metadata.json) ·
+[`test82775` repeat](stress-test82775-check.json)
+
 ## Large-scale tiles
 
 The archive contains 415 large-scale tile inputs and 156 large-scale tile
