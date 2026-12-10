@@ -117,11 +117,7 @@ namespace Mediana.Codecs.Av1
                 }
                 else
                 {
-                    for (int column = 0; column < width; column++)
-                    {
-                        T color = blend.Apply(row, column, width, (verticallyFiltered[column] + 64) >> 7);
-                        if (blend.Second) { result[column] = color; }
-                    }
+                    blend.WriteConvolvedRow(result, verticallyFiltered, row);
                 }
             }
         }
