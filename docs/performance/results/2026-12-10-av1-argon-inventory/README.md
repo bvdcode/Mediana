@@ -159,6 +159,7 @@ tile-list count to AOMedia's light-field decoder. The normal Mediana AV1
 decode path stopped at the first incomplete tile grid on the smallest
 input of each of the six groups. These flows require the camera-frame
 header, anchor references and tile-list output placement.
+[Tile-list layout and reference verification](../2026-12-10-av1-argon-tile-lists/README.md) ·
 [Probe results](large-scale-tile-probes.jsonl) ·
 [AV1 tile list syntax](https://aomediacodec.github.io/av1-spec/#tile-list-obu-syntax) ·
 [AOMedia tile-list example](https://aomedia.googlesource.com/aom/+/refs/tags/v3.8.2/examples/lightfield_tile_list_decoder.c)

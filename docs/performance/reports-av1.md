@@ -31,4 +31,5 @@
 | AV1 Professional monochrome and twelve-bit 4:2:0 on Argon | AOMedia `aomdec` 3.8.2, packaged YUV digests and earlier Mediana | [Coverage, paired process measurements and Main 10 regression](results/2026-12-06-av1-professional-420/README.md) |
 | AV1 High and Professional 4:2:2, 4:4:4 and planar RGB on Argon | AOMedia `aomdec` 3.8.2, packaged native digests and earlier Mediana | [Coverage, native output and paired process measurements](results/2026-12-06-av1-extended-chroma/README.md) |
 | Argon Core, Special and profile-switching streams | AOMedia `aomdec` 3.8.2, packaged native digests and earlier Mediana | [127-stream coverage and Annex B sequence boundaries](results/2026-12-09-av1-argon-core/README.md) |
+| Argon large-scale tile lists | AOMedia light-field decoder and packaged YUV1D digests | [Tile-list syntax, six profile groups and reference verification](results/2026-12-10-av1-argon-tile-lists/README.md) |
 | Sustained High RGB and Professional 4:2:2 decode on Xiph Hearthstone | FFmpeg 6.1.1 with libdav1d 1.4.1 | [300-picture 720p30 comparisons by profile](results/2026-12-10-av1-xiph-extended/README.md) |
