@@ -1,0 +1,12 @@
+{
+  "before": {
+    "revision": "520fb8bf",
+    "sha256": "9f43e932ca9f5f8b4b9a367a5cf92b9e44e04e4ad9ae5b5bb7fc85a7157aaa0d",
+    "platform": "Linux x64 .NET 11 Native AOT"
+  },
+  "after": {
+    "revision": "8391f718",
+    "sha256": "5dd7534f59e6cc4cf324088f60986722f86d784ef9e870946bf4caac06a44edb",
+    "platform": "Linux x64 .NET 11 Native AOT"
+  }
+}

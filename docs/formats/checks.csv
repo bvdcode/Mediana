@@ -429,7 +429,7 @@ vp8-alpha,decode,partial,partial,partial,partial,partial,partial,../performance/
 vp8-alpha,encode,planned,planned,planned,planned,planned,planned,
 vp9-p0,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-06-video-formats/README.md;../performance/results/2026-12-10-avi-vpx/README.md;../performance/results/2026-12-10-vp9-interpolation/README.md
 vp9-p0,encode,planned,planned,planned,planned,planned,planned,
-vp9-alpha,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-10-vp9-alpha/README.md;../performance/results/2026-12-10-vp9-interpolation/README.md
+vp9-alpha,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-10-vp9-alpha/README.md;../performance/results/2026-12-10-vp9-interpolation/README.md;../performance/results/2026-12-10-vp9-luma-alpha/README.md
 vp9-alpha,encode,planned,planned,planned,planned,planned,planned,
 vp9-p1,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-06-vp9-fate-profiles/README.md;../performance/results/2026-12-10-vp9-interpolation/README.md
 vp9-p1,encode,planned,planned,planned,planned,planned,planned,

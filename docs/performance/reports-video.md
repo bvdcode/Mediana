@@ -10,6 +10,7 @@
 | VP8 SIMD sub-pixel interpolation on ordinary and alpha FATE and Xiph video | FFmpeg 6.1.1 / libvpx and earlier Mediana | [Six paired workloads, native sample checks and CPU profile](results/2026-12-10-vp8-motion/README.md) |
 | VP8 SIMD loop filtering on ordinary and alpha FATE and Xiph video | FFmpeg 6.1.1 / libvpx and earlier Mediana | [Paired CPU, peak memory, native output and filter profile](results/2026-12-10-vp8-loop-filter/README.md) |
 | VP9 Profile 0 with alpha in WebM on Xiph and fixture inputs | FFmpeg 6.1.1 / libvpx-vp9 | [Four native planes, clocks, CPU and peak memory](results/2026-12-10-vp9-alpha/README.md) |
+| VP9 luma-only alpha on three Xiph workloads and opaque controls | Earlier Mediana and FFmpeg 6.1.1 | [Paired CPU, memory, native output and FATE checks](results/2026-12-10-vp9-luma-alpha/README.md) |
 | VP8 and VP9 in AVI on FFmpeg Samples and a generated input | FFmpeg 6.1.1 / libvpx and libvpx-vp9 | [Complete native decode, AVI clocks and process measurements](results/2026-12-10-avi-vpx/README.md) |
 | Complete VP9 Profiles 1–3 decode on Foreman and Bosphorus | Mediana before and after SIMD motion interpolation, plus FFmpeg 6.1.1 | [Decoder profiles, timings, peak RSS and native frame hashes](results/2026-12-06-vp9-sustained/README.md) |
 | Complete VP9 Profiles 1–3 decode with shared deblocking geometry and thresholds | Mediana before and after the filter change, plus FFmpeg 6.1.1 | [Filter profiles, timings, peak RSS and native frame hashes](results/2026-12-06-vp9-loop-filter/README.md) |

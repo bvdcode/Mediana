@@ -26,9 +26,11 @@ The Matroska reader maps VP9 tracks with `AlphaMode=1` to
 `StreamFormats.Vp9WithAlpha`. The decoder combines Profile 0 color with
 the luma from the separately coded `EncodedAlphaPlane.Kind` access unit,
 publishing straight YUVA420 at eight bits. The two access units have
-independent reference state. A seek can restart only at a packet that
-starts with a keyframe in both units. A show-existing color picture uses
-the current packet's alpha. [Matroska AlphaMode](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1.28.4)
+independent reference state. The alpha decoder retains only luma samples
+and still reads the chroma coefficients needed for entropy and filter state.
+A seek can restart only at a packet that starts with a keyframe in both
+units. A show-existing color picture uses the current packet's alpha.
+[Matroska AlphaMode](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1.28.4)
 
 The shared processing API converts these planar formats to SDR sRGB previews
 without a full-resolution RGB intermediate. Explicit video preparation can
@@ -48,6 +50,8 @@ The shared IVF reader supplies complete access units for standalone VP9.
 The [WebM alpha comparisons](performance/results/2026-12-10-vp9-alpha/README.md)
 verify all four native planes, indexed seeks and independently coded Xiph
 720p50 and 1080p50 sequences.
+The [luma-only alpha comparisons](performance/results/2026-12-10-vp9-luma-alpha/README.md)
+verify the same four planes while measuring the cost of alpha reconstruction.
 
 The [packed multiply-add comparisons](performance/results/2026-12-10-vp9-interpolation/README.md)
 cover fractional motion at eight, ten and twelve bits. All 225 original FATE

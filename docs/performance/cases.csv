@@ -414,3 +414,8 @@ vp9-dot-bosphorus-p1,webm-file;vp9-p1,decode,"UVG Bosphorus, 720p 8-bit 4:4:4, c
 vp9-dot-bosphorus-p2,webm-file;vp9-p2,decode,"UVG Bosphorus, 1080p 10-bit 4:2:0, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md
 vp9-dot-bosphorus-p3,webm-file;vp9-p3,decode,"UVG Bosphorus, 540p 12-bit 4:4:4, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md
 vp9-fate-hdr10-plus,webm-file;vp9-p2,decode,Complete original FATE VP9 Profile 2 WebM with HDR10+ T.35 packet metadata,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-10-webm-hdr10-plus/README.md
+vp9-luma-park-town-vp9-alpha,webm-file;vp9-alpha,decode,"Xiph Park Joy / Old Town Cross, alpha 720p50, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-luma-alpha/README.md
+vp9-luma-crowd-ducks-vp9-alpha,webm-file;vp9-alpha,decode,"Xiph Crowd Run / Ducks Take Off, alpha 1080p50, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-luma-alpha/README.md
+vp9-luma-ducks-parkrun-vp9-alpha,webm-file;vp9-alpha,decode,"Xiph Ducks Take Off / Park Run, alpha 720p50, six seconds, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-luma-alpha/README.md
+vp9-luma-foreman-p1,webm-file;vp9-p1,decode,"Xiph Foreman, opaque CIF 8-bit 4:4:4, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-10-vp9-luma-alpha/README.md
+vp9-luma-bosphorus-p2,webm-file;vp9-p2,decode,"UVG Bosphorus, opaque 1080p 10-bit 4:2:0, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-luma-alpha/README.md
