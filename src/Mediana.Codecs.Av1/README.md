@@ -23,17 +23,21 @@ all pending pictures before submitting the next packet.
 
 Use `Av1EncoderFactory` directly or register it with
 `MediaEngineBuilder.AddVideoEncoder`. The factory takes progressive Gray8 or
-YUV420P8 frames, including odd dimensions, and emits one independently decodable
-Main-profile packet per frame. It preserves the presentation timestamp and
-duration, and decode order equals presentation order. Drain each packet before
-sending another frame.
+YUV420P8 frames, including odd dimensions, and emits one Main-profile packet
+per frame. It preserves the presentation timestamp and duration. Decode order
+equals presentation order. Drain each packet before sending another frame.
 
 The fixed quantizer index ranges from 0 to 255. Zero preserves every visible
 sample using reversible 4×4 transforms. Quantized encoding uses 8×8 luma and
 4×4 chroma DCTs, with DC, vertical and horizontal luma prediction. The
 picture must fit in one AV1 tile with 64-pixel superblocks.
 
-Packets include an in-band sequence header. `encoder.Stream` also contains
+Pictures are independently decodable by default. Pass `keyFrameInterval` and
+a positive quantizer index to encode periodic key pictures with predicted
+pictures between them. Predicted pictures reference the previous reconstructed
+picture and use integer-pixel luma motion search. `Reset` starts a new key picture.
+
+Key-picture packets include an in-band sequence header. `encoder.Stream` also contains
 the corresponding `av1C` configuration for classic or fragmented MP4.
 `Av1LosslessEncoderFactory` additionally emits temporal delimiters for
 concatenation into a raw low-overhead OBU stream. Centered chroma samples are

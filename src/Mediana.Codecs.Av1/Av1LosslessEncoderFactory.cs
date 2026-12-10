@@ -15,6 +15,6 @@ namespace Mediana.Codecs.Av1
         public string CodecId => Av1CodecConfigurationRecord.CodecId;
 
         public IMediaEncoder<VideoFrame> Create(VideoFormat format, TimeBase timeBase, MediaBufferAllocator allocator, int streamIndex = 0) =>
-            new Av1IntraEncoder(format, timeBase, allocator, 0, streamIndex, temporalDelimiter: true);
+            new Av1Encoder(format, timeBase, allocator, 0, streamIndex, temporalDelimiter: true, keyFrameInterval: 1);
     }
 }

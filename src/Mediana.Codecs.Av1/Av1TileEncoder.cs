@@ -6,8 +6,9 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Av1
 {
-    internal ref partial struct Av1IntraTileEncoder(Av1EncodedBuffer destination, VideoFrame frame,
-        Av1SequenceHeader sequence, int quantizerIndex, Span<ushort> cdfs, Span<byte> neighbors, Span<byte> edges)
+    internal ref partial struct Av1TileEncoder(Av1EncodedBuffer destination, VideoFrame frame,
+        Av1SequenceHeader sequence, int quantizerIndex, Span<ushort> cdfs, Span<byte> neighbors, Span<byte> edges,
+        ReadOnlySpan<byte> reference, Span<byte> output, Span<Av1MotionBlock> motion)
     {
         private const int SuperblockSide = 16;
         private const int BlockSide = 2;
@@ -18,6 +19,9 @@ namespace Mediana.Codecs.Av1
         private readonly Span<byte> contexts = neighbors[..CoefficientContextSize(sequence)];
         private readonly Span<byte> codingContexts = neighbors[CoefficientContextSize(sequence)..];
         private readonly Av1ReconstructionEdges reconstruction = new(edges, sequence);
+        private readonly ReadOnlySpan<byte> referencePixels = reference;
+        private readonly Span<byte> reconstructedPixels = output;
+        private readonly Span<Av1MotionBlock> motionBlocks = motion;
         private readonly int dcStep = Av1QuantizerTables.DcForDepth(8)[quantizerIndex];
         private readonly int acStep = Av1QuantizerTables.AcForDepth(8)[quantizerIndex];
         private Av1SymbolWriter symbols = new(destination);
@@ -27,6 +31,7 @@ namespace Mediana.Codecs.Av1
             Av1TileProbabilities.Initialize(probabilities, quantizerIndex);
             contexts.Clear();
             codingContexts.Clear();
+            motionBlocks.Clear();
             for (int row = 0; row < sequence.MiRows; row += SuperblockSide)
             {
                 cancellationToken.ThrowIfCancellationRequested();

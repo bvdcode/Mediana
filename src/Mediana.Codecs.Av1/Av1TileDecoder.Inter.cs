@@ -11,12 +11,11 @@ namespace Mediana.Codecs.Av1
         {
             if (Segment.ForcedReference) { return Segment.Reference != 0; }
             if (Segment.GlobalMotion) { return true; }
-            bool aboveIntra = row == bounds.RowStart || motionBlocks[(row - 1) * sequence.MiColumns + column].Reference == 0;
-            bool leftIntra = column == bounds.ColumnStart || motionBlocks[row * sequence.MiColumns + column - 1].Reference == 0;
-            int context;
-            if (row > bounds.RowStart && column > bounds.ColumnStart) { context = aboveIntra && leftIntra ? 3 : aboveIntra || leftIntra ? 1 : 0; }
-            else if (row > bounds.RowStart || column > bounds.ColumnStart) { context = (row > bounds.RowStart ? aboveIntra : leftIntra) ? 2 : 0; }
-            else { context = 0; }
+            bool above = row > bounds.RowStart;
+            bool left = column > bounds.ColumnStart;
+            int context = Av1InterContexts.IsInter(above, left,
+                above && motionBlocks[(row - 1) * sequence.MiColumns + column].Reference == 0,
+                left && motionBlocks[row * sequence.MiColumns + column - 1].Reference == 0);
             return symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.IsInterOffset + context * 3, 3)) != 0;
         }
 

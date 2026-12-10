@@ -5,11 +5,12 @@ using System.Numerics;
 
 namespace Mediana.Codecs.Av1
 {
-    internal ref partial struct Av1IntraTileEncoder
+    internal ref partial struct Av1TileEncoder
     {
         private const int BaseLevelShift = 8;
 
-        private byte WriteCoefficients(int plane, scoped ReadOnlySpan<int> coefficients, byte top, byte prior, int log, int mode = DcMode)
+        private byte WriteCoefficients(int plane, scoped ReadOnlySpan<int> coefficients, byte top, byte prior, int log, int mode = DcMode,
+            bool inter = false)
         {
             int side = 1 << log;
             int sizeContext = log - 2;
@@ -25,8 +26,15 @@ namespace Mediana.Codecs.Av1
             int planeType = luma ? 0 : 1;
             if (luma && quantizerIndex != 0)
             {
-                int transformOffset = Av1DefaultCdfs.IntraTx2Offset + (sizeContext * 13 + mode) * 6;
-                symbols.WriteSymbol(probabilities.Slice(transformOffset, 6), 1); // DCT_DCT
+                if (inter)
+                {
+                    symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.InterTx3Offset + sizeContext * 3, 3), 1); // DCT_DCT
+                }
+                else
+                {
+                    int transformOffset = Av1DefaultCdfs.IntraTx2Offset + (sizeContext * 13 + mode) * 6;
+                    symbols.WriteSymbol(probabilities.Slice(transformOffset, 6), 1); // DCT_DCT
+                }
             }
             WriteEnd(end, planeType, sizeContext);
             int levelStride = side * 2;

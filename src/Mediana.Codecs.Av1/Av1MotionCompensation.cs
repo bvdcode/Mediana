@@ -16,6 +16,11 @@ namespace Mediana.Codecs.Av1
             int plane, int x, int y, int width, int height, Av1MotionBlock motion, int bitDepth = 8) where T : unmanaged, IBinaryInteger<T>
             => Convolve<T>(new(output, width, x, y), target, reference, plane, x, y, width, height, motion, default, width, height, bitDepth: bitDepth);
 
+        internal static void PredictUnscaled(Span<byte> output, Av1SequenceHeader geometry, ReadOnlySpan<byte> reference,
+            int plane, int x, int y, int width, int height, Av1MotionBlock motion) =>
+            Convolve<byte>(new(output, width, x, y), geometry, geometry, reference[geometry.PlaneOffset(plane)..],
+                plane, x, y, width, height, motion, default, width, height, 8);
+
         internal static void ApplyCompound<T>(Span<T> output, Av1SequenceHeader target, Av1StoredPicture first, Av1StoredPicture second,
             int plane, int x, int y, int width, int height, Av1MotionBlock motion, Av1CompoundPrediction compound, int predictionWidth, int predictionHeight,
             Span<byte> mask = default, int maskStride = 0, Av1WarpParameters firstWarp = default, Av1WarpParameters secondWarp = default, int bitDepth = 8) where T : unmanaged, IBinaryInteger<T>
@@ -37,8 +42,16 @@ namespace Mediana.Codecs.Av1
                 Av1WarpPrediction.Predict(destination, target, reference, plane, x, y, width, height, warp, blend, bitDepth);
                 return;
             }
-            Av1InterPrecision<T> precision = new(bitDepth);
             Av1SequenceHeader source = reference.PixelGeometry;
+            ReadOnlySpan<T> pixels = MemoryMarshal.Cast<byte, T>(reference.Pixels.Memory.Span)[source.PlaneOffset(plane)..];
+            Convolve(destination, target, source, pixels, plane, x, y, width, height, motion, blend, predictionWidth, predictionHeight, bitDepth);
+        }
+
+        private static void Convolve<T>(Av1PredictionDestination<T> destination, Av1SequenceHeader target, Av1SequenceHeader source,
+            ReadOnlySpan<T> pixels, int plane, int x, int y, int width, int height, Av1MotionBlock motion, Av1CompoundBlend<T> blend,
+            int predictionWidth, int predictionHeight, int bitDepth) where T : unmanaged, IBinaryInteger<T>
+        {
+            Av1InterPrecision<T> precision = new(bitDepth);
             if (source.Width > target.Width * 2 || source.Height > target.Height * 2 ||
                 target.Width > source.Width * 16 || target.Height > source.Height * 16)
             {
@@ -49,7 +62,6 @@ namespace Mediana.Codecs.Av1
             int sourceWidth = source.PlaneVisibleWidth(plane);
             int sourceHeight = source.PlaneVisibleHeight(plane);
             int sourceStride = source.PlaneStride(plane);
-            ReadOnlySpan<T> pixels = MemoryMarshal.Cast<byte, T>(reference.Pixels.Memory.Span)[source.PlaneOffset(plane)..];
             int scaleX = ((source.Width << 14) + target.Width / 2) / target.Width;
             int scaleY = ((source.Height << 14) + target.Height / 2) / target.Height;
             int startX = Scale(x, motion.Column, subX, scaleX);

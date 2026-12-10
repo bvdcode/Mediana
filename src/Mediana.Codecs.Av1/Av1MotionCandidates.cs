@@ -4,7 +4,7 @@
 namespace Mediana.Codecs.Av1
 {
     internal ref partial struct Av1MotionCandidates(Span<Av1MotionCandidate> candidateStorage, ReadOnlySpan<Av1MotionBlock> blockStorage,
-        Av1SequenceHeader sequence, Av1FrameHeader header, Av1TileBounds bounds, Av1ReferencePictures pictures, int row, int column, int width, int height, int reference, ReadOnlySpan<Av1MotionFieldSample> temporalStorage = default, int secondReference = 0)
+        Av1SequenceHeader sequence, Av1FrameHeader header, Av1TileBounds bounds, Av1ReferencePictures? pictures, int row, int column, int width, int height, int reference, ReadOnlySpan<Av1MotionFieldSample> temporalStorage = default, int secondReference = 0)
     {
         private readonly Span<Av1MotionCandidate> candidates = candidateStorage;
         private readonly ReadOnlySpan<Av1MotionBlock> blocks = blockStorage;
@@ -19,6 +19,7 @@ namespace Mediana.Codecs.Av1
         internal int ReferenceContext { get; private set; }
         internal int ZeroContext { get; private set; }
         internal Av1MotionCandidate this[int index] => candidates[index];
+        private Av1ReferencePictures Pictures => pictures ?? throw new InvalidOperationException("AV1 temporal motion requires reference pictures.");
 
         internal void Build()
         {
@@ -218,14 +219,14 @@ namespace Mediana.Codecs.Av1
             if (!Inside(y, x)) { return; }
             bool first = deltaRow == 0 && deltaColumn == 0;
             if (first) { ZeroContext = 1; }
-            if (!Av1MotionField.TryGet(temporal, sequence, header, pictures, reference, y >> 1, x >> 1, out Av1MotionCandidate motion)) { return; }
+            if (!Av1MotionField.TryGet(temporal, sequence, header, Pictures, reference, y >> 1, x >> 1, out Av1MotionCandidate motion)) { return; }
             int motionY = Lower(motion.Row);
             int motionX = Lower(motion.Column);
             int secondY = 0;
             int secondX = 0;
             if (secondReference != 0)
             {
-                if (!Av1MotionField.TryGet(temporal, sequence, header, pictures, secondReference, y >> 1, x >> 1, out Av1MotionCandidate second)) { return; }
+                if (!Av1MotionField.TryGet(temporal, sequence, header, Pictures, secondReference, y >> 1, x >> 1, out Av1MotionCandidate second)) { return; }
                 secondY = Lower(second.Row);
                 secondX = Lower(second.Column);
             }
@@ -285,7 +286,7 @@ namespace Mediana.Codecs.Av1
         {
             int bits = sequence.Tools.OrderHintBits;
             if (bits == 0) { return false; }
-            int hint = pictures.OrderHint(header.Inter.References[candidate - 1]);
+            int hint = Pictures.OrderHint(header.Inter.References[candidate - 1]);
             return Av1ReferenceOrdering.Distance(hint, header.OrderHint, bits) > 0;
         }
 

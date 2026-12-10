@@ -14,9 +14,10 @@ namespace Mediana.Codecs.Av1
         private const int MaximumDimension = 1 << 16;
         private const int FrameSizeLength = 4;
         private const byte SizedFrameObu = 0x32;
-        private readonly byte[] frame;
+        private readonly byte[] keyFrame;
+        private readonly byte[]? interFrame;
 
-        internal Av1EncodingHeaders(VideoFormat format, bool monochrome, int quantizerIndex)
+        internal Av1EncodingHeaders(VideoFormat format, bool monochrome, int quantizerIndex, bool inter)
         {
             if (format.Height > MaximumDimension || format.Width > MaximumDimension)
             {
@@ -60,22 +61,27 @@ namespace Mediana.Codecs.Av1
             sequencePayload[..bytes].CopyTo(Configuration.AsSpan(6));
 
             (int renderWidth, int renderHeight) = RenderSize(format);
-            Span<byte> frameHeader = stackalloc byte[12];
-            bytes = WriteKeyFrame(frameHeader, format.Width, format.Height, renderWidth, renderHeight, monochrome, quantizerIndex);
-            frame = frameHeader[..bytes].ToArray();
+            Span<byte> frameHeader = stackalloc byte[16];
+            bytes = WriteFrame(frameHeader, format.Width, format.Height, renderWidth, renderHeight, monochrome, quantizerIndex, true);
+            keyFrame = frameHeader[..bytes].ToArray();
+            if (inter)
+            {
+                bytes = WriteFrame(frameHeader, format.Width, format.Height, renderWidth, renderHeight, monochrome, quantizerIndex, false);
+                interFrame = frameHeader[..bytes].ToArray();
+            }
         }
 
         internal Av1SequenceHeader Sequence { get; }
         internal byte[] Configuration { get; }
 
-        internal int StartPacket(Av1EncodedBuffer output, bool temporalDelimiter)
+        internal int StartPacket(Av1EncodedBuffer output, bool temporalDelimiter, bool keyPicture)
         {
             if (temporalDelimiter) { output.Write([0x12, 0]); }
-            output.Write(Configuration.AsSpan(Av1CodecConfigurationRecord.HeaderBytes));
+            if (keyPicture) { output.Write(Configuration.AsSpan(Av1CodecConfigurationRecord.HeaderBytes)); }
             output.WriteByte(SizedFrameObu);
             int sizeOffset = output.Length;
             output.Reserve(FrameSizeLength);
-            output.Write(frame);
+            output.Write(keyPicture ? keyFrame : interFrame ?? throw new InvalidOperationException("AV1 inter picture headers are unavailable."));
             return sizeOffset;
         }
 
@@ -150,21 +156,34 @@ namespace Mediana.Codecs.Av1
             return bits.Finish();
         }
 
-        private static int WriteKeyFrame(Span<byte> destination, int width, int height, int renderWidth, int renderHeight,
-            bool monochrome, int quantizerIndex)
+        private static int WriteFrame(Span<byte> destination, int width, int height, int renderWidth, int renderHeight,
+            bool monochrome, int quantizerIndex, bool keyPicture)
         {
             Av1HeaderBits bits = new(destination);
             bits.Flag(false); // show_existing_frame
-            bits.Write((int)Av1FrameType.Key, 2);
+            bits.Write((int)(keyPicture ? Av1FrameType.Key : Av1FrameType.Inter), 2);
             bits.Flag(true); // show_frame
+            if (!keyPicture) { bits.Flag(true); } // error_resilient_mode
             bits.Flag(false); // disable_cdf_update
             bits.Flag(false); // frame_size_override_flag
+            if (!keyPicture)
+            {
+                bits.Write(1, 8); // refresh_frame_flags
+                bits.Write(0, Av1ReferenceIndices.Count * 3); // ref_frame_idx
+            }
             bool differentRenderSize = renderWidth != width || renderHeight != height;
             bits.Flag(differentRenderSize);
             if (differentRenderSize)
             {
                 bits.Write(renderWidth - 1, 16);
                 bits.Write(renderHeight - 1, 16);
+            }
+            if (!keyPicture)
+            {
+                bits.Flag(false); // allow_high_precision_mv
+                bits.Flag(false); // is_filter_switchable
+                bits.Write(0, 2); // EIGHTTAP
+                bits.Flag(false); // is_motion_mode_switchable
             }
             bits.Flag(true); // disable_frame_end_update_cdf
             bits.Flag(true); // uniform_tile_spacing_flag
@@ -186,7 +205,9 @@ namespace Mediana.Codecs.Av1
                 bits.Write(0, 4); // loop_filter_sharpness and loop_filter_delta_enabled
                 bits.Flag(false); // tx_mode_select
             }
+            if (!keyPicture) { bits.Flag(false); } // reference_select
             bits.Flag(quantizerIndex != 0); // reduced_tx_set
+            if (!keyPicture) { bits.Write(0, Av1ReferenceIndices.Count); } // is_global
             return bits.Finish();
         }
 

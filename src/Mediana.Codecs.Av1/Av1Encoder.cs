@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -10,19 +12,23 @@ using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Av1
 {
-    internal class Av1IntraEncoder : IMediaEncoder<VideoFrame>
+    internal class Av1Encoder : IMediaEncoder<VideoFrame>
     {
         private readonly VideoFormat format;
         private readonly MediaBufferAllocator allocator;
         private readonly Av1EncodingHeaders headers;
         private readonly int quantizerIndex;
         private readonly bool temporalDelimiter;
+        private readonly int keyFrameInterval;
+        private WritableMediaBuffer? workspace;
+        private int referenceOffset;
+        private int keyFrameAge;
         private MediaPacket? pending;
         private bool complete;
         private bool disposed;
 
-        internal Av1IntraEncoder(VideoFormat format, TimeBase timeBase, MediaBufferAllocator allocator, int quantizerIndex, int streamIndex,
-            bool temporalDelimiter)
+        internal Av1Encoder(VideoFormat format, TimeBase timeBase, MediaBufferAllocator allocator, int quantizerIndex, int streamIndex,
+            bool temporalDelimiter, int keyFrameInterval)
         {
             ArgumentNullException.ThrowIfNull(format);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -30,6 +36,11 @@ namespace Mediana.Codecs.Av1
             ArgumentOutOfRangeException.ThrowIfNegative(quantizerIndex);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(quantizerIndex, byte.MaxValue);
             ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(keyFrameInterval);
+            if (quantizerIndex == 0 && keyFrameInterval > 1)
+            {
+                throw new NotSupportedException("Lossless AV1 encoding requires a key frame interval of one.");
+            }
             bool monochrome = format.PixelFormat == VideoPixelFormat.Gray8;
             if (format.ScanMode != VideoScanMode.Progressive || (!monochrome && format.PixelFormat != VideoPixelFormat.Yuv420P8))
             {
@@ -43,7 +54,8 @@ namespace Mediana.Codecs.Av1
             this.allocator = allocator;
             this.quantizerIndex = quantizerIndex;
             this.temporalDelimiter = temporalDelimiter;
-            headers = new(format, monochrome, quantizerIndex);
+            this.keyFrameInterval = keyFrameInterval;
+            headers = new(format, monochrome, quantizerIndex, keyFrameInterval > 1);
             Stream = new(streamIndex, MediaKind.Video, Av1CodecConfigurationRecord.CodecId, StreamFormats.Av1, timeBase, headers.Configuration,
                 displayMatrix: VideoDisplayMatrix.Identity)
             {
@@ -68,18 +80,40 @@ namespace Mediana.Codecs.Av1
                 throw new ArgumentException("The picture format differs from the AV1 stream declaration.", nameof(input));
             }
 
-            using Av1EncodedBuffer output = new(allocator, Math.Min(4096, 64 + format.Width * format.Height));
-            int frameSizeOffset = headers.StartPacket(output, temporalDelimiter);
             Av1SequenceHeader sequence = headers.Sequence;
+            bool keyPicture = keyFrameAge == 0 || keyFrameAge == keyFrameInterval;
+            int currentOffset = 0;
+            Span<byte> surface = default;
+            ReadOnlySpan<byte> reference = default;
+            Span<Av1MotionBlock> motion = default;
+            if (keyFrameInterval > 1)
+            {
+                int pictureSize = sequence.SampleByteCount;
+                int surfacesSize = pictureSize * 2;
+                int motionBytes = sequence.MiColumns * sequence.MiRows * Unsafe.SizeOf<Av1MotionBlock>();
+                workspace ??= allocator.Allocate(checked(surfacesSize + motionBytes));
+                currentOffset = pictureSize - referenceOffset;
+                surface = workspace.Span.Slice(currentOffset, pictureSize);
+                if (!keyPicture)
+                {
+                    reference = workspace.Span.Slice(referenceOffset, pictureSize);
+                    motion = MemoryMarshal.Cast<byte, Av1MotionBlock>(workspace.Span[surfacesSize..]);
+                }
+            }
+            using Av1EncodedBuffer output = new(allocator, Math.Min(4096, 64 + format.Width * format.Height));
+            int frameSizeOffset = headers.StartPacket(output, temporalDelimiter, keyPicture);
             Span<ushort> probabilities = stackalloc ushort[Av1DefaultCdfs.Count];
-            Span<byte> contexts = stackalloc byte[Av1IntraTileEncoder.ContextSize(sequence, quantizerIndex)];
+            Span<byte> contexts = stackalloc byte[Av1TileEncoder.ContextSize(sequence, quantizerIndex)];
             using WritableMediaBuffer? edges = quantizerIndex == 0 ? null : allocator.Allocate(Av1ReconstructionEdges.Size(sequence));
             Span<byte> reconstructedEdges = edges is not null ? edges.Span : default;
-            Av1IntraTileEncoder tile = new(output, input, sequence, quantizerIndex, probabilities, contexts, reconstructedEdges);
+            Av1TileEncoder tile = new(output, input, sequence, quantizerIndex, probabilities, contexts, reconstructedEdges, reference,
+                surface, motion);
             tile.Encode(cancellationToken);
             Av1EncodingHeaders.FinishPacket(output, frameSizeOffset);
             using MediaBuffer encoded = output.Publish();
-            pending = new(Stream.StreamIndex, encoded, input.Timestamp, input.Timestamp, input.Duration, isKeyFrame: true);
+            pending = new(Stream.StreamIndex, encoded, input.Timestamp, input.Timestamp, input.Duration, isKeyFrame: keyPicture);
+            referenceOffset = currentOffset;
+            keyFrameAge = keyPicture ? 1 : keyFrameAge + 1;
             return CodecInputStatus.Accepted;
         }
 
@@ -99,20 +133,25 @@ namespace Mediana.Codecs.Av1
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             complete = true;
+            ReleaseWorkspace();
         }
 
         public void Reset()
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             complete = false;
-            ReleasePending();
+            keyFrameAge = 0;
+            referenceOffset = 0;
+            try { ReleasePending(); }
+            finally { ReleaseWorkspace(); }
         }
 
         public void Dispose()
         {
             if (disposed) { return; }
             disposed = true;
-            ReleasePending();
+            try { ReleasePending(); }
+            finally { ReleaseWorkspace(); }
             GC.SuppressFinalize(this);
         }
 
@@ -121,6 +160,13 @@ namespace Mediana.Codecs.Av1
             MediaPacket? packet = pending;
             pending = null;
             packet?.Dispose();
+        }
+
+        private void ReleaseWorkspace()
+        {
+            WritableMediaBuffer? storage = workspace;
+            workspace = null;
+            storage?.Dispose();
         }
     }
 }
