@@ -212,7 +212,7 @@ namespace Mediana.Codecs.Flac
             {
                 return null;
             }
-            if (paddingBits != 0 || crc != FlacCrc.Frame(data[..(reader.Position / 8 - 2)], cancellationToken))
+            if (paddingBits != 0 || crc != AudioCrc16.Calculate(data[..(reader.Position / 8 - 2)], cancellationToken: cancellationToken))
             {
                 throw new InvalidDataException("The FLAC frame padding or CRC is invalid.");
             }

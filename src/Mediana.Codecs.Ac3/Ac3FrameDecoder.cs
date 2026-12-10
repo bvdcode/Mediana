@@ -12,7 +12,6 @@ namespace Mediana.Codecs.Ac3
         private readonly Ac3SpectralExtension spectralExtension = new(allocator);
         private readonly Ac3AdaptiveTransform adaptiveTransform = new(allocator);
         private readonly Ac3EnhancedCoupling enhancedCoordinates = new(allocator);
-        private static readonly ushort[] CrcTable = CreateCrcTable();
         private readonly int[] end = new int[7], strategies = new int[7], fine = new int[7], fastGain = new int[7], deltaMode = new int[7];
         private readonly bool[] coupled = new bool[5], shortBlock = new bool[5], dither = new bool[5], coordinateNew = new bool[5], coordinateValid = new bool[5], rematrix = new bool[4];
         private readonly bool[] couplingMerge = new bool[18];
@@ -30,24 +29,10 @@ namespace Mediana.Codecs.Ac3
         public static void ValidateFrame(ReadOnlySpan<byte> data, Ac3FrameHeader header)
         {
             if (data.Length != header.FrameBytes) { throw new InvalidDataException("An AC-3 packet must contain exactly one complete syncframe."); }
-            int crc = 0;
-            foreach (byte value in data[2..])
+            if (AudioCrc16.Calculate(data[2..]) != 0)
             {
-                crc = (crc << 8 ^ CrcTable[(crc >> 8) ^ value]) & 0xffff;
+                throw new InvalidDataException("The AC-3 syncframe checksum is invalid.");
             }
-            if (crc != 0) { throw new InvalidDataException("The AC-3 syncframe checksum is invalid."); }
-        }
-
-        private static ushort[] CreateCrcTable()
-        {
-            ushort[] result = new ushort[256];
-            for (int index = 0; index < result.Length; index++)
-            {
-                int value = index << 8;
-                for (int bit = 0; bit < 8; bit++) { value = value << 1 ^ ((value & 0x8000) != 0 ? 0x8005 : 0); }
-                result[index] = (ushort)value;
-            }
-            return result;
         }
 
         public void Decode(ReadOnlySpan<byte> data, Ac3FrameHeader frameHeader, Span<float> output, CancellationToken cancellationToken)
