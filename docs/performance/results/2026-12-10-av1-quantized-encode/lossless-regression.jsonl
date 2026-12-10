@@ -1,0 +1,6 @@
+{"engine": "earlier", "repetition": 1, "elapsed_seconds": 3.27, "cpu_seconds": 3.27, "peak_rss_bytes": 14024704, "output_sha256": "0f44fd4663174c9d32e32609a52cb75a32b05d8510df80a6b435cd6ec3df91bf"}
+{"engine": "quantized-enabled", "repetition": 1, "elapsed_seconds": 3.46, "cpu_seconds": 3.46, "peak_rss_bytes": 14417920, "output_sha256": "0f44fd4663174c9d32e32609a52cb75a32b05d8510df80a6b435cd6ec3df91bf"}
+{"engine": "quantized-enabled", "repetition": 2, "elapsed_seconds": 3.26, "cpu_seconds": 3.26, "peak_rss_bytes": 14024704, "output_sha256": "0f44fd4663174c9d32e32609a52cb75a32b05d8510df80a6b435cd6ec3df91bf"}
+{"engine": "earlier", "repetition": 2, "elapsed_seconds": 3.36, "cpu_seconds": 3.35, "peak_rss_bytes": 13893632, "output_sha256": "0f44fd4663174c9d32e32609a52cb75a32b05d8510df80a6b435cd6ec3df91bf"}
+{"engine": "earlier", "repetition": 3, "elapsed_seconds": 3.5, "cpu_seconds": 3.48, "peak_rss_bytes": 14286848, "output_sha256": "0f44fd4663174c9d32e32609a52cb75a32b05d8510df80a6b435cd6ec3df91bf"}
+{"engine": "quantized-enabled", "repetition": 3, "elapsed_seconds": 3.34, "cpu_seconds": 3.34, "peak_rss_bytes": 14024704, "output_sha256": "0f44fd4663174c9d32e32609a52cb75a32b05d8510df80a6b435cd6ec3df91bf"}
