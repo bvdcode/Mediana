@@ -45,6 +45,24 @@
         "psnr_qindex": 122,
         "size_qindex": 191
       }
+    },
+    {
+      "workload": "bosphorus",
+      "cpu": 6,
+      "source_sha256": "39b219661ed036f89a6c7ee8dd3cd5f82d966a50b1ad9a51c2c0c7582db0302a",
+      "frames": 120,
+      "libaom": {
+        "crf": 32,
+        "speed": 7,
+        "lag_in_frames": 19,
+        "gop": 60
+      },
+      "mediana": {
+        "gop": 60,
+        "intra_qindex": 115,
+        "psnr_qindex": 101,
+        "size_qindex": 219
+      }
     }
   ]
 }
