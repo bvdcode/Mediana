@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
+using System.Runtime.Intrinsics.X86;
+
 namespace Mediana.Codecs.Av1
 {
     internal static partial class Av1InverseTransform
@@ -34,12 +38,13 @@ namespace Mediana.Codecs.Av1
                     samples[index] = Math.Clamp(Round(samples[index], rowShift), -columnMaximum - 1, columnMaximum);
                 }
             }
-            Span<int> column = stackalloc int[height];
-            for (int x = 0; x < width; x++)
+            if (vertical == 0 && Vector128.IsHardwareAccelerated && (Sse41.IsSupported || AdvSimd.IsSupported))
             {
-                for (int y = 0; y < height; y++) { column[y] = values[y * width + x]; }
-                TransformInRange(column[..height], vertical, columnMaximum);
-                for (int y = 0; y < height; y++) { values[y * width + x] = Round(column[y], 4); }
+                TransformDctColumns(values, width, height, columnMaximum);
+            }
+            else
+            {
+                TransformColumns(values, width, height, vertical, columnMaximum);
             }
             if (type is 4 or 6 or 8 or 14)
             {
@@ -56,6 +61,17 @@ namespace Mediana.Codecs.Av1
             if (type is 5 or 6 or 7 or 15)
             {
                 for (int y = 0; y < height; y++) { values.Slice(y * width, width).Reverse(); }
+            }
+        }
+
+        private static void TransformColumns(Span<int> values, int width, int height, int type, int maximum)
+        {
+            Span<int> column = stackalloc int[height];
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++) { column[y] = values[y * width + x]; }
+                TransformInRange(column, type, maximum);
+                for (int y = 0; y < height; y++) { values[y * width + x] = Round(column[y], 4); }
             }
         }
 
@@ -79,15 +95,16 @@ namespace Mediana.Codecs.Av1
 
         internal static void Transform(Span<int> values, int type, int precision = 16)
         {
-            TransformInRange(values, type, Maximum(precision));
+            int maximum = Maximum(precision);
+            ValidateSize(values.Length, type);
+            TransformInRange(values, type, maximum);
         }
 
         private static void TransformInRange(Span<int> values, int type, int maximum)
         {
-            ValidateSize(values.Length, type);
             switch (type)
             {
-                case 0: Dct(values, maximum); break;
+                case 0: Dct(values, new ScalarDctKernel(maximum)); break;
                 case 1: Adst(values, maximum); break;
                 case 2:
                     int multiplier = values.Length switch
