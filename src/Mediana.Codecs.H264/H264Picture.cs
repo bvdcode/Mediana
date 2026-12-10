@@ -32,14 +32,17 @@ namespace Mediana.Codecs.H264
         }
 
         public static H264Picture CreateForCoding(H264SequenceParameterSet sequence, MediaBufferAllocator allocator,
-            H264SliceKind kind, H264PictureStructure structure = H264PictureStructure.Frame, bool packedResiduals = false) =>
-            new(sequence, allocator, kind, structure, compactMotion: true, packedResiduals);
+            H264SliceKind kind, H264PictureStructure structure = H264PictureStructure.Frame, bool packedResiduals = false,
+            int alphaBitDepth = 0, Memory<byte> borrowedLuma = default) =>
+            new(sequence, allocator, kind, structure, compactMotion: true, packedResiduals,
+                alphaBitDepth: alphaBitDepth, borrowedLuma: borrowedLuma);
 
         internal static H264Picture CreateForBidirectionalEncoding(H264SequenceParameterSet sequence, MediaBufferAllocator allocator) =>
             new(sequence, allocator, H264SliceKind.B, H264PictureStructure.Frame, compactMotion: true, allocatePixels: false);
 
         private H264Picture(H264SequenceParameterSet sequence, MediaBufferAllocator allocator, H264SliceKind kind,
-            H264PictureStructure structure, bool compactMotion, bool packedResiduals = false, bool allocatePixels = true)
+            H264PictureStructure structure, bool compactMotion, bool packedResiduals = false, bool allocatePixels = true,
+            int alphaBitDepth = 0, Memory<byte> borrowedLuma = default)
         {
             this.packedResiduals = packedResiduals;
             referenceLists = kind switch
@@ -56,6 +59,7 @@ namespace Mediana.Codecs.H264
             ChromaQuantizer = new H264Quantizer(sequence.ChromaBitDepth);
             SampleBytes = sequence.LumaBitDepth <= 8 ? 1 : 2;
             MaximumSample = (1 << sequence.LumaBitDepth) - 1;
+            AlphaBitDepth = alphaBitDepth;
             Width = sequence.CodedWidth;
             Height = sequence.CodedHeight / (Layout.IsField ? 2 : 1);
             int lumaSamples = checked(Width * Height);
@@ -74,6 +78,10 @@ namespace Mediana.Codecs.H264
             ChromaMacroblockBytes = ChromaMacroblockSamples * SampleBytes;
             MacroblockBytes = MacroblockSamples * SampleBytes;
             int chromaBytes = HasChroma ? lumaBytes / (ChromaHorizontalScale * ChromaVerticalScale) : 0;
+            if (!borrowedLuma.IsEmpty && (chromaBytes != 0 || borrowedLuma.Length != lumaBytes || alphaBitDepth != 0))
+            {
+                throw new ArgumentException("Borrowed H.264 luma requires a matching monochrome picture.", nameof(borrowedLuma));
+            }
             lumaBlocks = lumaSamples / 16;
             chromaBlocks = chromaBytes / (16 * SampleBytes);
             macroblocks = lumaSamples / 256;
@@ -88,13 +96,20 @@ namespace Mediana.Codecs.H264
                 lumaModes = metadata.Slice(modesOffset, lumaBlocks);
                 quantizersOffset = modesOffset + lumaBlocks * (1 + MotionBytesPerBlock * referenceLists);
                 Grid = new(Layout, sequence.WidthInMbs, metadata.Slice(metadataBytes, fieldPairBytes));
-                if (allocatePixels)
+                if (!borrowedLuma.IsEmpty)
                 {
-                    writablePixels = allocator.Allocate(checked(lumaBytes + chromaBytes * 2));
+                    lumaPixels = borrowedLuma;
+                }
+                else if (allocatePixels)
+                {
+                    int colorBytes = checked(lumaBytes + chromaBytes * 2);
+                    int alphaBytes = checked(lumaSamples * ((alphaBitDepth + 7) / 8));
+                    writablePixels = allocator.Allocate(checked(colorBytes + alphaBytes));
                     Memory<byte> pixels = writablePixels.Memory;
                     lumaPixels = pixels[..lumaBytes];
                     firstChromaPixels = pixels.Slice(lumaBytes, chromaBytes);
                     secondChromaPixels = pixels.Slice(lumaBytes + chromaBytes, chromaBytes);
+                    alphaPixels = pixels[colorBytes..];
                 }
                 complete = true;
             }
@@ -132,6 +147,7 @@ namespace Mediana.Codecs.H264
         public int ChromaVerticalScale { get; }
         public int ChromaHorizontalScale { get; }
         public bool HasChroma => Sequence.ChromaFormat != 0;
+        internal int AlphaBitDepth { get; }
         public bool HasSubsampledChroma => Sequence.ChromaFormat is 1 or 2;
         public bool FullResolutionChroma => Sequence.ChromaFormat == 3;
         public int PlaneCount => HasChroma ? 3 : 1;
@@ -350,6 +366,7 @@ namespace Mediana.Codecs.H264
             lumaPixels = default;
             firstChromaPixels = default;
             secondChromaPixels = default;
+            alphaPixels = default;
             metadata = default;
             lumaModes = default;
             if (!borrowedSlice)

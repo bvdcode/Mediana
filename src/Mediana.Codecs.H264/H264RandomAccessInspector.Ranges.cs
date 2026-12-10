@@ -62,7 +62,7 @@ namespace Mediana.Codecs.H264
                 {
                     return seenIdr ? RandomAccessInspection.Inconclusive : RandomAccessInspection.NotIndependent;
                 }
-                int kept = type == 5 && packetSize > InlinePacketBytes ? Math.Min(nalSize, count - lengthSize) : nalSize;
+                int kept = type is 5 or 19 && packetSize > InlinePacketBytes ? Math.Min(nalSize, count - lengthSize) : nalSize;
                 if (kept > workspace.Memory.Length - written - lengthSize)
                 {
                     return RandomAccessInspection.Inconclusive;
@@ -103,6 +103,7 @@ namespace Mediana.Codecs.H264
                 }
                 IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, cancellationToken);
                 H264SliceHeader first = slices[0].Header;
+                ValidateAuxiliaryHeader(unit, first, cancellationToken);
                 if (first.Structure != H264PictureStructure.Frame ||
                     (requirePriorOutput && (first.NoOutputOfPriorPictures || !first.Sequence.FrameMbsOnly)))
                 {

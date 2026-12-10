@@ -66,7 +66,18 @@ namespace Mediana.Codecs.H264
                 return false;
             }
             IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, cancellationToken);
-            return !requirePriorOutput || slices[0].Header is { NoOutputOfPriorPictures: false, Sequence.FrameMbsOnly: true };
+            H264SliceHeader primary = slices[0].Header;
+            ValidateAuxiliaryHeader(unit, primary, cancellationToken);
+            return !requirePriorOutput || primary is { NoOutputOfPriorPictures: false, Sequence.FrameMbsOnly: true };
+        }
+
+        private void ValidateAuxiliaryHeader(H264AccessUnit unit, H264SliceHeader primary, CancellationToken cancellationToken)
+        {
+            if (H264AuxiliaryDecoder.GetExtension(unit, primary) is H264SequenceExtension extension)
+            {
+                H264SequenceParameterSet sequence = H264AuxiliaryDecoder.CreateMonochromeSequence(primary.Sequence, extension.BitDepth);
+                _ = H264SliceHeaders.ReadAuxiliary(unit, primary, sequence, options, cancellationToken);
+            }
         }
     }
 }

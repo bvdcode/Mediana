@@ -66,6 +66,11 @@ namespace Mediana.Codecs.H264
                 {
                     return "The H.264 profile is not supported.";
                 }
+                if (configuration.Extensions.TryGetValue(sequence.Id, out H264SequenceExtension? extension) &&
+                    H264AuxiliaryDecoder.GetUnsupportedReason(sequence, extension) is string auxiliaryReason)
+                {
+                    return auxiliaryReason;
+                }
                 if (picture.SliceGroups is not null && (picture.Cabac || !sequence.AllowsArbitrarySliceOrder))
                 {
                     return "H.264 slice groups require CAVLC in a profile that permits flexible macroblock ordering.";

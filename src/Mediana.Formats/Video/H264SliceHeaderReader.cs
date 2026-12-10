@@ -6,7 +6,7 @@ namespace Mediana.Formats.Video
     internal static class H264SliceHeaderReader
     {
         public static H264SliceHeader Read(ref H264BitReader bits, H264Configuration configuration, byte nalHeader,
-            int maxReferenceOperations = int.MaxValue)
+            int maxReferenceOperations = int.MaxValue, H264SequenceParameterSet? auxiliarySequence = null)
         {
             int nalType = nalHeader & 31;
             int referenceIndicator = (nalHeader >> 5) & 3;
@@ -36,6 +36,14 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("The H.264 slice references an unknown picture parameter set.");
             }
             H264SequenceParameterSet sequence = configuration.Sequences[picture.SequenceId];
+            if (auxiliarySequence is not null)
+            {
+                if (sequence.Id != auxiliarySequence.Id)
+                {
+                    throw new InvalidDataException("An H.264 auxiliary slice refers to a different sequence than the primary picture.");
+                }
+                sequence = auxiliarySequence;
+            }
             ValidateConfiguration(sequence);
             if (kind is H264SliceKind.Sp or H264SliceKind.Si && (sequence.Profile != 88 || picture.Cabac))
             {

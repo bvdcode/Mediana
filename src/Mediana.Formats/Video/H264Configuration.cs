@@ -15,20 +15,24 @@ namespace Mediana.Formats.Video
         public int LengthSize { get; } = lengthSize;
         public IReadOnlyDictionary<int, H264SequenceParameterSet> Sequences { get; } = sequences;
         public IReadOnlyDictionary<int, H264PictureParameterSet> Pictures { get; } = pictures;
+        public IReadOnlyDictionary<int, H264SequenceExtension> Extensions { get; private init; } = new Dictionary<int, H264SequenceExtension>();
         private IReadOnlyDictionary<int, int> SequenceLengths { get; init; } = new Dictionary<int, int>();
         private IReadOnlyDictionary<int, int> PictureLengths { get; init; } = new Dictionary<int, int>();
+        private IReadOnlyDictionary<int, int> ExtensionLengths { get; init; } = new Dictionary<int, int>();
         private int ConfigurationBytes { get; init; } = 7;
 
         public H264Configuration WithLengthSize(int lengthSize) => new(lengthSize, Sequences, Pictures)
         {
             RecoveredSpsZeroPadding = RecoveredSpsZeroPadding,
             RecoveredPpsZeroPadding = RecoveredPpsZeroPadding,
+            Extensions = Extensions,
             SequenceLengths = SequenceLengths,
             PictureLengths = PictureLengths,
+            ExtensionLengths = ExtensionLengths,
             ConfigurationBytes = ConfigurationBytes
         };
 
-        public H264Configuration WithParameterSet(ReadOnlySpan<byte> nal, H264HeaderLimits options)
+        public H264Configuration WithParameterSet(ReadOnlySpan<byte> nal, H264HeaderLimits options, int? precedingSequenceId = null)
         {
             if (nal.Length > options.MaxParameterSetBytes)
             {
@@ -45,8 +49,10 @@ namespace Mediana.Formats.Video
                 {
                     RecoveredSpsZeroPadding = RecoveredSpsZeroPadding || padding,
                     RecoveredPpsZeroPadding = RecoveredPpsZeroPadding,
+                    Extensions = Extensions,
                     SequenceLengths = lengths,
                     PictureLengths = PictureLengths,
+                    ExtensionLengths = ExtensionLengths,
                     ConfigurationBytes = bytes
                 };
             }
@@ -60,12 +66,34 @@ namespace Mediana.Formats.Video
                 {
                     RecoveredSpsZeroPadding = RecoveredSpsZeroPadding,
                     RecoveredPpsZeroPadding = RecoveredPpsZeroPadding || padding,
+                    Extensions = Extensions,
                     SequenceLengths = SequenceLengths,
                     PictureLengths = lengths,
+                    ExtensionLengths = ExtensionLengths,
                     ConfigurationBytes = bytes
                 };
             }
-            throw new InvalidDataException("Expected an H.264 sequence or picture parameter set.");
+            if (type == 13)
+            {
+                H264SequenceExtension extension = H264SequenceExtension.Parse(nal);
+                if (!Sequences.ContainsKey(extension.SequenceId) ||
+                    (precedingSequenceId is int expected && extension.SequenceId != expected))
+                {
+                    throw new InvalidDataException("The H.264 extension does not match its sequence parameter set.");
+                }
+                int bytes = UpdatedBytes(nal.Length, ExtensionLengths, extension.SequenceId, options);
+                return new H264Configuration(LengthSize, Sequences, Pictures)
+                {
+                    RecoveredSpsZeroPadding = RecoveredSpsZeroPadding,
+                    RecoveredPpsZeroPadding = RecoveredPpsZeroPadding,
+                    Extensions = new Dictionary<int, H264SequenceExtension>(Extensions) { [extension.SequenceId] = extension },
+                    SequenceLengths = SequenceLengths,
+                    PictureLengths = PictureLengths,
+                    ExtensionLengths = new Dictionary<int, int>(ExtensionLengths) { [extension.SequenceId] = nal.Length + 2 },
+                    ConfigurationBytes = bytes
+                };
+            }
+            throw new InvalidDataException("Expected an H.264 parameter set or sequence parameter set extension.");
         }
 
         private int UpdatedBytes(int length, IReadOnlyDictionary<int, int> lengths, int id, H264HeaderLimits options)
@@ -112,6 +140,19 @@ namespace Mediana.Formats.Video
                 }
                 pictureLengths.Add(picture.Id, nal.Length + 2);
             }
+            int extensionCount = record.ReadSequenceExtensionCount();
+            Dictionary<int, H264SequenceExtension> extensions = [];
+            Dictionary<int, int> extensionLengths = [];
+            for (int index = 0; index < extensionCount; index++)
+            {
+                ReadOnlySpan<byte> nal = record.ReadNal();
+                H264SequenceExtension extension = H264SequenceExtension.Parse(nal);
+                if (!sequences.ContainsKey(extension.SequenceId) || !extensions.TryAdd(extension.SequenceId, extension))
+                {
+                    throw new InvalidDataException("The AVC sequence extension must refer to a unique opening sequence parameter set.");
+                }
+                extensionLengths.Add(extension.SequenceId, nal.Length + 2);
+            }
             record.Finish();
             if (sequences.Count == 0 || pictures.Count == 0)
             {
@@ -121,8 +162,10 @@ namespace Mediana.Formats.Video
             {
                 RecoveredSpsZeroPadding = recoveredSpsPadding,
                 RecoveredPpsZeroPadding = recoveredPpsPadding,
+                Extensions = extensions,
                 SequenceLengths = sequenceLengths,
                 PictureLengths = pictureLengths,
+                ExtensionLengths = extensionLengths,
                 ConfigurationBytes = data.Length
             };
         }

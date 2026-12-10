@@ -17,14 +17,16 @@ namespace Mediana.Codecs.H264
 
         internal static H264Picture Decode(IReadOnlyList<H264SliceRegion> slices,
             H264ReferenceBuffer references, H264PictureOrder order, MediaBufferAllocator allocator,
-            bool allowExtraTrailingData, CancellationToken cancellationToken, out bool recoveredPadding)
+            bool allowExtraTrailingData, CancellationToken cancellationToken, out bool recoveredPadding,
+            int alphaBitDepth = 0, Memory<byte> borrowedLuma = default)
         {
             recoveredPadding = false;
             H264SliceKind storageKind = slices.Any(slice => slice.Header.Kind == H264SliceKind.B) ? H264SliceKind.B : H264SliceKind.P;
             H264SliceHeader first = slices[0].Header;
             bool packedResiduals = first.Picture.Cabac && H264CodedBlockFlags.Supports(first.Sequence) &&
                 (slices.Count == 1 || slices.All(slice => slice.Header.Picture.Cabac));
-            H264Picture picture = H264Picture.CreateForCoding(first.Sequence, allocator, storageKind, first.Structure, packedResiduals);
+            H264Picture picture = H264Picture.CreateForCoding(first.Sequence, allocator, storageKind, first.Structure, packedResiduals,
+                alphaBitDepth, borrowedLuma);
             bool complete = false;
             try
             {
