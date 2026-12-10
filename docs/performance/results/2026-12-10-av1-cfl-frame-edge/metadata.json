@@ -1,0 +1,108 @@
+{
+  "revision": "43b3173c",
+  "mediana_sha256": "2e5276c9578da448ec383e0bc0601e8ab6477d645d911159c3360c22dea30c9c",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    6
+  ],
+  "repeats": 7,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-argon-cfl-edge",
+      "input": "test13776.av1",
+      "input_sha256": "a14e7c397509790b5b019fc60b2cd39b5aa387fe0289de0feda3bcb7f00c3117",
+      "description": "Complete Argon Professional 12-bit 4:4:4 Annex B stream with partial directional luma blocks and chroma-from-luma",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--threads=1",
+          "--all-layers",
+          "--annexb",
+          "--rawvideo",
+          "--summary",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aomlib}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-high-control",
+      "input": "test7113.av1",
+      "input_sha256": "f97630d608428077c53a1ba755f26c612c0c7ffc1a2874997de4dbd3b2d5901c",
+      "description": "Complete nine-picture Argon High Annex B decode to native samples",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--threads=1",
+          "--all-layers",
+          "--annexb",
+          "--rawvideo",
+          "--summary",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aomlib}"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-argon-cfl-edge",
+      "filename": "test13776.av1",
+      "bytes": 6878,
+      "sha256": "a14e7c397509790b5b019fc60b2cd39b5aa387fe0289de0feda3bcb7f00c3117"
+    },
+    {
+      "case": "av1-decode-argon-high-control",
+      "filename": "test7113.av1",
+      "bytes": 262577,
+      "sha256": "f97630d608428077c53a1ba755f26c612c0c7ffc1a2874997de4dbd3b2d5901c"
+    }
+  ]
+}
