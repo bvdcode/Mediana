@@ -48,3 +48,19 @@ pixel hashes and PTS match FFmpeg. Two inferred durations differ by
 [Fixture clocks, FFmpeg](original-alpha-ffmpeg.framehash) ·
 [FATE control clocks, Mediana](fate-vp9-intra-only-mediana.framehash) ·
 [FATE control clocks, FFmpeg](fate-vp9-intra-only-ffmpeg.framehash)
+
+## CPU profile
+
+One separate decode per Xiph input uses logical CPU 0 and process CPU
+sampling at a nominal 2,503 µs interval. Both complete outputs match the
+measured Mediana framehash files.
+
+| Leaf samples | Xiph 720p50 | Xiph 1080p50 |
+| --- | ---: | ---: |
+| Interior fractional motion filter | 541 | 1,379 |
+| Boolean reader | 374 | 982 |
+| Coefficient reader | 237 | 683 |
+| Loop filter and edge iteration | 307 | 873 |
+| All locations | 2,332 | 6,634 |
+
+[Native symbol samples](profile.json)
