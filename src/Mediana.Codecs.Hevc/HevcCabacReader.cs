@@ -168,7 +168,7 @@ namespace Mediana.Codecs.Hevc
             else if (statistic > 0 && 2 * remaining < threshold) { statistic--; }
         }
 
-        public int QpDelta()
+        public int QpDelta(int depthOffset)
         {
             int magnitude = 0;
             while ((magnitude < 5) && Read(CabacElement.QpDelta, magnitude == 0 ? 0 : 1))
@@ -179,11 +179,13 @@ namespace Mediana.Codecs.Hevc
             {
                 magnitude += ExpGolomb(0);
             }
-            if (magnitude > 38)
+            int limit = 26 + (depthOffset / 2);
+            int delta = (magnitude != 0) && Bypass() ? -magnitude : magnitude;
+            if (delta < -limit || delta >= limit)
             {
                 throw new InvalidDataException("Luma QP delta exceeds the supported range.");
             }
-            return (magnitude != 0) && Bypass() ? -magnitude : magnitude;
+            return delta;
         }
     }
 }

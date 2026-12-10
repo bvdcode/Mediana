@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Hevc
         /// <param name="scalingFactor">A scaling-list factor between zero and 255.</param>
         /// <param name="qp">The quantization parameter, including the bit-depth offset.</param>
         /// <param name="log2Size">The base-two logarithm of a block size from 4 through 32.</param>
-        /// <param name="bitDepth">The supported sample depth: 8, 10 or 12 bits.</param>
+        /// <param name="bitDepth">The sequence sample depth in bits.</param>
         /// <returns>The rounded and clipped signed 16-bit coefficient.</returns>
         /// <exception cref="ArgumentOutOfRangeException">An input is outside its supported range.</exception>
         /// <remarks>
@@ -74,7 +74,7 @@ namespace Mediana.Codecs.Hevc
 
         private static void ValidateQuantizer(int qp, int log2Size, int bitDepth)
         {
-            if (bitDepth is not (8 or 10 or 12) || qp < 0 || qp > 51 + (6 * (bitDepth - 8)) || log2Size is < 2 or > 5)
+            if (!HevcSamplePrecision.IsSupported(bitDepth) || qp < 0 || qp > 51 + (6 * (bitDepth - 8)) || log2Size is < 2 or > 5)
             {
                 throw new ArgumentOutOfRangeException(nameof(qp));
             }

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.IO;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -59,11 +58,7 @@ namespace Mediana.Codecs.Hevc
                 return;
             }
             int offset = 6 * (slice.Picture.Sequence.BitDepth - 8);
-            int delta = reader.QpDelta();
-            if ((delta < (-26 - (offset / 2))) || (delta > (25 + (offset / 2))))
-            {
-                throw new InvalidDataException("Invalid luma QP delta.");
-            }
+            int delta = reader.QpDelta(offset);
             currentQp = ((currentQp + delta + 52 + (2 * offset)) % (52 + offset)) - offset;
             deltaCoded = true;
         }

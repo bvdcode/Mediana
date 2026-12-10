@@ -53,6 +53,25 @@ namespace Mediana.Codecs.Hevc.Tests
             Assert.Equal(expectedScaled, coefficients[0]);
         }
 
+        [Theory]
+        [InlineData(4_194_303, 131_072)]
+        [InlineData(-4_194_304, -131_072)]
+        public void ExtendedSixteenBitTransformAccumulatesBeforeClipping(int coefficient, int expected)
+        {
+            const int size = 32;
+            int[] coefficients = new int[size * size];
+            for (int row = 0; row < size; row++)
+            {
+                coefficients[row * size] = coefficient;
+            }
+            int[] residual = new int[coefficients.Length];
+            using TransformWorkspace workspace = new();
+
+            IntegerTransform.Inverse(coefficients, residual, size, new(16, true), false, workspace);
+
+            Assert.All(residual[..size], sample => Assert.Equal(expected, sample));
+        }
+
         [Fact]
         public void InterSkipAndResidualMetadataPreserveCodingDepthAndDistinguishPredictionEdges()
         {
