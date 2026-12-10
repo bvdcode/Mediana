@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -23,22 +22,20 @@ namespace Mediana.Codecs.Hevc
                 }
                 if (picture.Cb is SamplePlane cb && picture.Cr is SamplePlane cr)
                 {
-                    ApplyChroma(cb, slice, blocks, motion, vertical, slice.Picture.CbQpOffset);
-                    ApplyChroma(cr, slice, blocks, motion, vertical, slice.Picture.CrQpOffset);
+                    ApplyChroma(cb, cr, slice, blocks, vertical);
                 }
             }
         }
 
-        private static void ApplyChroma(SamplePlane plane, HevcSliceHeader slice, CodingBlockMap blocks, HevcMotionField? motion,
-            bool vertical, int qpOffset)
+        private static void ApplyChroma(SamplePlane cb, SamplePlane cr, HevcSliceHeader slice, CodingBlockMap blocks, bool vertical)
         {
-            if (plane.BitDepth == 8)
+            if (cb.BitDepth == 8)
             {
-                ChromaEdges<byte, ByteSampleFormat>(plane.ByteView, slice, blocks, motion, vertical, qpOffset);
+                ChromaEdges<byte, ByteSampleFormat>(cb.ByteView, cr.ByteView, slice, blocks, vertical);
             }
             else
             {
-                ChromaEdges<ushort, WordSampleFormat>(plane.WordView, slice, blocks, motion, vertical, qpOffset);
+                ChromaEdges<ushort, WordSampleFormat>(cb.WordView, cr.WordView, slice, blocks, vertical);
             }
         }
 
@@ -85,10 +82,16 @@ namespace Mediana.Codecs.Hevc
                 return;
             }
 
+            bool writeP = !blocks.LoopFilterDisabled(px, py);
+            bool writeQ = !blocks.LoopFilterDisabled(x, y);
+            if (!writeP && !writeQ) { return; }
+
             Span<int> samples = stackalloc int[32];
             ReadLumaEdge<TSample, TFormat>(plane, samples, x, y, vertical);
-            DeblockingKernel.Luma(samples, beta, tc, depth, !blocks.LoopFilterDisabled(px, py), !blocks.LoopFilterDisabled(x, y));
-            WriteLumaEdge<TSample, TFormat>(plane, samples, x, y, vertical);
+            if (DeblockingKernel.Luma(samples, beta, tc, depth, writeP, writeQ))
+            {
+                WriteLumaEdge<TSample, TFormat>(plane, samples, x, y, vertical);
+            }
         }
 
         private static void ReadLumaEdge<TSample, TFormat>(SamplePlaneView<TSample> plane, Span<int> samples, int x, int y, bool vertical)
@@ -147,14 +150,24 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
-        private static void ChromaEdges<TSample, TFormat>(SamplePlaneView<TSample> plane, HevcSliceHeader slice, CodingBlockMap blocks, HevcMotionField? motion, bool vertical, int qpOffset)
+        private static void ChromaEdges<TSample, TFormat>(SamplePlaneView<TSample> cb, SamplePlaneView<TSample> cr,
+            HevcSliceHeader slice, CodingBlockMap blocks, bool vertical)
             where TSample : unmanaged
             where TFormat : struct, ISampleFormat<TSample>
         {
-            int acrossEnd = vertical ? plane.Width : plane.Height;
-            int alongEnd = vertical ? plane.Height : plane.Width;
-            int scaleX = slice.Picture.Sequence.SubWidthC;
-            int scaleY = slice.Picture.Sequence.SubHeightC;
+            SequenceParameters sequence = slice.Picture.Sequence;
+            int acrossEnd = vertical ? cb.Width : cb.Height;
+            int alongEnd = vertical ? cb.Height : cb.Width;
+            int alongX = vertical ? 0 : 1;
+            int alongY = vertical ? 1 : 0;
+            int acrossX = alongY;
+            int acrossY = alongX;
+            int scaleX = sequence.SubWidthC;
+            int scaleY = sequence.SubHeightC;
+            int depth = sequence.ChromaBitDepth;
+            int cbQpOffset = slice.Picture.CbQpOffset;
+            int crQpOffset = slice.Picture.CrQpOffset;
+            PicturePartitions? partitions = blocks.Partitions;
             Span<int> samples = stackalloc int[4];
             for (int across = 8; across < acrossEnd; across += 8)
             {
@@ -162,64 +175,61 @@ namespace Mediana.Codecs.Hevc
                 {
                     int x = vertical ? across : along;
                     int y = vertical ? along : across;
-                    if (!blocks.Boundary(x * scaleX, y * scaleY, vertical))
+                    int qx = x * scaleX;
+                    int qy = y * scaleY;
+                    int px = qx - acrossX;
+                    int py = qy - acrossY;
+                    if (!blocks.Boundary(qx, qy, vertical) || !HevcBoundaryStrength.HasIntraSide(blocks, qx, qy, px, py))
                     {
                         continue;
                     }
-                    ChromaEdge<TSample, TFormat>(plane, slice, blocks, motion, vertical, qpOffset, x, y, samples);
+                    HevcSliceHeader current = partitions?.SliceAt(qx, qy) ?? slice;
+                    if (current.DeblockingDisabled || (partitions is not null && !partitions.CanFilter(qx, qy, px, py)))
+                    {
+                        continue;
+                    }
+                    int qp = (blocks.Qp(qx, qy) + blocks.Qp(px, py) + 1) >> 1;
+                    int offset = 2 + current.TcOffset;
+                    int chroma = sequence.ChromaFormat;
+                    int tcCb = DeblockingThresholds.Tc(QuantizationMath.Chroma(qp + cbQpOffset, chroma) + offset, depth);
+                    int tcCr = DeblockingThresholds.Tc(QuantizationMath.Chroma(qp + crQpOffset, chroma) + offset, depth);
+                    if ((tcCb | tcCr) == 0) { continue; }
+
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int lineX = x + k * alongX;
+                        int lineY = y + k * alongY;
+                        int lumaX = lineX * scaleX;
+                        int lumaY = lineY * scaleY;
+                        bool writeP = !blocks.LoopFilterDisabled(lumaX - acrossX, lumaY - acrossY);
+                        bool writeQ = !blocks.LoopFilterDisabled(lumaX, lumaY);
+                        if (!writeP && !writeQ) { continue; }
+                        if (tcCb != 0)
+                        {
+                            FilterChromaLine<TSample, TFormat>(cb, lineX, lineY, acrossX, acrossY, tcCb, depth, writeP, writeQ, samples);
+                        }
+                        if (tcCr != 0)
+                        {
+                            FilterChromaLine<TSample, TFormat>(cr, lineX, lineY, acrossX, acrossY, tcCr, depth, writeP, writeQ, samples);
+                        }
+                    }
                 }
             }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int ChromaThreshold(HevcSliceHeader slice, CodingBlockMap blocks, HevcMotionField? motion, int x, int y, int px, int py, int qpOffset)
-        {
-            HevcSliceHeader current = blocks.Partitions?.SliceAt(x, y) ?? slice;
-            if (current.DeblockingDisabled || (blocks.Partitions is not null && !blocks.Partitions.CanFilter(x, y, px, py)))
-            {
-                return 0;
-            }
-            if (HevcBoundaryStrength.Get(blocks, motion, x, y, x != px) != 2) { return 0; }
-            int qp = ((blocks.Qp(x, y) + blocks.Qp(px, py) + 1) >> 1) + qpOffset;
-            int depth = slice.Picture.Sequence.ChromaBitDepth;
-            return DeblockingThresholds.Tc(QuantizationMath.Chroma(qp, current.Picture.Sequence.ChromaFormat) + 2 + current.TcOffset, depth);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void ChromaEdge<TSample, TFormat>(SamplePlaneView<TSample> plane, HevcSliceHeader slice,
-            CodingBlockMap blocks, HevcMotionField? motion, bool vertical, int qpOffset, int x, int y, Span<int> samples)
+        private static void FilterChromaLine<TSample, TFormat>(SamplePlaneView<TSample> plane, int x, int y,
+            int acrossX, int acrossY, int tc, int depth, bool writeP, bool writeQ, Span<int> samples)
             where TSample : unmanaged
             where TFormat : struct, ISampleFormat<TSample>
         {
-            int depth = slice.Picture.Sequence.ChromaBitDepth;
-            int scaleX = slice.Picture.Sequence.SubWidthC;
-            int scaleY = slice.Picture.Sequence.SubHeightC;
-            int px = vertical ? (x * scaleX) - 1 : x * scaleX;
-            int py = vertical ? y * scaleY : (y * scaleY) - 1;
-            int tc = ChromaThreshold(slice, blocks, motion, x * scaleX, y * scaleY, px, py, qpOffset);
-            if (tc == 0)
+            for (int i = 0; i < samples.Length; i++)
             {
-                return;
+                int offset = i - 2;
+                samples[i] = default(TFormat).Read(plane.Row(y + offset * acrossY)[x + offset * acrossX]);
             }
-            int alongX = vertical ? 0 : 1;
-            int alongY = vertical ? 1 : 0;
-            int acrossX = 1 - alongX;
-            int acrossY = 1 - alongY;
-            for (int k = 0; k < 4; k++)
-            {
-                for (int i = 0; i < 4; i++)
-                {
-                    samples[i] = default(TFormat).Read(plane.Row(y + (k * alongY) + ((i - 2) * acrossY))[x + (k * alongX) + ((i - 2) * acrossX)]);
-                }
-
-                bool writeP = !blocks.LoopFilterDisabled(px + (k * alongX * scaleX), py + (k * alongY * scaleY));
-                bool writeQ = !blocks.LoopFilterDisabled((x + (k * alongX)) * scaleX, (y + (k * alongY)) * scaleY);
-                DeblockingKernel.Chroma(samples, tc, depth, writeP, writeQ);
-                for (int i = 1; i <= 2; i++)
-                {
-                    plane.Row(y + (k * alongY) + ((i - 2) * acrossY))[x + (k * alongX) + ((i - 2) * acrossX)] = default(TFormat).Write(samples[i]);
-                }
-            }
+            DeblockingKernel.Chroma(samples, tc, depth, writeP, writeQ);
+            if (writeP) { plane.Row(y - acrossY)[x - acrossX] = default(TFormat).Write(samples[1]); }
+            if (writeQ) { plane.Row(y)[x] = default(TFormat).Write(samples[2]); }
         }
     }
 }
