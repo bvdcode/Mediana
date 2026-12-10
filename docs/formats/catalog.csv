@@ -219,6 +219,7 @@ av1-main,"AV1, AV2 and VPx video",AV1,Main profile,video-codec,.obu .ivf,A,av1,8
 av1-high,"AV1, AV2 and VPx video",AV1,High profile,video-codec,.obu .ivf,B,av1,Decode 4:4:4 and planar RGB at eight and ten bits.
 av1-professional,"AV1, AV2 and VPx video",AV1,Professional profile,video-codec,.obu .ivf,B,av1,"Decode 4:2:2 and monochrome at eight, ten and twelve bits, plus twelve-bit 4:2:0, 4:4:4 and planar RGB."
 av1-scalable,"AV1, AV2 and VPx video",AV1,Operating points and scalable streams,video-codec,.obu .ivf,B,av1,"Film grain, super-resolution and temporal/spatial layers need explicit tool coverage."
+av1-tile-list,"AV1, AV2 and VPx video",AV1,Large-scale tiles and tile lists,video-codec,.av1 .obu,C,av1,Tile-list decoding requires a camera-frame header and anchor references. [Argon coverage](../performance/results/2026-12-10-av1-argon-inventory/README.md#large-scale-tiles).
 av2,"AV1, AV2 and VPx video",AV2,Versioned AOM bitstream,video-codec,.obu,C,av2,Pin the published bitstream revision and profile before implementation.
 mpeg1-video,MPEG and other inter-frame video,MPEG-1 Video,ISO/IEC 11172-2,video-codec,.m1v .mpg,B,mpeg-video,
 mpeg2-main,MPEG and other inter-frame video,MPEG-2 Video,Simple/Main profiles,video-codec,.m2v .mpg,B,mpeg-video,Managed 4:2:0 frame-picture and field-picture decoding with interlaced display cadence.

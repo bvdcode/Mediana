@@ -11,7 +11,7 @@
 | AV1 low-overhead OBU on Argon and UVG Bosphorus | FFmpeg 6.1.1 and packaged Argon YUV digests | [Packet integrity, output checks and paired measurements](results/2026-12-06-av1-obu/README.md) |
 | Argon AV1 with redundant frame headers | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Native YUV comparisons and Bosphorus regression](results/2026-12-06-av1-redundant-header/README.md) |
 | Argon AV1 with circular order hints and compound temporal motion | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Complete decode and remaining scalable operating points](results/2026-12-06-av1-motion-order-hint/README.md) |
-| Complete Argon low-overhead and profile-switching groups | AOMedia `aomdec` 3.8.2 and packaged Argon YUV digests | [44 original streams and 381 matching pictures](results/2026-12-10-av1-argon-inventory/README.md) |
+| Complete Argon Core, low-overhead and profile-switching groups | AOMedia `aomdec` 3.8.2 and packaged Argon YUV digests | [2,433 original streams and 27,140 matching pictures](results/2026-12-10-av1-argon-inventory/README.md) |
 | Argon chroma-from-luma across the coded picture edge | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Corrected pixel output and paired process measurements](results/2026-12-10-av1-cfl-frame-edge/README.md) |
 | AV1 reconstruction kernels | Mediana builds before and after kernel changes | [AV1 kernel timings](../av1-sample-precision.md) |
 

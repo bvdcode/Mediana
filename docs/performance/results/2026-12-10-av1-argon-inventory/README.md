@@ -1,6 +1,26 @@
-# Argon AV1 low-overhead and profile-switching coverage
+# Argon AV1 corpus coverage
 
 [AV1 reports](../../reports-av1.md) · [Earlier Argon coverage](../2026-12-09-av1-argon-core/README.md)
+
+## Complete Core groups
+
+Mediana reached EOF on all 2,389 original Core streams. All 26,759 shown
+pictures match the packaged native YUV MD5s. These runs use decoder
+revision `43b3173c` and the same shown-layer selection as the low-overhead
+checks. The previous build reached EOF on the same inputs. It matched
+2,379 streams and 26,641 pictures. The ten corrected streams also match
+`aomdec` 3.8.2. [Picture-edge correction](../2026-12-10-av1-cfl-frame-edge/README.md)
+
+| Annex B group | Inputs | Matching pictures | Repaired inputs |
+| --- | ---: | ---: | ---: |
+| `profile0_core` | 764 | 8,681 | 2 |
+| `profile1_core` | 731 | 8,424 | 1 |
+| `profile2_core` | 894 | 9,654 | 7 |
+| Total | 2,389 | 26,759 | 10 |
+
+[Core checks](core.jsonl) · [Run metadata](core.metadata.json)
+
+## Low-overhead and profile switching
 
 The complete low-overhead groups and the profile-switching group pass on
 the original Argon 2.1.1 streams. Mediana and AOMedia `aomdec` 3.8.2 reached
@@ -31,3 +51,15 @@ using the groups in the table and `--reference all`.
 
 [Low-overhead checks](low-overhead.jsonl) · [Run metadata](low-overhead.metadata.json) ·
 [Profile-switching checks](switching.jsonl) · [Run metadata](switching.metadata.json)
+
+## Large-scale tiles
+
+The archive contains 415 large-scale tile inputs and 156 large-scale tile
+Special inputs. The packaged commands supply an anchor-frame count and a
+tile-list count to AOMedia's light-field decoder. The normal Mediana AV1
+decode path stopped at the first incomplete tile grid on the smallest
+input of each of the six groups. These flows require the camera-frame
+header, anchor references and tile-list output placement.
+[Probe results](large-scale-tile-probes.jsonl) ·
+[AV1 tile list syntax](https://aomediacodec.github.io/av1-spec/#tile-list-obu-syntax) ·
+[AOMedia tile-list example](https://aomedia.googlesource.com/aom/+/refs/tags/v3.8.2/examples/lightfield_tile_list_decoder.c)

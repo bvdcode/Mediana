@@ -1,0 +1,16 @@
+{
+  "archive": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+  "revision": "43b3173c",
+  "groups": [
+    "profile0_core",
+    "profile1_core",
+    "profile2_core"
+  ],
+  "match": "",
+  "input_count": 2389,
+  "selected_index_sha256": "28c17f57d3715e559875e2147a2ac43abbb66fc6088d8c0897cc0054fd4cbdf2",
+  "mediana_sha256": "2e5276c9578da448ec383e0bc0601e8ab6477d645d911159c3360c22dea30c9c",
+  "aomdec_sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7",
+  "reference_mode": "missing-or-different",
+  "timeout_seconds": 180.0
+}
