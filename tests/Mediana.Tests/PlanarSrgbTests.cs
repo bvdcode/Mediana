@@ -76,21 +76,18 @@ namespace Mediana.Tests
 
         [Theory]
         [InlineData(8)]
+        [InlineData(9)]
         [InlineData(10)]
+        [InlineData(11)]
         [InlineData(12)]
+        [InlineData(13)]
         [InlineData(14)]
+        [InlineData(15)]
         [InlineData(16)]
         public void MonochromeLumaUsesDeclaredRangeWithoutChromaPlanes(int depth)
         {
-            VideoPixelFormat pixels = depth switch
-            {
-                8 => VideoPixelFormat.Gray8,
-                10 => VideoPixelFormat.Gray10,
-                12 => VideoPixelFormat.Gray12,
-                14 => VideoPixelFormat.Gray14,
-                16 => VideoPixelFormat.Gray16,
-                _ => throw new ArgumentOutOfRangeException(nameof(depth))
-            };
+            VideoPixelFormat pixels = VideoPixelFormat.GetGray(depth);
+            Assert.Equal(depth, pixels.GetGrayBitDepth());
             VideoColorInfo color = new(ColorPrimaries.Bt709, TransferFunction.Srgb, MatrixCoefficients.Unspecified, ColorRange.Limited);
             MediaBufferAllocator allocator = new(4096);
             using (VideoFrame input = Create(new(3, 1, pixels, color), allocator, (_, x, _) =>

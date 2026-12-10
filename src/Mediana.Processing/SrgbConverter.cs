@@ -50,25 +50,11 @@ namespace Mediana.Processing
             where TTransform : struct, IRgbPixelTransform
         {
             VideoPixelFormat pixels = input.Format.PixelFormat;
-            if (pixels == VideoPixelFormat.Gray8)
+            if (pixels.GetGrayBitDepth() is int grayDepth)
             {
-                return ApplyGray<byte, TTransform>(input, sourceColor.Range, 8, map, aspectRatio, allocator, transform, cancellationToken);
-            }
-            if (pixels == VideoPixelFormat.Gray10)
-            {
-                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 10, map, aspectRatio, allocator, transform, cancellationToken);
-            }
-            if (pixels == VideoPixelFormat.Gray12)
-            {
-                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 12, map, aspectRatio, allocator, transform, cancellationToken);
-            }
-            if (pixels == VideoPixelFormat.Gray14)
-            {
-                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 14, map, aspectRatio, allocator, transform, cancellationToken);
-            }
-            if (pixels == VideoPixelFormat.Gray16)
-            {
-                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 16, map, aspectRatio, allocator, transform, cancellationToken);
+                return grayDepth == 8
+                    ? ApplyGray<byte, TTransform>(input, sourceColor.Range, grayDepth, map, aspectRatio, allocator, transform, cancellationToken)
+                    : ApplyGray<ushort, TTransform>(input, sourceColor.Range, grayDepth, map, aspectRatio, allocator, transform, cancellationToken);
             }
             PlanarVideoPixelFormat? planar = pixels as PlanarVideoPixelFormat;
             bool gbr = planar?.ColorModel == PlanarColorModel.Gbr;

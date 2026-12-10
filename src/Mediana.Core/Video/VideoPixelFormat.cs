@@ -5,6 +5,10 @@ namespace Mediana.Core.Video
 {
     public class VideoPixelFormat : IEquatable<VideoPixelFormat>
     {
+        private static readonly VideoPixelFormat[] GrayscaleFormats = Enumerable.Range(8, 9)
+            .Select(depth => new VideoPixelFormat(FormattableString.Invariant($"gray{depth}"), new VideoPlaneFormat(1, 1, (depth + 7) / 8)))
+            .ToArray();
+
         public VideoPixelFormat(string name, params VideoPlaneFormat[] planes)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -47,20 +51,40 @@ namespace Mediana.Core.Video
             ReferenceEquals(left, right) || left is not null && left.Equals(right);
         public static bool operator !=(VideoPixelFormat? left, VideoPixelFormat? right) => !(left == right);
 
+        /// <summary>Returns a single unsigned luma plane at a precision from eight through sixteen bits.
+        /// Samples above eight bits occupy the low bits of native-endian words.</summary>
+        public static VideoPixelFormat GetGray(int bitDepth)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(bitDepth, 8);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(bitDepth, 16);
+            return GrayscaleFormats[bitDepth - 8];
+        }
+
+        /// <summary>Returns the precision of a recognized single-plane unsigned luma format.</summary>
+        public int? GetGrayBitDepth()
+        {
+            if (Planes.Count != 1 || Planes[0].BytesPerElement > 2) { return null; }
+            for (int index = 0; index < GrayscaleFormats.Length; index++)
+            {
+                if (this == GrayscaleFormats[index]) { return 8 + index; }
+            }
+            return null;
+        }
+
         /// <summary>Red, green, blue and straight (unassociated) alpha bytes.</summary>
         public static VideoPixelFormat Rgba32 { get; } = new("rgba32", new VideoPlaneFormat(1, 1, 4));
         /// <summary>Opaque black and white pixels packed MSB-first. Set bits are black; each row starts on a byte boundary.</summary>
         public static VideoPixelFormat Bilevel1 { get; } = new("bilevel1", new VideoPlaneFormat(8, 1, 1));
         /// <summary>One plane of unsigned eight-bit luma samples.</summary>
-        public static VideoPixelFormat Gray8 { get; } = new("gray8", new VideoPlaneFormat(1, 1, 1));
+        public static VideoPixelFormat Gray8 { get; } = GetGray(8);
         /// <summary>One plane of ten-bit luma in the low bits of native-endian unsigned 16-bit words.</summary>
-        public static VideoPixelFormat Gray10 { get; } = new("gray10", new VideoPlaneFormat(1, 1, 2));
+        public static VideoPixelFormat Gray10 { get; } = GetGray(10);
         /// <summary>One plane of twelve-bit luma in the low bits of native-endian unsigned 16-bit words.</summary>
-        public static VideoPixelFormat Gray12 { get; } = new("gray12", new VideoPlaneFormat(1, 1, 2));
+        public static VideoPixelFormat Gray12 { get; } = GetGray(12);
         /// <summary>One plane of fourteen-bit luma in the low bits of native-endian unsigned 16-bit words.</summary>
-        public static VideoPixelFormat Gray14 { get; } = new("gray14", new VideoPlaneFormat(1, 1, 2));
+        public static VideoPixelFormat Gray14 { get; } = GetGray(14);
         /// <summary>One plane of native-endian unsigned 16-bit luma samples.</summary>
-        public static VideoPixelFormat Gray16 { get; } = new("gray16", new VideoPlaneFormat(1, 1, 2));
+        public static VideoPixelFormat Gray16 { get; } = GetGray(16);
         /// <summary>Cyan, magenta, yellow and black ink coverage bytes: zero is no ink, 255 is full ink. No alpha channel.</summary>
         public static VideoPixelFormat Cmyk32 { get; } = new("cmyk32", new VideoPlaneFormat(1, 1, 4));
         /// <summary>Native-endian IEEE float32 red, green, blue and premultiplied alpha. RGB retains negative and HDR values.</summary>
