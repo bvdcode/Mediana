@@ -20,7 +20,8 @@ namespace Mediana.Codecs.Hevc
                 {
                     case >= 0 and <= 9 or >= 16 and <= 21:
                         if (endSequence) { throw new InvalidDataException("HEVC packet contains pictures after end of sequence."); }
-                        HevcSliceHeader slice = HevcSliceHeader.Read(nal, configuration.Pictures);
+                        HevcSliceHeader? previous = slices.Count == 0 ? null : slices[^1];
+                        HevcSliceHeader slice = HevcSliceHeader.Read(nal, configuration.Pictures, previous);
                         if (slices.Count != 0 && slice.StartCtbAddress == 0)
                         { throw new InvalidDataException("HEVC packet contains more than one picture."); }
                         slices.Add(slice); break;

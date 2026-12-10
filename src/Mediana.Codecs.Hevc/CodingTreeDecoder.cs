@@ -14,7 +14,7 @@ namespace Mediana.Codecs.Hevc
         private readonly TransformTreeDecoder transforms = new(slice, reader, blocks, quantization);
         private readonly IntraModeDecoder modes = new IntraModeDecoder(reader, blocks, slice.Picture.Sequence.Log2Ctb);
 
-        public void DecodeCtb(int x, int y, BlockReconstructor reconstruction, bool endsSlice = false)
+        public void DecodeCtb(int x, int y, BlockReconstructor reconstruction, bool endsSegment = false)
         {
             int ctbSize = 1 << sequence.Log2Ctb;
             HevcTileLayout tiles = slice.Picture.Tiles;
@@ -25,10 +25,10 @@ namespace Mediana.Codecs.Hevc
             {
                 reader.StoreWavefrontContexts();
             }
-            bool last = endsSlice || (((x + ctbSize) >= sequence.Width) && ((y + ctbSize) >= sequence.Height));
+            bool last = endsSegment || (((x + ctbSize) >= sequence.Width) && ((y + ctbSize) >= sequence.Height));
             if (reader.Termination() != last)
             {
-                throw new InvalidDataException($"Unexpected HEVC slice termination at {x},{y}, POC {slice.PictureOrderCount}, slice CTBs {slice.StartCtbAddressTs}..{slice.EndCtbAddressTs} in tile scan.");
+                throw new InvalidDataException($"Unexpected HEVC slice segment termination at {x},{y}, POC {slice.PictureOrderCount}.");
             }
             bool endsTile = tiles.Enabled && column + 1 == tile.Right && row + 1 == tile.Bottom;
             bool endsRow = slice.Picture.EntropyCodingSync && column + 1 == tile.Right;

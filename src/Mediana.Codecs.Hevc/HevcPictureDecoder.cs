@@ -35,8 +35,15 @@ namespace Mediana.Codecs.Hevc
                 HevcMotionField motion = GetMotion(sequence);
                 using CodingBlockMap blocks = new(sequence.Width, sequence.Height, partitions);
                 SaoFilter sao = new(first, partitions);
-                foreach (HevcSliceHeader slice in slices)
-                { DecodeSlice(slice, references.CreateLists(slice), picture, blocks, motion, sao, order, cancellationToken); }
+                HevcSliceDecoder? decoder = null;
+                foreach (HevcSliceHeader segment in slices)
+                {
+                    if (!segment.IsDependent)
+                    {
+                        decoder = StartSlice(segment, references.CreateLists(segment), picture, blocks, motion, sao, order);
+                    }
+                    (decoder ?? throw new InvalidDataException("Missing independent HEVC slice.")).DecodeSegment(segment, cancellationToken);
+                }
                 DeblockingFilter.Apply(picture, first, blocks, motion);
                 sao.Apply(picture, blocks);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -47,28 +54,12 @@ namespace Mediana.Codecs.Hevc
             finally { if (!completed) { picture.Dispose(); } }
         }
 
-        private void DecodeSlice(HevcSliceHeader slice, HevcReferenceLists references, DecodedPicture picture,
-            CodingBlockMap blocks, HevcMotionField motion, SaoFilter sao, int order, CancellationToken cancellationToken)
+        private HevcSliceDecoder StartSlice(HevcSliceHeader slice, HevcReferenceLists references, DecodedPicture picture,
+            CodingBlockMap blocks, HevcMotionField motion, SaoFilter sao, int order)
         {
             HevcCabacReader reader = new(slice.Reader, slice.Qp, slice.CabacInitializationType);
-            QuantizationGroup quantization = new(slice, reader, blocks);
             HevcInterPredictionDecoder prediction = new(slice, reader, picture, blocks, motion, references, order, compensator);
-            CodingTreeDecoder tree = new(slice, reader, blocks, quantization, prediction);
-            SequenceParameters sequence = slice.Picture.Sequence;
-            ResidualDecoder residual = new(reader, slice.Picture.TransformSkip, slice.Picture.SignDataHiding, sequence.ChromaFormat == 3);
-            BlockReconstructor reconstruction = new(picture, residual, slice.Picture, quantization, workspace, blocks, blocks.Partitions);
-            int ctbSize = 1 << sequence.Log2Ctb;
-            HevcTileLayout tiles = slice.Picture.Tiles;
-            HevcSubstreamReader substreams = new(slice, reader);
-            for (int address = slice.StartCtbAddressTs; address < slice.EndCtbAddressTs; address++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int raster = tiles.ToRaster(address);
-                int column = raster % tiles.Columns, row = raster / tiles.Columns;
-                substreams.StartCtb(raster, quantization);
-                sao.ReadCtb(column, row, reader);
-                tree.DecodeCtb(column * ctbSize, row * ctbSize, reconstruction, address + 1 == slice.EndCtbAddressTs);
-            }
+            return new HevcSliceDecoder(slice, reader, picture, blocks, sao, workspace, prediction);
         }
 
         private HevcMotionField GetMotion(SequenceParameters sequence)

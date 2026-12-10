@@ -58,45 +58,32 @@ namespace Mediana.Codecs.Hevc
             if (regions is null && slice.Picture.EntropyCodingSync && (workers > 1))
             {
                 await new WavefrontDecoder(slice, picture, blocks, sao).DecodeAsync(workers, cancellationToken).ConfigureAwait(false);
+                return;
             }
-            else
+
+            using ReconstructionWorkspace workspace = new();
+            if (regions is null)
             {
-                if (regions is null)
+                StartSlice(slice, picture, blocks, sao, workspace).DecodeSegment(slice, cancellationToken);
+                return;
+            }
+
+            HevcSliceDecoder? decoder = null;
+            foreach (HevcSliceHeader segment in regions.Slices)
+            {
+                if (!segment.IsDependent)
                 {
-                    DecodeSequential(slice, picture, blocks, sao, cancellationToken);
+                    decoder = StartSlice(segment, picture, blocks, sao, workspace);
                 }
-                else
-                {
-                    foreach (HevcSliceHeader segment in regions.Slices)
-                    {
-                        DecodeSequential(segment, picture, blocks, sao, cancellationToken);
-                    }
-                }
+                (decoder ?? throw new InvalidDataException("Missing independent HEVC slice.")).DecodeSegment(segment, cancellationToken);
             }
         }
 
-        private void DecodeSequential(HevcSliceHeader slice, DecodedPicture picture, CodingBlockMap blocks, SaoFilter sao, CancellationToken cancellationToken)
+        private static HevcSliceDecoder StartSlice(HevcSliceHeader slice, DecodedPicture picture,
+            CodingBlockMap blocks, SaoFilter sao, ReconstructionWorkspace workspace)
         {
-            SequenceParameters sequence = slice.Picture.Sequence;
-            HevcCabacReader reader = new HevcCabacReader(slice.Reader, slice.Qp);
-            QuantizationGroup quantization = new QuantizationGroup(slice, reader, blocks);
-            CodingTreeDecoder tree = new CodingTreeDecoder(slice, reader, blocks, quantization);
-            ResidualDecoder residual = new ResidualDecoder(reader, slice.Picture.TransformSkip, slice.Picture.SignDataHiding, sequence.ChromaFormat == 3);
-            using ReconstructionWorkspace workspace = new ReconstructionWorkspace();
-            BlockReconstructor reconstruction = new BlockReconstructor(picture, residual, slice.Picture, quantization, workspace, blocks, regions);
-            int ctbSize = 1 << sequence.Log2Ctb;
-            HevcTileLayout tiles = slice.Picture.Tiles;
-            HevcSubstreamReader substreams = new(slice, reader);
-            for (int address = slice.StartCtbAddressTs; address < slice.EndCtbAddressTs; address++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int raster = tiles.ToRaster(address);
-                int column = raster % tiles.Columns;
-                int row = raster / tiles.Columns;
-                substreams.StartCtb(raster, quantization);
-                sao.ReadCtb(column, row, reader);
-                tree.DecodeCtb(column * ctbSize, row * ctbSize, reconstruction, (address + 1) == slice.EndCtbAddressTs);
-            }
+            HevcCabacReader reader = new(slice.Reader, slice.Qp);
+            return new HevcSliceDecoder(slice, reader, picture, blocks, sao, workspace);
         }
     }
 }

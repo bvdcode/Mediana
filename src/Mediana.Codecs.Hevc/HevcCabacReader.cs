@@ -48,6 +48,11 @@ namespace Mediana.Codecs.Hevc
             else { wavefrontContexts!.CopyTo(contexts, 0); }
         }
 
+        public void ContinueSlice(BitReader reader)
+        {
+            decoder = new CabacDecoder(reader);
+        }
+
         public void CopyWavefrontContexts(HevcCabacReader previous)
         {
             if (initializationType != previous.initializationType) { throw new InvalidOperationException("HEVC WPP rows must use the same context initialization."); }

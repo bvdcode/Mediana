@@ -28,21 +28,26 @@ namespace Mediana.Codecs.Hevc
             columns = ((width + ctb) - 1) / ctb;
             int rows = ((height + ctb) - 1) / ctb;
             owners = new int[checked(columns * rows)];
+            int owner = 0;
             for (int i = 0; i < slices.Count; i++)
             {
                 HevcSliceHeader slice = slices[i];
                 int start = slice.StartCtbAddressTs;
                 int end = (i + 1) < slices.Count ? slices[i + 1].StartCtbAddressTs : owners.Length;
-                if (((i == 0) && (start != 0)) || (start >= end) || (end > owners.Length))
+                if ((i == 0 && (slice.IsDependent || start != 0)) || start >= end || end > owners.Length)
                 {
                     throw new InvalidDataException("HEVC slices do not cover the picture in coding order.");
                 }
                 slice.EndCtbAddressTs = end;
+                if (!slice.IsDependent)
+                {
+                    owner = i;
+                }
                 int substreams = 1;
                 for (int address = start; address < end; address++)
                 {
                     int raster = picture.Tiles.ToRaster(address);
-                    owners[raster] = i;
+                    owners[raster] = owner;
                     if (address != start && picture.Tiles.StartsSubstream(raster, picture.EntropyCodingSync)) { substreams++; }
                 }
                 if ((picture.Tiles.Enabled || picture.EntropyCodingSync) && slice.EntropySubstreams.Count != substreams)

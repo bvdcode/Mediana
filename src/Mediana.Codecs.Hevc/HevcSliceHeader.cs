@@ -8,7 +8,7 @@ using System.IO;
 namespace Mediana.Codecs.Hevc
 {
     /// <summary>
-    /// Describes an independent HEVC slice and positions its reader at the CABAC payload.
+    /// Describes an HEVC slice segment and positions its reader at the CABAC payload.
     /// </summary>
     internal class HevcSliceHeader
     {
@@ -41,6 +41,7 @@ namespace Mediana.Codecs.Hevc
         public IReadOnlyList<ArraySegment<byte>> EntropySubstreams { get; private set; } = Array.Empty<ArraySegment<byte>>();
         public int PictureOrderCount { get; private set; }
         public HevcSliceReferences References { get; private set; } = HevcSliceReferences.Empty;
+        public bool IsDependent { get; private set; }
         public int StartCtbAddress { get; private set; }
         public int StartCtbAddressTs => Picture.Tiles.ToTileScan(StartCtbAddress);
         public int EndCtbAddressTs { get; set; }
@@ -54,7 +55,8 @@ namespace Mediana.Codecs.Hevc
         public int BetaOffset { get; private set; }
         public int TcOffset { get; private set; }
 
-        public static HevcSliceHeader Read(NalPayload nal, IReadOnlyDictionary<int, PictureParameters> pictures)
+        public static HevcSliceHeader Read(NalPayload nal, IReadOnlyDictionary<int, PictureParameters> pictures,
+            HevcSliceHeader? previous = null)
         {
             if (nal.Type is not (>= 0 and <= 9 or >= 16 and <= 21))
             {
@@ -69,51 +71,59 @@ namespace Mediana.Codecs.Hevc
             {
                 throw new InvalidDataException("Missing picture parameter set.");
             }
-            int columns = ((picture.Sequence.Width - 1) / (1 << picture.Sequence.Log2Ctb)) + 1;
-            int rows = ((picture.Sequence.Height - 1) / (1 << picture.Sequence.Log2Ctb)) + 1;
-            int count = checked(columns * rows);
-            int start = ReadStart(reader, picture, first, count);
-            HevcSliceHeader slice = new HevcSliceHeader
+            bool dependent = !first && picture.DependentSlices && reader.ReadFlag();
+            int count = picture.Tiles.Count;
+            int start = first ? 0 : ReadStart(reader, count);
+            HevcSliceHeader slice;
+            if (dependent)
             {
-                Picture = picture,
-                NalType = nal.Type,
-                TemporalId = nal.TemporalId,
-                NoOutputOfPriorPictures = noPrior,
-                Reader = reader,
-                StartCtbAddress = start,
-                EndCtbAddressTs = count,
-                LoopFilterAcrossSlices = picture.LoopFilterAcrossSlices,
-                DeblockingDisabled = picture.DeblockingDisabled,
-                BetaOffset = picture.BetaOffset,
-                TcOffset = picture.TcOffset
-            };
-            slice.ReadPictureInformation(nal.Type);
-            slice.ReadInterInformation();
-            slice.ReadQuantization();
-            slice.ReadFilters();
+                if (previous is null || !ReferenceEquals(previous.Picture, picture))
+                {
+                    throw new InvalidDataException("A dependent HEVC slice segment requires a preceding segment of the same picture.");
+                }
+                slice = (HevcSliceHeader)previous.MemberwiseClone();
+            }
+            else
+            {
+                slice = new HevcSliceHeader
+                {
+                    Picture = picture,
+                    LoopFilterAcrossSlices = picture.LoopFilterAcrossSlices,
+                    DeblockingDisabled = picture.DeblockingDisabled,
+                    BetaOffset = picture.BetaOffset,
+                    TcOffset = picture.TcOffset
+                };
+            }
+
+            slice.NalType = nal.Type;
+            slice.TemporalId = nal.TemporalId;
+            slice.NoOutputOfPriorPictures = noPrior;
+            slice.Reader = reader;
+            slice.IsDependent = dependent;
+            slice.StartCtbAddress = start;
+            slice.EndCtbAddressTs = count;
+            if (!dependent)
+            {
+                slice.ReadPictureInformation(nal.Type);
+                slice.ReadInterInformation();
+                slice.ReadQuantization();
+                slice.ReadFilters();
+            }
             slice.ReadEntryPoints(nal);
             return slice;
         }
 
-        private static int ReadStart(BitReader reader, PictureParameters picture, bool first, int count)
+        private static int ReadStart(BitReader reader, int count)
         {
-            int start = 0;
-            if (!first)
+            int bits = 0;
+            for (int value = count - 1; value > 0; value >>= 1)
             {
-                if (picture.DependentSlices && reader.ReadFlag())
-                {
-                    throw new UnsupportedHevcFeatureException("dependent HEVC slice segments");
-                }
-                int bits = 0;
-                for (int value = count - 1; value > 0; value >>= 1)
-                {
-                    bits++;
-                }
-                start = reader.Read(bits);
-                if ((start <= 0) || (start >= count))
-                {
-                    throw new InvalidDataException("Invalid slice segment address.");
-                }
+                bits++;
+            }
+            int start = reader.Read(bits);
+            if (start <= 0 || start >= count)
+            {
+                throw new InvalidDataException("Invalid slice segment address.");
             }
             return start;
         }

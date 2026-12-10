@@ -71,7 +71,8 @@ namespace Mediana.Images.Heif.Hevc
 
         private void AddSlice(NalPayload unit)
         {
-            HevcSliceHeader header = HevcSliceHeader.Read(unit, pictures);
+            HevcSliceHeader? previous = slices.Count == 0 ? null : slices[^1];
+            HevcSliceHeader header = HevcSliceHeader.Read(unit, pictures, previous);
             if (!header.PictureOutput)
             {
                 throw new UnsupportedHeicFeatureException("a suppressed HEVC output picture in an image item");
