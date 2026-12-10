@@ -23,14 +23,15 @@ namespace Mediana.OperationComparison
 {
     internal static class AudioComparison
     {
-        public static async Task RunAsync(string input, string destination, AudioSampleFormat? pcmFormat = null, int? streamIndex = null)
+        public static async Task RunAsync(string input, string destination, AudioSampleFormat? pcmFormat = null, int? streamIndex = null,
+            OggReadOptions? oggOptions = null)
         {
             using Process process = Process.GetCurrentProcess();
             long allocated = GC.GetTotalAllocatedBytes(true);
             TimeSpan cpu = process.TotalProcessorTime;
             Stopwatch watch = Stopwatch.StartNew();
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
-                .AddContainer(new MatroskaReaderFactory()).AddContainer(new OggReaderFactory())
+                .AddContainer(new MatroskaReaderFactory()).AddContainer(new OggReaderFactory(oggOptions))
                 .AddContainer(new Ac3ReaderFactory()).AddContainer(new FlacReaderFactory())
                 .AddAudioDecoder(new AlacDecoderFactory()).AddAudioDecoder(new DtsDecoderFactory()).AddAudioDecoder(new FlacDecoderFactory())
                 .AddAudioDecoder(new Ac3DecoderFactory(applyDynamicRangeCompression: false))
