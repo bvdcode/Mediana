@@ -133,7 +133,7 @@ namespace Mediana.OperationComparison
                     _ => throw new ArgumentException("Use video-decode-count input [frames [hash-output]].")
                 };
             }
-            if (arguments.Length is 4 or 6 && arguments[0] is "video-corpus" or "video-corpus-yuv" or "video-corpus-yuv-words")
+            if (arguments.Length is 4 or 6 && arguments[0] is "video-corpus" or "video-corpus-yuv" or "video-corpus-yuv-words" or "video-corpus-yuv-md5")
             {
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
@@ -151,6 +151,7 @@ namespace Mediana.OperationComparison
                     "video-corpus" => VideoComparisonOutput.FrameHashes,
                     "video-corpus-yuv" => VideoComparisonOutput.NativePixels,
                     "video-corpus-yuv-words" => VideoComparisonOutput.PlanarWords,
+                    "video-corpus-yuv-md5" => VideoComparisonOutput.NativePixelsMd5,
                     _ => throw new ArgumentOutOfRangeException(nameof(arguments))
                 };
                 return VideoComparison.RunAsync(arguments[1], arguments[2], pooled: true, streamIndex: streamIndex,

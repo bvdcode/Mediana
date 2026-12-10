@@ -7,6 +7,7 @@ using Mediana.Core.Memory;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.ProRes;
@@ -54,7 +55,9 @@ namespace Mediana.OperationComparison
             await using FileStream? output = destination is null ? null : new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter? writer = outputKind != VideoComparisonOutput.FrameHashes || output is null ? null : new(output);
             ArrayBufferWriter<byte>? wordBuffer = outputKind == VideoComparisonOutput.PlanarWords ? new() : null;
-            using IncrementalHash? hash = writer is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            bool wholeVideoDigest = outputKind == VideoComparisonOutput.NativePixelsMd5;
+            using IncrementalHash? hash = wholeVideoDigest ? IncrementalHash.CreateHash(HashAlgorithmName.MD5) :
+                writer is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             TimeBase? frameHashClock = null;
             int pictures = 0;
             long maximumLiveBufferBytesAtOutput = 0;
@@ -74,7 +77,7 @@ namespace Mediana.OperationComparison
                         throw new InvalidDataException("Missing frame duration.");
                     }
                     pictures++;
-                    if (outputKind != VideoComparisonOutput.FrameHashes && output is not null)
+                    if (outputKind is VideoComparisonOutput.NativePixels or VideoComparisonOutput.PlanarWords && output is not null)
                     {
                         await WritePixelsAsync(frame, output, wordBuffer);
                         continue;
@@ -83,18 +86,10 @@ namespace Mediana.OperationComparison
                     {
                         continue;
                     }
-                    int bytes = 0;
-                    for (int plane = 0; plane < frame.Planes.Count; plane++)
-                    {
-                        for (int row = 0; row < frame.Planes[plane].Height; row++)
-                        {
-                            hash.AppendData(frame.GetRow(plane, row));
-                            bytes = checked(bytes + frame.Planes[plane].RowBytes);
-                        }
-                    }
-                    string digest = Convert.ToHexStringLower(hash.GetHashAndReset());
+                    int bytes = AppendVisiblePixels(frame, hash);
                     if (writer is not null)
                     {
+                        string digest = Convert.ToHexStringLower(hash.GetHashAndReset());
                         TimeBase clock = timestamp?.TimeBase ?? duration?.TimeBase ?? new(1, 1);
                         string durationField = "N/A";
                         if (duration is MediaDuration length)
@@ -140,6 +135,11 @@ namespace Mediana.OperationComparison
             }
             else if (output is not null)
             {
+                if (wholeVideoDigest && hash is not null)
+                {
+                    string digest = Convert.ToHexStringLower(hash.GetHashAndReset());
+                    await output.WriteAsync(Encoding.ASCII.GetBytes(digest + "\n"));
+                }
                 await output.FlushAsync();
             }
             watch.Stop();
@@ -149,6 +149,29 @@ namespace Mediana.OperationComparison
             string eof = frameLimit.HasValue ? "false" : "true";
             await Console.Out.WriteLineAsync(FormattableString.Invariant(
                 $"pictures={pictures}; eof={eof}; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}; live-buffer-bytes-at-output-max={maximumLiveBufferBytesAtOutput}"));
+        }
+
+        private static int AppendVisiblePixels(VideoFrame frame, IncrementalHash hash)
+        {
+            int bytes = 0;
+            for (int index = 0; index < frame.Planes.Count; index++)
+            {
+                PlaneLayout plane = frame.Planes[index];
+                int planeBytes = checked(plane.RowBytes * plane.Height);
+                if (plane.RowBytes == plane.Stride)
+                {
+                    hash.AppendData(frame.Data.Span.Slice(plane.Offset, planeBytes));
+                }
+                else
+                {
+                    for (int row = 0; row < plane.Height; row++)
+                    {
+                        hash.AppendData(frame.GetRow(index, row));
+                    }
+                }
+                bytes = checked(bytes + planeBytes);
+            }
+            return bytes;
         }
 
         private static async ValueTask WritePixelsAsync(VideoFrame frame, FileStream output, ArrayBufferWriter<byte>? wordBuffer)

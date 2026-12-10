@@ -200,6 +200,9 @@ The framehash writer uses an exact common clock for each presentation timestamp
 and duration. A `#tb 0:` record applies to frames up to the next clock record.
 Use `Mediana.OperationComparison video-corpus-yuv input output.yuv stream-index`
 to compare native sample values outside the timed framehash runs.
+Use `video-corpus-yuv-md5` with the same arguments to write one digest of
+the visible samples in display order. The digest covers the same bytes as
+native YUV output and retains no decoded video on disk.
 For scalable AV1, append the operating-point index and `true` to emit every
 shown spatial layer, or `false` to emit the last shown layer of each unit.
 
@@ -209,6 +212,13 @@ The [AOMedia Argon 2.1.1 archive](https://aomedia.org/av1-video-decoder-verifica
 contains `profile0_core/streams/test60.obu`, a Main 10 segment-quantization
 and super-resolution case. Extract the Annex B stream into a local corpus
 directory and remux it with FFmpeg 6.1.1.
+
+Run `run_argon.py` for native sample validation directly from the archive.
+Supply the archive, Mediana and `aomdec` paths, revision, output JSONL and
+a scratch directory. Repeat `--group` for each archive group. The runner
+compares packaged digests and calls `aomdec` on unresolved inputs. Use
+`--reference all` to cross-check every input. Reuse the output path to
+resume with the same selected inputs and executable fingerprints.
 
 ```sh
 unzip -p argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip \

@@ -7,6 +7,7 @@ namespace Mediana.OperationComparison
     {
         FrameHashes,
         NativePixels,
-        PlanarWords
+        PlanarWords,
+        NativePixelsMd5
     }
 }
