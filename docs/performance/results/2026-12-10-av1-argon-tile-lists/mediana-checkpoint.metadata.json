@@ -1,0 +1,12 @@
+{
+  "archive": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+  "mediana_sha256": "20a3de742964723745dad4765aa92e3c17a700106097a6864f6dd9ba60d9bb8d",
+  "selected_index_sha256": "200c28d3760ad2c337315486ca5efb9ede3c9583485ef1b565eaecf7e236ea0a",
+  "input_count": 571,
+  "format": "YUV1D",
+  "scope": "Mediana process and YUV1D digest",
+  "cpus": [
+    4
+  ],
+  "timeout_seconds": 240.0
+}

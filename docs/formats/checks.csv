@@ -451,7 +451,7 @@ av1-professional,decode,partial,partial,partial,partial,partial,partial,../perfo
 av1-professional,encode,planned,planned,planned,planned,planned,planned,
 av1-scalable,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-av1-scalability/README.md
 av1-scalable,encode,planned,planned,planned,planned,planned,planned,
-av1-tile-list,decode,planned,partial,planned,planned,planned,planned,../performance/results/2026-12-10-av1-argon-inventory/README.md;../performance/results/2026-12-10-av1-argon-tile-lists/README.md
+av1-tile-list,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-10-av1-argon-inventory/README.md;../performance/results/2026-12-10-av1-argon-tile-lists/README.md
 av1-tile-list,encode,planned,planned,planned,planned,planned,planned,
 av2,decode,planned,planned,planned,planned,planned,planned,
 av2,encode,planned,planned,planned,planned,planned,planned,

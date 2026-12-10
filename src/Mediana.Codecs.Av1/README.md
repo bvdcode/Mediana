@@ -19,6 +19,19 @@ in each temporal unit. `OutputAllSpatialLayers` returns every shown picture
 in spatial-layer order. These pictures share the input packet's timing. Drain
 all pending pictures before submitting the next packet.
 
+## Large-scale tile lists
+
+Use `Av1TileListDecoder` with the caller's `MediaBufferAllocator`. Submit coded
+anchors in index order through `AddAnchor`, then submit the stream's standalone
+camera frame header through `PrepareCamera`. `Decode` takes one tile-list
+temporal unit at a time. Each input uses sized OBUs, which can come from
+`Av1AnnexBReaderFactory`. `Av1TileListFrame` owns the native planar raster frame
+and provides the tile width, height and decoded count. It can be disposed
+independently of the decoder. Samples outside the decoded tiles are zero.
+[Argon compatibility and benchmarks](../../docs/performance/results/2026-12-10-av1-argon-tile-lists/README.md)
+
+## Full-picture reconstruction
+
 Ten-bit output stores each sample in the low ten bits of a native-endian
 unsigned 16-bit word. Tile reconstruction, prediction, transforms and frame
 filters share typed implementations with the eight-bit path. Pixel strides and
