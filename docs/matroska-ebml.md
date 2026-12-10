@@ -159,7 +159,8 @@ seeking and opening the index do not load additions unless checksum verification
 requires the bytes. The codec or caller interprets the side data.
 For a track declaring `AlphaMode=1`, BlockAddID 1 is also available through
 the common `EncodedAlphaPlane.Kind`. Both side-data entries share the same
-backing allocation.
+backing allocation. Compatible mode accepts BlockAddID 1 with a warning when
+the alpha track has no nonzero `MaxBlockAdditionID`.
 
 Invisible frames, codec state changes and other nonzero DiscardPadding modes
 require additional packet semantics. Native index metadata preserves these

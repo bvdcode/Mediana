@@ -19,6 +19,7 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaIndexBudget budget;
         private int missingBlockDurations;
         private int misplacedKeyFrameFlags;
+        private int recoveredAlphaAdditionLimits;
         private bool complete;
         private bool disposed;
 
@@ -95,6 +96,12 @@ namespace Mediana.Containers.Matroska
                 }
                 missingBlockDurations++;
             }
+            if (extra.BlockAdditions is not null && track.BlockAdditionLimit == 0 &&
+                track.Track.Video?.AlphaMode == 1 && options.ValidationMode.AllowsRecovery())
+            {
+                track.BlockAdditionLimit = 1;
+                recoveredAlphaAdditionLimits++;
+            }
             long end = block.EndOffset ?? throw new InvalidDataException("An indexed Matroska block requires a known extent.");
             long payloadBytes = end - header.PayloadOffset;
             if (payloadBytes < 0)
@@ -125,6 +132,10 @@ namespace Mediana.Containers.Matroska
             {
                 options.WarningHandler?.Invoke($"Ignored a SimpleBlock key-frame flag on {misplacedKeyFrameFlags} Matroska BlockGroup blocks. BlockGroup references determine whether the packets can be used for seeking.");
             }
+            if (recoveredAlphaAdditionLimits != 0)
+            {
+                options.WarningHandler?.Invoke($"Accepted Matroska BlockAddID 1 for alpha tracks without a positive MaxBlockAdditionID ({recoveredAlphaAdditionLimits} affected).");
+            }
             complete = true;
         }
 
@@ -152,6 +163,7 @@ namespace Mediana.Containers.Matroska
 
         public long GetPacketCount(int streamIndex) => GetTrack(streamIndex).PacketCount;
         public long GetPayloadBytes(int streamIndex) => GetTrack(streamIndex).PayloadBytes;
+        public ulong GetBlockAdditionLimit(int streamIndex) => GetTrack(streamIndex).BlockAdditionLimit;
 
         public MatroskaPacketAddress Locate(int streamIndex, long packetIndex)
         {

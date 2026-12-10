@@ -58,6 +58,32 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task CompatibleModeUsesTheDeclaredAlphaMappingWhenTheIdLimitIsUnspecified()
+        {
+            byte[][] frames = await ReadCodedPicturesAsync();
+            byte[] data = Document(false, AlphaBlock(frames[0], 0, 0), AlphaBlock(frames[1], 40, 0, dependent: true));
+            MediaBufferAllocator allocator = new(1 << 20);
+            List<string> warnings = [];
+            await using TrackingRandomAccessSource source = new(data);
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator, new() { WarningHandler = warnings.Add }))
+            {
+                Assert.Equal(0ul, Assert.Single(reader.Tracks).MaximumBlockAdditionId);
+                for (int index = 0; index < frames.Length; index++)
+                {
+                    using MediaPacket packet = await reader.ReadPacketAtAsync(0, index);
+                    Assert.True(packet.TryGetSideData(EncodedAlphaPlane.Kind, out MediaPacketSideDataView alpha));
+                    Assert.Equal(frames[index], alpha.Data.ToArray());
+                }
+                Assert.Contains("MaxBlockAdditionID", Assert.Single(warnings), StringComparison.Ordinal);
+            }
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator, new() { ValidationMode = MediaValidationMode.Strict }))
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPacketAtAsync(0, 0).AsTask());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task RestartRequiresIndependentAlphaAndFailedReadsReleaseBothLayers()
         {
             byte[][] frames = await ReadCodedPicturesAsync();
@@ -113,11 +139,14 @@ namespace Mediana.Tests
             return Field(0xA0, [.. Block(0xA1, timestamp: time, flags: flags, payload: color), .. reference, .. addition]);
         }
 
-        private static byte[] Document(params byte[][] blocks)
+        private static byte[] Document(params byte[][] blocks) => Document(true, blocks);
+
+        private static byte[] Document(bool declareLimit, params byte[][] blocks)
         {
             byte[] video = Field(0xE0, [.. Unsigned(0xB0, 64), .. Unsigned(0xBA, 48), .. Unsigned(0x53C0, 1)]);
+            byte[] limit = declareLimit ? Unsigned(0x55EE, 1) : [];
             byte[] track = Field(0xAE, [.. Unsigned(0xD7, 1), .. Unsigned(0x73C5, 1), .. Unsigned(0x83, 1),
-                .. Field(0x86, "V_VP8"u8), .. Unsigned(0x55EE, 1), .. video]);
+                .. Field(0x86, "V_VP8"u8), .. limit, .. video]);
             return MatroskaReaderTestData.Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, track),
                 Cluster([Unsigned(0xE7, 0), .. blocks]));
         }

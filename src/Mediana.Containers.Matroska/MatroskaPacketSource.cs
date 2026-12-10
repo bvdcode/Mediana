@@ -155,7 +155,7 @@ namespace Mediana.Containers.Matroska
             try
             {
                 MatroskaTrack track = tracks[streamIndex];
-                await additionsReader.ReadAsync(additions, track.MaximumBlockAdditionId, track.Video?.AlphaMode == 1,
+                await additionsReader.ReadAsync(additions, index.GetBlockAdditionLimit(streamIndex), track.Video?.AlphaMode == 1,
                     sideData, token).ConfigureAwait(false);
                 MediaPacket packet = new(streamIndex, payload, timing.PresentationTime, duration: timing.Duration,
                     isKeyFrame: timing.IsKeyFrame, sideData: sideData);
