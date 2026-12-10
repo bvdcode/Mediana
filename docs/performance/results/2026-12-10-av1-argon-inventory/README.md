@@ -130,8 +130,8 @@ MD5 output. Each of the six runs matches the Argon digest.
 
 The later selection covers the 204 outstanding Stress inputs with Mediana
 `acc71d6f`. Mediana reached EOF and matched the packaged digests on
-6,130 shown pictures across 107 inputs. Together with the earlier
-selections, this verifies 155 of the 252 inputs. Two independent processes
+6,130 shown pictures across 107 inputs. With the separate retry and the
+earlier selections, this verifies 156 of the 252 inputs. Two independent processes
 use logical CPUs 8 and 10 with a 600-second limit per stream.
 
 | Group | Inputs | Matching pictures |
@@ -144,8 +144,10 @@ The High-profile input `test8848.obu`, SHA-256
 `34257dcbaacc393aecc8bffbae98f37a1d763c3538b65a6e47aaa61613da76a9`,
 reached the 600-second limit. AOMedia `aomdec` 3.8.2 finishes all 40 pictures
 in 26.9 seconds on logical CPU 11 and returns the packaged digest
-`2aa756146f997c729df3236a6c5c7502`. The Mediana timing is a lower bound from
-the earlier run on an efficiency core.
+`2aa756146f997c729df3236a6c5c7502`. Both decoders also finish on a separate
+retry on logical CPU 3 with a 1,200-second limit and match the published
+digest. This retry uses a different core type and timeout.
+[Retry result](stress-test8848-check.jsonl) · [Run metadata](stress-test8848-check.metadata.json)
 
 [Per-input checks](stress-coded-rows-checkpoint.jsonl) · [Selection metadata](stress-coded-rows-selection.metadata.json)
 
