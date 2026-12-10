@@ -50,7 +50,11 @@ namespace Mediana.OperationComparison
             .AddContainer(new OggReaderFactory())
             .AddVideoDecoder(new H264DecoderFactory())
             .AddVideoDecoder(new H264AnnexBDecoderFactory())
-            .AddVideoDecoder(new HevcDecoderFactory())
+            .AddVideoDecoder(new HevcDecoderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = Console.Error.WriteLine
+            }))
             .AddVideoDecoder(new Av1DecoderFactory(av1 ?? new()))
             .AddVideoDecoder(new Vp8DecoderFactory())
             .AddVideoDecoder(new Vp9DecoderFactory())

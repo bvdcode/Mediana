@@ -41,7 +41,11 @@ namespace Mediana.Cli
             return CreateBuilder(timestampMode)
                 .AddVideoDecoder(new H264DecoderFactory(null, warningHandler))
                 .AddVideoDecoder(new H264AnnexBDecoderFactory(null, warningHandler))
-                .AddVideoDecoder(new HevcDecoderFactory())
+                .AddVideoDecoder(new HevcDecoderFactory(new()
+                {
+                    ValidationMode = MediaValidationMode.Compatible,
+                    WarningHandler = warningHandler
+                }))
                 .AddVideoDecoder(new ProResDecoderFactory(null, warningHandler))
                 .AddVideoDecoder(new DvDecoderFactory())
                 .AddVideoDecoder(new Ffv1DecoderFactory())

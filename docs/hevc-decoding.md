@@ -109,6 +109,14 @@ pixel, configuration-byte and NAL-count limits; defaults impose no application-s
 cap beyond structural representation. The supplied allocator budgets pixel and
 motion storage. Pooled syntax/filter metadata and object overhead are additional.
 
+Strict validation is the default for the library. `HevcDecoderOptions.ValidationMode`
+can select `MediaValidationMode.Compatible` to read older single-layer streams
+with an unspecified profile, a PCM minimum below the minimum coding block size,
+or a transform skip limit above the maximum sequence transform size. The decoder
+reports each recovery through `WarningHandler` when it uses the affected
+parameters. `HevcStreamMetadataReader` also accepts a validation mode and a
+warning callback. The CLI selects compatible validation for video and probe.
+
 Verification compares every visible Y/Cb/Cr sample of 208 display-order pictures
 against independent FFmpeg decoding. Nine synthetic sequences cover both precisions,
 I/P/B prediction, open/closed GOP, crop/SAR, explicit weights, WPP, independent slices

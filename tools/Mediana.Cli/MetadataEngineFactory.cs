@@ -17,6 +17,7 @@ using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.Mp3;
 using Mediana.Codecs.Pcm;
 using Mediana.Codecs.ProRes;
+using Mediana.Core;
 using Mediana.Formats.Audio;
 using Mediana.Formats.Video;
 
@@ -42,7 +43,7 @@ namespace Mediana.Cli
             .AddStreamMetadataReader(new Eac3StreamMetadataReader())
             .AddStreamMetadataReader(new DvStreamMetadataReader())
             .AddStreamMetadataReader(new Ffv1StreamMetadataReader())
-            .AddStreamMetadataReader(new HevcStreamMetadataReader())
+            .AddStreamMetadataReader(new HevcStreamMetadataReader(MediaValidationMode.Compatible, ContainerEngineFactory.LogContainerWarning))
             .AddStreamMetadataReader(new Av1StreamMetadataReader())
             .AddStreamMetadataReader(new Vp9StreamMetadataReader())
             .AddStreamMetadataReader(new Mpeg4StreamMetadataReader())
