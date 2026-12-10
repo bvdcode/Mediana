@@ -349,3 +349,8 @@ av1-decode-uvg-bosphorus-compound,mp4-classic;av1-main,decode,Complete 120-pictu
 av1-decode-foreman-compound,mp4-classic;av1-main,decode,Complete 300-picture Xiph Foreman AV1 Main 8-bit with row compound prediction,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-av1-compound-rows/README.md
 av1-decode-motion-main10-compound,mp4-classic;av1-main,decode,Complete 144-picture 960×540 AV1 Main 10-bit with row compound prediction,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-av1-compound-rows/README.md
 av1-decode-xiph-hearthstone-high-rgb-compound,mp4-classic;av1-high,decode,Complete 300-picture 720p30 Xiph Hearthstone AV1 High ten-bit RGB with row compound prediction,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-10-av1-compound-rows/README.md
+vp8-decode-ivf-fate-comprehensive,ivf;vp8,decode,"Complete 260-picture IVF decode on FATE VP8 Comprehensive, 320×240",FFmpeg 6.1.1,ordinary,results/2026-12-10-ivf-fate/README.md
+vp9-decode-ivf-fate-resize,ivf;vp9-p0,decode,Complete 10-picture IVF decode on FATE VP9 resolution change,FFmpeg 6.1.1,ordinary,results/2026-12-10-ivf-fate/README.md
+av1-decode-ivf-fate-allintra,ivf;av1-main,decode,"Complete 39-picture IVF decode on FATE AV1 Main all-intra, 352×288",FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-ivf-fate/README.md
+av1-decode-ivf-bosphorus,ivf;av1-main,decode,"Complete 120-picture IVF decode on UVG Bosphorus AV1 Main 8-bit, 1920×1080",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-10-ivf-fate/README.md
+vp9-decode-ivf-bosphorus-p3,ivf;vp9-p3,decode,"Complete 120-picture IVF decode on UVG Bosphorus VP9 Profile 3 12-bit 4:4:4, 960×540",FFmpeg 6.1.1,heavy,results/2026-12-10-ivf-fate/README.md

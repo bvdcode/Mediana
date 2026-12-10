@@ -51,7 +51,7 @@ vvc-annexb,Elementary streams and packet representations,VVC,Annex B byte stream
 av1-obu,Elementary streams and packet representations,AV1,Low-overhead OBU stream,framing,.obu,A,av1,Forward-only read of sized OBUs grouped by temporal delimiters. [API](../av1-container-mapping.md#elementary-av1).
 av1-annexb,Elementary streams and packet representations,AV1,Annex B framing,framing,.av1,B,av1,
 mpeg2-elementary,Elementary streams and packet representations,MPEG-2 Video,H.262 elementary byte stream,framing,.m2v,B,mpeg-video,Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps.
-ivf,Elementary streams and packet representations,IVF,Framed VP8/VP9/AV1 video,framing,.ivf,B,webm;discovery,
+ivf,Elementary streams and packet representations,IVF,Framed VP8/VP9/AV1 video,framing,.ivf,B,ivf,Forward-only version-zero input with native presentation timestamps and in-band AV1 sequence configuration. [API](../../src/Mediana.Containers.Ivf/README.md).
 aac-adts,Elementary streams and packet representations,AAC,ADTS framing,framing,.aac .adts,A,mpeg-audio,Standalone single-block streaming reader; CRC verification and multiple-block separation remain open.
 aac-adif,Elementary streams and packet representations,AAC,ADIF framing,framing,.aac,C,mpeg-audio,
 aac-latm,Elementary streams and packet representations,AAC,LATM / LOAS framing,framing,.latm .loas,B,mpeg-audio,
@@ -210,8 +210,8 @@ hevc-multiview,"AVC, HEVC and VVC video",H.265 / HEVC,Multiview / 3D extensions,
 vvc-main10,"AVC, HEVC and VVC video",H.266 / VVC,Main 10,video-codec,.h266 .vvc,B,h266,
 vvc-main444,"AVC, HEVC and VVC video",H.266 / VVC,Main 10 4:4:4,video-codec,.h266 .vvc,C,h266,
 vvc-multilayer,"AVC, HEVC and VVC video",H.266 / VVC,Multilayer and still-picture profiles,video-codec,.h266 .vvc,C,h266,Split the selected profiles before implementation.
-vp8,"AV1, AV2 and VPx video",VP8,Video bitstream,video-codec,.ivf,A,webm,Managed key/inter decoding shares VP8 kernels with WebP; WebM/Matroska mapping and direct coded packets are supported; IVF container parsing remains open.
-vp9-p0,"AV1, AV2 and VPx video",VP9,"Profile 0, 8-bit 4:2:0",video-codec,.ivf,A,webm,"Managed profile 0 video decoding, references, tiles and WebM/Matroska mapping; IVF framing remains separate. [API](../vp9.md)."
+vp8,"AV1, AV2 and VPx video",VP8,Video bitstream,video-codec,.ivf,A,webm;ivf,Managed key/inter decoding shares VP8 kernels with WebP. WebM and IVF map to the same packet format.
+vp9-p0,"AV1, AV2 and VPx video",VP9,"Profile 0, 8-bit 4:2:0",video-codec,.ivf,A,webm;ivf,"Managed profile 0 video decoding, including references and tiles. WebM and IVF map to the same packet format. [API](../vp9.md)."
 vp9-p1,"AV1, AV2 and VPx video",VP9,"Profile 1, 8-bit other sampling",video-codec,.ivf,B,webm,Managed profile 1 decoding with native 4:2:2/4:4:0/4:4:4/GBR sampling. [API](../vp9.md).
 vp9-p2,"AV1, AV2 and VPx video",VP9,"Profile 2, 10/12-bit 4:2:0",video-codec,.ivf,A,webm,Managed profile 2 decoding with native 10/12-bit planes. [API](../vp9.md).
 vp9-p3,"AV1, AV2 and VPx video",VP9,"Profile 3, 10/12-bit other sampling",video-codec,.ivf,B,webm,Managed profile 3 decoding with native high precision and sampling. [API](../vp9.md).
