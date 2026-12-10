@@ -62,20 +62,30 @@ namespace Mediana.Codecs.Av1
                 wide &= Math.Abs(samples[6 - index] - p0) <= flatThreshold && Math.Abs(samples[7 + index] - q0) <= flatThreshold;
             }
             int taps = wide ? 6 : chroma ? 2 : 3;
-            int doubled = wide || chroma ? 1 : 0;
-            int shift = wide ? 4 : 3;
-            Span<int> filtered = stackalloc int[12];
-            for (int index = -taps; index < taps; index++)
+            FilterFlat(pixels, origin - taps * step, step, samples.Slice(6 - taps, 2 * taps + 2), taps,
+                wide || chroma, wide ? 4 : 3);
+        }
+
+        private static void FilterFlat<T>(Span<T> pixels, int destination, int step, ReadOnlySpan<int> samples,
+            int taps, bool doubleNeighbors, int shift) where T : unmanaged, IBinaryInteger<T>
+        {
+            int sum = samples[0] * taps + (1 << (shift - 1));
+            for (int index = 1; index <= taps + 1; index++)
             {
-                int sum = 0;
-                for (int delta = -taps; delta <= taps; delta++)
-                {
-                    int position = Math.Clamp(index + delta, -taps - 1, taps);
-                    sum += samples[position + 7] * (Math.Abs(delta) <= doubled ? 2 : 1);
-                }
-                filtered[index + taps] = (sum + (1 << (shift - 1))) >> shift;
+                sum += samples[index];
             }
-            for (int index = -taps; index < taps; index++) { pixels[origin + index * step] = T.CreateTruncating(filtered[index + taps]); }
+            int last = samples.Length - 1;
+            for (int center = 1; center < last; center++)
+            {
+                int weighted = sum + samples[center];
+                if (doubleNeighbors)
+                {
+                    weighted += samples[center - 1] + samples[center + 1];
+                }
+                pixels[destination] = T.CreateTruncating(weighted >> shift);
+                destination += step;
+                sum += samples[Math.Min(center + taps + 1, last)] - samples[Math.Max(center - taps, 0)];
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
