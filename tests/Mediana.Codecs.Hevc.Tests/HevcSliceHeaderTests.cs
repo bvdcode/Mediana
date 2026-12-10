@@ -23,6 +23,25 @@ namespace Mediana.Codecs.Hevc.Tests
         }
 
         [Fact]
+        public void ReservedSliceFlagsPreserveTheEntropyOffset()
+        {
+            NalPayload sequenceNal = new(Convert.FromHexString("42010101600000030080000003000003005aa00d080f1652e4b48bd007708041"));
+            SequenceParameters sequence = SequenceParameters.Read(sequenceNal, 1_000_000);
+            PictureParameters picture = PictureParameters.Read(new(Convert.FromHexString("4401ce7180d9a0")),
+                new Dictionary<int, SequenceParameters> { [sequence.Id] = sequence });
+            byte[] sliceBytes = new byte[265];
+            Convert.FromHexString("2801bfdc200101").CopyTo(sliceBytes, 0);
+            sliceBytes.AsSpan(7, 256).Fill(0xff);
+            sliceBytes[263] = 0x80;
+            sliceBytes[264] = 0xf9;
+
+            HevcSliceHeader slice = HevcSliceHeader.Read(new(sliceBytes), new Dictionary<int, PictureParameters> { [picture.Id] = picture });
+
+            Assert.Equal(HevcSliceType.I, slice.Type);
+            Assert.Equal(264, slice.EntropyDataOffset);
+        }
+
+        [Fact]
         public async Task DependentSegmentInheritsSliceParametersAndKeepsItsOwnEntryPoints()
         {
             MediaBufferAllocator allocator = new(1024 * 1024);

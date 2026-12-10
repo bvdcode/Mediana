@@ -9,6 +9,7 @@ namespace Mediana.Codecs.Hevc
         None = 0,
         UnspecifiedProfile = 1,
         PcmMinimum = 2,
-        TransformSkipMaximum = 4
+        TransformSkipMaximum = 4,
+        VersionOneParameterExtensions = 8
     }
 }

@@ -8,6 +8,8 @@ namespace Mediana.Codecs.Hevc
 {
     internal static class HevcSyntax
     {
+        public const int ParameterExtensionFlagCount = 8;
+
         public static int Ue(BitReader reader, int maximum, string field)
         {
             uint value = reader.ReadUev();
@@ -119,14 +121,27 @@ namespace Mediana.Codecs.Hevc
             {
                 report("The HEVC transform skip limit exceeds the sequence transform block size. Using the sequence limit.");
             }
+            if ((notices & HevcCompatibilityNotice.VersionOneParameterExtensions) != 0)
+            {
+                report("Ignoring reserved HEVC version 1 parameter-set extension data.");
+            }
         }
 
-        public static HevcSequenceRangeExtension ReadSequenceExtensions(BitReader reader)
+        public static HevcSequenceRangeExtension ReadSequenceExtensions(BitReader reader, bool allowVersionOne,
+            out bool versionOne)
         {
+            versionOne = false;
             if (!reader.ReadFlag())
             {
                 return default;
             }
+            if (allowVersionOne && reader.RbspDataBitsRemaining < ParameterExtensionFlagCount)
+            {
+                SkipExtensionData(reader);
+                versionOne = true;
+                return default;
+            }
+
             bool range = reader.ReadFlag();
             if (reader.Read(3) != 0)
             {

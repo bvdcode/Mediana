@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Numerics;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -17,6 +18,19 @@ namespace Mediana.Codecs.Hevc
     {
         private int position;
         public int BitsRemaining => checked((data.Count * 8) - position);
+        public int RbspDataBitsRemaining
+        {
+            get
+            {
+                if (BitsRemaining == 0 || data.Array![data.Offset + data.Count - 1] is 0)
+                {
+                    throw new InvalidDataException("Missing HEVC RBSP stop bit.");
+                }
+                byte last = data.Array[data.Offset + data.Count - 1];
+                return Math.Max(0, BitsRemaining - 1 - BitOperations.TrailingZeroCount((uint)last));
+            }
+        }
+
         public bool ByteAligned() => (position & 7) == 0;
         public ulong GetBitPosition() => (ulong)position;
 

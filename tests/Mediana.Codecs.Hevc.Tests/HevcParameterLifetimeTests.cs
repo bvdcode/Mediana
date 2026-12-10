@@ -12,6 +12,45 @@ namespace Mediana.Codecs.Hevc.Tests
 {
     public class HevcParameterLifetimeTests
     {
+        [Theory]
+        [InlineData("4201010160000003000003000003000003003fa00d080f1fe5979246d871792493f9e7f3cbffffff3f9fcfcfe7683360",
+            "4401c190958117c6dfffffff", false)]
+        [InlineData("42010101600000030080000003000003005aa00d080f1652e4b48bd00770804380",
+            "4401ce7180d9ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe0", true)]
+        public void CompatibleModeReadsReservedVersionOneParameterExtensions(string sequenceHex, string pictureHex, bool legacySequence)
+        {
+            NalPayload sequenceNal = new(Convert.FromHexString(sequenceHex));
+            NalPayload pictureNal = new(Convert.FromHexString(pictureHex));
+            SequenceParameters sequence = SequenceParameters.Read(sequenceNal, 1_000_000, MediaValidationMode.Compatible);
+            Assert.Equal(legacySequence ? HevcCompatibilityNotice.VersionOneParameterExtensions : HevcCompatibilityNotice.None,
+                sequence.CompatibilityNotices);
+            if (legacySequence)
+            {
+                Assert.Throws<UnsupportedHevcFeatureException>(() => SequenceParameters.Read(sequenceNal, 1_000_000));
+            }
+
+            Dictionary<int, SequenceParameters> sequences = new() { [sequence.Id] = sequence };
+            Assert.Throws<UnsupportedHevcFeatureException>(() => PictureParameters.Read(pictureNal, sequences));
+            PictureParameters picture = PictureParameters.Read(pictureNal, sequences, MediaValidationMode.Compatible);
+            Assert.Equal(HevcCompatibilityNotice.VersionOneParameterExtensions, picture.CompatibilityNotices);
+            Assert.False(picture.CrossComponentPrediction);
+            Assert.Empty(picture.ChromaQpOffsets);
+            Assert.Equal(2, picture.Log2MaxTransformSkipSize);
+        }
+
+        [Fact]
+        public void CompatibleModeRejectsModernScreenContentAndMissingExtensionStopBit()
+        {
+            NalPayload sequenceNal = new(Convert.FromHexString(
+                "4201010160000003000003000003000003003fa00d080f1fe5979246d871792493f9e7f3cbffffff3f9fcfcfe7683360"));
+            SequenceParameters sequence = SequenceParameters.Read(sequenceNal, 1_000_000);
+            Dictionary<int, SequenceParameters> sequences = new() { [sequence.Id] = sequence };
+            NalPayload screenContent = new(Convert.FromHexString("4401c19095811446dfffffff"));
+            NalPayload missingStopBit = new(Convert.FromHexString("4401c190958117c6dfffff00"));
+            Assert.Throws<UnsupportedHevcFeatureException>(() => PictureParameters.Read(screenContent, sequences, MediaValidationMode.Compatible));
+            Assert.Throws<InvalidDataException>(() => PictureParameters.Read(missingStopBit, sequences, MediaValidationMode.Compatible));
+        }
+
         [Fact]
         public async Task SlicesCannotDisagreeAboutPriorPictureOutput()
         {

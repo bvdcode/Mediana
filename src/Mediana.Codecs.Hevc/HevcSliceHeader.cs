@@ -133,13 +133,7 @@ namespace Mediana.Codecs.Hevc
         {
             BitReader reader = Reader;
             PictureParameters picture = Picture;
-            for (int i = 0; i < picture.ExtraHeaderBits; i++)
-            {
-                if (reader.ReadFlag())
-                {
-                    throw new UnsupportedHevcFeatureException("nonzero reserved slice header flags");
-                }
-            }
+            reader.SkipBits(picture.ExtraHeaderBits);
 
             Type = (HevcSliceType)HevcSyntax.Ue(reader, 2, "slice_type");
             if (nalType is >= 16 and <= 21 && Type != HevcSliceType.I)

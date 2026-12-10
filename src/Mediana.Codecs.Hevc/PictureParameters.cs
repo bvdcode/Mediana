@@ -113,14 +113,43 @@ namespace Mediana.Codecs.Hevc
 
         private void ReadExtensions(BitReader reader, MediaValidationMode validationMode)
         {
-            bool range = reader.ReadFlag();
-            if (reader.Read(3) != 0)
+            bool allowVersionOne = Sequence.AllowsVersionOneExtensions(validationMode) && Sequence.RangeExtension == default;
+            if (allowVersionOne && reader.RbspDataBitsRemaining < HevcSyntax.ParameterExtensionFlagCount)
             {
+                ReadVersionOneExtension(reader);
+                return;
+            }
+
+            bool range = reader.ReadFlag();
+            const int allAdditionalExtensions = 0b111;
+            int additionalExtensions = reader.Read(3);
+            bool extensionData = reader.Read(4) != 0;
+            if (additionalExtensions != 0)
+            {
+                if (allowVersionOne && range && additionalExtensions == allAdditionalExtensions && extensionData &&
+                    HasNonconformingRangePrefix(reader))
+                {
+                    ReadVersionOneExtension(reader);
+                    return;
+                }
                 throw new UnsupportedHevcFeatureException("HEVC picture extensions");
             }
-            bool extensionData = reader.Read(4) != 0;
             if (range) { ReadRangeExtension(reader, validationMode); }
             if (extensionData) { HevcSyntax.SkipExtensionData(reader); }
+        }
+
+        private bool HasNonconformingRangePrefix(BitReader reader)
+        {
+            // Annex A constrains transform-skip size, cross-component prediction and chroma QP lists for these profiles.
+            int prefixLength = TransformSkip ? 3 : 2;
+            int conformingPrefix = TransformSkip ? 0b100 : 0;
+            return reader.RbspDataBitsRemaining >= prefixLength && reader.Peek(prefixLength) != conformingPrefix;
+        }
+
+        private void ReadVersionOneExtension(BitReader reader)
+        {
+            HevcSyntax.SkipExtensionData(reader);
+            CompatibilityNotices |= HevcCompatibilityNotice.VersionOneParameterExtensions;
         }
 
         private void ReadRangeExtension(BitReader reader, MediaValidationMode validationMode)

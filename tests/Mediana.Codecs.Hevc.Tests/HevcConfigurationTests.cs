@@ -11,7 +11,7 @@ namespace Mediana.Codecs.Hevc.Tests
         public void SequenceExtensionDataPreservesTheRbspStopBit()
         {
             BitReader reader = new(new byte[] { 0x83, 0x55, 0x90 });
-            Assert.Equal(default, HevcSyntax.ReadSequenceExtensions(reader));
+            Assert.Equal(default, HevcSyntax.ReadSequenceExtensions(reader, allowVersionOne: false, out _));
             HevcSyntax.TrailingBits(reader);
         }
 
@@ -19,7 +19,7 @@ namespace Mediana.Codecs.Hevc.Tests
         public void SequenceExtensionDataStillRequiresAnRbspStopBit()
         {
             BitReader reader = new(new byte[] { 0x83, 0x55, 0 });
-            HevcSyntax.ReadSequenceExtensions(reader);
+            HevcSyntax.ReadSequenceExtensions(reader, allowVersionOne: false, out _);
             Assert.Throws<InvalidDataException>(() => HevcSyntax.TrailingBits(reader));
         }
 

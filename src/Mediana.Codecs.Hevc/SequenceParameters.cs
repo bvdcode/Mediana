@@ -63,6 +63,11 @@ namespace Mediana.Codecs.Hevc
         public bool TemporalMvpEnabled { get; private set; }
         public bool StrongIntraSmoothing { get; private set; }
         public HevcSequenceRangeExtension RangeExtension { get; private set; }
+        internal bool AllowsVersionOneExtensions(MediaValidationMode validationMode) =>
+            validationMode == MediaValidationMode.Compatible && ChromaFormat == 1 &&
+            (Profile == 2 && LumaBitDepth == ChromaBitDepth && LumaBitDepth <= 10 ||
+             Profile is 1 or 3 && LumaBitDepth == 8 && ChromaBitDepth == 8);
+
         private HevcTransformPrecision LumaPrecision { get; set; }
         private HevcTransformPrecision ChromaPrecision { get; set; }
         public HevcTransformPrecision TransformPrecision(int component) => component == 0 ? LumaPrecision : ChromaPrecision;
@@ -122,7 +127,12 @@ namespace Mediana.Codecs.Hevc
             {
                 sps.Video = VideoInformation.Read(reader, subLayers);
             }
-            sps.RangeExtension = HevcSyntax.ReadSequenceExtensions(reader);
+            sps.RangeExtension = HevcSyntax.ReadSequenceExtensions(reader, sps.AllowsVersionOneExtensions(validationMode),
+                out bool versionOneExtensions);
+            if (versionOneExtensions)
+            {
+                sps.CompatibilityNotices |= HevcCompatibilityNotice.VersionOneParameterExtensions;
+            }
             sps.LumaPrecision = new(sps.LumaBitDepth, sps.RangeExtension.ExtendedPrecision);
             sps.ChromaPrecision = new(sps.ChromaBitDepth, sps.RangeExtension.ExtendedPrecision);
             HevcSyntax.TrailingBits(reader);
