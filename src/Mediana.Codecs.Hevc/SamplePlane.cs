@@ -12,7 +12,7 @@ namespace Mediana.Codecs.Hevc
     /// </summary>
     /// <remarks>
     /// Rentals are exclusive to one picture, cleared before use and returned after rendering.
-    /// Eight-bit components use bytes. Ten- and twelve-bit components use unsigned words. Views borrow
+    /// Eight-bit components use bytes. Higher-precision components use unsigned words. Views borrow
     /// storage only within the picture lifetime. Availability follows complete TU writes.
     /// </remarks>
     internal class SamplePlane : IDisposable
@@ -34,7 +34,7 @@ namespace Mediana.Codecs.Hevc
             {
                 throw new ArgumentOutOfRangeException(nameof(width));
             }
-            if (bitDepth is not (8 or 10 or 12))
+            if (!HevcSamplePrecision.IsSupported(bitDepth))
             {
                 throw new ArgumentOutOfRangeException(nameof(bitDepth));
             }
@@ -56,6 +56,8 @@ namespace Mediana.Codecs.Hevc
                             break;
                         case 10:
                         case 12:
+                        case 14:
+                        case 16:
                             words = ArrayPool<ushort>.Shared.Rent(count);
                             words.AsSpan(0, count).Clear();
                             break;
@@ -181,14 +183,14 @@ namespace Mediana.Codecs.Hevc
                 return BitDepth switch
                 {
                     8 => borrowed.Span[index],
-                    10 or 12 => MemoryMarshal.Cast<byte, ushort>(borrowed.Span)[index],
+                    10 or 12 or 14 or 16 => MemoryMarshal.Cast<byte, ushort>(borrowed.Span)[index],
                     _ => throw new InvalidOperationException("Unsupported component sample depth.")
                 };
             }
             return BitDepth switch
             {
                 8 => bytes[index],
-                10 or 12 => words[index],
+                10 or 12 or 14 or 16 => words[index],
                 _ => throw new InvalidOperationException("Unsupported component sample depth.")
             };
         }
@@ -203,6 +205,8 @@ namespace Mediana.Codecs.Hevc
                     break;
                 case 10:
                 case 12:
+                case 14:
+                case 16:
                     Store<ushort, WordSampleFormat>(WordView, x, y, size, prediction, residual);
                     break;
                 default:
@@ -229,7 +233,9 @@ namespace Mediana.Codecs.Hevc
             {
                 case 8: AddResidual<byte, ByteSampleFormat>(ByteView, x, y, size, residual); break;
                 case 10:
-                case 12: AddResidual<ushort, WordSampleFormat>(WordView, x, y, size, residual); break;
+                case 12:
+                case 14:
+                case 16: AddResidual<ushort, WordSampleFormat>(WordView, x, y, size, residual); break;
                 default: throw new InvalidOperationException("Unsupported component sample depth.");
             }
             MarkAvailable(x, y, size, size);

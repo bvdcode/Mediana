@@ -11,6 +11,25 @@ namespace Mediana.Codecs.Hevc
 {
     internal static class HevcInterpolationFilter
     {
+        public static void Apply<TSource, TOutput>(ReadOnlySpan<TSource> source, int stride, ReadOnlySpan<short> taps,
+            int shift, Span<TOutput> output)
+            where TSource : unmanaged, IBinaryInteger<TSource>
+            where TOutput : unmanaged, IBinaryInteger<TOutput>
+        {
+            if (typeof(TSource) == typeof(short))
+            {
+                Apply<TOutput>(MemoryMarshal.Cast<TSource, short>(source), stride, taps, shift, output);
+            }
+            else if (typeof(TSource) == typeof(int) && typeof(TOutput) == typeof(int))
+            {
+                ApplyWide(MemoryMarshal.Cast<TSource, int>(source), stride, taps, shift, MemoryMarshal.Cast<TOutput, int>(output));
+            }
+            else
+            {
+                throw new NotSupportedException("Unsupported HEVC interpolation storage type.");
+            }
+        }
+
         public static void Apply<T>(ReadOnlySpan<short> source, int stride, ReadOnlySpan<short> taps, int shift, Span<T> output)
             where T : unmanaged, IBinaryInteger<T>
         {
@@ -61,6 +80,35 @@ namespace Mediana.Codecs.Hevc
                     sum += Unsafe.Add(ref samples, column + tap * stride) * taps[tap];
                 }
                 output[column] = T.CreateTruncating(sum >> shift);
+            }
+        }
+
+        private static void ApplyWide(ReadOnlySpan<int> source, int stride, ReadOnlySpan<short> taps, int shift, Span<int> output)
+        {
+            source = source[..checked(output.Length + (taps.Length - 1) * stride)];
+            ref int samples = ref MemoryMarshal.GetReference(source);
+            ref int destination = ref MemoryMarshal.GetReference(output);
+            int column = 0;
+            if (Vector128.IsHardwareAccelerated)
+            {
+                for (; column <= output.Length - Vector128<int>.Count; column += Vector128<int>.Count)
+                {
+                    Vector128<int> sum = default;
+                    for (int tap = 0; tap < taps.Length; tap++)
+                    {
+                        sum += Vector128.LoadUnsafe(ref samples, (nuint)(column + tap * stride)) * taps[tap];
+                    }
+                    (sum >> shift).StoreUnsafe(ref destination, (nuint)column);
+                }
+            }
+            for (; column < output.Length; column++)
+            {
+                int sum = 0;
+                for (int tap = 0; tap < taps.Length; tap++)
+                {
+                    sum += Unsafe.Add(ref samples, column + tap * stride) * taps[tap];
+                }
+                output[column] = sum >> shift;
             }
         }
 

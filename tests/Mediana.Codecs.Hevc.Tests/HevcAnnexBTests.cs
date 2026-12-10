@@ -61,18 +61,22 @@ namespace Mediana.Codecs.Hevc.Tests
             Assert.False(source.IsDisposed);
         }
 
-        [Fact]
-        public async Task HighThroughputWithAlignedBypassReconstructsTheHmEncoderPictures()
+        [Theory]
+        [InlineData("high-throughput-444p10.hevc", "High Throughput", "yuv444p10", 6, "b2cc1b3b1e44b50dd4ae2c96ebb52cea6e33b13a2629fd7f0e2bb8a01daa1053")]
+        [InlineData("inter-444p14.hevc", "High Throughput", "yuv444p14", 17, "99ca66791343b9acd6062dfd338467b0707118de96aa37a1d2b0ff6db6078660")]
+        [InlineData("inter-444p16.hevc", "Range Extensions", "yuv444p16", 17, "14e72f2165f5cc4986431d26908fd3c540637ddea61030321c19894bf1e8d77c")]
+        public async Task RangeExtensionsReconstructHmEncoderPictures(
+            string filename, string profile, string pixelFormat, int frameCount, string expectedHash)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Data", "high-throughput-444p10.hevc");
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", filename);
             byte[] annexB = await File.ReadAllBytesAsync(path);
             MediaEngine engine = CreateEngine();
             await using ShortReadSource probe = new(annexB);
             MediaInfo info = await engine.ProbeAsync(probe);
             VideoStreamMetadata metadata = Assert.IsType<VideoStreamMetadata>(info.StreamMetadata[0]);
             VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
-            Assert.Equal("High Throughput", configuration.CodecProfile?.Name);
-            Assert.Equal(VideoPixelFormat.Yuv444P10, configuration.PixelFormat);
+            Assert.Equal(profile, configuration.CodecProfile?.Name);
+            Assert.Equal(pixelFormat, configuration.PixelFormat?.Name);
 
             using IncrementalHash digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
@@ -95,9 +99,8 @@ namespace Mediana.Codecs.Hevc.Tests
                     frames++;
                 }
             }
-            Assert.Equal(6, frames);
-            Assert.Equal("b2cc1b3b1e44b50dd4ae2c96ebb52cea6e33b13a2629fd7f0e2bb8a01daa1053",
-                Convert.ToHexStringLower(digest.GetHashAndReset()));
+            Assert.Equal(frameCount, frames);
+            Assert.Equal(expectedHash, Convert.ToHexStringLower(digest.GetHashAndReset()));
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 

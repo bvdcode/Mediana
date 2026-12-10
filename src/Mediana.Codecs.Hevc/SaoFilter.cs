@@ -112,6 +112,8 @@ namespace Mediana.Codecs.Hevc
                     break;
                 case 10:
                 case 12:
+                case 14:
+                case 16:
                     ApplyPlane<ushort>(plane.WordView, blocks, component);
                     break;
                 default:

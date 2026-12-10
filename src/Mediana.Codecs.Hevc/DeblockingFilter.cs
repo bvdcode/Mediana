@@ -26,6 +26,8 @@ namespace Mediana.Codecs.Hevc
                         break;
                     case 10:
                     case 12:
+                    case 14:
+                    case 16:
                         LumaEdges<ushort, WordSampleFormat>(picture.Luma.WordView, slice, blocks, motion, vertical);
 
                         if (picture.Cb is not null && picture.Cr is not null)

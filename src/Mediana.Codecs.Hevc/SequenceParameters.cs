@@ -12,7 +12,7 @@ namespace Mediana.Codecs.Hevc
     /// <remarks>
     /// Width/Height are coded luma dimensions without CTB padding. CropLeft/CropTop are
     /// luma sample offsets; VisibleWidth/VisibleHeight exclude the conformance window.
-    /// Bit depth is shared by all present components and is restricted to 8, 10 or 12.
+    /// Bit depth is shared by all present components.
     /// </remarks>
     internal class SequenceParameters
     {
@@ -83,9 +83,9 @@ namespace Mediana.Codecs.Hevc
             sps.ReadDimensions(reader, maximumPixels);
             sps.BitDepth = HevcSyntax.Ue(reader, 8, "bit_depth_luma_minus8") + 8;
             int chromaDepth = HevcSyntax.Ue(reader, 8, "bit_depth_chroma_minus8") + 8;
-            if ((sps.ChromaFormat != 0 && sps.BitDepth != chromaDepth) || sps.BitDepth is not (8 or 10 or 12))
+            if ((sps.ChromaFormat != 0 && sps.BitDepth != chromaDepth) || !HevcSamplePrecision.IsSupported(sps.BitDepth))
             {
-                throw new UnsupportedHevcFeatureException("HEVC bit depths other than equal 8/10/12-bit components");
+                throw new UnsupportedHevcFeatureException("HEVC bit depths other than equal 8/10/12/14/16-bit components");
             }
 
             int log2Poc = HevcSyntax.Ue(reader, 12, "log2_max_pic_order_cnt_lsb_minus4") + 4;

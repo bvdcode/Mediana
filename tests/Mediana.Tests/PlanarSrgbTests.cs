@@ -57,6 +57,8 @@ namespace Mediana.Tests
         [InlineData(8)]
         [InlineData(10)]
         [InlineData(12)]
+        [InlineData(14)]
+        [InlineData(16)]
         public void MonochromeLumaUsesDeclaredRangeWithoutChromaPlanes(int depth)
         {
             VideoPixelFormat pixels = depth switch
@@ -64,6 +66,8 @@ namespace Mediana.Tests
                 8 => VideoPixelFormat.Gray8,
                 10 => VideoPixelFormat.Gray10,
                 12 => VideoPixelFormat.Gray12,
+                14 => VideoPixelFormat.Gray14,
+                16 => VideoPixelFormat.Gray16,
                 _ => throw new ArgumentOutOfRangeException(nameof(depth))
             };
             VideoColorInfo color = new(ColorPrimaries.Bt709, TransferFunction.Srgb, MatrixCoefficients.Unspecified, ColorRange.Limited);

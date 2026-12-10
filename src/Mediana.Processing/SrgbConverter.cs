@@ -62,6 +62,14 @@ namespace Mediana.Processing
             {
                 return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 12, map, aspectRatio, allocator, transform, cancellationToken);
             }
+            if (pixels == VideoPixelFormat.Gray14)
+            {
+                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 14, map, aspectRatio, allocator, transform, cancellationToken);
+            }
+            if (pixels == VideoPixelFormat.Gray16)
+            {
+                return ApplyGray<ushort, TTransform>(input, sourceColor.Range, 16, map, aspectRatio, allocator, transform, cancellationToken);
+            }
             PlanarVideoPixelFormat? planar = pixels as PlanarVideoPixelFormat;
             bool gbr = planar?.ColorModel == PlanarColorModel.Gbr;
             bool floating = input.Format.PixelFormat == VideoPixelFormat.RgbaFloat32Premultiplied;

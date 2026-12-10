@@ -92,6 +92,8 @@ namespace Mediana.Processing
                 8 => VideoPixelFormat.Yuv420P8,
                 10 => VideoPixelFormat.Yuv420P10,
                 12 => VideoPixelFormat.Yuv420P12,
+                14 => VideoPixelFormat.Yuv420P14,
+                16 => VideoPixelFormat.Yuv420P16,
                 _ => new PlanarVideoPixelFormat($"yuv420p{planar.BitDepth}", PlanarColorModel.Yuv, planar.BitDepth, 2, 2)
             };
         }

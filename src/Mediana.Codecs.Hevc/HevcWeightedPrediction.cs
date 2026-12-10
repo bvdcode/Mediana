@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace Mediana.Codecs.Hevc
 {
-    /// <summary>Combines positive fourteen-bit interpolation samples according to H.265 8.5.3.3.4.</summary>
+    /// <summary>Combines unrounded interpolation samples according to H.265 8.5.3.3.4.</summary>
     internal static class HevcWeightedPrediction
     {
         public static void Unidirectional(ReadOnlySpan<int> prediction, Span<int> output, int bitDepth,
@@ -13,7 +13,7 @@ namespace Mediana.Codecs.Hevc
         {
             int offsetShift = Validate(bitDepth, denominator, weight, offset, highPrecisionOffsets);
             if (output.Length < prediction.Length) { throw new ArgumentException("Prediction output is too short.", nameof(output)); }
-            int shift = denominator + 14 - bitDepth, rounding = 1 << (shift - 1);
+            int shift = denominator + HevcSamplePrecision.PredictionShift(bitDepth), rounding = 1 << (shift - 1);
             int scaledOffset = offset << offsetShift, maximum = (1 << bitDepth) - 1;
             int i = 0;
             if (Vector.IsHardwareAccelerated)
@@ -39,7 +39,7 @@ namespace Mediana.Codecs.Hevc
             Validate(bitDepth, denominator, secondWeight, secondOffset, highPrecisionOffsets);
             if (second.Length != first.Length || output.Length < first.Length)
             { throw new ArgumentException("Bidirectional prediction buffers have inconsistent lengths."); }
-            int log2Weight = denominator + 14 - bitDepth, shift = log2Weight + 1;
+            int log2Weight = denominator + HevcSamplePrecision.PredictionShift(bitDepth), shift = log2Weight + 1;
             int bias = (((firstOffset + secondOffset) << offsetShift) + 1) << log2Weight;
             int maximum = (1 << bitDepth) - 1, i = 0;
             if (Vector.IsHardwareAccelerated)
@@ -60,7 +60,7 @@ namespace Mediana.Codecs.Hevc
 
         private static int Validate(int bitDepth, int denominator, int weight, int offset, bool highPrecisionOffsets)
         {
-            if (bitDepth is not (8 or 10 or 12)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
+            if (!HevcSamplePrecision.IsSupported(bitDepth)) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
             ArgumentOutOfRangeException.ThrowIfNegative(denominator);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(denominator, 7);
             if (weight < (1 << denominator) - 128 || weight > (1 << denominator) + 127)

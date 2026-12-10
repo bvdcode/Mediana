@@ -51,27 +51,39 @@ namespace Mediana.Codecs.Hevc.Tests
             Assert.Equal(int.MinValue, output[^1]);
         }
 
-        [Fact]
-        public void Main10KeepsTwoDimensionalPredictionsAboveSignedSixteenBitRange()
+        [Theory]
+        [InlineData(10, 33_247)]
+        [InlineData(14, 133_111)]
+        [InlineData(16, 532_471)]
+        public void TwoDimensionalWordPredictionKeepsUnroundedValues(int depth, int expected)
         {
             const int width = 8;
             const int taps = 8;
             short[] signs = [-1, 1, -1, 1, 1, -1, 1, -1];
             ushort[] source = new ushort[(width + taps - 1) * taps];
+            ushort maximum = (ushort)((1 << depth) - 1);
             for (int row = 0; row < taps; row++)
             {
                 for (int column = 0; column < taps; column++)
                 {
-                    source[row * (width + taps - 1) + column] = signs[row] == signs[column] ? (ushort)1023 : (ushort)0;
+                    source[row * (width + taps - 1) + column] = signs[row] == signs[column] ? maximum : (ushort)0;
                 }
             }
             int[] output = new int[width];
-            short[] working = new short[HevcInterpolation.GetWorkingSampleCount(width, 1, false)];
+            ReadOnlySamplePlaneView<ushort> reference = new(source, width + taps - 1, taps);
+            int workingSamples = HevcInterpolation.GetWorkingSampleCount(width, 1, false);
+            if (depth == 10)
+            {
+                HevcInterpolation.Predict<ushort, WordSampleFormat>(reference,
+                    3, 3, 2, 2, false, depth, width, 1, output, new short[workingSamples]);
+            }
+            else
+            {
+                HevcInterpolation.PredictWide(reference,
+                    3, 3, 2, 2, false, depth, width, 1, output, new int[workingSamples]);
+            }
 
-            HevcInterpolation.Predict<ushort, WordSampleFormat>(new(source, width + taps - 1, taps),
-                3, 3, 2, 2, false, 10, width, 1, output, working);
-
-            Assert.Equal(33247, output[0]);
+            Assert.Equal(expected, output[0]);
         }
     }
 }

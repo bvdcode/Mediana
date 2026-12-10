@@ -36,6 +36,15 @@ HM 18.0 encodes the `yuv444p10le` input with
 The input, internal and reconstruction depths are ten bits. The test
 compares all visible samples with the encoder reconstruction digest.
 
+`inter-444p14.hevc` and `inter-444p16.hevc` each contain one I picture and
+sixteen B pictures from FFmpeg `testsrc2=s=144x96:r=12`, converted to
+`yuv444p14le` or `yuv444p16le` and faded in over one second. HM 18.0 uses
+`cfg/encoder_randomaccess_main_rext.cfg`, QP 26, extended precision and
+weighted P/B prediction. The fourteen-bit stream uses High Throughput
+profile 5 with WPP and aligned bypass. The sixteen-bit stream uses HM's
+inter-capable development configuration for Main Range Extensions.
+The test verifies both complete native reconstructions in display order.
+
 `interpolation.bin.gz` contains 1,280 HM-18.0 predictions: both bit depths, every quarter-luma and eighth-chroma phase, rectangles from 4x4 through 64x16 and 48x48, interior and extended picture borders. The reference stores unrounded fourteen-bit values without the HM internal offset. Decompressed header `HEVCINT1` is followed by the 32-bit case count. Each case stores ten 32-bit integers (depth, chroma flag, source width/height, source x/y, fractional x/y, block width/height), unsigned 16-bit source samples and signed 32-bit output values. Fields are little endian.
 
 SHA-256: `bbd3ce2b6d3c44b127a5b6a5cc42a39e512ce362afc3e9e62fb874b20300daf1`.
