@@ -189,6 +189,7 @@ avc-mvc,"AVC, HEVC and VVC video",H.264 / AVC,Multiview / stereo extension profi
 avc-3d,"AVC, HEVC and VVC video",H.264 / AVC,Depth and 3D extensions,video-codec,.h264,C,h264,
 hevc-main,"AVC, HEVC and VVC video",H.265 / HEVC,"Main, 8-bit 4:2:0 video",video-codec,.h265 .hevc,A,h265,8-bit Main I/P/B decoding and indexed video seeking. [API](../hevc-decoding.md).
 hevc-main10,"AVC, HEVC and VVC video",H.265 / HEVC,Main 10,video-codec,.h265 .hevc,A,h265,10-bit Main10 I/P/B decoding and indexed video seeking. [API](../hevc-decoding.md).
+hevc-legacy-profile0,"AVC, HEVC and VVC video",H.265 / HEVC,Legacy single-layer streams with an unspecified profile,video-codec,.h265 .hevc,B,h265,Compatible decoding of profile 0. Fourteen FATE inputs match FFmpeg sample for sample. [Verification](../performance/results/2026-12-10-hevc-fate-legacy/README.md).
 hevc-main-still,"AVC, HEVC and VVC video",H.265 / HEVC,Main Still Picture,video-codec,.h265 .hevc,B,h265,Current HEIC intra path provides a subset; standalone video-codec integration remains open.
 hevc-main422-10,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:2:2 10,video-codec,.h265 .hevc,B,h265,Native eight- and ten-bit 4:2:2 output with CU chroma QP offsets.
 hevc-main444,"AVC, HEVC and VVC video",H.265 / HEVC,Main 4:4:4,video-codec,.h265 .hevc,B,h265,Eight-bit planar 4:4:4 Y/Cb/Cr or G/B/R with cross-component residual prediction.

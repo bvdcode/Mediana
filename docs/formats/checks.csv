@@ -91,7 +91,7 @@ avc-annexb,read,partial,partial,partial,planned,planned,partial,../../tests/Medi
 avc-annexb,write,partial,partial,partial,planned,planned,planned,../architecture.md
 avc-length,read,partial,partial,partial,planned,planned,planned,../architecture.md
 avc-length,write,partial,partial,partial,planned,planned,planned,../architecture.md
-hevc-annexb,read,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.Codecs.Hevc.Tests/HevcAnnexBTests.cs;../performance/results/2026-12-10-hevc-sequence-boundaries/README.md
+hevc-annexb,read,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.Codecs.Hevc.Tests/HevcAnnexBTests.cs;../performance/results/2026-12-10-hevc-fate-legacy/README.md
 hevc-annexb,write,planned,planned,planned,planned,planned,planned,
 hevc-length,read,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.NativeTests/NativeHevcTests.cs;../performance/results/2026-12-10-hevc-sao/README.md
 hevc-length,write,planned,planned,planned,planned,planned,planned,
@@ -382,6 +382,7 @@ hevc-main,decode,partial,partial,partial,partial,partial,partial,../hevc-decodin
 hevc-main,encode,planned,planned,planned,planned,planned,planned,
 hevc-main10,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.NativeTests/NativeHevcTests.cs;../performance/results/2026-12-06-hevc-corpus/README.md;../performance/results/2026-12-06-hevc-itu/README.md;../performance/results/2026-12-10-hevc-itu-pcm/README.md;../performance/results/2026-12-10-hevc-dependent/README.md
 hevc-main10,encode,planned,planned,planned,planned,planned,planned,
+hevc-legacy-profile0,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../performance/results/2026-12-10-hevc-fate-legacy/README.md
 hevc-main-still,decode,planned,planned,planned,planned,planned,planned,
 hevc-main-still,encode,planned,planned,planned,planned,planned,planned,
 hevc-main422-10,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../performance/results/2026-12-10-hevc-rext-residual/README.md

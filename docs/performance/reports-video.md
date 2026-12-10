@@ -25,4 +25,5 @@
 | HEVC High Throughput video decoding | HM 18.0, FFmpeg 6.1.1 and ITU reconstruction digests | [Aligned CABAC bypass, complete corpus checks and Xiph timing](results/2026-12-10-hevc-high-throughput/README.md) |
 | HEVC fourteen- and sixteen-bit video decoding | High-bit-depth HM 18.0 and published ITU reconstruction digests | [Wide transform and prediction, complete corpus checks and Xiph timings](results/2026-12-10-hevc-wide/README.md) |
 | HEVC video with different luma and chroma precision | High-bit-depth HM 18.0 and published ITU reconstruction digests | [Mixed-precision output, corpus checks and timings](results/2026-12-10-hevc-mixed-depth/README.md) |
+| Legacy HEVC parameter declarations on FATE | FFmpeg 6.1.1 and earlier Mediana | [Full corpus, paired decode and performance controls](results/2026-12-10-hevc-fate-legacy/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |

@@ -168,6 +168,11 @@ hevc-wide-decode-hm-inter-444p16,hevc-annexb;hevc-main444-16,decode,Complete 17-
 hevc-wide-decode-xiph-foreman-444p16,hevc-annexb;hevc-high-throughput-wide,decode,Complete 120-picture Xiph Foreman High Throughput Intra stream with 16-bit 4:4:4 samples,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-wide/README.md
 hevc-rext-decode-itu-y12c8,hevc-annexb;hevc-rext,decode,Complete ITU HEVC 4:4:4 with 12-bit luma and 8-bit chroma,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-mixed-depth/README.md
 hevc-rext-decode-itu-y8c12,hevc-annexb;hevc-rext,decode,Complete ITU HEVC 4:4:4 with 8-bit luma and 12-bit chroma,HM 18.0 high bit depth,ordinary,results/2026-12-10-hevc-mixed-depth/README.md
+hevc-fate-decode-legacy-amp,hevc-annexb;hevc-legacy-profile0,decode,Complete 60-picture FATE 2560×1600 HEVC stream with asymmetric motion partitions and unspecified profile,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
+hevc-fate-decode-legacy-entropy,hevc-annexb;hevc-legacy-profile0,decode,Complete 50-picture FATE HEVC entropy stream with unspecified profile,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
+hevc-fate-decode-legacy-pcm,hevc-annexb;hevc-main10,decode,Complete eight-picture FATE HEVC Main 10 stream with an undersized declared PCM minimum,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
+hevc-fate-decode-reserved-sps,hevc-annexb;hevc-main,decode,Complete 25-picture FATE HEVC Main stream with reserved SPS extension data,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
+hevc-fate-decode-legacy-transform-skip,hevc-annexb;hevc-main444-12,decode,Complete two-picture FATE HEVC Range Extensions stream with an excessive declared transform skip limit,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-fate-legacy/README.md
 hevc-rext-encode-mixed-depth,hevc-annexb;hevc-rext,encode,HEVC 4:4:4 with different luma and chroma precisions at comparable decoded quality,HEVC Test Model Range Extensions,ordinary,
 hevc-wide-encode-mono16,hevc-annexb;hevc-mono16,encode,Xiph Foreman to HEVC Monochrome 16 at comparable decoded quality,HM 18.0 high bit depth,ordinary,
 hevc-wide-encode-444p16,hevc-annexb;hevc-main444-16,encode,Xiph Foreman to HEVC Main 4:4:4 16 Intra at comparable decoded quality,HM 18.0 high bit depth,ordinary,

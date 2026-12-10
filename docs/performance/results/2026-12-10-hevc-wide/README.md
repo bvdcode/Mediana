@@ -88,7 +88,8 @@ with 8-bit chroma. The other uses 8-bit luma with 12-bit chroma.
 
 The full FATE rerun retains 164 of 188 matches and 8,783 matching
 pictures. The other inputs retain their prior outcomes.
-[Per-file FATE results](fate-coverage.jsonl)
+[Per-file FATE results](fate-coverage.jsonl) ·
+[Subsequent legacy parameter coverage](../2026-12-10-hevc-fate-legacy/README.md)
 
 ## Before and after on previously supported streams
 
