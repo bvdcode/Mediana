@@ -319,9 +319,12 @@ class SampleValidationTests(unittest.TestCase):
     def test_video_timing_normalizes_start_and_reports_exact_pts_deviation(
         self,
     ) -> None:
-        source = VideoTimeline(1280, 720, Fraction(1, 24), (12, 13, 14), (10, 11, 12))
+        source = VideoTimeline(
+            1280, 720, Fraction(1, 24), (12, 13, 14), (10, 11, 12), payload_bytes=900
+        )
         result = VideoTimeline(
-            1280, 720, Fraction(1, 90000), (90000, 93750, 97501), (82500, 86250, 90000)
+            1280, 720, Fraction(1, 90000), (90000, 93750, 97501), (82500, 86250, 90000),
+            payload_bytes=500,
         )
         self.assertEqual(
             compare_video_timing(source, result),
