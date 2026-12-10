@@ -182,6 +182,8 @@ byte-range packets. Indexed Annex B access units can use the same seeking API.
 checks the slice headers and their parameter sets.
 CAVLC supports all seven slice-group map types and arbitrary slice order
 when permitted by the profile. See [the ITU slice-group verification](performance/results/2026-12-10-avc-fmo/README.md).
+Extended-profile decoding also supports primary SP, secondary SP and SI slices.
+See [switching slice verification](performance/results/2026-12-10-avc-switching/README.md).
 Compatible validation accepts zero padding after the SPS or PPS trailing bits
 and reports it through the decoder warning handler. Strict validation rejects
 the padding.

@@ -488,3 +488,7 @@ avc-decode-fmo-itu-fm1-ft,avc-annexb;avc-baseline,decode,"ITU FM1_FT_E Baseline 
 avc-decode-fmo-itu-fm2,avc-annexb;avc-baseline,decode,"ITU FM2_SVA_C Baseline Annex B with FMO, 17 pictures",JM 19.1,ordinary,results/2026-12-10-avc-fmo/README.md
 avc-decode-fmo-regression-baseline,avc-annexb;avc-baseline,decode,"ITU MR3_TANDBERG_B without FMO, 300 pictures to native hashes",Mediana before slice group support,ordinary,results/2026-12-10-avc-fmo/README.md
 avc-decode-fmo-regression-high,avc-annexb;avc-high,decode,"ITU HPCALQ_BRCM_B High without FMO, 300 pictures to native hashes",Mediana before slice group support,ordinary,results/2026-12-10-avc-fmo/README.md
+avc-decode-switching-itu-sp1,avc-annexb;avc-extended,decode,"ITU SP1_BT_A, 400 pictures with 39 primary SP pictures to native YUV",JM 19.1,ordinary,results/2026-12-10-avc-switching/README.md
+avc-decode-switching-itu-sp2,avc-annexb;avc-extended,decode,"ITU sp2_bt_b, 400 pictures with 39 primary SP pictures to native YUV",JM 19.1,ordinary,results/2026-12-10-avc-switching/README.md
+avc-decode-switching-regression-extended,avc-annexb;avc-extended,decode,"ITU BA3_SVA_C without SP or SI, 33 pictures to native hashes",Mediana before SP and SI support,ordinary,results/2026-12-10-avc-switching/README.md
+avc-decode-switching-regression-high,avc-annexb;avc-high,decode,"ITU HPCALQ_BRCM_B High, 300 pictures to native hashes",Mediana before SP and SI support,ordinary,results/2026-12-10-avc-switching/README.md

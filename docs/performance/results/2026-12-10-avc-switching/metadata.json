@@ -1,0 +1,27 @@
+{
+  "mediana_revision": "7ac539e2",
+  "baseline_revision": "6ae27a2e",
+  "cpu": "Intel Core i5-12450H",
+  "cpu_affinity": 0,
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "repetitions": 5,
+  "mediana_sha256": "595fe50b5a9ccc7502415e195676f6cb2b5791a2666087c71baf3d1c1688be28",
+  "baseline_sha256": "bb1e1385fec4507373ac189165707198db92c237322c3343267a6c13281c2eca",
+  "jm_version": "19.1",
+  "jm_source": "https://vcgit.hhi.fraunhofer.de/jvet/JM",
+  "jm_source_archive_sha256": "86d97502b3e22316e95ee4b8af32f3469e22f0dc17f9eea0086f55543bd46217",
+  "jm_decoder_sha256": "d73de5e2a86a4b7562d724490cc65c17b8d93588ccc2106746d9a835c9101cb7",
+  "jm_encoder_sha256": "d50239a13225a77402430c07860d8f4ad6730bbab91724f0184bd6bdec809e19",
+  "jm_compiler": "GCC 13.3.0",
+  "jm_compiler_flags": [
+    "-std=gnu11",
+    "-O3",
+    "-DNDEBUG",
+    "-DTRACE=0",
+    "-pthread",
+    "-lm"
+  ],
+  "secondary_reference": "FFmpeg 6.1.1-3ubuntu5, one decoder and one rawvideo output thread",
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41"
+}
