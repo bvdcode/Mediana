@@ -80,9 +80,15 @@ Repeats on a performance core with Mediana `a50b5c52` complete
 `test21383` and `test82775`. All 40 shown pictures in each input match
 Argon. The repeats change both CPU type and decoder revision.
 
+Mediana `2b810fe3` completes the other two inputs on logical CPU 6
+with a 650-second budget per stream. The 40 shown pictures of
+`test63365` and the 120 shown pictures of `test57539` match their packaged
+digests. All nine pilot inputs now have a complete native output check.
+
 [Stress pilot checks](stress-pilot.jsonl) · [Run metadata](stress-pilot.metadata.json) ·
 [`test21383` repeat](stress-test21383.jsonl) · [Run metadata](stress-test21383.metadata.json) ·
-[`test82775` repeat](stress-test82775-check.json)
+[`test82775` repeat](stress-test82775-check.json) ·
+[`test63365` and `test57539` repeats](stress-retry.jsonl) · [Run metadata](stress-retry.metadata.json)
 
 ### Paired 8K decode
 
