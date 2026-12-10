@@ -342,3 +342,6 @@ hevc-multiview-base-itu-h,hevc-annexb;hevc-multiview,decode,Complete base view o
 hevc-multiview-base-itu-i,hevc-annexb;hevc-multiview,decode,Complete base view of ITU MV-HEVC case I with 6 coded layers,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-base-layer/README.md
 hevc-fate-decode-constrained-intra,hevc-annexb;hevc-main,decode,Complete FATE Main HEVC constrained intra prediction at 416×240,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-reconstruction/README.md
 av1-decode-argon-cfl-edge,av1-annexb;av1-professional,decode,Complete nine-picture Argon Professional 12-bit 4:4:4 Annex B with chroma-from-luma across a partial luma block,AOMedia aomdec 3.8.2,ordinary,results/2026-12-10-av1-cfl-frame-edge/README.md
+av1-decode-uvg-bosphorus-deblock,mp4-classic;av1-main,decode,Complete 120-picture 1920×1080 UVG Bosphorus AV1 Main 8-bit with rolling deblocking,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-10-av1-deblocking/README.md
+av1-decode-foreman-deblock,mp4-classic;av1-main,decode,Complete 300-picture Xiph Foreman AV1 Main 8-bit with rolling deblocking,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-av1-deblocking/README.md
+av1-decode-motion-main10-deblock,mp4-classic;av1-main,decode,Complete 144-picture 960×540 AV1 Main 10-bit with rolling deblocking,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-av1-deblocking/README.md

@@ -13,6 +13,7 @@
 | Argon AV1 with circular order hints and compound temporal motion | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Complete decode and remaining scalable operating points](results/2026-12-06-av1-motion-order-hint/README.md) |
 | Complete Argon Core, low-overhead and profile-switching groups | AOMedia `aomdec` 3.8.2 and packaged Argon YUV digests | [2,433 original streams and 27,140 matching pictures](results/2026-12-10-av1-argon-inventory/README.md) |
 | Argon chroma-from-luma across the coded picture edge | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Corrected pixel output and paired process measurements](results/2026-12-10-av1-cfl-frame-edge/README.md) |
+| AV1 deblocking on UVG Bosphorus, Xiph Foreman and Main 10 motion | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Paired measurements and CPU profile](results/2026-12-10-av1-deblocking/README.md) |
 | AV1 reconstruction kernels | Mediana builds before and after kernel changes | [AV1 kernel timings](../av1-sample-precision.md) |
 
 ## Extended profiles and scalability
