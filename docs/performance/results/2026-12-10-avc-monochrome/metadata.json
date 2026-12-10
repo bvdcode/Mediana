@@ -1,0 +1,17 @@
+{
+  "avc_revision": "89699378",
+  "baseline_avc_source": "420680ba",
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "mediana_sha256": "f3d3447b73d41ae765e97a08c27de5492aae92bf469f4aefb01b22f746a8fef5",
+  "baseline_sha256": "97d0ad369da6bd4508cee6858a4dec1f6b40d99abec7acf0e90d520f627fa8f9",
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpu": 0,
+  "reference_threads": 1,
+  "output_threads": 1,
+  "paired_repetitions": 5,
+  "colour_high_repetitions": 10,
+  "processing_order": "Alternating fresh-process pairs",
+  "time_accounting": "Linux wait4 user plus system time, perf_counter elapsed and GNU time process RSS"
+}

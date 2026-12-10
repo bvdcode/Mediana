@@ -493,3 +493,4 @@ nanovdb,"Point clouds, geometry compression and volumes",NanoVDB,Compact sparse 
 dicom-images,"Point clouds, geometry compression and volumes",DICOM,Image transfer syntaxes / multiframe objects,3d-data,.dcm .dicom,C,volumes,Opening monochrome frame from native little-endian Part 10 images with basic modality and display transforms.
 nifti1,"Point clouds, geometry compression and volumes",NIfTI,NIfTI-1 volumes,3d-data,.nii .nii.gz .hdr .img,C,volumes,
 nifti2,"Point clouds, geometry compression and volumes",NIfTI,NIfTI-2 volumes,3d-data,.nii .nii.gz,C,volumes;discovery,
+avc-monochrome,"AVC, HEVC and VVC video",H.264 / AVC,Monochrome 4:0:0,video-codec,.h264 .264,B,h264,"Native single-plane decoding. Verified 8-bit ITU and 8/10-bit MP4 with CABAC, CAVLC and indexed seeking. [Verification](../performance/results/2026-12-10-avc-monochrome/README.md)."

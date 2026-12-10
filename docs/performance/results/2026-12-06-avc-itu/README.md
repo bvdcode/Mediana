@@ -73,4 +73,7 @@ all 17, with chroma differences on 13. The following
 [MBAFF chroma DC comparison](../2026-12-06-avc-mbaff-chroma-dc/README.md)
 records the fix and the complete inventory recheck.
 
+The [monochrome comparison](../2026-12-10-avc-monochrome/README.md) verifies
+all three monochrome inputs and rechecks the 189 previously matching streams.
+
 [Inventory by archive member](inventory.jsonl)

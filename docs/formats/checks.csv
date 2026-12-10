@@ -1116,3 +1116,5 @@ nifti1,write,planned,planned,planned,planned,planned,planned,
 nifti2,read,planned,planned,planned,planned,planned,planned,
 nifti2,render,planned,planned,planned,planned,planned,planned,
 nifti2,write,planned,planned,planned,planned,planned,planned,
+avc-monochrome,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-10-avc-monochrome/README.md
+avc-monochrome,encode,planned,planned,planned,planned,planned,planned,
