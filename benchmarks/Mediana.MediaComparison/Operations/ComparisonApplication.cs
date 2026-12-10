@@ -133,7 +133,7 @@ namespace Mediana.OperationComparison
                     _ => throw new ArgumentException("Use video-decode-count input [frames [hash-output]].")
                 };
             }
-            if (arguments.Length is 4 or 6 && arguments[0] is "video-corpus" or "video-corpus-yuv")
+            if (arguments.Length is 4 or 6 && arguments[0] is "video-corpus" or "video-corpus-yuv" or "video-corpus-yuv-words")
             {
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
@@ -146,9 +146,16 @@ namespace Mediana.OperationComparison
                         OutputAllSpatialLayers = bool.Parse(arguments[5])
                     };
                 }
+                VideoComparisonOutput output = arguments[0] switch
+                {
+                    "video-corpus" => VideoComparisonOutput.FrameHashes,
+                    "video-corpus-yuv" => VideoComparisonOutput.NativePixels,
+                    "video-corpus-yuv-words" => VideoComparisonOutput.PlanarWords,
+                    _ => throw new ArgumentOutOfRangeException(nameof(arguments))
+                };
                 return VideoComparison.RunAsync(arguments[1], arguments[2], pooled: true, streamIndex: streamIndex,
                     budget: long.MaxValue, engine: VideoCorpusEngine.Create(av1), allowUnknownDuration: true,
-                    allowUnknownPresentationTime: true, writePixels: arguments[0] == "video-corpus-yuv");
+                    allowUnknownPresentationTime: true, outputKind: output);
             }
             if (arguments.Length == 4 && arguments[0] == "audio-corpus")
             {
@@ -164,7 +171,7 @@ namespace Mediana.OperationComparison
             {
                 "audio" => AudioComparison.RunAsync(arguments[1], arguments[2]),
                 "video" => VideoComparison.RunAsync(arguments[1], arguments[2]),
-                "video-yuv" => VideoComparison.RunAsync(arguments[1], arguments[2], true, true),
+                "video-yuv" => VideoComparison.RunAsync(arguments[1], arguments[2], true, VideoComparisonOutput.NativePixels),
                 "video-pooled" => VideoComparison.RunAsync(arguments[1], arguments[2], true),
                 "ogg" => PacketComparison.RunAsync(arguments[1], arguments[2], new OggReaderFactory()),
                 "av1-annexb" => PacketComparison.RunAsync(arguments[1], arguments[2], new Av1AnnexBReaderFactory()),
