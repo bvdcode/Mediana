@@ -46,6 +46,7 @@ namespace Mediana.Containers.Mp4
             ArgumentNullException.ThrowIfNull(packet);
             cancellationToken.ThrowIfCancellationRequested();
             if (!tracks.TryGetValue(packet.StreamIndex, out Mp4ClassicTrack? track)) { throw new InvalidDataException("Unknown MP4 track."); }
+            Mp4VideoTrackDefinition.ValidatePacket(track.Definition, packet);
             Enter();
             try
             {

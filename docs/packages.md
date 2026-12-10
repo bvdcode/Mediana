@@ -37,7 +37,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures and compressed chunks |
 | `Mediana.Containers.Matroska` | [Indexed MKV/MKA/WebM reading and packet mapping for AVC, HEVC, AV1, VP8/VP9, AAC, MP3, AC-3, Opus, Vorbis and FLAC](matroska-ebml.md) |
 | `Mediana.Containers.Mp3` | MPEG Layer III frames, ID3 text and original pictures, Xing/Info and coded timing |
-| `Mediana.Containers.Mp4` | Ordinary and fragmented MP4/MOV/M4A metadata, original cover art and AVC/HEVC/AV1/MPEG-4 Visual/AAC/MP3/AC-3/E-AC-3 packet reading |
+| `Mediana.Containers.Mp4` | MP4/MOV/M4A metadata and packet reading, original cover art, and classic and fragmented MP4 writing for AVC, HEVC, AV1 and AAC |
 | `Mediana.Containers.MpegTs` | MPEG-TS, MPEG-PS and MPEG-2 elementary video input, plus a single-program AVC/AAC/MP3 transport-stream writer |
 | `Mediana.Containers.Ogg` | Ogg Theora/Opus/Vorbis packets, comments, granule clocks and indexed seek ([API](ogg-reading.md)) |
 | `Mediana.Containers.Wave` | Sequential RIFF/WAVE integer/float PCM, G.711 A-law and μ-law, IMA ADPCM and Microsoft ADPCM reading |

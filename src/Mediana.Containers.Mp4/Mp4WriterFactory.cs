@@ -6,7 +6,7 @@ using Mediana.Core.Memory;
 
 namespace Mediana.Containers.Mp4
 {
-    /// <summary>Writes a self-contained faststart MP4 with encoded AVC/HEVC video and AAC audio tracks.
+    /// <summary>Writes a self-contained faststart MP4 with encoded AVC, HEVC or AV1 video and AAC audio tracks.
     /// Video declarations must include their opening format. Encoded payload is spooled on disk until the index is complete.</summary>
     public class Mp4WriterFactory : IContainerWriterFactory
     {

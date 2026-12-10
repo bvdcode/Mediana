@@ -29,7 +29,8 @@ namespace Mediana.Containers.Mp4
                 if (track.PresentationEnd is MediaTimestamp end)
                 { movieClock = TimeBase.Common(movieClock, end.ReduceClock().TimeBase); }
             }
-            writer.Box("ftyp", "iso6\0\0\0\0iso6isommp41"u8);
+            writer.Box("ftyp", tracks.Any(Mp4VideoTrackDefinition.IsAv1)
+                ? "iso6\0\0\0\0iso6isommp41av01"u8 : "iso6\0\0\0\0iso6isommp41"u8);
             int moov = writer.Begin("moov");
             int mvhd = writer.Full("mvhd");
             writer.Zeros(8);
