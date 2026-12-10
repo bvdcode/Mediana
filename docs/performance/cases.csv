@@ -413,3 +413,4 @@ vp9-dot-foreman-p1,webm-file;vp9-p1,decode,"Xiph Foreman, CIF 8-bit 4:4:4, compl
 vp9-dot-bosphorus-p1,webm-file;vp9-p1,decode,"UVG Bosphorus, 720p 8-bit 4:4:4, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md
 vp9-dot-bosphorus-p2,webm-file;vp9-p2,decode,"UVG Bosphorus, 1080p 10-bit 4:2:0, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md
 vp9-dot-bosphorus-p3,webm-file;vp9-p3,decode,"UVG Bosphorus, 540p 12-bit 4:4:4, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md
+vp9-fate-hdr10-plus,webm-file;vp9-p2,decode,Complete original FATE VP9 Profile 2 WebM with HDR10+ T.35 packet metadata,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-10-webm-hdr10-plus/README.md

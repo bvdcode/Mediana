@@ -53,6 +53,9 @@ The [packed multiply-add comparisons](performance/results/2026-12-10-vp9-interpo
 cover fractional motion at eight, ten and twelve bits. All 225 original FATE
 VP9 WebM vectors retain their native picture hashes and timing.
 
+The [FATE HDR10+ WebM check](performance/results/2026-12-10-webm-hdr10-plus/README.md)
+verifies the original ITU-T T.35 packet data and the decoded 10-bit picture.
+
 The [FATE Profile 0 inventory](performance/results/2026-12-06-vp9-fate-profile0/README.md)
 compares all 214 WebM inputs and 1,897 visible pictures with FFmpeg. It
 includes regression inputs for a retained segmentation map used by

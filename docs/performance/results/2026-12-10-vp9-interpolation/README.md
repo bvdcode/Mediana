@@ -78,7 +78,8 @@ frame hashes and clocks. The additional FATE HDR10+ sample has BlockAddID 4
 with no positive track maximum. Both Mediana builds reject that packet.
 FFmpeg identifies the BlockAdditional payload as HDR10+ metadata.
 
-[Per-input verification](fate-verification.jsonl) · [HDR10+ packet facts](fate-hdr10-plus.json)
+[Per-input verification](fate-verification.jsonl) · [HDR10+ packet facts](fate-hdr10-plus.json) ·
+[Subsequent HDR10+ decode verification](../2026-12-10-webm-hdr10-plus/README.md)
 
 ## Native CPU samples
 

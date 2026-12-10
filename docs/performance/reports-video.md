@@ -15,6 +15,7 @@
 | Complete VP9 Profiles 1–3 decode with shared deblocking geometry and thresholds | Mediana before and after the filter change, plus FFmpeg 6.1.1 | [Filter profiles, timings, peak RSS and native frame hashes](results/2026-12-06-vp9-loop-filter/README.md) |
 | VP9 Profile 0 on all 214 FATE WebM inputs | Mediana and FFmpeg 6.1.1 with two segmentation regressions measured separately | [Inventory, timing checks and paired measurements](results/2026-12-06-vp9-fate-profile0/README.md) |
 | VP9 packed multiply-add interpolation on Xiph and UVG | Earlier Mediana and FFmpeg 6.1.1 | [Eight- to twelve-bit workloads, four-plane output and native CPU profiles](results/2026-12-10-vp9-interpolation/README.md) |
+| Original FATE VP9 WebM with HDR10+ packet metadata | FFmpeg 6.1.1 VP9 | [Native frame, timestamp, packet bytes and CLI output](results/2026-12-10-webm-hdr10-plus/README.md) |
 | Complete MPEG-4 Visual quarter-sample decode | Mediana before and after vector filtering, plus FFmpeg 6.1.1 | [CPU profiles, elapsed time, peak RSS and output validation](results/2026-12-06-mpeg4-quarter-sample/README.md) |
 | HEVC motion-field storage | Mediana builds before and after codec changes | [HEVC decode allocations](../hevc-decoding.md) |
 | Complete HEVC Main 10 PCM conformance input | FFmpeg 6.1.1 and the ITU native sample digest | [PCM frame hashes, timings and ordinary Main 10 regression](results/2026-12-10-hevc-itu-pcm/README.md) |
