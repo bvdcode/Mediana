@@ -67,6 +67,8 @@ namespace Mediana.Codecs.Hevc
         public bool Bypass() => decoder.ReadBypass();
         public int Bits(int count) => unchecked((int)decoder.ReadBypassBits(count));
         public bool Termination() => decoder.ReadTermination();
+        public BitReader BeginPcm() => decoder.BeginPcm();
+        public void RestartAfterPcm() => decoder.RestartAfterPcm();
 
         public int Unary(int maximum)
         {

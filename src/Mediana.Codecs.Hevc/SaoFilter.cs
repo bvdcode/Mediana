@@ -147,7 +147,7 @@ namespace Mediana.Codecs.Hevc
                         {
                             for (int x = start; x < end; x++)
                             {
-                                if (!blocks.Bypass(x * scaleX, y * scaleY))
+                                if (!blocks.LoopFilterDisabled(x * scaleX, y * scaleY))
                                 {
                                     output[x] = default(TFormat).Write(SaoKernel.Band(default(TFormat).Read(current[x]), depth, parameter));
                                 }
@@ -241,7 +241,7 @@ namespace Mediana.Codecs.Hevc
             int lastX = Math.Min(end, plane.Width - Math.Abs(dx));
             for (int x = firstX; x < lastX; x++)
             {
-                if (!blocks.Bypass(x * scaleX, y * scaleY) &&
+                if (!blocks.LoopFilterDisabled(x * scaleX, y * scaleY) &&
                     (partitions is null ||
                         (partitions.CanFilter(x * scaleX, y * scaleY, (x + dx) * scaleX, (y + dy) * scaleY) &&
                          partitions.CanFilter(x * scaleX, y * scaleY, (x - dx) * scaleX, (y - dy) * scaleY))))

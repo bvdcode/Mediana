@@ -17,22 +17,30 @@ namespace Mediana.Codecs.Hevc
     internal class CabacDecoder
     {
         private readonly BitReader reader;
-        private int range = 510;
+        private int range;
         private int offset;
         private bool terminated;
 
         public CabacDecoder(BitReader reader)
         {
+            this.reader = reader;
+            InitializeEngine();
+        }
+
+        private void InitializeEngine()
+        {
             if (!reader.ByteAligned())
             {
                 throw new InvalidDataException("CABAC must start on a byte boundary.");
             }
-            this.reader = reader;
+
+            range = 510;
             offset = reader.Read(9);
             if (offset >= range)
             {
                 throw new InvalidDataException("Invalid initial CABAC offset.");
             }
+            terminated = false;
         }
 
         internal int Range => range;
@@ -100,6 +108,25 @@ namespace Mediana.Codecs.Hevc
             return false;
         }
 
+        public BitReader BeginPcm()
+        {
+            EnsureTerminated();
+            while (!reader.ByteAligned())
+            {
+                if (reader.ReadFlag())
+                {
+                    throw new InvalidDataException("HEVC PCM alignment bits must be zero.");
+                }
+            }
+            return reader;
+        }
+
+        public void RestartAfterPcm()
+        {
+            EnsureTerminated();
+            InitializeEngine();
+        }
+
         private void Normalize()
         {
             while (range < 256)
@@ -119,6 +146,14 @@ namespace Mediana.Codecs.Hevc
             if (terminated)
             {
                 throw new InvalidOperationException("The CABAC slice is already terminated.");
+            }
+        }
+
+        private void EnsureTerminated()
+        {
+            if (!terminated)
+            {
+                throw new InvalidOperationException("The CABAC engine must terminate before reading PCM samples.");
             }
         }
     }

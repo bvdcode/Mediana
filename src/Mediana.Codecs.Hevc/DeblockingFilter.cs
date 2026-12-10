@@ -84,7 +84,7 @@ namespace Mediana.Codecs.Hevc
 
             Span<int> samples = stackalloc int[32];
             ReadLumaEdge<TSample, TFormat>(plane, samples, x, y, vertical);
-            DeblockingKernel.Luma(samples, beta, tc, depth, !blocks.Bypass(px, py), !blocks.Bypass(x, y));
+            DeblockingKernel.Luma(samples, beta, tc, depth, !blocks.LoopFilterDisabled(px, py), !blocks.LoopFilterDisabled(x, y));
             WriteLumaEdge<TSample, TFormat>(plane, samples, x, y, vertical);
         }
 
@@ -209,8 +209,8 @@ namespace Mediana.Codecs.Hevc
                     samples[i] = default(TFormat).Read(plane.Row(y + (k * alongY) + ((i - 2) * acrossY))[x + (k * alongX) + ((i - 2) * acrossX)]);
                 }
 
-                bool writeP = !blocks.Bypass(px + (k * alongX * scaleX), py + (k * alongY * scaleY));
-                bool writeQ = !blocks.Bypass((x + (k * alongX)) * scaleX, (y + (k * alongY)) * scaleY);
+                bool writeP = !blocks.LoopFilterDisabled(px + (k * alongX * scaleX), py + (k * alongY * scaleY));
+                bool writeQ = !blocks.LoopFilterDisabled((x + (k * alongX)) * scaleX, (y + (k * alongY)) * scaleY);
                 DeblockingKernel.Chroma(samples, tc, depth, writeP, writeQ);
                 for (int i = 1; i <= 2; i++)
                 {

@@ -95,14 +95,26 @@ namespace Mediana.Codecs.Hevc
                 skipped = reader.Read(CabacElement.Skip, context);
             }
             bool intra = slice.Type == HevcSliceType.I || !skipped && reader.Read(CabacElement.PredictionMode);
-            blocks.SetCodingUnit(x, y, size, depth, bypass);
             if (!intra)
             {
+                blocks.SetCodingUnit(x, y, size, depth, bypass);
                 DecodeInter(x, y, log2Size, depth, bypass, skipped, reconstruction);
-                quantization.CompleteCodingUnit(x, y, size); return;
+                quantization.CompleteCodingUnit(x, y, size);
+                return;
             }
+
             inter?.MarkIntra(x, y, size);
             bool intraSplit = (log2Size == sequence.Log2MinCodingBlock) && !reader.Read(CabacElement.PartMode);
+            if (!intraSplit && sequence.Pcm is HevcPcmParameters pcm && pcm.Includes(log2Size) && reader.Termination())
+            {
+                blocks.SetCodingUnit(x, y, size, depth, bypass || pcm.LoopFilterDisabled);
+                reconstruction.ReadPcm(reader.BeginPcm(), x, y, size, pcm);
+                reader.RestartAfterPcm();
+                quantization.CompleteCodingUnit(x, y, size);
+                return;
+            }
+
+            blocks.SetCodingUnit(x, y, size, depth, bypass);
             modes.ReadLuma(x, y, size, intraSplit);
             Span<int> chromaModes = stackalloc int[4];
             int modeCount = intraSplit && (sequence.ChromaFormat == 3) ? 4 : 1;

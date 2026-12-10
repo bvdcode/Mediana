@@ -80,6 +80,35 @@ namespace Mediana.Codecs.Hevc
         public int BitDepth { get; }
         public int Stride => Width;
 
+        public void ReadPcm(BitReader reader, int x, int y, int width, int height, int sampleDepth)
+        {
+            int shift = BitDepth - sampleDepth;
+            if (BitDepth == 8)
+            {
+                ReadPcm<byte, ByteSampleFormat>(reader, ByteView, x, y, width, height, sampleDepth, shift);
+            }
+            else
+            {
+                ReadPcm<ushort, WordSampleFormat>(reader, WordView, x, y, width, height, sampleDepth, shift);
+            }
+            MarkAvailable(x, y, width, height);
+        }
+
+        private static void ReadPcm<TSample, TFormat>(BitReader reader, SamplePlaneView<TSample> plane,
+            int x, int y, int width, int height, int sampleDepth, int shift)
+            where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
+        {
+            TFormat format = default;
+            for (int row = y; row < y + height; row++)
+            {
+                Span<TSample> target = plane.Row(row).Slice(x, width);
+                for (int column = 0; column < target.Length; column++)
+                {
+                    target[column] = format.Write(reader.Read(sampleDepth) << shift);
+                }
+            }
+        }
+
         public SamplePlaneView<byte> ByteView
         {
             get

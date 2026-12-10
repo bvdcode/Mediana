@@ -52,6 +52,7 @@ namespace Mediana.Codecs.Hevc
         public int MaximumDecodedPictures { get; private set; }
         public int MaximumReorderPictures { get; private set; }
         public bool SaoEnabled { get; private set; }
+        public HevcPcmParameters? Pcm { get; private set; }
         public ReferencePictureSyntax ReferencePictures { get; private set; } = null!;
         public bool TemporalMvpEnabled { get; private set; }
         public bool StrongIntraSmoothing { get; private set; }
@@ -103,7 +104,7 @@ namespace Mediana.Codecs.Hevc
             sps.SaoEnabled = reader.ReadFlag();
             if (reader.ReadFlag())
             {
-                throw new UnsupportedHevcFeatureException("HEVC PCM coding");
+                sps.Pcm = HevcPcmParameters.Read(reader, sps);
             }
             sps.ReferencePictures = ReferencePictureSyntax.Read(reader, log2Poc);
             sps.TemporalMvpEnabled = reader.ReadFlag();

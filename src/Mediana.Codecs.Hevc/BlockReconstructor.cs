@@ -17,6 +17,18 @@ namespace Mediana.Codecs.Hevc
         PictureParameters parameters, QuantizationGroup quantization, ReconstructionWorkspace workspace,
         CodingBlockMap blocks, PicturePartitions? partitions = null)
     {
+        public void ReadPcm(BitReader reader, int x, int y, int size, HevcPcmParameters pcm)
+        {
+            picture.Luma.ReadPcm(reader, x, y, size, size, pcm.LumaDepth);
+            if (picture.Cb is SamplePlane cb && picture.Cr is SamplePlane cr)
+            {
+                int scaleX = parameters.Sequence.SubWidthC;
+                int scaleY = parameters.Sequence.SubHeightC;
+                cb.ReadPcm(reader, x / scaleX, y / scaleY, size / scaleX, size / scaleY, pcm.ChromaDepth);
+                cr.ReadPcm(reader, x / scaleX, y / scaleY, size / scaleX, size / scaleY, pcm.ChromaDepth);
+            }
+        }
+
         public void Reconstruct(int x, int y, int log2Size, int component, int mode, bool coded, bool bypass, bool intra = true)
         {
             Span<int> coefficients = workspace.Coefficients;

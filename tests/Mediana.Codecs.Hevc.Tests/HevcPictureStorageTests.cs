@@ -41,5 +41,34 @@ namespace Mediana.Codecs.Hevc.Tests
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new SamplePlane(4, 4, 8, Memory<byte>.Empty));
         }
+
+        [Theory]
+        [InlineData(8)]
+        [InlineData(10)]
+        public void ReducedDepthPcmStoresRectangularChromaDirectlyInThePicture(int bitDepth)
+        {
+            byte[] raw = new byte[24];
+            for (int i = 0; i < raw.Length; i += 3)
+            {
+                raw[i + 1] = 0x1a;
+                raw[i + 2] = 0xbf;
+            }
+            BitReader bits = new(new ArraySegment<byte>(raw));
+            using SamplePlane plane = new(16, 16, bitDepth);
+
+            plane.ReadPcm(bits, 4, 4, 4, 8, 6);
+
+            Assert.Equal(0, bits.BitsRemaining);
+            int shift = bitDepth - 6;
+            for (int y = 4; y < 12; y++)
+            {
+                Assert.Equal(0, plane.Neighbour(4, y));
+                Assert.Equal(1 << shift, plane.Neighbour(5, y));
+                Assert.Equal(42 << shift, plane.Neighbour(6, y));
+                Assert.Equal(63 << shift, plane.Neighbour(7, y));
+            }
+            Assert.Equal(-1, plane.Neighbour(8, 4));
+            Assert.Equal(-1, plane.Neighbour(4, 12));
+        }
     }
 }
