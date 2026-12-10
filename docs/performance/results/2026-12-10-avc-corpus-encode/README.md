@@ -61,6 +61,17 @@ FFprobe groups bytes by decoded picture type on the same compressed output
 fingerprints used in the paired measurements.
 [Picture counts and payload by type](bosphorus-high-picture-types.json)
 
+### x264 MB-tree control on Bosphorus
+
+At 40.521 dB, disabling x264's macroblock-tree rate control increases the
+payload from 1,919,349 to 2,051,269 bytes (+6.9%) with the same picture-type
+counts. The closest x264 result with MB-tree disabled and PSNR matched to
+Mediana is 40.594 dB and 2,101,624 bytes. Mediana's 40.599 dB point still
+uses 1.96× that payload. All five control encodes preserve source-relative
+presentation times, and the x264 bitstream settings confirm `mbtree=0`.
+[Control settings, complete output validation and measurements](bosphorus-high-x264-mbtree.jsonl) ·
+[x264 implementation](https://github.com/mirror/x264/blob/master/encoder/slicetype.c)
+
 ## CPU profile
 
 Four separate runs per selected workload sample the Native AOT leaf symbol
