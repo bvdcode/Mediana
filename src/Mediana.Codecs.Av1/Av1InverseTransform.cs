@@ -11,7 +11,11 @@ namespace Mediana.Codecs.Av1
     {
         private const int CosPiOverFour = 2896;
 
-        internal static void Inverse(Span<int> values, int width, int height, int type, int bitDepth = 8)
+        internal static void Inverse(Span<int> values, int width, int height, int type, int bitDepth = 8) =>
+            Inverse(values, width, height, type, bitDepth, height);
+
+        /// <summary>Applies the inverse transform with a known zero suffix after the coded coefficient rows.</summary>
+        internal static void Inverse(Span<int> values, int width, int height, int type, int bitDepth, int codedRows)
         {
             int rowMaximum = RowMaximum(bitDepth);
             int columnMaximum = Maximum(Math.Max(bitDepth + 6, 16));
@@ -23,9 +27,11 @@ namespace Mediana.Codecs.Av1
             {
                 throw new ArgumentException("The AV1 transform geometry is invalid.", nameof(values));
             }
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(codedRows);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(codedRows, height);
             int rowShift = RowShift(width, height);
             bool scaleRectangle = NeedsRectangularScaling(width, height);
-            for (int row = 0; row < height; row++)
+            for (int row = 0; row < codedRows; row++)
             {
                 Span<int> samples = values.Slice(row * width, width);
                 if (scaleRectangle)
@@ -38,7 +44,11 @@ namespace Mediana.Codecs.Av1
                     samples[index] = Math.Clamp(Round(samples[index], rowShift), -columnMaximum - 1, columnMaximum);
                 }
             }
-            if (vertical == 0 && Vector128.IsHardwareAccelerated && (Sse41.IsSupported || AdvSimd.IsSupported))
+            if (vertical == 0 && codedRows == 1)
+            {
+                TransformDcColumns(values, width, height);
+            }
+            else if (vertical == 0 && Vector128.IsHardwareAccelerated && (Sse41.IsSupported || AdvSimd.IsSupported))
             {
                 TransformDctColumns(values, width, height, columnMaximum);
             }
@@ -61,6 +71,19 @@ namespace Mediana.Codecs.Av1
             if (type is 5 or 6 or 7 or 15)
             {
                 for (int y = 0; y < height; y++) { values.Slice(y * width, width).Reverse(); }
+            }
+        }
+
+        private static void TransformDcColumns(Span<int> values, int width, int height)
+        {
+            Span<int> firstRow = values[..width];
+            for (int x = 0; x < width; x++)
+            {
+                firstRow[x] = Round(Round((long)firstRow[x] * CosPiOverFour), 4);
+            }
+            for (int y = 1; y < height; y++)
+            {
+                firstRow.CopyTo(values.Slice(y * width, width));
             }
         }
 

@@ -115,27 +115,26 @@ namespace Mediana.Codecs.Av1
                 quant[position] = Av1Quantization.Dequantize(level, multiplier, negative, dequantizationShift, SampleBitDepth);
             }
             StoreCoefficientContext(plane, x4, y4, size, (byte)Math.Min(63, total), dc);
-            if (end == 1 && transform == 0 && !lossless)
+            if (lossless)
+            {
+                Av1LosslessTransform.Inverse(quant, SampleBitDepth);
+                return true;
+            }
+            if (end == 1 && transform == 0)
             {
                 Av1InverseTransform.InverseDctDcOnly(quant, size, SampleBitDepth);
                 return true;
             }
+            int codedRows = Av1CoefficientTables.CodedRows(size, transformClass, end);
             if (size.Width != size.CodedWidth)
             {
-                for (int row = size.CodedHeight - 1; row >= 0; row--)
+                for (int row = codedRows - 1; row >= 0; row--)
                 {
                     quant.Slice(row * size.CodedWidth, size.CodedWidth).CopyTo(quant.Slice(row * size.Width));
                     quant.Slice(row * size.Width + size.CodedWidth, size.Width - size.CodedWidth).Clear();
                 }
             }
-            if (lossless)
-            {
-                Av1LosslessTransform.Inverse(quant, SampleBitDepth);
-            }
-            else
-            {
-                Av1InverseTransform.Inverse(quant, size.Width, size.Height, transform, SampleBitDepth);
-            }
+            Av1InverseTransform.Inverse(quant, size.Width, size.Height, transform, SampleBitDepth, codedRows);
             return true;
         }
 

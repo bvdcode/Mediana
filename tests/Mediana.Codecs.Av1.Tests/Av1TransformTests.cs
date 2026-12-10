@@ -78,6 +78,34 @@ namespace Mediana.Codecs.Av1.Tests
             }
         }
 
+        [Theory]
+        [InlineData(8)]
+        [InlineData(10)]
+        [InlineData(12)]
+        public void CodedRowExtentMatchesTheDenseTransform(int bitDepth)
+        {
+            Span<int> fullBlock = stackalloc int[64 * 64];
+            Span<int> sparseBlock = stackalloc int[64 * 64];
+            for (int index = 0; index < Av1TransformSize.Count; index++)
+            {
+                Av1TransformSize size = Av1TransformSize.FromIndex(index);
+                int area = size.Width * size.Height;
+                for (int rows = 1; rows <= size.Height; rows *= 2)
+                {
+                    int codedLength = rows * size.Width;
+                    fullBlock[..area].Clear();
+                    for (int coefficient = 0; coefficient < codedLength; coefficient++)
+                    {
+                        fullBlock[coefficient] = (coefficient * 29 + 17) % 127 - 63;
+                    }
+                    fullBlock[..area].CopyTo(sparseBlock);
+                    Av1InverseTransform.Inverse(fullBlock[..area], size.Width, size.Height, 0, bitDepth);
+                    Av1InverseTransform.Inverse(sparseBlock[..area], size.Width, size.Height, 0, bitDepth, rows);
+                    Assert.True(fullBlock[..area].SequenceEqual(sparseBlock[..area]));
+                }
+            }
+        }
+
         [Fact]
         public void EveryFourPointTransformMatchesIndependentAomReconstruction()
         {
