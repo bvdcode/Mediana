@@ -12,4 +12,5 @@
 | HEVC motion-field storage | Mediana builds before and after codec changes | [HEVC decode allocations](../hevc-decoding.md) |
 | Complete HEVC Main 10 PCM conformance input | FFmpeg 6.1.1 and the ITU native sample digest | [PCM frame hashes, timings and ordinary Main 10 regression](results/2026-12-10-hevc-itu-pcm/README.md) |
 | HEVC dependent segments from ITU and FATE | FFmpeg 6.1.1 and the ITU native sample digests | [Frame hashes, clocks and paired measurements for WPP and tiles](results/2026-12-10-hevc-dependent/README.md) |
+| HEVC motion interpolation on ITU and Foreman | Mediana before and after the filter change, plus FFmpeg 6.1.1 | [CPU samples, complete decode timings, RSS and frame checks](results/2026-12-10-hevc-interpolation/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |
