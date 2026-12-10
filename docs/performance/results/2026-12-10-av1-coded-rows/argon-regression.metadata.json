@@ -1,0 +1,20 @@
+{
+  "archive": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+  "revision": "acc71d6f",
+  "groups": [
+    "profile0_core",
+    "profile0_not_annexb",
+    "profile1_core",
+    "profile1_not_annexb",
+    "profile2_core",
+    "profile2_not_annexb",
+    "profile_switching"
+  ],
+  "match": "^(argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_core/streams/test13776\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_core/streams/test14485_2429\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_core/streams/test10076_14300\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile1_core/streams/test1873\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_core/streams/test15664\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_core/streams/test16140_16050_16083\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile0_core/streams/test10574\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile0_core/streams/test10578_10581_10610\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_core/streams/test16154_16099_16103\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_core/streams/test15809_16026\\.obu)$|/(?:profile[012]_not_annexb|profile_switching)/streams/",
+  "input_count": 54,
+  "selected_index_sha256": "16c27e83cfdf74ddf2d3b37eb87ced7aa4cc85caa433e86e3523be025c31e2b3",
+  "mediana_sha256": "71e4a6c620023e3a87a265209a1de6b2b2145dc98a43fa980cca108f546f2c39",
+  "aomdec_sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7",
+  "reference_mode": "missing-or-different",
+  "timeout_seconds": 210.0
+}

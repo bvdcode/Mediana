@@ -18,6 +18,7 @@
 | Direct IVF decode on FFmpeg FATE and UVG Bosphorus | FFmpeg 6.1.1 / libdav1d | [Native frames, presentation times and paired process measurements](results/2026-12-10-ivf-fate/README.md) |
 | AV1 reconstruction with empty residuals and DC-only DCT | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Four paired workloads, CPU profile and Argon/FATE checks](results/2026-12-10-av1-sparse-residual/README.md) |
 | Four-column inverse DCT on AV1 video and 4K AVIF | FFmpeg 6.1.1 / libdav1d, libavif 1.4.2 and earlier Mediana | [Six paired workloads, CPU profile and corpus checks](results/2026-12-10-av1-column-dct/README.md) |
+| Inverse transforms bounded by coded AV1 coefficient rows | FFmpeg 6.1.1 / libdav1d, libavif 1.4.2 and earlier Mediana | [Six paired workloads, CPU profile and corpus checks](results/2026-12-10-av1-coded-rows/README.md) |
 | AV1 reconstruction kernels | Mediana builds before and after kernel changes | [AV1 kernel timings](../av1-sample-precision.md) |
 
 ## Extended profiles and scalability
