@@ -94,17 +94,23 @@ namespace Mediana.Codecs.Av1
         public void Reset()
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            pending?.Dispose();
-            pending = null;
             complete = false;
+            ReleasePending();
         }
 
         public void Dispose()
         {
             if (disposed) { return; }
-            Reset();
             disposed = true;
+            ReleasePending();
             GC.SuppressFinalize(this);
+        }
+
+        private void ReleasePending()
+        {
+            MediaPacket? packet = pending;
+            pending = null;
+            packet?.Dispose();
         }
     }
 }

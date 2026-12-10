@@ -88,6 +88,27 @@ namespace Mediana.Codecs.Av1.Tests
             Assert.Equal(CodecOutputStatus.InputRequired, encoder.Receive().Status);
         }
 
+        [Fact]
+        public void FailedPacketGrowthReleasesTheBufferAndAllowsAnotherPicture()
+        {
+            VideoFormat format = new(113, 93, VideoPixelFormat.Yuv420P8);
+            TimeBase clock = new(1, 25);
+            MediaBufferAllocator pictures = new(64 * 1024);
+            MediaBufferAllocator packets = new(4096);
+            using IMediaEncoder<VideoFrame> encoder = new Av1LosslessEncoderFactory().Create(format, clock, packets);
+            using VideoFrame detailed = CreateFrame(format, clock, pictures, 1);
+            using VideoFrame flat = CreateFrame(format, clock, pictures, 0);
+            Assert.Throws<MediaMemoryLimitException>(() => encoder.TrySend(detailed));
+            Assert.Equal(0, packets.AllocatedBytes);
+            Assert.Equal(CodecOutputStatus.InputRequired, encoder.Receive().Status);
+            Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(flat));
+            using (MediaPacket packet = encoder.Receive().Value)
+            {
+                Assert.False(packet.Data.IsEmpty);
+            }
+            Assert.Equal(0, packets.AllocatedBytes);
+        }
+
         private static VideoFrame CreateFrame(VideoFormat format, TimeBase clock, MediaBufferAllocator allocator, int frame)
         {
             PlaneLayout[] planes = format.CreateTightLayout();

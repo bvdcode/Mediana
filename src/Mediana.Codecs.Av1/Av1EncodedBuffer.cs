@@ -21,10 +21,11 @@ namespace Mediana.Codecs.Av1
             int required = checked(length + count);
             if (required > storage.Memory.Length)
             {
-                WritableMediaBuffer next = allocator.Allocate(Math.Max(required, checked(storage.Memory.Length * 2)));
+                WritableMediaBuffer previous = storage;
+                WritableMediaBuffer next = allocator.Allocate(Math.Max(required, checked(previous.Memory.Length * 2)));
                 Span.CopyTo(next.Span);
-                storage.Dispose();
                 storage = next;
+                previous.Dispose();
             }
             int offset = length;
             length = required;
