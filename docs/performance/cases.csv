@@ -388,3 +388,9 @@ vp8-luma-fate-alpha,webm-file;vp8-alpha,decode,"Complete VP8 decode with luma-on
 vp8-luma-xiph-720,webm-file;vp8-alpha,decode,"Complete VP8 decode with luma-only alpha reconstruction: Xiph alpha, 720p50",FFmpeg 6.1.1 / libvpx,heavy,results/2026-12-10-vp8-luma-alpha/README.md
 vp8-luma-xiph-1080,webm-file;vp8-alpha,decode,"Complete VP8 decode with luma-only alpha reconstruction: Xiph alpha, 1080p50",FFmpeg 6.1.1 / libvpx,heavy,results/2026-12-10-vp8-luma-alpha/README.md
 vp8-luma-ordinary-control,webm-file;vp8,decode,"Complete ordinary VP8 decode on the FATE opaque control, 640×360",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-luma-alpha/README.md
+vp8-motion-fate-alpha,webm-file;vp8-alpha,decode,"Complete VP8 decode with SIMD subpixel prediction: FATE alpha, 320×213",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-motion/README.md
+vp8-motion-xiph-720,webm-file;vp8-alpha,decode,"Complete VP8 decode with SIMD subpixel prediction: Xiph alpha, 720p50",FFmpeg 6.1.1 / libvpx,heavy,results/2026-12-10-vp8-motion/README.md
+vp8-motion-xiph-1080,webm-file;vp8-alpha,decode,"Complete VP8 decode with SIMD subpixel prediction: Xiph alpha, 1080p50",FFmpeg 6.1.1 / libvpx,heavy,results/2026-12-10-vp8-motion/README.md
+vp8-motion-fate-dash-360,webm-file;vp8,decode,"Complete VP8 decode with SIMD subpixel prediction: FATE DASH, 640×360",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-motion/README.md
+vp8-motion-fate-dash-240,webm-file;vp8,decode,"Complete VP8 decode with SIMD subpixel prediction: FATE DASH, 320×240",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-motion/README.md
+vp8-motion-fate-sintel,ivf;vp8,decode,"Complete VP8 decode with SIMD subpixel prediction: FATE Sintel, 854×480",FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-10-vp8-motion/README.md

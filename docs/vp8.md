@@ -44,6 +44,10 @@ corpus and do not establish conformance for every possible VP8 stream.
 
 ## Complete decode performance
 
+[Sub-pixel prediction on FATE and Xiph](performance/results/2026-12-10-vp8-motion/README.md)
+compares the four-lane SIMD predictor with the earlier scalar predictor on
+opaque and alpha video, including 720p50 and 1080p50.
+
 [FATE and Xiph alpha measurements](performance/results/2026-12-10-vp8-luma-alpha/README.md)
 compare full process costs and native output before and after luma-only alpha
 reconstruction, with a two-thread libvpx reference.
