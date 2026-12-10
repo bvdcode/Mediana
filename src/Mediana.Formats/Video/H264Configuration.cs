@@ -11,6 +11,7 @@ namespace Mediana.Formats.Video
             new Dictionary<int, H264PictureParameterSet>());
 
         public bool RecoveredSpsZeroPadding { get; private init; }
+        public bool RecoveredPpsZeroPadding { get; private init; }
         public int LengthSize { get; } = lengthSize;
         public IReadOnlyDictionary<int, H264SequenceParameterSet> Sequences { get; } = sequences;
         public IReadOnlyDictionary<int, H264PictureParameterSet> Pictures { get; } = pictures;
@@ -21,6 +22,7 @@ namespace Mediana.Formats.Video
         public H264Configuration WithLengthSize(int lengthSize) => new(lengthSize, Sequences, Pictures)
         {
             RecoveredSpsZeroPadding = RecoveredSpsZeroPadding,
+            RecoveredPpsZeroPadding = RecoveredPpsZeroPadding,
             SequenceLengths = SequenceLengths,
             PictureLengths = PictureLengths,
             ConfigurationBytes = ConfigurationBytes
@@ -42,6 +44,7 @@ namespace Mediana.Formats.Video
                 return new H264Configuration(LengthSize, updated, Pictures)
                 {
                     RecoveredSpsZeroPadding = RecoveredSpsZeroPadding || padding,
+                    RecoveredPpsZeroPadding = RecoveredPpsZeroPadding,
                     SequenceLengths = lengths,
                     PictureLengths = PictureLengths,
                     ConfigurationBytes = bytes
@@ -49,13 +52,14 @@ namespace Mediana.Formats.Video
             }
             if (type == 8)
             {
-                H264PictureParameterSet picture = H264PictureParser.Parse(nal, Sequences);
+                H264PictureParameterSet picture = H264PictureParser.Parse(nal, Sequences, options.ValidationMode, out bool padding);
                 int bytes = UpdatedBytes(nal.Length, PictureLengths, picture.Id, options);
                 Dictionary<int, H264PictureParameterSet> updated = new(Pictures) { [picture.Id] = picture };
                 Dictionary<int, int> lengths = new(PictureLengths) { [picture.Id] = nal.Length + 2 };
                 return new H264Configuration(LengthSize, Sequences, updated)
                 {
                     RecoveredSpsZeroPadding = RecoveredSpsZeroPadding,
+                    RecoveredPpsZeroPadding = RecoveredPpsZeroPadding || padding,
                     SequenceLengths = SequenceLengths,
                     PictureLengths = lengths,
                     ConfigurationBytes = bytes
@@ -81,12 +85,12 @@ namespace Mediana.Formats.Video
             H264ConfigurationRecord record = new(data, options.MaxConfigurationBytes, options.MaxParameterSetBytes);
             Dictionary<int, H264SequenceParameterSet> sequences = [];
             Dictionary<int, int> sequenceLengths = [];
-            bool recoveredPadding = false;
+            bool recoveredSpsPadding = false;
             for (int index = 0; index < record.SequenceCount; index++)
             {
                 ReadOnlySpan<byte> nal = record.ReadNal();
                 H264SequenceParameterSet sequence = H264SequenceParser.Parse(nal, options.MaxPicturePixels, out _, options.ValidationMode, out bool padding);
-                recoveredPadding |= padding;
+                recoveredSpsPadding |= padding;
                 if (!sequences.TryAdd(sequence.Id, sequence))
                 {
                     throw new InvalidDataException("The AVC sequence parameter identifier is duplicated.");
@@ -96,10 +100,12 @@ namespace Mediana.Formats.Video
             int pictureCount = record.ReadPictureCount();
             Dictionary<int, H264PictureParameterSet> pictures = [];
             Dictionary<int, int> pictureLengths = [];
+            bool recoveredPpsPadding = false;
             for (int index = 0; index < pictureCount; index++)
             {
                 ReadOnlySpan<byte> nal = record.ReadNal();
-                H264PictureParameterSet picture = H264PictureParser.Parse(nal, sequences);
+                H264PictureParameterSet picture = H264PictureParser.Parse(nal, sequences, options.ValidationMode, out bool padding);
+                recoveredPpsPadding |= padding;
                 if (!pictures.TryAdd(picture.Id, picture))
                 {
                     throw new InvalidDataException("The AVC picture parameter identifier is duplicated.");
@@ -113,7 +119,8 @@ namespace Mediana.Formats.Video
             }
             return new H264Configuration(record.LengthSize, sequences, pictures)
             {
-                RecoveredSpsZeroPadding = recoveredPadding,
+                RecoveredSpsZeroPadding = recoveredSpsPadding,
+                RecoveredPpsZeroPadding = recoveredPpsPadding,
                 SequenceLengths = sequenceLengths,
                 PictureLengths = pictureLengths,
                 ConfigurationBytes = data.Length

@@ -180,6 +180,9 @@ configuration. Register `H264AnnexBDecoderFactory` for Annex B access units or
 byte-range packets. Indexed Annex B access units can use the same seeking API.
 `H264RandomAccessInspector` identifies IDR access points from the bitstream and
 checks the slice headers and their parameter sets.
+Compatible validation accepts zero padding after the SPS or PPS trailing bits
+and reports it through the decoder warning handler. Strict validation rejects
+the padding.
 
 The decoder handles CAVLC and CABAC I/P/B pictures with SPS/PPS scaling lists,
 8-bit and 10-bit planar 4:2:0, 4:2:2 and 4:4:4, and interlaced frame/field

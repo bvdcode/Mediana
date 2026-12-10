@@ -22,6 +22,7 @@ namespace Mediana.Codecs.H264
         private H264SequenceParameterSet? checkedBufferLevel;
         private bool reportedBufferLevel;
         private bool reportedSpsPadding;
+        private bool reportedPpsPadding;
         private bool reportedCabacPadding;
         private bool reportedPictureTiming;
         private bool inputCompleted;
@@ -191,6 +192,11 @@ namespace Mediana.Codecs.H264
             {
                 warningHandler(H264SequenceParser.PaddingWarning);
                 reportedSpsPadding = true;
+            }
+            if (warningHandler is not null && unit.Configuration.RecoveredPpsZeroPadding && !reportedPpsPadding)
+            {
+                warningHandler(H264PictureParser.PaddingWarning);
+                reportedPpsPadding = true;
             }
             ReportUnderstatedBufferLevel(header.Sequence);
             H264PictureOrderState nextOrder = order.Advance(header, out H264FrameNumberGap gap);

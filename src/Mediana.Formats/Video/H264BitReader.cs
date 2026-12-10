@@ -247,17 +247,20 @@ namespace Mediana.Formats.Video
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool MoreRbspData()
+        public bool MoreRbspData() => MoreRbspData(allowZeroPadding: false);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool MoreRbspData(bool allowZeroPadding)
         {
             if (available != 0 && (buffer << (64 - available)) != 1UL << 63)
             {
                 return true;
             }
-            return offset < data.Length && ReadMoreRbspData();
+            return offset < data.Length && ReadMoreRbspData(allowZeroPadding);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool ReadMoreRbspData()
+        private bool ReadMoreRbspData(bool allowZeroPadding)
         {
             H264BitReader remaining = this;
             if (available == 0 && remaining.ReadBit() == 0)
@@ -267,6 +270,11 @@ namespace Mediana.Formats.Video
             if (available != 0)
             {
                 remaining.available = 0;
+            }
+            if (allowZeroPadding && (remaining.available == 0 || (remaining.buffer << (64 - remaining.available)) == 0) &&
+                !remaining.data[remaining.offset..].ContainsAnyExcept((byte)0))
+            {
+                return false;
             }
             while (remaining.available != 0 || remaining.offset < remaining.data.Length)
             {
@@ -280,9 +288,7 @@ namespace Mediana.Formats.Video
 
         public void ReadTrailingBits() => _ = ReadTrailingBits(allowZeroPadding: false);
 
-        internal bool ReadSpsTrailingBits(bool allowZeroPadding) => ReadTrailingBits(allowZeroPadding);
-
-        private bool ReadTrailingBits(bool allowZeroPadding)
+        internal bool ReadTrailingBits(bool allowZeroPadding)
         {
             if (ReadBit() != 1)
             {

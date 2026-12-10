@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Formats.Video
 {
     internal static class H264PictureParser
     {
+        internal const string PaddingWarning = "Ignored zero padding after H.264 PPS trailing bits.";
+
         public static (int Id, int SequenceId) ReadIdentity(ref H264BitReader bits,
             IReadOnlyDictionary<int, H264SequenceParameterSet> sequences)
         {
@@ -18,8 +22,12 @@ namespace Mediana.Formats.Video
         }
 
         public static H264PictureParameterSet Parse(ReadOnlySpan<byte> nal,
-            IReadOnlyDictionary<int, H264SequenceParameterSet> sequences)
+            IReadOnlyDictionary<int, H264SequenceParameterSet> sequences) => Parse(nal, sequences, MediaValidationMode.Strict, out _);
+
+        public static H264PictureParameterSet Parse(ReadOnlySpan<byte> nal,
+            IReadOnlyDictionary<int, H264SequenceParameterSet> sequences, MediaValidationMode validationMode, out bool recoveredZeroPadding)
         {
+            bool allowZeroPadding = validationMode.AllowsRecovery();
             H264BitReader bits = H264Nal.Payload(nal, 8);
             (int id, int sequenceId) = ReadIdentity(ref bits, sequences);
             bool cabac = bits.ReadFlag();
@@ -47,7 +55,7 @@ namespace Mediana.Formats.Video
             bool transform8 = false;
             int secondOffset = chromaOffset;
             H264ScalingLists? scaling = null;
-            if (bits.MoreRbspData())
+            if (bits.MoreRbspData(allowZeroPadding))
             {
                 transform8 = bits.ReadFlag();
                 if (bits.ReadFlag())
@@ -56,7 +64,7 @@ namespace Mediana.Formats.Video
                 }
                 secondOffset = bits.ReadSe(-12, 12);
             }
-            bits.ReadTrailingBits();
+            recoveredZeroPadding = bits.ReadTrailingBits(allowZeroPadding);
             return new H264PictureParameterSet(id, sequenceId, cabac, bottomOrder, initialQp,
                 chromaOffset, secondOffset, deblocking, constrained, redundant, transform8,
                 referencesL0, referencesL1, weighted, biWeighted)

@@ -2,9 +2,12 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using Mediana.Codecs;
 using Mediana.Codecs.H264;
 using Mediana.Containers.Mp4;
+using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Core.Video;
 
 namespace Mediana.Tests
 {
@@ -92,6 +95,54 @@ namespace Mediana.Tests
             Assert.Equal(94, changed.Sequences[0].Width);
             Assert.Single(changed.Sequences);
             Assert.Single(changed.Pictures);
+        }
+
+        [Theory]
+        [InlineData("avc-tail.mov", 1, false)]
+        [InlineData("avc-cabac-8x8-0.mp4", 8, true)]
+        public async Task CompatibleDecoderReportsPpsZeroPaddingAndPreservesThePicture(string file, int paddingBytes, bool transform8x8)
+        {
+            (EncodedStreamInfo stream, byte[][] packets) = await H264DecoderTests.InputAsync(file);
+            byte[] original = stream.Configuration.ToArray();
+            int lengthOffset = 9 + BinaryPrimitives.ReadUInt16BigEndian(original.AsSpan(6));
+            int length = BinaryPrimitives.ReadUInt16BigEndian(original.AsSpan(lengthOffset));
+            int end = lengthOffset + 2 + length;
+            byte[] padded = [.. original.AsSpan(0, end), .. new byte[paddingBytes], .. original.AsSpan(end)];
+            BinaryPrimitives.WriteUInt16BigEndian(padded.AsSpan(lengthOffset), (ushort)(length + paddingBytes));
+            H264Configuration cleanConfiguration = H264Configuration.Parse(original);
+            H264Configuration recoveredConfiguration = H264Configuration.Parse(padded);
+            H264PictureParameterSet picture = Assert.Single(recoveredConfiguration.Pictures.Values);
+            Assert.Equal(Assert.Single(cleanConfiguration.Pictures.Values), picture);
+            Assert.Equal(transform8x8, picture.Transform8x8);
+            Assert.True(recoveredConfiguration.RecoveredPpsZeroPadding);
+            H264DecoderOptions strict = new() { ValidationMode = MediaValidationMode.Strict };
+            Assert.Throws<InvalidDataException>(() => H264Configuration.Parse(padded, strict.HeaderLimits));
+            Assert.True(cleanConfiguration.WithParameterSet(padded.AsSpan(lengthOffset + 2, length + paddingBytes), H264HeaderLimits.Default)
+                .WithLengthSize(4).RecoveredPpsZeroPadding);
+            byte[] invalid = [.. padded];
+            invalid[end + paddingBytes - 1] = 1;
+            Assert.Throws<InvalidDataException>(() => H264Configuration.Parse(invalid));
+
+            EncodedStreamInfo compatibleStream = new(stream.StreamIndex, stream.Kind, stream.CodecId, stream.Format, stream.TimeBase, padded);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            List<string> warnings = [];
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new H264DecoderFactory(null, warnings.Add).Create(compatibleStream, allocator);
+            using MediaPacket packet = H264DecoderTests.Packet(allocator, packets[0]);
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+            decoder.CompleteInput();
+            using VideoFrame decoded = decoder.Receive().Value;
+            using IMediaCodec<MediaPacket, VideoFrame> clean = new H264DecoderFactory().Create(stream, allocator);
+            Assert.Equal(CodecInputStatus.Accepted, clean.TrySend(packet));
+            clean.CompleteInput();
+            using VideoFrame expected = clean.Receive().Value;
+            for (int plane = 0; plane < expected.Planes.Count; plane++)
+            {
+                for (int row = 0; row < expected.Planes[plane].Height; row++)
+                {
+                    Assert.True(expected.GetRow(plane, row).SequenceEqual(decoded.GetRow(plane, row)));
+                }
+            }
+            Assert.Equal(H264PictureParser.PaddingWarning, Assert.Single(warnings));
         }
 
         [Fact]
