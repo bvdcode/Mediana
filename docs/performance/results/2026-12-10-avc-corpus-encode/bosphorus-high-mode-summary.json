@@ -1,0 +1,376 @@
+{
+  "x264": {
+    "sha256": "d8b40a4e4774b1f1ebd74a1986dc02db22bd12798c97ca7f8994836376bc7b3e",
+    "psnr_db": 40.519516,
+    "ssim": 0.958589,
+    "picture_types": {
+      "I": {
+        "pictures": 2,
+        "packet_bytes": 143731,
+        "psnr_db": 42.0885430778344,
+        "luma_psnr_db": 41.304840694073576,
+        "chroma_u_psnr_db": 44.230288644089235,
+        "chroma_v_psnr_db": 44.34682459919773,
+        "mean_ssim": 0.9675819999999999,
+        "qp_p10_p50_p90": [
+          22,
+          26,
+          30
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          null,
+          null,
+          null
+        ],
+        "macroblocks": 16320,
+        "macroblock_types": {
+          "I": 2934,
+          "i": 13386
+        },
+        "inter_partitions": {}
+      },
+      "B": {
+        "pictures": 58,
+        "packet_bytes": 305080,
+        "psnr_db": 40.12138231915527,
+        "luma_psnr_db": 39.04660056503516,
+        "chroma_u_psnr_db": 43.69682478398998,
+        "chroma_v_psnr_db": 43.70654658965922,
+        "mean_ssim": 0.9564699310344827,
+        "qp_p10_p50_p90": [
+          25,
+          30,
+          33
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          27,
+          31,
+          34
+        ],
+        "macroblocks": 473280,
+        "macroblock_types": {
+          "<": 27172,
+          ">": 18438,
+          "D": 21160,
+          "I": 1525,
+          "X": 22402,
+          "d": 380709,
+          "i": 1874
+        },
+        "inter_partitions": {
+          " ": 70897,
+          "+": 2371,
+          "-": 9233,
+          "|": 6671
+        }
+      },
+      "P": {
+        "pictures": 60,
+        "packet_bytes": 1470538,
+        "psnr_db": 40.89460525352447,
+        "luma_psnr_db": 39.94414675335963,
+        "chroma_u_psnr_db": 43.80137780192591,
+        "chroma_v_psnr_db": 43.82333625758187,
+        "mean_ssim": 0.9603378833333334,
+        "qp_p10_p50_p90": [
+          24,
+          27,
+          31
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          25,
+          28,
+          31
+        ],
+        "macroblocks": 489600,
+        "macroblock_types": {
+          ">": 152658,
+          "I": 19720,
+          "S": 190998,
+          "i": 126224
+        },
+        "inter_partitions": {
+          " ": 95981,
+          "+": 12639,
+          "-": 26941,
+          "|": 17097
+        }
+      }
+    }
+  },
+  "x264-no-mbtree": {
+    "sha256": "c80d3f64720b408c11d199d36b90c3f31d19d65a6c1bcec7ea66ac71229deff3",
+    "psnr_db": 40.594181,
+    "ssim": 0.959905,
+    "picture_types": {
+      "I": {
+        "pictures": 2,
+        "packet_bytes": 204277,
+        "psnr_db": 43.439950617447906,
+        "luma_psnr_db": 42.77153619472341,
+        "chroma_u_psnr_db": 45.175132609054316,
+        "chroma_v_psnr_db": 45.230457495053926,
+        "mean_ssim": 0.9750085,
+        "qp_p10_p50_p90": [
+          18,
+          23,
+          28
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          null,
+          null,
+          null
+        ],
+        "macroblocks": 16320,
+        "macroblock_types": {
+          "I": 2358,
+          "i": 13962
+        },
+        "inter_partitions": {}
+      },
+      "B": {
+        "pictures": 58,
+        "packet_bytes": 292103,
+        "psnr_db": 40.108730143752034,
+        "luma_psnr_db": 39.021341167137955,
+        "chroma_u_psnr_db": 43.7798872418968,
+        "chroma_v_psnr_db": 43.74756291652596,
+        "mean_ssim": 0.9572277068965517,
+        "qp_p10_p50_p90": [
+          27,
+          30,
+          33
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          28,
+          31,
+          34
+        ],
+        "macroblocks": 473280,
+        "macroblock_types": {
+          "<": 26713,
+          ">": 18310,
+          "D": 18786,
+          "I": 1308,
+          "X": 22710,
+          "d": 383706,
+          "i": 1747
+        },
+        "inter_partitions": {
+          " ": 68466,
+          "+": 2407,
+          "-": 9011,
+          "|": 6635
+        }
+      },
+      "P": {
+        "pictures": 60,
+        "packet_bytes": 1605244,
+        "psnr_db": 41.04390411827279,
+        "luma_psnr_db": 40.10523266896796,
+        "chroma_u_psnr_db": 43.91065364888447,
+        "chroma_v_psnr_db": 43.89452257526493,
+        "mean_ssim": 0.9619897,
+        "qp_p10_p50_p90": [
+          23,
+          27,
+          30
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          25,
+          28,
+          31
+        ],
+        "macroblocks": 489600,
+        "macroblock_types": {
+          ">": 150237,
+          "I": 20533,
+          "S": 188415,
+          "i": 130415
+        },
+        "inter_partitions": {
+          " ": 92988,
+          "+": 12609,
+          "-": 27272,
+          "|": 17368
+        }
+      }
+    }
+  },
+  "mediana-psnr": {
+    "sha256": "c6d3dc579ca77223c57a5dc614bbc865e68b714ea0bcf151d0cb82e58c4f46a7",
+    "psnr_db": 40.599164,
+    "ssim": 0.954256,
+    "picture_types": {
+      "I": {
+        "pictures": 2,
+        "packet_bytes": 177988,
+        "psnr_db": 42.11020369539948,
+        "luma_psnr_db": 41.27338622265647,
+        "chroma_u_psnr_db": 44.42937513816808,
+        "chroma_v_psnr_db": 44.560989598747796,
+        "mean_ssim": 0.9648415,
+        "qp_p10_p50_p90": [
+          26,
+          28,
+          28
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          null,
+          null,
+          null
+        ],
+        "macroblocks": 16320,
+        "macroblock_types": {
+          "i": 16320
+        },
+        "inter_partitions": {}
+      },
+      "B": {
+        "pictures": 58,
+        "packet_bytes": 958523,
+        "psnr_db": 39.898535480909146,
+        "luma_psnr_db": 38.76904742572273,
+        "chroma_u_psnr_db": 43.780712191052864,
+        "chroma_v_psnr_db": 43.84666259811742,
+        "mean_ssim": 0.949025275862069,
+        "qp_p10_p50_p90": [
+          34,
+          34,
+          34
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          34,
+          34,
+          34
+        ],
+        "macroblocks": 473280,
+        "macroblock_types": {
+          "<": 47518,
+          ">": 31529,
+          "D": 172965,
+          "d": 221268
+        },
+        "inter_partitions": {
+          " ": 252012
+        }
+      },
+      "P": {
+        "pictures": 60,
+        "packet_bytes": 2985218,
+        "psnr_db": 41.353821793933996,
+        "luma_psnr_db": 40.395011203640024,
+        "chroma_u_psnr_db": 44.288165751451075,
+        "chroma_v_psnr_db": 44.33865519489284,
+        "mean_ssim": 0.9589589166666667,
+        "qp_p10_p50_p90": [
+          28,
+          30,
+          30
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          26,
+          30,
+          30
+        ],
+        "macroblocks": 489600,
+        "macroblock_types": {
+          ">": 217058,
+          "I": 198926,
+          "S": 73616
+        },
+        "inter_partitions": {
+          " ": 217058
+        }
+      }
+    }
+  },
+  "mediana-size": {
+    "sha256": "e1cfa9f2cf02fb59628555752c05cc8b6bdc2fa44de075071ddd78994ff88d26",
+    "psnr_db": 37.86246,
+    "ssim": 0.927734,
+    "picture_types": {
+      "I": {
+        "pictures": 2,
+        "packet_bytes": 114410,
+        "psnr_db": 39.140810899781215,
+        "luma_psnr_db": 38.055459429706524,
+        "chroma_u_psnr_db": 42.66537697389779,
+        "chroma_v_psnr_db": 42.886842387640684,
+        "mean_ssim": 0.9417694999999999,
+        "qp_p10_p50_p90": [
+          30,
+          34,
+          34
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          null,
+          null,
+          null
+        ],
+        "macroblocks": 16320,
+        "macroblock_types": {
+          "i": 16320
+        },
+        "inter_partitions": {}
+      },
+      "B": {
+        "pictures": 58,
+        "packet_bytes": 326600,
+        "psnr_db": 37.2664074910634,
+        "luma_psnr_db": 35.96014121040806,
+        "chroma_u_psnr_db": 42.47639680577922,
+        "chroma_v_psnr_db": 42.56715465950397,
+        "mean_ssim": 0.9214306551724138,
+        "qp_p10_p50_p90": [
+          40,
+          40,
+          40
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          40,
+          40,
+          40
+        ],
+        "macroblocks": 473280,
+        "macroblock_types": {
+          "<": 38967,
+          ">": 22349,
+          "D": 78574,
+          "d": 333390
+        },
+        "inter_partitions": {
+          " ": 139890
+        }
+      },
+      "P": {
+        "pictures": 60,
+        "packet_bytes": 1419892,
+        "psnr_db": 38.485536030619244,
+        "luma_psnr_db": 37.301275263483596,
+        "chroma_u_psnr_db": 42.73147397248289,
+        "chroma_v_psnr_db": 42.808782222065595,
+        "mean_ssim": 0.9333601,
+        "qp_p10_p50_p90": [
+          34,
+          36,
+          36
+        ],
+        "non_skip_inter_qp_p10_p50_p90": [
+          32,
+          36,
+          36
+        ],
+        "macroblocks": 489600,
+        "macroblock_types": {
+          ">": 201532,
+          "I": 228928,
+          "S": 59140
+        },
+        "inter_partitions": {
+          " ": 201532
+        }
+      }
+    }
+  }
+}

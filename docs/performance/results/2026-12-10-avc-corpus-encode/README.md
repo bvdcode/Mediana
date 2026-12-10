@@ -72,6 +72,31 @@ presentation times, and the x264 bitstream settings confirm `mbtree=0`.
 [Control settings, complete output validation and measurements](bosphorus-high-x264-mbtree.jsonl) ·
 [x264 implementation](https://github.com/mirror/x264/blob/master/encoder/slicetype.c)
 
+### Picture quality and macroblock modes on Bosphorus
+
+The four outputs use identical picture types at every presentation position.
+The P-picture quality of the Mediana PSNR point is 0.46 dB above x264, while
+its B-picture quality is 0.22 dB below. Mediana uses 2.03× the x264 P payload
+and 3.14× the B payload. The table shows the coded modes on all 489,600
+macroblocks of the 60 P pictures in each output.
+
+| Encoder and point | I / P / B PSNR (dB) | P skipped | P Intra16 | P small intra | P split inter | P non-skip inter QP p10 / p50 / p90 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| x264, CRF 25 | 42.09 / 40.89 / 40.12 | 39.01% | 4.03% | 25.78% | 11.58% | 25 / 28 / 31 |
+| x264, MB-tree off at 40.594 dB | 43.44 / 41.04 / 40.11 | 38.48% | 4.19% | 26.64% | 11.69% | 25 / 28 / 31 |
+| Mediana, QP 30 | 42.11 / 41.35 / 39.90 | 15.04% | 40.63% | 0.00% | 0.00% | 26 / 30 / 30 |
+| Mediana, QP 36 | 39.14 / 38.49 / 37.27 | 12.08% | 46.76% | 0.00% | 0.00% | 32 / 36 / 36 |
+
+The `qp+mb_type` FFprobe trace from the single-threaded decoder supplies
+the 120×68 coded macroblock grid per picture. Small intra uses FFmpeg's
+`i` class. Split inter includes its `+`, `-` and `|` partition flags.
+The independent PSNR filter provides luma and chroma MSE in display order.
+Group PSNR is computed from mean sample MSE. All four output fingerprints,
+picture types and relative presentation timestamps match their corresponding
+comparison points. [Summary and fingerprints](bosphorus-high-mode-summary.json) ·
+[Per-picture counters and error](bosphorus-high-mode-pictures.jsonl) ·
+[FFmpeg diagnostic field definitions](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/mpegutils.c)
+
 ## CPU profile
 
 Four separate runs per selected workload sample the Native AOT leaf symbol
