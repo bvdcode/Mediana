@@ -18,6 +18,13 @@ namespace Mediana.Codecs.H264
             target.WriteInterPrediction(x, y, prediction);
         }
 
+        internal static void PredictSkip(H264Picture target, H264SliceHeader header, IReadOnlyList<H264ReferencePicture?> references,
+            int x, int y, scoped Span<byte> prediction)
+        {
+            (int motionX, int motionY) = H264MotionPrediction.Skip(target, x, y);
+            PredictPartition(target, header, references, x, y, 16, 16, 0, motionX, motionY, prediction);
+        }
+
         internal static H264Picture? FindStationaryReference(H264Picture target, H264SliceHeader header,
             IReadOnlyList<H264ReferencePicture?> references)
         {

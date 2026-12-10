@@ -17,6 +17,15 @@ namespace Mediana.Codecs.H264
             uniformPrediction = null;
             uniformValidated = false;
             strengths.Clear();
+            if (flags[address].HasFlag(H264MacroblockFlags.SwitchingSlice))
+            {
+                for (int edge = firstEdge; edge < 16; edge += edgeStep)
+                {
+                    byte strength = edge == 0 && (vertical || !picture.Layout.IsField) ? (byte)4 : (byte)3;
+                    strengths.Slice(edge, 4).Fill(strength);
+                }
+                return;
+            }
             int endEdge = 16;
             if (flags[address].HasFlag(H264MacroblockFlags.StationarySkip))
             {

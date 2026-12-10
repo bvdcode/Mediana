@@ -33,6 +33,8 @@ namespace Mediana.Formats.Video
         public int CabacInitIdc { get; init; }
         /// <summary>Nonnegative QP prime, including the luma bit-depth offset.</summary>
         public int Qp { get; init; }
+        public bool SwitchPrediction { get; init; }
+        public int SwitchingQp { get; init; }
         public int DeblockingIdc { get; init; }
         public int AlphaOffset { get; init; }
         public int BetaOffset { get; init; }

@@ -17,7 +17,8 @@ namespace Mediana.Codecs.H264
             int q = picture.BlockIndex(0, qx, qy);
             bool pField = picture.Grid.IsField(previous.Address);
             bool qField = picture.Grid.IsField(current.Address);
-            if (modes[p] != H264Picture.InterMode || modes[q] != H264Picture.InterMode)
+            if (modes[p] != H264Picture.InterMode || modes[q] != H264Picture.InterMode ||
+                ((flags[previous.Address] | flags[current.Address]) & H264MacroblockFlags.SwitchingSlice) != 0)
             {
                 return previous.Address != current.Address && (vertical || !pField && !qField) ? 4 : 3;
             }

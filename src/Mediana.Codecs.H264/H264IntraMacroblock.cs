@@ -27,7 +27,22 @@ namespace Mediana.Codecs.H264
             return (type - 1) / 12 * 15 + (chromaPattern << 4);
         }
 
-        public static void Read(ref H264BitReader bits, H264Picture target, H264SliceHeader header, int address, int type, ref int qp)
+        public static void ReadSi(ref H264BitReader bits, H264Picture target, H264SliceHeader header, int address, ref int qp)
+        {
+            int type = bits.ReadUe(26);
+            if (type == 0)
+            {
+                target.SetSwitchingIntra(address);
+                Read(ref bits, target, header, address, 0, ref qp, switching: true);
+            }
+            else
+            {
+                Read(ref bits, target, header, address, type - 1, ref qp);
+            }
+        }
+
+        public static void Read(ref H264BitReader bits, H264Picture target, H264SliceHeader header, int address, int type,
+            ref int qp, bool switching = false)
         {
             (int x, int y) = target.Grid.Position(address);
             if (type == 25)
@@ -71,7 +86,14 @@ namespace Mediana.Codecs.H264
                 qp = quantizer.ApplyDelta(qp, bits.ReadSe(quantizer.MinimumDelta, quantizer.MaximumDelta));
             }
             target.Quantizers[address] = (byte)qp;
-            H264IntraReconstruction.Read(ref bits, new H264CavlcResidualReader(target), target, header, x, y, type, chromaMode, pattern, qp);
+            if (switching)
+            {
+                H264SwitchingResiduals.ReadIntra(ref bits, target, header, x, y, chromaMode, pattern, qp);
+            }
+            else
+            {
+                H264IntraReconstruction.Read(ref bits, new H264CavlcResidualReader(target), target, header, x, y, type, chromaMode, pattern, qp);
+            }
         }
 
         internal static void ReadPcm(ref H264BitReader bits, H264Picture target, int x, int y)

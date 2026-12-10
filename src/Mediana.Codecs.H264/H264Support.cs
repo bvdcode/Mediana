@@ -36,9 +36,20 @@ namespace Mediana.Codecs.H264
             return header.Kind switch
             {
                 H264SliceKind.I or H264SliceKind.P or H264SliceKind.B => null,
-                H264SliceKind.Sp or H264SliceKind.Si => "SP and SI pictures are not supported yet.",
+                H264SliceKind.Sp or H264SliceKind.Si => GetSwitchingSupportReason(header),
                 _ => throw new ArgumentOutOfRangeException(nameof(header))
             };
+        }
+
+        private static string? GetSwitchingSupportReason(H264SliceHeader header)
+        {
+            if (header.Sequence.Profile != 88 || header.Picture.Cabac || header.Picture.Transform8x8 ||
+                header.Picture.ScalingLists is not null || header.Sequence.ScalingLists is not null ||
+                header.Sequence is not { ChromaFormat: 1, LumaBitDepth: 8, ChromaBitDepth: 8 })
+            {
+                return "H.264 SP and SI reconstruction requires Extended-profile 8-bit 4:2:0 with CAVLC and flat 4x4 scaling.";
+            }
+            return null;
         }
 
         public static string? GetUnsupportedReason(H264Configuration configuration, MediaValidationMode validationMode = MediaValidationMode.Compatible)

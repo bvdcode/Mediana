@@ -49,8 +49,12 @@ namespace Mediana.Codecs.H264
         {
             result.SetScaling(header.Picture);
             int qp = header.Qp;
+            if (header.Kind is H264SliceKind.Sp or H264SliceKind.Si)
+            {
+                result.HasSwitchingSlices = true;
+            }
             H264AdaptiveReferences? adaptive = null;
-            if (header.Layout.MacroblockAdaptiveFrameField && header.Kind == H264SliceKind.P)
+            if (header.Layout.MacroblockAdaptiveFrameField && header.Kind is H264SliceKind.P or H264SliceKind.Sp)
             {
                 adaptive = new(new(references, []));
             }
@@ -85,6 +89,13 @@ namespace Mediana.Codecs.H264
                     case H264SliceKind.I:
                         H264IntraMacroblock.Read(ref bits, result, header, address, bits.ReadUe(25), ref qp);
                         break;
+                    case H264SliceKind.Si:
+                        result.MacroblockFlags[address] |= H264MacroblockFlags.SwitchingSlice;
+                        H264IntraMacroblock.ReadSi(ref bits, result, header, address, ref qp);
+                        break;
+                    case H264SliceKind.Sp:
+                        result.MacroblockFlags[address] |= H264MacroblockFlags.SwitchingSlice;
+                        goto case H264SliceKind.P;
                     case H264SliceKind.P:
                         IReadOnlyList<H264ReferencePicture?> active = references;
                         if (adaptive is not null)
@@ -96,7 +107,7 @@ namespace Mediana.Codecs.H264
                         H264InterMacroblock.Read(ref bits, result, header, active, address, ref qp, skipped);
                         break;
                     default:
-                        throw new NotSupportedException("Only H.264 CAVLC I and P picture reconstruction is implemented.");
+                        throw new NotSupportedException("The H.264 slice kind has no supported reconstruction path here.");
                 }
             }
             bits.ReadTrailingBits();

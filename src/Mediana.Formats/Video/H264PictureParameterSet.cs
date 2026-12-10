@@ -10,5 +10,6 @@ namespace Mediana.Formats.Video
     {
         public H264ScalingLists? ScalingLists { get; init; }
         public H264SliceGroups? SliceGroups { get; init; }
+        public int InitialSwitchingQp { get; init; } = 26;
     }
 }

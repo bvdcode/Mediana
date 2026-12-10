@@ -32,9 +32,9 @@ namespace Mediana.Codecs.H264
             }
             hasSkipRuns = kind switch
             {
-                H264SliceKind.I => false,
-                H264SliceKind.P or H264SliceKind.B => true,
-                _ => throw new NotSupportedException("CAVLC reconstruction supports I, P and B slices.")
+                H264SliceKind.I or H264SliceKind.Si => false,
+                H264SliceKind.P or H264SliceKind.B or H264SliceKind.Sp => true,
+                _ => throw new NotSupportedException("The H.264 slice kind has no supported CAVLC cursor.")
             };
             this.firstMacroblock = firstMacroblock;
             adaptiveFields = layout.MacroblockAdaptiveFrameField;

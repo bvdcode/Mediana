@@ -9,11 +9,11 @@ namespace Mediana.Codecs.H264
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ValidateSequence(header);
-            if (header.Kind == H264SliceKind.I)
+            if (header.Kind is H264SliceKind.I or H264SliceKind.Si)
             {
                 return [];
             }
-            if (header.Kind != H264SliceKind.P)
+            if (header.Kind is not (H264SliceKind.P or H264SliceKind.Sp))
             {
                 throw new InvalidDataException("Invalid active H.264 P reference list.");
             }

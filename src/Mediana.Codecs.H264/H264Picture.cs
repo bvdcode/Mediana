@@ -44,9 +44,8 @@ namespace Mediana.Codecs.H264
             this.packedResiduals = packedResiduals;
             referenceLists = kind switch
             {
-                H264SliceKind.I or H264SliceKind.P => 1,
+                H264SliceKind.I or H264SliceKind.P or H264SliceKind.Sp or H264SliceKind.Si => 1,
                 H264SliceKind.B => 2,
-                H264SliceKind.Sp or H264SliceKind.Si => throw new NotSupportedException("SP and SI picture storage is not supported."),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
             Sequence = sequence;
@@ -159,6 +158,17 @@ namespace Mediana.Codecs.H264
         public Span<byte> Quantizers => Metadata.Slice(quantizersOffset, macroblocks);
         public Span<H264MacroblockFlags> MacroblockFlags =>
             MemoryMarshal.Cast<byte, H264MacroblockFlags>(Metadata.Slice(quantizersOffset + macroblocks, macroblocks));
+        internal bool HasSwitchingSlices { get; set; }
+        internal bool HasSwitchingIntra { get; private set; }
+
+        internal void SetSwitchingIntra(int address)
+        {
+            HasSwitchingIntra = true;
+            MacroblockFlags[address] |= H264MacroblockFlags.SwitchingIntra;
+        }
+
+        private bool IsSwitchingIntra(int address) =>
+            (MacroblockFlags[address] & H264MacroblockFlags.SwitchingIntra) != 0;
 
         private Span<byte> Metadata
         {
@@ -366,14 +376,15 @@ namespace Mediana.Codecs.H264
             return FirstMacroblock == 0 || (y >> 4) * Sequence.WidthInMbs + (x >> 4) >= FirstMacroblock;
         }
 
-        private bool IsAvailable(int x, int y, bool constrained)
+        private bool IsAvailable(int x, int y, bool constrained, bool allowSwitchingIntra = false)
         {
             if (!IsInCurrentSlice(x, y))
             {
                 return false;
             }
             byte mode = Modes[(y >> 2) * (Width >> 2) + (x >> 2)];
-            return mode < 128 && (!constrained || mode != InterMode);
+            return mode < 128 && (!constrained || (mode != InterMode &&
+                (!HasSwitchingIntra || allowSwitchingIntra || !IsSwitchingIntra(Grid.Address(x, y)))));
         }
     }
 }

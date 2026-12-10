@@ -45,7 +45,7 @@ namespace Mediana.Formats.Video
             }
             H264Quantizer quantizer = new(sequence.LumaBitDepth);
             int initialQp = bits.ReadSe(-26 - quantizer.Offset, 25) + 26;
-            bits.ReadSe(-26, 25);
+            int initialSwitchingQp = bits.ReadSe(-26, 25) + 26;
             int chromaOffset = bits.ReadSe(-12, 12);
             bool deblocking = bits.ReadFlag();
             bool constrained = bits.ReadFlag();
@@ -68,7 +68,8 @@ namespace Mediana.Formats.Video
                 referencesL0, referencesL1, weighted, biWeighted)
             {
                 ScalingLists = scaling,
-                SliceGroups = sliceGroups
+                SliceGroups = sliceGroups,
+                InitialSwitchingQp = initialSwitchingQp
             };
         }
     }

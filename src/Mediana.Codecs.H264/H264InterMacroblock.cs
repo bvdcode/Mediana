@@ -29,7 +29,15 @@ namespace Mediana.Codecs.H264
             if (skip)
             {
                 target.Quantizers[address] = (byte)qp;
-                H264InterPrediction.ReconstructSkip(target, header, references, x, y, prediction);
+                if (header.Kind == H264SliceKind.Sp)
+                {
+                    H264InterPrediction.PredictSkip(target, header, references, x, y, prediction);
+                    H264SwitchingResiduals.Read(ref bits, target, header, x, y, 0, qp, prediction);
+                }
+                else
+                {
+                    H264InterPrediction.ReconstructSkip(target, header, references, x, y, prediction);
+                }
                 return;
             }
             bool noSmallPartitions = H264InterPrediction.Read(ref bits, new H264CavlcPredictionReader(), target, header, references, x, y, type, prediction);
@@ -51,7 +59,14 @@ namespace Mediana.Codecs.H264
                 qp = quantizer.ApplyDelta(qp, bits.ReadSe(quantizer.MinimumDelta, quantizer.MaximumDelta));
             }
             target.Quantizers[address] = (byte)qp;
-            H264Residuals.ReadInter(ref bits, new H264CavlcResidualReader(target), target, header.Picture, x, y, pattern, qp, prediction);
+            if (header.Kind == H264SliceKind.Sp)
+            {
+                H264SwitchingResiduals.Read(ref bits, target, header, x, y, pattern, qp, prediction);
+            }
+            else
+            {
+                H264Residuals.ReadInter(ref bits, new H264CavlcResidualReader(target), target, header.Picture, x, y, pattern, qp, prediction);
+            }
         }
 
     }
