@@ -120,7 +120,9 @@ hevc-decode-itu-dependent-main,mp4-classic;hevc-main,decode,Complete 50-frame IT
 hevc-decode-itu-dependent-main-wavefront,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments and WPP,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
 hevc-decode-itu-dependent-main-tiles,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments and tiles,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
 hevc-decode-fate-dependent-main10-tiles,mp4-classic;hevc-main10,decode,Complete 16-frame FATE Main 10 sequence with dependent segments in tile-row order,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
+hevc-decode-xiph-crowd-main10-1080p,mp4-classic;hevc-main10,decode,Complete 120-frame Xiph Crowd Run 1080p50 Main 10 MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-short-interpolation/README.md
 hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
+hevc-encode-main10,mp4-classic;hevc-main10,encode,Xiph Crowd Run 1080p50 to HEVC Main 10 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-10-hevc-short-interpolation/README.md
 vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
 vp8-encode-video,webm-file;vp8,encode,Source sequence to VP8 WebM at comparable decoded quality,FFmpeg / libvpx,ordinary,results/2026-12-06-video-corpus/README.md
 vp9-decode-profile0,webm-file;vp9-p0,decode,Complete 50-frame FATE Akiyo VP9 Profile 0 WebM to native frame hashes,FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-video-formats/README.md
