@@ -1,0 +1,6 @@
+{"case": "vp9-dot-park-town-vp9-alpha", "frames": 100, "pts_mismatches": 0, "max_pts_error_ms": 0.0, "max_duration_error_ms": 0.0, "scalar_clock_unit": "exact rational seconds"}
+{"case": "vp9-dot-crowd-ducks-vp9-alpha", "frames": 100, "pts_mismatches": 0, "max_pts_error_ms": 0.0, "max_duration_error_ms": 0.0, "scalar_clock_unit": "exact rational seconds"}
+{"case": "vp9-dot-foreman-p1", "frames": 300, "pts_mismatches": 299, "max_pts_error_ms": 0.50019, "max_duration_error_ms": 0.366666, "scalar_clock_unit": "exact rational seconds"}
+{"case": "vp9-dot-bosphorus-p1", "frames": 120, "pts_mismatches": 119, "max_pts_error_ms": 0.333373, "max_duration_error_ms": 0.333333, "scalar_clock_unit": "exact rational seconds"}
+{"case": "vp9-dot-bosphorus-p2", "frames": 120, "pts_mismatches": 119, "max_pts_error_ms": 0.333373, "max_duration_error_ms": 0.333333, "scalar_clock_unit": "exact rational seconds"}
+{"case": "vp9-dot-bosphorus-p3", "frames": 120, "pts_mismatches": 119, "max_pts_error_ms": 0.333373, "max_duration_error_ms": 0.333333, "scalar_clock_unit": "exact rational seconds"}

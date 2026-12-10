@@ -407,3 +407,9 @@ vp9-alpha-fate-opaque-control,webm-file;vp9-p0,decode,FATE opaque intra-only con
 vp9-encode-alpha,webm-file;vp9-alpha,encode,Encode transparent source sequences to VP9 Profile 0 WebM at comparable color and alpha quality,FFmpeg / libvpx-vp9,heavy,
 vp8-avi-original,avi;vp8,decode,"Original FFmpeg Samples VP80, 1360×768 at 60 fps",FFmpeg 6.1.1 / libvpx,heavy,results/2026-12-10-avi-vpx/README.md
 vp9-avi-fixture,avi;vp9-p0,decode,"Independently encoded VP90, 96×64 at 12 fps",FFmpeg 6.1.1 / libvpx-vp9,ordinary,results/2026-12-10-avi-vpx/README.md
+vp9-dot-park-town-vp9-alpha,webm-file;vp9-alpha,decode,"Xiph alpha, 720p50, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-interpolation/README.md
+vp9-dot-crowd-ducks-vp9-alpha,webm-file;vp9-alpha,decode,"Xiph alpha, 1080p50, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-interpolation/README.md
+vp9-dot-foreman-p1,webm-file;vp9-p1,decode,"Xiph Foreman, CIF 8-bit 4:4:4, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-10-vp9-interpolation/README.md
+vp9-dot-bosphorus-p1,webm-file;vp9-p1,decode,"UVG Bosphorus, 720p 8-bit 4:4:4, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md
+vp9-dot-bosphorus-p2,webm-file;vp9-p2,decode,"UVG Bosphorus, 1080p 10-bit 4:2:0, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md
+vp9-dot-bosphorus-p3,webm-file;vp9-p3,decode,"UVG Bosphorus, 540p 12-bit 4:4:4, complete VP9 decode and native plane hashes",FFmpeg 6.1.1 VP9,heavy,results/2026-12-10-vp9-interpolation/README.md

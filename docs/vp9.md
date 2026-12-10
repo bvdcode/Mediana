@@ -49,6 +49,10 @@ The [WebM alpha comparisons](performance/results/2026-12-10-vp9-alpha/README.md)
 verify all four native planes, indexed seeks and independently coded Xiph
 720p50 and 1080p50 sequences.
 
+The [packed multiply-add comparisons](performance/results/2026-12-10-vp9-interpolation/README.md)
+cover fractional motion at eight, ten and twelve bits. All 225 original FATE
+VP9 WebM vectors retain their native picture hashes and timing.
+
 The [FATE Profile 0 inventory](performance/results/2026-12-06-vp9-fate-profile0/README.md)
 compares all 214 WebM inputs and 1,897 visible pictures with FFmpeg. It
 includes regression inputs for a retained segmentation map used by
