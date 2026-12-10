@@ -6,6 +6,7 @@ using Mediana.Codecs.Av1;
 using Mediana.Codecs.H264;
 using Mediana.Containers.Av1;
 using Mediana.Containers.Ogg;
+using Mediana.Core.Audio;
 
 namespace Mediana.OperationComparison
 {
@@ -158,11 +159,17 @@ namespace Mediana.OperationComparison
                     budget: long.MaxValue, engine: VideoCorpusEngine.Create(av1), allowUnknownDuration: true,
                     allowUnknownPresentationTime: true, outputKind: output);
             }
-            if (arguments.Length == 4 && arguments[0] == "audio-corpus")
+            if (arguments.Length == 4 && arguments[0] is "audio-corpus" or "audio-corpus-s32")
             {
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
-                return AudioComparison.RunAsync(arguments[1], arguments[2], writeFloatPcm: true, streamIndex: streamIndex);
+                AudioSampleFormat format = arguments[0] switch
+                {
+                    "audio-corpus" => AudioSampleFormat.Float32,
+                    "audio-corpus-s32" => AudioSampleFormat.Signed32,
+                    _ => throw new ArgumentOutOfRangeException(nameof(arguments))
+                };
+                return AudioComparison.RunAsync(arguments[1], arguments[2], format, streamIndex);
             }
             if (arguments.Length != 3)
             {
