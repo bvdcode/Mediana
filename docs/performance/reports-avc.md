@@ -4,6 +4,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Raw H.264 Main and High encoding on Xiph and UVG | FFmpeg 6.1.1 / libx264 `veryfast` | [Separate PSNR and payload-size calibrations, CPU, time, peak RSS and SSIM](results/2026-12-10-avc-corpus-encode/README.md) |
 | Complete MKV to faststart MP4 with adaptive H.264 and AAC | Mediana 0.1.75 and FFmpeg/libx264 `veryfast` at matched PSNR | [Elapsed time, CPU, peak RSS, file size and decoded quality](results/2026-12-04-mp4-adaptive/README.md) |
 | 5472×3648 H.264 AVI decode and sequential 720p MPEG-TS output | Mediana before and after decoder changes, plus FFmpeg 6.1.1 for decoding | [Elapsed time, CPU, peak RSS, decoded hashes and segment clocks](results/2026-12-05-avi-6k/README.md) |
 | 5472×3648 H.264 AVI decode under three seconds and sequential 720p MPEG-TS output | Previously optimized Mediana and FFmpeg 6.1.1 for decoding | [CAVLC and SIMD timing, peak RSS and output checks](results/2026-12-05-avi-3s/README.md) |
