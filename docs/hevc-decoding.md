@@ -29,8 +29,9 @@ suppressed according to H.265 random-access rules.
 
 The decoder supports I/P/B pictures, short/long-term reference selection,
 spatial/temporal motion prediction, merge and asymmetric partitions, explicit
-weights, fractional interpolation, transform residuals, deblocking, SAO, WPP,
-uniform/explicit tiles and multiple independent slices. Output is in display order, with source packet PTS
+weights, fractional interpolation, transform residuals, PCM coding units,
+deblocking, SAO, WPP, uniform/explicit tiles and multiple independent slices.
+Output is in display order, with source packet PTS
 and duration, conformance cropping, color labels and sample aspect ratio.
 `HevcRandomAccessInspector` validates slice headers independently of container
 key-frame flags.
@@ -76,6 +77,8 @@ and several transform/reference configurations. Repeated forward/reverse seeks,
 end-of-input, cancellation/reset, backpressure, timestamps and retained frame ownership are
 also checked. Independent HM-18.0 references cover 129,888 arithmetic bins, 1,280
 fractional predictions, 2,592 weighted predictions and 768 complete motion blocks.
+The [ITU Main 10 PCM comparison](performance/results/2026-12-10-hevc-itu-pcm/README.md)
+also verifies the complete native YUV digest and per-frame timing.
 
 The `hevc-aac-mebx.mov` fixture combines a 64×64 Main10 `testsrc2` encode
 at 4 fps with a 44.1 kHz AAC stereo sine wave. Three indexed `mebx` tracks

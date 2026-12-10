@@ -1,0 +1,58 @@
+{
+  "revision": "1b312012",
+  "mediana_sha256": "4cbb1bcf25b1d925c1e5e74ab217cf807f580fdbcdf2b9198b125e5abbeed39d",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-decode-itu-main10-pcm-regression",
+      "input": "itu-initqp-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "ITU HEVC INITQP_B_Main10_Sony_1, MP4 remux \u00b7 itu-initqp-main10.mp4 \u00b7 stream 0 \u00b7 hevc Main 10 yuv420p10le 416x240",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "mediana_before_pcm",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ffac30425edab8562ed7e02a7b3b19240f4e4942f8572234e22b9643cfeb9ab7"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-decode-itu-main10-pcm-regression",
+      "filename": "itu-initqp-main10.mp4",
+      "bytes": 409171,
+      "sha256": "ffac30425edab8562ed7e02a7b3b19240f4e4942f8572234e22b9643cfeb9ab7"
+    }
+  ]
+}
