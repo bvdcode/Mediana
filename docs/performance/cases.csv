@@ -354,3 +354,4 @@ vp9-decode-ivf-fate-resize,ivf;vp9-p0,decode,Complete 10-picture IVF decode on F
 av1-decode-ivf-fate-allintra,ivf;av1-main,decode,"Complete 39-picture IVF decode on FATE AV1 Main all-intra, 352×288",FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-10-ivf-fate/README.md
 av1-decode-ivf-bosphorus,ivf;av1-main,decode,"Complete 120-picture IVF decode on UVG Bosphorus AV1 Main 8-bit, 1920×1080",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-10-ivf-fate/README.md
 vp9-decode-ivf-bosphorus-p3,ivf;vp9-p3,decode,"Complete 120-picture IVF decode on UVG Bosphorus VP9 Profile 3 12-bit 4:4:4, 960×540",FFmpeg 6.1.1,heavy,results/2026-12-10-ivf-fate/README.md
+av1-decode-argon-stress-high-8k,av1-annexb;av1-high,decode,Complete 40-picture Argon Stress AV1 High 8-bit 4:4:4 decode at 8192×4352,AOMedia aomdec 3.8.2,heavy,results/2026-12-10-av1-argon-inventory/README.md

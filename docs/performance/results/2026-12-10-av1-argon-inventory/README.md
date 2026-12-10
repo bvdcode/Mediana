@@ -84,6 +84,22 @@ Argon. The repeats change both CPU type and decoder revision.
 [`test21383` repeat](stress-test21383.jsonl) · [Run metadata](stress-test21383.metadata.json) ·
 [`test82775` repeat](stress-test82775-check.json)
 
+### Paired 8K decode
+
+Three alternating fresh-process pairs decode all 40 pictures from
+`test82775` at 8192×4352 with 8-bit 4:4:4 sampling. Both programs use
+logical CPU 6 on an Intel Core i5-12450H. Mediana `a50b5c52` uses Linux
+x64 .NET 11 Native AOT and the `video-corpus-yuv-md5` operation.
+AOMedia `aomdec` 3.8.2 uses one thread, all layers and its native YUV
+MD5 output. Each of the six runs matches the Argon digest.
+
+| Engine | Median CPU | Median elapsed | Median peak RSS |
+| --- | ---: | ---: | ---: |
+| AOMedia aomdec | 75.828 s | 75.829 s | 1022.5 MB |
+| Mediana | 228.674 s | 229.723 s | 606.1 MB |
+
+[Measurements](stress-test82775-measurements.jsonl) · [Input and expected digest](stress-test82775-check.json)
+
 ## Large-scale tiles
 
 The archive contains 415 large-scale tile inputs and 156 large-scale tile
