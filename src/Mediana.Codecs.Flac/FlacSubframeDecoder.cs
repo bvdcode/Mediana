@@ -214,6 +214,23 @@ namespace Mediana.Codecs.Flac
             {
                 return reader.TryReadSigned(escapeBits, out residual);
             }
+            ulong folded;
+            if ((remainderPending || quotient != 0 || !reader.TryReadRice(riceParameter, out folded)) &&
+                !TryReadSplitRice(ref reader, cancellationToken, out folded))
+            {
+                return false;
+            }
+            if (folded > uint.MaxValue - 1)
+            {
+                throw new InvalidDataException("A FLAC residual exceeds the signed 32-bit range excluding its minimum value.");
+            }
+            residual = (long)(folded >> 1) ^ -(long)(folded & 1);
+            return true;
+        }
+
+        private bool TryReadSplitRice(ref FlacBitReader reader, CancellationToken cancellationToken, out ulong folded)
+        {
+            folded = 0;
             if (!remainderPending)
             {
                 if (!reader.TryReadUnary(ref quotient, (uint.MaxValue - 1) >> riceParameter, cancellationToken))
@@ -226,12 +243,7 @@ namespace Mediana.Codecs.Flac
             {
                 return false;
             }
-            ulong folded = ((ulong)quotient << riceParameter) | low;
-            if (folded > uint.MaxValue - 1)
-            {
-                throw new InvalidDataException("A FLAC residual exceeds the signed 32-bit range excluding its minimum value.");
-            }
-            residual = (long)(folded >> 1) ^ -(long)(folded & 1);
+            folded = ((ulong)quotient << riceParameter) | low;
             quotient = 0;
             remainderPending = false;
             return true;
