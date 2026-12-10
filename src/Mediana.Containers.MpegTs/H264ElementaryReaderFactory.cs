@@ -27,21 +27,7 @@ namespace Mediana.Containers.MpegTs
             ArgumentNullException.ThrowIfNull(allocator);
             cancellationToken.ThrowIfCancellationRequested();
             using WritableMediaBuffer header = allocator.Allocate(ProbeLength);
-            int read = 0;
-            while (read < ProbeLength && !CanRead(header.Span[..read]))
-            {
-                int count = await source.ReadAsync(header.Memory[read..], cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                if ((uint)count > (uint)(ProbeLength - read))
-                {
-                    throw new InvalidDataException("The source returned an invalid read length.");
-                }
-                if (count == 0)
-                {
-                    break;
-                }
-                read += count;
-            }
+            int read = await ElementaryVideoReader.ReadOpeningAsync(source, header.Memory, CanRead, cancellationToken).ConfigureAwait(false);
             ReadOnlySpan<byte> sequence = FindSequence(header.Span[..read]);
             if (sequence.IsEmpty)
             {
