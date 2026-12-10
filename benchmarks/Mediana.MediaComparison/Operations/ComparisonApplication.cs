@@ -15,6 +15,11 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
+            if (arguments.Length == 4 && arguments[0] == "av1-lossless-encode")
+            {
+                int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                return Av1EncodingComparison.RunAsync(arguments[1], arguments[2], frames);
+            }
             if (arguments.Length is 4 or 5 && arguments[0] == "h264-baseline-transcode")
             {
                 int bitRate = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);

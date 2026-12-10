@@ -270,6 +270,19 @@ Reuse the same arguments and output file to resume. The checkpoint records
 the selection and decoder fingerprints. The operation consumer can also
 write YUV1D through `video-corpus-av1-tiles-yuv1d input.obu output.yuv anchor-count`.
 
+## AV1 lossless encoder comparison
+
+```sh
+Mediana.OperationComparison av1-lossless-encode input.y4m output.obu 120
+```
+
+The operation reads the requested number of progressive 8-bit 4:2:0 frames
+through the same YUV4MPEG2 input as the H.264 comparison and writes complete
+low-overhead AV1 temporal units. It drains the public lossless encoder and
+checks that it releases all media storage. Compare the elementary stream
+bytes and measure the process with one logical CPU. Verify every output
+picture against the original YUV samples with an independent decoder.
+
 ## H.264 encoder comparison input
 
 The operation consumer accepts progressive, even-sized 8-bit YUV420 YUV4MPEG2 input
