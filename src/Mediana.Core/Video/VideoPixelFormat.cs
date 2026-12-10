@@ -51,6 +51,12 @@ namespace Mediana.Core.Video
         public static VideoPixelFormat Rgba32 { get; } = new("rgba32", new VideoPlaneFormat(1, 1, 4));
         /// <summary>Opaque black and white pixels packed MSB-first. Set bits are black; each row starts on a byte boundary.</summary>
         public static VideoPixelFormat Bilevel1 { get; } = new("bilevel1", new VideoPlaneFormat(8, 1, 1));
+        /// <summary>One plane of unsigned eight-bit luma samples.</summary>
+        public static VideoPixelFormat Gray8 { get; } = new("gray8", new VideoPlaneFormat(1, 1, 1));
+        /// <summary>One plane of ten-bit luma in the low bits of native-endian unsigned 16-bit words.</summary>
+        public static VideoPixelFormat Gray10 { get; } = new("gray10", new VideoPlaneFormat(1, 1, 2));
+        /// <summary>One plane of twelve-bit luma in the low bits of native-endian unsigned 16-bit words.</summary>
+        public static VideoPixelFormat Gray12 { get; } = new("gray12", new VideoPlaneFormat(1, 1, 2));
         /// <summary>Cyan, magenta, yellow and black ink coverage bytes: zero is no ink, 255 is full ink. No alpha channel.</summary>
         public static VideoPixelFormat Cmyk32 { get; } = new("cmyk32", new VideoPlaneFormat(1, 1, 4));
         /// <summary>Native-endian IEEE float32 red, green, blue and premultiplied alpha. RGB retains negative and HDR values.</summary>

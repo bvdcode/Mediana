@@ -61,7 +61,7 @@ namespace Mediana.Codecs.Hevc
             string? level = levelIdc != 0 ? (levelIdc / 30m).ToString("0.#", CultureInfo.InvariantCulture) : null;
             return new(sequence.VisibleWidth, sequence.VisibleHeight, chroma, sequence.BitDepth,
                 chroma == VideoChromaSampling.Monochrome ? null : sequence.BitDepth,
-                sampleAspectRatio: sequence.Video.AspectRatio, color: HevcVideoFormat.ReadColor(sequence.Video))
+                sampleAspectRatio: sequence.Video.AspectRatio, color: HevcVideoFormat.ReadColor(sequence))
             {
                 CodecProfile = new(profile, level),
                 PixelFormat = HevcVideoFormat.GetPixelFormat(sequence)

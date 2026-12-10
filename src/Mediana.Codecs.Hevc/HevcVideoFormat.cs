@@ -13,11 +13,11 @@ namespace Mediana.Codecs.Hevc
             VideoPixelFormat pixels = GetPixelFormat(sequence) ??
                 throw new NotSupportedException("The HEVC sample layout is not supported.");
             VideoInformation video = sequence.Video;
-            if (video.ChromaLocation != video.BottomChromaLocation)
+            if (sequence.ChromaFormat != 0 && video.ChromaLocation != video.BottomChromaLocation)
             {
                 throw new NotSupportedException("Different top and bottom chroma locations are not represented in progressive HEVC output.");
             }
-            VideoColorInfo labels = ReadColor(video);
+            VideoColorInfo labels = ReadColor(sequence);
             SampleAspectRatio? resolvedAspect = aspect is null ? video.AspectRatio : aspect.Resolve(video.AspectRatio);
             return new(sequence.VisibleWidth, sequence.VisibleHeight, pixels, labels, resolvedAspect, color);
         }
@@ -25,6 +25,9 @@ namespace Mediana.Codecs.Hevc
         internal static VideoPixelFormat? GetPixelFormat(SequenceParameters sequence) =>
             (sequence.ChromaFormat, sequence.BitDepth, sequence.Video.MatrixCoefficients) switch
             {
+                (0, 8, _) => VideoPixelFormat.Gray8,
+                (0, 10, _) => VideoPixelFormat.Gray10,
+                (0, 12, _) => VideoPixelFormat.Gray12,
                 (1, 8, _) => VideoPixelFormat.Yuv420P8,
                 (1, 10, _) => VideoPixelFormat.Yuv420P10,
                 (1, 12, _) => VideoPixelFormat.Yuv420P12,
@@ -40,16 +43,18 @@ namespace Mediana.Codecs.Hevc
                 _ => null
             };
 
-        internal static VideoColorInfo ReadColor(VideoInformation video)
+        internal static VideoColorInfo ReadColor(SequenceParameters sequence)
         {
-            ChromaLocation location = video.ChromaLocation switch
+            VideoInformation video = sequence.Video;
+            ChromaLocation location = (sequence.ChromaFormat, video.ChromaLocation) switch
             {
-                0 => ChromaLocation.Left,
-                1 => ChromaLocation.Center,
-                2 => ChromaLocation.TopLeft,
-                3 => ChromaLocation.Top,
-                4 => ChromaLocation.BottomLeft,
-                5 => ChromaLocation.Bottom,
+                (0, _) => ChromaLocation.Unspecified,
+                (_, 0) => ChromaLocation.Left,
+                (_, 1) => ChromaLocation.Center,
+                (_, 2) => ChromaLocation.TopLeft,
+                (_, 3) => ChromaLocation.Top,
+                (_, 4) => ChromaLocation.BottomLeft,
+                (_, 5) => ChromaLocation.Bottom,
                 _ => throw new InvalidDataException("Invalid HEVC chroma location.")
             };
             return new(CicpColorimetry.GetPrimaries(video.ColourPrimaries),
