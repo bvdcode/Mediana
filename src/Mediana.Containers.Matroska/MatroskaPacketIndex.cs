@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Memory;
 
 namespace Mediana.Containers.Matroska
@@ -16,6 +17,7 @@ namespace Mediana.Containers.Matroska
         private readonly Dictionary<ulong, int> trackNumbers;
         private readonly MatroskaIndexOptions options;
         private readonly MatroskaIndexBudget budget;
+        private int missingBlockDurations;
         private bool complete;
         private bool disposed;
 
@@ -82,7 +84,11 @@ namespace Mediana.Containers.Matroska
             }
             if (!header.IsSimpleBlock && track.Track.Timing.DefaultDurationNanoseconds is not null && extra.DurationTicks is null)
             {
-                throw new InvalidDataException("A Matroska BlockGroup with a track DefaultDuration requires BlockDuration.");
+                if (!options.ValidationMode.AllowsRecovery())
+                {
+                    throw new InvalidDataException("A Matroska BlockGroup with a track DefaultDuration requires BlockDuration.");
+                }
+                missingBlockDurations++;
             }
             long end = block.EndOffset ?? throw new InvalidDataException("An indexed Matroska block requires a known extent.");
             long payloadBytes = end - header.PayloadOffset;
@@ -106,6 +112,10 @@ namespace Mediana.Containers.Matroska
         internal void Complete()
         {
             EnsureBuilding();
+            if (missingBlockDurations != 0)
+            {
+                options.WarningHandler?.Invoke($"Accepted {missingBlockDurations} Matroska BlockGroup entries without BlockDuration on tracks that declare DefaultDuration.");
+            }
             complete = true;
         }
 

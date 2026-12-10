@@ -35,7 +35,7 @@ namespace Mediana.Containers.Matroska
         public Action<string>? WarningHandler { get; init; }
 
         internal MatroskaIndexOptions IndexOptions => new(MaxIndexBytes, MaxBlocks, MaxPacketsPerTrack,
-            MaxBlockHeaderBytes, MaxFrameBytes, VerifyMediaChecksums);
+            MaxBlockHeaderBytes, MaxFrameBytes, VerifyMediaChecksums, ValidationMode, WarningHandler);
         internal MatroskaMetadataLimits MetadataLimits => new(MaxTracks, MaxTextBytes, MaxElements);
 
         internal void Validate()

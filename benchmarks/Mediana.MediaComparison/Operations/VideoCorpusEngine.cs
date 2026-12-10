@@ -30,7 +30,7 @@ namespace Mediana.OperationComparison
     {
         internal static MediaEngine Create(Av1DecoderOptions? av1 = null) => new MediaEngineBuilder()
             .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
-            .AddContainer(new MatroskaReaderFactory())
+            .AddContainer(new MatroskaReaderFactory(new() { WarningHandler = Console.Error.WriteLine }))
             .AddContainer(new AviReaderFactory(new()
             {
                 ValidationMode = MediaValidationMode.Compatible,
