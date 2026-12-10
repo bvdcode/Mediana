@@ -138,6 +138,10 @@ hevc-rext-decode-itu-422p10,hevc-annexb;hevc-main422-10,decode,Complete ITU Main
 hevc-rext-decode-itu-444p8-ccp,hevc-annexb;hevc-main444,decode,"First complete coded video sequence of the ITU 8-bit 4:4:4 conformance stream, with CCP",FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-rext-decode-itu-444p10-ccp,hevc-annexb;hevc-main444-10,decode,"First complete coded video sequence of the ITU 10-bit 4:4:4 conformance stream, with CCP",FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-rext-decode-xiph-444p10,mp4-classic;hevc-main444-10,decode,Complete Xiph Crowd Run 720p50 4:4:4 10-bit MP4,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-rext-decode-itu-rdpcm,hevc-annexb;hevc-main444,decode,Complete 600-picture ITU 720p25 4:4:4 inter stream with explicit RDPCM,FFmpeg 6.1.1 HEVC,heavy,results/2026-12-10-hevc-rext-residual/README.md
+hevc-rext-decode-itu-tsctx,hevc-annexb;hevc-main444-10,decode,Complete nine-picture ITU 1080p 4:4:4 10-bit transform skip context stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext-residual/README.md
+hevc-rext-decode-itu-ccp-full,hevc-annexb;hevc-main444-10,decode,Complete nine-picture ITU 1080p 4:4:4 10-bit cross-component prediction stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext-residual/README.md
+hevc-rext-decode-itu-general-44410,hevc-annexb;hevc-main444-10,decode,Complete twelve-picture ITU 4:4:4 10-bit multi-sequence stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext-residual/README.md
 hevc-main422-10-encode,mp4-classic;hevc-main422-10,encode,Xiph Crowd Run 720p50 to HEVC Main 4:2:2 10 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-main444-encode,mp4-classic;hevc-main444,encode,Xiph Crowd Run 720p50 to HEVC Main 4:4:4 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-main444-10-encode,mp4-classic;hevc-main444-10,encode,Xiph Crowd Run 720p50 to HEVC Main 4:4:4 10 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md

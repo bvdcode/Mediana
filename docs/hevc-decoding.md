@@ -62,8 +62,10 @@ bits of native-endian unsigned 16-bit words. `GetRow` returns bytes. Use
 retain coded padding after cropping.
 
 The supported Range Extensions tools include coding-unit chroma QP offsets,
-cross-component residual prediction and the intra-reference smoothing switch.
-[Range Extensions coverage and measurements](performance/results/2026-12-10-hevc-rext/README.md)
+cross-component residual prediction, transform skip rotation and contexts,
+implicit and explicit RDPCM, persistent Rice adaptation, high-precision
+weighted offsets and the intra-reference smoothing switch.
+[Range Extensions coverage and measurements](performance/results/2026-12-10-hevc-rext-residual/README.md)
 Output/reference pictures share pixel storage; frame publication does not copy a
 picture. Each frame owns an independent lease which survives decoder reset or
 disposal. Applications must dispose frames individually.

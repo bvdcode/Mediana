@@ -61,3 +61,5 @@ completes, and both decoders stop on eight. The Mediana-only failures cover
 additional range-extension tools (12), component bit depths (12), high
 throughput profile 5 (9) and monochrome output (1).
 [ITU comparison and archive members](itu-coverage.jsonl)
+
+[Subsequent full-stream RExt coverage with transform skip, RDPCM and persistent Rice decoding](../2026-12-10-hevc-rext-residual/README.md)
