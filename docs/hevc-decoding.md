@@ -1,7 +1,7 @@
 # HEVC video decoding
 
 `Mediana.Codecs.Hevc` provides managed progressive HEVC Main/Main10 decoding for
-complete length-prefixed access units and an `hvcC` configuration. It uses the
+Annex B streams and complete length-prefixed access units with `hvcC`. It uses the
 same syntax, transforms, prediction and in-loop filters as HEIC reconstruction.
 It requires no native codec or external multimedia library.
 
@@ -11,6 +11,7 @@ Register `HevcDecoderFactory` alongside the required container readers:
 MediaEngine engine = new MediaEngineBuilder()
     .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
     .AddContainer(new MatroskaReaderFactory())
+    .AddContainer(new HevcElementaryReaderFactory())
     .AddVideoDecoder(new HevcDecoderFactory())
     .Build();
 
@@ -21,11 +22,17 @@ using VideoFrame? frame = await session.ReadFrameAsync();
 ```
 
 The namespaces are `Mediana`, `Mediana.Codecs.Hevc`, `Mediana.Containers.Mp4`,
-`Mediana.Containers.Matroska`, `Mediana.Core.Timing`, `Mediana.Core.Video` and
+`Mediana.Containers.Matroska`, `Mediana.Containers.MpegTs`, `Mediana.Core.Timing`, `Mediana.Core.Video` and
 `Mediana.IO`. To select the first frame at or after a target time, use
 `ReadFrameAtOrAfterAsync(target)` after seeking. A seek begins at a validated IRAP;
 required reference pictures are reconstructed and leading RASL pictures are
 suppressed according to H.265 random-access rules.
+
+For a raw `.hevc` or `.h265` file, register `HevcElementaryReaderFactory` from
+`Mediana.Containers.MpegTs` and read frames sequentially. Recognition finds a
+complete opening SPS in the first 4,096 bytes. The reader supplies forward-only
+bytes and the decoder assembles single-layer access units. Frames are returned in
+display order with unknown timestamps and durations. [Annex B measurements](performance/results/2026-12-10-hevc-annexb/README.md)
 
 The decoder supports I/P/B pictures, short/long-term reference selection,
 spatial/temporal motion prediction, merge and asymmetric partitions, explicit
@@ -61,6 +68,7 @@ CLI preview and animation commands register both AVC and HEVC decoding:
 ```text
 mediana -i input.mp4 preview.png
 mediana video preview input.mkv preview.webp --time-ms 10000
+mediana -i input.hevc preview.png
 ```
 
 One decoder instance is sequential; calls must not overlap. Drain ready output

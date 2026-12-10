@@ -91,9 +91,9 @@ avc-annexb,read,partial,partial,partial,planned,planned,partial,../../tests/Medi
 avc-annexb,write,partial,partial,partial,planned,planned,planned,../architecture.md
 avc-length,read,partial,partial,partial,planned,planned,planned,../architecture.md
 avc-length,write,partial,partial,partial,planned,planned,planned,../architecture.md
-hevc-annexb,read,planned,planned,planned,planned,planned,planned,
+hevc-annexb,read,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.Codecs.Hevc.Tests/HevcAnnexBTests.cs;../performance/results/2026-12-10-hevc-annexb/README.md
 hevc-annexb,write,planned,planned,planned,planned,planned,planned,
-hevc-length,read,planned,planned,planned,planned,planned,planned,
+hevc-length,read,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../../tests/Mediana.NativeTests/NativeHevcTests.cs;../performance/results/2026-12-10-hevc-sao/README.md
 hevc-length,write,planned,planned,planned,planned,planned,planned,
 vvc-annexb,read,planned,planned,planned,planned,planned,planned,
 vvc-annexb,write,planned,planned,planned,planned,planned,planned,

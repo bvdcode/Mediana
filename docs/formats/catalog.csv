@@ -45,8 +45,8 @@ ktx2-wrapper,Image and texture containers,KTX,Version 2 texture container,contai
 dds-wrapper,Image and texture containers,DDS,Legacy and DX10 texture headers,container,.dds,B,bmp-dds,
 avc-annexb,Elementary streams and packet representations,AVC,Annex B byte stream,framing,.h264 .264,A,h264,Reads forward-only elementary streams and assembles access units from byte fragments or MPEG-TS PES payloads. Elementary streams have no container clock. [Verification](../performance/results/2026-12-06-avc-itu/README.md).
 avc-length,Elementary streams and packet representations,AVC,Length-prefixed NAL units / avcC,framing,.avc,A,h264;iso-bmff,Configuration and packet syntax already shared by container and codec modules.
-hevc-annexb,Elementary streams and packet representations,HEVC,Annex B byte stream,framing,.h265 .265 .hevc,B,h265,
-hevc-length,Elementary streams and packet representations,HEVC,Length-prefixed NAL units / hvcC,framing,.hevc,B,h265;iso-bmff,HEIC configuration parsing is not a complete video elementary-stream reader.
+hevc-annexb,Elementary streams and packet representations,HEVC,Annex B byte stream,framing,.h265 .265 .hevc,B,h265,Forward-only elementary reading and single-layer access-unit assembly. [Verification](../performance/results/2026-12-10-hevc-annexb/README.md).
+hevc-length,Elementary streams and packet representations,HEVC,Length-prefixed NAL units / hvcC,framing,.hevc,B,h265;iso-bmff,Reads HEVC configuration and complete access units carried by MP4 and Matroska. [API](../hevc-decoding.md).
 vvc-annexb,Elementary streams and packet representations,VVC,Annex B byte stream,framing,.h266 .266 .vvc,C,h266,
 av1-obu,Elementary streams and packet representations,AV1,Low-overhead OBU stream,framing,.obu,A,av1,Forward-only read of sized OBUs grouped by temporal delimiters. [API](../av1-container-mapping.md#elementary-av1).
 av1-annexb,Elementary streams and packet representations,AV1,Annex B framing,framing,.av1,B,av1,

@@ -1,0 +1,414 @@
+{
+  "revision": "c182d980",
+  "mediana_sha256": "3fed529461808ee83bf9824781321e64b29ed45e77d4b18e03c1c1053987927b",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-annexb-decode-itu-main10-pcm",
+      "input": "DBLK_A_MAIN10_VIXS_4.bit",
+      "output_extension": ".framehash",
+      "description": "ITU Main 10 PCM, 8 pictures at 176x144",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "3a9089207bedddb0c8db28b410441e37d4cff5dd8301cb8ba7d2f75036e2d50c"
+    },
+    {
+      "id": "hevc-annexb-decode-itu-main10-initqp",
+      "input": "INITQP_B_Main10_Sony_1.bit",
+      "output_extension": ".framehash",
+      "description": "ITU Main 10 INITQP, 90 pictures at 416x240",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "47a3eeabb3896b0af8f60c7a32475d69047409d609a740ef8b65c50c36c01401"
+    },
+    {
+      "id": "hevc-annexb-decode-itu-main-wpp",
+      "input": "WPP_D_ericsson_MAIN_2.bit",
+      "output_extension": ".framehash",
+      "description": "ITU Main dependent WPP, 48 pictures at 64x240",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "30eec63f2324aa982fb91bd4c1c551c833c253ba711ee131aa9cc4d322398caf"
+    },
+    {
+      "id": "hevc-annexb-decode-fate-main-dslice",
+      "input": "DSLICE_B_HHI_5.bit",
+      "output_extension": ".framehash",
+      "description": "FATE Main dependent WPP, 50 pictures at 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "db582f1181f3b8ed3beeb32246a1a99123700dbdc3d3be4e1797032fcd46c486"
+    },
+    {
+      "id": "hevc-annexb-decode-fate-main10-tiles",
+      "input": "tile_row_order_dslice.hevc",
+      "output_extension": ".framehash",
+      "description": "FATE Main 10 dependent tiles, 16 pictures at 768x256",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "3dbd07a9541f03841c02ed9033fa717cabcce847efc5fd049e45e598992f2bb7"
+    },
+    {
+      "id": "hevc-annexb-decode-xiph-crowd-main10",
+      "input": "crowd-run-main10.hevc",
+      "output_extension": ".framehash",
+      "description": "Xiph Crowd Run Main 10, 120 pictures at 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "6775e7aa1d479f651205e6ac8a62c9dfeefee993ad00399994a74e0faf48d24a"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-annexb-decode-itu-main10-pcm",
+      "filename": "DBLK_A_MAIN10_VIXS_4.bit",
+      "bytes": 100467,
+      "sha256": "3a9089207bedddb0c8db28b410441e37d4cff5dd8301cb8ba7d2f75036e2d50c"
+    },
+    {
+      "case": "hevc-annexb-decode-itu-main10-initqp",
+      "filename": "INITQP_B_Main10_Sony_1.bit",
+      "bytes": 406866,
+      "sha256": "47a3eeabb3896b0af8f60c7a32475d69047409d609a740ef8b65c50c36c01401"
+    },
+    {
+      "case": "hevc-annexb-decode-itu-main-wpp",
+      "filename": "WPP_D_ericsson_MAIN_2.bit",
+      "bytes": 22474,
+      "sha256": "30eec63f2324aa982fb91bd4c1c551c833c253ba711ee131aa9cc4d322398caf"
+    },
+    {
+      "case": "hevc-annexb-decode-fate-main-dslice",
+      "filename": "DSLICE_B_HHI_5.bit",
+      "bytes": 379617,
+      "sha256": "db582f1181f3b8ed3beeb32246a1a99123700dbdc3d3be4e1797032fcd46c486"
+    },
+    {
+      "case": "hevc-annexb-decode-fate-main10-tiles",
+      "filename": "tile_row_order_dslice.hevc",
+      "bytes": 7605,
+      "sha256": "3dbd07a9541f03841c02ed9033fa717cabcce847efc5fd049e45e598992f2bb7"
+    },
+    {
+      "case": "hevc-annexb-decode-xiph-crowd-main10",
+      "filename": "crowd-run-main10.hevc",
+      "bytes": 7180014,
+      "sha256": "6775e7aa1d479f651205e6ac8a62c9dfeefee993ad00399994a74e0faf48d24a"
+    }
+  ],
+  "check": "Native sample size, SHA-256 and display order. Elementary input has no container timing."
+}

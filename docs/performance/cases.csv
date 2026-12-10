@@ -121,6 +121,12 @@ hevc-decode-itu-dependent-main-wavefront,mp4-classic;hevc-main,decode,Complete 5
 hevc-decode-itu-dependent-main-tiles,mp4-classic;hevc-main,decode,Complete 50-frame ITU 1080p Main sequence with dependent segments and tiles,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
 hevc-decode-fate-dependent-main10-tiles,mp4-classic;hevc-main10,decode,Complete 16-frame FATE Main 10 sequence with dependent segments in tile-row order,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-dependent/README.md
 hevc-decode-xiph-crowd-main10-1080p,mp4-classic;hevc-main10,decode,Complete 120-frame Xiph Crowd Run 1080p50 Main 10 MP4 to native frame hashes,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-short-interpolation/README.md
+hevc-annexb-decode-itu-main10-pcm,hevc-annexb;hevc-main10,decode,Complete ITU Main 10 PCM Annex B stream with eight pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
+hevc-annexb-decode-itu-main10-initqp,hevc-annexb;hevc-main10,decode,Complete ITU Main 10 INITQP Annex B stream with 90 pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
+hevc-annexb-decode-itu-main-wpp,hevc-annexb;hevc-main,decode,Complete ITU Main dependent WPP Annex B stream with 48 pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
+hevc-annexb-decode-fate-main-dslice,hevc-annexb;hevc-main,decode,Complete FATE Main dependent WPP Annex B stream with 50 pictures at 1080p,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
+hevc-annexb-decode-fate-main10-tiles,hevc-annexb;hevc-main10,decode,Complete FATE Main 10 tile-order Annex B stream with 16 pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
+hevc-annexb-decode-xiph-crowd-main10,hevc-annexb;hevc-main10,decode,Complete Xiph Crowd Run Main 10 1080p50 Annex B stream with 120 pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-annexb/README.md
 hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
 hevc-encode-main10,mp4-classic;hevc-main10,encode,Xiph Crowd Run 1080p50 to HEVC Main 10 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-10-hevc-short-interpolation/README.md
 vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
