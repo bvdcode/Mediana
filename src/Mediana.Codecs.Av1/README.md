@@ -19,22 +19,25 @@ in each temporal unit. `OutputAllSpatialLayers` returns every shown picture
 in spatial-layer order. These pictures share the input packet's timing. Drain
 all pending pictures before submitting the next packet.
 
-## Lossless video encoding
+## Video encoding
 
-Use `Av1LosslessEncoderFactory` directly or register it with
-`MediaEngineBuilder.AddVideoEncoder`. It takes progressive Gray8 or YUV420P8
-frames, including odd dimensions, and emits one independently decodable
-8-bit Main-profile packet per frame. All visible samples are preserved
-exactly. The encoder preserves the input presentation timestamp and duration,
-and decode order equals presentation order. Drain each packet before sending
-another frame.
+Use `Av1EncoderFactory` directly or register it with
+`MediaEngineBuilder.AddVideoEncoder`. The factory takes progressive Gray8 or
+YUV420P8 frames, including odd dimensions, and emits one independently decodable
+Main-profile packet per frame. It preserves the presentation timestamp and
+duration, and decode order equals presentation order. Drain each packet before
+sending another frame.
 
-Packets use low-overhead OBU framing with an in-band sequence header.
-`encoder.Stream` also contains the corresponding `av1C` configuration.
-The picture must fit in one AV1 tile with 64-pixel superblocks. Coding is
-all-intra and uses lossless 4×4 transforms. AV1's chroma-position field has
-no code for centered samples. Centered input is encoded with position marked
-unspecified and no sample resampling.
+The fixed quantizer index ranges from 0 to 255. Zero preserves every visible
+sample using reversible 4×4 transforms. Quantized encoding uses 8×8 luma and
+4×4 chroma DCTs, with DC, vertical and horizontal luma prediction. The
+picture must fit in one AV1 tile with 64-pixel superblocks.
+
+Packets include an in-band sequence header. `encoder.Stream` also contains
+the corresponding `av1C` configuration for classic or fragmented MP4.
+`Av1LosslessEncoderFactory` additionally emits temporal delimiters for
+concatenation into a raw low-overhead OBU stream. Centered chroma samples are
+preserved and their position is encoded as unspecified.
 
 ## Large-scale tile lists
 

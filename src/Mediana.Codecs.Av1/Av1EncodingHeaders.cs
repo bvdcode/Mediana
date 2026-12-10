@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Av1
         private const byte SizedFrameObu = 0x32;
         private readonly byte[] frame;
 
-        internal Av1EncodingHeaders(VideoFormat format, bool monochrome)
+        internal Av1EncodingHeaders(VideoFormat format, bool monochrome, int quantizerIndex)
         {
             if (format.Height > MaximumDimension || format.Width > MaximumDimension)
             {
@@ -61,16 +61,16 @@ namespace Mediana.Codecs.Av1
 
             (int renderWidth, int renderHeight) = RenderSize(format);
             Span<byte> frameHeader = stackalloc byte[12];
-            bytes = WriteKeyFrame(frameHeader, format.Width, format.Height, renderWidth, renderHeight, monochrome);
+            bytes = WriteKeyFrame(frameHeader, format.Width, format.Height, renderWidth, renderHeight, monochrome, quantizerIndex);
             frame = frameHeader[..bytes].ToArray();
         }
 
         internal Av1SequenceHeader Sequence { get; }
         internal byte[] Configuration { get; }
 
-        internal int StartPacket(Av1EncodedBuffer output)
+        internal int StartPacket(Av1EncodedBuffer output, bool temporalDelimiter)
         {
-            output.Write([0x12, 0]); // Temporal delimiter.
+            if (temporalDelimiter) { output.Write([0x12, 0]); }
             output.Write(Configuration.AsSpan(Av1CodecConfigurationRecord.HeaderBytes));
             output.WriteByte(SizedFrameObu);
             int sizeOffset = output.Length;
@@ -150,7 +150,8 @@ namespace Mediana.Codecs.Av1
             return bits.Finish();
         }
 
-        private static int WriteKeyFrame(Span<byte> destination, int width, int height, int renderWidth, int renderHeight, bool monochrome)
+        private static int WriteKeyFrame(Span<byte> destination, int width, int height, int renderWidth, int renderHeight,
+            bool monochrome, int quantizerIndex)
         {
             Av1HeaderBits bits = new(destination);
             bits.Flag(false); // show_existing_frame
@@ -169,7 +170,7 @@ namespace Mediana.Codecs.Av1
             bits.Flag(true); // uniform_tile_spacing_flag
             if (width > 64) { bits.Flag(false); } // increment_tile_cols_log2
             if (height > 64) { bits.Flag(false); } // increment_tile_rows_log2
-            bits.Write(0, 8); // base_q_idx
+            bits.Write(quantizerIndex, 8); // base_q_idx
             bits.Flag(false); // DeltaQYDc coded
             if (!monochrome)
             {
@@ -178,7 +179,14 @@ namespace Mediana.Codecs.Av1
             }
             bits.Flag(false); // using_qmatrix
             bits.Flag(false); // segmentation_enabled
-            bits.Flag(false); // reduced_tx_set
+            if (quantizerIndex != 0)
+            {
+                bits.Flag(false); // delta_q_present
+                bits.Write(0, 12); // loop_filter_level[0..1]
+                bits.Write(0, 4); // loop_filter_sharpness and loop_filter_delta_enabled
+                bits.Flag(false); // tx_mode_select
+            }
+            bits.Flag(quantizerIndex != 0); // reduced_tx_set
             return bits.Finish();
         }
 

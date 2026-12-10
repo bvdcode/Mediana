@@ -109,7 +109,7 @@ namespace Mediana.Codecs.Av1.Tests
             Assert.Equal(0, packets.AllocatedBytes);
         }
 
-        private static VideoFrame CreateFrame(VideoFormat format, TimeBase clock, MediaBufferAllocator allocator, int frame)
+        internal static VideoFrame CreateFrame(VideoFormat format, TimeBase clock, MediaBufferAllocator allocator, int frame)
         {
             PlaneLayout[] planes = format.CreateTightLayout();
             PlaneLayout last = planes[^1];

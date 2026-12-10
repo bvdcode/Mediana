@@ -6,8 +6,8 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Av1
 {
-    internal ref partial struct Av1LosslessTileEncoder(Av1EncodedBuffer destination, VideoFrame frame,
-        Av1SequenceHeader sequence, Span<ushort> cdfs, Span<byte> neighbors)
+    internal ref partial struct Av1IntraTileEncoder(Av1EncodedBuffer destination, VideoFrame frame,
+        Av1SequenceHeader sequence, int quantizerIndex, Span<ushort> cdfs, Span<byte> neighbors, Span<byte> edges)
     {
         private const int SuperblockSide = 16;
         private const int BlockSide = 2;
@@ -15,13 +15,18 @@ namespace Mediana.Codecs.Av1
         private const int PartitionSplit = 3;
         private const int DcMode = 0;
         private readonly Span<ushort> probabilities = cdfs;
-        private readonly Span<byte> contexts = neighbors;
+        private readonly Span<byte> contexts = neighbors[..CoefficientContextSize(sequence)];
+        private readonly Span<byte> codingContexts = neighbors[CoefficientContextSize(sequence)..];
+        private readonly Av1ReconstructionEdges reconstruction = new(edges, sequence);
+        private readonly int dcStep = Av1QuantizerTables.DcForDepth(8)[quantizerIndex];
+        private readonly int acStep = Av1QuantizerTables.AcForDepth(8)[quantizerIndex];
         private Av1SymbolWriter symbols = new(destination);
 
         internal void Encode(CancellationToken cancellationToken)
         {
-            Av1TileProbabilities.Initialize(probabilities, 0);
+            Av1TileProbabilities.Initialize(probabilities, quantizerIndex);
             contexts.Clear();
+            codingContexts.Clear();
             for (int row = 0; row < sequence.MiRows; row += SuperblockSide)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -48,7 +53,8 @@ namespace Mediana.Codecs.Av1
             if (side == BlockSide)
             {
                 symbols.WriteSymbol(Av1PartitionProbabilities.Get(probabilities, log, 0), PartitionNone);
-                WriteBlock(row, column);
+                if (quantizerIndex == 0) { WriteLosslessBlock(row, column); }
+                else { WriteQuantizedBlock(row, column); }
                 return;
             }
 
@@ -73,7 +79,7 @@ namespace Mediana.Codecs.Av1
             Partition(row + half, column + half, half);
         }
 
-        private void WriteBlock(int row, int column)
+        private void WriteLosslessBlock(int row, int column)
         {
             symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.SkipOffset, 3), 0);
             symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.IntraModeOffset, 14), DcMode);
@@ -83,18 +89,18 @@ namespace Mediana.Codecs.Av1
             }
 
             Span<int> coefficients = stackalloc int[16];
-            WriteTransform(0, column, row, coefficients);
-            WriteTransform(0, column + 1, row, coefficients);
-            WriteTransform(0, column, row + 1, coefficients);
-            WriteTransform(0, column + 1, row + 1, coefficients);
+            WriteLosslessTransform(0, column, row, coefficients);
+            WriteLosslessTransform(0, column + 1, row, coefficients);
+            WriteLosslessTransform(0, column, row + 1, coefficients);
+            WriteLosslessTransform(0, column + 1, row + 1, coefficients);
             if (!sequence.Monochrome)
             {
-                WriteTransform(1, column >> 1, row >> 1, coefficients);
-                WriteTransform(2, column >> 1, row >> 1, coefficients);
+                WriteLosslessTransform(1, column >> 1, row >> 1, coefficients);
+                WriteLosslessTransform(2, column >> 1, row >> 1, coefficients);
             }
         }
 
-        private void WriteTransform(int plane, int column, int row, scoped Span<int> coefficients)
+        private void WriteLosslessTransform(int plane, int column, int row, scoped Span<int> coefficients)
         {
             PlaneLayout layout = frame.Planes[plane];
             ReadOnlySpan<byte> samples = frame.Data.Span[layout.Offset..];
@@ -116,7 +122,7 @@ namespace Mediana.Codecs.Av1
             Span<byte> left = Left(plane);
             ref byte prior = ref left[row & (left.Length - 1)];
             ref byte top = ref Above(plane)[column];
-            byte state = WriteCoefficients(plane, coefficients, top, prior);
+            byte state = WriteCoefficients(plane, coefficients, top, prior, 2);
             top = state;
             prior = state;
         }
@@ -156,6 +162,10 @@ namespace Mediana.Codecs.Av1
             return plane == 0 ? 0 : sequence.MiColumns + SuperblockSide + (plane - 1) * (sequence.PlaneColumns(1) + SuperblockSide / 2);
         }
 
-        internal static int ContextSize(Av1SequenceHeader sequence) => (sequence.MiColumns + SuperblockSide) * (sequence.Monochrome ? 1 : 2);
+        private static int CoefficientContextSize(Av1SequenceHeader sequence) =>
+            (sequence.MiColumns + SuperblockSide) * (sequence.Monochrome ? 1 : 2);
+
+        internal static int ContextSize(Av1SequenceHeader sequence, int quantizerIndex) =>
+            CoefficientContextSize(sequence) + (quantizerIndex == 0 ? 0 : (sequence.MiColumns + SuperblockSide) / BlockSide);
     }
 }
