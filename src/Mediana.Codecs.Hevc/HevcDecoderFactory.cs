@@ -9,8 +9,9 @@ using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Hevc
 {
-    /// <summary>Decodes progressive HEVC Main/Main10 I/P/B pictures from complete length-prefixed access units or Annex B fragments.
-    /// Output preserves native eight/ten-bit YUV 4:2:0 samples, conformance cropping, color labels, SAR and packet timing.</summary>
+    /// <summary>Decodes progressive HEVC Main, Main 10 and supported Range Extensions pictures from length-prefixed
+    /// access units or Annex B fragments. Output preserves native eight/ten-bit samples, conformance cropping,
+    /// color labels, SAR and packet timing.</summary>
     public class HevcDecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
         private readonly HevcDecoderOptions options;

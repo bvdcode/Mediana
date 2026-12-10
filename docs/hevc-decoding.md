@@ -1,7 +1,8 @@
 # HEVC video decoding
 
-`Mediana.Codecs.Hevc` provides managed progressive HEVC Main/Main10 decoding for
-Annex B streams and complete length-prefixed access units with `hvcC`. It uses the
+`Mediana.Codecs.Hevc` decodes progressive HEVC Main, Main 10 and supported
+Range Extensions pictures from Annex B streams and length-prefixed access units
+with `hvcC`. It uses the
 same syntax, transforms, prediction and in-loop filters as HEIC reconstruction.
 It requires no native codec or external multimedia library.
 
@@ -54,10 +55,15 @@ Dolby Vision Profile 8.4 sources can therefore decode as their HLG base layer.
 QuickTime `mebx` tracks alongside the video retain their sample description and
 native packets as indexed data streams.
 
-Eight-bit output uses `VideoPixelFormat.Yuv420P8`. Ten-bit output uses
-`VideoPixelFormat.Yuv420P10`: planar Y/Cb/Cr, 4:2:0, low ten bits of native-endian
-unsigned 16-bit words. `GetRow` returns bytes; use `MemoryMarshal.Cast<byte, ushort>`
-to read ten-bit samples. Plane stride can retain coded padding after cropping.
+Output preserves planar 4:2:0, 4:2:2 and 4:4:4 Y/Cb/Cr. A 4:4:4 sequence
+with the RGB matrix uses G/B/R plane order. Ten-bit samples occupy the low ten
+bits of native-endian unsigned 16-bit words. `GetRow` returns bytes. Use
+`MemoryMarshal.Cast<byte, ushort>` to read ten-bit samples. Plane stride can
+retain coded padding after cropping.
+
+The supported Range Extensions tools include coding-unit chroma QP offsets,
+cross-component residual prediction and the intra-reference smoothing switch.
+[Range Extensions coverage and measurements](performance/results/2026-12-10-hevc-rext/README.md)
 Output/reference pictures share pixel storage; frame publication does not copy a
 picture. Each frame owns an independent lease which survives decoder reset or
 disposal. Applications must dispose frames individually.

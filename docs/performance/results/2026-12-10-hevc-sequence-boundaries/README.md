@@ -67,3 +67,5 @@ extensions (6), range-extension tools (5), sample bit depths (4), profile 5
 [H.265 §7.4.4 and Annex A](https://www.itu.int/rec/T-REC-H.265)
 
 [Per-input hashes, output counts and diagnostics](coverage.jsonl)
+
+[FATE recheck with 4:2:2 and ITU Range Extensions coverage](../2026-12-10-hevc-rext/README.md)

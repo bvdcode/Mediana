@@ -133,6 +133,14 @@ hevc-annexb-decode-itu-bumping,hevc-annexb;hevc-main,decode,Complete ITU HEVC Ma
 hevc-annexb-decode-fate-rap,hevc-annexb;hevc-main,decode,Complete FATE HEVC stream with CRA following EOS and 80 output pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-sequence-boundaries/README.md
 hevc-annexb-decode-fate-nooutprior,hevc-annexb;hevc-main,decode,Complete FATE HEVC stream with CRA output suppression and 40 output pictures,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-sequence-boundaries/README.md
 hevc-annexb-decode-fate-deltaqp,hevc-annexb;hevc-main,decode,Complete 96-picture FATE HEVC stream with random delta QP and EOS/EOB at 1920x1088,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-sequence-boundaries/README.md
+hevc-rext-decode-fate-422p10,hevc-annexb;hevc-main422-10,decode,Complete FATE Main 4:2:2 10 inter stream with CU chroma QP offsets,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-rext-decode-itu-422p10,hevc-annexb;hevc-main422-10,decode,Complete ITU Main 4:2:2 10 conformance revision 2,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-rext-decode-itu-444p8-ccp,hevc-annexb;hevc-main444,decode,"First complete coded video sequence of the ITU 8-bit 4:4:4 conformance stream, with CCP",FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-rext-decode-itu-444p10-ccp,hevc-annexb;hevc-main444-10,decode,"First complete coded video sequence of the ITU 10-bit 4:4:4 conformance stream, with CCP",FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-rext-decode-xiph-444p10,mp4-classic;hevc-main444-10,decode,Complete Xiph Crowd Run 720p50 4:4:4 10-bit MP4,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-main422-10-encode,mp4-classic;hevc-main422-10,encode,Xiph Crowd Run 720p50 to HEVC Main 4:2:2 10 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-main444-encode,mp4-classic;hevc-main444,encode,Xiph Crowd Run 720p50 to HEVC Main 4:4:4 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
+hevc-main444-10-encode,mp4-classic;hevc-main444-10,encode,Xiph Crowd Run 720p50 to HEVC Main 4:4:4 10 MP4 at comparable decoded quality,FFmpeg 6.1.1 / libx265,ordinary,results/2026-12-10-hevc-rext/README.md
 hevc-encode-main,mp4-classic;hevc-main,encode,Source sequence to HEVC Main MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-06-video-corpus/README.md
 hevc-encode-main10,mp4-classic;hevc-main10,encode,Xiph Crowd Run 1080p50 to HEVC Main 10 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-10-hevc-short-interpolation/README.md
 vp8-decode-dash-webm,webm-file;vp8,decode,Complete 812-frame 320×240 VP8 WebM to native frame hashes,FFmpeg 6.1.1 VP8,ordinary,results/2026-12-06-video-corpus/README.md
