@@ -1,0 +1,227 @@
+{
+  "revision": "8f5bb0ad",
+  "mediana_sha256": "1ba6fdbee984f110cfd04d6c328f67f085f88270c9a74c5f3adc0064781dfc15",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-fate-raw-obu-rgb",
+      "input": "av1/still_picture_rgb.obu",
+      "output_extension": ".framehash",
+      "description": "FATE high-profile still RGB AV1 OBU",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-f",
+          "obu",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gbrp",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "b985236fc7f9fa699152c387730c3c8e0e6821c54716d6f6b2caf5880c64a8e6"
+    },
+    {
+      "id": "av1-decode-fate-annexb",
+      "input": "av1/annexb.obu",
+      "output_extension": ".framehash",
+      "description": "FATE Annex B AV1 Main",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-f",
+          "av1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "54c14bed7e34c54f6eda5d124e6752ddd94910ff3ea5066fb42f6d20f667b5bb"
+    },
+    {
+      "id": "av1-decode-fate-matroska-base",
+      "input": "lcevc/L_AV1_854x480p_8bit8bit_2D_dd.mkv",
+      "output_extension": ".framehash",
+      "description": "FATE Matroska AV1 base pictures with per-block enhancement data",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-f",
+          "matroska",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "54af52ad1620dcc31f90ec65aeacfe28c6457bfd357a5f60940b047d3d9ce3a2"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-fate-raw-obu-rgb",
+      "filename": "av1/still_picture_rgb.obu",
+      "bytes": 8621,
+      "sha256": "b985236fc7f9fa699152c387730c3c8e0e6821c54716d6f6b2caf5880c64a8e6"
+    },
+    {
+      "case": "av1-decode-fate-annexb",
+      "filename": "av1/annexb.obu",
+      "bytes": 26590,
+      "sha256": "54c14bed7e34c54f6eda5d124e6752ddd94910ff3ea5066fb42f6d20f667b5bb"
+    },
+    {
+      "case": "av1-decode-fate-matroska-base",
+      "filename": "lcevc/L_AV1_854x480p_8bit8bit_2D_dd.mkv",
+      "bytes": 100722,
+      "sha256": "54af52ad1620dcc31f90ec65aeacfe28c6457bfd357a5f60940b047d3d9ce3a2"
+    }
+  ]
+}

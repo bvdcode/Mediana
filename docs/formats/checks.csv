@@ -7,7 +7,7 @@ mov,read,partial,partial,partial,planned,planned,planned,../architecture.md;../.
 mov,write,planned,planned,planned,planned,planned,planned,
 3gp,read,planned,planned,planned,planned,planned,planned,
 3gp,write,planned,planned,planned,planned,planned,planned,
-matroska-indexed,read,partial,partial,partial,planned,planned,partial,../matroska-ebml.md;../../tests/Mediana.Tests/Data/Matroska/README.md
+matroska-indexed,read,partial,partial,partial,planned,planned,partial,../matroska-ebml.md;../../tests/Mediana.Tests/Data/Matroska/README.md;../performance/results/2026-12-10-av1-fate-framing/README.md
 matroska-indexed,write,planned,planned,planned,planned,planned,planned,
 matroska-live,read,planned,planned,planned,planned,planned,planned,
 matroska-live,write,planned,planned,planned,planned,planned,planned,
@@ -97,9 +97,9 @@ hevc-length,read,partial,partial,partial,partial,partial,partial,../hevc-decodin
 hevc-length,write,planned,planned,planned,planned,planned,planned,
 vvc-annexb,read,planned,planned,planned,planned,planned,planned,
 vvc-annexb,write,planned,planned,planned,planned,planned,planned,
-av1-obu,read,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-av1-obu/README.md
+av1-obu,read,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-av1-obu/README.md;../performance/results/2026-12-10-av1-fate-framing/README.md
 av1-obu,write,planned,planned,planned,planned,planned,planned,
-av1-annexb,read,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-av1-annexb/README.md;../performance/results/2026-12-09-av1-argon-core/README.md
+av1-annexb,read,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-06-av1-annexb/README.md;../performance/results/2026-12-09-av1-argon-core/README.md;../performance/results/2026-12-10-av1-fate-framing/README.md
 av1-annexb,write,planned,planned,planned,planned,planned,planned,
 mpeg2-elementary,read,partial,partial,partial,planned,planned,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../performance/results/2026-12-06-mpeg2-elementary/README.md;../performance/results/2026-12-06-mpeg2-fields/README.md
 mpeg2-elementary,write,planned,planned,planned,planned,planned,planned,
