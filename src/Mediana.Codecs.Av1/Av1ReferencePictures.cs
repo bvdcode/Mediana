@@ -16,6 +16,13 @@ namespace Mediana.Codecs.Av1
 
         internal Av1StoredPicture Get(int index) => pictures[index] ?? throw new InvalidDataException("The AV1 reference picture has not been initialized.");
 
+        internal Av1StoredPicture? ExchangeTileReference(int index, Av1StoredPicture? replacement)
+        {
+            Av1StoredPicture? previous = pictures[index];
+            pictures[index] = replacement;
+            return previous;
+        }
+
         internal int Expired(int frameId, int idBits, int deltaBits)
         {
             if (idBits == 0) { return 0; }
