@@ -9,5 +9,15 @@
   "ffmpeg": "6.1.1 single-threaded decode and raw output",
   "mediana_sha256": "d14450b5ec684a290e559923801a42c2e4ac69b94a2010adfc4221609ebff5e0",
   "baseline_sha256": "f3d3447b73d41ae765e97a08c27de5492aae92bf469f4aefb01b22f746a8fef5",
-  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41"
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "padded_pps_mp4": {
+    "mediana_revision": "555343fb",
+    "mediana_sha256": "039db960496b54e997a256d1a90b50f59f9cacd312dda96f00291282c71869d5",
+    "source": "MR4_TANDBERG_C.264",
+    "ffmpeg_stream_copy": "mp4-remux.json",
+    "avcc_pps_hex": "28d960662000",
+    "first_pts_seconds": "0",
+    "frame_rate": 25,
+    "decoded_frames": 300
+  }
 }

@@ -15,7 +15,7 @@
 | H.264 Fast/CABAC encode at measured PSNR points | FFmpeg 6.1.1 with libx264 Main/CABAC and default `veryfast` | [CPU, elapsed time, peak RSS, output size and PSNR](results/2026-12-01-cabac/README.md) |
 | Complete ITU AVC Annex B vectors from Constrained Baseline through High 4:2:2 | FFmpeg 6.1.1 and packaged reconstructed YUV | [CPU, elapsed time, peak RSS and native frame checks](results/2026-12-06-avc-itu/README.md) |
 | Monochrome H.264 on ITU AVC and ten-bit MP4 | FFmpeg 6.1.1 and packaged reconstructed YUV | [Native luma, frame timing, paired measurements and colour regression](results/2026-12-10-avc-monochrome/README.md) |
-| Permitted AVC frame number gaps on all three ITU TANDBERG inputs | FFmpeg 6.1.1, packaged reconstructed YUV and earlier Mediana | [900 matching original pictures, AVI timing and paired measurements](results/2026-12-10-avc-frame-number-gaps/README.md) |
+| Permitted AVC frame number gaps on all three ITU TANDBERG inputs | FFmpeg 6.1.1, packaged reconstructed YUV and earlier Mediana | [900 matching original pictures, AVI and MP4 timing, and paired measurements](results/2026-12-10-avc-frame-number-gaps/README.md) |
 | ITU AVC Professional Profiles | FFmpeg 6.1.1 | [38-stream inventory and four paired High 10 / High 4:2:2 Intra measurements](results/2026-12-06-avc-itu-professional/README.md) |
 | ITU AVC 14-bit 4:4:4 with jointly coded planes | FFmpeg 6.1.1 | [CAVLC Intra, High 4:4:4 Intra and Predictive decode](results/2026-12-06-avc-itu-444-14bit/README.md) |
 | FATE 9-bit AVC 4:2:0, 4:2:2 and 4:4:4 | FFmpeg 6.1.1 | [Native samples, stream reinitialization and paired decode performance](results/2026-12-06-avc-fate-9bit/README.md) |

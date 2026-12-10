@@ -31,6 +31,31 @@ rawvideo output thread. Values are medians.
 | MR5_TANDBERG_C | 382,496 | 300 | 115.1 ms / 116.5 ms / 60.4 MB | 99.8 ms / 100.8 ms / 22.4 MB |
 | MR4 remuxed to AVI | 395,174 | 300 | 114.9 ms / 116.4 ms / 60.1 MB | 97.2 ms / 98.1 ms / 23.3 MB |
 
+## MP4 with zero padding after the PPS
+
+FFmpeg stream copy puts one extra `00` byte at the end of the PPS in `avcC`.
+Mediana compatible mode reports this padding once and decodes the complete
+MP4. Strict mode rejects the padding. Tests also check that compatibility
+rejects a nonzero suffix and preserves an extended PPS.
+
+All 300 native pictures, PTS and frame durations match FFmpeg. The MP4 PTS
+start at zero and advance at 25 Hz. Its coded packets preserve the original
+MR4 bitstream in decoding order. The presentation mapping comes from matching
+the byte positions of original Annex B packets and decoded frame records from
+`ffprobe`. CLI PNG output is 176×144 and the conversion reports the PPS warning.
+
+| Input | Encoded bytes | Pictures | FFmpeg CPU / elapsed / peak RSS | Mediana CPU / elapsed / peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| MR4 remuxed to MP4 | 385,982 | 300 | 99.2 ms / 100.1 ms / 59.3 MB | 87.9 ms / 88.4 ms / 22.9 MB |
+
+[Packet presentation mapping and FFmpeg filter](mp4-remux.json)
+
+```sh
+filter=$(python3 -c 'import json; print(json.load(open("mp4-remux.json"))["bitstream_filter"])')
+ffmpeg -v error -xerror -i MR4_TANDBERG_C.264 -map 0:v:0 -an -c copy \
+  -bsf:v "$filter" -avoid_negative_ts disabled -movflags +faststart mr4-presentation.mp4
+```
+
 ## Previously supported streams
 
 The two decoder builds produce identical frame hash output in the timing controls.
