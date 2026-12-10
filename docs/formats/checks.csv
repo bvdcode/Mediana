@@ -19,7 +19,7 @@ ogg,read,partial,partial,partial,partial,partial,planned,../ogg-reading.md;../..
 ogg,write,planned,planned,planned,planned,planned,planned,
 ogg-chained,read,partial,partial,partial,planned,planned,planned,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggReaderTests.cs
 ogg-chained,write,planned,planned,planned,planned,planned,planned,
-avi,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md;../performance/results/2026-12-06-avi-layout/README.md;../performance/results/2026-12-06-avi-vop-clock/README.md
+avi,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md;../performance/results/2026-12-06-avi-layout/README.md;../performance/results/2026-12-06-avi-vop-clock/README.md;../performance/results/2026-12-10-avi-vpx/README.md
 avi,write,planned,planned,planned,planned,planned,planned,
 avi-opendml,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md
 avi-opendml,write,planned,planned,planned,planned,planned,planned,
@@ -423,11 +423,11 @@ vvc-main444,decode,planned,planned,planned,planned,planned,planned,
 vvc-main444,encode,planned,planned,planned,planned,planned,planned,
 vvc-multilayer,decode,planned,planned,planned,planned,planned,planned,
 vvc-multilayer,encode,planned,planned,planned,planned,planned,planned,
-vp8,decode,partial,partial,partial,partial,partial,partial,../vp8.md;../../tests/Mediana.Tests/Data/Vp8/README.md;../performance/results/2026-12-10-vp8-fate-alpha/README.md;../performance/results/2026-12-10-vp8-motion/README.md;../performance/results/2026-12-10-vp8-loop-filter/README.md
+vp8,decode,partial,partial,partial,partial,partial,partial,../vp8.md;../../tests/Mediana.Tests/Data/Vp8/README.md;../performance/results/2026-12-10-vp8-fate-alpha/README.md;../performance/results/2026-12-10-vp8-motion/README.md;../performance/results/2026-12-10-vp8-loop-filter/README.md;../performance/results/2026-12-10-avi-vpx/README.md
 vp8,encode,planned,planned,planned,planned,planned,planned,
 vp8-alpha,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-10-vp8-fate-alpha/README.md;../vp8.md;../performance/results/2026-12-10-vp8-luma-alpha/README.md;../performance/results/2026-12-10-vp8-motion/README.md;../performance/results/2026-12-10-vp8-loop-filter/README.md
 vp8-alpha,encode,planned,planned,planned,planned,planned,planned,
-vp9-p0,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-06-video-formats/README.md
+vp9-p0,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-06-video-formats/README.md;../performance/results/2026-12-10-avi-vpx/README.md
 vp9-p0,encode,planned,planned,planned,planned,planned,planned,
 vp9-alpha,decode,partial,partial,partial,partial,partial,partial,../vp9.md;../performance/results/2026-12-10-vp9-alpha/README.md
 vp9-alpha,encode,planned,planned,planned,planned,planned,planned,

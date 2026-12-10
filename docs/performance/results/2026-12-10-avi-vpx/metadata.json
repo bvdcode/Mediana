@@ -1,0 +1,154 @@
+{
+  "revision": "3eb69deb",
+  "mediana_sha256": "1b5e203f359e2b8f0836d0e71597007c7ad2dd43ef2033242337bc14f98dff93",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp8-avi-original",
+      "description": "Original FFmpeg Samples VP80 AVI, 1360x768 at 60 fps",
+      "input": "vp8OggVorbis1.avi",
+      "input_sha256": "713569dac3991e0b51f8a46d28e1c7a3ee5ebd2369a0c3209664ac1d334ffa88",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    },
+    {
+      "id": "vp9-avi-fixture",
+      "description": "Independently encoded VP90 AVI, 96x64 at 12 fps",
+      "input": "opaque-vp9.avi",
+      "input_sha256": "8d628352b1f97ace993c6fb4af42b829df47d3208202fcac71aff3326ef74673",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp8-avi-original",
+      "filename": "vp8OggVorbis1.avi",
+      "bytes": 772500,
+      "sha256": "713569dac3991e0b51f8a46d28e1c7a3ee5ebd2369a0c3209664ac1d334ffa88"
+    },
+    {
+      "case": "vp9-avi-fixture",
+      "filename": "opaque-vp9.avi",
+      "bytes": 13786,
+      "sha256": "8d628352b1f97ace993c6fb4af42b829df47d3208202fcac71aff3326ef74673"
+    }
+  ]
+}

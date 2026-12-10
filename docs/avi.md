@@ -52,6 +52,7 @@ index because these streams decode in display order.
 `VP80` and `VP90` use the shared [VP8](vp8.md) and [VP9](vp9.md)
 access-unit formats. Each variable-size video chunk carries one access unit.
 Visible pictures use the AVI stream clock. [AVI FourCC mappings](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavformat/riff.c)
+[VP8 and VP9 measurements](performance/results/2026-12-10-avi-vpx/README.md)
 
 PAL and NTSC DV25 Type-2 `dvsd` tracks use the [DV decoder](dv.md). Every DV video
 packet is independently accessible. OpenDML `vprp` describes display geometry

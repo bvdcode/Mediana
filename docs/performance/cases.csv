@@ -405,3 +405,5 @@ vp9-alpha-xiph-720,webm-file;vp9-alpha,decode,"Xiph Park Joy and Old Town Cross,
 vp9-alpha-xiph-1080,webm-file;vp9-alpha,decode,"Xiph Crowd Run and Ducks Take Off, 1080p50",FFmpeg 6.1.1 / libvpx-vp9,heavy,results/2026-12-10-vp9-alpha/README.md
 vp9-alpha-fate-opaque-control,webm-file;vp9-p0,decode,FATE opaque intra-only control,FFmpeg 6.1.1 / libvpx-vp9,ordinary,results/2026-12-10-vp9-alpha/README.md
 vp9-encode-alpha,webm-file;vp9-alpha,encode,Encode transparent source sequences to VP9 Profile 0 WebM at comparable color and alpha quality,FFmpeg / libvpx-vp9,heavy,
+vp8-avi-original,avi;vp8,decode,"Original FFmpeg Samples VP80, 1360×768 at 60 fps",FFmpeg 6.1.1 / libvpx,heavy,results/2026-12-10-avi-vpx/README.md
+vp9-avi-fixture,avi;vp9-p0,decode,"Independently encoded VP90, 96×64 at 12 fps",FFmpeg 6.1.1 / libvpx-vp9,ordinary,results/2026-12-10-avi-vpx/README.md
