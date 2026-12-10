@@ -64,7 +64,7 @@ namespace Mediana.Containers.Ogg
                     {
                         if (!active.TryGetValue((packet.LinkIndex, packet.Serial), out OggTrack? track))
                         {
-                            track = OggTrack.Create(tracks.Count, packet, allocator);
+                            track = OggTrack.Create(tracks.Count, packet, allocator, options);
                             bool added = false;
                             try { tracks.Add(track); added = true; }
                             finally { if (!added) { track.Dispose(); } }

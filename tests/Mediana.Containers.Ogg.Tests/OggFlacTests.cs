@@ -4,6 +4,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Mediana.Codecs.Flac;
+using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
@@ -85,6 +86,77 @@ namespace Mediana.Containers.Ogg.Tests
             MediaBufferAllocator allocator = new(1024 * 1024);
             await Assert.ThrowsAsync<InvalidDataException>(() => OggReader.OpenAsync(source, allocator).AsTask());
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task UnversionedFlacReadsMetadataAndSeeksFromIndexedAudioInCompatibleMode(bool sharedPage)
+        {
+            byte[] file = Unversioned(sharedPage, endFlag: 4);
+            await using OggTestSource source = new(file, 17);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await Assert.ThrowsAsync<NotSupportedException>(() => OggReader.OpenAsync(source, allocator).AsTask());
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            List<string> diagnostics = [];
+            OggReadOptions options = Compatible(diagnostics);
+            await using (OggReader reader = await OggReader.OpenAsync(source, allocator, options))
+            {
+                Assert.Single(diagnostics);
+                Assert.Equal(39, reader.Info.DeclaredDuration!.Value.Value);
+                Assert.Equal(3, reader.GetPacketCount(0));
+                Assert.Contains(reader.Info.StreamInfo![0].Tags!, tag => tag.Name == "TITLE" && tag.Values[0] == "FLAC in Ogg");
+            }
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new OggReaderFactory(options))
+                .AddAudioDecoder(new FlacDecoderFactory()).Build();
+            await using (AudioSession session = await engine.OpenAudioAsync(source, allocator, new(), 0))
+            {
+                Assert.Equal(2, diagnostics.Count);
+                await ReadFrameAsync(session, 0, 16, -42);
+                await session.SeekAsync(new(35, new(1, 48000)));
+                await ReadFrameAsync(session, 32, 7, -80);
+                Assert.Null(await session.ReadFrameAsync());
+                await session.SeekAsync(new(16, new(1, 48000)));
+                await ReadFrameAsync(session, 16, 16, 74);
+                await ReadFrameAsync(session, 32, 7, -80);
+                Assert.Null(await session.ReadFrameAsync());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task CompatibleModeStillRejectsMissingEndAndInterleavedVersionOneHeaders()
+        {
+            List<string> diagnostics = [];
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using OggTestSource missingEnd = new(Unversioned(sharedPage: true, endFlag: 0));
+            await Assert.ThrowsAsync<InvalidDataException>(() => OggReader.OpenAsync(missingEnd, allocator, Compatible(diagnostics)).AsTask());
+            Assert.Single(diagnostics);
+            byte[] versionOne = [
+                .. Page(2, 0, 0, Identification(1)),
+                .. Page(4, 39, 1, [0x81, 0, 0, 0], First, Second, Last)];
+            await using OggTestSource interleaved = new(versionOne);
+            await Assert.ThrowsAsync<InvalidDataException>(() => OggReader.OpenAsync(interleaved, allocator, Compatible(diagnostics)).AsTask());
+            Assert.Single(diagnostics);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static OggReadOptions Compatible(List<string> diagnostics) => new()
+        {
+            ValidationMode = MediaValidationMode.Compatible,
+            WarningHandler = diagnostics.Add
+        };
+
+        private static byte[] Unversioned(bool sharedPage, byte endFlag)
+        {
+            byte[] streamInfo = Identification(0)[13..];
+            byte[] comments = Comments();
+            comments[0] |= 0x80;
+            byte[] headers = Page(2, 0, 0, "fLaC"u8.ToArray());
+            return sharedPage
+                ? [.. headers, .. Page(0, 16, 1, streamInfo, comments, First), .. Page(endFlag, 39, 2, Second, Last)]
+                : [.. headers, .. Page(0, 0, 1, streamInfo, comments), .. Page(endFlag, 39, 2, First, Second, Last)];
         }
 
         private static byte[] Link(ushort count, long origin, bool includeComment)

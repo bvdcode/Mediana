@@ -17,11 +17,11 @@ namespace Mediana.Containers.Ogg
             { throw new InvalidDataException("An Ogg identification packet must occupy its beginning page with granule zero."); }
             StreamIndex = streamIndex; Serial = packet.Serial; LinkIndex = packet.LinkIndex; Index = new(allocator);
         }
-        internal static OggTrack Create(int streamIndex, OggPacket packet, MediaBufferAllocator allocator)
+        internal static OggTrack Create(int streamIndex, OggPacket packet, MediaBufferAllocator allocator, OggReadOptions options)
         {
             if (packet.Data.Length >= 7 && packet.Data.Span[0] == 0x80 && packet.Data.Span.Slice(1, 6).SequenceEqual("theora"u8))
             { return new OggTheoraTrack(streamIndex, packet, allocator); }
-            return new OggAudioTrack(streamIndex, packet, allocator);
+            return new OggAudioTrack(streamIndex, packet, allocator, options);
         }
         public int StreamIndex { get; }
         public uint Serial { get; }

@@ -8,9 +8,10 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Containers.Ogg
 {
-    internal class OggAudioTrack(int streamIndex, OggPacket packet, MediaBufferAllocator allocator) : OggTrack(streamIndex, packet, allocator)
+    internal class OggAudioTrack(int streamIndex, OggPacket packet, MediaBufferAllocator allocator, OggReadOptions options)
+        : OggTrack(streamIndex, packet, allocator)
     {
-        private readonly OggAudioHeaders headers = OggAudioHeaders.Create(packet.Data.Span);
+        private readonly OggAudioHeaders headers = OggAudioHeaders.Create(packet.Data.Span, options);
         private bool headersComplete;
         private long nextTime;
         private long previousPageEnd;
@@ -35,7 +36,7 @@ namespace Mediana.Containers.Ogg
             {
                 headersComplete = headers.ReadHeader(packet, token);
                 if (packet.IsEnd || packet.GranulePosition is long granule && granule != 0 ||
-                    (headersComplete && !packet.EndsPage))
+                    (headersComplete && headers.RequiresSeparateAudioPage && !packet.EndsPage))
                 {
                     throw new InvalidDataException("Ogg audio headers must end on a page boundary with granule zero before audio.");
                 }

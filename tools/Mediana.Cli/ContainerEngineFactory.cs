@@ -90,7 +90,11 @@ namespace Mediana.Cli
             .AddContainer(new Av1ObuReaderFactory())
             .AddContainer(new IvfReaderFactory())
             .AddContainer(new AsfReaderFactory())
-            .AddContainer(new OggReaderFactory())
+            .AddContainer(new OggReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = LogContainerWarning
+            }))
             .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = LogContainerWarning }));
 
         internal static void LogContainerWarning(string message)

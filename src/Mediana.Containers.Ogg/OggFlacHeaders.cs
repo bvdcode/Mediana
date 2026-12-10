@@ -17,9 +17,15 @@ namespace Mediana.Containers.Ogg
         private const byte LastBlock = 0x80;
         private const byte BlockTypeMask = 0x7f;
         private const int CommentBlockType = 4;
-        private readonly FlacConfiguration configuration;
-        private readonly byte[] streamInfo;
+        private FlacConfiguration? configuration;
+        private byte[] streamInfo = [];
         private readonly int followingHeaderCount;
+        private readonly bool unversioned;
+
+        public OggFlacHeaders()
+        {
+            unversioned = true;
+        }
 
         public OggFlacHeaders(ReadOnlySpan<byte> first)
         {
@@ -38,18 +44,20 @@ namespace Mediana.Containers.Ogg
                 throw new InvalidDataException("The Ogg FLAC identification packet must contain a STREAMINFO block followed by more metadata.");
             }
             followingHeaderCount = BinaryPrimitives.ReadUInt16BigEndian(first[7..]);
-            ReadOnlySpan<byte> payload = first[StreamInfoOffset..];
-            configuration = FlacConfiguration.ReadStreamInfo(payload);
-            streamInfo = payload.ToArray();
+            ReadStreamInfo(first[StreamInfoOffset..]);
         }
+
+        private FlacConfiguration StreamInfo => configuration ??
+            throw new InvalidDataException("The Ogg FLAC stream has no STREAMINFO metadata.");
 
         public override string CodecId => FlacConfiguration.CodecId;
         public override EncodedStreamFormat Format => StreamFormats.FlacFrame;
-        public override int SampleRate => configuration.SampleRate;
-        public override int ChannelCount => configuration.ChannelCount;
-        public override string[] GetChannelOrder() => configuration.GetDefaultChannelOrder();
-        public override int? BitsPerSample => configuration.BitsPerSample;
+        public override int SampleRate => StreamInfo.SampleRate;
+        public override int ChannelCount => StreamInfo.ChannelCount;
+        public override string[] GetChannelOrder() => StreamInfo.GetDefaultChannelOrder();
+        public override int? BitsPerSample => StreamInfo.BitsPerSample;
         public override bool TrimsFinalPage => false;
+        public override bool RequiresSeparateAudioPage => !unversioned;
         public override int PreSkip => 0;
         public override int SeekPreroll => 0;
         public override int MinimumSeekPackets => 0;
@@ -71,6 +79,15 @@ namespace Mediana.Containers.Ogg
                 throw new InvalidDataException("The Ogg FLAC metadata terminator differs from the declared header count.");
             }
             int type = block[0] & BlockTypeMask;
+            if (configuration is null)
+            {
+                if (type != 0)
+                {
+                    throw new InvalidDataException("The first unversioned Ogg FLAC metadata packet must contain STREAMINFO.");
+                }
+                ReadStreamInfo(block[MetadataHeaderBytes..]);
+                return isLast;
+            }
             if (type is 0 or BlockTypeMask)
             {
                 throw new InvalidDataException("An Ogg FLAC metadata packet has a duplicate STREAMINFO or a forbidden block type.");
@@ -84,7 +101,7 @@ namespace Mediana.Containers.Ogg
 
         public override int ReadSamples(ReadOnlySpan<byte> packet)
         {
-            if (!FlacFrameHeader.TryRead(packet, configuration, out FlacFrameHeader frame) ||
+            if (!FlacFrameHeader.TryRead(packet, StreamInfo, out FlacFrameHeader frame) ||
                 packet.Length - frame.ByteLength < 3)
             {
                 throw new InvalidDataException("The Ogg FLAC audio packet is missing its frame header or payload.");
@@ -94,6 +111,7 @@ namespace Mediana.Containers.Ogg
 
         public override void AddMetadata(List<MediaProperty> properties)
         {
+            FlacConfiguration configuration = StreamInfo;
             properties.AddRange([new(CodecId, "BitsPerSample", configuration.BitsPerSample),
                 new(CodecId, "MinimumBlockSize", configuration.MinimumBlockSize),
                 new(CodecId, "MaximumBlockSize", configuration.MaximumBlockSize),
@@ -101,6 +119,13 @@ namespace Mediana.Containers.Ogg
                 new(CodecId, "MaximumFrameBytes", configuration.MaximumFrameBytes),
                 new(CodecId, "TotalSamples", configuration.TotalSamples),
                 new(CodecId, "Md5", MediaPropertyValue.FromBytes(configuration.Md5.Span))]);
+            if (unversioned) { properties.Add(new MediaProperty(CodecId, "OggMapping", "Unversioned")); }
+        }
+
+        private void ReadStreamInfo(ReadOnlySpan<byte> payload)
+        {
+            configuration = FlacConfiguration.ReadStreamInfo(payload);
+            streamInfo = payload.ToArray();
         }
 
         private void ReadComments(ReadOnlySpan<byte> data, CancellationToken token)
@@ -119,7 +144,7 @@ namespace Mediana.Containers.Ogg
                 token.ThrowIfCancellationRequested();
                 foreach (string value in tag.Values)
                 {
-                    configuration.ValidateChannelMaskComment(tag.Name, value);
+                    StreamInfo.ValidateChannelMaskComment(tag.Name, value);
                 }
             }
             Comments = comments;
