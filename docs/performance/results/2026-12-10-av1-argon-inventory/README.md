@@ -129,16 +129,23 @@ MD5 output. Each of the six runs matches the Argon digest.
 ## Coded-row decoder Stress checkpoint
 
 The later selection covers the 204 outstanding Stress inputs with Mediana
-`acc71d6f`. The first 98 recorded results reached EOF and matched the
-packaged digests on all 5,520 shown pictures. Together with the earlier
-selections, this verifies 146 of the 252 inputs. Two independent processes
+`acc71d6f`. Mediana reached EOF and matched the packaged digests on
+6,130 shown pictures across 107 inputs. Together with the earlier
+selections, this verifies 155 of the 252 inputs. Two independent processes
 use logical CPUs 8 and 10 with a 600-second limit per stream.
 
 | Group | Inputs | Matching pictures |
 | --- | ---: | ---: |
-| `profile0_stress` | 42 | 2,400 |
-| `profile1_stress` | 27 | 1,590 |
-| `profile2_stress` | 29 | 1,530 |
+| `profile0_stress` | 45 | 2,600 |
+| `profile1_stress` | 31 | 1,910 |
+| `profile2_stress` | 31 | 1,620 |
+
+The High-profile input `test8848.obu`, SHA-256
+`34257dcbaacc393aecc8bffbae98f37a1d763c3538b65a6e47aaa61613da76a9`,
+reached the 600-second limit. AOMedia `aomdec` 3.8.2 finishes all 40 pictures
+in 26.9 seconds on logical CPU 11 and returns the packaged digest
+`2aa756146f997c729df3236a6c5c7502`. The Mediana timing is a lower bound from
+the earlier run on an efficiency core.
 
 [Per-input checks](stress-coded-rows-checkpoint.jsonl) · [Selection metadata](stress-coded-rows-selection.metadata.json)
 
