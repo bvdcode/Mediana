@@ -20,3 +20,4 @@
 | Scalable AV1 on Argon | AOMedia `aomdec` 3.8.2 and packaged YUV digests | [Layer output, operating-point selection and timing](results/2026-12-06-av1-scalability/README.md) |
 | AV1 Professional monochrome and twelve-bit 4:2:0 on Argon | AOMedia `aomdec` 3.8.2, packaged YUV digests and earlier Mediana | [Coverage, paired process measurements and Main 10 regression](results/2026-12-06-av1-professional-420/README.md) |
 | AV1 High and Professional 4:2:2, 4:4:4 and planar RGB on Argon | AOMedia `aomdec` 3.8.2, packaged native digests and earlier Mediana | [Coverage, native output and paired process measurements](results/2026-12-06-av1-extended-chroma/README.md) |
+| Argon Core, Special and profile-switching streams | AOMedia `aomdec` 3.8.2, packaged native digests and earlier Mediana | [127-stream coverage and Annex B sequence boundaries](results/2026-12-09-av1-argon-core/README.md) |
