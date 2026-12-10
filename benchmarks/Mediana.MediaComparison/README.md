@@ -247,6 +247,28 @@ digest in the archive. Use [workloads-argon.json](workloads-argon.json) in the
 corpus command above to compare the pinned MP4 against libaom with exact native
 frame and timestamp verification.
 
+### Argon AV1 tile-list reference
+
+The [AV1 large-scale tile process](https://aomediacodec.github.io/av1-spec/#large-scale-tile-decoding-process)
+uses a camera-frame header and externally supplied anchor frames. The Argon
+2.1.1 tile-list groups provide the anchor count and tile-list count in the
+reference recipe for each input. Build the AOMedia `lightfield_tile_list_decoder`
+example from libaom 3.8.2 and run the check on Linux.
+
+```sh
+python3 benchmarks/Mediana.MediaComparison/run_argon_tile_lists.py \
+  --archive argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip \
+  --reference aom-build/examples/lightfield_tile_list_decoder \
+  --output tile-reference.jsonl --scratch scratch --timeout 240
+```
+
+The runner reads the recipe parameters directly and streams the reference
+YUV1D output into the packaged MD5 comparison. `--per-group 1` selects the
+smallest input from each of the six groups. Reuse the same arguments and
+output file to resume. The checkpoint records the selection and reference
+executable fingerprints. Mediana's decoder support for this process is
+listed in the [AV1 format catalog](../../docs/formats/coverage-av1-av2-and-vpx-video.md).
+
 ## H.264 encoder comparison input
 
 The operation consumer accepts progressive, even-sized 8-bit YUV420 YUV4MPEG2 input
