@@ -19,12 +19,12 @@ namespace Mediana.Codecs.Av1
             }
             if (edges.HaveAbove)
             {
-                FilterEdge(edges.Above[1..], edges.Width + (angle < 90 ? size.Height : 0) + 1,
+                FilterEdge(edges.Above[1..], edges.ReferenceWidth + (angle < 90 ? size.Height : 0) + 1,
                     Strength(size, angle - 90, edges.SmoothNeighbors));
             }
             if (edges.HaveLeft)
             {
-                FilterEdge(edges.Left[1..], edges.Height + (angle > 180 ? size.Width : 0) + 1,
+                FilterEdge(edges.Left[1..], edges.ReferenceHeight + (angle > 180 ? size.Width : 0) + 1,
                     Strength(size, angle - 180, edges.SmoothNeighbors));
             }
             if (UseUpsample(size, angle - 90, edges.SmoothNeighbors))

@@ -8,6 +8,28 @@ namespace Mediana.Codecs.Av1.Tests
     public class Av1DirectionalPredictionTests
     {
         [Fact]
+        public void PredictsPaddedLumaWithoutFilteringExtendedReferences()
+        {
+            const int size = 32;
+            const int referenceExtent = 16;
+            ushort[] above = new ushort[4 * size + 2];
+            ushort[] left = new ushort[above.Length];
+            above.AsSpan().Fill(500);
+            left.AsSpan().Fill(500);
+            above.AsSpan(2, referenceExtent - 1).Fill(100);
+            left.AsSpan(2, referenceExtent - 1).Fill(100);
+            ushort[] output = new ushort[size * size];
+            Av1IntraEdges<ushort> edges = new(above, left, size, size, referenceExtent, referenceExtent, true, true, false);
+
+            Av1DirectionalPrediction.Predict(output, size, new(size, size), edges, 135, true, 12);
+
+            Assert.Equal(350, output[referenceExtent]);
+            Assert.Equal(500, output[referenceExtent + 1]);
+            Assert.Equal(350, output[referenceExtent * size]);
+            Assert.Equal(500, output[(referenceExtent + 1) * size]);
+        }
+
+        [Fact]
         public void NativeFilteredAndUpsampledEdgesMatchEveryDirectionAndGeometry()
         {
             using FileStream file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "directional.bin.gz"));
@@ -33,7 +55,8 @@ namespace Mediana.Codecs.Av1.Tests
                 Assert.Equal(width * height, expected.Length);
                 byte[] actual = new byte[width * height];
                 actual.AsSpan().Fill(237);
-                Av1IntraEdges<byte> edges = new(above, left, visibleWidth, visibleHeight, (flags & 1) != 0, (flags & 2) != 0, filterType == 1);
+                Av1IntraEdges<byte> edges = new(above, left, visibleWidth, visibleHeight, visibleWidth, visibleHeight,
+                    (flags & 1) != 0, (flags & 2) != 0, filterType == 1);
                 Av1DirectionalPrediction.Predict(actual, width, new(width, height), edges, angle, true);
                 for (int y = 0; y < height; y++)
                 {

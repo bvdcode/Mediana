@@ -80,7 +80,8 @@ namespace Mediana.Codecs.Av1.Tests
                 if (depth != bitDepth) { continue; }
                 ushort[] output = new ushort[width * height];
                 output.AsSpan().Fill(ushort.MaxValue);
-                Av1IntraEdges<ushort> edges = new(above, left, visibleWidth, visibleHeight, (available & 1) != 0, (available & 2) != 0, smooth);
+                Av1IntraEdges<ushort> edges = new(above, left, visibleWidth, visibleHeight, visibleWidth, visibleHeight,
+                    (available & 1) != 0, (available & 2) != 0, smooth);
                 Av1DirectionalPrediction.Predict(output, width, new(width, height), edges, angle, true, depth);
                 Require(Digest(output, visibleWidth, visibleHeight, width).AsSpan().SequenceEqual(expected));
                 for (int row = 0; row < height; row++)
