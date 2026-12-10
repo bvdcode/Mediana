@@ -20,6 +20,21 @@ checks. The previous build reached EOF on the same inputs. It matched
 
 [Core checks](core.jsonl) · [Run metadata](core.metadata.json)
 
+## Complete Special groups
+
+All 330 Core Special and low-overhead Special streams reached EOF on
+decoder revision `43b3173c`. The complete native output matches Argon's
+packaged digest on every input, covering 2,671 shown pictures.
+
+| Profile | Core Special inputs / matching pictures | Low-overhead Special inputs / matching pictures |
+| --- | ---: | ---: |
+| Main | 55 / 441 | 55 / 464 |
+| High | 55 / 442 | 55 / 444 |
+| Professional | 55 / 432 | 55 / 448 |
+| Total | 165 / 1,315 | 165 / 1,356 |
+
+[Special checks](special.jsonl) · [Run metadata](special.metadata.json)
+
 ## Low-overhead and profile switching
 
 The complete low-overhead groups and the profile-switching group pass on
