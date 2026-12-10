@@ -11,6 +11,7 @@ using Mediana.Codecs.Flac;
 using Mediana.Codecs.Opus;
 using Mediana.Codecs.Vorbis;
 using Mediana.Containers.Ac3;
+using Mediana.Containers.Flac;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
@@ -30,7 +31,7 @@ namespace Mediana.OperationComparison
             Stopwatch watch = Stopwatch.StartNew();
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
                 .AddContainer(new MatroskaReaderFactory()).AddContainer(new OggReaderFactory())
-                .AddContainer(new Ac3ReaderFactory())
+                .AddContainer(new Ac3ReaderFactory()).AddContainer(new FlacReaderFactory())
                 .AddAudioDecoder(new AlacDecoderFactory()).AddAudioDecoder(new DtsDecoderFactory()).AddAudioDecoder(new FlacDecoderFactory())
                 .AddAudioDecoder(new Ac3DecoderFactory(applyDynamicRangeCompression: false))
                 .AddAudioDecoder(new Eac3DecoderFactory(applyDynamicRangeCompression: false))
