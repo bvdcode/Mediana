@@ -16,6 +16,7 @@ namespace Mediana.Codecs.Hevc
         private VideoFrameReorderQueue<int> frames = new();
         private HevcPictureDecoder? pictures;
         private HevcPictureOrderCounter? orderCounter;
+        private HevcCompatibilityNotice reportedNotices;
         private int log2Order;
         private bool firstPicture = true, noRaslOutput, inputCompleted, endStream, faulted, disposed;
         private int busy;
@@ -68,6 +69,12 @@ namespace Mediana.Codecs.Hevc
             }
             HevcReferenceSet selected = references.Select(first.References, order, log2Order);
             SequenceParameters sequence = first.Picture.Sequence;
+            if (options.WarningHandler is not null)
+            {
+                HevcCompatibilityNotice notices = (sequence.CompatibilityNotices | first.Picture.CompatibilityNotices) & ~reportedNotices;
+                HevcSyntax.ReportCompatibilityNotices(notices, options.WarningHandler);
+                reportedNotices |= notices;
+            }
             BumpBeforeDecode(sequence);
             pictures ??= new(allocator);
             HevcReferencePicture picture = pictures.Decode(slices, selected, order, cancellationToken);

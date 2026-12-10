@@ -4,10 +4,13 @@
 using System.Collections.Generic;
 using System.IO;
 
+using Mediana.Core;
+
 namespace Mediana.Codecs.Hevc
 {
     internal class PictureParameters
     {
+        public HevcCompatibilityNotice CompatibilityNotices { get; private set; }
         public int Id { get; private set; }
         public SequenceParameters Sequence { get; private set; } = null!;
         public bool DependentSlices { get; private set; }
@@ -47,7 +50,8 @@ namespace Mediana.Codecs.Hevc
         public bool HeaderExtension { get; private set; }
         public ScalingLists Scaling { get; private set; } = ScalingLists.Flat;
 
-        public static PictureParameters Read(NalPayload nal, IReadOnlyDictionary<int, SequenceParameters> sequences)
+        public static PictureParameters Read(NalPayload nal, IReadOnlyDictionary<int, SequenceParameters> sequences,
+            MediaValidationMode validationMode = MediaValidationMode.Strict)
         {
             BitReader reader = HevcSyntax.Open(nal, 34);
             int id = HevcSyntax.Ue(reader, 63, "pps_pic_parameter_set_id");
@@ -102,24 +106,39 @@ namespace Mediana.Codecs.Hevc
             pps.ListModificationPresent = reader.ReadFlag();
             pps.Log2ParallelMergeLevel = HevcSyntax.Ue(reader, sequence.Log2Ctb - 2, "log2_parallel_merge_level_minus2") + 2;
             pps.HeaderExtension = reader.ReadFlag();
-            if (reader.ReadFlag()) { pps.ReadExtensions(reader); }
+            if (reader.ReadFlag()) { pps.ReadExtensions(reader, validationMode); }
             HevcSyntax.TrailingBits(reader);
             return pps;
         }
 
-        private void ReadExtensions(BitReader reader)
+        private void ReadExtensions(BitReader reader, MediaValidationMode validationMode)
         {
             bool range = reader.ReadFlag();
-            if (reader.Read(7) != 0)
+            if (reader.Read(3) != 0)
             {
                 throw new UnsupportedHevcFeatureException("HEVC picture extensions");
             }
-            if (!range) { return; }
+            bool extensionData = reader.Read(4) != 0;
+            if (range) { ReadRangeExtension(reader, validationMode); }
+            if (extensionData) { HevcSyntax.SkipExtensionData(reader); }
+        }
 
+        private void ReadRangeExtension(BitReader reader, MediaValidationMode validationMode)
+        {
             if (TransformSkip)
             {
-                Log2MaxTransformSkipSize = 2 + HevcSyntax.Ue(reader, Sequence.Log2MaxTransform - 2,
-                    "log2_max_transform_skip_block_size_minus2");
+                uint sizeMinusTwo = reader.ReadUev();
+                int maximum = Sequence.Log2MaxTransform - 2;
+                if (sizeMinusTwo > (uint)maximum)
+                {
+                    if (validationMode != MediaValidationMode.Compatible)
+                    {
+                        throw new InvalidDataException("HEVC field is out of range: log2_max_transform_skip_block_size_minus2.");
+                    }
+                    sizeMinusTwo = (uint)maximum;
+                    CompatibilityNotices |= HevcCompatibilityNotice.TransformSkipMaximum;
+                }
+                Log2MaxTransformSkipSize = 2 + (int)sizeMinusTwo;
             }
             CrossComponentPrediction = reader.ReadFlag();
             if (CrossComponentPrediction && Sequence.ChromaFormat != 3)

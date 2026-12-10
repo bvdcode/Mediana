@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using Mediana.Core;
 using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Hevc
@@ -19,6 +20,7 @@ namespace Mediana.Codecs.Hevc
     {
         public int Id { get; private set; }
         public int Profile { get; private set; }
+        public HevcCompatibilityNotice CompatibilityNotices { get; private set; }
         public int Level { get; private set; }
         public int Width { get; private set; }
         public int Height { get; private set; }
@@ -67,7 +69,7 @@ namespace Mediana.Codecs.Hevc
         public ScalingLists Scaling { get; private set; } = ScalingLists.Flat;
         public VideoInformation Video { get; private set; } = new VideoInformation();
 
-        public static SequenceParameters Read(NalPayload nal, int maximumPixels)
+        public static SequenceParameters Read(NalPayload nal, int maximumPixels, MediaValidationMode validationMode = MediaValidationMode.Strict)
         {
             BitReader reader = HevcSyntax.Open(nal, 33);
             reader.Read(4);
@@ -77,8 +79,9 @@ namespace Mediana.Codecs.Hevc
                 throw new InvalidDataException("Invalid HEVC sub-layer count.");
             }
             reader.ReadFlag();
-            int profile = HevcSyntax.ProfileTierLevel(reader, subLayers, out int level);
+            int profile = HevcSyntax.ProfileTierLevel(reader, subLayers, validationMode, out int level);
             SequenceParameters sps = new SequenceParameters { Profile = profile, Level = level };
+            if (profile == 0) { sps.CompatibilityNotices = HevcCompatibilityNotice.UnspecifiedProfile; }
             sps.Id = HevcSyntax.Ue(reader, 15, "sps_seq_parameter_set_id");
             sps.ChromaFormat = HevcSyntax.Ue(reader, 3, "chroma_format_idc");
             if ((sps.ChromaFormat == 3) && reader.ReadFlag())
@@ -114,7 +117,8 @@ namespace Mediana.Codecs.Hevc
             sps.SaoEnabled = reader.ReadFlag();
             if (reader.ReadFlag())
             {
-                sps.Pcm = HevcPcmParameters.Read(reader, sps);
+                sps.Pcm = HevcPcmParameters.Read(reader, sps, validationMode, out bool pcmMinimumBelowCodingBlock);
+                if (pcmMinimumBelowCodingBlock) { sps.CompatibilityNotices |= HevcCompatibilityNotice.PcmMinimum; }
             }
             sps.ReferencePictures = ReferencePictureSyntax.Read(reader, log2Poc);
             sps.TemporalMvpEnabled = reader.ReadFlag();

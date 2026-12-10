@@ -19,13 +19,16 @@ namespace Mediana.Codecs.Hevc.Tests
     public class HevcAnnexBTests
     {
         [Theory]
-        [InlineData("slices8", 8)]
-        [InlineData("tiles-slices10", 10)]
-        public async Task ForwardOnlyFragmentsPreserveEverySampleAndLeaveContainerClocksUnknown(string name, int depth)
+        [InlineData("slices8", 8, false)]
+        [InlineData("tiles-slices10", 10, false)]
+        [InlineData("slices8", 8, true)]
+        public async Task ForwardOnlyFragmentsPreserveEverySampleAndLeaveContainerClocksUnknown(string name, int depth, bool unspecifiedProfile)
         {
             string fixture = Path.Combine(AppContext.BaseDirectory, "Data", name);
-            (byte[] annexB, int count) = await MakeAnnexBAsync(fixture + ".mp4");
-            MediaEngine engine = CreateEngine();
+            (byte[] annexB, int count) = await MakeAnnexBAsync(fixture + ".mp4", unspecifiedProfile);
+            List<string> warnings = [];
+            MediaValidationMode mode = unspecifiedProfile ? MediaValidationMode.Compatible : MediaValidationMode.Strict;
+            MediaEngine engine = CreateEngine(mode, warnings.Add);
 
             await using ShortReadSource probe = new(annexB);
             MediaInfo info = await engine.ProbeAsync(probe);
@@ -34,7 +37,14 @@ namespace Mediana.Codecs.Hevc.Tests
             VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
             Assert.Equal(depth, configuration.LumaBitDepth);
             Assert.NotNull(configuration.CodecProfile?.Level);
+            if (unspecifiedProfile)
+            {
+                Assert.Equal("Unspecified", configuration.CodecProfile?.Name);
+                Assert.Contains("profile 0", Assert.Single(warnings), StringComparison.Ordinal);
+                Assert.Throws<UnsupportedHevcFeatureException>(() => new HevcDecoderFactory().GetUnsupportedReason(Assert.Single(info.Streams)));
+            }
             Assert.False(probe.IsDisposed);
+            warnings.Clear();
 
             using MemoryStream pixels = new();
             await using GZipStream reference = new(File.OpenRead(fixture + ".yuv.gz"), CompressionMode.Decompress);
@@ -57,6 +67,8 @@ namespace Mediana.Codecs.Hevc.Tests
                 }
             }
             Assert.Equal(count, frames);
+            if (unspecifiedProfile) { Assert.Contains("profile 0", Assert.Single(warnings), StringComparison.Ordinal); }
+            else { Assert.Empty(warnings); }
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.False(source.IsDisposed);
         }
@@ -112,16 +124,16 @@ namespace Mediana.Codecs.Hevc.Tests
             Assert.Throws<InvalidDataException>(() => new NalPayload(new byte[] { 0x42, 1, 0x80, 0, 0, 3 }));
         }
 
-        private static MediaEngine CreateEngine() =>
+        private static MediaEngine CreateEngine(MediaValidationMode validationMode = MediaValidationMode.Strict, Action<string>? warningHandler = null) =>
             new MediaEngineBuilder()
                 .AddContainer(new HevcElementaryReaderFactory())
                 .AddContainer(new H264ElementaryReaderFactory())
                 .AddContainer(new Mpeg2ElementaryReaderFactory())
-                .AddStreamMetadataReader(new HevcStreamMetadataReader())
-                .AddVideoDecoder(new HevcDecoderFactory())
+                .AddStreamMetadataReader(new HevcStreamMetadataReader(validationMode, warningHandler))
+                .AddVideoDecoder(new HevcDecoderFactory(new() { ValidationMode = validationMode, WarningHandler = warningHandler }))
                 .Build();
 
-        private static async Task<(byte[] AnnexB, int Count)> MakeAnnexBAsync(string filename)
+        private static async Task<(byte[] AnnexB, int Count)> MakeAnnexBAsync(string filename, bool unspecifiedProfile)
         {
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(filename));
@@ -135,7 +147,17 @@ namespace Mediana.Codecs.Hevc.Tests
                 foreach (ReadOnlyMemory<byte> unit in array.Units)
                 {
                     output.Write(new byte[] { 0, 0, 0, 1 });
-                    output.Write(unit.Span);
+                    if (array.Type == 33 && unspecifiedProfile)
+                    {
+                        byte[] sequence = unit.ToArray();
+                        sequence[3] &= 0xe0;
+                        sequence[4] |= 0x80;
+                        output.Write(sequence);
+                    }
+                    else
+                    {
+                        output.Write(unit.Span);
+                    }
                 }
             }
             int count = checked((int)reader.GetPacketCount(0));

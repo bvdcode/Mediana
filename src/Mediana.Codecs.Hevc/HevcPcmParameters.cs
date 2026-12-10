@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using Mediana.Core;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -11,7 +12,8 @@ namespace Mediana.Codecs.Hevc
     {
         public bool Includes(int log2Size) => log2Size >= MinimumLog2Size && log2Size <= MaximumLog2Size;
 
-        public static HevcPcmParameters Read(BitReader reader, SequenceParameters sequence)
+        public static HevcPcmParameters Read(BitReader reader, SequenceParameters sequence, MediaValidationMode validationMode,
+            out bool minimumBelowCodingBlock)
         {
             int lumaDepth = reader.Read(4) + 1;
             int chromaDepth = reader.Read(4) + 1;
@@ -22,7 +24,8 @@ namespace Mediana.Codecs.Hevc
 
             int limit = Math.Min(sequence.Log2Ctb, 5);
             int minimum = HevcSyntax.Ue(reader, limit - 3, "log2_min_pcm_luma_coding_block_size_minus3") + 3;
-            if (minimum < Math.Min(sequence.Log2MinCodingBlock, 5))
+            minimumBelowCodingBlock = minimum < Math.Min(sequence.Log2MinCodingBlock, 5);
+            if (minimumBelowCodingBlock && validationMode != MediaValidationMode.Compatible)
             {
                 throw new InvalidDataException("HEVC PCM block size is below the minimum coding block size.");
             }

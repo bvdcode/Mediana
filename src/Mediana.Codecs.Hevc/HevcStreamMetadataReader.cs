@@ -13,6 +13,18 @@ namespace Mediana.Codecs.Hevc
     /// <summary>Inspects opening HEVC sequence parameter sets from the decoder configuration or Annex B stream.</summary>
     public class HevcStreamMetadataReader : IStreamMetadataReader
     {
+        private readonly MediaValidationMode validationMode;
+        private readonly Action<string>? warningHandler;
+
+        public HevcStreamMetadataReader() : this(MediaValidationMode.Strict) { }
+
+        public HevcStreamMetadataReader(MediaValidationMode validationMode, Action<string>? warningHandler = null)
+        {
+            if (!Enum.IsDefined(validationMode)) { throw new ArgumentOutOfRangeException(nameof(validationMode)); }
+            this.validationMode = validationMode;
+            this.warningHandler = warningHandler;
+        }
+
         public string ImplementationId => "mediana.hevc.metadata";
         public string CodecId => HevcDecoderConfiguration.CodecId;
 
@@ -21,23 +33,32 @@ namespace Mediana.Codecs.Hevc
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Format == StreamFormats.HevcAnnexB)
             {
-                SequenceParameters sequence = SequenceParameters.Read(new(stream.Configuration), int.MaxValue);
+                SequenceParameters sequence = SequenceParameters.Read(new(stream.Configuration), int.MaxValue, validationMode);
+                Report(sequence.CompatibilityNotices);
                 return new VideoStreamMetadata([Describe(sequence, sequence.Level)]);
             }
             if (stream.Format != StreamFormats.Hevc) { return null; }
             HevcDecoderConfiguration record = HevcDecoderConfiguration.Read(stream.Configuration);
-            if (record.ProfileSpace != 0 || !HevcSyntax.IsSupportedProfile(record.Profile)) { return null; }
+            if (record.ProfileSpace != 0 || !HevcSyntax.IsSupportedProfile(record.Profile, validationMode)) { return null; }
             List<VideoStreamConfiguration> configurations = [];
+            HevcCompatibilityNotice notices = HevcCompatibilityNotice.None;
             foreach (HevcNalArray array in record.Arrays)
             {
                 if (array.Type != 33) { continue; }
                 foreach (ReadOnlyMemory<byte> nal in array.Units)
                 {
-                    SequenceParameters sequence = SequenceParameters.Read(new(nal), int.MaxValue);
+                    SequenceParameters sequence = SequenceParameters.Read(new(nal), int.MaxValue, validationMode);
+                    notices |= sequence.CompatibilityNotices;
                     configurations.Add(Describe(sequence, record.Level));
                 }
             }
+            Report(notices);
             return configurations.Count == 0 ? null : new VideoStreamMetadata(configurations);
+        }
+
+        private void Report(HevcCompatibilityNotice notices)
+        {
+            if (warningHandler is not null) { HevcSyntax.ReportCompatibilityNotices(notices, warningHandler); }
         }
 
         private static VideoStreamConfiguration Describe(SequenceParameters sequence, int levelIdc)
@@ -52,6 +73,7 @@ namespace Mediana.Codecs.Hevc
             };
             string profile = sequence.Profile switch
             {
+                0 => "Unspecified",
                 1 => "Main",
                 2 => "Main 10",
                 3 => "Main Still Picture",
