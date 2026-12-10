@@ -262,12 +262,13 @@ python3 benchmarks/Mediana.MediaComparison/run_argon_tile_lists.py \
   --output tile-reference.jsonl --scratch scratch --timeout 240
 ```
 
-The runner reads the recipe parameters directly and streams the reference
-YUV1D output into the packaged MD5 comparison. `--per-group 1` selects the
-smallest input from each of the six groups. Reuse the same arguments and
-output file to resume. The checkpoint records the selection and reference
-executable fingerprints. Mediana's decoder support for this process is
-listed in the [AV1 format catalog](../../docs/formats/coverage-av1-av2-and-vpx-video.md).
+Use the same runner with `--mediana path/to/Mediana.OperationComparison`
+in place of `--reference` and a separate output file to verify Mediana.
+The runner reads the recipe parameters and checks the packaged YUV1D MD5.
+`--per-group 1` selects the smallest input from each of the six groups.
+Reuse the same arguments and output file to resume. The checkpoint records
+the selection and decoder fingerprints. The operation consumer can also
+write YUV1D through `video-corpus-av1-tiles-yuv1d input.obu output.yuv anchor-count`.
 
 ## H.264 encoder comparison input
 

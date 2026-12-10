@@ -146,6 +146,12 @@ namespace Mediana.OperationComparison
                     _ => throw new ArgumentException("Use video-decode-count input [frames [hash-output]].")
                 };
             }
+            if (arguments.Length == 4 && arguments[0] is "video-corpus-av1-tiles-md5" or "video-corpus-av1-tiles-yuv1d")
+            {
+                return Av1TileListComparison.RunAsync(arguments[1], arguments[2],
+                    int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture),
+                    digest: arguments[0] == "video-corpus-av1-tiles-md5");
+            }
             if (arguments.Length is 4 or 6 && arguments[0] is "video-corpus" or "video-corpus-yuv" or "video-corpus-yuv-words" or "video-corpus-yuv-md5")
             {
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
