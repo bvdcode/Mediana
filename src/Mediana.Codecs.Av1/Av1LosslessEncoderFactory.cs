@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
+
+namespace Mediana.Codecs.Av1
+{
+    /// <summary>Encodes progressive eight-bit AV1 Main pictures with lossless, independently coded frames.</summary>
+    public class Av1LosslessEncoderFactory : IVideoEncoderFactory
+    {
+        public string ImplementationId => "mediana.av1.lossless";
+        public string CodecId => "av1";
+
+        public IMediaEncoder<VideoFrame> Create(VideoFormat format, TimeBase timeBase, MediaBufferAllocator allocator, int streamIndex = 0) =>
+            new Av1LosslessEncoder(format, timeBase, allocator, streamIndex);
+    }
+}

@@ -58,12 +58,12 @@ namespace Mediana.Codecs.Av1
                 }
                 else
                 {
-                    int baseContext = CoefficientBaseContext(quant, position, transformClass, size);
+                    int baseContext = Av1CoefficientNeighbors.BaseContext(quant, position, transformClass, size);
                     level = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CoeffBaseOffset + size.Context * 420 + planeType * 210 + baseContext * 5, 5));
                 }
                 if (level > 2)
                 {
-                    int rangeContext = CoefficientRangeContext(quant, position, transformClass, size);
+                    int rangeContext = Av1CoefficientNeighbors.RangeContext(quant, position, transformClass, size);
                     for (int index = 0; index < 4; index++)
                     {
                         int extra = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CoeffBrOffset + Math.Min(size.Context, 3) * 210 + planeType * 105 + rangeContext * 5, 5));

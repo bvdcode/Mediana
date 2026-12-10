@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Managed AV1 video decoding for Mediana.</Description>
+    <Description>Managed AV1 video decoding and lossless intra-frame encoding for Mediana.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Mediana.Core/Mediana.Core.csproj" />

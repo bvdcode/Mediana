@@ -26,16 +26,10 @@ namespace Mediana.Codecs.Av1
                 if (plane == 0) { leftLevel = Math.Max(leftLevel, context.Level); }
                 else { leftLevel |= context.Level | context.Dc; }
             }
-            if (plane != 0)
-            {
-                return 7 + (topLevel != 0 ? 1 : 0) + (leftLevel != 0 ? 1 : 0) +
-                    (blockWidth * blockHeight > size.Width4 * size.Height4 ? 3 : 0);
-            }
-            if (blockWidth == size.Width4 && blockHeight == size.Height4) { return 0; }
-            if (topLevel == 0 && leftLevel == 0) { return 1; }
-            if (topLevel == 0 || leftLevel == 0) { return 2 + (Math.Max(topLevel, leftLevel) > 3 ? 1 : 0); }
-            if (Math.Max(topLevel, leftLevel) <= 3) { return 4; }
-            return Math.Min(topLevel, leftLevel) <= 3 ? 5 : 6;
+            bool wholeBlock = plane == 0
+                ? blockWidth == size.Width4 && blockHeight == size.Height4
+                : blockWidth * blockHeight <= size.Width4 * size.Height4;
+            return Av1CoefficientNeighbors.SkipContext(plane == 0, wholeBlock, topLevel, leftLevel);
         }
 
         private int CoefficientDcSign(int plane, int x4, int y4, Av1TransformSize size)

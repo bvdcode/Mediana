@@ -19,6 +19,23 @@ in each temporal unit. `OutputAllSpatialLayers` returns every shown picture
 in spatial-layer order. These pictures share the input packet's timing. Drain
 all pending pictures before submitting the next packet.
 
+## Lossless video encoding
+
+Use `Av1LosslessEncoderFactory` directly or register it with
+`MediaEngineBuilder.AddVideoEncoder`. It takes progressive Gray8 or YUV420P8
+frames, including odd dimensions, and emits one independently decodable
+8-bit Main-profile packet per frame. All visible samples are preserved
+exactly. The encoder preserves the input presentation timestamp and duration,
+and decode order equals presentation order. Drain each packet before sending
+another frame.
+
+Packets use low-overhead OBU framing with an in-band sequence header.
+`encoder.Stream` also contains the corresponding `av1C` configuration.
+The picture must fit in one AV1 tile with 64-pixel superblocks. Coding is
+all-intra and uses lossless 4×4 transforms. AV1's chroma-position field has
+no code for centered samples. Centered input is encoded with position marked
+unspecified and no sample resampling.
+
 ## Large-scale tile lists
 
 Use `Av1TileListDecoder` with the caller's `MediaBufferAllocator`. Submit coded

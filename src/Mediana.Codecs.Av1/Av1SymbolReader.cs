@@ -9,8 +9,6 @@ namespace Mediana.Codecs.Av1
     /// Zero padding is virtual and bounded by the normative exit check; physical trailing bits are validated.</summary>
     internal ref struct Av1SymbolReader
     {
-        private const int ProbabilityShift = 6;
-        private const int MinimumProbability = 4;
         private readonly ReadOnlySpan<byte> encoded;
         private readonly bool updateCdf;
         private long position, remaining;
@@ -70,9 +68,7 @@ namespace Mediana.Codecs.Av1
             do
             {
                 symbol++; previous = current;
-                int inverse = Av1Cdf.Top - cdf[symbol];
-                current = ((range >> 8) * (inverse >> ProbabilityShift)) >> (7 - ProbabilityShift);
-                current += MinimumProbability * (symbols - symbol - 1);
+                current = Av1Cdf.Boundary(range, cdf[symbol], symbols - symbol - 1);
             } while (value < current);
             range = previous - current; value -= current;
             int shift = 15 - BitOperations.Log2((uint)range);

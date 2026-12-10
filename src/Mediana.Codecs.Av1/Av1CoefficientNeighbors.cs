@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Numerics;
-
 namespace Mediana.Codecs.Av1
 {
-    internal ref partial struct Av1TileDecoder<T> where T : unmanaged, IBinaryInteger<T>
+    internal static class Av1CoefficientNeighbors
     {
-        private static int CoefficientBaseContext(scoped ReadOnlySpan<int> levels, int position, int transformClass, Av1TransformSize size)
+        internal static int SkipContext(bool luma, bool wholeBlock, int topLevel, int leftLevel)
+        {
+            if (!luma)
+            {
+                return (wholeBlock ? 7 : 10) + (topLevel != 0 ? 1 : 0) + (leftLevel != 0 ? 1 : 0);
+            }
+            if (wholeBlock) { return 0; }
+            if (topLevel == 0 && leftLevel == 0) { return 1; }
+            if (topLevel == 0 || leftLevel == 0) { return Math.Max(topLevel, leftLevel) > 3 ? 3 : 2; }
+            if (Math.Max(topLevel, leftLevel) <= 3) { return 4; }
+            return Math.Min(topLevel, leftLevel) <= 3 ? 5 : 6;
+        }
+
+        internal static int BaseContext(ReadOnlySpan<int> levels, int position, int transformClass, Av1TransformSize size)
         {
             if (position == 0 && transformClass == 0)
             {
@@ -31,7 +42,7 @@ namespace Mediana.Codecs.Av1
             return Math.Min((magnitude + 1) >> 1, 4) + Av1CoefficientTables.BaseOffset(size.Index, row, column);
         }
 
-        private static int CoefficientRangeContext(scoped ReadOnlySpan<int> levels, int position, int transformClass, Av1TransformSize size)
+        internal static int RangeContext(ReadOnlySpan<int> levels, int position, int transformClass, Av1TransformSize size)
         {
             int row = position / size.CodedWidth;
             int column = position % size.CodedWidth;
@@ -58,7 +69,7 @@ namespace Mediana.Codecs.Av1
             return context + (near ? 7 : 14);
         }
 
-        private static int Neighbor(scoped ReadOnlySpan<int> levels, int row, int column, int maximum, Av1TransformSize size)
+        private static int Neighbor(ReadOnlySpan<int> levels, int row, int column, int maximum, Av1TransformSize size)
         {
             return row < size.CodedHeight && column < size.CodedWidth ? Math.Min(levels[row * size.CodedWidth + column], maximum) : 0;
         }

@@ -185,34 +185,15 @@ namespace Mediana.Codecs.Av1
                 int log = BitOperations.Log2((uint)side);
                 int context = (row > bounds.RowStart && above[column].WidthLog < log ? 1 : 0) +
                     (column > bounds.ColumnStart && left[row & (LeftContexts - 1)].HeightLog < log ? 2 : 0);
-                Span<ushort> cdf = PartitionCdf(log, context);
+                Span<ushort> cdf = Av1PartitionProbabilities.Get(probabilities, log, context);
                 if (hasRows && hasColumns)
                 {
                     partition = symbols.ReadSymbol(cdf);
                 }
                 else if (hasColumns || hasRows)
                 {
-                    int sum;
-                    if (hasColumns)
-                    {
-                        sum = Mass(cdf, 2) + Mass(cdf, 3) + Mass(cdf, 4) + Mass(cdf, 6) + Mass(cdf, 7);
-                        if (side != 32)
-                        {
-                            sum += Mass(cdf, 9);
-                        }
-                    }
-                    else
-                    {
-                        sum = Mass(cdf, 1) + Mass(cdf, 3) + Mass(cdf, 4) + Mass(cdf, 5) + Mass(cdf, 6);
-                        if (side != 32)
-                        {
-                            sum += Mass(cdf, 8);
-                        }
-                    }
                     Span<ushort> boundary = stackalloc ushort[3];
-                    boundary[0] = checked((ushort)(Av1Cdf.Top - sum));
-                    boundary[1] = Av1Cdf.Top;
-                    boundary[2] = 0;
+                    Av1PartitionProbabilities.FillBoundary(cdf, hasColumns, boundary);
                     int split = symbols.ReadSymbol(boundary);
                     partition = split != 0 ? 3 : hasColumns ? 1 : 2;
                 }
@@ -277,20 +258,5 @@ namespace Mediana.Codecs.Av1
             }
         }
 
-        private Span<ushort> PartitionCdf(int log, int context)
-        {
-            (int offset, int length) = log switch
-            {
-                1 => (Av1DefaultCdfs.Partition8Offset, 5),
-                2 => (Av1DefaultCdfs.Partition16Offset, 11),
-                3 => (Av1DefaultCdfs.Partition32Offset, 11),
-                4 => (Av1DefaultCdfs.Partition64Offset, 11),
-                5 => (Av1DefaultCdfs.Partition128Offset, 9),
-                _ => throw new InvalidDataException("The AV1 partition size is invalid.")
-            };
-            return probabilities.Slice(offset + context * length, length);
-        }
-
-        private static int Mass(ReadOnlySpan<ushort> cdf, int symbol) => cdf[symbol] - cdf[symbol - 1];
     }
 }
