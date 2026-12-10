@@ -74,8 +74,8 @@ namespace Mediana.Codecs.Hevc
             {
                 if (first.PictureOutput) { frame = HevcFramePublisher.Publish(picture.Pixels, packet.PresentationTime, packet.Duration, color, aspect); }
                 cancellationToken.ThrowIfCancellationRequested();
-                if (irap || (first.NalType & 1) != 0)
-                { references.Store(picture, first.Picture.Sequence.MaximumDecodedPictures); stored = true; }
+                references.Store(picture, first.Picture.Sequence.MaximumDecodedPictures);
+                stored = true;
                 if (frame is not null)
                 { frames.Add(frame, order, first.Picture.Sequence.MaximumReorderPictures); queued = true; }
                 firstPicture = false;
