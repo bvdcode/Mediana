@@ -13,12 +13,37 @@ using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Formats;
 using Mediana.Processing;
 
 namespace Mediana.Containers.Avi.Tests
 {
     public class AviReaderTests
     {
+        [Theory]
+        [InlineData("VP80", "vp8")]
+        [InlineData("VP90", "vp9")]
+        public async Task VpxUsesSharedAccessUnitsAndTheAviPresentationClock(string fourCc, string codec)
+        {
+            await using AviTestSource source = new(AviTestData.Build(AviIndexKind.Relative, dropped: true, fourCc: fourCc));
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using AviReader reader = await AviReader.OpenAsync(source, allocator);
+            EncodedStreamInfo stream = Assert.Single(reader.Streams);
+            EncodedStreamFormat expected = codec switch
+            {
+                "vp8" => StreamFormats.Vp8,
+                "vp9" => StreamFormats.Vp9,
+                _ => throw new ArgumentOutOfRangeException(nameof(codec))
+            };
+            Assert.Equal(codec, stream.CodecId);
+            Assert.Equal(expected, stream.Format);
+            using MediaPacket packet = await reader.ReadPacketAtAsync(0, 0);
+            TimeBase clock = new(1001, 30000);
+            Assert.Equal(new MediaTimestamp(3, clock), packet.PresentationTime);
+            Assert.Equal(new MediaDuration(2, clock), packet.Duration);
+            Assert.Equal(new MediaTimestamp(5, clock), reader.GetPacketTiming(0, 1).PresentationTime);
+        }
+
         [Theory]
         [InlineData(AviIndexKind.Relative)]
         [InlineData(AviIndexKind.Absolute)]
