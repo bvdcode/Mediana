@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Globalization;
 
 namespace Mediana.Formats.Audio
 {
@@ -66,6 +67,37 @@ namespace Mediana.Formats.Audio
                 throw new InvalidDataException("FLAC STREAMINFO must contain exactly 34 bytes.");
             }
             return new FlacConfiguration(data);
+        }
+
+        /// <summary>Returns the speaker labels in the default FLAC sample order.</summary>
+        public string[] GetDefaultChannelOrder() => ChannelCount switch
+        {
+            1 => ["front-center"],
+            2 => ["front-left", "front-right"],
+            3 => ["front-left", "front-right", "front-center"],
+            4 => ["front-left", "front-right", "back-left", "back-right"],
+            5 => ["front-left", "front-right", "front-center", "back-left", "back-right"],
+            6 => ["front-left", "front-right", "front-center", "low-frequency", "back-left", "back-right"],
+            7 => ["front-left", "front-right", "front-center", "low-frequency", "back-center", "side-left", "side-right"],
+            8 => ["front-left", "front-right", "front-center", "low-frequency", "back-left", "back-right", "side-left", "side-right"],
+            _ => throw new InvalidOperationException("The FLAC channel count is invalid.")
+        };
+
+        internal void ValidateChannelMaskComment(string name, ReadOnlySpan<char> value)
+        {
+            if (!name.Equals("WAVEFORMATEXTENSIBLE_CHANNEL_MASK", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            if (!value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                || !uint.TryParse(value[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint mask))
+            {
+                throw new InvalidDataException("The FLAC channel mask must be a hexadecimal value preceded by 0x.");
+            }
+            if (mask != DefaultChannelMask)
+            {
+                throw new NotSupportedException("Custom FLAC channel masks are not supported.");
+            }
         }
 
         private static int ReadUInt24(ReadOnlySpan<byte> data) => data[0] << 16 | data[1] << 8 | data[2];

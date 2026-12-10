@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
-using System.Globalization;
 using Mediana.Core.Audio;
 
 using Mediana.Formats.Audio;
@@ -19,19 +18,7 @@ namespace Mediana.Containers.Flac
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string name = field.Name;
-                if (name.Equals("WAVEFORMATEXTENSIBLE_CHANNEL_MASK", StringComparison.OrdinalIgnoreCase))
-                {
-                    ReadOnlySpan<char> value = field.Value.AsSpan();
-                    if (!value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-                        || !uint.TryParse(value[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint mask))
-                    {
-                        throw new InvalidDataException("The FLAC channel mask must be a hexadecimal value preceded by 0x.");
-                    }
-                    if (mask != configuration.DefaultChannelMask)
-                    {
-                        throw new NotSupportedException("Custom FLAC channel masks are not supported.");
-                    }
-                }
+                configuration.ValidateChannelMaskComment(name, field.Value);
                 comments.Add(new FlacComment(name, field.Value));
             }
             if (cursor.ConsumedBytes != data.Length)

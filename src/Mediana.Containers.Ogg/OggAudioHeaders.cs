@@ -14,7 +14,8 @@ namespace Mediana.Containers.Ogg
         public abstract int SampleRate { get; }
         public abstract int ChannelCount { get; }
         public abstract string[]? GetChannelOrder();
-        public abstract int HeaderCount { get; }
+        public virtual int? BitsPerSample => null;
+        public virtual bool TrimsFinalPage => true;
         public abstract int PreSkip { get; }
         public abstract int SeekPreroll { get; }
         public abstract int MinimumSeekPackets { get; }
@@ -23,7 +24,7 @@ namespace Mediana.Containers.Ogg
         public abstract int InitialLead(int firstPacketSamples);
         public abstract ReadOnlyMemory<byte> Configuration { get; }
         public VorbisComments? Comments { get; protected set; }
-        public abstract void ReadHeader(OggPacket packet, CancellationToken token);
+        public abstract bool ReadHeader(OggPacket packet, CancellationToken token);
         public abstract int ReadSamples(ReadOnlySpan<byte> packet);
         public abstract void AddMetadata(List<MediaProperty> properties);
 
@@ -34,7 +35,11 @@ namespace Mediana.Containers.Ogg
             {
                 return new OggVorbisHeaders(first);
             }
-            throw new NotSupportedException("The Ogg logical stream does not use Opus or Vorbis.");
+            if (first.StartsWith("\u007fFLAC"u8))
+            {
+                return new OggFlacHeaders(first);
+            }
+            throw new NotSupportedException("The Ogg logical stream does not use a supported codec.");
         }
     }
 }

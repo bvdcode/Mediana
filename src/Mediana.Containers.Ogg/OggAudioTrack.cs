@@ -11,7 +11,7 @@ namespace Mediana.Containers.Ogg
     internal class OggAudioTrack(int streamIndex, OggPacket packet, MediaBufferAllocator allocator) : OggTrack(streamIndex, packet, allocator)
     {
         private readonly OggAudioHeaders headers = OggAudioHeaders.Create(packet.Data.Span);
-        private int receivedHeaders = 1;
+        private bool headersComplete;
         private long nextTime;
         private long previousPageEnd;
         private long pageFirstPacket;
@@ -26,17 +26,16 @@ namespace Mediana.Containers.Ogg
         public override int MinimumSeekPackets => headers.MinimumSeekPackets;
         public override TimeBase Clock => new(1, headers.SampleRate);
         public override StreamMetadata GetStreamMetadata() =>
-            new AudioStreamMetadata(headers.SampleRate, headers.ChannelCount, channelOrder: headers.GetChannelOrder());
+            new AudioStreamMetadata(headers.SampleRate, headers.ChannelCount, headers.BitsPerSample, headers.GetChannelOrder());
 
         public override void Add(OggPacket packet, CancellationToken token)
         {
             if (ended) { throw new InvalidDataException("An Ogg audio packet follows the stream end."); }
-            if (receivedHeaders < headers.HeaderCount)
+            if (!headersComplete)
             {
-                headers.ReadHeader(packet, token);
-                receivedHeaders++;
+                headersComplete = headers.ReadHeader(packet, token);
                 if (packet.IsEnd || packet.GranulePosition is long granule && granule != 0 ||
-                    (receivedHeaders == headers.HeaderCount && !packet.EndsPage))
+                    (headersComplete && !packet.EndsPage))
                 {
                     throw new InvalidDataException("Ogg audio headers must end on a page boundary with granule zero before audio.");
                 }
@@ -61,12 +60,13 @@ namespace Mediana.Containers.Ogg
         private void AnchorPage(long granule, bool final, CancellationToken token)
         {
             long end = checked(granule - headers.PreSkip);
-            if (!anchored && !final)
+            bool trim = final && headers.TrimsFinalPage;
+            if (!anchored && !trim)
             {
                 origin = checked(end - nextTime);
                 if (!headers.AllowNegativeOrigin && origin < 0)
                 {
-                    throw new InvalidDataException("The first Ogg Opus audio page has a granule smaller than its coded duration.");
+                    throw new InvalidDataException("The first Ogg audio page has a granule smaller than its coded duration.");
                 }
                 for (long index = 0; index < Index.Count; index++)
                 {
@@ -76,11 +76,11 @@ namespace Mediana.Containers.Ogg
                 }
                 nextTime = checked(nextTime + origin);
             }
-            else if (!final && end != nextTime)
+            else if (!trim && end != nextTime)
             {
                 throw new InvalidDataException("An Ogg audio page granule does not match its coded packet durations.");
             }
-            if (final)
+            if (trim)
             {
                 if (end > nextTime || (anchored && end < previousPageEnd) || end < Math.Max(0, origin))
                 {
@@ -94,8 +94,8 @@ namespace Mediana.Containers.Ogg
                     int duration = (int)Math.Clamp(available, 0, entry.PresentationSamples);
                     Index[index] = entry with { PresentationSamples = duration };
                 }
-                EndTime = end;
             }
+            if (final) { EndTime = end; }
             anchored = true;
             previousPageEnd = end;
             pageFirstPacket = Index.Count;
@@ -103,20 +103,21 @@ namespace Mediana.Containers.Ogg
 
         public override (EncodedStreamInfo Stream, ContainerStreamInfo Info, MediaMetadata Metadata) Complete()
         {
-            if (receivedHeaders != headers.HeaderCount || !ended || Index.Count == 0)
+            if (!headersComplete || !ended || Index.Count == 0)
             {
                 throw new InvalidDataException("An Ogg audio stream is missing headers, audio packets or its final granule.");
             }
             MediaDuration duration = new(checked(EndTime - Math.Max(0, origin)), Clock);
             EncodedStreamInfo stream = new(StreamIndex, MediaKind.Audio, headers.CodecId, headers.Format, Clock,
                 headers.Configuration.Span, codedDuration: new(CodedSamples, Clock));
-            ContainerStreamInfo info = new(StreamIndex, duration, headers.Comments!.Tags,
+            ContainerStreamInfo info = new(StreamIndex, duration, headers.Comments?.Tags ?? [],
                 new(Index.Count, PayloadBytes, new(CodedSamples, Clock)));
             List<MediaProperty> properties = [new("ogg", "Serial", Serial), new("ogg", "LinkIndex", LinkIndex),
                 new("ogg", "StreamIndex", StreamIndex), new(headers.CodecId, "SampleRate", headers.SampleRate),
-                new(headers.CodecId, "ChannelCount", headers.ChannelCount), new(headers.CodecId, "Vendor", headers.Comments.Vendor),
+                new(headers.CodecId, "ChannelCount", headers.ChannelCount),
                 new("ogg", "PacketCount", Index.Count), new("ogg", "EncodedPayloadBytes", PayloadBytes),
                 new("ogg", "PresentationStart", Math.Max(0, origin)), new("ogg", "PresentationEnd", EndTime)];
+            if (headers.Comments is { } comments) { properties.Add(new(headers.CodecId, "Vendor", comments.Vendor)); }
             if (headers.PreSkip != 0) { properties.Add(new(headers.CodecId, "PreSkipSamples", headers.PreSkip)); }
             headers.AddMetadata(properties);
             return (stream, info, new("stream", properties));

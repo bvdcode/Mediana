@@ -1,6 +1,6 @@
 # Ogg reading
 
-`OggReaderFactory` registers Ogg Theora, Opus and Vorbis in the container pipeline.
+`OggReaderFactory` registers Ogg Theora, Opus, Vorbis and FLAC in the container pipeline.
 `OggReader.OpenAsync` supplies independent and sequential packet access, stream
 configurations, native properties, UTF-8 comment tags and granule-based duration.
 It borrows an immutable random-access source and preserves its sequential cursor.
@@ -26,6 +26,12 @@ PCM decoding; see [Opus decoding](opus-decoding.md) and
 [Vorbis decoding](vorbis-decoding.md). Register `TheoraDecoderFactory` for managed planar video; see
 [Theora decoding](theora.md). Unsupported logical-stream codecs fail explicitly.
 
+FLAC mapping 1.0 preserves STREAMINFO and Vorbis comments for each logical link.
+The index derives packet lengths in samples from the native FLAC frame headers
+and locates them on the granule clock, including streams with a nonzero origin.
+Register `FlacDecoderFactory` for signed 32-bit PCM with the source precision
+left-aligned and for indexed access to independently coded frames.
+
 Theora retains the frame clock, crop, sampling, pixel aspect ratio, color-space
 identifier, bitrate and quality hints. Revision-zero granules locate the beginning
 of a frame and revision-one granules locate its end. Both expose the same packet
@@ -34,10 +40,12 @@ presentation intervals, including a representable nonzero origin.
 `FindSeekPoint` searches the retained packet index without source reads and
 returns a preceding Theora keyframe when the selected stream is video.
 `GetPrerollStart` combines requested history with at least 80 ms for Opus and one
-preceding packet for Vorbis, and the preceding keyframe for Theora. Raw packet durations retain coded samples;
-`GetPresentationDuration` accounts for final granule trimming and Vorbis's first
-overlap packet. `GetPacketTiming` exposes original indexed clocks for every stream
-without payload reads. Opus pre-skip remains a separate beginning-of-stream declaration.
+preceding packet for Vorbis, and the preceding keyframe for Theora. FLAC frames
+need no history. Raw packet durations retain coded samples.
+`GetPresentationDuration` accounts for Opus and Vorbis final granule trimming
+and Vorbis's first overlap packet. `GetPacketTiming` exposes original indexed
+clocks for every stream without payload reads. Opus pre-skip remains a separate
+beginning-of-stream declaration.
 
 `OggPacketReader` is the forward-only framing API for sequential sources. It
 provides packets and page granules without interpreting codec syntax. Single-page
@@ -53,3 +61,4 @@ checksum failures, cancellation, preroll and allocation release.
 Framing follows [RFC 3533](https://www.rfc-editor.org/rfc/rfc3533.html), Opus clocks
 and headers follow [RFC 7845](https://www.rfc-editor.org/rfc/rfc7845.html), and Vorbis
 setup and overlap follow the [Vorbis I specification](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html).
+The FLAC mapping follows [RFC 9639 §10.1](https://www.rfc-editor.org/rfc/rfc9639.html#section-10.1).

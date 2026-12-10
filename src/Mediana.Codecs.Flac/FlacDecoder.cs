@@ -11,14 +11,17 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Flac
 {
-    internal class FlacDecoder : IMediaCodec<MediaPacket, AudioFrame>
+    internal class FlacDecoder(int streamIndex, FlacConfiguration configuration, MediaBufferAllocator allocator,
+        int frameByteLimit, bool framed) : IMediaCodec<MediaPacket, AudioFrame>
     {
-        private readonly int streamIndex;
-        private readonly FlacConfiguration configuration;
-        private readonly MediaBufferAllocator allocator;
-        private readonly int maxFrameBytes;
-        private readonly AudioFormat format;
-        private readonly bool framed;
+        private readonly int streamIndex = streamIndex;
+        private readonly FlacConfiguration configuration = configuration;
+        private readonly MediaBufferAllocator allocator = allocator;
+        private readonly int maxFrameBytes = configuration.MaximumFrameBytes == 0
+            ? frameByteLimit : Math.Min(frameByteLimit, configuration.MaximumFrameBytes);
+        private readonly AudioFormat format = new(configuration.SampleRate, AudioSampleFormat.Signed32,
+            AudioStorageLayout.Interleaved, configuration.GetDefaultChannelOrder());
+        private readonly bool framed = framed;
         private readonly FlacSubframeDecoder subframe = new();
         private WritableMediaBuffer? encoded;
         private WritableMediaBuffer? workspace;
@@ -37,29 +40,6 @@ namespace Mediana.Codecs.Flac
         private bool completed;
         private bool disposed;
         private bool faulted;
-
-        public FlacDecoder(int streamIndex, FlacConfiguration configuration, MediaBufferAllocator allocator, int maxFrameBytes, bool framed)
-        {
-            this.streamIndex = streamIndex;
-            this.configuration = configuration;
-            this.allocator = allocator;
-            this.framed = framed;
-            this.maxFrameBytes = configuration.MaximumFrameBytes == 0
-                ? maxFrameBytes : Math.Min(maxFrameBytes, configuration.MaximumFrameBytes);
-            string[] channels = configuration.ChannelCount switch
-            {
-                1 => ["front-center"],
-                2 => ["front-left", "front-right"],
-                3 => ["front-left", "front-right", "front-center"],
-                4 => ["front-left", "front-right", "back-left", "back-right"],
-                5 => ["front-left", "front-right", "front-center", "back-left", "back-right"],
-                6 => ["front-left", "front-right", "front-center", "low-frequency", "back-left", "back-right"],
-                7 => ["front-left", "front-right", "front-center", "low-frequency", "back-center", "side-left", "side-right"],
-                8 => ["front-left", "front-right", "front-center", "low-frequency", "back-left", "back-right", "side-left", "side-right"],
-                _ => throw new InvalidDataException("The FLAC channel count is invalid.")
-            };
-            format = new AudioFormat(configuration.SampleRate, AudioSampleFormat.Signed32, AudioStorageLayout.Interleaved, channels);
-        }
 
         public CodecInputStatus TrySend(MediaPacket input, CancellationToken cancellationToken = default)
         {
@@ -266,6 +246,18 @@ namespace Mediana.Codecs.Flac
 
         private void ValidateHeader(FlacFrameHeader current)
         {
+            if (framed && frames == 0)
+            {
+                if (current.VariableBlockSize)
+                {
+                    samples = current.Number;
+                }
+                else
+                {
+                    frames = current.Number;
+                    samples = checked(frames * configuration.MaximumBlockSize);
+                }
+            }
             if (lastBlockOnly || (variable is not null && variable != current.VariableBlockSize)
                 || current.Number != (current.VariableBlockSize ? samples : frames))
             {

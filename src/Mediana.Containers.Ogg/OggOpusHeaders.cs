@@ -24,7 +24,6 @@ namespace Mediana.Containers.Ogg
         public override int SampleRate => OpusConfiguration.ClockRate;
         public override int ChannelCount => configuration.ChannelCount;
         public override string[]? GetChannelOrder() => configuration.GetChannelOrder();
-        public override int HeaderCount => 2;
         public override int PreSkip => configuration.PreSkipSamples;
         public override int SeekPreroll => OpusConfiguration.SeekPrerollSamples;
         public override int MinimumSeekPackets => 0;
@@ -33,13 +32,14 @@ namespace Mediana.Containers.Ogg
         public override int InitialLead(int firstPacketSamples) => PreSkip;
         public override ReadOnlyMemory<byte> Configuration => header;
 
-        public override void ReadHeader(OggPacket packet, CancellationToken token)
+        public override bool ReadHeader(OggPacket packet, CancellationToken token)
         {
             if (packet.PacketIndex != 1 || !packet.Data.Span.StartsWith("OpusTags"u8))
             {
                 throw new InvalidDataException("The Opus comment header is absent or out of order.");
             }
             Comments = VorbisComments.Read(packet.Data.Span[8..], out _, cancellationToken: token);
+            return true;
         }
 
         public override int ReadSamples(ReadOnlySpan<byte> packet)
