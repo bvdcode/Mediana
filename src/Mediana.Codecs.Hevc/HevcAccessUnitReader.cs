@@ -11,7 +11,9 @@ namespace Mediana.Codecs.Hevc
             List<HevcSliceHeader> slices = [];
             int count = 0;
             bool endSequence = false, endStream = false;
-            foreach (NalPayload nal in NalPayload.ReadLengthPrefixed(data, configuration.LengthSize))
+            IEnumerable<NalPayload> units = configuration.LengthSize == 0
+                ? NalPayload.ReadAnnexB(data) : NalPayload.ReadLengthPrefixed(data, configuration.LengthSize);
+            foreach (NalPayload nal in units)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (++count > options.MaxNalsPerPacket) { throw new NotSupportedException("HEVC packet exceeds its configured NAL count limit."); }

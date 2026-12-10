@@ -5,10 +5,11 @@ using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
 using Mediana.Formats;
+using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Hevc
 {
-    /// <summary>Decodes progressive HEVC Main/Main10 I/P/B pictures from length-prefixed complete access units.
+    /// <summary>Decodes progressive HEVC Main/Main10 I/P/B pictures from complete length-prefixed access units or Annex B fragments.
     /// Output preserves native eight/ten-bit YUV 4:2:0 samples, conformance cropping, color labels, SAR and packet timing.</summary>
     public class HevcDecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
@@ -26,8 +27,12 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Kind != MediaKind.Video || stream.CodecId != CodecId) { return "The stream is not HEVC video."; }
-            string? reason = StreamFormats.Hevc.GetUnsupportedReason(stream.Format);
-            return reason ?? HevcConfiguration.Read(stream.Configuration, options).GetUnsupportedReason();
+            if (stream.Format == StreamFormats.HevcAnnexB)
+            {
+                return HevcConfiguration.ReadAnnexB(stream.Configuration, options).GetUnsupportedReason(requirePictureParameters: false);
+            }
+            return StreamFormats.Hevc.GetUnsupportedReason(stream.Format) ??
+                HevcConfiguration.Read(stream.Configuration, options).GetUnsupportedReason();
         }
 
         /// <summary>Returns independently owned frames in display order. Calls must not overlap.
@@ -36,13 +41,44 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(stream); ArgumentNullException.ThrowIfNull(allocator);
             if (stream.Kind != MediaKind.Video || stream.CodecId != CodecId) { throw new NotSupportedException("The stream is not HEVC video."); }
-            StreamFormats.Hevc.Require(stream.Format);
-            HevcConfiguration configuration = HevcConfiguration.Read(stream.Configuration, options);
-            string? reason = configuration.GetUnsupportedReason();
+            bool annexB = stream.Format == StreamFormats.HevcAnnexB;
+            if (!annexB)
+            {
+                StreamFormats.Hevc.Require(stream.Format);
+            }
+            HevcConfiguration configuration = annexB ? HevcConfiguration.ReadAnnexB(stream.Configuration, options) :
+                HevcConfiguration.Read(stream.Configuration, options);
+            string? reason = configuration.GetUnsupportedReason(requirePictureParameters: !annexB);
             if (reason is not null) { throw new NotSupportedException(reason); }
-            return new HevcDecoder(stream.StreamIndex, configuration, options, allocator, stream.ColorDescription, stream.AspectRatioDescription);
+            HevcDecoder decoder = new(stream.StreamIndex, configuration, options, allocator, stream.ColorDescription, stream.AspectRatioDescription);
+            return annexB ? new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Classify), decoder) : decoder;
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream) => new HevcRandomAccessInspector(stream, options);
+
+        private static StartCodeUnitKind Classify(ReadOnlySpan<byte> unit)
+        {
+            if (unit.Length < HevcNalHeader.Length)
+            {
+                return StartCodeUnitKind.Incomplete;
+            }
+            if (!HevcNalHeader.TryRead(unit, out HevcNalHeader header))
+            {
+                throw new InvalidDataException("Invalid HEVC Annex B NAL header.");
+            }
+            if (header.Layer != 0)
+            {
+                throw new UnsupportedHevcFeatureException("multilayer HEVC");
+            }
+            if (header.IsVcl)
+            {
+                if (unit.Length <= HevcNalHeader.Length)
+                {
+                    return StartCodeUnitKind.Incomplete;
+                }
+                return (unit[HevcNalHeader.Length] & 128) != 0 ? StartCodeUnitKind.Picture : StartCodeUnitKind.PictureContinuation;
+            }
+            return header.StartsAccessUnit ? StartCodeUnitKind.NextPicturePrefix : StartCodeUnitKind.Other;
+        }
     }
 }

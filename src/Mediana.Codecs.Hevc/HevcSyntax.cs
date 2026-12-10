@@ -62,11 +62,12 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
-        public static int ProfileTierLevel(BitReader reader, int maxSubLayer)
+        public static int ProfileTierLevel(BitReader reader, int maxSubLayer, out int level)
         {
             reader.SkipBits(3);
             int profile = reader.Read(5);
-            reader.SkipBits(32 + 48 + 8);
+            reader.SkipBits(32 + 48);
+            level = reader.Read(8);
             if ((profile < 1) || (profile > 4))
             {
                 throw new UnsupportedHevcFeatureException("HEVC profile " + profile);

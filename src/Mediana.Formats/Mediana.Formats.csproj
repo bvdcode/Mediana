@@ -3,6 +3,7 @@
     <InternalsVisibleTo Include="Mediana.Images.Metadata" />
     <InternalsVisibleTo Include="Mediana.Codecs.Aac" />
     <InternalsVisibleTo Include="Mediana.Codecs.H264" />
+    <InternalsVisibleTo Include="Mediana.Codecs.Hevc" />
     <InternalsVisibleTo Include="Mediana.Codecs.Opus" />
     <InternalsVisibleTo Include="Mediana.Codecs.Ac3" />
     <InternalsVisibleTo Include="Mediana.Codecs.Vorbis" />
@@ -11,6 +12,7 @@
     <InternalsVisibleTo Include="Mediana.Codecs.Png" />
     <InternalsVisibleTo Include="Mediana.Containers.Avi" />
     <InternalsVisibleTo Include="Mediana.Containers.Matroska" />
+    <InternalsVisibleTo Include="Mediana.Containers.MpegTs" />
     <InternalsVisibleTo Include="Mediana.Containers.Ogg" />
     <InternalsVisibleTo Include="Mediana.Tests" />
     <InternalsVisibleTo Include="Mediana.NativeTests" />

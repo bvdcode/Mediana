@@ -40,6 +40,7 @@ namespace Mediana.OperationComparison
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new H264ElementaryReaderFactory())
+            .AddContainer(new HevcElementaryReaderFactory())
             .AddContainer(new Av1AnnexBReaderFactory(new()
             {
                 ValidationMode = MediaValidationMode.Compatible,

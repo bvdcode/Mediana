@@ -2,8 +2,10 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
+using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -13,23 +15,18 @@ namespace Mediana.Codecs.Hevc
 
         public NalPayload(ReadOnlyMemory<byte> encoded)
         {
-            if (encoded.Length < 2)
-            {
-                throw new InvalidDataException("Truncated NAL header.");
-            }
-            int header = (encoded.Span[0] << 8) | encoded.Span[1];
-            if (((header & 0x8000) != 0) || ((header & 7) == 0))
+            if (!HevcNalHeader.TryRead(encoded.Span, out HevcNalHeader header))
             {
                 throw new InvalidDataException("Invalid NAL header.");
             }
 
-            if (((header >> 3) & 63) != 0)
+            if (header.Layer != 0)
             {
                 throw new UnsupportedHevcFeatureException("multilayer HEVC");
             }
             this.encoded = encoded;
-            Type = (header >> 9) & 63;
-            TemporalId = (header & 7) - 1;
+            Type = header.Type;
+            TemporalId = header.TemporalId;
             byte[] rbsp = new byte[encoded.Length];
             int target = 0;
             int zeros = 0;
@@ -38,7 +35,11 @@ namespace Mediana.Codecs.Hevc
                 byte value = encoded.Span[i];
                 if ((i >= 2) && (zeros >= 2) && (value == 3))
                 {
-                    if (((i + 1) == encoded.Length) || (encoded.Span[i + 1] > 3))
+                    if (i + 1 == encoded.Length && header.IsVcl)
+                    {
+                        break;
+                    }
+                    if (i + 1 == encoded.Length || encoded.Span[i + 1] > 3)
                     {
                         throw new InvalidDataException("Invalid emulation-prevention byte.");
                     }
@@ -52,6 +53,19 @@ namespace Mediana.Codecs.Hevc
             }
 
             Bytes = new ArraySegment<byte>(rbsp, 0, target);
+        }
+
+        public static IEnumerable<NalPayload> ReadAnnexB(ReadOnlyMemory<byte> data)
+        {
+            int offset = 0;
+            while (offset < data.Length)
+            {
+                if (AnnexBNalReader.Read(data.Span, ref offset, complete: true, out Range unit) != OperationStatus.Done)
+                {
+                    throw new InvalidDataException("The HEVC Annex B start code or NAL unit is missing.");
+                }
+                yield return new NalPayload(data[unit]);
+            }
         }
 
         public int Type { get; }

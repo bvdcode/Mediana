@@ -33,6 +33,16 @@ namespace Mediana.Codecs.Hevc
         public IReadOnlyDictionary<int, SequenceParameters> Sequences { get; }
         public IReadOnlyDictionary<int, PictureParameters> Pictures { get; }
 
+        public static HevcConfiguration ReadAnnexB(ReadOnlyMemory<byte> openingSequence, HevcDecoderOptions options)
+        {
+            if (openingSequence.Length > options.MaxConfigurationBytes)
+            {
+                throw new NotSupportedException("HEVC configuration exceeds its configured byte limit.");
+            }
+            SequenceParameters sequence = SequenceParameters.Read(new(openingSequence), options.MaxPicturePixels);
+            return new(0, new() { [sequence.Id] = sequence }, [], new() { [sequence.Id] = openingSequence.Length }, options.MaxConfigurationBytes);
+        }
+
         public static HevcConfiguration Read(ReadOnlyMemory<byte> data, HevcDecoderOptions options)
         {
             options.Validate();
@@ -81,9 +91,12 @@ namespace Mediana.Codecs.Hevc
             return new(LengthSize, sequences, updated, lengths, options.MaxConfigurationBytes);
         }
 
-        public string? GetUnsupportedReason()
+        public string? GetUnsupportedReason(bool requirePictureParameters = true)
         {
-            if (Sequences.Count == 0 || Pictures.Count == 0) { return "HEVC video requires sequence and picture parameter sets."; }
+            if (Sequences.Count == 0 || (requirePictureParameters && Pictures.Count == 0))
+            {
+                return "HEVC video requires sequence and picture parameter sets.";
+            }
             foreach (SequenceParameters sequence in Sequences.Values)
             {
                 if (sequence.ChromaFormat != 1) { return "HEVC video output requires YUV 4:2:0 samples."; }

@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using System.IO.Compression;
+using Mediana.Containers.Mp4;
+using Mediana.Containers.MpegTs;
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
+using Mediana.Core.Video;
+using Mediana.Formats;
+using Mediana.Formats.Video;
+using Mediana.IO;
+using Mediana.Tests;
+
+namespace Mediana.Codecs.Hevc.Tests
+{
+    public class HevcAnnexBTests
+    {
+        [Theory]
+        [InlineData("slices8", 8)]
+        [InlineData("tiles-slices10", 10)]
+        public async Task ForwardOnlyFragmentsPreserveEverySampleAndLeaveContainerClocksUnknown(string name, int depth)
+        {
+            string fixture = Path.Combine(AppContext.BaseDirectory, "Data", name);
+            (byte[] annexB, int count) = await MakeAnnexBAsync(fixture + ".mp4");
+            HevcElementaryReaderFactory elementary = new();
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(elementary)
+                .AddContainer(new H264ElementaryReaderFactory())
+                .AddContainer(new Mpeg2ElementaryReaderFactory())
+                .AddStreamMetadataReader(new HevcStreamMetadataReader())
+                .AddVideoDecoder(new HevcDecoderFactory())
+                .Build();
+
+            await using ShortReadSource probe = new(annexB);
+            MediaInfo info = await engine.ProbeAsync(probe);
+            Assert.Equal(StreamFormats.HevcAnnexB, Assert.Single(info.Streams).Format);
+            VideoStreamMetadata metadata = Assert.IsType<VideoStreamMetadata>(info.StreamMetadata[0]);
+            VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
+            Assert.Equal(depth, configuration.LumaBitDepth);
+            Assert.NotNull(configuration.CodecProfile?.Level);
+            Assert.False(probe.IsDisposed);
+
+            using MemoryStream pixels = new();
+            await using GZipStream reference = new(File.OpenRead(fixture + ".yuv.gz"), CompressionMode.Decompress);
+            await reference.CopyToAsync(pixels);
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using ShortReadSource source = new(annexB);
+            int frames = 0;
+            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), streamIndex: 0))
+            {
+                Assert.False(session.CanSeek);
+                while (await session.ReadFrameAsync() is VideoFrame frame)
+                {
+                    using (frame)
+                    {
+                        Assert.Null(frame.Timestamp);
+                        Assert.Null(frame.Duration);
+                        HevcDecoderTestInput.VerifyFrame(frame, pixels.GetBuffer().AsSpan(0, (int)pixels.Length), frames, name);
+                    }
+                    frames++;
+                }
+            }
+            Assert.Equal(count, frames);
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.False(source.IsDisposed);
+        }
+
+        [Fact]
+        public void CabacPaddingAllowsATerminalEmulationPreventionByteOnlyInVclNals()
+        {
+            NalPayload slice = new(new byte[] { 0x26, 1, 0x80, 0, 0, 3 });
+            Assert.Equal(new byte[] { 0x26, 1, 0x80, 0, 0 }, slice.Bytes.ToArray());
+            Assert.Throws<InvalidDataException>(() => new NalPayload(new byte[] { 0x42, 1, 0x80, 0, 0, 3 }));
+        }
+
+        private static async Task<(byte[] AnnexB, int Count)> MakeAnnexBAsync(string filename)
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(filename));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator);
+            HevcDecoderConfiguration configuration = HevcDecoderConfiguration.Read(reader.Streams[0].Configuration);
+            using MemoryStream output = new();
+            output.WriteByte(0);
+            output.Write(new byte[] { 0, 0, 0, 1, 0x46, 1, 0x50 });
+            foreach (HevcNalArray array in configuration.Arrays.Where(array => array.Type is >= 32 and <= 34))
+            {
+                foreach (ReadOnlyMemory<byte> unit in array.Units)
+                {
+                    output.Write(new byte[] { 0, 0, 0, 1 });
+                    output.Write(unit.Span);
+                }
+            }
+            int count = checked((int)reader.GetPacketCount(0));
+            for (int i = 0; i < count; i++)
+            {
+                using MediaPacket packet = await reader.ReadPacketAtAsync(0, i);
+                if (i != 0)
+                {
+                    output.Write(new byte[] { 0, 0, 0, 1, 0x46, 1, 0x50 });
+                }
+                foreach (NalPayload unit in NalPayload.ReadLengthPrefixed(packet.Data, configuration.LengthSize))
+                {
+                    output.Write(new byte[] { 0, 0, 1 });
+                    output.Write(unit.Encoded.Span);
+                }
+            }
+            output.Write(new byte[] { 0, 0, 1, 0x48, 1, 0x80, 0, 0, 1, 0x4a, 1, 0x80, 0, 0 });
+            return (output.ToArray(), count);
+        }
+    }
+}

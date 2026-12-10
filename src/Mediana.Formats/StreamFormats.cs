@@ -15,6 +15,8 @@ namespace Mediana.Formats
         public static EncodedStreamFormat AvcAnnexBAccessUnit { get; } =
             new(Avc.ConfigurationSyntax, AvcAnnexB.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Hevc { get; } = new("hevc.decoder-configuration-record", "hevc.length-prefixed", EncodedPacketBoundary.AccessUnit);
+        /// <summary>Annex B byte fragments with an opening SPS NAL without its start code.</summary>
+        public static EncodedStreamFormat HevcAnnexB { get; } = new("hevc.sequence-parameter-set", "hevc.annex-b", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat Av1 { get; } = new("av1.codec-configuration-record", "av1.low-overhead.access-unit", EncodedPacketBoundary.AccessUnit);
         /// <summary>AV1 temporal units normalized to sized OBUs, with an opening sequence header payload.</summary>
         public static EncodedStreamFormat Av1Elementary { get; } = new("av1.sequence-header", Av1.PacketFraming, EncodedPacketBoundary.AccessUnit);

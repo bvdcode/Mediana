@@ -18,6 +18,7 @@ namespace Mediana.Codecs.Hevc
     {
         public int Id { get; private set; }
         public int Profile { get; private set; }
+        public int Level { get; private set; }
         public int Width { get; private set; }
         public int Height { get; private set; }
         public int CropLeft { get; private set; }
@@ -69,7 +70,8 @@ namespace Mediana.Codecs.Hevc
                 throw new InvalidDataException("Invalid HEVC sub-layer count.");
             }
             reader.ReadFlag();
-            SequenceParameters sps = new SequenceParameters { Profile = HevcSyntax.ProfileTierLevel(reader, subLayers) };
+            int profile = HevcSyntax.ProfileTierLevel(reader, subLayers, out int level);
+            SequenceParameters sps = new SequenceParameters { Profile = profile, Level = level };
             sps.Id = HevcSyntax.Ue(reader, 15, "sps_seq_parameter_set_id");
             sps.ChromaFormat = HevcSyntax.Ue(reader, 3, "chroma_format_idc");
             if ((sps.ChromaFormat == 3) && reader.ReadFlag())
