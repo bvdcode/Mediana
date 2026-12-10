@@ -22,5 +22,7 @@ namespace Mediana.Containers.Matroska
             }
             count++;
         }
+
+        public void Reset() => count = 0;
     }
 }

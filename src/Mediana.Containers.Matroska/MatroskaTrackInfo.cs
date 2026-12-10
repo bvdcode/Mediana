@@ -21,6 +21,8 @@ namespace Mediana.Containers.Matroska
             Audio = track.Audio;
             HasContentEncodings = track.ContentEncodings is not null;
             HasTrackOperation = track.TrackOperation is not null;
+            MaximumBlockAdditionId = track.MaximumBlockAdditionId;
+            BlockAdditionMappings = track.BlockAdditionMappings;
             Stream = stream;
         }
 
@@ -37,6 +39,8 @@ namespace Mediana.Containers.Matroska
         public MatroskaAudioSettings? Audio { get; }
         public bool HasContentEncodings { get; }
         public bool HasTrackOperation { get; }
+        public ulong MaximumBlockAdditionId { get; }
+        public IReadOnlyList<MatroskaBlockAdditionMapping> BlockAdditionMappings { get; }
         public EncodedStreamInfo Stream { get; }
     }
 }

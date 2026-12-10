@@ -100,7 +100,6 @@ namespace Mediana.Tests
             foreach (byte[] block in new[]
             {
                 Block(flags: 0x88), Field(0xA0, [.. Block(0xA1, flags: 0), .. Field(0xA4, [1])]),
-                Field(0xA0, [.. Block(0xA1, flags: 0), .. Field(0x75A1, [])]),
                 Field(0xA0, [.. Block(0xA1, flags: 0), .. Signed(0x75A2, 1)]),
                 Field(0xA0, [.. Block(0xA1, flags: 0), .. Signed(0x75A2, -1)])
             })

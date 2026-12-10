@@ -20,6 +20,10 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaCodecConfiguration[] configurations;
         private readonly MatroskaTrackClock[] clocks;
         private readonly MediaDuration?[] framePeriods;
+        private readonly MatroskaMetadataLimits metadataLimits;
+        private readonly int maximumSizeWidth;
+        private readonly int maximumFrameBytes;
+        private MatroskaBlockAdditionsReader? additionsReader;
         private int cachedBlock = -1;
         private int nextBlock;
         private int nextFrame;
@@ -28,7 +32,7 @@ namespace Mediana.Containers.Matroska
 
         public MatroskaPacketSource(IRandomAccessByteSource source, MediaBufferAllocator allocator, MatroskaPacketIndex index,
             IReadOnlyList<MatroskaTrack> tracks, IReadOnlyList<MatroskaCodecConfiguration> configurations,
-            ulong timestampScale, MatroskaIndexOptions options)
+            ulong timestampScale, MatroskaIndexOptions options, MatroskaMetadataLimits? metadataLimits = null, int maximumSizeWidth = 8)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -44,6 +48,9 @@ namespace Mediana.Containers.Matroska
             this.source = source;
             this.allocator = allocator;
             this.index = index;
+            this.metadataLimits = metadataLimits ?? new(int.MaxValue, int.MaxValue, int.MaxValue);
+            this.maximumSizeWidth = maximumSizeWidth;
+            maximumFrameBytes = options.MaximumFrameBytes;
             this.tracks = tracks.ToArray();
             this.configurations = configurations.ToArray();
             clocks = new MatroskaTrackClock[tracks.Count];
@@ -114,7 +121,8 @@ namespace Mediana.Containers.Matroska
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
             MatroskaCodecConfiguration configuration = configurations[block.StreamIndex];
-            if (UnsupportedPacketSemantics(address, block) is string reason)
+            MatroskaBlockExtensions? extra = index.GetExtensions(address.BlockIndex);
+            if (UnsupportedPacketSemantics(block, extra) is string reason)
             {
                 throw new NotSupportedException(reason);
             }
@@ -131,17 +139,47 @@ namespace Mediana.Containers.Matroska
             }
             using MediaBuffer buffer = writable.Publish();
             using MediaBuffer payload = buffer.Slice(0, frame.Length);
-            return new(block.StreamIndex, payload, timing.PresentationTime, duration: timing.Duration, isKeyFrame: timing.IsKeyFrame);
+            if (address.FrameIndex != 0 || extra?.BlockAdditions is not EbmlElement additions)
+            {
+                return new(block.StreamIndex, payload, timing.PresentationTime, duration: timing.Duration, isKeyFrame: timing.IsKeyFrame);
+            }
+            return await ReadWithAdditionsAsync(block.StreamIndex, payload, timing, additions, token).ConfigureAwait(false);
         }
 
-        private string? UnsupportedPacketSemantics(MatroskaPacketAddress address, MatroskaIndexedBlock block)
+        private async ValueTask<MediaPacket> ReadWithAdditionsAsync(int streamIndex, MediaBuffer payload,
+            MatroskaPacketTiming timing, EbmlElement additions, CancellationToken token)
         {
-            MatroskaBlockExtensions? extra = index.GetExtensions(address.BlockIndex);
-            EncodedStreamInfo stream = configurations[block.StreamIndex].Stream;
-            if (((block.Flags & 8) != 0 && stream.CodecId is not ("vp8" or "vp9")) ||
-                extra?.CodecState is not null || extra?.BlockAdditions is not null)
+            additionsReader ??= new(source, allocator, maximumFrameBytes, metadataLimits, maximumSizeWidth);
+            List<MediaPacketSideData> sideData = [];
+            bool succeeded = false;
+            try
             {
-                return "Matroska invisible frames, codec state and block additions require additional packet semantics.";
+                await additionsReader.ReadAsync(additions, tracks[streamIndex].MaximumBlockAdditionId, sideData, token).ConfigureAwait(false);
+                MediaPacket packet = new(streamIndex, payload, timing.PresentationTime, duration: timing.Duration,
+                    isKeyFrame: timing.IsKeyFrame, sideData: sideData);
+                succeeded = true;
+                return packet;
+            }
+            finally
+            {
+                foreach (MediaPacketSideData item in sideData)
+                {
+                    item.Dispose();
+                }
+                if (!succeeded)
+                {
+                    additionsReader.Dispose();
+                    additionsReader = null;
+                }
+            }
+        }
+
+        private string? UnsupportedPacketSemantics(MatroskaIndexedBlock block, MatroskaBlockExtensions? extra)
+        {
+            EncodedStreamInfo stream = configurations[block.StreamIndex].Stream;
+            if (((block.Flags & 8) != 0 && stream.CodecId is not ("vp8" or "vp9")) || extra?.CodecState is not null)
+            {
+                return "Matroska invisible frames and codec state require additional packet semantics.";
             }
             if (extra?.DiscardPaddingNanoseconds is long padding && padding != 0 &&
                 (!MatroskaAudioPacketSamples.SupportsEndTrimming(stream.Format) || padding < 0))
@@ -282,6 +320,7 @@ namespace Mediana.Containers.Matroska
             try
             {
                 disposed = true;
+                additionsReader?.Dispose();
                 blocks.Dispose();
                 presentation?.Dispose();
                 audioTiming?.Dispose();
