@@ -1,0 +1,287 @@
+{
+  "revision": "ceaca641",
+  "mediana_sha256": "44002bf1706d30b633d6e443f283d3606b3f4e38cbe2bff05f537fb7fc997088",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-mono-decode-itu-8",
+      "input": "GENERAL_8b_400_RExt_Sony_1.hevc",
+      "output_extension": ".framehash",
+      "description": "Complete ITU Monochrome 8 HEVC stream",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gray",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "6151ab4b8fdc2a8643d169f98d9878e8221f9d23d97c71447bd4d7de5e79bd4b"
+    },
+    {
+      "id": "hevc-mono-decode-itu-12",
+      "input": "GENERAL_12b_400_RExt_Sony_1.hevc",
+      "output_extension": ".framehash",
+      "description": "Complete ITU Monochrome 12 HEVC stream",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gray12le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "42ba06081165645c28b1f38ca1addd62eaf48925bb64e3439b404f32a2b50952"
+    },
+    {
+      "id": "hevc-mono-decode-mp4-10",
+      "input": "mono10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete 24-frame monochrome 10-bit HEVC MP4",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gray10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "48c25652bae7f3362d47469efa2674491e93a2aee9bbd52b2cd9975dd430974c"
+    },
+    {
+      "id": "hevc-mono-decode-xiph-12",
+      "input": "old-town-cross-mono12.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete 300-frame Xiph Old Town Cross 12-bit monochrome HEVC MP4",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gray12le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "4b694471761bf73ca99449a03ad1cf2b133090f4482c52d422a1d655bd6ca411"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-mono-decode-itu-8",
+      "filename": "GENERAL_8b_400_RExt_Sony_1.hevc",
+      "bytes": 10349,
+      "sha256": "6151ab4b8fdc2a8643d169f98d9878e8221f9d23d97c71447bd4d7de5e79bd4b"
+    },
+    {
+      "case": "hevc-mono-decode-itu-12",
+      "filename": "GENERAL_12b_400_RExt_Sony_1.hevc",
+      "bytes": 38232,
+      "sha256": "42ba06081165645c28b1f38ca1addd62eaf48925bb64e3439b404f32a2b50952"
+    },
+    {
+      "case": "hevc-mono-decode-mp4-10",
+      "filename": "mono10.mp4",
+      "bytes": 14148,
+      "sha256": "48c25652bae7f3362d47469efa2674491e93a2aee9bbd52b2cd9975dd430974c"
+    },
+    {
+      "case": "hevc-mono-decode-xiph-12",
+      "filename": "old-town-cross-mono12.mp4",
+      "bytes": 1676395,
+      "sha256": "4b694471761bf73ca99449a03ad1cf2b133090f4482c52d422a1d655bd6ca411"
+    }
+  ]
+}

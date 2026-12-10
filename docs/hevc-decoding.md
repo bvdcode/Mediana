@@ -56,7 +56,9 @@ QuickTime `mebx` tracks alongside the video retain their sample description and
 native packets as indexed data streams.
 
 Output preserves planar 4:2:0, 4:2:2 and 4:4:4 Y/Cb/Cr. A 4:4:4 sequence
-with the RGB matrix uses G/B/R plane order. Ten- and twelve-bit samples occupy
+with the RGB matrix uses G/B/R plane order. Monochrome sequences return one
+luma plane in `Gray8`, `Gray10` or `Gray12`, with no chroma siting.
+Ten- and twelve-bit samples occupy
 the low bits of native-endian unsigned 16-bit words. `GetRow` returns bytes.
 Use `MemoryMarshal.Cast<byte, ushort>` to read these samples. Plane stride can
 retain coded padding after cropping.
@@ -73,6 +75,7 @@ disposal. Applications must dispose frames individually.
 
 `SrgbConverter` and `SrgbPreview` accept native eight-, ten- and twelve-bit
 samples for SDR conversion without an intermediate eight-bit YUV buffer.
+Monochrome conversion respects the declared luma range and transfer.
 HDR transfer functions require a separate tone-mapping operation. The H.264
 encoder accepts eight-bit YUV and requires an explicit precision conversion
 for higher bit depths.
@@ -112,6 +115,9 @@ The [SAO comparison](performance/results/2026-12-10-hevc-sao/README.md) records
 native picture checks for band and edge filtering and the effect on complete decoding.
 Range Extensions container tests also compare all 24 native pictures of a
 twelve-bit 4:4:4 MP4 against an independent FFmpeg decode.
+The [monochrome comparison](performance/results/2026-12-10-hevc-monochrome/README.md)
+also verifies cropped and reordered 10-bit MP4 pictures, two ITU digests and
+300 pictures with presentation timing from Xiph Old Town Cross.
 
 The `hevc-aac-mebx.mov` fixture combines a 64×64 Main10 `testsrc2` encode
 at 4 fps with a 44.1 kHz AAC stereo sine wave. Three indexed `mebx` tracks

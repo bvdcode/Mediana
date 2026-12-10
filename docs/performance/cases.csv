@@ -148,6 +148,11 @@ hevc-rext-decode-itu-444p12,hevc-annexb;hevc-main444-12,decode,Complete fourteen
 hevc-rext-decode-itu-sao12,hevc-annexb;hevc-main444-12,decode,Complete eight-picture ITU 2560×1600 12-bit 4:4:4 stream with scaled SAO offsets,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-depth/README.md
 hevc-rext-decode-itu-rdpcm12,hevc-annexb;hevc-main444-12,decode,Complete 150-picture ITU 2560×1600 12-bit 4:4:4 stream with explicit RDPCM,FFmpeg 6.1.1 HEVC,heavy,results/2026-12-10-hevc-depth/README.md
 hevc-rext-decode-itu-extended8,hevc-annexb;hevc-rext-extended-intra,decode,Complete two-picture ITU 8-bit 4:4:4 intra stream with extended transform precision,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-depth/README.md
+hevc-mono-decode-itu-8,hevc-annexb;hevc-monochrome,decode,Complete ITU Monochrome 8 HEVC stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-monochrome/README.md
+hevc-mono-decode-itu-12,hevc-annexb;hevc-monochrome,decode,Complete ITU Monochrome 12 HEVC stream,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-monochrome/README.md
+hevc-mono-decode-mp4-10,mp4-classic;hevc-monochrome,decode,Complete 24-frame monochrome 10-bit HEVC MP4,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-monochrome/README.md
+hevc-mono-decode-xiph-12,mp4-classic;hevc-monochrome,decode,Complete 300-frame Xiph Old Town Cross 12-bit monochrome HEVC MP4,FFmpeg 6.1.1 HEVC,ordinary,results/2026-12-10-hevc-monochrome/README.md
+hevc-mono-encode,mp4-classic;hevc-monochrome,encode,Xiph Old Town Cross to Monochrome 12 HEVC MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,results/2026-12-10-hevc-monochrome/README.md
 hevc-main12-encode,mp4-classic;hevc-main12,encode,Xiph Crowd Run to HEVC Main 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,
 hevc-main422-12-encode,mp4-classic;hevc-main422-12,encode,Xiph Crowd Run to HEVC Main 4:2:2 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,
 hevc-main444-12-encode,mp4-classic;hevc-main444-12,encode,Xiph Crowd Run to HEVC Main 4:4:4 12 MP4 at comparable decoded quality,FFmpeg / libx265,ordinary,

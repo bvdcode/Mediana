@@ -398,6 +398,8 @@ hevc-main444-12,decode,partial,partial,partial,partial,partial,partial,../hevc-d
 hevc-main444-12,encode,planned,planned,planned,planned,planned,planned,
 hevc-rext-extended-intra,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../performance/results/2026-12-10-hevc-depth/README.md
 hevc-rext-extended-intra,encode,planned,planned,planned,planned,planned,planned,
+hevc-monochrome,decode,partial,partial,partial,partial,partial,partial,../hevc-decoding.md;../performance/results/2026-12-10-hevc-monochrome/README.md
+hevc-monochrome,encode,planned,planned,planned,planned,planned,planned,
 hevc-rext,decode,planned,planned,planned,planned,planned,planned,../performance/results/2026-12-10-hevc-depth/README.md
 hevc-rext,encode,planned,planned,planned,planned,planned,planned,
 hevc-scc,decode,planned,planned,planned,planned,planned,planned,

@@ -2,9 +2,9 @@
 
 Mediana's target formats and independently tracked operations.
 
-**482 variants · 1094 operations · 28 groups.**
+**483 variants · 1096 operations · 28 groups.**
 
-**Existing implementations: 193 variants · 246 operations.** These counts include implemented subsets.
+**Existing implementations: 194 variants · 247 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -31,7 +31,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="raster-files-archives-and-camera-images"></a>[Raster files, archives and camera images](coverage-raster-files-archives-and-camera-images.md) | 28 | 36 | 32 | 74 |
 | <a id="hdr-scientific-images-and-raw-sample-layouts"></a>[HDR, scientific images and raw sample layouts](coverage-hdr-scientific-images-and-raw-sample-layouts.md) | 2 | 16 | 3 | 33 |
 | <a id="gpu-texture-coding"></a>[GPU texture coding](coverage-gpu-texture-coding.md) | 0 | 14 | 0 | 28 |
-| <a id="avc-hevc-and-vvc-video"></a>[AVC, HEVC and VVC video](coverage-avc-hevc-and-vvc-video.md) | 19 | 30 | 22 | 60 |
+| <a id="avc-hevc-and-vvc-video"></a>[AVC, HEVC and VVC video](coverage-avc-hevc-and-vvc-video.md) | 20 | 31 | 23 | 62 |
 | <a id="av1-av2-and-vpx-video"></a>[AV1, AV2 and VPx video](coverage-av1-av2-and-vpx-video.md) | 9 | 12 | 9 | 24 |
 | <a id="mpeg-and-other-inter-frame-video"></a>[MPEG and other inter-frame video](coverage-mpeg-and-other-inter-frame-video.md) | 7 | 15 | 7 | 30 |
 | <a id="intra-frame-lossless-and-raw-video"></a>[Intra-frame, lossless and raw video](coverage-intra-frame-lossless-and-raw-video.md) | 6 | 15 | 6 | 30 |
