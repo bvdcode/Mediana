@@ -35,7 +35,7 @@ namespace Mediana.Codecs.Alac
             bool mix = channels == 2 && MixIfSmaller(planes[..length], planes[length..]);
             Span<int> orders = stackalloc int[2];
             int precision = config.BitDepth - lowBits + channels - 1;
-            AlacBitWriter bits = new(destination);
+            MsbBitWriter bits = new(destination);
             WriteElement(ref bits, config, length, lowBits / 8, raw: false);
             bits.Write(mix ? 1u : 0, 8);
             bits.Write(mix ? 1u : 0, 8);
@@ -65,7 +65,8 @@ namespace Mediana.Codecs.Alac
                 AlacPrediction.Subtract(planes.Slice(channel * length, length), residual, predictor, precision, Shift, token);
                 AlacResidual.Write(ref bits, residual, config, precision, RiceFactor, token);
             }
-            int written = bits.Finish();
+            bits.Write(7, 3);
+            int written = bits.FinishByteAligned();
             if (!AllowsRaw(config))
             {
                 if (written == 0) { throw new InvalidOperationException("The ALAC packet exceeds its reserved storage."); }
@@ -83,14 +84,15 @@ namespace Mediana.Codecs.Alac
             {
                 foreach (int sample in MemoryMarshal.Cast<byte, int>(pcm)) { bits.WriteSigned(sample, 32); }
             }
-            int rawLength = bits.Finish();
+            bits.Write(7, 3);
+            int rawLength = bits.FinishByteAligned();
             if (rawLength == 0) { throw new InvalidOperationException("The ALAC raw packet exceeds its reserved storage."); }
             return rawLength;
         }
 
         private static bool AllowsRaw(AlacConfiguration config) => config.BitDepth != 32 || config.ChannelCount == 1;
 
-        private static void WriteElement(ref AlacBitWriter bits, AlacConfiguration config, int length, int lowBytes, bool raw)
+        private static void WriteElement(ref MsbBitWriter bits, AlacConfiguration config, int length, int lowBytes, bool raw)
         {
             bits.Write((uint)(config.ChannelCount - 1), 3);
             bits.Write(0, 16);

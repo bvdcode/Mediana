@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="Mediana.Codecs.Mp3" />
+    <InternalsVisibleTo Include="Mediana.Codecs.Alac" />
+    <InternalsVisibleTo Include="Mediana.Codecs.Flac" />
     <InternalsVisibleTo Include="Mediana.Tests" />
     <InternalsVisibleTo Include="Mediana" />
     <InternalsVisibleTo Include="Mediana.Execution" />

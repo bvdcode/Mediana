@@ -42,7 +42,7 @@ namespace Mediana.Codecs.Alac
             }
         }
 
-        public static void Write(ref AlacBitWriter bits, scoped ReadOnlySpan<int> samples, AlacConfiguration configuration,
+        public static void Write(ref MsbBitWriter bits, scoped ReadOnlySpan<int> samples, AlacConfiguration configuration,
             int precision, int factor, CancellationToken token)
         {
             uint history = (uint)configuration.InitialHistory;
@@ -80,7 +80,7 @@ namespace Mediana.Codecs.Alac
         private static uint UpdateHistory(uint history, uint raw, uint value, uint multiplier) =>
             raw > 65535 ? 65535 : unchecked(history + value * multiplier - ((history * multiplier) >> 9));
 
-        private static void WriteValue(ref AlacBitWriter bits, uint value, int k, int escapeBits, uint divisor)
+        private static void WriteValue(ref MsbBitWriter bits, uint value, int k, int escapeBits, uint divisor)
         {
             uint prefix = value / divisor;
             if (prefix >= 9)
