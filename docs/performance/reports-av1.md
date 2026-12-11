@@ -19,6 +19,8 @@
 | Complete Argon Core, Special, low-overhead and profile-switching groups | AOMedia `aomdec` 3.8.2 and packaged Argon YUV digests | [2,763 original streams and 29,811 matching pictures](results/2026-12-10-av1-argon-inventory/README.md) |
 | Complete Argon Stress groups | Packaged Argon YUV digests | [252 original streams and 14,500 matching pictures](results/2026-12-10-av1-argon-inventory/README.md#coded-row-decoder-stress-checkpoint) |
 | Argon chroma-from-luma across the coded picture edge | AOMedia `aomdec` 3.8.2, packaged Argon YUV digests and earlier Mediana | [Corrected pixel output and paired process measurements](results/2026-12-10-av1-cfl-frame-edge/README.md) |
+| AV1 deblocking edge traversal and sample reads on Xiph, UVG and Main 10 motion | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Five paired inputs and a full-process profile](results/2026-12-10-av1-filter-traversal/README.md) |
+| AV1 row-based Wiener restoration and combined effect on Main 10 | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Five paired inputs and combined 600-picture comparison](results/2026-12-10-av1-wiener-rows/README.md) |
 | AV1 deblocking on UVG Bosphorus, Xiph Foreman and Main 10 motion | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Paired measurements and CPU profile](results/2026-12-10-av1-deblocking/README.md) |
 | AV1 compound subpixel prediction on UVG Bosphorus, Xiph Foreman, Main 10 motion and Xiph Hearthstone | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Paired measurements and CPU profile](results/2026-12-10-av1-compound-rows/README.md) |
 | Direct IVF decode on FFmpeg FATE and UVG Bosphorus | FFmpeg 6.1.1 / libdav1d | [Native frames, presentation times and paired process measurements](results/2026-12-10-ivf-fate/README.md) |
