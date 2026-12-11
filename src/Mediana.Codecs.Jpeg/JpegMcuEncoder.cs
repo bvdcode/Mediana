@@ -9,6 +9,7 @@ namespace Mediana.Codecs.Jpeg
     internal class JpegMcuEncoder(JpegOutput output, int horizontal, int vertical, bool monochrome,
         bool planarInput, JpegBackgroundColor? background)
     {
+        private static readonly byte[] TransposedScan = CreateTransposedScan();
         private int previousY;
         private int previousCb;
         private int previousCr;
@@ -44,15 +45,16 @@ namespace Mediana.Codecs.Jpeg
             ReadOnlySpan<uint> dcTable, ReadOnlySpan<uint> acTable)
         {
             Span<int> coefficients = stackalloc int[64];
-            JpegForwardTransform.Quantize(samples, quantization, coefficients);
+            JpegForwardTransform.QuantizeTransposed(samples, quantization, coefficients);
             int dc = coefficients[0];
             int delta = dc - previousDc;
             int category = Category(delta);
             Symbol(dcTable[category], delta, category);
             int zeros = 0;
-            for (int i = 1; i < 64; i++)
+            ReadOnlySpan<byte> scan = TransposedScan;
+            for (int i = 1; i < scan.Length; i++)
             {
-                int value = coefficients[JpegTransform.Zigzag[i]];
+                int value = coefficients[scan[i]];
                 if (value == 0) { zeros++; continue; }
                 while (zeros >= 16) { Huffman(acTable[240]); zeros -= 16; }
                 category = Category(value);
@@ -61,6 +63,18 @@ namespace Mediana.Codecs.Jpeg
             }
             if (zeros != 0) { Huffman(acTable[0]); }
             return dc;
+        }
+
+        private static byte[] CreateTransposedScan()
+        {
+            ReadOnlySpan<byte> scan = JpegTransform.Zigzag;
+            byte[] result = new byte[scan.Length];
+            for (int index = 0; index < result.Length; index++)
+            {
+                int position = scan[index];
+                result[index] = (byte)((position & 7) * 8 + position / 8);
+            }
+            return result;
         }
 
         private static int Category(int value) => value == 0 ? 0 : BitOperations.Log2((uint)Math.Abs(value)) + 1;

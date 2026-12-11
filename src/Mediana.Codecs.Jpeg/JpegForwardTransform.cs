@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.Jpeg
@@ -17,28 +18,69 @@ namespace Mediana.Codecs.Jpeg
         private const float C6 = 0.19134171618f;
         private const float C7 = 0.09754516101f;
 
-        internal static void Quantize(ReadOnlySpan<float> samples, ReadOnlySpan<float> reciprocals, Span<int> coefficients)
+        internal static void QuantizeTransposed(ReadOnlySpan<float> samples, ReadOnlySpan<float> reciprocals, Span<int> coefficients)
         {
             Span<float> vertical = stackalloc float[64];
             Span<float> transposed = stackalloc float[64];
             Transform(samples, vertical);
-            for (int y = 0; y < 8; y++)
-            {
-                for (int x = 0; x < 8; x++) { transposed[x * 8 + y] = vertical[y * 8 + x]; }
-            }
+            Transpose(vertical, transposed);
             Transform(transposed, vertical);
-            Span<int> quantized = stackalloc int[64];
             for (int u = 0; u < 8; u++)
             {
                 Vector256<float> scaled = Vector256.LoadUnsafe(ref vertical[u * 8])
                     * Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(reciprocals), (nuint)(u * 8));
                 Vector256<float> rounded = Vector256.CopySign(Vector256.Floor(Vector256.Abs(scaled) + Vector256.Create(0.5f)), scaled);
-                Vector256.ConvertToInt32(rounded).StoreUnsafe(ref quantized[u * 8]);
+                Vector256.ConvertToInt32(rounded).StoreUnsafe(ref coefficients[u * 8]);
             }
-            for (int v = 0; v < 8; v++)
+        }
+
+        private static void Transpose(ReadOnlySpan<float> source, Span<float> destination)
+        {
+            if (!Avx.IsSupported)
             {
-                for (int u = 0; u < 8; u++) { coefficients[v * 8 + u] = quantized[u * 8 + v]; }
+                for (int y = 0; y < 8; y++)
+                {
+                    for (int x = 0; x < 8; x++)
+                    {
+                        destination[x * 8 + y] = source[y * 8 + x];
+                    }
+                }
+                return;
             }
+            TransposeFourRows(source, out Vector256<float> top0, out Vector256<float> top1,
+                out Vector256<float> top2, out Vector256<float> top3);
+            TransposeFourRows(source[32..], out Vector256<float> bottom0, out Vector256<float> bottom1,
+                out Vector256<float> bottom2, out Vector256<float> bottom3);
+            const byte lowerHalves = 0x20;
+            const byte upperHalves = 0x31;
+            Avx.Permute2x128(top0, bottom0, lowerHalves).StoreUnsafe(ref destination[0]);
+            Avx.Permute2x128(top1, bottom1, lowerHalves).StoreUnsafe(ref destination[8]);
+            Avx.Permute2x128(top2, bottom2, lowerHalves).StoreUnsafe(ref destination[16]);
+            Avx.Permute2x128(top3, bottom3, lowerHalves).StoreUnsafe(ref destination[24]);
+            Avx.Permute2x128(top0, bottom0, upperHalves).StoreUnsafe(ref destination[32]);
+            Avx.Permute2x128(top1, bottom1, upperHalves).StoreUnsafe(ref destination[40]);
+            Avx.Permute2x128(top2, bottom2, upperHalves).StoreUnsafe(ref destination[48]);
+            Avx.Permute2x128(top3, bottom3, upperHalves).StoreUnsafe(ref destination[56]);
+        }
+
+        private static void TransposeFourRows(ReadOnlySpan<float> source, out Vector256<float> column0,
+            out Vector256<float> column1, out Vector256<float> column2, out Vector256<float> column3)
+        {
+            ref float start = ref MemoryMarshal.GetReference(source);
+            Vector256<float> row0 = Vector256.LoadUnsafe(ref start);
+            Vector256<float> row1 = Vector256.LoadUnsafe(ref start, 8);
+            Vector256<float> row2 = Vector256.LoadUnsafe(ref start, 16);
+            Vector256<float> row3 = Vector256.LoadUnsafe(ref start, 24);
+            Vector256<float> lower01 = Avx.UnpackLow(row0, row1);
+            Vector256<float> upper01 = Avx.UnpackHigh(row0, row1);
+            Vector256<float> lower23 = Avx.UnpackLow(row2, row3);
+            Vector256<float> upper23 = Avx.UnpackHigh(row2, row3);
+            const byte lowerPairs = 0x44;
+            const byte upperPairs = 0xEE;
+            column0 = Avx.Shuffle(lower01, lower23, lowerPairs);
+            column1 = Avx.Shuffle(lower01, lower23, upperPairs);
+            column2 = Avx.Shuffle(upper01, upper23, lowerPairs);
+            column3 = Avx.Shuffle(upper01, upper23, upperPairs);
         }
 
         private static void Transform(ReadOnlySpan<float> input, Span<float> output)
