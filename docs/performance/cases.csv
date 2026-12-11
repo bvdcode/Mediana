@@ -44,7 +44,7 @@ flac-decode-native-rice2,flac-native;flac-codec,decode,Complete native 96 kHz 24
 flac-decode-native-six-channel,flac-native;flac-codec,decode,Complete 20-second native six-channel FLAC to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-flac-id3-framing/README.md
 flac-decode-ogg-legacy,ogg-flac-legacy,decode,Complete 126.6-second stereo legacy FLAC-in-Ogg track to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac-legacy/README.md
 flac-decode-ogg-legacy-shared-page,ogg-flac-legacy,decode,Complete 205.5-second stereo legacy Ogg FLAC with metadata and audio on the same page,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac-legacy/README.md
-flac-encode-ogg,ogg-flac;flac-codec,encode,Stereo music to lossless FLAC in Ogg with byte-identical decoded PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac/README.md
+flac-encode-ogg,ogg-flac;flac-codec,encode,FFmpeg Samples Dungeon stereo PCM16 to FLAC in Ogg with exact decoded PCM,FFmpeg 6.1.1 FLAC level 5,ordinary,results/2026-12-10-flac-ogg-encode/README.md
 mp3-long,mp3-file;mp3-mpeg1,decode,Complete 2460.096-second 48 kHz stereo MP3 CBR film soundtrack to PCM16 WAVE,FFmpeg,heavy,
 aac-multichannel,mp4-classic;aac-lc,decode,Complete 596-second AAC-LC 5.1 soundtrack in M4A to PCM16 WAVE,FFmpeg,heavy,
 audio-resample,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; mono downmix and 48-to-16 kHz resampling,FFmpeg / libswresample,heavy,
@@ -509,3 +509,4 @@ ivf-read-fate-vp9,ivf,read,"Original FATE VP9 IVF with resolution change, 10 pac
 ivf-read-uvg-av1,ivf,read,"UVG Bosphorus AV1 Main 8-bit 1920×1080 IVF, 120 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
 ivf-read-uvg-vp9,ivf,read,"UVG Bosphorus VP9 Profile 3 12-bit 960×540 IVF, 120 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
 alac-encode-m4a-dungeon,mp4-classic;alac,encode,Full FFmpeg Samples Dungeon stereo PCM16 to ALAC M4A with exact PCM and sample times,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-10-alac-encode/README.md
+flac-encode-ogg-fate-24,ogg-flac;flac-codec,encode,Full FATE 24-bit stereo to FLAC in Ogg with exact decoded PCM,FFmpeg 6.1.1 FLAC level 5,ordinary,results/2026-12-10-flac-ogg-encode/README.md

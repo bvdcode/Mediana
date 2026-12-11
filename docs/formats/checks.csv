@@ -16,11 +16,11 @@ webm-file,write,planned,planned,planned,planned,planned,planned,
 webm-live,read,planned,planned,planned,planned,planned,planned,
 webm-live,write,planned,planned,planned,planned,planned,planned,
 ogg,read,partial,partial,partial,partial,partial,planned,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggReaderTests.cs;../performance/results/2026-11-06-expanded/README.md
-ogg,write,planned,planned,planned,planned,planned,planned,
+ogg,write,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacEncodingTests.cs
 ogg-chained,read,partial,partial,partial,planned,planned,planned,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggReaderTests.cs
 ogg-chained,write,planned,planned,planned,planned,planned,planned,
 ogg-flac,read,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
-ogg-flac,write,planned,planned,planned,planned,planned,planned,
+ogg-flac,write,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacEncodingTests.cs;../performance/results/2026-12-10-flac-ogg-encode/README.md
 ogg-flac-legacy,read,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac-legacy/README.md
 ogg-flac-legacy,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Containers.Ogg.Tests/OggFlacTests.cs;../performance/results/2026-12-10-ogg-flac-legacy/README.md
 avi,read,partial,partial,partial,planned,planned,partial,../avi.md;../../tests/Mediana.Containers.Avi.Tests/Data/fixture.md;../performance/results/2026-12-06-avi-layout/README.md;../performance/results/2026-12-06-avi-vop-clock/README.md;../performance/results/2026-12-10-avi-vpx/README.md
@@ -582,7 +582,7 @@ mpeg-surround,encode,planned,planned,planned,planned,planned,planned,
 mpegh-audio,decode,planned,planned,planned,planned,planned,planned,
 mpegh-audio,encode,planned,planned,planned,planned,planned,planned,
 flac-codec,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-11-06/README.md;../performance/results/2026-11-06-expanded/README.md;../performance/results/2026-12-10-ogg-flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
-flac-codec,encode,planned,planned,planned,planned,planned,planned,
+flac-codec,encode,partial,partial,partial,partial,partial,partial,../ogg-reading.md;../../tests/Mediana.Containers.Ogg.Tests/OggFlacEncodingTests.cs;../performance/results/2026-12-10-flac-ogg-encode/README.md
 alac,decode,partial,partial,partial,partial,partial,partial,../alac.md;../../tests/Mediana.Codecs.Alac.Tests/Data/README.md;../performance/results/2026-12-06-alac-fate/README.md
 alac,encode,partial,partial,partial,partial,partial,partial,../alac.md;../../tests/Mediana.Codecs.Alac.Tests/AlacEncoderTests.cs;../performance/results/2026-12-10-alac-encode/README.md
 opus-silk,decode,partial,partial,partial,partial,partial,partial,../opus-decoding.md;../../src/Mediana.Codecs.Opus/OpusDecoderFactory.cs;../../tests/Mediana.Codecs.Opus.Tests/OpusDecoderTests.cs;../../tests/Mediana.Codecs.Opus.Tests/OpusFrameDecoderTests.cs;../performance/results/2026-12-06-ogg-float-audio/README.md

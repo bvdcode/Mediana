@@ -1,0 +1,125 @@
+{
+  "revision": "c8724553",
+  "before_revision": "20edc223",
+  "sdk": "11.0.100",
+  "target": "Linux x64 Native AOT",
+  "cpu_model": "Intel Core i5-12450H",
+  "cpu": 2,
+  "repetitions": 5,
+  "mediana_sha256": "5a6be9ef32b957f49c3be165c1ea3065c979475bccf167d4a7f568f9855f9eb5",
+  "before_sha256": "e1d1ed9e8c53eec5e780bbb5a4f38d4e53b84b49d2005697d6b1612cae9b0228",
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "workloads": [
+    {
+      "id": "flac-encode-ogg",
+      "input": "dungeon-pcm16.wav",
+      "output_extension": ".ogg",
+      "description": "FFmpeg Samples Dungeon stereo PCM16 to FLAC in Ogg",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "flac-ogg-encode",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:a:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-map_metadata",
+          "-1",
+          "-c:a",
+          "flac",
+          "-threads",
+          "1",
+          "-sample_fmt",
+          "s16",
+          "-bits_per_raw_sample",
+          "16",
+          "-compression_level",
+          "5",
+          "-fflags",
+          "+bitexact",
+          "-f",
+          "ogg",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1cfa7d25265234e618896fcdc57f0943c2077788245cb2918ebb756a8fef4c31",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "flac-encode-ogg-fate-24",
+      "input": "fate-pcm32.wav",
+      "output_extension": ".ogg",
+      "description": "Full FATE 24-bit stereo to FLAC in Ogg",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "flac-ogg-encode",
+          "{input}",
+          "{output}",
+          "24"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:a:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-map_metadata",
+          "-1",
+          "-c:a",
+          "flac",
+          "-threads",
+          "1",
+          "-sample_fmt",
+          "s32",
+          "-bits_per_raw_sample",
+          "24",
+          "-compression_level",
+          "5",
+          "-fflags",
+          "+bitexact",
+          "-f",
+          "ogg",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "4327a3aa1e67f1e0125a7d3d5eddf24d2092ef28cf460b342c22075d0a082bfb",
+      "reference_pcm_order": []
+    }
+  ]
+}

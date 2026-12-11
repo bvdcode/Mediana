@@ -4,7 +4,7 @@ Mediana's target formats and independently tracked operations.
 
 **496 variants · 1121 operations · 28 groups.**
 
-**Existing implementations: 213 variants · 271 operations.** These counts include implemented subsets.
+**Existing implementations: 213 variants · 274 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -22,7 +22,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 
 | Group | Implemented variants | Target variants | Implemented operations | Target operations |
 | --- | ---: | ---: | ---: | ---: |
-| <a id="multimedia-containers"></a>[Multimedia containers](coverage-multimedia-containers.md) | 14 | 24 | 18 | 48 |
+| <a id="multimedia-containers"></a>[Multimedia containers](coverage-multimedia-containers.md) | 14 | 24 | 20 | 48 |
 | <a id="audio-containers"></a>[Audio containers](coverage-audio-containers.md) | 7 | 14 | 10 | 28 |
 | <a id="image-and-texture-containers"></a>[Image and texture containers](coverage-image-and-texture-containers.md) | 3 | 9 | 3 | 18 |
 | <a id="elementary-streams-and-packet-representations"></a>[Elementary streams and packet representations](coverage-elementary-streams-and-packet-representations.md) | 11 | 16 | 15 | 32 |
@@ -37,7 +37,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="intra-frame-lossless-and-raw-video"></a>[Intra-frame, lossless and raw video](coverage-intra-frame-lossless-and-raw-video.md) | 6 | 15 | 6 | 30 |
 | <a id="pcm-companded-audio-and-adpcm"></a>[PCM, companded audio and ADPCM](coverage-pcm-companded-audio-and-adpcm.md) | 12 | 14 | 17 | 28 |
 | <a id="mpeg-audio"></a>[MPEG audio](coverage-mpeg-audio.md) | 4 | 16 | 5 | 32 |
-| <a id="lossless-and-direct-stream-audio"></a>[Lossless and direct-stream audio](coverage-lossless-and-direct-stream-audio.md) | 2 | 13 | 3 | 26 |
+| <a id="lossless-and-direct-stream-audio"></a>[Lossless and direct-stream audio](coverage-lossless-and-direct-stream-audio.md) | 2 | 13 | 4 | 26 |
 | <a id="perceptual-and-multichannel-audio"></a>[Perceptual and multichannel audio](coverage-perceptual-and-multichannel-audio.md) | 8 | 11 | 8 | 22 |
 | <a id="speech-codecs-and-sequenced-audio"></a>[Speech codecs and sequenced audio](coverage-speech-codecs-and-sequenced-audio.md) | 0 | 9 | 0 | 20 |
 | <a id="vector-graphics-and-2d-animation"></a>[Vector graphics and 2D animation](coverage-vector-graphics-and-2d-animation.md) | 4 | 11 | 8 | 33 |

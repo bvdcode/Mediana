@@ -9,7 +9,7 @@ webm-file,Multimedia containers,WebM,File presentation,container,.webm,A,webm,Co
 webm-live,Multimedia containers,WebM,Incremental / live presentation,container,.webm,B,webm,"Track metadata, unknown sizes and incremental clusters need separate fixtures."
 ogg,Multimedia containers,Ogg,Single and multiplexed logical streams,container,.ogg .oga .ogv .opus .spx,A,ogg,"The indexed reader exposes Theora, Opus, Vorbis and FLAC packets, codec headers and granule timing."
 ogg-chained,Multimedia containers,Ogg,Chained logical streams,container,.ogg .opus,B,ogg,Current reader keeps chained links separately selectable; selecting a link does not concatenate links.
-ogg-flac,Multimedia containers,Ogg,FLAC mapping 1.0,container,.ogg .oga,A,ogg;flac,"Reads and indexes FLAC frames, STREAMINFO and Vorbis comments, including separately selectable chained links."
+ogg-flac,Multimedia containers,Ogg,FLAC mapping 1.0,container,.ogg .oga,A,ogg;flac,"Indexes FLAC frames, STREAMINFO and Vorbis comments, including separately selectable chained links. Streams a single FLAC logical stream for output."
 ogg-flac-legacy,Multimedia containers,Ogg,Unversioned FLAC mapping,container,.ogg .oga,C,ogg;flac,"Compatible reading supports the historical fLaC packet, separate STREAMINFO and audio on the final metadata page."
 avi,Multimedia containers,AVI,RIFF AVI 1.0,container,.avi,B,riff,Indexed input includes MJPEG/AVC/MPEG-4 Visual/VP8/VP9/PCM/MP3. Packed DivX/Xvid normalizes into complete VOPs. [API](../avi.md).
 avi-opendml,Multimedia containers,AVI,OpenDML / AVI 2.0,container,.avi,B,riff;discovery,
@@ -289,7 +289,7 @@ aac-eld,MPEG audio,AAC-ELD,Enhanced Low Delay,audio-codec,,B,mpeg-audio,
 usac,MPEG audio,USAC / xHE-AAC,Unified speech and audio coding,audio-codec,,B,mpeg-audio,
 mpeg-surround,MPEG audio,MPEG Surround,Spatial audio coding extension,audio-codec,,C,mpeg-audio,
 mpegh-audio,MPEG audio,MPEG-H 3D Audio,Channel/object/scene-based audio,audio-codec,,C,mpeg-audio,
-flac-codec,Lossless and direct-stream audio,FLAC,Lossless sample coding,audio-codec,.flac,A,flac,"Current decoder has fixed/LPC prediction, Rice residuals, stereo decorrelation and CRC checks."
+flac-codec,Lossless and direct-stream audio,FLAC,Lossless sample coding,audio-codec,.flac,A,flac,"Decodes fixed/LPC predictors and encodes signed PCM with fixed prediction. Supports Rice residuals, stereo assignments and frame CRC."
 alac,Lossless and direct-stream audio,Apple Lossless,ALAC sample coding,audio-codec,,A,alac,"Managed decoding and mono/stereo signed16 and signed32 encoding. [API](../alac.md)."
 opus-silk,Perceptual and multichannel audio,Opus,SILK speech mode,audio-codec,,A,opus,"Public managed decoder covers SILK speech, DTX and mode transitions with independent PCM references; explicit loss/FEC APIs remain separate."
 opus-celt,Perceptual and multichannel audio,Opus,CELT transform mode,audio-codec,,A,opus,"Public managed 48 kHz Float32 decoding covers CELT, transitions and retained-state recovery with independent libopus references."

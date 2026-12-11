@@ -67,3 +67,22 @@ Framing follows [RFC 3533](https://www.rfc-editor.org/rfc/rfc3533.html), Opus cl
 and headers follow [RFC 7845](https://www.rfc-editor.org/rfc/rfc7845.html), and Vorbis
 setup and overlap follow the [Vorbis I specification](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html).
 The FLAC mapping follows [RFC 9639 §10.1](https://www.rfc-editor.org/rfc/rfc9639.html#section-10.1).
+
+## Writing FLAC
+
+`FlacEncoderFactory` accepts interleaved signed16 or signed32 PCM in the default
+FLAC channel order. An explicitly configured lower precision requires the
+source samples to be left-aligned with zero padding. The encoder selects
+constant, verbatim or fixed-prediction subframes, partitions Rice residuals
+and chooses a stereo assignment per frame. It emits independent, checksummed
+frames with up to 4,096 samples. The last frame carries its exact sample count.
+
+Create `OggWriterFactory` with the encoder's stream declaration and use
+`MediaOperations.EncodeAudioAsync` with a sample-exact PCM reader. The muxer
+writes one FLAC logical stream with mapping 1.0 headers. It splits large
+packets across pages and checks frame numbers, granules and the packet sample
+clock. It retains one packet to mark the end-of-stream page and borrows a
+writable destination. An explicit serial number makes the file reproducible.
+The streaming encoder leaves the STREAMINFO total and MD5 unspecified. The
+last Ogg granule records the exact number of samples.
+[Independent PCM checks and performance](performance/results/2026-12-10-flac-ogg-encode/README.md)

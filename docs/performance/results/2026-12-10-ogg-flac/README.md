@@ -86,8 +86,8 @@ Mediana CPU with and without the CRC table.
 The source is the full S32LE PCM decoded from the original music track. The
 FFmpeg reference uses 16-bit FLAC at compression level 5 and the same CPUs as
 the decode comparison. Its five outputs are byte-identical and independently
-decode to exactly the source S32LE bytes. Mediana's FLAC encoder and Ogg FLAC
-writer are planned.
+decode to exactly the source S32LE bytes. The [paired encoding report](../2026-12-10-flac-ogg-encode/README.md)
+compares both encoders on the complete Dungeon track and a 24-bit FATE input.
 
 ```sh
 ffmpeg -nostdin -v error -xerror -i 01_-_dungeon.ogg -map 0:0 \
