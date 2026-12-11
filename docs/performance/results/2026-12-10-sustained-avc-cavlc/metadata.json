@@ -1,0 +1,83 @@
+{
+  "case": "avc-transcode-30m-residual-mask",
+  "source": "video-30m.mp4",
+  "source_sha256": "021c5abf6d64e821a5eca3898fc5c556f261b1220d9a64644f91cfc244df8313",
+  "frames": 43201,
+  "cpus": [
+    2,
+    4
+  ],
+  "orders": [
+    [
+      "mediana",
+      "alternative"
+    ],
+    [
+      "alternative",
+      "mediana"
+    ],
+    [
+      "mediana",
+      "alternative"
+    ]
+  ],
+  "mediana_revision": "5071bfe2",
+  "mediana_sha256": "6ddb360777e01d8a1263f06c3a29061003ffa98ed29f07619e5f1455937f2c73",
+  "ffmpeg_version": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10",
+  "mediana_arguments": [
+    "h264-baseline-transcode",
+    "{input}",
+    "{output}",
+    "10000000"
+  ],
+  "reference_arguments": [
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-threads",
+    "2",
+    "-i",
+    "{input}",
+    "-map",
+    "0:v:0",
+    "-an",
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-profile:v",
+    "baseline",
+    "-level:v",
+    "4.1",
+    "-pix_fmt",
+    "yuv420p",
+    "-b:v",
+    "10000000",
+    "-maxrate",
+    "10000000",
+    "-bufsize",
+    "20000000",
+    "-g",
+    "48",
+    "-keyint_min",
+    "48",
+    "-sc_threshold",
+    "0",
+    "-fps_mode",
+    "passthrough",
+    "-mpegts_copyts",
+    "1",
+    "-output_ts_offset",
+    "1",
+    "-muxdelay",
+    "0",
+    "-f",
+    "mpegts",
+    "{output}"
+  ],
+  "timing_output": "one reused regular MPEG-TS file on Linux tmpfs"
+}
