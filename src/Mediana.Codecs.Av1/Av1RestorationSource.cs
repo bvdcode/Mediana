@@ -9,26 +9,27 @@ namespace Mediana.Codecs.Av1
     {
         private readonly ReadOnlySpan<T> originalRows = rows;
         private readonly ReadOnlySpan<T> savedBoundaries = boundaries;
+        private readonly int stripeStart = stripe * stripeSize - stripeSize / 8;
+        private readonly int stripeEnd = (stripe + 1) * stripeSize - stripeSize / 8;
 
         internal int Center(int x, int y) => int.CreateTruncating(originalRows[(y - firstRow + 3) * stride + x]);
 
-        internal int Sample(int x, int y)
+        internal int Sample(int x, int y) => int.CreateTruncating(Row(y)[Math.Clamp(x, 0, width - 1)]);
+
+        internal ReadOnlySpan<T> Row(int y)
         {
-            x = Math.Clamp(x, 0, width - 1);
             y = Math.Clamp(y, 0, height - 1);
-            int start = stripe * stripeSize - stripeSize / 8;
-            int end = start + stripeSize;
-            if (y < start)
+            if (y < stripeStart)
             {
-                int line = Math.Max(y, start - 2) - start + 2;
-                return int.CreateTruncating(savedBoundaries[((stripe - 1) * 4 + line) * stride + x]);
+                int line = Math.Max(y, stripeStart - 2) - stripeStart + 2;
+                return savedBoundaries.Slice(((stripe - 1) * 4 + line) * stride, width);
             }
-            if (y >= end)
+            if (y >= stripeEnd)
             {
-                int line = Math.Min(y, end + 1) - end + 2;
-                return int.CreateTruncating(savedBoundaries[(stripe * 4 + line) * stride + x]);
+                int line = Math.Min(y, stripeEnd + 1) - stripeEnd + 2;
+                return savedBoundaries.Slice((stripe * 4 + line) * stride, width);
             }
-            return Center(x, y);
+            return originalRows.Slice((y - firstRow + 3) * stride, width);
         }
     }
 }
