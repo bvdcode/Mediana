@@ -13,6 +13,7 @@ namespace Mediana.Formats.Video
     {
         private static readonly byte[] DefaultWeights = CreateDefaultWeights();
         public const string CodecId = "prores";
+        public static uint StandardFourCc => BinaryPrimitives.ReadUInt32LittleEndian("apcn"u8);
 
         public int BitDepth => ChromaFormat switch
         {

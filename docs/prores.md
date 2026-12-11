@@ -1,4 +1,4 @@
-# ProRes decoding
+# ProRes
 
 Register `ProResDecoderFactory` with `Mp4ReaderFactory` to decode ProRes MOV files
 through `VideoSession`, including indexed seeks. Each ProRes picture is intra
@@ -43,3 +43,16 @@ elapsed, 0.889 s CPU and 96.4 MB peak RSS on the same decode-and-hash workload.
 FFmpeg measurements cover the whole process; Mediana's elapsed/CPU counters cover
 the operation, and its RSS covers the process. This is a short synthetic workload,
 not a general performance claim or a long-duration comparison.
+
+## Encoding and QuickTime MOV
+
+`ProResEncoderFactory` accepts progressive 10-bit planar 4:2:2 video with
+limited range and left-sited chroma. It creates one independently decodable
+ProRes 422 Standard packet per picture, with the input timestamps and duration.
+The encoder uses the standard quantization matrix and a fixed slice quantization
+index selected by the caller.
+
+`MovWriterFactory` writes the packets in an indexed QuickTime `apcn` track,
+including color information and the declared pixel aspect ratio. Register it
+as a container writer alongside `Mp4ReaderFactory` and `ProResDecoderFactory`
+for full encode, playback and seek workflows.

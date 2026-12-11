@@ -2,6 +2,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Mediana.Codecs.H264" />
     <InternalsVisibleTo Include="Mediana.Codecs.Jpeg" />
+    <InternalsVisibleTo Include="Mediana.Codecs.ProRes" />
     <InternalsVisibleTo Include="Mediana.Containers.Avi" />
     <InternalsVisibleTo Include="Mediana.Processing" />
   </ItemGroup>

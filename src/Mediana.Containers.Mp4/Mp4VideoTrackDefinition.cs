@@ -13,6 +13,12 @@ namespace Mediana.Containers.Mp4
     public class Mp4VideoTrackDefinition : Mp4TrackDefinition
     {
         public Mp4VideoTrackDefinition(EncodedStreamInfo stream, VideoFormat format, uint trackId = 1, long timestampOffset = 0, MediaTimestamp? presentationEnd = null)
+            : this(stream, format, trackId, quickTime: false, timestampOffset, presentationEnd)
+        {
+        }
+
+        internal Mp4VideoTrackDefinition(EncodedStreamInfo stream, VideoFormat format, uint trackId, bool quickTime,
+            long timestampOffset = 0, MediaTimestamp? presentationEnd = null)
             : base(stream, trackId, timestampOffset, presentationEnd)
         {
             ArgumentNullException.ThrowIfNull(format);
@@ -51,6 +57,15 @@ namespace Mediana.Containers.Mp4
                     SampleEntry = "av01";
                     ConfigurationBox = "av1C";
                     break;
+                case ProResFrameHeader.CodecId when quickTime:
+                    StreamFormats.ProRes.Require(stream.Format);
+                    if (stream.CodecFourCc != ProResFrameHeader.StandardFourCc || !stream.Configuration.IsEmpty ||
+                        format.PixelFormat != VideoPixelFormat.Yuv422P10 || format.ScanMode != VideoScanMode.Progressive)
+                    {
+                        throw new NotSupportedException("ProRes MOV writing requires a progressive ProRes 422 Standard track.");
+                    }
+                    SampleEntry = "apcn";
+                    break;
                 default:
                     throw new NotSupportedException("MP4 video writing requires AVC, HEVC or AV1 access units.");
             }
@@ -62,12 +77,22 @@ namespace Mediana.Containers.Mp4
         public VideoFormat Format { get; }
         public SampleAspectRatio? SampleAspectRatio { get; }
         internal string SampleEntry { get; }
-        internal string ConfigurationBox { get; }
+        internal string? ConfigurationBox { get; }
 
         internal static bool IsAv1(Mp4TrackDefinition track) => track is Mp4VideoTrackDefinition { SampleEntry: "av01" };
 
         internal static void ValidatePacket(Mp4TrackDefinition track, MediaPacket packet)
         {
+            if (track is Mp4VideoTrackDefinition { SampleEntry: "apcn" } proRes)
+            {
+                ProResFrameHeader header = ProResFrameHeader.Read(packet.Data);
+                if (header.FrameBytes != packet.Data.Length || header.Width != proRes.Format.Width || header.Height != proRes.Format.Height ||
+                    header.ChromaFormat != 2 || header.AlphaType != 0 || header.ScanMode != VideoScanMode.Progressive || packet.IsKeyFrame == false)
+                {
+                    throw new InvalidDataException("The ProRes frame disagrees with its MOV track declaration.");
+                }
+                return;
+            }
             if (!IsAv1(track)) { return; }
             Av1ObuReader obus = new(packet.Data.Span, allowImplicitFinalSize: true);
             bool hasFrame = false;
@@ -123,7 +148,18 @@ namespace Mediana.Containers.Mp4
             writer.Zeros(32);
             writer.UInt16(24);
             writer.UInt16(ushort.MaxValue);
-            writer.Box(ConfigurationBox, Stream.Configuration.Span);
+            if (ConfigurationBox is string configuration) { writer.Box(configuration, Stream.Configuration.Span); }
+            if (SampleEntry == "apcn")
+            {
+                VideoColorInfo color = Format.GetColorInterpretation();
+                int colr = writer.Begin("colr");
+                writer.Bytes("nclc"u8);
+                writer.UInt16((ushort)CicpColorimetry.GetPrimariesCode(color.Primaries));
+                writer.UInt16((ushort)CicpColorimetry.GetTransferCode(color.Transfer));
+                writer.UInt16((ushort)CicpColorimetry.GetMatrixCode(color.Matrix));
+                writer.End(colr);
+                writer.Box("fiel", [1, 0]);
+            }
             if (SampleAspectRatio is SampleAspectRatio aspect)
             {
                 int pasp = writer.Begin("pasp");

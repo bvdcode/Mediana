@@ -9,7 +9,7 @@ namespace Mediana.Codecs.ProRes
     internal static class ProResInverseTransform
     {
         private static readonly double[] Basis = CreateBasis();
-        private static ReadOnlySpan<byte> ProgressiveScan =>
+        internal static ReadOnlySpan<byte> ProgressiveScan =>
         [
             0,1,4,5,16,17,21,22, 2,3,6,7,18,20,23,28,
             8,9,12,13,19,24,27,29, 10,11,14,15,25,26,30,31,

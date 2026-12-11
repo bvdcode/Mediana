@@ -14,6 +14,10 @@ namespace Mediana.Containers.Mp4
         public string ImplementationId => "mediana.mp4.writer";
         public string FormatId => "mp4";
         public IContainerWriter Create(Stream destination, IReadOnlyList<EncodedStreamInfo> streams, MediaBufferAllocator allocator)
+            => CreateClassic(destination, streams, allocator, quickTime: false);
+
+        internal static IContainerWriter CreateClassic(Stream destination, IReadOnlyList<EncodedStreamInfo> streams,
+            MediaBufferAllocator allocator, bool quickTime)
         {
             ArgumentNullException.ThrowIfNull(streams);
             Mp4TrackDefinition[] definitions = streams.Select((stream, index) =>
@@ -22,13 +26,13 @@ namespace Mediana.Containers.Mp4
                 return stream.Kind switch
                 {
                     MediaKind.Video => (Mp4TrackDefinition)new Mp4VideoTrackDefinition(stream, stream.VideoFormat ??
-                        throw new NotSupportedException("MP4 encoding requires a declared video format."), id),
+                        throw new NotSupportedException("Movie writing requires a declared video format."), id, quickTime),
                     MediaKind.Audio when stream.CodecId == AlacConfiguration.CodecId => new Mp4AlacTrackDefinition(stream, id),
                     MediaKind.Audio => new Mp4AudioTrackDefinition(stream, id),
                     _ => throw new NotSupportedException("This MP4 writer accepts encoded audio and video tracks.")
                 };
             }).ToArray();
-            return new Mp4ClassicWriter(destination, definitions, allocator);
+            return new Mp4ClassicWriter(destination, definitions, allocator, quickTime);
         }
     }
 }

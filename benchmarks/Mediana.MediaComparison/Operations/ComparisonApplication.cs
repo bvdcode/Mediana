@@ -6,6 +6,7 @@ using Mediana.Codecs.Alac;
 using Mediana.Codecs.Av1;
 using Mediana.Codecs.Flac;
 using Mediana.Codecs.H264;
+using Mediana.Codecs.ProRes;
 using Mediana.Containers.Av1;
 using Mediana.Containers.Ivf;
 using Mediana.Containers.Mp4;
@@ -49,14 +50,22 @@ namespace Mediana.OperationComparison
             if (arguments.Length == 4 && arguments[0] == "av1-lossless-encode")
             {
                 int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
-                return Av1EncodingComparison.RunAsync(arguments[1], arguments[2], frames);
+                return Yuv4MpegEncodingComparison.RunAsync(arguments[1], arguments[2], frames, new Av1LosslessEncoderFactory());
             }
             if (arguments.Length is 5 or 6 && arguments[0] == "av1-encode")
             {
                 int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 int quantizer = int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture);
                 int interval = arguments.Length == 6 ? int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture) : 1;
-                return Av1EncodingComparison.RunAsync(arguments[1], arguments[2], frames, quantizer, interval);
+                return Yuv4MpegEncodingComparison.RunAsync(arguments[1], arguments[2], frames,
+                    new Av1EncoderFactory(quantizer, interval), new Mp4WriterFactory());
+            }
+            if (arguments.Length == 5 && arguments[0] == "prores-encode")
+            {
+                int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                int quantizer = int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture);
+                return Yuv4MpegEncodingComparison.RunAsync(arguments[1], arguments[2], frames,
+                    new ProResEncoderFactory(quantizer), new MovWriterFactory());
             }
             if (arguments.Length is 4 or 5 && arguments[0] == "h264-baseline-transcode")
             {
