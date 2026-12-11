@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using Mediana.Codecs.Transforms;
 
 namespace Mediana.Codecs.Dts
@@ -18,6 +21,20 @@ namespace Mediana.Codecs.Dts
             Dct32.Transform(x[..32]);
             for (int i = 0; i < 31; i++) { x[i] += x[i + 1]; }
             ReadOnlySpan<double> filter = perfect ? DtsFilterTables.Perfect : DtsFilterTables.NonPerfect;
+            if (Vector128.IsHardwareAccelerated)
+            {
+                FilterVector(x, z, filter, output, channel, channels, gain);
+            }
+            else
+            {
+                FilterScalar(x, z, filter, output, channel, channels, gain);
+            }
+            x[..480].CopyTo(x[32..]);
+        }
+
+        private static void FilterScalar(ReadOnlySpan<double> x, Span<double> z, ReadOnlySpan<double> filter,
+            Span<float> output, int channel, int channels, double gain)
+        {
             for (int i = 0; i < 32; i++)
             {
                 double first = z[i], second = z[i + 32];
@@ -30,7 +47,40 @@ namespace Mediana.Codecs.Dts
                 z[i] = second;
                 z[i + 32] = 0;
             }
-            x[..480].CopyTo(x[32..]);
+        }
+
+        private static void FilterVector(ReadOnlySpan<double> x, Span<double> z, ReadOnlySpan<double> filter,
+            Span<float> output, int channel, int channels, double gain)
+        {
+            const int bandCount = 32;
+            int lanes = Vector128<double>.Count;
+            Vector128<double> scale = Vector128.Create(PcmScale);
+            Vector128<double> gains = Vector128.Create(gain);
+            ref readonly double samples = ref MemoryMarshal.GetReference(x);
+            ref readonly double coefficients = ref MemoryMarshal.GetReference(filter);
+            ref double delay = ref MemoryMarshal.GetReference(z);
+            for (int i = 0; i < bandCount; i += lanes)
+            {
+                Vector128<double> first = Vector128.LoadUnsafe(in delay, (nuint)i);
+                Vector128<double> second = Vector128.LoadUnsafe(in delay, (nuint)(i + bandCount));
+                for (int j = 0; j < x.Length; j += 2 * bandCount)
+                {
+                    int index = i + j;
+                    Vector128<double> forward = Vector128.LoadUnsafe(in samples, (nuint)index);
+                    Vector128<double> backward = Vector128.LoadUnsafe(in samples, (nuint)(j + bandCount - lanes - i));
+                    Vector128<double> mirrored = Sse2.IsSupported
+                        ? Sse2.Shuffle(backward, backward, 1)
+                        : Vector128.Shuffle(backward, Vector128.Create(1L, 0L));
+                    first += Vector128.LoadUnsafe(in coefficients, (nuint)index) * (forward - mirrored);
+                    second += Vector128.LoadUnsafe(in coefficients, (nuint)(index + bandCount)) * (-forward - mirrored);
+                }
+                Vector128<float> pcm = Vector128.Narrow(first * scale * gains, Vector128<double>.Zero);
+                int offset = i * channels + channel;
+                output[offset] = pcm.ToScalar();
+                output[offset + channels] = pcm.GetElement(1);
+                second.StoreUnsafe(ref delay, (nuint)i);
+                Vector128<double>.Zero.StoreUnsafe(ref delay, (nuint)(i + bandCount));
+            }
         }
 
         public static void LowFrequency(ReadOnlySpan<double> samples, Span<double> history, int decimation,
