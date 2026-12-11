@@ -20,15 +20,15 @@ namespace Mediana.Codecs.Alac
                 {
                     token.ThrowIfCancellationRequested();
                 }
-                int k = Math.Min(BitOperations.Log2((history >> 9) + 3), configuration.MaximumRiceParameter);
+                int k = GetParameter(history, configuration.MaximumRiceParameter);
                 uint raw = ReadValue(ref bits, k, precision, (1u << k) - 1);
                 uint value = unchecked(raw + signModifier);
                 samples[index] = unchecked((int)(value >> 1) ^ -(int)(value & 1));
-                history = raw > 65535 ? 65535 : unchecked(history + value * multiplier - ((history * multiplier) >> 9));
+                history = UpdateHistory(history, raw, value, multiplier);
                 signModifier = 0;
                 if (history < 128 && index + 1 < samples.Length)
                 {
-                    int runK = BitOperations.LeadingZeroCount(history) - 24 + (int)((history + 16) >> 6);
+                    int runK = GetRunParameter(history);
                     uint run = ReadValue(ref bits, runK, 16, ((1u << runK) - 1) & ((1u << configuration.MaximumRiceParameter) - 1));
                     if (run > samples.Length - index - 1)
                     {
@@ -39,6 +39,62 @@ namespace Mediana.Codecs.Alac
                     signModifier = run < 65535 ? 1u : 0;
                     history = 0;
                 }
+            }
+        }
+
+        public static void Write(ref AlacBitWriter bits, scoped ReadOnlySpan<int> samples, AlacConfiguration configuration,
+            int precision, int factor, CancellationToken token)
+        {
+            uint history = (uint)configuration.InitialHistory;
+            uint multiplier = (uint)(configuration.HistoryMultiplier * factor / 4);
+            uint signModifier = 0;
+            for (int index = 0; index < samples.Length && !bits.Full; index++)
+            {
+                if ((index & 255) == 0) { token.ThrowIfCancellationRequested(); }
+                int sample = samples[index];
+                uint value = unchecked((uint)((sample << 1) ^ (sample >> 31)));
+                uint raw = value - signModifier;
+                int k = GetParameter(history, configuration.MaximumRiceParameter);
+                WriteValue(ref bits, raw, k, precision, (1u << k) - 1);
+                history = UpdateHistory(history, raw, value, multiplier);
+                signModifier = 0;
+                if (history < 128 && index + 1 < samples.Length)
+                {
+                    int start = index + 1;
+                    int end = start;
+                    while (end < samples.Length && samples[end] == 0) { end++; }
+                    int runK = GetRunParameter(history);
+                    WriteValue(ref bits, (uint)(end - start), runK, 16,
+                        ((1u << runK) - 1) & ((1u << configuration.MaximumRiceParameter) - 1));
+                    index = end - 1;
+                    signModifier = 1;
+                    history = 0;
+                }
+            }
+        }
+
+        private static int GetParameter(uint history, int maximum) => Math.Min(BitOperations.Log2((history >> 9) + 3), maximum);
+
+        private static int GetRunParameter(uint history) => BitOperations.LeadingZeroCount(history) - 24 + (int)((history + 16) >> 6);
+
+        private static uint UpdateHistory(uint history, uint raw, uint value, uint multiplier) =>
+            raw > 65535 ? 65535 : unchecked(history + value * multiplier - ((history * multiplier) >> 9));
+
+        private static void WriteValue(ref AlacBitWriter bits, uint value, int k, int escapeBits, uint divisor)
+        {
+            uint prefix = value / divisor;
+            if (prefix >= 9)
+            {
+                bits.Write(511, 9);
+                bits.Write(value, escapeBits);
+                return;
+            }
+            bits.Write(((1u << (int)prefix) - 1) << 1, (int)prefix + 1);
+            if (k != 1)
+            {
+                uint suffix = value - prefix * divisor;
+                if (suffix == 0) { bits.Write(0, k - 1); }
+                else { bits.Write(suffix + 1, k); }
             }
         }
 

@@ -13,6 +13,27 @@ namespace Mediana.Formats.Audio
         public const int ByteLength = 24;
         public uint? ChannelLayoutTag { get; init; }
 
+        public byte[] ToDecoderConfiguration()
+        {
+            byte[] data = new byte[ChannelLayoutTag.HasValue ? 48 : ByteLength];
+            BinaryPrimitives.WriteUInt32BigEndian(data, checked((uint)FrameLength));
+            data[5] = checked((byte)BitDepth);
+            data[6] = checked((byte)HistoryMultiplier);
+            data[7] = checked((byte)InitialHistory);
+            data[8] = checked((byte)MaximumRiceParameter);
+            data[9] = checked((byte)ChannelCount);
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(12), MaximumFrameBytes);
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(20), checked((uint)SampleRate));
+            if (ChannelLayoutTag is uint layout)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(24), 24);
+                "chan"u8.CopyTo(data.AsSpan(28));
+                BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(36), layout);
+            }
+            _ = Read(data);
+            return data;
+        }
+
         public string[] GetChannelOrder() => ChannelLayoutTag switch
         {
             null when ChannelCount == 1 => ["front-center"],
