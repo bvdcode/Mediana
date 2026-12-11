@@ -2,16 +2,17 @@
   "archive": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
   "revision": "92747281",
   "mediana_sha256": "2f8cc6929d247400f4aae63e05621f675dd880bac4c362521c54bee71a74990d",
-  "checked_inputs": 69,
+  "checked_inputs": 90,
   "inputs_by_group": {
     "profile0_core": 2,
     "profile0_not_annexb": 15,
     "profile0_stress": 12,
     "profile1_core": 1,
     "profile1_not_annexb": 14,
-    "profile1_stress": 3,
+    "profile1_stress": 12,
     "profile2_core": 7,
     "profile2_not_annexb": 8,
+    "profile2_stress": 12,
     "profile_switching": 7
   },
   "operation": [
@@ -21,5 +22,6 @@
     "0",
     "0",
     "true"
-  ]
+  ],
+  "stress_selection": "Ascending input byte count, including both endpoints and ten evenly spaced index quantiles"
 }

@@ -43,8 +43,8 @@ All four output files match. Deblocking symbols account for
 All 641 AV1 tests pass with hardware intrinsics enabled and disabled. The
 independent deblocking vectors cover both directions, all filter extents and
 8-, 10- and 12-bit input. The Native AOT build matches Argon's packaged
-native digests on 69 selected inputs and 1,179 shown pictures,
-including 15 Stress inputs. All 337 native frame hashes and
+native digests on 90 selected inputs and 2,219 shown pictures,
+including 12 Stress inputs per profile. All 337 native frame hashes and
 presentation times on 17 FATE IVF inputs also match FFmpeg. FATE IVF frame
 durations remain unavailable in these comparisons.
 
