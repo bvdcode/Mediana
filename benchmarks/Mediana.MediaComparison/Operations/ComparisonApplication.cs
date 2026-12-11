@@ -12,6 +12,7 @@ using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
 using Mediana.Core;
 using Mediana.Core.Audio;
+using Mediana.Core.Metadata;
 
 namespace Mediana.OperationComparison
 {
@@ -19,6 +20,22 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
+            if (arguments.Length == 8 && arguments[0] == "mjpeg-encode")
+            {
+                int width = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                int height = int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture);
+                int framesPerSecond = int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture);
+                int quality = int.Parse(arguments[6], System.Globalization.CultureInfo.InvariantCulture);
+                VideoChromaSampling sampling = arguments[7] switch
+                {
+                    "gray" => VideoChromaSampling.Monochrome,
+                    "420" => VideoChromaSampling.Sampling420,
+                    "422" => VideoChromaSampling.Sampling422,
+                    "444" => VideoChromaSampling.Sampling444,
+                    _ => throw new ArgumentException("Expected gray, 420, 422 or 444 for Motion JPEG.")
+                };
+                return MjpegEncodingComparison.RunAsync(arguments[1], arguments[2], width, height, framesPerSecond, quality, sampling);
+            }
             if (arguments.Length == 4 && arguments[0] == "flac-ogg-encode")
             {
                 int precision = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);

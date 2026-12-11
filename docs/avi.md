@@ -1,4 +1,4 @@
-# AVI input
+# AVI
 
 `Mediana.Containers.Avi` reads known-length random-access RIFF/AVI sources and
 OpenDML `AVIX` continuations. `AviReaderFactory` identifies content by its RIFF
@@ -90,6 +90,25 @@ The packed Xvid corpus also checks full decoding, reverse seeking to every
 picture, previews and whole/interval AVC encoding against independent output
 from the original AVI. Structural tests cover split-chunk extent validation,
 placeholder clocks, display durations, cancellation and released index storage.
+
+## Motion JPEG output
+
+Register `MjpegEncoderFactory` with `AddVideoEncoder` and `AviWriterFactory`
+with `AddContainerWriter`. The writer accepts one progressive Motion JPEG
+track on a seekable destination. Every packet contains an independent baseline
+JPEG picture. It writes a movie-relative `idx1` and completes the classic RIFF
+headers in `CompleteAsync`. The destination remains open.
+
+The packets must have a constant positive duration and contiguous presentation
+times. The stream header stores the exact frame interval as `dwScale/dwRate`.
+The AVI timeline starts at zero and preserves all intervals relative to the
+first packet. Classic RIFF sizes use 32-bit fields.
+
+The encoder accepts straight sRGB RGBA32 and full-range 8-bit planar JFIF
+components. `JpegEncoder.GetComponentColor` specifies the input color labels
+for a chosen sampling. Planar storage must have the matching grayscale, 4:4:4,
+4:2:2 or 4:2:0 layout. The encoder uses the source planes directly and writes
+the sample aspect ratio in each picture's JFIF header.
 
 ## H.264 video
 
