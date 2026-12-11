@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
-using Mediana.Codecs.Av1;
 using Mediana.Containers;
 using Mediana.Containers.Ivf;
 using Mediana.Core;
@@ -61,25 +60,9 @@ namespace Mediana.Tests
         [Fact]
         public async Task DecodesAv1WithItsSequenceHeaderInTheFirstPacket()
         {
-            byte[] encoded = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Av1", "yuvNoise32.obu"));
-            byte[] bytes = new byte[44 + encoded.Length];
-            WriteHeader(bytes, "AV01", 32, 32, 1);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(32), (uint)encoded.Length);
-            BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(36), 30);
-            encoded.CopyTo(bytes, 44);
-            MediaEngine engine = new MediaEngineBuilder()
-                .AddContainer(new IvfReaderFactory())
-                .AddVideoDecoder(new Av1DecoderFactory())
-                .Build();
+            byte[] bytes = await IvfTestInput.ReadWrappedAv1Async(Path.Combine(AppContext.BaseDirectory, "Data", "Av1"));
             await using ShortReadSource source = new(bytes);
-            await using VideoSession session = await engine.OpenVideoAsync(source);
-
-            using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAsync());
-            Assert.Equal(32, frame.Format.Width);
-            Assert.Equal(32, frame.Format.Height);
-            Assert.Equal(new MediaTimestamp(30, new(1001, 30000)), frame.Timestamp);
-            Assert.Null(frame.Duration);
-            Assert.Null(await session.ReadFrameAsync());
+            await IvfTestInput.VerifyAv1Async(source);
         }
 
         [Fact]
@@ -113,7 +96,7 @@ namespace Mediana.Tests
         private static byte[] CreateInput(string fourCc)
         {
             byte[] bytes = new byte[62];
-            WriteHeader(bytes, fourCc, 3840, 2160, 123);
+            IvfTestInput.WriteHeader(bytes, fourCc, 3840, 2160, 123);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(32), 3);
             BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(36), -2);
             new byte[] { 1, 2, 3 }.CopyTo(bytes, 44);
@@ -121,18 +104,6 @@ namespace Mediana.Tests
             BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(51), 19);
             new byte[] { 4, 5, 6 }.CopyTo(bytes, 59);
             return bytes;
-        }
-
-        private static void WriteHeader(Span<byte> bytes, string fourCc, ushort width, ushort height, uint count)
-        {
-            "DKIF"u8.CopyTo(bytes);
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes[6..], 32);
-            System.Text.Encoding.ASCII.GetBytes(fourCc.AsSpan(), bytes.Slice(8, 4));
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes[12..], width);
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes[14..], height);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes[16..], 30000);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes[20..], 1001);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes[24..], count);
         }
     }
 }

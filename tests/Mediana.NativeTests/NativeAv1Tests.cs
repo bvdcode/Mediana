@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.IO;
 using Mediana.Tests;
 
 namespace Mediana.NativeTests
@@ -14,6 +15,12 @@ namespace Mediana.NativeTests
             await Av1ContainerTestInput.VerifyAsync(root, "mkv");
             await Av1ContainerTestInput.VerifyImplicitFinalSizesAsync(root);
             Console.WriteLine("PASS AV1 public containers: MP4, Matroska, implicit final OBU sizes, exact YUV, repeated seeking and released leases.");
+            byte[] ivf = await IvfTestInput.ReadWrappedAv1Async(root);
+            await using (StreamByteSource source = new(new MemoryStream(ivf)))
+            {
+                await IvfTestInput.VerifyAv1Async(source);
+            }
+            Console.WriteLine("PASS AV1 in IVF: in-band sequence header, frame dimensions and exact presentation timestamp.");
             foreach (string sample in new[] { "timingEqual", "timingVariable", "timingModel" })
             {
                 Av1TimingTestInput.Verify(root, sample);
