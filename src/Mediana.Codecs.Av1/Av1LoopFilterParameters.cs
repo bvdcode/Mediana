@@ -20,21 +20,30 @@ namespace Mediana.Codecs.Av1
 
         internal int Level(int plane, int pass, Av1FilterBlock block, Av1Segmentation segmentation = default)
         {
-            int level = plane switch
-            {
-                0 => pass switch { 0 => Vertical, 1 => Horizontal, _ => throw new ArgumentOutOfRangeException(nameof(pass)) },
-                1 => U,
-                2 => V,
-                _ => throw new ArgumentOutOfRangeException(nameof(plane))
-            };
-            int index = plane switch
-            {
-                0 => pass,
-                1 => 2,
-                2 => 3,
-                _ => throw new ArgumentOutOfRangeException(nameof(plane))
-            };
-            level = Math.Clamp(level + block.Deltas[index], 0, 63);
+            int index = FilterIndex(plane, pass);
+            return LevelForIndex(index, BaseLevel(index), block, segmentation);
+        }
+
+        internal static int FilterIndex(int plane, int pass) => plane switch
+        {
+            0 => pass switch { 0 => 0, 1 => 1, _ => throw new ArgumentOutOfRangeException(nameof(pass)) },
+            1 => 2,
+            2 => 3,
+            _ => throw new ArgumentOutOfRangeException(nameof(plane))
+        };
+
+        internal int BaseLevel(int index) => index switch
+        {
+            0 => Vertical,
+            1 => Horizontal,
+            2 => U,
+            3 => V,
+            _ => throw new ArgumentOutOfRangeException(nameof(index))
+        };
+
+        internal int LevelForIndex(int index, int baseLevel, Av1FilterBlock block, Av1Segmentation segmentation)
+        {
+            int level = Math.Clamp(baseLevel + block.Deltas[index], 0, 63);
             level = Math.Clamp(level + segmentation.Segments[block.SegmentId].FilterDelta(index), 0, 63);
             if (DeltaEnabled)
             {

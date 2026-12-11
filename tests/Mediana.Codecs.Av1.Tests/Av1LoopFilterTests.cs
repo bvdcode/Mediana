@@ -31,11 +31,13 @@ namespace Mediana.Codecs.Av1.Tests
                 Assert.Equal(256, expected.Length);
                 if (!pixels.AsSpan().SequenceEqual(expected)) { changed++; }
                 int size = kind switch { 4 => 4, 6 or 8 => 8, 14 => 16, _ => throw new InvalidDataException("Invalid fixture filter.") };
-                for (int lane = 0; lane < 4; lane++)
+                (int across, int along) = direction switch
                 {
-                    int origin = 8 * 16 + 8 + (direction == 0 ? lane * 16 : lane);
-                    Av1LoopFilterKernel.Apply(pixels, origin, direction == 0 ? 1 : 16, size, kind == 6, limit, boundaryLimit, threshold);
-                }
+                    0 => (1, 16),
+                    1 => (16, 1),
+                    _ => throw new InvalidDataException("The AV1 deblocking fixture direction is invalid.")
+                };
+                Av1LoopFilterKernel.ApplyEdge<byte>(pixels, 136, across, along, size, kind == 6, limit, boundaryLimit, threshold, 0);
                 Assert.True(pixels.AsSpan().SequenceEqual(expected), $"Filter vector {test}, kind {kind}, direction {direction} differs.");
             }
             Assert.True(changed > 200);
