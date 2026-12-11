@@ -2,10 +2,13 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers;
+using Mediana.Codecs.Alac;
 using Mediana.Codecs.Av1;
+using Mediana.Codecs.Flac;
 using Mediana.Codecs.H264;
 using Mediana.Containers.Av1;
 using Mediana.Containers.Ivf;
+using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
 using Mediana.Core;
 using Mediana.Core.Audio;
@@ -16,6 +19,11 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
+            if (arguments.Length == 4 && arguments[0] == "flac-ogg-encode")
+            {
+                int precision = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                return LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(precision), new OggWriterFactory(1));
+            }
             if (arguments.Length == 4 && arguments[0] == "av1-lossless-encode")
             {
                 int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
@@ -222,7 +230,8 @@ namespace Mediana.OperationComparison
             return arguments[0] switch
             {
                 "audio" => AudioComparison.RunAsync(arguments[1], arguments[2]),
-                "alac-encode" => AlacEncodingComparison.RunAsync(arguments[1], arguments[2]),
+                "alac-encode" => LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new AlacEncoderFactory(), new Mp4WriterFactory()),
+                "flac-ogg-encode" => LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(), new OggWriterFactory(1)),
                 "video" => VideoComparison.RunAsync(arguments[1], arguments[2]),
                 "video-yuv" => VideoComparison.RunAsync(arguments[1], arguments[2], true, VideoComparisonOutput.NativePixels),
                 "video-pooled" => VideoComparison.RunAsync(arguments[1], arguments[2], true),
