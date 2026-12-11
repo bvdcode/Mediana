@@ -8,11 +8,11 @@ using Mediana.Core.Video;
 
 namespace Mediana.Tests
 {
-    internal class TransferInspectionTestFactory(Action inspect) : IVideoDecoderFactory, IRandomAccessDecoderFactory, IRandomAccessInspector
+    internal class TransferInspectionTestFactory(string codecId, Action inspect) : IVideoDecoderFactory, IRandomAccessDecoderFactory, IRandomAccessInspector
     {
         public FixtureDecoderFactory Inner { get; } = new();
         public string ImplementationId => Inner.ImplementationId;
-        public string CodecId => Inner.CodecId;
+        public string CodecId => codecId;
         public string? GetUnsupportedReason(EncodedStreamInfo stream) => Inner.GetUnsupportedReason(stream);
 
         public IMediaCodec<MediaPacket, VideoFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)

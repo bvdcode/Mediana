@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.Pcm;
+using Mediana.Containers.Mp4;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
@@ -126,11 +127,15 @@ namespace Mediana.Tests
         public async Task FailureAfterDecoderCreationReleasesStorageWithoutClosingTheContainer(bool cancellation)
         {
             using CancellationTokenSource token = new();
-            TransferInspectionTestFactory decoder = new(cancellation ? token.Cancel : () => throw new InvalidDataException("Invalid inspector."));
-            FixtureContainerFactory factory = new();
+            TransferInspectionTestFactory decoder = new("h264", cancellation ? token.Cancel : () => throw new InvalidDataException("Invalid inspector."));
+            Mp4ReaderFactory factory = new();
             MediaEngine engine = new MediaEngineBuilder().AddContainer(factory).AddVideoDecoder(decoder).Build();
-            await using ShortReadSource source = new([.. "TEST"u8, 11]);
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Mp4", "avc-weighted.mp4");
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
+            await using RandomAccessStreamByteSource expectedSource = new(File.OpenRead(path));
             await using ContainerSession container = await engine.OpenContainerAsync(source);
+            await using ContainerSession expectedContainer = await engine.OpenContainerAsync(expectedSource);
+            using MediaPacket expected = Assert.IsType<MediaPacket>(await expectedContainer.ReadPacketAsync());
             long before = container.AllocatedBufferBytes;
             if (cancellation)
             {
@@ -142,9 +147,10 @@ namespace Mediana.Tests
             }
             Assert.True(decoder.Inner.LastDecoder!.IsDisposed);
             Assert.Equal(before, container.AllocatedBufferBytes);
-            Assert.False(factory.LastReader!.IsDisposed);
             using MediaPacket packet = Assert.IsType<MediaPacket>(await container.ReadPacketAsync());
-            Assert.Equal(11, packet.Data.Span[0]);
+            Assert.Equal(expected.StreamIndex, packet.StreamIndex);
+            Assert.Equal(expected.DecodeTime, packet.DecodeTime);
+            Assert.True(expected.Data.Span.SequenceEqual(packet.Data.Span));
         }
 
         [Theory]
