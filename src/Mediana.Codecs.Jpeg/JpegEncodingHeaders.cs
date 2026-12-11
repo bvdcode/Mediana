@@ -9,7 +9,7 @@ namespace Mediana.Codecs.Jpeg
     internal static class JpegEncodingHeaders
     {
         internal static void Write(JpegOutput output, VideoFormat format, SampleAspectRatio aspect, ReadOnlySpan<byte> quantization,
-            int horizontal, int vertical, bool monochrome)
+            int horizontal, int vertical, bool monochrome, JpegEntropyCache? entropy = null)
         {
             output.Marker(216);
             output.Marker(224); output.Word(16);
@@ -31,13 +31,7 @@ namespace Mediana.Codecs.Jpeg
             {
                 output.Byte(component); output.Byte(17); output.Byte(1);
             }
-            WriteHuffman(output, 0, JpegEncodingTables.LumaDcCounts, JpegEncodingTables.DcSymbols);
-            WriteHuffman(output, 16, JpegEncodingTables.LumaAcCounts, JpegEncodingTables.LumaAcSymbols);
-            if (!monochrome)
-            {
-                WriteHuffman(output, 1, JpegEncodingTables.ChromaDcCounts, JpegEncodingTables.DcSymbols);
-                WriteHuffman(output, 17, JpegEncodingTables.ChromaAcCounts, JpegEncodingTables.ChromaAcSymbols);
-            }
+            WriteHuffmanTables(output, monochrome, entropy);
             output.Marker(218); output.Word(6 + components * 2); output.Byte(components);
             output.Byte(1); output.Byte(0);
             for (int component = 2; component <= components; component++)
@@ -45,6 +39,27 @@ namespace Mediana.Codecs.Jpeg
                 output.Byte(component); output.Byte(17);
             }
             output.Byte(0); output.Byte(63); output.Byte(0);
+        }
+
+        private static void WriteHuffmanTables(JpegOutput output, bool monochrome, JpegEntropyCache? entropy)
+        {
+            if (entropy is not null)
+            {
+                ReadOnlySpan<byte> ids = [0, 16, 1, 17];
+                int count = monochrome ? 2 : ids.Length;
+                for (int table = 0; table < count; table++)
+                {
+                    WriteHuffman(output, ids[table], entropy.Counts(table), entropy.Symbols(table));
+                }
+                return;
+            }
+            WriteHuffman(output, 0, JpegEncodingTables.LumaDcCounts, JpegEncodingTables.DcSymbols);
+            WriteHuffman(output, 16, JpegEncodingTables.LumaAcCounts, JpegEncodingTables.LumaAcSymbols);
+            if (!monochrome)
+            {
+                WriteHuffman(output, 1, JpegEncodingTables.ChromaDcCounts, JpegEncodingTables.DcSymbols);
+                WriteHuffman(output, 17, JpegEncodingTables.ChromaAcCounts, JpegEncodingTables.ChromaAcSymbols);
+            }
         }
 
         private static void WriteColor(JpegOutput output, SampleAspectRatio aspect, bool monochrome)

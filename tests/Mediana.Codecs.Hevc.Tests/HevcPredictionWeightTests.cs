@@ -42,6 +42,24 @@ namespace Mediana.Codecs.Hevc.Tests
             Assert.Throws<InvalidDataException>(() => HevcPredictionWeights.Read(Bits(Ue(7) + Se(1)), true, 1, 0));
         }
 
+        [Fact]
+        public void HighPrecisionWeightOffsetsUseTheComponentSampleUnits()
+        {
+            string bits = Ue(0) + Se(0) + "11" + Se(0) + Se(350) + Se(0) + Se(700) + Se(0) + Se(-700);
+            HevcPredictionWeights weights = HevcPredictionWeights.Read(Bits(bits), true, 1, 0, offsetHalfRange: 512);
+            HevcPredictionWeight weight = Assert.Single(weights.List0);
+            Assert.Equal(new HevcPredictionWeight(1, 350, 1, 511, 1, -512), weight);
+            Assert.Throws<InvalidDataException>(() => HevcPredictionWeights.Read(Bits(bits), true, 1, 0));
+
+            int[] source = Enumerable.Repeat(200 << 4, 40).ToArray();
+            int[] output = new int[source.Length];
+            HevcWeightedPrediction.Unidirectional(source, output, 10, offset: weight.LumaOffset, highPrecisionOffsets: true);
+            Assert.All(output, value => Assert.Equal(550, value));
+            HevcWeightedPrediction.Bidirectional(source, source, output, 10, firstOffset: weight.CbOffset,
+                secondOffset: weight.CrOffset, highPrecisionOffsets: true);
+            Assert.All(output, value => Assert.Equal(200, value));
+        }
+
         private static BitReader Bits(string bits)
         {
             byte[] bytes = new byte[(bits.Length + 7) / 8];

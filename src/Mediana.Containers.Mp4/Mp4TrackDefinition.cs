@@ -38,8 +38,29 @@ namespace Mediana.Containers.Mp4
         /// <summary>Optional recovery declaration shared by all encoded samples. Describes decoder requirements;
         /// it does not insert preroll packets or establish independent decodability.</summary>
         public Mp4RecoveryDescription? Recovery { get; init; }
+        internal virtual int? AudioSampleRate => null;
         internal abstract void WritePresentationSize(Mp4BoxWriter writer);
         internal abstract void WriteMediaHeader(Mp4BoxWriter writer);
         internal abstract void WriteSampleEntry(Mp4BoxWriter writer);
+
+        internal static void WriteSoundMediaHeader(Mp4BoxWriter writer)
+        {
+            int box = writer.Full("smhd");
+            writer.Zeros(4);
+            writer.End(box);
+        }
+
+        internal static int BeginAudioSampleEntry(Mp4BoxWriter writer, string type, int channelCount, int bitDepth, int sampleRate)
+        {
+            int box = writer.Begin(type);
+            writer.Zeros(6);
+            writer.UInt16(1);
+            writer.Zeros(8);
+            writer.UInt16(checked((ushort)channelCount));
+            writer.UInt16(checked((ushort)bitDepth));
+            writer.Zeros(4);
+            writer.UInt32(sampleRate <= ushort.MaxValue ? (uint)sampleRate << 16 : 0);
+            return box;
+        }
     }
 }

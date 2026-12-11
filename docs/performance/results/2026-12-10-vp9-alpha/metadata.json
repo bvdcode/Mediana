@@ -1,0 +1,286 @@
+{
+  "revision": "130db37d",
+  "mediana_sha256": "2071688f2503a95878c8a2ca25f76176cbb2663184b22ad7710f9b56934bbf56",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp9-alpha-reference",
+      "description": "Profile 0 WebM with different coded color and alpha, 96x64",
+      "input": "original-alpha.webm",
+      "input_sha256": "7b9436e487c78fee0bcc263e2c566132b4352880f375642b5c0f11af81684fd6",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    },
+    {
+      "id": "vp9-alpha-xiph-720",
+      "description": "Xiph Park Joy and Old Town Cross VP9 alpha, 720p50",
+      "input": "park-town-vp9-alpha.webm",
+      "input_sha256": "2bd8eaee82b19ee6d109607991cab63d1f16fdb4357aabd8f012da7cb2ca2e2b",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    },
+    {
+      "id": "vp9-alpha-xiph-1080",
+      "description": "Xiph Crowd Run and Ducks Take Off VP9 alpha, 1080p50",
+      "input": "crowd-ducks-vp9-alpha.webm",
+      "input_sha256": "edaf9b0822d0038d90266b8d69de3d9d31e1fca7adf5c08b21ec57ebabef0190",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    },
+    {
+      "id": "vp9-alpha-fate-opaque-control",
+      "description": "Original FATE VP9 intra-only control",
+      "input": "fate-vp9-intra-only.webm",
+      "input_sha256": "328abd0bbb630f76ed5e6a5ed94e8065f8dda53c8f5ad120fba515a03438512b",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp9-alpha-reference",
+      "filename": "original-alpha.webm",
+      "bytes": 14910,
+      "sha256": "7b9436e487c78fee0bcc263e2c566132b4352880f375642b5c0f11af81684fd6"
+    },
+    {
+      "case": "vp9-alpha-xiph-720",
+      "filename": "park-town-vp9-alpha.webm",
+      "bytes": 9365208,
+      "sha256": "2bd8eaee82b19ee6d109607991cab63d1f16fdb4357aabd8f012da7cb2ca2e2b"
+    },
+    {
+      "case": "vp9-alpha-xiph-1080",
+      "filename": "crowd-ducks-vp9-alpha.webm",
+      "bytes": 26486039,
+      "sha256": "edaf9b0822d0038d90266b8d69de3d9d31e1fca7adf5c08b21ec57ebabef0190"
+    },
+    {
+      "case": "vp9-alpha-fate-opaque-control",
+      "filename": "fate-vp9-intra-only.webm",
+      "bytes": 175807,
+      "sha256": "328abd0bbb630f76ed5e6a5ed94e8065f8dda53c8f5ad120fba515a03438512b"
+    }
+  ]
+}

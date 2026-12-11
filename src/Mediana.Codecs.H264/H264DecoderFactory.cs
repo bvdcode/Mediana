@@ -8,9 +8,11 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.H264
 {
-    /// <summary>Decodes AVC length-prefixed packets containing a complete picture with slices in increasing macroblock order.
+    /// <summary>Decodes AVC length-prefixed packets containing a complete picture.
     /// Reconstructs CAVLC and CABAC I/P/B pictures with 4x4 and 8x8 transforms and SPS/PPS scaling lists.
-    /// Outputs 8-bit and 10-bit planar 4:2:0, 4:2:2 or 4:4:4 samples, with frame and field reconstruction.</summary>
+    /// Decodes Extended-profile SP and SI slices.
+    /// Supports CAVLC slice groups and arbitrary slice order where allowed by the declared profile.
+    /// Outputs 8-bit and 10-bit planar monochrome, 4:2:0, 4:2:2 or 4:4:4 samples, with frame and field reconstruction.</summary>
     public class H264DecoderFactory : IVideoDecoderFactory, IIndependentVideoDecoderFactory
     {
         private readonly H264DecoderOptions options;

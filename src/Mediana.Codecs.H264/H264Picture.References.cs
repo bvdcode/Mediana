@@ -11,8 +11,8 @@ namespace Mediana.Codecs.H264
 
         public void CaptureReferences(int firstMacroblock, IReadOnlyList<H264ReferencePicture?> l0, IReadOnlyList<H264ReferencePicture?> l1)
         {
-            if ((uint)firstMacroblock >= (uint)macroblocks ||
-                (referenceSlices.Count == 0 ? firstMacroblock != 0 : firstMacroblock <= referenceSlices[^1].FirstMacroblock))
+            if ((uint)firstMacroblock >= (uint)macroblocks || (SliceMap is null &&
+                (referenceSlices.Count == 0 ? firstMacroblock != 0 : firstMacroblock <= referenceSlices[^1].FirstMacroblock)))
             {
                 throw new ArgumentOutOfRangeException(nameof(firstMacroblock), "H.264 reference lists must cover ordered, distinct slice starts from macroblock zero.");
             }
@@ -49,6 +49,10 @@ namespace Mediana.Codecs.H264
 
         public H264PictureReferences ReferenceLists(int macroblock)
         {
+            if (SliceMap is H264SliceMap map)
+            {
+                return referenceSlices[map.Owners[macroblock]];
+            }
             int low = 0;
             int high = referenceSlices.Count;
             while (low < high)

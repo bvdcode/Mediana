@@ -79,8 +79,9 @@ frame hashes. [Stack sample counts](profile.json)
 ## Encode comparison
 
 The four-second Y4M is also the input for a separate encoder workload.
-The libaom command above establishes the candidate reference settings.
-A repeated reference series and matched-quality Mediana encode remain open.
+The same output is reproduced in the [repeated libaom series](../2026-12-10-av1-encode-reference/README.md),
+which adds process measurements and independent decoded quality checks.
+The matched-quality Mediana encode remains open.
 
 [Decode workload](../../video-av1.md#av1-decode-uvg-bosphorus) ·
 [Encode workload](../../video-encoding.md#av1-encode-uvg-bosphorus)

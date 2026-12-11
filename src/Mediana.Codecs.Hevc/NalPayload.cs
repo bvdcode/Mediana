@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -11,25 +12,17 @@ namespace Mediana.Codecs.Hevc
     {
         private readonly ReadOnlyMemory<byte> encoded;
 
-        public NalPayload(ReadOnlyMemory<byte> encoded)
-        {
-            if (encoded.Length < 2)
-            {
-                throw new InvalidDataException("Truncated NAL header.");
-            }
-            int header = (encoded.Span[0] << 8) | encoded.Span[1];
-            if (((header & 0x8000) != 0) || ((header & 7) == 0))
-            {
-                throw new InvalidDataException("Invalid NAL header.");
-            }
+        public NalPayload(ReadOnlyMemory<byte> encoded) : this(encoded, HevcNalHeader.Read(encoded.Span)) { }
 
-            if (((header >> 3) & 63) != 0)
+        public NalPayload(ReadOnlyMemory<byte> encoded, HevcNalHeader header)
+        {
+            if (!header.IsBaseLayer)
             {
                 throw new UnsupportedHevcFeatureException("multilayer HEVC");
             }
             this.encoded = encoded;
-            Type = (header >> 9) & 63;
-            TemporalId = (header & 7) - 1;
+            Type = header.Type;
+            TemporalId = header.TemporalId;
             byte[] rbsp = new byte[encoded.Length];
             int target = 0;
             int zeros = 0;
@@ -38,7 +31,11 @@ namespace Mediana.Codecs.Hevc
                 byte value = encoded.Span[i];
                 if ((i >= 2) && (zeros >= 2) && (value == 3))
                 {
-                    if (((i + 1) == encoded.Length) || (encoded.Span[i + 1] > 3))
+                    if (i + 1 == encoded.Length && header.IsVcl)
+                    {
+                        break;
+                    }
+                    if (i + 1 == encoded.Length || encoded.Span[i + 1] > 3)
                     {
                         throw new InvalidDataException("Invalid emulation-prevention byte.");
                     }
@@ -112,24 +109,10 @@ namespace Mediana.Codecs.Hevc
                 throw new InvalidDataException("Invalid NAL length field size.");
             }
             List<NalPayload> units = new List<NalPayload>();
-            int offset = 0;
-            while (offset < data.Length)
+            HevcNalUnitReader reader = new(data, lengthSize);
+            while (reader.TryRead(out HevcNalHeader header, out ReadOnlyMemory<byte> unit))
             {
-                if (lengthSize > data.Length - offset)
-                {
-                    throw new InvalidDataException("Truncated HEVC NAL length field.");
-                }
-                uint length = 0;
-                for (int index = 0; index < lengthSize; index++)
-                {
-                    length = (length << 8) | data.Span[offset++];
-                }
-                if (length > data.Length - offset)
-                {
-                    throw new InvalidDataException("HEVC NAL length exceeds its access unit.");
-                }
-                units.Add(new NalPayload(data.Slice(offset, (int)length)));
-                offset += (int)length;
+                units.Add(new NalPayload(unit, header));
             }
 
             return units;

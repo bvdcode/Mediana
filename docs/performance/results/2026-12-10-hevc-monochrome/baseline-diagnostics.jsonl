@@ -1,0 +1,4 @@
+{"input": "GENERAL_12b_400_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "System.NotSupportedException: No decoder supports codec 'hevc'. mediana.hevc: The HEVC sample layout is not supported."}
+{"input": "GENERAL_8b_400_RExt_Sony_1.hevc", "exit_code": -6, "diagnostic": "System.NotSupportedException: No decoder supports codec 'hevc'. mediana.hevc: The HEVC sample layout is not supported."}
+{"input": "mono10.mp4", "exit_code": -6, "diagnostic": "System.NotSupportedException: No decoder supports codec 'hevc'. mediana.hevc: The HEVC sample layout is not supported."}
+{"input": "old-town-cross-mono12.mp4", "exit_code": -6, "diagnostic": "System.NotSupportedException: No decoder supports codec 'hevc'. mediana.hevc: The HEVC sample layout is not supported."}

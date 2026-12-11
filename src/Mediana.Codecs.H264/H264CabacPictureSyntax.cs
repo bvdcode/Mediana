@@ -66,7 +66,7 @@ namespace Mediana.Codecs.H264
                     target.SetLumaMode(x + blockX, y + blockY, mode);
                 }
             }
-            if (target.FullResolutionChroma)
+            if (!target.HasSubsampledChroma)
             {
                 return;
             }
@@ -96,7 +96,7 @@ namespace Mediana.Codecs.H264
             int pattern;
             if (type != 0)
             {
-                pattern = ((type - 1) / 12 * 15) + (((type - 1) / 4 % 3) << 4);
+                pattern = H264IntraMacroblock.Intra16Pattern(target, type);
             }
             else
             {
@@ -112,7 +112,7 @@ namespace Mediana.Codecs.H264
             int pattern = target.Layout.MacroblockAdaptiveFrameField
                 ? ReadMappedLumaPattern(ref bits, address)
                 : ReadRasterLumaPattern(ref bits, left, top);
-            if (!target.FullResolutionChroma && reader.Read(ref bits, H264CabacPatternContexts.ChromaPresent(left, top)))
+            if (target.HasSubsampledChroma && reader.Read(ref bits, H264CabacPatternContexts.ChromaPresent(left, top)))
             {
                 pattern |= reader.Read(ref bits, H264CabacPatternContexts.ChromaAc(left, top)) ? 32 : 16;
             }

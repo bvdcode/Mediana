@@ -7,9 +7,11 @@ using System.Security.Cryptography;
 using Mediana.Codecs.Ac3;
 using Mediana.Codecs.Alac;
 using Mediana.Codecs.Dts;
+using Mediana.Codecs.Flac;
 using Mediana.Codecs.Opus;
 using Mediana.Codecs.Vorbis;
 using Mediana.Containers.Ac3;
+using Mediana.Containers.Flac;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
@@ -21,24 +23,25 @@ namespace Mediana.OperationComparison
 {
     internal static class AudioComparison
     {
-        public static async Task RunAsync(string input, string destination, bool writeFloatPcm = false, int? streamIndex = null)
+        public static async Task RunAsync(string input, string destination, AudioSampleFormat? pcmFormat = null, int? streamIndex = null,
+            OggReadOptions? oggOptions = null)
         {
             using Process process = Process.GetCurrentProcess();
             long allocated = GC.GetTotalAllocatedBytes(true);
             TimeSpan cpu = process.TotalProcessorTime;
             Stopwatch watch = Stopwatch.StartNew();
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
-                .AddContainer(new MatroskaReaderFactory()).AddContainer(new OggReaderFactory())
-                .AddContainer(new Ac3ReaderFactory())
-                .AddAudioDecoder(new AlacDecoderFactory()).AddAudioDecoder(new DtsDecoderFactory())
+                .AddContainer(new MatroskaReaderFactory()).AddContainer(new OggReaderFactory(oggOptions))
+                .AddContainer(new Ac3ReaderFactory()).AddContainer(new FlacReaderFactory())
+                .AddAudioDecoder(new AlacDecoderFactory()).AddAudioDecoder(new DtsDecoderFactory()).AddAudioDecoder(new FlacDecoderFactory())
                 .AddAudioDecoder(new Ac3DecoderFactory(applyDynamicRangeCompression: false))
                 .AddAudioDecoder(new Eac3DecoderFactory(applyDynamicRangeCompression: false))
                 .AddAudioDecoder(new OpusDecoderFactory()).AddAudioDecoder(new VorbisDecoderFactory()).Build();
             MediaBufferAllocator allocator = new(long.MaxValue, MemoryPool<byte>.Shared);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
             await using AudioSession session = await engine.OpenAudioAsync(source, allocator, new(), streamIndex);
-            long samples = writeFloatPcm
-                ? await WriteFloatPcmAsync(session, destination, allocator)
+            long samples = pcmFormat is AudioSampleFormat format
+                ? await WritePcmAsync(session, destination, allocator, format)
                 : await WriteDigestAsync(session, destination);
             await session.DisposeAsync();
             if (samples == 0 || allocator.AllocatedBytes != 0)
@@ -52,13 +55,14 @@ namespace Mediana.OperationComparison
             await Console.Out.WriteLineAsync(FormattableString.Invariant($"samples={samples}; eof=true; retained_bytes=0; elapsed-ms={watch.Elapsed.TotalMilliseconds:F3}; cpu-ms={cpu.TotalMilliseconds:F3}; allocated-bytes={allocated}; peak-rss-bytes={process.PeakWorkingSet64}"));
         }
 
-        private static async Task<long> WriteFloatPcmAsync(AudioSession session, string destination, MediaBufferAllocator allocator)
+        private static async Task<long> WritePcmAsync(AudioSession session, string destination, MediaBufferAllocator allocator,
+            AudioSampleFormat format)
         {
             await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             PcmStreamWriteResult result = await PcmStreamWriter.WriteFramesAsync(session.ReadFrameAsync, output, allocator, PcmByteOrder.LittleEndian);
-            if (result.Format?.SampleFormat != AudioSampleFormat.Float32)
+            if (result.Format?.SampleFormat != format)
             {
-                throw new InvalidDataException("The audio corpus operation requires native interleaved Float32 PCM.");
+                throw new InvalidDataException($"The audio corpus operation requires native interleaved {format} PCM.");
             }
             return result.SamplesPerChannel;
         }

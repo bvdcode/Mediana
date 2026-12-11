@@ -15,21 +15,21 @@ namespace Mediana.Tests
         public static async Task VerifyAsync(string root, string name)
         {
             SequenceParameters sequence = await ReadSequenceAsync(root, name);
-            int sampleBytes = (sequence.BitDepth + 7) / 8;
             int lumaSamples = checked(sequence.Width * sequence.Height);
             int chromaSamples = checked((sequence.Width / sequence.SubWidthC) * (sequence.Height / sequence.SubHeightC));
-            int expectedBytes = checked((lumaSamples + 2 * chromaSamples) * sampleBytes);
+            int expectedBytes = checked(lumaSamples * ((sequence.LumaBitDepth + 7) / 8)
+                + 2 * chromaSamples * ((sequence.ChromaBitDepth + 7) / 8));
             MediaBufferAllocator allocator = new(expectedBytes);
             using DecodedPicture picture = new(sequence, allocator);
             SamplePlane[] planes = [picture.Luma, picture.Cb!, picture.Cr!];
-            int maximum = (1 << sequence.BitDepth) - 1;
             for (int component = 0; component < planes.Length; component++)
             {
                 SamplePlane plane = planes[component];
+                int maximum = (1 << plane.BitDepth) - 1;
                 for (int i = 0; i < plane.Width * plane.Height; i++)
                 {
                     int value = (i * 37 + component * 11) & maximum;
-                    if (sampleBytes == 1) { plane.ByteView.Samples[i] = (byte)value; }
+                    if (plane.BitDepth == 8) { plane.ByteView.Samples[i] = (byte)value; }
                     else { plane.WordView.Samples[i] = (ushort)value; }
                 }
             }
@@ -43,6 +43,8 @@ namespace Mediana.Tests
             for (int component = 0; component < planes.Length; component++)
             {
                 SamplePlane plane = planes[component];
+                int sampleBytes = (plane.BitDepth + 7) / 8;
+                int maximum = (1 << plane.BitDepth) - 1;
                 int samples = plane.Width * plane.Height;
                 ReadOnlySpan<byte> bytes = published.Memory.Span.Slice(offset, samples * sampleBytes);
                 for (int i = 0; i < samples; i++)

@@ -58,7 +58,32 @@ namespace Mediana.Tests
             {
                 writer.Rice(residual, parameter);
             }
-            Assert.Equal(residuals.Select(x => (int)x << 16).ToArray(), DecodeSubframe(writer.Finish(), 16));
+            byte[] frame = writer.Finish();
+            int[] expected = residuals.Select(value => (int)value << 16).ToArray();
+            Assert.Equal(expected, DecodeSubframe(frame, 16));
+            Assert.Equal(expected, DecodeSubframe(frame, 16, wholeFrame: true));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(5)]
+        [InlineData(6)]
+        [InlineData(7)]
+        public void RiceCodeEndingAtWordBoundaryLeavesFollowingBitsUnread(int bitOffset)
+        {
+            ReadOnlySpan<byte> bytes = [0, 0, 0, 0, 0, 0, 0, 1, 0b11010000];
+            FlacBitReader reader = new(bytes, bitOffset);
+            Assert.True(reader.TryReadRice(0, out ulong folded));
+            Assert.Equal((ulong)(63 - bitOffset), folded);
+            Assert.Equal(64, reader.Position);
+            Assert.False(reader.TryReadRice(2, out _));
+            Assert.Equal(64, reader.Position);
+            Assert.True(reader.TryRead(4, out ulong next));
+            Assert.Equal(13UL, next);
         }
 
         [Theory]
@@ -168,7 +193,7 @@ namespace Mediana.Tests
             }
         }
 
-        private static int[] DecodeSubframe(byte[] data, int bits)
+        private static int[] DecodeSubframe(byte[] data, int bits, bool wholeFrame = false)
         {
             FlacConfiguration configuration = FlacConfiguration.ReadStreamInfo(
                 FlacTestInput.StreamInfo(maximum: 64, bits: bits, channels: 1));
@@ -176,7 +201,7 @@ namespace Mediana.Tests
             FlacSubframeDecoder decoder = new();
             long[] values = new long[header.BlockSize];
             int position = header.ByteLength * 8;
-            for (int available = header.ByteLength; available <= data.Length; available++)
+            for (int available = wholeFrame ? data.Length : header.ByteLength; available <= data.Length; available++)
             {
                 FlacBitReader reader = new(data.AsSpan(0, available), position);
                 bool ready = decoder.TryRead(ref reader, values, bits, CancellationToken.None);

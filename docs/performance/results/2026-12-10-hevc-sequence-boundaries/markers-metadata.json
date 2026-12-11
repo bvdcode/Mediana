@@ -1,0 +1,224 @@
+{
+  "revision": "4b6c36fa",
+  "mediana_sha256": "98ac8f162e526d16c8b8c8e6e041c492e3b52e10c0104839da0c241414e026a0",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-annexb-decode-fate-rap",
+      "input": "RAP_B_Bossen_1.bit",
+      "output_extension": ".framehash",
+      "description": "80 pictures with CRA after EOS",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "f8718a7b9a58a40845601879a167566fea4a842e4919be63569836974518224a"
+    },
+    {
+      "id": "hevc-annexb-decode-fate-nooutprior",
+      "input": "NoOutPrior_A_Qualcomm_1.bit",
+      "output_extension": ".framehash",
+      "description": "40 pictures with CRA after EOS",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "cd01eedf3929a1ca4d917e933dfa5011ce7a5cc6ea46b23cb78a6e638fa50d2e"
+    },
+    {
+      "id": "hevc-annexb-decode-fate-deltaqp",
+      "input": "DELTAQP_A_BRCM_4.bit",
+      "output_extension": ".framehash",
+      "description": "96 pictures with EOS and EOB",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1274e3e308dfe684b38a88f8b3a2845b84f57492b0b02aaecbe5dc29ca8ed532"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-annexb-decode-fate-rap",
+      "filename": "RAP_B_Bossen_1.bit",
+      "bytes": 120616,
+      "sha256": "f8718a7b9a58a40845601879a167566fea4a842e4919be63569836974518224a"
+    },
+    {
+      "case": "hevc-annexb-decode-fate-nooutprior",
+      "filename": "NoOutPrior_A_Qualcomm_1.bit",
+      "bytes": 139771,
+      "sha256": "cd01eedf3929a1ca4d917e933dfa5011ce7a5cc6ea46b23cb78a6e638fa50d2e"
+    },
+    {
+      "case": "hevc-annexb-decode-fate-deltaqp",
+      "filename": "DELTAQP_A_BRCM_4.bit",
+      "bytes": 9487729,
+      "sha256": "1274e3e308dfe684b38a88f8b3a2845b84f57492b0b02aaecbe5dc29ca8ed532"
+    }
+  ]
+}

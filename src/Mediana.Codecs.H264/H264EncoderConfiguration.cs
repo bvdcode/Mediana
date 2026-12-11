@@ -173,9 +173,9 @@ namespace Mediana.Codecs.H264
                 _ => throw new ArgumentOutOfRangeException(nameof(format))
             });
             bits.WriteFlag(true);
-            bits.WriteBits((uint)Primaries(color.Primaries), 8);
-            bits.WriteBits((uint)Transfer(color.Transfer), 8);
-            bits.WriteBits((uint)Matrix(color.Matrix), 8);
+            bits.WriteBits((uint)CicpColorimetry.GetPrimariesCode(color.Primaries), 8);
+            bits.WriteBits((uint)CicpColorimetry.GetTransferCode(color.Transfer), 8);
+            bits.WriteBits((uint)CicpColorimetry.GetMatrixCode(color.Matrix), 8);
             bits.WriteFlag(true);
             int location = color.ChromaLocation switch
             {
@@ -204,61 +204,5 @@ namespace Mediana.Codecs.H264
             bits.WriteUnsigned(reorder);
             bits.WriteUnsigned(references);
         }
-
-        private static int Primaries(ColorPrimaries value) => value switch
-        {
-            ColorPrimaries.Unspecified => 2,
-            ColorPrimaries.Bt709 => 1,
-            ColorPrimaries.Bt470M => 4,
-            ColorPrimaries.Bt470Bg => 5,
-            ColorPrimaries.Smpte170M => 6,
-            ColorPrimaries.Film => 8,
-            ColorPrimaries.Bt2020 => 9,
-            ColorPrimaries.Xyz => 10,
-            ColorPrimaries.DciP3 => 11,
-            ColorPrimaries.DisplayP3 => 12,
-            ColorPrimaries.Ebu3213 => 22,
-            _ => throw new ArgumentOutOfRangeException(nameof(value))
-        };
-
-        private static int Transfer(TransferFunction value) => value switch
-        {
-            TransferFunction.Unspecified => 2,
-            TransferFunction.Bt709 or TransferFunction.Bt709Oetf => 1,
-            TransferFunction.Gamma22 => 4,
-            TransferFunction.Gamma28 => 5,
-            TransferFunction.Smpte240M => 7,
-            TransferFunction.Linear => 8,
-            TransferFunction.Log100 => 9,
-            TransferFunction.Log316 => 10,
-            TransferFunction.Iec61966_2_4 => 11,
-            TransferFunction.Bt1361Extended => 12,
-            TransferFunction.Srgb => 13,
-            TransferFunction.Pq => 16,
-            TransferFunction.Smpte428 => 17,
-            TransferFunction.Hlg => 18,
-            _ => throw new ArgumentOutOfRangeException(nameof(value))
-        };
-
-        private static int Matrix(MatrixCoefficients value) => value switch
-        {
-            MatrixCoefficients.Unspecified => 2,
-            MatrixCoefficients.Rgb => 0,
-            MatrixCoefficients.Bt709 => 1,
-            MatrixCoefficients.Fcc => 4,
-            MatrixCoefficients.Bt601 => 6,
-            MatrixCoefficients.Smpte240M => 7,
-            MatrixCoefficients.YCgCo => 8,
-            MatrixCoefficients.Bt2020NonConstant => 9,
-            MatrixCoefficients.Bt2020Constant => 10,
-            MatrixCoefficients.Smpte2085 => 11,
-            MatrixCoefficients.ChromaticityNonConstant => 12,
-            MatrixCoefficients.ChromaticityConstant => 13,
-            MatrixCoefficients.ICtCp => 14,
-            MatrixCoefficients.IptC2 => 15,
-            MatrixCoefficients.YCgCoRe => 16,
-            MatrixCoefficients.YCgCoRo => 17,
-            _ => throw new ArgumentOutOfRangeException(nameof(value))
-        };
     }
 }

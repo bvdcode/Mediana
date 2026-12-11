@@ -8,16 +8,16 @@ namespace Mediana.Containers.Avi.Tests
 {
     internal static class AviTestData
     {
-        public static byte[] Build(AviIndexKind kind, bool records = false, uint videoStart = 3, bool dropped = false)
+        public static byte[] Build(AviIndexKind kind, bool records = false, uint videoStart = 3, bool dropped = false, string fourCc = "MJPG")
         {
             byte[] videoHeader = new byte[56];
-            Encoding.ASCII.GetBytes("vidsMJPG").CopyTo(videoHeader, 0);
+            Encoding.ASCII.GetBytes("vids" + fourCc).CopyTo(videoHeader, 0);
             Put(videoHeader, 20, 1001); Put(videoHeader, 24, 30000); Put(videoHeader, 28, videoStart); Put(videoHeader, 32, dropped ? 4u : 3u);
             byte[] videoFormat = new byte[40];
             Put(videoFormat, 0, 40); Put(videoFormat, 4, 16); Put(videoFormat, 8, 16);
             BinaryPrimitives.WriteUInt16LittleEndian(videoFormat.AsSpan(12), 1);
             BinaryPrimitives.WriteUInt16LittleEndian(videoFormat.AsSpan(14), 24);
-            Encoding.ASCII.GetBytes("MJPG").CopyTo(videoFormat, 16);
+            Encoding.ASCII.GetBytes(fourCc).CopyTo(videoFormat, 16);
             byte[] main = new byte[56];
             Put(main, 0, 33367); Put(main, 16, dropped ? 4u : 3u); Put(main, 24, 1); Put(main, 32, 16); Put(main, 36, 16);
             bool openDml = kind is AviIndexKind.Standard or AviIndexKind.Super;

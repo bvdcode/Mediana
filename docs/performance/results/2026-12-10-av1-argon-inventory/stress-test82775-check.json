@@ -1,0 +1,11 @@
+{
+  "member": "argon_coveragetool_av1_base_and_extended_profiles_v2.1/profile1_stress/streams/test82775.obu",
+  "input_sha256": "2290111d99eb4bb0abc1a5cd18bd28dbcc442f3550a7b5c1fe790c6f01e85dba",
+  "decoder_revision": "a50b5c52",
+  "process_affinity": [
+    6
+  ],
+  "pictures": 40,
+  "mediana_md5": "5c9c96e8053c11cbd5cc9418567c1523",
+  "expected_yuv_md5": "5c9c96e8053c11cbd5cc9418567c1523"
+}

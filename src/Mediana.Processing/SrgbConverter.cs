@@ -13,7 +13,7 @@ namespace Mediana.Processing
         private static readonly VideoColorInfo SrgbColor = new(ColorPrimaries.Bt709, TransferFunction.Srgb,
             MatrixCoefficients.Rgb, ColorRange.Full, ChromaLocation.Unspecified);
 
-        /// <summary>Converts SDR planar integer YUV/GBR, straight RGBA32, black and white, ICC-tagged CMYK32 or premultiplied float32 RGBA to full-range straight sRGB RGBA32.
+        /// <summary>Converts SDR planar integer YUV/GBR, monochrome luma, straight RGBA32, black and white, ICC-tagged CMYK32 or premultiplied float32 RGBA to full-range straight sRGB RGBA32.
         /// Uses supported ICC v2/v4 matrix/TRC or CMYK LUT profiles, or known source color parameters.
         /// Borrows input; returns an independently disposable frame.
         /// Tightly packed RGBA can share pixel storage when its resolved sRGB interpretation agrees with all declared color labels.
@@ -49,7 +49,14 @@ namespace Mediana.Processing
             SampleAspectRatio? aspectRatio, MediaBufferAllocator allocator, TTransform transform, CancellationToken cancellationToken)
             where TTransform : struct, IRgbPixelTransform
         {
-            PlanarVideoPixelFormat? planar = input.Format.PixelFormat as PlanarVideoPixelFormat;
+            VideoPixelFormat pixels = input.Format.PixelFormat;
+            if (pixels.GetGrayBitDepth() is int grayDepth)
+            {
+                return grayDepth == 8
+                    ? ApplyGray<byte, TTransform>(input, sourceColor.Range, grayDepth, map, aspectRatio, allocator, transform, cancellationToken)
+                    : ApplyGray<ushort, TTransform>(input, sourceColor.Range, grayDepth, map, aspectRatio, allocator, transform, cancellationToken);
+            }
+            PlanarVideoPixelFormat? planar = pixels as PlanarVideoPixelFormat;
             bool gbr = planar?.ColorModel == PlanarColorModel.Gbr;
             bool floating = input.Format.PixelFormat == VideoPixelFormat.RgbaFloat32Premultiplied;
             if (planar?.ColorModel == PlanarColorModel.Yuv)
@@ -85,11 +92,11 @@ namespace Mediana.Processing
             return color.Matrix switch
             {
                 MatrixCoefficients.Bt2020Constant or MatrixCoefficients.ChromaticityConstant => ApplyPlanar(input, color, map, aspectRatio,
-                    allocator, planar, new ConstantLuminanceYuvMatrix(color, planar.BitDepth), transform, cancellationToken),
+                    allocator, planar, new ConstantLuminanceYuvMatrix(color, planar.BitDepth, planar.ChromaBitDepth), transform, cancellationToken),
                 MatrixCoefficients.ICtCp or MatrixCoefficients.IptC2 => ApplyPlanar(input, color, map, aspectRatio,
-                    allocator, planar, new PerceptualYuvMatrix(color, planar.BitDepth), transform, cancellationToken),
+                    allocator, planar, new PerceptualYuvMatrix(color, planar.BitDepth, planar.ChromaBitDepth), transform, cancellationToken),
                 _ => ApplyPlanar(input, color, map, aspectRatio, allocator, planar,
-                    YuvRgbMatrix.CreateForDecoding(color, planar.BitDepth), transform, cancellationToken)
+                    YuvRgbMatrix.CreateForDecoding(color, planar.BitDepth, planar.ChromaBitDepth), transform, cancellationToken)
             };
         }
 
@@ -107,13 +114,23 @@ namespace Mediana.Processing
                 if (planar.BitDepth > 8) { RenderGbr<ushort, TTransform>(input, writable.Span, map, planar.BitDepth, transform, cancellationToken); }
                 else { RenderGbr<byte, TTransform>(input, writable.Span, map, planar.BitDepth, transform, cancellationToken); }
             }
-            else if (planar.BitDepth > 8)
-            {
-                RenderYuv<ushort, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
-            }
             else
             {
-                RenderYuv<byte, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
+                switch (planar.BitDepth > 8, planar.ChromaBitDepth > 8)
+                {
+                    case (false, false):
+                        RenderYuv<byte, byte, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
+                        break;
+                    case (false, true):
+                        RenderYuv<byte, ushort, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
+                        break;
+                    case (true, false):
+                        RenderYuv<ushort, byte, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
+                        break;
+                    case (true, true):
+                        RenderYuv<ushort, ushort, TMatrix, TTransform>(input, writable.Span, map, matrix, color, transform, cancellationToken);
+                        break;
+                }
             }
             if (planar.AlphaBitDepth != 0)
             {
@@ -142,15 +159,16 @@ namespace Mediana.Processing
                 && plane.Offset == 0 && plane.Stride == rowBytes && input.Data.Length == (long)rowBytes * input.Format.Height;
         }
 
-        private static void RenderYuv<TSample, TMatrix, TTransform>(VideoFrame input, Span<byte> output, NearestNeighborMap map, TMatrix matrix,
+        private static void RenderYuv<TLuma, TChroma, TMatrix, TTransform>(VideoFrame input, Span<byte> output, NearestNeighborMap map, TMatrix matrix,
             VideoColorInfo color, TTransform transform, CancellationToken cancellationToken)
-            where TSample : unmanaged, IBinaryInteger<TSample> where TMatrix : struct, IYuvDecodeMatrix
+            where TLuma : unmanaged, IBinaryInteger<TLuma> where TChroma : unmanaged, IBinaryInteger<TChroma>
+            where TMatrix : struct, IYuvDecodeMatrix
             where TTransform : struct, IRgbPixelTransform
         {
             int cachedRow = -1;
-            ReadOnlySpan<TSample> luma = default;
-            BilinearChromaRow<TSample> cb = default;
-            BilinearChromaRow<TSample> cr = default;
+            ReadOnlySpan<TLuma> luma = default;
+            BilinearChromaRow<TChroma> cb = default;
+            BilinearChromaRow<TChroma> cr = default;
             for (int y = 0; y < map.OutputHeight; y++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -165,7 +183,7 @@ namespace Mediana.Processing
                     int sourceY = map.SourceY(x, y);
                     if (sourceY != cachedRow)
                     {
-                        luma = MemoryMarshal.Cast<byte, TSample>(input.GetRow(0, sourceY));
+                        luma = MemoryMarshal.Cast<byte, TLuma>(input.GetRow(0, sourceY));
                         cb = new(input, 1, sourceY, color.ChromaLocation, color.FieldChromaLocations);
                         cr = new(input, 2, sourceY, color.ChromaLocation, color.FieldChromaLocations);
                         cachedRow = sourceY;

@@ -124,6 +124,17 @@ Format references: [ExifTool TIFF/Exif](https://github.com/exiftool/exiftool/blo
 
 ## AVIF
 
+`AvifImageDecoder`, in `Mediana.Images.Heif`, decodes the primary still image
+through the managed AV1 decoder. It uses the shared HEIF graph for grids,
+straight alpha, clean apertures, rotation and mirroring. File and `idat`
+extents can supply a single slice or assembled item data. The decoder writes
+source-color RGBA8 into the frame allocator and preserves CICP primaries and
+transfer labels and embedded ICC profiles for subsequent color processing.
+It reports missing YCbCr matrix and chroma-siting labels when conversion uses
+BT.601 and centered samples. The primary presentation uses base-image pixels
+when the file also contains a gain map. Animation and layered-image selection
+are separate operations.
+
 `AvifImageInspector`, in `Mediana.Images.Heif`, uses the shared HEIF item and
 property parser. It reads the primary image's stored and transformed dimensions,
 AV1 profile/level/bit depth and chroma sampling, CICP/ICC, EXIF/GPS, grid layout,

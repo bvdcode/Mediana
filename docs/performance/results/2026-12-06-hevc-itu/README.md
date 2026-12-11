@@ -5,6 +5,11 @@ provides elementary bitstreams and expected reconstructed sample digests.
 FFmpeg 6.1.1 produced the expected raw YUV MD5 on both the original input and
 an MP4 stream copy for all three vectors.
 
+The table records Mediana at `2522c6d7`. The [Main 10 PCM follow-up](../2026-12-10-hevc-itu-pcm/README.md)
+verifies `DBLK_A_MAIN10_VIXS_4` after adding PCM coding units.
+The [dependent segment follow-up](../2026-12-10-hevc-dependent/README.md)
+verifies `WPP_D_ericsson_MAIN_2` and additional Main/Main 10 inputs.
+
 | Bitstream | Profile and dimensions | Frames | Expected YUV MD5 | Mediana decode |
 | --- | --- | ---: | --- | --- |
 | `INITQP_B_Main10_Sony_1` | Main 10, 416 × 240 | 90 | `f63c71e5f6b9c6ddf2b080524f9f14b1` | All native samples and frame timings match FFmpeg |

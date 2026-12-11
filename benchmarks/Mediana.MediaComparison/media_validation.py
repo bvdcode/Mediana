@@ -24,6 +24,7 @@ class VideoTimeline:
     time_base: Fraction
     pts: tuple[int, ...]
     dts: tuple[int, ...]
+    payload_bytes: int
 
 
 def read_video_timeline(path: Path) -> VideoTimeline:
@@ -38,7 +39,7 @@ def read_video_timeline(path: Path) -> VideoTimeline:
             "-show_packets",
             "-show_streams",
             "-show_entries",
-            "packet=pts,dts:stream=width,height,time_base",
+            "packet=pts,dts,size:stream=width,height,time_base",
             "-of",
             "json",
             str(path),
@@ -58,6 +59,7 @@ def read_video_timeline(path: Path) -> VideoTimeline:
         Fraction(stream["time_base"]),
         tuple(sorted(int(packet["pts"]) for packet in packets)),
         tuple(int(packet["dts"]) for packet in packets if "dts" in packet),
+        sum(int(packet["size"]) for packet in packets),
     )
 
 
@@ -230,6 +232,7 @@ def compare_media(
                 raise ValueError("Encoded dimensions differ from the source")
             for field, setting in compare_video_timing(original, video).items():
                 metrics[f"{engine}_{field}"] = setting
+            metrics[engine + "_video_payload_bytes"] = video.payload_bytes
             psnr, ssim, differences = video_quality(
                 source, candidate, Path(directory) / (engine + ".txt"), expected
             )

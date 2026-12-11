@@ -18,12 +18,12 @@ namespace Mediana.Codecs.Hevc
         private const sbyte UnavailableQp = sbyte.MinValue;
         private readonly ArrayPool<byte> metadataPool;
         private readonly ArrayPool<sbyte> quantizerPool;
-        private readonly ArrayPool<bool> bypassPool;
+        private readonly ArrayPool<bool> loopFilterPool;
         private readonly byte[] modes = Array.Empty<byte>();
         private readonly byte[] depths = Array.Empty<byte>();
         private readonly sbyte[] quantizers = Array.Empty<sbyte>();
         private readonly byte[] boundaries = Array.Empty<byte>();
-        private readonly bool[] bypass = Array.Empty<bool>();
+        private readonly bool[] loopFilterDisabled = Array.Empty<bool>();
         private bool disposed;
 
         public CodingBlockMap(int width, int height, PicturePartitions? partitions = null)
@@ -33,11 +33,11 @@ namespace Mediana.Codecs.Hevc
         }
 
         internal CodingBlockMap(int width, int height, ArrayPool<byte> metadataPool,
-            ArrayPool<sbyte> quantizerPool, ArrayPool<bool> bypassPool)
+            ArrayPool<sbyte> quantizerPool, ArrayPool<bool> loopFilterPool)
         {
             this.metadataPool = metadataPool ?? throw new ArgumentNullException(nameof(metadataPool));
             this.quantizerPool = quantizerPool ?? throw new ArgumentNullException(nameof(quantizerPool));
-            this.bypassPool = bypassPool ?? throw new ArgumentNullException(nameof(bypassPool));
+            this.loopFilterPool = loopFilterPool ?? throw new ArgumentNullException(nameof(loopFilterPool));
             Width = width / 4;
             Height = height / 4;
             int count = checked(Width * Height);
@@ -48,12 +48,12 @@ namespace Mediana.Codecs.Hevc
                 depths = metadataPool.Rent(count);
                 quantizers = quantizerPool.Rent(count);
                 boundaries = metadataPool.Rent(count);
-                bypass = bypassPool.Rent(count);
+                loopFilterDisabled = loopFilterPool.Rent(count);
                 modes.AsSpan(0, count).Fill(byte.MaxValue);
                 depths.AsSpan(0, count).Fill(byte.MaxValue);
                 quantizers.AsSpan(0, count).Fill(UnavailableQp);
                 boundaries.AsSpan(0, count).Clear();
-                bypass.AsSpan(0, count).Clear();
+                loopFilterDisabled.AsSpan(0, count).Clear();
                 initialized = true;
             }
             finally
@@ -115,10 +115,18 @@ namespace Mediana.Codecs.Hevc
             int qp = quantizers[Index(x, y)];
             return qp == UnavailableQp ? int.MinValue : qp;
         }
-        public bool Bypass(int x, int y)
+        public bool LoopFilterDisabled(int x, int y)
         {
             ThrowIfDisposed();
-            return bypass[Index(x, y)];
+            return loopFilterDisabled[Index(x, y)];
+        }
+
+        public ReadOnlySpan<bool> LoopFilterDisabledRow(int y)
+        {
+            ThrowIfDisposed();
+            ArgumentOutOfRangeException.ThrowIfNegative(y);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y / 4, Height);
+            return loopFilterDisabled.AsSpan((y / 4) * Width, Width);
         }
 
         public bool Boundary(int x, int y, bool vertical)
@@ -127,13 +135,13 @@ namespace Mediana.Codecs.Hevc
             return (boundaries[Index(x, y)] & (vertical ? 1 : 2)) != 0;
         }
 
-        public void SetCodingUnit(int x, int y, int size, int depth, bool transquantBypass)
+        public void SetCodingUnit(int x, int y, int size, int depth, bool disableLoopFilter)
         {
             ThrowIfDisposed();
             for (int row = y / 4; row < ((y + size) / 4); row++)
             {
                 depths.AsSpan((row * Width) + (x / 4), size / 4).Fill((byte)depth);
-                bypass.AsSpan((row * Width) + (x / 4), size / 4).Fill(transquantBypass);
+                loopFilterDisabled.AsSpan((row * Width) + (x / 4), size / 4).Fill(disableLoopFilter);
             }
 
             MarkTransform(x, y, size);
@@ -209,7 +217,7 @@ namespace Mediana.Codecs.Hevc
                 Return(metadataPool, depths);
                 Return(quantizerPool, quantizers);
                 Return(metadataPool, boundaries);
-                Return(bypassPool, bypass);
+                Return(loopFilterPool, loopFilterDisabled);
             }
         }
 

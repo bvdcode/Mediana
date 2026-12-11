@@ -10,10 +10,10 @@ namespace Mediana.Codecs.H264
             [0, 16, 1, 2, 4, 8, 32, 3, 5, 10, 12, 15, 47, 7, 11, 13, 14, 6, 9, 31, 35, 37, 42, 44,
                 33, 34, 36, 40, 39, 43, 45, 46, 17, 18, 20, 24, 19, 21, 26, 28, 23, 27, 29, 30, 22, 25, 38, 41];
 
-        private static ReadOnlySpan<byte> FullResolutionPatterns => [0, 1, 2, 4, 8, 3, 5, 10, 12, 15, 7, 11, 13, 14, 6, 9];
+        private static ReadOnlySpan<byte> LumaPatterns => [0, 1, 2, 4, 8, 3, 5, 10, 12, 15, 7, 11, 13, 14, 6, 9];
 
-        private static int ReadPattern(ref H264BitReader bits, H264Picture target) => target.FullResolutionChroma
-            ? FullResolutionPatterns[bits.ReadUe(15)] : CodedPatterns[bits.ReadUe(47)];
+        private static int ReadPattern(ref H264BitReader bits, H264Picture target) => target.HasSubsampledChroma
+            ? CodedPatterns[bits.ReadUe(47)] : LumaPatterns[bits.ReadUe(15)];
 
         public static void Read(ref H264BitReader bits, H264Picture target, H264SliceHeader header,
             IReadOnlyList<H264ReferencePicture?> references, int address, ref int qp, bool skip = false)
@@ -29,7 +29,15 @@ namespace Mediana.Codecs.H264
             if (skip)
             {
                 target.Quantizers[address] = (byte)qp;
-                H264InterPrediction.ReconstructSkip(target, header, references, x, y, prediction);
+                if (header.Kind == H264SliceKind.Sp)
+                {
+                    H264InterPrediction.PredictSkip(target, header, references, x, y, prediction);
+                    H264SwitchingResiduals.Read(ref bits, target, header, x, y, 0, qp, prediction);
+                }
+                else
+                {
+                    H264InterPrediction.ReconstructSkip(target, header, references, x, y, prediction);
+                }
                 return;
             }
             bool noSmallPartitions = H264InterPrediction.Read(ref bits, new H264CavlcPredictionReader(), target, header, references, x, y, type, prediction);
@@ -51,7 +59,14 @@ namespace Mediana.Codecs.H264
                 qp = quantizer.ApplyDelta(qp, bits.ReadSe(quantizer.MinimumDelta, quantizer.MaximumDelta));
             }
             target.Quantizers[address] = (byte)qp;
-            H264Residuals.ReadInter(ref bits, new H264CavlcResidualReader(target), target, header.Picture, x, y, pattern, qp, prediction);
+            if (header.Kind == H264SliceKind.Sp)
+            {
+                H264SwitchingResiduals.Read(ref bits, target, header, x, y, pattern, qp, prediction);
+            }
+            else
+            {
+                H264Residuals.ReadInter(ref bits, new H264CavlcResidualReader(target), target, header.Picture, x, y, pattern, qp, prediction);
+            }
         }
 
     }

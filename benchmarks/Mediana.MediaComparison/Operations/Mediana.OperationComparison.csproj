@@ -11,12 +11,17 @@
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Ac3/Mediana.Containers.Ac3.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Av1/Mediana.Codecs.Av1.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Ivf/Mediana.Containers.Ivf.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Dv/Mediana.Codecs.Dv.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Ffv1/Mediana.Codecs.Ffv1.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Hevc/Mediana.Codecs.Hevc.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Mpeg2/Mediana.Codecs.Mpeg2.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Asf/Mediana.Containers.Asf.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Alac/Mediana.Codecs.Alac.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Flac/Mediana.Codecs.Flac.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Flac/Mediana.Containers.Flac.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Dts/Mediana.Codecs.Dts.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Opus/Mediana.Codecs.Opus.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Vorbis/Mediana.Codecs.Vorbis.csproj" />

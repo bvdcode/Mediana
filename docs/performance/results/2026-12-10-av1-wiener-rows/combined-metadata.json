@@ -1,0 +1,110 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    2
+  ],
+  "repeats": 3,
+  "orders": [
+    [
+      "before",
+      "mediana",
+      "alternative"
+    ],
+    [
+      "alternative",
+      "mediana",
+      "before"
+    ],
+    [
+      "mediana",
+      "before",
+      "alternative"
+    ]
+  ],
+  "builds": {
+    "before": {
+      "revision": "463c4d03",
+      "sha256": "5a6be9ef32b957f49c3be165c1ea3065c979475bccf167d4a7f568f9855f9eb5"
+    },
+    "mediana": {
+      "revision": "5071bfe2",
+      "sha256": "6ddb360777e01d8a1263f06c3a29061003ffa98ed29f07619e5f1455937f2c73"
+    }
+  },
+  "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10",
+  "manifest": [
+    {
+      "id": "av1-decode-main10",
+      "input": "netflix-dinner-scene-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete 600-picture Xiph Netflix Dinner Scene 720p30 AV1 Main 10 MP4 to native frame hashes",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "645671f610676067208e9a5abb0b135330f4f59a9330a2411ef670568d9ba9cc",
+      "reference_pcm_order": [],
+      "pictures": 600,
+      "input_bytes": 690940,
+      "before": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ]
+}

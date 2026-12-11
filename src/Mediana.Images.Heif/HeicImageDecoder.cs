@@ -28,7 +28,7 @@ namespace Mediana.Images.Heif
         public ImageDecoderFeatures Features => ImageDecoderFeatures.SingleImage;
 
         public bool CanDecode(ReadOnlySpan<byte> prefix, long? encodedLength = null) =>
-            HeifFileType.ContainsBrand(prefix, [HeifBox.Code("heic"), HeifBox.Code("heix"), HeifBox.Code("hevc"),
+            !HeifFileType.IsAvif(prefix) && HeifFileType.ContainsBrand(prefix, [HeifBox.Code("heic"), HeifBox.Code("heix"), HeifBox.Code("hevc"),
                 HeifBox.Code("hevx"), HeifBox.Code("mif1"), HeifBox.Code("msf1")]);
 
         /// <summary>Reads transformed primary-image dimensions without decoding pixels or applying the decode pixel limit.

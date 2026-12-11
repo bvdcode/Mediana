@@ -86,17 +86,13 @@ namespace Mediana.Codecs.ProRes
             }
             encoded = encoded[..(int)size];
             int sliceWidth = encoded[7] >> 4;
-            if (sliceWidth > 3)
+            if (sliceWidth > ProResSliceLayout.MaximumSliceWidthLog)
             {
                 throw new InvalidDataException("The ProRes slice width is reserved.");
             }
             int desired = 1 << sliceWidth;
-            int columns = (header.Width + 15) / 16;
-            int sliceCount = (columns / desired + System.Numerics.BitOperations.PopCount((uint)(columns % desired))) * ((rows + 15) / 16);
-            if (BinaryPrimitives.ReadUInt16BigEndian(encoded[5..]) != sliceCount)
-            {
-                throw new InvalidDataException("The ProRes slice count disagrees with its picture geometry.");
-            }
+            int columns = ProResSliceLayout.Macroblocks(header.Width);
+            int sliceCount = ProResSliceLayout.Count(columns, ProResSliceLayout.Macroblocks(rows), desired);
             int table = headerSize;
             int position = checked(table + sliceCount * 2);
             if (position > encoded.Length)
@@ -108,11 +104,7 @@ namespace Mediana.Codecs.ProRes
                 for (int x = 0; x < columns;)
                 {
                     token.ThrowIfCancellationRequested();
-                    int macroblocks = desired;
-                    while (macroblocks > columns - x)
-                    {
-                        macroblocks >>= 1;
-                    }
+                    int macroblocks = ProResSliceLayout.SliceWidth(columns - x, desired);
                     int length = BinaryPrimitives.ReadUInt16BigEndian(encoded[table..]);
                     if (length > encoded.Length - position)
                     {
@@ -146,7 +138,7 @@ namespace Mediana.Codecs.ProRes
             {
                 throw new InvalidDataException("The ProRes slice header or quantization index is invalid.");
             }
-            int scale = quantizer <= 128 ? quantizer : 128 + 4 * (quantizer - 128);
+            int scale = ProResSliceLayout.QuantizationScale(quantizer);
             Span<int> lengths = stackalloc int[3];
             lengths[0] = BinaryPrimitives.ReadUInt16BigEndian(encoded[2..]);
             lengths[1] = BinaryPrimitives.ReadUInt16BigEndian(encoded[4..]);

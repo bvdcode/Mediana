@@ -102,6 +102,8 @@ namespace Mediana.Cli
                 MaximumPixels = CommandImageResources.MaximumRgbaPixels
             }))
             .AddImageDecoder(new Insta360JpegImageDecoder(Jpeg))
+            .AddImageDecoder(new AvifImageDecoder(SampleAspectRatio.Square,
+                new HeicDecodeOptions(maxInputBytes: CommandImageResources.MaximumBufferLength, maxPixels: CommandImageResources.MaximumRgbaPixels)))
             .AddImageDecoder(CreateHeic(SampleAspectRatio.Square))
             .AddImageDecoder(CreateJpeg2000(SampleAspectRatio.Square))
             .AddImageDecoder(CreateSvg());

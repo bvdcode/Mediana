@@ -47,39 +47,48 @@ namespace Mediana.Images.Heif.Container
                 throw new InvalidDataException("Item has no data extents.");
             }
             int total = 0;
-            foreach (ItemExtent extent in Extents)
+            for (int index = 0; index < Extents.Count; index++)
             {
-                ValidateExtent(source.Length, extent);
-                if (extent.Length > (ulong)(maxBytes - total))
+                (int offset, int length) = ResolveExtent(source.Length, index);
+                if (length > maxBytes - total)
                 {
                     throw new InvalidDataException("Item byte limit exceeded.");
                 }
-                total += (int)extent.Length;
-            }
-
-            if (Extents.Count == 1)
-            {
-                return source.Slice(checked((int)(BaseOffset + Extents[0].Offset)), total);
+                if (Extents.Count == 1) { return source.Slice(offset, length); }
+                total += length;
             }
 
             byte[] result = new byte[total];
             int target = 0;
-            foreach (ItemExtent extent in Extents)
+            for (int index = 0; index < Extents.Count; index++)
             {
-                source.Slice((int)(BaseOffset + extent.Offset), (int)extent.Length).CopyTo(result.AsMemory(target));
-                target += (int)extent.Length;
+                (int offset, int length) = ResolveExtent(source.Length, index);
+                source.Slice(offset, length).CopyTo(result.AsMemory(target));
+                target += length;
             }
 
             return result;
         }
 
-        private void ValidateExtent(int length, ItemExtent extent)
+        private (int Offset, int Length) ResolveExtent(int sourceLength, int index)
         {
-            if ((BaseOffset > (ulong)length) || (extent.Offset > ((ulong)length - BaseOffset)) ||
-                (extent.Length > ((ulong)length - BaseOffset - extent.Offset)))
+            ItemExtent extent = Extents[index];
+            if (BaseOffset > (ulong)sourceLength || extent.Offset > (ulong)sourceLength - BaseOffset)
             {
                 throw new InvalidDataException("Item extent exceeds its data source.");
             }
+            int offset = (int)(BaseOffset + extent.Offset);
+            int remaining = sourceLength - offset;
+            if (extent.Length == 0)
+            {
+                if (index != Extents.Count - 1) { throw new InvalidDataException("Only a final item extent may extend to the end of its data source."); }
+                return (offset, remaining);
+            }
+            if (extent.Length > (ulong)remaining)
+            {
+                throw new InvalidDataException("Item extent exceeds its data source.");
+            }
+            return (offset, (int)extent.Length);
         }
     }
 }

@@ -19,6 +19,12 @@ namespace Mediana.Codecs.Jpeg
         private static uint[] Codes(ReadOnlySpan<byte> counts, ReadOnlySpan<byte> symbols)
         {
             uint[] result = new uint[256];
+            WriteCodes(counts, symbols, result);
+            return result;
+        }
+
+        internal static void WriteCodes(ReadOnlySpan<byte> counts, ReadOnlySpan<byte> symbols, Span<uint> result)
+        {
             uint code = 0;
             int index = 0;
             for (int length = 1; length <= 16; length++)
@@ -26,7 +32,6 @@ namespace Mediana.Codecs.Jpeg
                 for (int i = 0; i < counts[length - 1]; i++) { result[symbols[index++]] = (uint)(length << 16) | code++; }
                 code <<= 1;
             }
-            return result;
         }
 
         internal static ReadOnlySpan<byte> LumaDcCounts =>

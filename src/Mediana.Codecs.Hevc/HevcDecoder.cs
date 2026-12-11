@@ -13,9 +13,10 @@ namespace Mediana.Codecs.Hevc
         private readonly HevcConfiguration originalConfiguration = initialConfiguration;
         private HevcConfiguration configuration = initialConfiguration;
         private HevcReferenceBuffer references = new();
-        private VideoFrameReorderQueue<long> frames = new();
+        private VideoFrameReorderQueue<int> frames = new();
         private HevcPictureDecoder? pictures;
         private HevcPictureOrderCounter? orderCounter;
+        private HevcCompatibilityNotice reportedNotices;
         private int log2Order;
         private bool firstPicture = true, noRaslOutput, inputCompleted, endStream, faulted, disposed;
         private int busy;
@@ -32,10 +33,12 @@ namespace Mediana.Codecs.Hevc
                 HevcAccessUnit unit = HevcAccessUnitReader.Read(input.Data, configuration, options, cancellationToken);
                 string? reason = unit.Configuration.GetUnsupportedReason();
                 if (reason is not null) { throw new NotSupportedException(reason); }
+                if (unit.ContainsOtherLayerPicture) { ReportNotices(HevcCompatibilityNotice.AdditionalCodedLayers); }
                 if (unit.Slices.Count != 0) { DecodePicture(unit.Slices, input, cancellationToken); }
                 if (unit.EndSequence || unit.EndStream)
                 {
-                    frames.Drain(); references.Dispose(); references = new();
+                    if (unit.EndStream) { frames.Drain(); }
+                    references.Dispose(); references = new();
                     orderCounter = null; firstPicture = true; noRaslOutput = false;
                 }
                 cancellationToken.ThrowIfCancellationRequested();
@@ -63,9 +66,12 @@ namespace Mediana.Codecs.Hevc
             if (beginSequence)
             {
                 references.Dispose(); references = new();
-                frames.BeginSequence(first.NoOutputOfPriorPictures);
+                frames.BeginSequence(first.NalType == 21 || first.NoOutputOfPriorPictures);
             }
             HevcReferenceSet selected = references.Select(first.References, order, log2Order);
+            SequenceParameters sequence = first.Picture.Sequence;
+            ReportNotices(sequence.CompatibilityNotices | first.Picture.CompatibilityNotices);
+            BumpBeforeDecode(sequence);
             pictures ??= new(allocator);
             HevcReferencePicture picture = pictures.Decode(slices, selected, order, cancellationToken);
             bool stored = false, queued = false;
@@ -74,16 +80,45 @@ namespace Mediana.Codecs.Hevc
             {
                 if (first.PictureOutput) { frame = HevcFramePublisher.Publish(picture.Pixels, packet.PresentationTime, packet.Duration, color, aspect); }
                 cancellationToken.ThrowIfCancellationRequested();
-                if (irap || (first.NalType & 1) != 0)
-                { references.Store(picture, first.Picture.Sequence.MaximumDecodedPictures); stored = true; }
+                references.Store(picture, sequence.MaximumDecodedPictures);
+                stored = true;
                 if (frame is not null)
-                { frames.Add(frame, order, first.Picture.Sequence.MaximumReorderPictures); queued = true; }
+                { frames.Add(frame, order, sequence.MaximumReorderPictures); queued = true; }
                 firstPicture = false;
             }
             finally
             {
                 if (!stored) { picture.Dispose(); }
                 if (!queued) { frame?.Dispose(); }
+            }
+        }
+
+        private void ReportNotices(HevcCompatibilityNotice notices)
+        {
+            notices &= ~reportedNotices;
+            if (notices == HevcCompatibilityNotice.None || options.WarningHandler is null) { return; }
+
+            HevcSyntax.ReportCompatibilityNotices(notices, options.WarningHandler);
+            reportedNotices |= notices;
+        }
+
+        private void BumpBeforeDecode(SequenceParameters sequence)
+        {
+            int capacity = sequence.MaximumDecodedPictures;
+            int occupied = references.Count + frames.PendingCount;
+            if (occupied >= capacity)
+            {
+                occupied = references.Count + frames.CountPending(references,
+                    static (order, buffer) => !buffer.Contains(order));
+            }
+
+            while (occupied >= capacity || frames.PendingCount > sequence.MaximumReorderPictures)
+            {
+                if (!frames.TryMakeFirstReady(out int order))
+                {
+                    throw new InvalidDataException("The HEVC decoded picture buffer cannot make room for the current picture.");
+                }
+                if (!references.Contains(order)) { occupied--; }
             }
         }
 

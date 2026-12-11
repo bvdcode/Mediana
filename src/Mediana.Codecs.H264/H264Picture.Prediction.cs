@@ -131,8 +131,9 @@ namespace Mediana.Codecs.H264
                 return ReadMappedNeighbours(plane, x, y, size, size, size * 2, top, left, constrained);
             }
             Span<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(plane));
-            bool hasTop = IsAvailable(x, y - 1, constrained);
-            bool hasLeft = IsAvailable(x - 1, y, constrained);
+            bool allowSwitchingIntra = constrained && HasSwitchingIntra && IsSwitchingIntra(Grid.Address(x, y));
+            bool hasTop = IsAvailable(x, y - 1, constrained, allowSwitchingIntra);
+            bool hasLeft = IsAvailable(x - 1, y, constrained, allowSwitchingIntra);
             if (hasTop)
             {
                 int length = size * 2;
@@ -142,7 +143,7 @@ namespace Mediana.Codecs.H264
                 {
                     int count = Math.Min(4 - ((x + index) & 3), length - index);
                     Span<TSample> group = top.Slice(index, count);
-                    if (index == 0 || IsAvailable(x + index, y - 1, constrained))
+                    if (index == 0 || IsAvailable(x + index, y - 1, constrained, allowSwitchingIntra))
                     {
                         pixels.Slice(topRow + index, count).CopyTo(group);
                     }
@@ -160,7 +161,7 @@ namespace Mediana.Codecs.H264
                     left[index] = pixels[(y + index) * Width + x - 1];
                 }
             }
-            TSample? corner = IsAvailable(x - 1, y - 1, constrained) ? pixels[(y - 1) * Width + x - 1] : null;
+            TSample? corner = IsAvailable(x - 1, y - 1, constrained, allowSwitchingIntra) ? pixels[(y - 1) * Width + x - 1] : null;
             return (hasTop, hasLeft, corner);
         }
 
@@ -188,9 +189,10 @@ namespace Mediana.Codecs.H264
 
             int lumaX = x * ChromaHorizontalScale;
             int lumaY = y * ChromaVerticalScale;
-            bool hasTop = mode != 1 && IsAvailable(lumaX, lumaY - 1, constrained);
-            bool hasLeft = mode != 2 && IsAvailable(lumaX - 1, lumaY, constrained);
-            bool hasCorner = mode == 3 && IsAvailable(lumaX - 1, lumaY - 1, constrained);
+            bool allowSwitchingIntra = constrained && HasSwitchingIntra && IsSwitchingIntra(Grid.Address(lumaX, lumaY));
+            bool hasTop = mode != 1 && IsAvailable(lumaX, lumaY - 1, constrained, allowSwitchingIntra);
+            bool hasLeft = mode != 2 && IsAvailable(lumaX - 1, lumaY, constrained, allowSwitchingIntra);
+            bool hasCorner = mode == 3 && IsAvailable(lumaX - 1, lumaY - 1, constrained, allowSwitchingIntra);
             if (SampleBytes == 1)
             {
                 PredictRasterChromaMacroblock<byte>(x, y, mode, output, hasTop, hasLeft, hasCorner);

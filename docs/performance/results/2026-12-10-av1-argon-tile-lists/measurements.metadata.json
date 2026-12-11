@@ -1,0 +1,13 @@
+{
+  "archive": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+  "mediana_sha256": "20a3de742964723745dad4765aa92e3c17a700106097a6864f6dd9ba60d9bb8d",
+  "reference_sha256": "02a0acff2df7e4f3ea227adf7c755a608f944df61c590e3e1fa62fd5d685098b",
+  "reference_libaom_sha256": "8237d4144def32f99903834d4a11892f8e133ae8592b6fe3325e541a917e1bbf",
+  "reference_libaom": "3.8.2, Ubuntu libaom3 dynamic build, AOMedia example from 615b5f541e4434aebd993036bc97ebc1a77ebc25",
+  "cpu": "Intel Core i5-12450H",
+  "logical_cpu": 6,
+  "processes_per_decoder_per_input": 3,
+  "output": "YUV1D to one sequentially reused regular file in scratch storage. Hash and byte count validation runs separately after every timed process.",
+  "mediana_code_revision": "6fba42b3",
+  "mediana_runtime": ".NET 11 Linux x64 Native AOT, shared MemoryPool<byte>"
+}

@@ -132,7 +132,7 @@ namespace Mediana
                 }
                 IDecoderFactory<TFrame> decoderFactory = SelectDecoder(stream, factories);
                 decoder = decoderFactory.Create(stream, allocator);
-                IRandomAccessInspector? inspector = decoderFactory is IRandomAccessDecoderFactory randomAccessFactory
+                IRandomAccessInspector? inspector = reader is IIndexedContainerReader && decoderFactory is IRandomAccessDecoderFactory randomAccessFactory
                     ? randomAccessFactory.CreateRandomAccessInspector(stream) : null;
                 pipeline = new MediaDecodePipeline<TFrame>(reader, decoder, stream.StreamIndex, options.MaxPacketReads, inspector);
                 MediaDecodeSession<TFrame> session = new(container, pipeline, options.MaxFrameReads, stream, ownsContainer);

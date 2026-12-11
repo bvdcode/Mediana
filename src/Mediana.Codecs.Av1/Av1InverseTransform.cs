@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Numerics;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Av1
 {
     internal static partial class Av1InverseTransform
     {
-        internal static void Inverse(Span<int> values, int width, int height, int type, int bitDepth = 8)
+        private const int CosPiOverFour = 2896;
+
+        internal static void Inverse(Span<int> values, int width, int height, int type, int bitDepth = 8) =>
+            Inverse(values, width, height, type, bitDepth, height);
+
+        /// <summary>Applies the inverse transform with a known zero suffix after the coded coefficient rows.</summary>
+        internal static void Inverse(Span<int> values, int width, int height, int type, int bitDepth, int codedRows)
         {
-            int rowMaximum = Maximum(bitDepth switch
-            {
-                8 => 16,
-                10 => 18,
-                12 => 20,
-                _ => throw new ArgumentOutOfRangeException(nameof(bitDepth))
-            });
+            int rowMaximum = RowMaximum(bitDepth);
             int columnMaximum = Maximum(Math.Max(bitDepth + 6, 16));
             int horizontal = Horizontal(type);
             int vertical = Vertical(type);
@@ -25,21 +27,16 @@ namespace Mediana.Codecs.Av1
             {
                 throw new ArgumentException("The AV1 transform geometry is invalid.", nameof(values));
             }
-            int rowShift = (width, height) switch
-            {
-                (4, 4) or (4, 8) or (8, 4) => 0,
-                (8, 8) or (8, 16) or (16, 8) or (16, 32) or (32, 16) or (32, 64) or (64, 32) or
-                    (4, 16) or (16, 4) => 1,
-                (16, 16) or (32, 32) or (64, 64) or (8, 32) or (32, 8) or (16, 64) or (64, 16) => 2,
-                _ => throw new ArgumentException("The AV1 transform geometry is invalid.", nameof(values))
-            };
-            bool scaleRectangle = Math.Abs(BitOperations.Log2((uint)width) - BitOperations.Log2((uint)height)) == 1;
-            for (int row = 0; row < height; row++)
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(codedRows);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(codedRows, height);
+            int rowShift = RowShift(width, height);
+            bool scaleRectangle = NeedsRectangularScaling(width, height);
+            for (int row = 0; row < codedRows; row++)
             {
                 Span<int> samples = values.Slice(row * width, width);
                 if (scaleRectangle)
                 {
-                    for (int index = 0; index < width; index++) { samples[index] = Round((long)samples[index] * 2896); }
+                    for (int index = 0; index < width; index++) { samples[index] = Round((long)samples[index] * CosPiOverFour); }
                 }
                 TransformInRange(samples, horizontal, rowMaximum);
                 for (int index = 0; index < width; index++)
@@ -47,12 +44,17 @@ namespace Mediana.Codecs.Av1
                     samples[index] = Math.Clamp(Round(samples[index], rowShift), -columnMaximum - 1, columnMaximum);
                 }
             }
-            Span<int> column = stackalloc int[height];
-            for (int x = 0; x < width; x++)
+            if (vertical == 0 && codedRows == 1)
             {
-                for (int y = 0; y < height; y++) { column[y] = values[y * width + x]; }
-                TransformInRange(column[..height], vertical, columnMaximum);
-                for (int y = 0; y < height; y++) { values[y * width + x] = Round(column[y], 4); }
+                TransformDcColumns(values, width, height);
+            }
+            else if (vertical == 0 && Vector128.IsHardwareAccelerated && (Sse41.IsSupported || AdvSimd.IsSupported))
+            {
+                TransformDctColumns(values, width, height, columnMaximum);
+            }
+            else
+            {
+                TransformColumns(values, width, height, vertical, columnMaximum);
             }
             if (type is 4 or 6 or 8 or 14)
             {
@@ -72,17 +74,60 @@ namespace Mediana.Codecs.Av1
             }
         }
 
+        private static void TransformDcColumns(Span<int> values, int width, int height)
+        {
+            Span<int> firstRow = values[..width];
+            for (int x = 0; x < width; x++)
+            {
+                firstRow[x] = Round(Round((long)firstRow[x] * CosPiOverFour), 4);
+            }
+            for (int y = 1; y < height; y++)
+            {
+                firstRow.CopyTo(values.Slice(y * width, width));
+            }
+        }
+
+        private static void TransformColumns(Span<int> values, int width, int height, int type, int maximum)
+        {
+            Span<int> column = stackalloc int[height];
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++) { column[y] = values[y * width + x]; }
+                TransformInRange(column, type, maximum);
+                for (int y = 0; y < height; y++) { values[y * width + x] = Round(column[y], 4); }
+            }
+        }
+
+        internal static void InverseDctDcOnly(Span<int> values, Av1TransformSize size, int bitDepth)
+        {
+            int rowMaximum = RowMaximum(bitDepth);
+            int columnMaximum = Maximum(Math.Max(bitDepth + 6, 16));
+            int rowShift = RowShift(size.Width, size.Height);
+            int dc = values[0];
+            if (NeedsRectangularScaling(size.Width, size.Height))
+            {
+                dc = Round((long)dc * CosPiOverFour);
+            }
+            dc = Round((long)dc * CosPiOverFour);
+            Validate(dc, rowMaximum);
+            dc = Clip(Round(dc, rowShift), columnMaximum);
+            dc = Round((long)dc * CosPiOverFour);
+            Validate(dc, columnMaximum);
+            values.Fill(Round(dc, 4));
+        }
+
         internal static void Transform(Span<int> values, int type, int precision = 16)
         {
-            TransformInRange(values, type, Maximum(precision));
+            int maximum = Maximum(precision);
+            ValidateSize(values.Length, type);
+            TransformInRange(values, type, maximum);
         }
 
         private static void TransformInRange(Span<int> values, int type, int maximum)
         {
-            ValidateSize(values.Length, type);
             switch (type)
             {
-                case 0: Dct(values, maximum); break;
+                case 0: Dct(values, new ScalarDctKernel(maximum)); break;
                 case 1: Adst(values, maximum); break;
                 case 2:
                     int multiplier = values.Length switch
@@ -98,6 +143,26 @@ namespace Mediana.Codecs.Av1
                 default: throw new ArgumentOutOfRangeException(nameof(type));
             }
         }
+
+        private static int RowMaximum(int bitDepth) => Maximum(bitDepth switch
+        {
+            8 => 16,
+            10 => 18,
+            12 => 20,
+            _ => throw new ArgumentOutOfRangeException(nameof(bitDepth))
+        });
+
+        private static int RowShift(int width, int height) => (width, height) switch
+        {
+            (4, 4) or (4, 8) or (8, 4) => 0,
+            (8, 8) or (8, 16) or (16, 8) or (16, 32) or (32, 16) or (32, 64) or (64, 32) or
+                (4, 16) or (16, 4) => 1,
+            (16, 16) or (32, 32) or (64, 64) or (8, 32) or (32, 8) or (16, 64) or (64, 16) => 2,
+            _ => throw new ArgumentException("The AV1 transform geometry is invalid.")
+        };
+
+        private static bool NeedsRectangularScaling(int width, int height) =>
+            width == height * 2 || height == width * 2;
 
         private static int Horizontal(int type) => type switch
         {

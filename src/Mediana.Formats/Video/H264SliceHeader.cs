@@ -12,6 +12,7 @@ namespace Mediana.Formats.Video
         public bool IsIdr { get; init; }
         public int ReferenceIndicator { get; init; }
         public int FirstMacroblock { get; init; }
+        public int SliceGroupChangeCycle { get; init; }
         public int FrameNumber { get; init; }
         public int? IdrPictureId { get; init; }
         public int PictureOrderLsb { get; init; }
@@ -32,6 +33,8 @@ namespace Mediana.Formats.Video
         public int CabacInitIdc { get; init; }
         /// <summary>Nonnegative QP prime, including the luma bit-depth offset.</summary>
         public int Qp { get; init; }
+        public bool SwitchPrediction { get; init; }
+        public int SwitchingQp { get; init; }
         public int DeblockingIdc { get; init; }
         public int AlphaOffset { get; init; }
         public int BetaOffset { get; init; }

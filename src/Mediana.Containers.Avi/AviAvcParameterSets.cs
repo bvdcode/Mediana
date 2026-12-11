@@ -25,6 +25,10 @@ namespace Mediana.Containers.Avi
                 for (int index = 0; index < record.SequenceCount; index++) { Add(record.ReadNal()); }
                 int pictureCount = record.ReadPictureCount();
                 for (int index = 0; index < pictureCount; index++) { Add(record.ReadNal()); }
+                if (record.ReadSequenceExtensionCount() != 0)
+                {
+                    throw new NotSupportedException("The AVI AVC configuration does not support sequence parameter set extensions.");
+                }
                 record.Finish();
             }
             else

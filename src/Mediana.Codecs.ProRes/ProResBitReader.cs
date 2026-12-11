@@ -76,8 +76,9 @@ namespace Mediana.Codecs.ProRes
             unread = [];
         }
 
-        public int Symbol(int lastRiceQ, int riceOrder, int expOrder)
+        public int Symbol(ProResCodebook codebook)
         {
+            (int lastRiceQ, int riceOrder, int expOrder) = codebook;
             if (available <= MaximumPrefixZeros)
             {
                 Refill();

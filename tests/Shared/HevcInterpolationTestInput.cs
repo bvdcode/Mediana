@@ -22,7 +22,7 @@ namespace Mediana.Tests
                 ushort[] words = new ushort[checked(planeWidth * planeHeight)]; byte[] bytes = new byte[words.Length];
                 for (int i = 0; i < words.Length; i++) { words[i] = input.ReadUInt16(); bytes[i] = (byte)words[i]; }
                 int[] output = new int[checked(width * height)], expected = new int[output.Length];
-                int[] working = new int[HevcInterpolation.GetWorkingSampleCount(width, height, chroma)];
+                short[] working = new short[HevcInterpolation.GetWorkingSampleCount(width, height, chroma)];
                 for (int i = 0; i < expected.Length; i++) { expected[i] = input.ReadInt32(); }
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 HevcInterpolation.Predict<ushort, WordSampleFormat>(new(words, planeWidth, planeHeight), x, y,

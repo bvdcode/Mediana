@@ -1,0 +1,14 @@
+{
+  "archive": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+  "revision": "a50b5c52",
+  "groups": [
+    "profile2_stress"
+  ],
+  "match": "/test21383\\.obu$",
+  "input_count": 1,
+  "selected_index_sha256": "1ff53028b693012f29603154ccc178a176d0bf941b40a91fba302890a2e45abc",
+  "mediana_sha256": "9e62e8e7468e3e6a410306f8277e7d5b73e7f7839565a9170713acbd918918dc",
+  "aomdec_sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7",
+  "reference_mode": "missing-or-different",
+  "timeout_seconds": 420.0
+}

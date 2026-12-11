@@ -11,7 +11,7 @@ namespace Mediana.Codecs.H264
         public void WriteStationarySkip(H264Picture reference, int x, int y, int blocks = 1)
         {
             MarkStationarySkip(x, y, blocks, 0, -1);
-            for (int plane = 0; plane < 3; plane++)
+            for (int plane = 0; plane < PlaneCount; plane++)
             {
                 int horizontal = HorizontalScale(plane);
                 int vertical = VerticalScale(plane);
@@ -67,7 +67,7 @@ namespace Mediana.Codecs.H264
         public void WriteInterPrediction(int x, int y, ReadOnlySpan<byte> prediction)
         {
             int offset = 0;
-            for (int plane = 0; plane < 3; plane++)
+            for (int plane = 0; plane < PlaneCount; plane++)
             {
                 int horizontal = HorizontalScale(plane);
                 int vertical = VerticalScale(plane);

@@ -27,11 +27,14 @@ namespace Mediana.Codecs.Vp9
             Span<Vp9LoopFilterThresholds> thresholds = stackalloc Vp9LoopFilterThresholds[FilterLevelCount];
             FillFilterThresholds(thresholds);
             Span<int> chromaTransforms = stackalloc int[Widths.Length];
-            for (int size = 0; size < chromaTransforms.Length; size++)
+            if (reconstructChroma)
             {
-                chromaTransforms[size] = size < 3 ? 0 : Math.Min(
-                    BitOperations.Log2((uint)(Widths[size] >> subX)),
-                    BitOperations.Log2((uint)(Heights[size] >> subY))) - 2;
+                for (int size = 0; size < chromaTransforms.Length; size++)
+                {
+                    chromaTransforms[size] = size < 3 ? 0 : Math.Min(
+                        BitOperations.Log2((uint)(Widths[size] >> subX)),
+                        BitOperations.Log2((uint)(Heights[size] >> subY))) - 2;
+                }
             }
 
             int frameRows = header.MiRows, frameColumns = header.MiColumns;
@@ -41,8 +44,11 @@ namespace Mediana.Codecs.Vp9
                 for (int column = 0; column < frameColumns; column += SuperblockMi)
                 {
                     FilterPlane(pixels[..yLength], row, column, 0, 0, levels, thresholds, []);
-                    FilterPlane(pixels.Slice(yLength, uvLength), row, column, subX, subY, levels, thresholds, chromaTransforms);
-                    FilterPlane(pixels.Slice(yLength + uvLength, uvLength), row, column, subX, subY, levels, thresholds, chromaTransforms);
+                    if (reconstructChroma)
+                    {
+                        FilterPlane(pixels.Slice(yLength, uvLength), row, column, subX, subY, levels, thresholds, chromaTransforms);
+                        FilterPlane(pixels.Slice(yLength + uvLength, uvLength), row, column, subX, subY, levels, thresholds, chromaTransforms);
+                    }
                 }
             }
         }

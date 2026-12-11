@@ -1,0 +1,39 @@
+{
+  "builds": [
+    {
+      "role": "initial",
+      "implementation_revision": "516b00e5",
+      "sha256": "412dae0556684b309252f3478c47898733476cd3b50408ddfb257208010eadc7"
+    },
+    {
+      "role": "padded coefficient contexts",
+      "implementation_revision": "0eeee68b",
+      "sha256": "41c1063d03f275396400b1909434c41b9b2008d48f6d8d9868325bc19201835c"
+    }
+  ],
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "buffer_pool": "MemoryPool<byte>.Shared",
+  "reference": {
+    "version": "FFmpeg 6.1.1",
+    "sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+    "codec": "libaom 3.8.2",
+    "settings": "-threads 1 -usage allintra -cpu-used 8 -crf 0 -b:v 0 -g 0 -lag-in-frames 0 -row-mt 0 -aom-params lossless=1"
+  },
+  "validator": "FFmpeg 6.1.1 / libdav1d 1.4.1, one decode thread; per-picture native SHA-256 and byte count",
+  "cpu": "Intel Core i5-12450H",
+  "reference_logical_cpu": 6,
+  "reference_cpu_siblings": [
+    6,
+    7
+  ],
+  "optimization_logical_cpu": 2,
+  "optimization_cpu_siblings": [
+    2,
+    3
+  ],
+  "repetitions_per_pair": 3,
+  "cache": "normal filesystem page cache, shared host",
+  "output": "local overlay filesystem; raw low-overhead AV1 OBU",
+  "timer": "/usr/bin/time format %e %U %S %M; CPU is user plus system, maximum RSS multiplied by 1024"
+}

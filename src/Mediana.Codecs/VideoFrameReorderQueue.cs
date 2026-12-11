@@ -15,6 +15,29 @@ namespace Mediana.Codecs
         public bool HasReady => ready.Count != 0;
         public int PendingCount => pending.Count;
 
+        public int CountPending<TState>(TState state, Func<TOrder, TState, bool> predicate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            int count = 0;
+            foreach (TOrder order in pending.Keys)
+            {
+                if (predicate(order, state)) { count++; }
+            }
+            return count;
+        }
+
+        public bool TryMakeFirstReady(out TOrder order)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (pending.Count == 0)
+            {
+                order = default;
+                return false;
+            }
+            order = MoveFirst();
+            return true;
+        }
+
         public void Add(VideoFrame frame, TOrder order, int maximumReorder)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -61,7 +84,7 @@ namespace Mediana.Codecs
             while (pending.Count != 0) { MoveFirst(); }
         }
 
-        private void MoveFirst()
+        private TOrder MoveFirst()
         {
             KeyValuePair<TOrder, VideoFrame?> entry = pending.First();
             if (entry.Value is VideoFrame frame)
@@ -70,6 +93,7 @@ namespace Mediana.Codecs
             }
             pending.Remove(entry.Key);
             lastOrder = entry.Key;
+            return entry.Key;
         }
 
         public void Dispose()

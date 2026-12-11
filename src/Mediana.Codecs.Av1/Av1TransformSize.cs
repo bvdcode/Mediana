@@ -7,6 +7,11 @@ namespace Mediana.Codecs.Av1
 {
     internal readonly record struct Av1TransformSize(int Width, int Height)
     {
+        private static ReadOnlySpan<byte> Widths => [4, 8, 16, 32, 64, 4, 8, 8, 16, 16, 32, 32, 64, 4, 16, 8, 32, 16, 64];
+        private static ReadOnlySpan<byte> Heights => [4, 8, 16, 32, 64, 8, 4, 16, 8, 32, 16, 64, 32, 16, 4, 32, 8, 64, 16];
+
+        internal static int Count => Widths.Length;
+
         internal int Width4 => Width >> 2;
         internal int Height4 => Height >> 2;
         internal int CodedWidth => Math.Min(32, Width);
@@ -40,8 +45,8 @@ namespace Mediana.Codecs.Av1
         };
         internal static Av1TransformSize FromIndex(int index)
         {
-            ReadOnlySpan<byte> widths = [4, 8, 16, 32, 64, 4, 8, 8, 16, 16, 32, 32, 64, 4, 16, 8, 32, 16, 64];
-            ReadOnlySpan<byte> heights = [4, 8, 16, 32, 64, 8, 4, 16, 8, 32, 16, 64, 32, 16, 4, 32, 8, 64, 16];
+            ReadOnlySpan<byte> widths = Widths;
+            ReadOnlySpan<byte> heights = Heights;
             if ((uint)index >= widths.Length) { throw new InvalidDataException("The AV1 transform size index is invalid."); }
             return new(widths[index], heights[index]);
         }

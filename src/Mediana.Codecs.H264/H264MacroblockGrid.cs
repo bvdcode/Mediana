@@ -55,7 +55,7 @@ namespace Mediana.Codecs.H264
             };
         }
 
-        public bool InferFieldPair(int address, int firstMacroblock)
+        public bool InferFieldPair(int address, int firstMacroblock, ReadOnlySpan<int> owners = default)
         {
             ValidateAddress(address);
             if (!layout.MacroblockAdaptiveFrameField || (address & 1) != 0)
@@ -63,12 +63,12 @@ namespace Mediana.Codecs.H264
                 throw new ArgumentException("Field-pair inference requires an MBAFF pair address.", nameof(address));
             }
             int left = address - 2;
-            if (address / 2 % columns != 0 && left >= firstMacroblock)
+            if (address / 2 % columns != 0 && left >= firstMacroblock && SameSlice(owners, address, left))
             {
                 return IsField(left);
             }
             int top = address - columns * 2;
-            return top >= firstMacroblock && IsField(top);
+            return top >= firstMacroblock && SameSlice(owners, address, top) && IsField(top);
         }
 
         public (int X, int Y) Position(int address)
@@ -112,7 +112,7 @@ namespace Mediana.Codecs.H264
         }
 
         public H264NeighbourLocation? Neighbour(int current, int x, int y, int width, int height, int firstMacroblock,
-            bool? currentPairField = null)
+            bool? currentPairField = null, ReadOnlySpan<int> owners = default)
         {
             ValidateAddress(current);
             if (x < -1 || x >= width * 2 || y < -1 || y >= height || (x >= width && y >= 0))
@@ -137,7 +137,7 @@ namespace Mediana.Codecs.H264
             if (layout.MacroblockAdaptiveFrameField)
             {
                 int pair = (physicalY / (2 * height) * columns + physicalX / width) * 2;
-                if (pair < firstMacroblock || pair > current)
+                if (pair < firstMacroblock || pair > current || !SameSlice(owners, current, pair))
                 {
                     return null;
                 }
@@ -152,8 +152,11 @@ namespace Mediana.Codecs.H264
                 address = physicalY / height * columns + physicalX / width;
                 localY = physicalY % height;
             }
-            return address < firstMacroblock || address > current ? null : new(address, physicalX % width, localY);
+            return address < firstMacroblock || address > current || !SameSlice(owners, current, address)
+                ? null : new(address, physicalX % width, localY);
         }
+
+        private static bool SameSlice(ReadOnlySpan<int> owners, int a, int b) => owners.IsEmpty || owners[a] == owners[b];
 
         public H264NeighbourLocation? SampleLocation(int x, int y, int width, int height)
         {

@@ -1,0 +1,44 @@
+{
+  "all": {
+    "maximum_sample_error": 2,
+    "rmse": 0.10071321081554442,
+    "psnr_db": 68.06907477198965
+  },
+  "y": {
+    "maximum_sample_error": 2,
+    "rmse": 0.1198954614074679,
+    "psnr_db": 66.5547487411974
+  },
+  "u": {
+    "maximum_sample_error": 2,
+    "rmse": 0.0451151369818717,
+    "psnr_db": 75.04435800183342
+  },
+  "v": {
+    "maximum_sample_error": 2,
+    "rmse": 0.036384649885991806,
+    "psnr_db": 76.91243960374867
+  },
+  "last_b": {
+    "maximum_sample_error": 2,
+    "rmse": 0.11878781413131675,
+    "psnr_db": 66.6353657935821
+  },
+  "mediana_raw_yuv_sha256": "01d552e9daa12cdaa036296f380ad779251161b586922f9df2f66215dd9ceaf6",
+  "mediana_last_b_frame_sha256": "9c37015fbda83b31b9bdb71147ec538cdb09d544c977952b80fae0d99aed9205",
+  "reference_raw_yuv_sha256": "dca2b132824e47b4f56b391f3bdb66cfe1804a3252837bb95224225f970256cb",
+  "reference_last_b_frame_sha256": "dd5c408197107073b05b72b5324ac86ed39d88fdb0d02731458768afc2e638c1",
+  "ffmpeg_direct_pictures": 15,
+  "ffmpeg_unpacked_pictures": 15,
+  "width": 544,
+  "height": 352,
+  "pictures": 16,
+  "last_b_display_index_zero_based": 14,
+  "last_avi_packet_video_vop_types": [
+    "P",
+    "B"
+  ],
+  "last_avi_packet_payload_bytes": 6955,
+  "last_b_vop_offset_in_packet": 6147,
+  "elementary_sha256": "f644650eac5dc19fe2b9b5219829ca94ef89677943323347a82fc5f7b01e0b18"
+}

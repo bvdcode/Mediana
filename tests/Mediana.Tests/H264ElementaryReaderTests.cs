@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Mediana.Codecs.H264;
 using Mediana.Containers.MpegTs;
 using Mediana.Core.Memory;
@@ -60,6 +61,43 @@ namespace Mediana.Tests
             Assert.Equal(9, pictures);
             Assert.Equal(reference.Length, offset);
             Assert.False(source.IsDisposed);
+        }
+
+        [Theory]
+        [InlineData("primary", "9a6e4993cb8a2939f91d433d5e03d260a937868522dd226609a7fc9edf4a0977")]
+        [InlineData("secondary", "c5dc303e6410df196a3d6e9764e1efb88f444995afe756ee85b7f77d9c8ba056")]
+        [InlineData("si", "f25d95bae531697c5dd123a0af80be1ac9e80ec9cddf6f8b713733ea31305750")]
+        [InlineData("si-constrained", "9c0027560063047b2d0d728a83ca55ff9ce6d78f69c221ebe06c8adb5303267d")]
+        public async Task SwitchingSlicesMatchTheReferenceDecoder(string mode, string expected)
+        {
+            string fixture = Path.Combine(AppContext.BaseDirectory, "Data", "H264", $"switching-{mode}.h264");
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new H264ElementaryReaderFactory())
+                .AddVideoDecoder(new H264AnnexBDecoderFactory())
+                .Build();
+            await using ShortReadSource source = new(await File.ReadAllBytesAsync(fixture));
+            await using VideoSession session = await engine.OpenVideoAsync(source, 0);
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            int pictures = 0;
+            while (await session.ReadFrameAsync() is VideoFrame frame)
+            {
+                using (frame)
+                {
+                    Assert.Equal(64, frame.Format.Width);
+                    Assert.Equal(64, frame.Format.Height);
+                    Assert.Equal(3, frame.Planes.Count);
+                    for (int plane = 0; plane < frame.Planes.Count; plane++)
+                    {
+                        for (int row = 0; row < frame.Planes[plane].Height; row++)
+                        {
+                            hash.AppendData(frame.GetRow(plane, row));
+                        }
+                    }
+                }
+                pictures++;
+            }
+            Assert.Equal(8, pictures);
+            Assert.Equal(expected, Convert.ToHexStringLower(hash.GetHashAndReset()));
         }
 
         [Theory]

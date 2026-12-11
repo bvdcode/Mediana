@@ -156,6 +156,9 @@ within 1/180,000 s for Mediana and 1/800 s for FFmpeg. The current
 Mediana arm takes 2.04× the reference elapsed time and 1.65× the CPU time.
 [Measurements and output checks](residual-writer.json).
 
+The [three-pair repeat](../2026-12-10-sustained-avc-cavlc/README.md)
+checks the same complete transport on a later Native AOT build.
+
 ## Independent decode
 
 Values are **Mediana / FFmpeg**. FFmpeg verified all 43,201 pictures of each

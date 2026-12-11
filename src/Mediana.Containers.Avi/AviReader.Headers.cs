@@ -284,6 +284,23 @@ namespace Mediana.Containers.Avi
                         return new(streamIndex, MediaKind.Video, "mjpeg", StreamFormats.Mjpeg, clock,
                             displayMatrix: VideoDisplayMatrix.Identity, codedDuration: duration, aspectRatioDescription: aspectRatio);
                     }
+                    const uint Vp80 = 0x30385056;
+                    const uint Vp90 = 0x30395056;
+                    if (compression is Vp80 or Vp90)
+                    {
+                        if (sampleSize != 0)
+                        {
+                            throw new InvalidDataException("AVI VPx video requires one variable-size sample per chunk.");
+                        }
+                        (string codec, EncodedStreamFormat packetFormat) = compression switch
+                        {
+                            Vp80 => ("vp8", StreamFormats.Vp8),
+                            Vp90 => ("vp9", StreamFormats.Vp9),
+                            _ => throw new InvalidOperationException()
+                        };
+                        return new(streamIndex, MediaKind.Video, codec, packetFormat, clock,
+                            displayMatrix: VideoDisplayMatrix.Identity, codedDuration: duration, aspectRatioDescription: aspectRatio);
+                    }
                     if (compression == 0x64737664)
                     {
                         return new(streamIndex, MediaKind.Video, DvFrameHeader.CodecId, StreamFormats.Dv, clock,

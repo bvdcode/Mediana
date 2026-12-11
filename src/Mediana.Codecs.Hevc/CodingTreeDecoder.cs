@@ -14,7 +14,7 @@ namespace Mediana.Codecs.Hevc
         private readonly TransformTreeDecoder transforms = new(slice, reader, blocks, quantization);
         private readonly IntraModeDecoder modes = new IntraModeDecoder(reader, blocks, slice.Picture.Sequence.Log2Ctb);
 
-        public void DecodeCtb(int x, int y, BlockReconstructor reconstruction, bool endsSlice = false)
+        public void DecodeCtb(int x, int y, BlockReconstructor reconstruction, bool endsSegment = false)
         {
             int ctbSize = 1 << sequence.Log2Ctb;
             HevcTileLayout tiles = slice.Picture.Tiles;
@@ -25,10 +25,10 @@ namespace Mediana.Codecs.Hevc
             {
                 reader.StoreWavefrontContexts();
             }
-            bool last = endsSlice || (((x + ctbSize) >= sequence.Width) && ((y + ctbSize) >= sequence.Height));
+            bool last = endsSegment || (((x + ctbSize) >= sequence.Width) && ((y + ctbSize) >= sequence.Height));
             if (reader.Termination() != last)
             {
-                throw new InvalidDataException($"Unexpected HEVC slice termination at {x},{y}, POC {slice.PictureOrderCount}, slice CTBs {slice.StartCtbAddressTs}..{slice.EndCtbAddressTs} in tile scan.");
+                throw new InvalidDataException($"Unexpected HEVC slice segment termination at {x},{y}, POC {slice.PictureOrderCount}.");
             }
             bool endsTile = tiles.Enabled && column + 1 == tile.Right && row + 1 == tile.Bottom;
             bool endsRow = slice.Picture.EntropyCodingSync && column + 1 == tile.Right;
@@ -95,14 +95,26 @@ namespace Mediana.Codecs.Hevc
                 skipped = reader.Read(CabacElement.Skip, context);
             }
             bool intra = slice.Type == HevcSliceType.I || !skipped && reader.Read(CabacElement.PredictionMode);
-            blocks.SetCodingUnit(x, y, size, depth, bypass);
             if (!intra)
             {
+                blocks.SetCodingUnit(x, y, size, depth, bypass);
                 DecodeInter(x, y, log2Size, depth, bypass, skipped, reconstruction);
-                quantization.CompleteCodingUnit(x, y, size); return;
+                quantization.CompleteCodingUnit(x, y, size);
+                return;
             }
+
             inter?.MarkIntra(x, y, size);
             bool intraSplit = (log2Size == sequence.Log2MinCodingBlock) && !reader.Read(CabacElement.PartMode);
+            if (!intraSplit && sequence.Pcm is HevcPcmParameters pcm && pcm.Includes(log2Size) && reader.Termination())
+            {
+                blocks.SetCodingUnit(x, y, size, depth, bypass || pcm.LoopFilterDisabled);
+                reconstruction.ReadPcm(reader.BeginPcm(), x, y, size, pcm);
+                reader.RestartAfterPcm();
+                quantization.CompleteCodingUnit(x, y, size);
+                return;
+            }
+
+            blocks.SetCodingUnit(x, y, size, depth, bypass);
             modes.ReadLuma(x, y, size, intraSplit);
             Span<int> chromaModes = stackalloc int[4];
             int modeCount = intraSplit && (sequence.ChromaFormat == 3) ? 4 : 1;

@@ -1,0 +1,402 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    2
+  ],
+  "repeats": 3,
+  "orders": [
+    [
+      "before",
+      "mediana",
+      "alternative"
+    ],
+    [
+      "alternative",
+      "mediana",
+      "before"
+    ],
+    [
+      "mediana",
+      "before",
+      "alternative"
+    ]
+  ],
+  "builds": {
+    "before": {
+      "revision": "463c4d03",
+      "sha256": "5a6be9ef32b957f49c3be165c1ea3065c979475bccf167d4a7f568f9855f9eb5"
+    },
+    "mediana": {
+      "revision": "92747281",
+      "sha256": "2f8cc6929d247400f4aae63e05621f675dd880bac4c362521c54bee71a74990d"
+    }
+  },
+  "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10",
+  "manifest": [
+    {
+      "id": "av1-decode-dinner-main10-filter-traversal",
+      "input": "netflix-dinner-scene-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete 600-picture Xiph Netflix Dinner Scene 720p30 AV1 Main 10 MP4 to native frame hashes",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "645671f610676067208e9a5abb0b135330f4f59a9330a2411ef670568d9ba9cc",
+      "reference_pcm_order": [],
+      "pictures": 600,
+      "input_bytes": 690940,
+      "before": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-bosphorus-filter-traversal",
+      "input": "bosphorus-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (bosphorus-av1-main8.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647",
+      "reference_pcm_order": [],
+      "pictures": 120,
+      "input_bytes": 1424433,
+      "before": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-foreman-filter-traversal",
+      "input": "foreman-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (foreman-av1-main8.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed",
+      "reference_pcm_order": [],
+      "pictures": 300,
+      "input_bytes": 1328824,
+      "before": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-motion-main10-filter-traversal",
+      "input": "motion-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (motion-av1-main10.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646",
+      "reference_pcm_order": [],
+      "pictures": 144,
+      "input_bytes": 1447755,
+      "before": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-hearthstone-filter-traversal",
+      "input": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "output_extension": ".framehash",
+      "description": "Decode 300 Xiph Hearthstone 720p30 pictures from MP4 to native gbrp10le frame hashes; coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gbrp10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667",
+      "reference_pcm_order": [],
+      "pictures": 300,
+      "input_bytes": 4845087,
+      "before": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ]
+}

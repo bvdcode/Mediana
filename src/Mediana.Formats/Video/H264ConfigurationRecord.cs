@@ -66,18 +66,20 @@ namespace Mediana.Formats.Video
 
         public int ReadPictureCount() => ReadByte();
 
-        public void Finish()
+        public int ReadSequenceExtensionCount()
         {
             if (offset < data.Length && data[1] is not (66 or 77 or 88))
             {
                 RequireReservedBits(ReadByte(), 0xFC, "chroma_format");
                 RequireReservedBits(ReadByte(), 0xF8, "bit_depth_luma_minus8");
                 RequireReservedBits(ReadByte(), 0xF8, "bit_depth_chroma_minus8");
-                if (ReadByte() != 0)
-                {
-                    throw new NotSupportedException("AVC sequence parameter extensions are not supported.");
-                }
+                return ReadByte();
             }
+            return 0;
+        }
+
+        public void Finish()
+        {
             if (offset != data.Length)
             {
                 throw new InvalidDataException("The AVC configuration contains unexpected bytes.");

@@ -3,7 +3,10 @@
 
 using System;
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -12,7 +15,7 @@ namespace Mediana.Codecs.Hevc
     /// </summary>
     /// <remarks>
     /// Rentals are exclusive to one picture, cleared before use and returned after rendering.
-    /// Eight-bit components use bytes; ten-bit components use unsigned words. Views borrow
+    /// Eight-bit components use bytes. Higher-precision components use unsigned words. Views borrow
     /// storage only within the picture lifetime. Availability follows complete TU writes.
     /// </remarks>
     internal class SamplePlane : IDisposable
@@ -34,7 +37,7 @@ namespace Mediana.Codecs.Hevc
             {
                 throw new ArgumentOutOfRangeException(nameof(width));
             }
-            if ((bitDepth != 8) && (bitDepth != 10))
+            if (!HevcSamplePrecision.IsSupported(bitDepth))
             {
                 throw new ArgumentOutOfRangeException(nameof(bitDepth));
             }
@@ -48,18 +51,15 @@ namespace Mediana.Codecs.Hevc
             {
                 if (rentPixels)
                 {
-                    switch (bitDepth)
+                    if (bitDepth == 8)
                     {
-                        case 8:
-                            bytes = ArrayPool<byte>.Shared.Rent(count);
-                            bytes.AsSpan(0, count).Clear();
-                            break;
-                        case 10:
-                            words = ArrayPool<ushort>.Shared.Rent(count);
-                            words.AsSpan(0, count).Clear();
-                            break;
-                        default:
-                            throw new InvalidOperationException("Unsupported component sample depth.");
+                        bytes = ArrayPool<byte>.Shared.Rent(count);
+                        bytes.AsSpan(0, count).Clear();
+                    }
+                    else
+                    {
+                        words = ArrayPool<ushort>.Shared.Rent(count);
+                        words.AsSpan(0, count).Clear();
                     }
                 }
                 available = ArrayPool<bool>.Shared.Rent(count / 16);
@@ -80,6 +80,35 @@ namespace Mediana.Codecs.Hevc
         public int BitDepth { get; }
         public int Stride => Width;
 
+        public void ReadPcm(BitReader reader, int x, int y, int width, int height, int sampleDepth)
+        {
+            int shift = BitDepth - sampleDepth;
+            if (BitDepth == 8)
+            {
+                ReadPcm<byte, ByteSampleFormat>(reader, ByteView, x, y, width, height, sampleDepth, shift);
+            }
+            else
+            {
+                ReadPcm<ushort, WordSampleFormat>(reader, WordView, x, y, width, height, sampleDepth, shift);
+            }
+            MarkAvailable(x, y, width, height);
+        }
+
+        private static void ReadPcm<TSample, TFormat>(BitReader reader, SamplePlaneView<TSample> plane,
+            int x, int y, int width, int height, int sampleDepth, int shift)
+            where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
+        {
+            TFormat format = default;
+            for (int row = y; row < y + height; row++)
+            {
+                Span<TSample> target = plane.Row(row).Slice(x, width);
+                for (int column = 0; column < target.Length; column++)
+                {
+                    target[column] = format.Write(reader.Read(sampleDepth) << shift);
+                }
+            }
+        }
+
         public SamplePlaneView<byte> ByteView
         {
             get
@@ -99,7 +128,7 @@ namespace Mediana.Codecs.Hevc
             get
             {
                 ThrowIfDisposed();
-                if (BitDepth != 10)
+                if (BitDepth == 8)
                 {
                     throw new InvalidOperationException("The component does not use word samples.");
                 }
@@ -123,7 +152,7 @@ namespace Mediana.Codecs.Hevc
             get
             {
                 ThrowIfDisposed();
-                if (BitDepth != 10) { throw new InvalidOperationException("The component does not use word samples."); }
+                if (BitDepth == 8) { throw new InvalidOperationException("The component does not use word samples."); }
                 return new(borrowed.IsEmpty ? words.AsSpan() : MemoryMarshal.Cast<byte, ushort>(borrowed.Span), Width, Height);
             }
         }
@@ -148,34 +177,84 @@ namespace Mediana.Codecs.Hevc
             int index = (y * Stride) + x;
             if (!borrowed.IsEmpty)
             {
-                return BitDepth switch
-                {
-                    8 => borrowed.Span[index],
-                    10 => MemoryMarshal.Cast<byte, ushort>(borrowed.Span)[index],
-                    _ => throw new InvalidOperationException("Unsupported component sample depth.")
-                };
+                return BitDepth == 8 ? borrowed.Span[index] : MemoryMarshal.Cast<byte, ushort>(borrowed.Span)[index];
             }
-            return BitDepth switch
+            return BitDepth == 8 ? bytes[index] : words[index];
+        }
+
+        public bool ReadIntraReferences(int x, int y, Span<int> top, Span<int> left, uint topGroups, uint leftGroups,
+            bool cornerAllowed)
+        {
+            ThrowIfDisposed();
+            ThrowIfFrozen();
+            int corner = cornerAllowed ? Neighbour(x - 1, y - 1) : -1;
+            top[0] = left[0] = corner;
+            bool topAvailable;
+            bool leftAvailable;
+            if (BitDepth == 8)
             {
-                8 => bytes[index],
-                10 => words[index],
-                _ => throw new InvalidOperationException("Unsupported component sample depth.")
-            };
+                ReadOnlySpan<byte> samples = ReadByteView.Samples;
+                topAvailable = ReadBorder<byte, ByteSampleFormat>(samples, x, y - 1, top[1..], topGroups, horizontal: true);
+                leftAvailable = ReadBorder<byte, ByteSampleFormat>(samples, x - 1, y, left[1..], leftGroups, horizontal: false);
+            }
+            else
+            {
+                ReadOnlySpan<ushort> samples = ReadWordView.Samples;
+                topAvailable = ReadBorder<ushort, WordSampleFormat>(samples, x, y - 1, top[1..], topGroups, horizontal: true);
+                leftAvailable = ReadBorder<ushort, WordSampleFormat>(samples, x - 1, y, left[1..], leftGroups, horizontal: false);
+            }
+            return corner >= 0 && topAvailable && leftAvailable;
+        }
+
+        private bool ReadBorder<TSample, TFormat>(ReadOnlySpan<TSample> samples, int x, int y, Span<int> target,
+            uint allowedGroups, bool horizontal) where TSample : unmanaged where TFormat : struct, ISampleFormat<TSample>
+        {
+            if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
+            {
+                target.Fill(-1);
+                return false;
+            }
+
+            int boundedLength = Math.Min(target.Length, horizontal ? Width - x : Height - y);
+            int step = horizontal ? 1 : Stride;
+            int cellStep = horizontal ? 1 : Width / 4;
+            int start = y * Stride + x;
+            int cell = (y / 4) * (Width / 4) + x / 4;
+            bool allAvailable = boundedLength == target.Length;
+            TFormat format = default;
+            for (int offset = 0; offset < boundedLength; offset += 4)
+            {
+                Span<int> destination = target.Slice(offset, 4);
+                if ((allowedGroups & 1) != 0 && available[cell])
+                {
+                    int index = start + offset * step;
+                    destination[0] = format.Read(samples[index]);
+                    destination[1] = format.Read(samples[index + step]);
+                    destination[2] = format.Read(samples[index + 2 * step]);
+                    destination[3] = format.Read(samples[index + 3 * step]);
+                }
+                else
+                {
+                    destination.Fill(-1);
+                    allAvailable = false;
+                }
+                allowedGroups >>= 1;
+                cell += cellStep;
+            }
+            target[boundedLength..].Fill(-1);
+            return allAvailable;
         }
 
         public void Store(int x, int y, int size, ReadOnlySpan<int> prediction, ReadOnlySpan<int> residual)
         {
             ThrowIfDisposed();
-            switch (BitDepth)
+            if (BitDepth == 8)
             {
-                case 8:
-                    Store<byte, ByteSampleFormat>(ByteView, x, y, size, prediction, residual);
-                    break;
-                case 10:
-                    Store<ushort, WordSampleFormat>(WordView, x, y, size, prediction, residual);
-                    break;
-                default:
-                    throw new InvalidOperationException("Unsupported component sample depth.");
+                Store<byte, ByteSampleFormat>(ByteView, x, y, size, prediction, residual);
+            }
+            else
+            {
+                Store<ushort, WordSampleFormat>(WordView, x, y, size, prediction, residual);
             }
             MarkAvailable(x, y, size, size);
         }
@@ -194,11 +273,13 @@ namespace Mediana.Codecs.Hevc
         public void AddResidual(int x, int y, int size, ReadOnlySpan<int> residual)
         {
             ThrowIfDisposed();
-            switch (BitDepth)
+            if (BitDepth == 8)
             {
-                case 8: AddResidual<byte, ByteSampleFormat>(ByteView, x, y, size, residual); break;
-                case 10: AddResidual<ushort, WordSampleFormat>(WordView, x, y, size, residual); break;
-                default: throw new InvalidOperationException("Unsupported component sample depth.");
+                AddResidual<byte, ByteSampleFormat>(ByteView, x, y, size, residual);
+            }
+            else
+            {
+                AddResidual<ushort, WordSampleFormat>(WordView, x, y, size, residual);
             }
             MarkAvailable(x, y, size, size);
         }
@@ -224,6 +305,11 @@ namespace Mediana.Codecs.Hevc
             where TFormat : struct, ISampleFormat<TSample>
         {
             int maximum = (1 << BitDepth) - 1;
+            if (Vector128.IsHardwareAccelerated && (size & 3) == 0)
+            {
+                StoreVector(plane, x, y, size, prediction, residual, maximum);
+                return;
+            }
             for (int row = 0; row < size; row++)
             {
                 Span<TSample> destination = plane.Row(y + row).Slice(x, size);
@@ -234,6 +320,49 @@ namespace Mediana.Codecs.Hevc
                     destination[column] = default(TFormat).Write(sample);
                 }
             }
+        }
+
+        private static void StoreVector<TSample>(SamplePlaneView<TSample> plane, int x, int y, int size,
+            ReadOnlySpan<int> prediction, ReadOnlySpan<int> residual, int maximum) where TSample : unmanaged
+        {
+            int samples = checked(size * size);
+            ref int source = ref MemoryMarshal.GetReference(prediction[..samples]);
+            ref int correction = ref MemoryMarshal.GetReference(residual[..samples]);
+            Vector128<int> cap = Vector128.Create(maximum);
+            for (int row = 0; row < size; row++)
+            {
+                ref TSample destination = ref MemoryMarshal.GetReference(plane.Row(y + row).Slice(x, size));
+                for (int column = 0; column < size; column += Vector128<int>.Count)
+                {
+                    nuint index = (nuint)(row * size + column);
+                    Vector128<int> values = Vector128.LoadUnsafe(ref source, index) + Vector128.LoadUnsafe(ref correction, index);
+                    ref TSample output = ref Unsafe.Add(ref destination, column);
+                    if (typeof(TSample) == typeof(byte))
+                    {
+                        uint packed = PackBytes(values).AsUInt32().ToScalar();
+                        Unsafe.WriteUnaligned(ref Unsafe.As<TSample, byte>(ref output), packed);
+                    }
+                    else
+                    {
+                        Vector128<uint> clipped = Vector128.Clamp(values, Vector128<int>.Zero, cap).AsUInt32();
+                        Vector128.Narrow(clipped, Vector128<uint>.Zero).GetLower().StoreUnsafe(ref Unsafe.As<TSample, ushort>(ref output));
+                    }
+                }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<byte> PackBytes(Vector128<int> values)
+        {
+            if (Sse2.IsSupported)
+            {
+                Vector128<short> words = Sse2.PackSignedSaturate(values, Vector128<int>.Zero);
+                return Sse2.PackUnsignedSaturate(words, Vector128<short>.Zero);
+            }
+
+            Vector128<uint> clipped = Vector128.Clamp(values, Vector128<int>.Zero, Vector128.Create(255)).AsUInt32();
+            Vector128<ushort> packed = Vector128.Narrow(clipped, Vector128<uint>.Zero);
+            return Vector128.Narrow(packed, Vector128<ushort>.Zero);
         }
 
         public void Dispose()

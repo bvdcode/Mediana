@@ -9,6 +9,28 @@ namespace Mediana.Tests
 {
     public class HeifCompositionTests
     {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void FinalZeroLengthExtentRunsToTheEndOfItsSource(int constructionMethod)
+        {
+            byte[] source = [9, 8, 7, 6, 5, 4];
+            ReadOnlyMemory<byte> file = constructionMethod == 0 ? source : ReadOnlyMemory<byte>.Empty;
+            ReadOnlyMemory<byte> itemData = constructionMethod == 1 ? source : ReadOnlyMemory<byte>.Empty;
+            HeifItem single = new(1, HeifBox.Code("av01"), false, constructionMethod, 1, [new ItemExtent(1, 0)], [], new Dictionary<uint, IReadOnlyList<uint>>());
+            ReadOnlyMemory<byte> borrowed = single.ReadData(file, itemData, 4);
+            Assert.Equal(source.AsMemory(2), borrowed);
+            Assert.Throws<InvalidDataException>(() => single.ReadData(file, itemData, 3));
+
+            HeifItem multiple = new(1, HeifBox.Code("av01"), false, constructionMethod, 0,
+                [new ItemExtent(0, 1), new ItemExtent(4, 0)], [], new Dictionary<uint, IReadOnlyList<uint>>());
+            Assert.Equal(new byte[] { 9, 5, 4 }, multiple.ReadData(file, itemData, 3).ToArray());
+
+            HeifItem invalid = new(1, HeifBox.Code("av01"), false, constructionMethod, 0,
+                [new ItemExtent(0, 0), new ItemExtent(4, 1)], [], new Dictionary<uint, IReadOnlyList<uint>>());
+            Assert.Throws<InvalidDataException>(() => invalid.ReadData(file, itemData, 6));
+        }
+
         [Fact]
         public async Task OverlayUsesCallerStorageAndPreservesClippingAndStraightAlpha()
         {

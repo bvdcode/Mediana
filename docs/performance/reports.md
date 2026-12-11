@@ -30,11 +30,19 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 | --- | --- | --- |
 | MP3 encoding, two 30-second stereo inputs at 192 kbit/s | FFmpeg 6.1.1 with libmp3lame | [CPU, elapsed time, peak RSS, size and SNR](results/2026-12-01-mp3/README.md) |
 | AAC-LC encoding on ten audio inputs | 3GPP TS 26.410 reference AAC core | [Actual bitrate and decoded SNR](../aac-reference-comparison.md#numeric-results) |
+| ALAC encoding to M4A on FATE and FFmpeg Samples | FFmpeg 6.1.1 ALAC | [Exact PCM, payload sizes and complete process measurements](results/2026-12-10-alac-encode/README.md) |
+| DTS Core 4.0 and 5.1 decoding from Matroska | FFmpeg 6.1.1 DTS and Mediana before vectorized synthesis | [Full-track PCM, profile and performance](results/2026-12-10-dts-core-synthesis/README.md) |
+| FLAC-in-Ogg decoding to native PCM | FFmpeg 6.1.1 and Mediana before table-driven CRC | [Chained links, exact PCM, CPU and peak RSS](results/2026-12-10-ogg-flac/README.md) |
+| FLAC encoding into Ogg from 16-bit and 24-bit PCM | FFmpeg 6.1.1 FLAC and Mediana prior to packet-code optimization | [Exact PCM, payload sizes and paired measurements](results/2026-12-10-flac-ogg-encode/README.md) |
+| FLAC bit and Rice code reading | FFmpeg 6.1.1 and Mediana before word reads | [Six Ogg PCM comparisons and native FLAC coverage](results/2026-12-10-flac-word-reader/README.md) |
+| Native FLAC with leading and trailing ID3 | FFmpeg 6.1.1 FLAC | [Original-file coverage and native PCM comparisons](results/2026-12-10-flac-id3-framing/README.md) |
+| Historical FLAC-in-Ogg | FFmpeg 6.1.1 FLAC | [Full-track performance, packet clocks and seeking](results/2026-12-10-ogg-flac-legacy/README.md) |
 
 ## Drawing, rendering and compression
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| AVIF still images, color and alpha grids, and UVG 4K | libavif 1.4.2 with dav1d and the initial Mediana implementation | [FATE coverage, full RGBA comparisons and performance](results/2026-12-10-avif-fate/README.md) |
 | Drawing, 111 text, table and vector workloads | ImageSharp 4.1.3, ImageSharp.Drawing 3.1.3 and Fonts 3.2.0 | [CPU, elapsed time, managed allocations and peak RSS](../../benchmarks/Mediana.DrawingComparison/results/2026-12-01/README.md) |
 | SVG and TGS preview rendering | Mediana builds before and after drawing and Gaussian filter changes | [SVG and TGS](../../benchmarks/Mediana.VectorBenchmarks/RESULTS.md) · [Gaussian filters](../../benchmarks/Mediana.VectorBenchmarks/GAUSSIAN-RESULTS.md) |
 | 3D rendering of six STL, OBJ and 3MF models | Render.NET at `8d2a437` | [CPU, elapsed time, managed allocations, peak RSS and identical RGBA output](results/2026-12-01-refresh/README.md#mesh-rendering-vs-rendernet) |

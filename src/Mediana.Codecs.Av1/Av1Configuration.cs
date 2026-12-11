@@ -13,6 +13,14 @@ namespace Mediana.Codecs.Av1
     {
         internal static Av1Configuration Read(EncodedStreamInfo stream, int operatingPointIndex = 0)
         {
+            if (stream.Format == StreamFormats.Av1InBand)
+            {
+                if (!stream.Configuration.IsEmpty)
+                {
+                    throw new InvalidDataException("The AV1 in-band stream requires no separate configuration.");
+                }
+                return new(null, false, 0, 0, false, HasConfigurationRecord: false, OperatingPointIndex: operatingPointIndex);
+            }
             if (stream.Format == StreamFormats.Av1Elementary)
             {
                 Av1SequenceHeader header = Av1SequenceHeader.Parse(stream.Configuration.Span, operatingPointIndex);

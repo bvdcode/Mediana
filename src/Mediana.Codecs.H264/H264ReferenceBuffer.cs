@@ -45,7 +45,7 @@ namespace Mediana.Codecs.H264
             }
             else if (!header.IsIdr)
             {
-                ApplySlidingWindow(next, header, frameIdentity);
+                ApplySlidingWindow(next, header.Sequence, header.FrameNumber, frameIdentity);
             }
             if (complementary is { LongTermIndex: int previousLongTerm } && longTermIndex != previousLongTerm)
             {
@@ -59,6 +59,34 @@ namespace Mediana.Codecs.H264
             sequence = header.Sequence;
             previousField = header.Layout.IsField && complementary is null
                 ? new H264ReferenceField(frameIdentity, frameNumber, header.Structure, longTermIndex) : null;
+        }
+
+        public void AddNonExistingFrames(H264SliceHeader header, H264FrameNumberGap gap, CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ValidateSequence(header);
+            H264SequenceParameterSet activeSequence = header.Sequence;
+            int maximum = 1 << activeSequence.FrameNumberBits;
+            foreach (H264ReferencePicture reference in references)
+            {
+                int distance = (reference.FrameNumber - gap.FirstFrameNumber + maximum) % maximum;
+                if (reference.LongTermIndex is null && distance <= gap.Count)
+                {
+                    throw new InvalidDataException("The H.264 frame number gap overlaps an active short-term reference.");
+                }
+            }
+            List<H264ReferencePicture> next = [.. references];
+            for (int index = 0; index < gap.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                (int number, H264PictureOrder pictureOrder) = gap.PictureAt(index, activeSequence);
+                H264ReferencePicture missing = new(null, number, pictureOrder);
+                ApplySlidingWindow(next, activeSequence, number, missing.FrameIdentity);
+                next.Add(missing);
+            }
+            ReleaseUnusedPictures(next);
+            references = next;
+            previousField = null;
         }
 
         public void DiscardNonReferenceFrame(H264SliceHeader header)
@@ -85,19 +113,20 @@ namespace Mediana.Codecs.H264
             disposed = true;
         }
 
-        private static void ApplySlidingWindow(List<H264ReferencePicture> next, H264SliceHeader header, H264PictureIdentity currentIdentity)
+        private static void ApplySlidingWindow(List<H264ReferencePicture> next, H264SequenceParameterSet sequence,
+            int frameNumber, H264PictureIdentity currentIdentity)
         {
             if (next.Any(value => value.FrameIdentity == currentIdentity && value.LongTermIndex is null))
             {
                 return;
             }
-            if (CountFrames(next) < Math.Max(header.Sequence.ReferenceFrames, 1))
+            if (CountFrames(next) < Math.Max(sequence.ReferenceFrames, 1))
             {
                 return;
             }
-            int maximumNumber = 1 << header.Sequence.FrameNumberBits;
+            int maximumNumber = 1 << sequence.FrameNumberBits;
             H264ReferencePicture? oldest = next.Where(value => value.LongTermIndex is null)
-                .MinBy(value => value.PictureNumber(header.FrameNumber, maximumNumber));
+                .MinBy(value => value.PictureNumber(frameNumber, maximumNumber));
             if (oldest is null)
             {
                 throw new InvalidDataException("The H.264 sliding window has no short-term picture to release.");

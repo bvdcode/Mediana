@@ -12,6 +12,56 @@ The four `.headers.json` files retain independently parsed SPS/PPS and slice fie
 
 SHA-256: `d0e2b52f509e3304f6f39cbc4cf711ed4eaadb48b21522fdc5464c44e045baae`.
 
+`rext-422p10.mp4`, `rext-gbrp8.mp4` and `rext-444p12.mp4` each contain 24
+synthetic 96×80 pictures at 12 fps. They use ten-bit Y/Cb/Cr 4:2:2, eight-bit
+G/B/R and twelve-bit Y/Cb/Cr 4:4:4, respectively. FFmpeg
+6.1.1/libx265 encodes `testsrc2=s=96x80:r=12,noise=alls=5:allf=t:all_seed=42`
+as `yuv422p10le`, `gbrp` or `yuv444p12le` with preset `medium` and x265 settings
+`pools=none:frame-threads=1:keyint=12:min-keyint=12:scenecut=0`. The test compares
+the SHA-256 of the visible rows in display order with FFmpeg rawvideo output.
+
+`rext-gray10.mp4` contains 24 monochrome 98×66 pictures with a conformance crop
+and B-picture reordering. FFmpeg 6.1.1/libx265 encodes
+`testsrc2=s=98x66:r=12:d=2` as `gray10le` with preset `veryfast`, CRF 23,
+full range, BT.709 primaries, sRGB transfer and sample aspect ratio 1:1.
+The x265 settings are
+`pools=none:frame-threads=1:wpp=0:keyint=12:min-keyint=12:scenecut=0:bframes=2:repeat-headers=0`.
+The test hashes one native ten-bit luma plane per picture in display order.
+
+`high-throughput-444p10.hevc` contains six 96×80 synthetic ten-bit 4:4:4
+pictures from FFmpeg `testsrc2=s=96x80:r=12,noise=alls=4:allf=t:all_seed=42`.
+HM 18.0 encodes the `yuv444p10le` input with
+`cfg/encoder_intra_high_throughput_rext.cfg`, QP 24,
+`MaxBitDepthConstraint=16`, `AlignCABACBeforeBypass=1` and `ExtendedPrecision=1`.
+The input, internal and reconstruction depths are ten bits. The test
+compares all visible samples with the encoder reconstruction digest.
+
+`inter-444p14.hevc` and `inter-444p16.hevc` each contain one I picture and
+sixteen B pictures from FFmpeg `testsrc2=s=144x96:r=12`, converted to
+`yuv444p14le` or `yuv444p16le` and faded in over one second. HM 18.0 uses
+`cfg/encoder_randomaccess_main_rext.cfg`, QP 26, extended precision and
+weighted P/B prediction. The fourteen-bit stream uses High Throughput
+profile 5 with WPP and aligned bypass. The sixteen-bit stream uses HM's
+inter-capable development configuration for Main Range Extensions.
+The test verifies both complete native reconstructions in display order.
+
+`inter-444p9.hevc`, `inter-gray11.hevc`, `inter-444p13.hevc` and
+`inter-444p15.hevc` contain 17 synthetic 96×80 pictures at 12 fps, with B-picture
+reordering. Prepare eight-bit 4:4:4 rows with FFmpeg 6.1.1 from
+`testsrc2=s=96x80:r=12`, `fade=t=in:st=0:d=1,format=yuv444p`. For each component
+precision `D`, map each eight-bit code `X` to `(X × (2^D − 1) + 127) / 255`
+with integer division and write little-endian words. Use only the Y plane for
+monochrome. HM 18.0 encodes with `cfg/encoder_randomaccess_main_rext.cfg`,
+level 3.1, QP 26 and matching input, internal and reconstruction depths.
+The maximum depth constraints are 10, 12, 16 and 16 respectively. The maximum
+chroma format matches the encoded sampling. The monochrome configuration
+disables RDPCM, residual rotation, single significance map context, Golomb-Rice
+parameter adaptation and cross-component prediction. The 13- and 15-bit
+streams use extended precision with HM's development profile for inter coding.
+Each complete reconstruction matches both the encoder reconstruction and an
+independent HM decoder. The tests compare all visible sample bytes in display
+order through the public elementary video API.
+
 `interpolation.bin.gz` contains 1,280 HM-18.0 predictions: both bit depths, every quarter-luma and eighth-chroma phase, rectangles from 4x4 through 64x16 and 48x48, interior and extended picture borders. The reference stores unrounded fourteen-bit values without the HM internal offset. Decompressed header `HEVCINT1` is followed by the 32-bit case count. Each case stores ten 32-bit integers (depth, chroma flag, source width/height, source x/y, fractional x/y, block width/height), unsigned 16-bit source samples and signed 32-bit output values. Fields are little endian.
 
 SHA-256: `bbd3ce2b6d3c44b127a5b6a5cc42a39e512ce362afc3e9e62fb874b20300daf1`.

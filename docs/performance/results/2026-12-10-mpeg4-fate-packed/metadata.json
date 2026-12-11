@@ -1,0 +1,58 @@
+{
+  "revision": "df6906d5",
+  "mediana_sha256": "b8dc7caa60b82c50f7e42f1b0685c414fdf4406d1a6b442e18c4a2e0388e9790",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "mpeg4-visual-decode-fate-packed",
+      "input": "packed_bframes.avi",
+      "output_extension": ".framehash",
+      "description": "FATE packed MPEG-4 Visual AVI to 16 displayed pictures",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "m4v_reference",
+        "arguments": [
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "450a89377f024ce11d176d2be0fa3756df005aa45294866b383fee18a17cbf48",
+      "reference_pcm_order": []
+    }
+  ],
+  "inputs": [
+    {
+      "case": "mpeg4-visual-decode-fate-packed",
+      "filename": "packed_bframes.avi",
+      "bytes": 62476,
+      "sha256": "450a89377f024ce11d176d2be0fa3756df005aa45294866b383fee18a17cbf48"
+    }
+  ],
+  "reference_wrapper_sha256": "374b5bbc043f7bd614220a84780666a64fdbc24f0c55b065972e9634487a410b",
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41"
+}

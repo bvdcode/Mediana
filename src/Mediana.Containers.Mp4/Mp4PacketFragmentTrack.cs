@@ -26,6 +26,7 @@ namespace Mediana.Containers.Mp4
                 {
                     throw new InvalidDataException("A fragmented packet requires the declared stream, data and a sync indication.");
                 }
+                Mp4VideoTrackDefinition.ValidatePacket(track, packet);
                 long decode = Decode(packet);
                 if (decode < 0 || (previousEnd is long end && decode != end))
                 {

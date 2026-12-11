@@ -47,6 +47,28 @@ multiscan, grayscale, restart and storage ownership behavior. Native tests run a
 complete pooled Matroska MJPEG → RGB preparation → AVC/MPEG-TS operation and
 then decode the source again.
 
+## Encoding
+
+`MjpegEncoderFactory` produces one progressive baseline JPEG packet per
+picture. It accepts straight sRGB RGBA32 and matching planar full-range
+8-bit JFIF samples. The planar path takes the source planes directly and
+retains their subsampling. `JpegEncoder.GetComponentColor` gives the
+required color interpretation for the chosen sampling.
+
+Set `JpegEncodingOptions.OptimizeHuffmanTables` to build entropy tables
+from each picture's symbol frequencies. Quantized coefficients and decoded
+samples stay identical. The option holds the current picture's entropy
+values in allocator-budgeted memory. The encoder reuses the capacity across
+video pictures. The same option applies to standalone JPEG encoding and
+supports nonseekable output.
+
+The [AVI writer](avi.md#motion-jpeg-output) writes and indexes these packets.
+[Encoding comparisons](performance/results/2026-12-10-mjpeg-encode/README.md)
+cover complete Xiph Aerial and Dancers sequences, the forward transform
+optimization, and result quality and size against FFmpeg.
+[Per-picture Huffman measurements](performance/results/2026-12-10-mjpeg-huffman/README.md)
+compare both entropy modes on the same sequences.
+
 ## Complete decode performance
 
 The [OpenDML comparison](performance/results/2026-12-06-mjpeg-avi1/README.md)

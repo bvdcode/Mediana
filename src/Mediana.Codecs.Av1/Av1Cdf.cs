@@ -10,6 +10,9 @@ namespace Mediana.Codecs.Av1
         internal const int Top = 1 << 15;
         internal const int MaximumSymbols = 16;
 
+        internal static int Boundary(int range, int cumulative, int remaining) =>
+            ((range >> 8) * ((Top - cumulative) >> 6) >> 1) + 4 * remaining;
+
         internal static void Validate(ReadOnlySpan<ushort> cdf)
         {
             int symbols = cdf.Length - 1;

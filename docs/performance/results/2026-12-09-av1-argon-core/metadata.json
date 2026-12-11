@@ -1,0 +1,206 @@
+{
+  "revision": "841611c6",
+  "mediana_sha256": "c7c02ffa859b55601ad756bc0e75052eb844d4d4db1884986b2a5802ba742d26",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary files on NVMe; validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-argon-core-main-mixed",
+      "input": "profile0_core-test10684_10584.av1",
+      "input_sha256": "2509d64287d0c64c0eb3358ad611119ca55e7f46ec0884d5de3104b2c25ecab1",
+      "output_extension": ".bin",
+      "description": "Full profile0_core stream profile0_core-test10684_10584.av1 to native samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--annexb",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-core-high-4k",
+      "input": "profile1_core-test7513.av1",
+      "input_sha256": "958fc20155306d746123aacfa8c83c5f00d25f9c92c9d1cf1de591e579af65a1",
+      "output_extension": ".bin",
+      "description": "Full profile1_core stream profile1_core-test7513.av1 to native samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--annexb",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-core-professional-16k",
+      "input": "profile2_core-test15823.av1",
+      "input_sha256": "4e9e07a597a8d2da3351ec15bb89f33fc1c63bb9435ec0816688a61fbdab175f",
+      "output_extension": ".bin",
+      "description": "Full profile2_core stream profile2_core-test15823.av1 to native samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--annexb",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "av1-decode-argon-switching-recovered",
+      "input": "profile_switching-test7820_4781.av1",
+      "input_sha256": "b6af0870921d21ec12c4f723f92a69bb55ca237d1744d48b071727b6a07d020a",
+      "output_extension": ".bin",
+      "description": "Full profile_switching stream profile_switching-test7820_4781.av1 to native samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0",
+          "0",
+          "true"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "aomdec",
+        "arguments": [
+          "--rawvideo",
+          "--threads=1",
+          "--annexb",
+          "--oppoint=0",
+          "--all-layers",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{aom_runtime}"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-argon-core-main-mixed",
+      "filename": "profile0_core-test10684_10584.av1",
+      "bytes": 24462747,
+      "sha256": "2509d64287d0c64c0eb3358ad611119ca55e7f46ec0884d5de3104b2c25ecab1"
+    },
+    {
+      "case": "av1-decode-argon-core-high-4k",
+      "filename": "profile1_core-test7513.av1",
+      "bytes": 46206456,
+      "sha256": "958fc20155306d746123aacfa8c83c5f00d25f9c92c9d1cf1de591e579af65a1"
+    },
+    {
+      "case": "av1-decode-argon-core-professional-16k",
+      "filename": "profile2_core-test15823.av1",
+      "bytes": 38118551,
+      "sha256": "4e9e07a597a8d2da3351ec15bb89f33fc1c63bb9435ec0816688a61fbdab175f"
+    },
+    {
+      "case": "av1-decode-argon-switching-recovered",
+      "filename": "profile_switching-test7820_4781.av1",
+      "bytes": 6686,
+      "sha256": "b6af0870921d21ec12c4f723f92a69bb55ca237d1744d48b071727b6a07d020a"
+    }
+  ],
+  "reference": {
+    "tool": "aomdec",
+    "version": "3.8.2",
+    "ubuntu_package_version": "3.8.2-2ubuntu0.2",
+    "sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7",
+    "libaom_sha256": "8237d4144def32f99903834d4a11892f8e133ae8592b6fe3325e541a917e1bbf"
+  },
+  "source_archive": {
+    "filename": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+    "sha256": "33ff3d2ca3c53706c00a49c7c752dcedf431a8e771d369a45351c15198a4c242"
+  }
+}

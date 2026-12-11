@@ -1,0 +1,108 @@
+{
+  "logical_cpu": 6,
+  "repetitions": 3,
+  "cpu": "Intel Core i5-12450H",
+  "runtime": ".NET 11 linux-x64 Native AOT",
+  "executable_sha256": {
+    "before": "20a3de742964723745dad4765aa92e3c17a700106097a6864f6dd9ba60d9bb8d",
+    "after": "cd0931f240bd5dc148de95c09eb3d04f27fdcebc574bfc57be2e0546c1a2a375"
+  },
+  "inputs": {
+    "argon-professional-special-test23": {
+      "source": "argon_coveragetool_av1_base_and_extended_profiles_v2.1/profile2_large_scale_tile_special/streams/test23.obu",
+      "input_sha256": "386be0b0faca902a017c3146388cda9dcce2b9c67864a36f3190b696a4955e18",
+      "input_bytes": 1406943,
+      "pictures": 10,
+      "operation": [
+        "video-corpus-av1-tiles-md5",
+        "input",
+        "output",
+        "7"
+      ]
+    },
+    "argon-main-special-test34": {
+      "source": "argon_coveragetool_av1_base_and_extended_profiles_v2.1/profile0_large_scale_tile_special/streams/test34.obu",
+      "input_sha256": "d3eb781c53c2f681c6936af600a3e4e719e03f7614b99cbcbecfbe7f33d91e64",
+      "input_bytes": 2305483,
+      "pictures": 50,
+      "operation": [
+        "video-corpus-av1-tiles-md5",
+        "input",
+        "output",
+        "18"
+      ]
+    },
+    "argon-high-special-test32": {
+      "source": "argon_coveragetool_av1_base_and_extended_profiles_v2.1/profile1_large_scale_tile_special/streams/test32.obu",
+      "input_sha256": "b53821c4093e1be5acc9a2ecf6a765df14ceda3038bd8579f20db340cdf901de",
+      "input_bytes": 3609606,
+      "pictures": 50,
+      "operation": [
+        "video-corpus-av1-tiles-md5",
+        "input",
+        "output",
+        "102"
+      ]
+    },
+    "uvg-bosphorus-main8": {
+      "source": "bosphorus-av1-main8.mp4",
+      "input_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647",
+      "input_bytes": 1424433,
+      "pictures": 120,
+      "operation": [
+        "video-corpus",
+        "input",
+        "output",
+        "0",
+        "0",
+        "true"
+      ]
+    },
+    "xiph-foreman-main8": {
+      "source": "foreman-av1-main8.mp4",
+      "input_sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed",
+      "input_bytes": 1328824,
+      "pictures": 300,
+      "operation": [
+        "video-corpus",
+        "input",
+        "output",
+        "0",
+        "0",
+        "true"
+      ]
+    },
+    "motion-main10": {
+      "source": "motion-av1-main10.mp4",
+      "input_sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646",
+      "input_bytes": 1447755,
+      "pictures": 144,
+      "operation": [
+        "video-corpus",
+        "input",
+        "output",
+        "0",
+        "0",
+        "true"
+      ]
+    },
+    "xiph-hearthstone-high-rgb": {
+      "source": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "input_sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667",
+      "input_bytes": 4845087,
+      "pictures": 300,
+      "operation": [
+        "video-corpus",
+        "input",
+        "output",
+        "0",
+        "0",
+        "true"
+      ]
+    }
+  },
+  "revisions": {
+    "before": "6fba42b3",
+    "after": "f27ca2f3"
+  }
+}

@@ -34,7 +34,7 @@ namespace Mediana.Codecs.H264
             int width = 16 / horizontalScale;
             int height = 16 / verticalScale;
             int address = Grid.Address(x * horizontalScale, y * verticalScale);
-            return Grid.Neighbour(address, x % width + offsetX, y % height + offsetY, width, height, FirstMacroblock);
+            return Grid.Neighbour(address, x % width + offsetX, y % height + offsetY, width, height, FirstMacroblock, owners: SliceOwners);
         }
 
         private int NeighbourBlockIndex(int plane, H264NeighbourLocation neighbour)
@@ -158,7 +158,9 @@ namespace Mediana.Codecs.H264
             int verticalScale = VerticalScale(plane);
             H264NeighbourLocation luma = neighbour with { X = neighbour.X * horizontalScale, Y = neighbour.Y * verticalScale };
             byte mode = Modes[NeighbourBlockIndex(0, luma)];
-            if (mode >= 128 || (constrained && mode == InterMode))
+            if (mode >= 128 || (constrained && (mode == InterMode ||
+                (HasSwitchingIntra && IsSwitchingIntra(neighbour.Address) &&
+                    !IsSwitchingIntra(Grid.Address(x * horizontalScale, y * verticalScale))))))
             {
                 return false;
             }

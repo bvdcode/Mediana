@@ -1,0 +1,68 @@
+{
+  "implementation_revision": "ae62cde3",
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "measurement_build": "Uses the two-argument encoder factory constructor. The source revision also provides the existing one-argument overload.",
+  "executable_sha256": "97d0ad369da6bd4508cee6858a4dec1f6b40d99abec7acf0e90d520f627fa8f9",
+  "alternative": "FFmpeg 6.1.1 / libaom 3.8.2",
+  "alternative_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "validation_decoder": "FFmpeg 6.1.1 / libdav1d 1.4.1",
+  "cpu_model": "Intel Core i5-12450H",
+  "repetitions": 3,
+  "workloads": [
+    {
+      "workload": "foreman",
+      "cpu": 0,
+      "source_sha256": "498a47bbc4f3eef6ff2dcb2d851671afa25ad4b93ff0bc50037770a8a62bc696",
+      "frames": 300,
+      "libaom": {
+        "crf": 30,
+        "speed": 6,
+        "lag_in_frames": 0,
+        "gop": 60
+      },
+      "mediana": {
+        "gop": 60,
+        "intra_qindex": 65,
+        "psnr_qindex": 59,
+        "size_qindex": 154
+      }
+    },
+    {
+      "workload": "ducks",
+      "cpu": 2,
+      "source_sha256": "b834173451ef741e018fddc5de826988c0b55fe77e143ad3d7267bb04e715127",
+      "frames": 100,
+      "libaom": {
+        "crf": 32,
+        "speed": 7,
+        "lag_in_frames": 19,
+        "gop": 100
+      },
+      "mediana": {
+        "gop": 100,
+        "intra_qindex": 134,
+        "psnr_qindex": 122,
+        "size_qindex": 191
+      }
+    },
+    {
+      "workload": "bosphorus",
+      "cpu": 6,
+      "source_sha256": "39b219661ed036f89a6c7ee8dd3cd5f82d966a50b1ad9a51c2c0c7582db0302a",
+      "frames": 120,
+      "libaom": {
+        "crf": 32,
+        "speed": 7,
+        "lag_in_frames": 19,
+        "gop": 60
+      },
+      "mediana": {
+        "gop": 60,
+        "intra_qindex": 115,
+        "psnr_qindex": 101,
+        "size_qindex": 219
+      }
+    }
+  ]
+}

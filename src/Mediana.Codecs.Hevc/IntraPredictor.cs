@@ -13,7 +13,7 @@ namespace Mediana.Codecs.Hevc
     /// Borders use the layout documented by IntraReferenceSamples and must have been
     /// substituted. Input borders remain unchanged. Scratch storage belongs to this call.
     /// All interpolation rounds with a positive half-unit before an arithmetic right shift;
-    /// intermediate products fit in signed 32 bits for the supported 8/10-bit samples.
+    /// intermediate products fit in signed 32 bits for the supported sample depths.
     /// </remarks>
     internal static class IntraPredictor
     {
@@ -24,7 +24,8 @@ namespace Mediana.Codecs.Hevc
         };
 
         public static void Predict(ReadOnlySpan<int> top, ReadOnlySpan<int> left, Span<int> destination,
-            int size, int mode, int bitDepth, bool luma, bool strongSmoothing, bool fullResolutionChroma = false)
+            int size, int mode, int bitDepth, bool luma, bool strongSmoothing, bool fullResolutionChroma = false,
+            bool filterReferences = true, bool filterAngularBoundary = true)
         {
             IntraReferenceSamples.Validate(top, left, size, bitDepth);
             if ((mode < 0) || (mode > 34))
@@ -47,7 +48,7 @@ namespace Mediana.Codecs.Hevc
             Span<int> filteredLeft = stackalloc int[65];
             top.Slice(0, (2 * size) + 1).CopyTo(filteredTop);
             left.Slice(0, (2 * size) + 1).CopyTo(filteredLeft);
-            if (luma || fullResolutionChroma)
+            if (filterReferences && (luma || fullResolutionChroma))
             {
                 IntraReferenceFilter.Apply(filteredTop, filteredLeft, size, mode, bitDepth, strongSmoothing && luma);
             }
@@ -60,7 +61,7 @@ namespace Mediana.Codecs.Hevc
                     Dc(filteredTop, filteredLeft, destination, size, luma);
                     break;
                 default:
-                    Angular(filteredTop, filteredLeft, destination, size, mode, bitDepth, luma);
+                    Angular(filteredTop, filteredLeft, destination, size, mode, bitDepth, luma && filterAngularBoundary);
                     break;
             }
         }
@@ -99,7 +100,7 @@ namespace Mediana.Codecs.Hevc
         }
 
         private static void Angular(ReadOnlySpan<int> top, ReadOnlySpan<int> left, Span<int> output,
-            int size, int mode, int bitDepth, bool luma)
+            int size, int mode, int bitDepth, bool filterBoundary)
         {
             bool vertical = mode >= 18;
             ReadOnlySpan<int> main = vertical ? top : left;
@@ -135,7 +136,7 @@ namespace Mediana.Codecs.Hevc
                 }
             }
 
-            if ((angle == 0) && luma && (size < 32))
+            if ((angle == 0) && filterBoundary && (size < 32))
             {
                 for (int i = 0; i < size; i++)
                 {

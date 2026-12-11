@@ -162,6 +162,20 @@ namespace Mediana.Containers.Matroska
             return value;
         }
 
+        public async ValueTask<ReadOnlyMemory<byte>> ReadBinaryAsync(EbmlElement element, CancellationToken token)
+        {
+            ValidateExtent(element);
+            token.ThrowIfCancellationRequested();
+            if (element.DataSize > Array.MaxLength)
+            {
+                throw new NotSupportedException("The Matroska metadata binary field exceeds the supported storage range.");
+            }
+            byte[] bytes = new byte[(int)element.DataSize!.Value];
+            await source.ReadExactlyAtAsync(element.DataOffset, bytes, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return bytes;
+        }
+
         public async ValueTask<string> ReadTextAsync(EbmlElement element, bool utf8, CancellationToken token, string defaultValue = "")
         {
             ValidateExtent(element);

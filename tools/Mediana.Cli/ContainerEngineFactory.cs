@@ -21,6 +21,7 @@ using Mediana.Containers.Av1;
 using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Flac;
+using Mediana.Containers.Ivf;
 using Mediana.Containers.Mp3;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.Matroska;
@@ -41,7 +42,11 @@ namespace Mediana.Cli
             return CreateBuilder(timestampMode)
                 .AddVideoDecoder(new H264DecoderFactory(null, warningHandler))
                 .AddVideoDecoder(new H264AnnexBDecoderFactory(null, warningHandler))
-                .AddVideoDecoder(new HevcDecoderFactory())
+                .AddVideoDecoder(new HevcDecoderFactory(new()
+                {
+                    ValidationMode = MediaValidationMode.Compatible,
+                    WarningHandler = warningHandler
+                }))
                 .AddVideoDecoder(new ProResDecoderFactory(null, warningHandler))
                 .AddVideoDecoder(new DvDecoderFactory())
                 .AddVideoDecoder(new Ffv1DecoderFactory())
@@ -76,14 +81,20 @@ namespace Mediana.Cli
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new H264ElementaryReaderFactory())
+            .AddContainer(new HevcElementaryReaderFactory())
             .AddContainer(new Av1AnnexBReaderFactory(new()
             {
                 ValidationMode = MediaValidationMode.Compatible,
                 WarningHandler = LogContainerWarning
             }))
             .AddContainer(new Av1ObuReaderFactory())
+            .AddContainer(new IvfReaderFactory())
             .AddContainer(new AsfReaderFactory())
-            .AddContainer(new OggReaderFactory())
+            .AddContainer(new OggReaderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = LogContainerWarning
+            }))
             .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = LogContainerWarning }));
 
         internal static void LogContainerWarning(string message)

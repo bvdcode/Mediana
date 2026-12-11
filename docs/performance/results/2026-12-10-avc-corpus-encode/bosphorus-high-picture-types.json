@@ -1,0 +1,58 @@
+{
+  "avc-encode-bosphorus-high-psnr": {
+    "alternative": {
+      "output_sha256": "d8b40a4e4774b1f1ebd74a1986dc02db22bd12798c97ca7f8994836376bc7b3e",
+      "frame_counts": {
+        "I": 2,
+        "B": 58,
+        "P": 60
+      },
+      "payload_bytes": {
+        "I": 143731,
+        "B": 305080,
+        "P": 1470538
+      }
+    },
+    "mediana": {
+      "output_sha256": "c6d3dc579ca77223c57a5dc614bbc865e68b714ea0bcf151d0cb82e58c4f46a7",
+      "frame_counts": {
+        "I": 2,
+        "B": 58,
+        "P": 60
+      },
+      "payload_bytes": {
+        "I": 177988,
+        "B": 958523,
+        "P": 2985218
+      }
+    }
+  },
+  "avc-encode-bosphorus-high-size": {
+    "alternative": {
+      "output_sha256": "d8b40a4e4774b1f1ebd74a1986dc02db22bd12798c97ca7f8994836376bc7b3e",
+      "frame_counts": {
+        "I": 2,
+        "B": 58,
+        "P": 60
+      },
+      "payload_bytes": {
+        "I": 143731,
+        "B": 305080,
+        "P": 1470538
+      }
+    },
+    "mediana": {
+      "output_sha256": "e1cfa9f2cf02fb59628555752c05cc8b6bdc2fa44de075071ddd78994ff88d26",
+      "frame_counts": {
+        "I": 2,
+        "B": 58,
+        "P": 60
+      },
+      "payload_bytes": {
+        "I": 114410,
+        "B": 326600,
+        "P": 1419892
+      }
+    }
+  }
+}

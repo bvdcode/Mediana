@@ -45,17 +45,22 @@ namespace Mediana.Codecs.H264
 
         public static void DecodeSlice(ref H264BitReader bits, H264SliceHeader header,
             H264BidirectionalReferences references, H264PictureOrder order, H264Picture result, int endMacroblock,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, int sliceIndex = 0)
         {
             result.SetScaling(header.Picture);
             int qp = header.Qp;
             H264AdaptiveReferences? adaptive = header.Layout.MacroblockAdaptiveFrameField ? new(references) : null;
             H264SpatialSkipRun spatialRun = new(result, header, references, order);
-            H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock);
+            H264SliceMap? map = result.SliceMap;
+            H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock, map, sliceIndex);
             while (cursor.MoveNext(ref bits, result.Grid, out int address, out bool skipped))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (skipped && spatialRun.Enabled && cursor.RemainingSkip > 0 &&
+                if (map is not null)
+                {
+                    result.BeginMappedMacroblock(address);
+                }
+                if (map is null && skipped && spatialRun.Enabled && cursor.RemainingSkip > 0 &&
                     spatialRun.TryWriteCavlc(ref cursor, address, qp))
                 {
                     continue;

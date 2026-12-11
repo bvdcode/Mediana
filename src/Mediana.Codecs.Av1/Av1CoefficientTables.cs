@@ -5,6 +5,42 @@ namespace Mediana.Codecs.Av1
 {
     internal static class Av1CoefficientTables
     {
+        private static readonly byte[][] defaultScanRows = BuildDefaultScanRows();
+
+        internal static int CodedRows(Av1TransformSize size, int transformClass, int end) => transformClass switch
+        {
+            0 => defaultScanRows[size.Index][end - 1],
+            1 => Math.Min(end, size.CodedHeight),
+            2 => (end + size.CodedWidth - 1) / size.CodedWidth,
+            _ => throw new InvalidDataException("The AV1 transform class is invalid.")
+        };
+
+        private static byte[][] BuildDefaultScanRows()
+        {
+            byte[][] tables = new byte[Av1TransformSize.Count][];
+            for (int index = 0; index < tables.Length; index++)
+            {
+                Av1TransformSize size = Av1TransformSize.FromIndex(index);
+                Av1TransformSize coded = new(size.CodedWidth, size.CodedHeight);
+                int codedIndex = coded.Index;
+                byte[]? rows = tables[codedIndex];
+                if (rows is null)
+                {
+                    ReadOnlySpan<ushort> scan = Scan(coded.Width, coded.Height);
+                    rows = new byte[scan.Length];
+                    int maximum = 0;
+                    for (int position = 0; position < scan.Length; position++)
+                    {
+                        maximum = Math.Max(maximum, scan[position] / coded.Width + 1);
+                        rows[position] = (byte)maximum;
+                    }
+                    tables[codedIndex] = rows;
+                }
+                tables[index] = rows;
+            }
+            return tables;
+        }
+
         internal static ReadOnlySpan<ushort> Scan(int width, int height) => (width, height) switch
         {
             (4, 4) => Scan4X4,

@@ -1,0 +1,401 @@
+{
+  "revision": "d03f34c2",
+  "mediana_sha256": "5f89f23f4ba297064d50ad70f4786eff98ebba878da4fca398e49a7b9fec1862",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-decode-itu-dependent-main",
+      "input": "DSLICE_A_HHI_5.mp4",
+      "output_extension": ".framehash",
+      "description": "DSLICE_A_HHI_5, MP4 remux, HEVC Main 1920x1080, 50 pictures, yuv420p",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "a85755fe50b87cadb123c3edcdcf24d890463a1bf70e21abc9b2e1ad79e82c4d"
+    },
+    {
+      "id": "hevc-decode-itu-dependent-main-wavefront",
+      "input": "DSLICE_B_HHI_5.mp4",
+      "output_extension": ".framehash",
+      "description": "DSLICE_B_HHI_5, MP4 remux, HEVC Main 1920x1080, 50 pictures, yuv420p",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "0f731b4b9390f2dc33c1e8765943e7195dc39bd1267fa00c3990e91195c50b35"
+    },
+    {
+      "id": "hevc-decode-itu-dependent-main-tiles",
+      "input": "DSLICE_C_HHI_5.mp4",
+      "output_extension": ".framehash",
+      "description": "DSLICE_C_HHI_5, MP4 remux, HEVC Main 1920x1080, 50 pictures, yuv420p",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "2b3295c16612be96653dbde485f75d9ee462b1ea01fbd54ec029973d8d241cb7"
+    },
+    {
+      "id": "hevc-decode-main",
+      "input": "foreman-hevc-main.mp4",
+      "output_extension": ".framehash",
+      "description": "Xiph Derf Foreman CIF, libx265 HEVC \u00b7 foreman-hevc-main.mp4 \u00b7 stream 0 \u00b7 hevc Main yuv420p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "0f44b86cb7a20b017f2cf632ff9de11e5235ab2357d10eb8584d5ed7611e103c"
+    },
+    {
+      "id": "hevc-decode-main10",
+      "input": "foreman-hevc-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Xiph Derf Foreman CIF, libx265 HEVC \u00b7 foreman-hevc-main10.mp4 \u00b7 stream 0 \u00b7 hevc Main 10 yuv420p10le 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "c48986003bea79b44745760dea6e1de827ca5b9591e8a5d43e0289c2b90bb043"
+    },
+    {
+      "id": "hevc-decode-xiph-crowd-main10-1080p",
+      "input": "crowd-run-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete 120-frame Xiph Crowd Run Main 10 1080p50 MP4 to native frame hashes",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "5376e0473b1d81aad50e5653a276f9c631ca71d904725c7ab610e6e2f09b48c0"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-decode-itu-dependent-main",
+      "filename": "DSLICE_A_HHI_5.mp4",
+      "bytes": 375760,
+      "sha256": "a85755fe50b87cadb123c3edcdcf24d890463a1bf70e21abc9b2e1ad79e82c4d"
+    },
+    {
+      "case": "hevc-decode-itu-dependent-main-wavefront",
+      "filename": "DSLICE_B_HHI_5.mp4",
+      "bytes": 382899,
+      "sha256": "0f731b4b9390f2dc33c1e8765943e7195dc39bd1267fa00c3990e91195c50b35"
+    },
+    {
+      "case": "hevc-decode-itu-dependent-main-tiles",
+      "filename": "DSLICE_C_HHI_5.mp4",
+      "bytes": 375608,
+      "sha256": "2b3295c16612be96653dbde485f75d9ee462b1ea01fbd54ec029973d8d241cb7"
+    },
+    {
+      "case": "hevc-decode-main",
+      "filename": "foreman-hevc-main.mp4",
+      "bytes": 538233,
+      "sha256": "0f44b86cb7a20b017f2cf632ff9de11e5235ab2357d10eb8584d5ed7611e103c"
+    },
+    {
+      "case": "hevc-decode-main10",
+      "filename": "foreman-hevc-main10.mp4",
+      "bytes": 533771,
+      "sha256": "c48986003bea79b44745760dea6e1de827ca5b9591e8a5d43e0289c2b90bb043"
+    },
+    {
+      "case": "hevc-decode-xiph-crowd-main10-1080p",
+      "filename": "crowd-run-main10.mp4",
+      "bytes": 7179980,
+      "sha256": "5376e0473b1d81aad50e5653a276f9c631ca71d904725c7ab610e6e2f09b48c0"
+    }
+  ]
+}

@@ -19,6 +19,45 @@ in each temporal unit. `OutputAllSpatialLayers` returns every shown picture
 in spatial-layer order. These pictures share the input packet's timing. Drain
 all pending pictures before submitting the next packet.
 
+## Video encoding
+
+Use `Av1EncoderFactory` directly or register it with
+`MediaEngineBuilder.AddVideoEncoder`. The factory takes progressive Gray8 or
+YUV420P8 frames, including odd dimensions, and emits one Main-profile packet
+per frame. It preserves the presentation timestamp and duration. Decode order
+equals presentation order. Drain each packet before sending another frame.
+
+The fixed quantizer index ranges from 0 to 255. Zero preserves every visible
+sample using reversible 4×4 transforms. Quantized encoding uses 8×8 luma and
+4×4 chroma DCTs, with DC, vertical and horizontal luma prediction. The
+picture must fit in one AV1 tile with 64-pixel superblocks.
+
+Pictures are independently decodable by default. Pass `keyFrameInterval` and
+a positive quantizer index to encode periodic key pictures with predicted
+pictures between them. Predicted pictures reference the previous reconstructed
+picture. Luma motion search starts at integer positions and evaluates half- and
+quarter-sample candidates. Final selection and reconstruction use the AV1
+interpolation filter. `Reset` starts a new key picture.
+
+Key-picture packets include an in-band sequence header. `encoder.Stream` also contains
+the corresponding `av1C` configuration for classic or fragmented MP4.
+`Av1LosslessEncoderFactory` additionally emits temporal delimiters for
+concatenation into a raw low-overhead OBU stream. Centered chroma samples are
+preserved and their position is encoded as unspecified.
+
+## Large-scale tile lists
+
+Use `Av1TileListDecoder` with the caller's `MediaBufferAllocator`. Submit coded
+anchors in index order through `AddAnchor`, then submit the stream's standalone
+camera frame header through `PrepareCamera`. `Decode` takes one tile-list
+temporal unit at a time. Each input uses sized OBUs, which can come from
+`Av1AnnexBReaderFactory`. `Av1TileListFrame` owns the native planar raster frame
+and provides the tile width, height and decoded count. It can be disposed
+independently of the decoder. Samples outside the decoded tiles are zero.
+[Argon compatibility and benchmarks](../../docs/performance/results/2026-12-10-av1-argon-tile-lists/README.md)
+
+## Full-picture reconstruction
+
 Ten-bit output stores each sample in the low ten bits of a native-endian
 unsigned 16-bit word. Tile reconstruction, prediction, transforms and frame
 filters share typed implementations with the eight-bit path. Pixel strides and

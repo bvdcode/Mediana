@@ -40,6 +40,19 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void MonochromeWeightsReadOnlyLumaSyntax()
+        {
+            H264BitReader bits = new(H264TestBits.Rbsp("010 0 1 011 00100"));
+            (H264WeightTable l0, H264WeightTable? l1) = H264WeightTable.Read(ref bits, 1, 1, hasChroma: false);
+            bits.ReadTrailingBits();
+            Assert.Equal(1, l0.LumaDenominator);
+            Assert.Equal(0, l0.ChromaDenominator);
+            Assert.Equal(new H264PredictionWeight(2, 0, 1, 0, 1, 0), Assert.Single(l0.Entries));
+            Assert.NotNull(l1);
+            Assert.Equal(new H264PredictionWeight(-1, 2, 1, 0, 1, 0), Assert.Single(l1.Entries));
+        }
+
+        [Fact]
         public void TruncatedListOneWeightIsRejected()
         {
             byte[] payload = H264TestBits.Rbsp("1 1 00 1" + new string('0', 40), trailing: false);

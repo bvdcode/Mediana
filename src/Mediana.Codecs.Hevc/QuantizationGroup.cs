@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.IO;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -11,6 +10,8 @@ namespace Mediana.Codecs.Hevc
         private int previousQp = slice.Qp;
         private int currentQp = slice.Qp;
         private bool deltaCoded;
+        private bool chromaOffsetCoded;
+        private int chromaOffsetCb, chromaOffsetCr;
 
         public void ResetPredictor()
         {
@@ -22,6 +23,10 @@ namespace Mediana.Codecs.Hevc
         {
             PictureParameters pps = slice.Picture;
             SequenceParameters sps = pps.Sequence;
+            if (slice.ChromaQpOffsetEnabled && log2Size >= pps.Log2MinChromaQpOffsetSize)
+            {
+                chromaOffsetCoded = false;
+            }
             if (!pps.CuQpDelta || (log2Size < (sps.Log2Ctb - pps.QpDeltaDepth)))
             {
                 return;
@@ -32,37 +37,47 @@ namespace Mediana.Codecs.Hevc
             deltaCoded = false;
         }
 
+        public void ReadChromaOffset()
+        {
+            if (!slice.ChromaQpOffsetEnabled || chromaOffsetCoded) { return; }
+            chromaOffsetCoded = true;
+            chromaOffsetCb = 0;
+            chromaOffsetCr = 0;
+            if (!reader.Read(CabacElement.ChromaQpOffsetFlag)) { return; }
+
+            (int Cb, int Cr)[] offsets = slice.Picture.ChromaQpOffsets;
+            int index = 0;
+            while (index + 1 < offsets.Length && reader.Read(CabacElement.ChromaQpOffsetIndex)) { index++; }
+            (chromaOffsetCb, chromaOffsetCr) = offsets[index];
+        }
+
         public void ReadDelta()
         {
             if (!slice.Picture.CuQpDelta || deltaCoded)
             {
                 return;
             }
-            int offset = 6 * (slice.Picture.Sequence.BitDepth - 8);
-            int delta = reader.QpDelta();
-            if ((delta < (-26 - (offset / 2))) || (delta > (25 + (offset / 2))))
-            {
-                throw new InvalidDataException("Invalid luma QP delta.");
-            }
+            int offset = 6 * (slice.Picture.Sequence.LumaBitDepth - 8);
+            int delta = reader.QpDelta(offset);
             currentQp = ((currentQp + delta + 52 + (2 * offset)) % (52 + offset)) - offset;
             deltaCoded = true;
         }
 
         public int ForComponent(int component)
         {
-            int depthOffset = 6 * (slice.Picture.Sequence.BitDepth - 8);
             if (component == 0)
             {
-                return currentQp + depthOffset;
+                return currentQp + 6 * (slice.Picture.Sequence.LumaBitDepth - 8);
             }
+            int depthOffset = 6 * (slice.Picture.Sequence.ChromaBitDepth - 8);
             int colourOffset;
             switch (component)
             {
                 case 1:
-                    colourOffset = slice.CbQpOffset + slice.Picture.CbQpOffset;
+                    colourOffset = slice.CbQpOffset + slice.Picture.CbQpOffset + chromaOffsetCb;
                     break;
                 case 2:
-                    colourOffset = slice.CrQpOffset + slice.Picture.CrQpOffset;
+                    colourOffset = slice.CrQpOffset + slice.Picture.CrQpOffset + chromaOffsetCr;
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(component));

@@ -14,6 +14,14 @@ namespace Mediana.Codecs.Av1
         internal int Rows => Grid?.Rows ?? 1;
         internal int Count => Columns * Rows;
 
+        internal static bool SupportsSingle64Tile(int width, int height)
+        {
+            const int superblock = 64;
+            int columns = (width - 1) / superblock + 1;
+            int rows = (height - 1) / superblock + 1;
+            return columns <= MaximumWidth / superblock && (long)columns * rows <= MaximumArea / (superblock * superblock);
+        }
+
         internal Av1TileBounds Bounds(int index, Av1SequenceHeader sequence)
         {
             if (Grid is not null) { return Grid.Bounds(index); }

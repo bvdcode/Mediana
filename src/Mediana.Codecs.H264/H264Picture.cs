@@ -32,21 +32,23 @@ namespace Mediana.Codecs.H264
         }
 
         public static H264Picture CreateForCoding(H264SequenceParameterSet sequence, MediaBufferAllocator allocator,
-            H264SliceKind kind, H264PictureStructure structure = H264PictureStructure.Frame, bool packedResiduals = false) =>
-            new(sequence, allocator, kind, structure, compactMotion: true, packedResiduals);
+            H264SliceKind kind, H264PictureStructure structure = H264PictureStructure.Frame, bool packedResiduals = false,
+            int alphaBitDepth = 0, Memory<byte> borrowedLuma = default) =>
+            new(sequence, allocator, kind, structure, compactMotion: true, packedResiduals,
+                alphaBitDepth: alphaBitDepth, borrowedLuma: borrowedLuma);
 
         internal static H264Picture CreateForBidirectionalEncoding(H264SequenceParameterSet sequence, MediaBufferAllocator allocator) =>
             new(sequence, allocator, H264SliceKind.B, H264PictureStructure.Frame, compactMotion: true, allocatePixels: false);
 
         private H264Picture(H264SequenceParameterSet sequence, MediaBufferAllocator allocator, H264SliceKind kind,
-            H264PictureStructure structure, bool compactMotion, bool packedResiduals = false, bool allocatePixels = true)
+            H264PictureStructure structure, bool compactMotion, bool packedResiduals = false, bool allocatePixels = true,
+            int alphaBitDepth = 0, Memory<byte> borrowedLuma = default)
         {
             this.packedResiduals = packedResiduals;
             referenceLists = kind switch
             {
-                H264SliceKind.I or H264SliceKind.P => 1,
+                H264SliceKind.I or H264SliceKind.P or H264SliceKind.Sp or H264SliceKind.Si => 1,
                 H264SliceKind.B => 2,
-                H264SliceKind.Sp or H264SliceKind.Si => throw new NotSupportedException("SP and SI picture storage is not supported."),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
             Sequence = sequence;
@@ -57,6 +59,7 @@ namespace Mediana.Codecs.H264
             ChromaQuantizer = new H264Quantizer(sequence.ChromaBitDepth);
             SampleBytes = sequence.LumaBitDepth <= 8 ? 1 : 2;
             MaximumSample = (1 << sequence.LumaBitDepth) - 1;
+            AlphaBitDepth = alphaBitDepth;
             Width = sequence.CodedWidth;
             Height = sequence.CodedHeight / (Layout.IsField ? 2 : 1);
             int lumaSamples = checked(Width * Height);
@@ -64,17 +67,21 @@ namespace Mediana.Codecs.H264
             ChromaVerticalScale = sequence.ChromaFormat switch
             {
                 1 => 2,
-                2 or 3 => 1,
-                _ => throw new NotSupportedException("H.264 picture storage requires 4:2:0, 4:2:2 or 4:4:4 chroma.")
+                0 or 2 or 3 => 1,
+                _ => throw new NotSupportedException("The H.264 picture has an unsupported chroma layout.")
             };
-            ChromaHorizontalScale = sequence.ChromaFormat == 3 ? 1 : 2;
-            ChromaMacroblockHeight = 16 / ChromaVerticalScale;
+            ChromaHorizontalScale = HasSubsampledChroma ? 2 : 1;
+            ChromaMacroblockHeight = HasChroma ? 16 / ChromaVerticalScale : 0;
             ChromaMacroblockSamples = 16 / ChromaHorizontalScale * ChromaMacroblockHeight;
             MacroblockSamples = 256 + 2 * ChromaMacroblockSamples;
             LumaMacroblockBytes = 256 * SampleBytes;
             ChromaMacroblockBytes = ChromaMacroblockSamples * SampleBytes;
             MacroblockBytes = MacroblockSamples * SampleBytes;
-            int chromaBytes = lumaBytes / (ChromaHorizontalScale * ChromaVerticalScale);
+            int chromaBytes = HasChroma ? lumaBytes / (ChromaHorizontalScale * ChromaVerticalScale) : 0;
+            if (!borrowedLuma.IsEmpty && (chromaBytes != 0 || borrowedLuma.Length != lumaBytes || alphaBitDepth != 0))
+            {
+                throw new ArgumentException("Borrowed H.264 luma requires a matching monochrome picture.", nameof(borrowedLuma));
+            }
             lumaBlocks = lumaSamples / 16;
             chromaBlocks = chromaBytes / (16 * SampleBytes);
             macroblocks = lumaSamples / 256;
@@ -89,13 +96,20 @@ namespace Mediana.Codecs.H264
                 lumaModes = metadata.Slice(modesOffset, lumaBlocks);
                 quantizersOffset = modesOffset + lumaBlocks * (1 + MotionBytesPerBlock * referenceLists);
                 Grid = new(Layout, sequence.WidthInMbs, metadata.Slice(metadataBytes, fieldPairBytes));
-                if (allocatePixels)
+                if (!borrowedLuma.IsEmpty)
                 {
-                    writablePixels = allocator.Allocate(checked(lumaBytes + chromaBytes * 2));
+                    lumaPixels = borrowedLuma;
+                }
+                else if (allocatePixels)
+                {
+                    int colorBytes = checked(lumaBytes + chromaBytes * 2);
+                    int alphaBytes = checked(lumaSamples * ((alphaBitDepth + 7) / 8));
+                    writablePixels = allocator.Allocate(checked(colorBytes + alphaBytes));
                     Memory<byte> pixels = writablePixels.Memory;
                     lumaPixels = pixels[..lumaBytes];
                     firstChromaPixels = pixels.Slice(lumaBytes, chromaBytes);
                     secondChromaPixels = pixels.Slice(lumaBytes + chromaBytes, chromaBytes);
+                    alphaPixels = pixels[colorBytes..];
                 }
                 complete = true;
             }
@@ -132,7 +146,11 @@ namespace Mediana.Codecs.H264
         public int Height { get; }
         public int ChromaVerticalScale { get; }
         public int ChromaHorizontalScale { get; }
-        public bool FullResolutionChroma => ChromaHorizontalScale == 1;
+        public bool HasChroma => Sequence.ChromaFormat != 0;
+        internal int AlphaBitDepth { get; }
+        public bool HasSubsampledChroma => Sequence.ChromaFormat is 1 or 2;
+        public bool FullResolutionChroma => Sequence.ChromaFormat == 3;
+        public int PlaneCount => HasChroma ? 3 : 1;
         public int HorizontalScale(int plane) => plane == 0 ? 1 : ChromaHorizontalScale;
         public int SampleBytes { get; }
         public int LumaMacroblockBytes { get; }
@@ -156,6 +174,17 @@ namespace Mediana.Codecs.H264
         public Span<byte> Quantizers => Metadata.Slice(quantizersOffset, macroblocks);
         public Span<H264MacroblockFlags> MacroblockFlags =>
             MemoryMarshal.Cast<byte, H264MacroblockFlags>(Metadata.Slice(quantizersOffset + macroblocks, macroblocks));
+        internal bool HasSwitchingSlices { get; set; }
+        internal bool HasSwitchingIntra { get; private set; }
+
+        internal void SetSwitchingIntra(int address)
+        {
+            HasSwitchingIntra = true;
+            MacroblockFlags[address] |= H264MacroblockFlags.SwitchingIntra;
+        }
+
+        private bool IsSwitchingIntra(int address) =>
+            (MacroblockFlags[address] & H264MacroblockFlags.SwitchingIntra) != 0;
 
         private Span<byte> Metadata
         {
@@ -337,29 +366,42 @@ namespace Mediana.Codecs.H264
             lumaPixels = default;
             firstChromaPixels = default;
             secondChromaPixels = default;
+            alphaPixels = default;
             metadata = default;
             lumaModes = default;
             if (!borrowedSlice)
             {
                 writablePixels?.Dispose();
                 publishedPixels?.Dispose();
+                SliceMap?.Dispose();
                 storage.Dispose();
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool IsInCurrentSlice(int x, int y) =>
-            (uint)x < (uint)Width && (uint)y < (uint)Height &&
-            (FirstMacroblock == 0 || (y >> 4) * Sequence.WidthInMbs + (x >> 4) >= FirstMacroblock);
+        public bool IsInCurrentSlice(int x, int y)
+        {
+            if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
+            {
+                return false;
+            }
+            if (mappedMacroblock >= 0)
+            {
+                int address = Grid.Address(x, y);
+                return address <= mappedMacroblock && SliceOwners[address] == SliceOwners[mappedMacroblock];
+            }
+            return FirstMacroblock == 0 || (y >> 4) * Sequence.WidthInMbs + (x >> 4) >= FirstMacroblock;
+        }
 
-        private bool IsAvailable(int x, int y, bool constrained)
+        private bool IsAvailable(int x, int y, bool constrained, bool allowSwitchingIntra = false)
         {
             if (!IsInCurrentSlice(x, y))
             {
                 return false;
             }
             byte mode = Modes[(y >> 2) * (Width >> 2) + (x >> 2)];
-            return mode < 128 && (!constrained || mode != InterMode);
+            return mode < 128 && (!constrained || (mode != InterMode &&
+                (!HasSwitchingIntra || allowSwitchingIntra || !IsSwitchingIntra(Grid.Address(x, y)))));
         }
     }
 }

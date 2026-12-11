@@ -1,0 +1,9 @@
+{
+  "before_revision": "1c49a47f",
+  "after_revision": "acc71d6f",
+  "video_before_sha256": "dc498d77bc4f2f8268129d522be854bd3234addef5046ffc65242ed9fc520779",
+  "video_after_sha256": "71e4a6c620023e3a87a265209a1de6b2b2145dc98a43fa980cca108f546f2c39",
+  "heif_before_sha256": "97b3a24a5cfaf2f0e65395dbc753c778bb8ab7a666cd8a82fd2a0539e1f9c0c9",
+  "heif_after_sha256": "e0d588aab06bbd460c6ab9baf87755f347136f70cfccb730949c8661999a0fbd",
+  "avif_reference_sha256": "9109f60688f728434c3a761078cc0fcb58b1cc090101cb9f9a7a05766a9c380a"
+}

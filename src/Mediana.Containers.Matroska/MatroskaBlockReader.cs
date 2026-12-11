@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.Numerics;
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.IO;
 
@@ -19,6 +20,7 @@ namespace Mediana.Containers.Matroska
         private readonly WritableMediaBuffer storage;
         private readonly int maximumHeaderBytes;
         private readonly int maximumFrameBytes;
+        private readonly int groupReservedFlags;
         private long blockStart;
         private long blockEnd;
         private long position;
@@ -28,8 +30,13 @@ namespace Mediana.Containers.Matroska
         private bool ready;
         private bool disposed;
 
+        public MatroskaBlockReader(IRandomAccessByteSource source, MediaBufferAllocator allocator, MatroskaIndexOptions options)
+            : this(source, allocator, options.MaximumBlockHeaderBytes, options.MaximumFrameBytes, options.ValidationMode)
+        {
+        }
+
         public MatroskaBlockReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            int maximumHeaderBytes, int maximumFrameBytes)
+            int maximumHeaderBytes, int maximumFrameBytes, MediaValidationMode validationMode = MediaValidationMode.Strict)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -38,6 +45,7 @@ namespace Mediana.Containers.Matroska
             this.source = source;
             this.maximumHeaderBytes = maximumHeaderBytes;
             this.maximumFrameBytes = maximumFrameBytes;
+            groupReservedFlags = validationMode.AllowsRecovery() ? 0x70 : 0xF0;
             storage = allocator.Allocate(CacheBytes + MaximumFrames * FrameEntryBytes);
         }
 
@@ -71,7 +79,7 @@ namespace Mediana.Containers.Matroska
             short timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span.Slice(cacheOffset, 2));
             byte flags = storage.Memory.Span[cacheOffset + 2];
             Consume(3);
-            int reservedMask = simple ? 0x70 : 0xF0;
+            int reservedMask = simple ? 0x70 : groupReservedFlags;
             if ((flags & reservedMask) != 0)
             {
                 throw new InvalidDataException("Reserved Matroska block flag bits must be zero.");

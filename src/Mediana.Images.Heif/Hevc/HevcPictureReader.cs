@@ -33,6 +33,10 @@ namespace Mediana.Images.Heif.Hevc
                     break;
                 case 33:
                     SequenceParameters sequence = SequenceParameters.Read(unit, options.MaxPixels);
+                    if (sequence.ChromaFormat != 0 && sequence.LumaBitDepth != sequence.ChromaBitDepth)
+                    {
+                        throw new UnsupportedHeicFeatureException("unequal HEVC luma and chroma sample precision");
+                    }
                     if (!sequences.TryAdd(sequence.Id, sequence))
                     {
                         throw new InvalidDataException("Duplicate HEVC SPS identifier.");
@@ -71,7 +75,8 @@ namespace Mediana.Images.Heif.Hevc
 
         private void AddSlice(NalPayload unit)
         {
-            HevcSliceHeader header = HevcSliceHeader.Read(unit, pictures);
+            HevcSliceHeader? previous = slices.Count == 0 ? null : slices[^1];
+            HevcSliceHeader header = HevcSliceHeader.Read(unit, pictures, previous);
             if (!header.PictureOutput)
             {
                 throw new UnsupportedHeicFeatureException("a suppressed HEVC output picture in an image item");

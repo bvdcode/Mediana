@@ -20,9 +20,9 @@ namespace Mediana.Processing
 
         public static bool ProducesLinearRgb => false;
 
-        public ConstantLuminanceYuvMatrix(VideoColorInfo color, int bitDepth)
+        public ConstantLuminanceYuvMatrix(VideoColorInfo color, int lumaBitDepth, int chromaBitDepth)
         {
-            range = YuvSampleRange.Create(color.Range, bitDepth);
+            range = YuvSampleRange.Create(color.Range, lumaBitDepth, chromaBitDepth);
             transfer = color.Transfer;
             sdr = transfer is TransferFunction.Pq or TransferFunction.Hlg ? default : new(transfer, signedSrgb: true);
             (redWeight, greenWeight, blueWeight) = color.Matrix switch

@@ -16,7 +16,7 @@ namespace Mediana.Containers.Matroska
                 token.ThrowIfCancellationRequested();
                 MatroskaPacketAddress address = index.Locate(streamIndex, packetIndex);
                 MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
-                if (UnsupportedPacketSemantics(address, block) is not null)
+                if (UnsupportedPacketSemantics(block, index.GetExtensions(address.BlockIndex)) is not null)
                 {
                     return null;
                 }

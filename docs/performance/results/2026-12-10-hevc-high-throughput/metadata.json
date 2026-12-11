@@ -1,0 +1,303 @@
+{
+  "revision": "987236ae",
+  "mediana_sha256": "bc420d82c9206924f3ec8f8c3c3869658a6ef861832789258c401da22a436cdd",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-ht-decode-itu-wpp8",
+      "input": "WPP_HIGH_TP_444_8BIT_RExt_Apple_2.hevc",
+      "input_sha256": "2b7110f868bfb62da8282a0a6300408d7abad70a5a940a6a0ba1fbc69536f870",
+      "output_extension": ".bin",
+      "description": "Complete ITU High Throughput 8-bit WPP stream",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-threads",
+          "2",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-threads",
+          "1",
+          "-fps_mode",
+          "passthrough",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-ht-decode-itu-tiles422p10",
+      "input": "WPP_AND_TILE_10Bit422Test_HIGH_TP_444_10BIT_RExt_Apple_2.hevc",
+      "input_sha256": "25dbd378d19e10b020f413213a3ca183ff4c5132500ddecf84d7d9d22218f301",
+      "output_extension": ".bin",
+      "description": "Complete ITU 1080p High Throughput 4:2:2 10-bit WPP and tile stream",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-ht-decode-itu-aligned-420p8",
+      "input": "WPP_AND_TILE_AND_CABAC_BYPASS_ALIGN_1_HIGH_TP_444_14BIT_RExt_Apple_2.hevc",
+      "input_sha256": "bdc2868a887a56a58aaef4046f4341525c320616834189c9e2d2f582e08340c7",
+      "output_extension": ".bin",
+      "description": "Complete ITU 8-bit 4:2:0 WPP and tile stream with aligned bypass",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-ht-decode-itu-aligned-444p8",
+      "input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_8BIT_RExt_Sony_1.hevc",
+      "input_sha256": "07c7a14717fffb5828d9b3472d1db1de554acb9a126d34ca4e73ef1ed6f68734",
+      "output_extension": ".bin",
+      "description": "Complete ITU High Throughput Intra stream with eight-bit 4:4:4 samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-ht-decode-itu-aligned-444p10",
+      "input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_10BIT_RExt_Sony_1.hevc",
+      "input_sha256": "5fe487203641fdc5920c2fbc85f1a0e329a01462e18862850b42890f90f148ae",
+      "output_extension": ".bin",
+      "description": "Complete ITU High Throughput Intra stream with ten-bit 4:4:4 samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-ht-decode-itu-aligned-444p12",
+      "input": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_12BIT_RExt_Sony_1.hevc",
+      "input_sha256": "bebb8d008469343017680082d847309a0122f3133b9a8296d5bea8f402d3f445",
+      "output_extension": ".bin",
+      "description": "Complete ITU High Throughput Intra stream with twelve-bit 4:4:4 samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-ht-decode-xiph-foreman-444p10",
+      "input": "foreman-high-throughput-444p10.hevc",
+      "input_sha256": "0b8ce0466aab63419939396fd34600cbae748b66a4074f7bf931a571b4d92828",
+      "output_extension": ".bin",
+      "description": "Complete 150-picture Xiph Foreman High Throughput Intra stream with ten-bit 4:4:4 samples",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-ht-decode-itu-wpp8",
+      "filename": "WPP_HIGH_TP_444_8BIT_RExt_Apple_2.hevc",
+      "bytes": 49108,
+      "sha256": "2b7110f868bfb62da8282a0a6300408d7abad70a5a940a6a0ba1fbc69536f870"
+    },
+    {
+      "case": "hevc-ht-decode-itu-tiles422p10",
+      "filename": "WPP_AND_TILE_10Bit422Test_HIGH_TP_444_10BIT_RExt_Apple_2.hevc",
+      "bytes": 49877,
+      "sha256": "25dbd378d19e10b020f413213a3ca183ff4c5132500ddecf84d7d9d22218f301"
+    },
+    {
+      "case": "hevc-ht-decode-itu-aligned-420p8",
+      "filename": "WPP_AND_TILE_AND_CABAC_BYPASS_ALIGN_1_HIGH_TP_444_14BIT_RExt_Apple_2.hevc",
+      "bytes": 49846,
+      "sha256": "bdc2868a887a56a58aaef4046f4341525c320616834189c9e2d2f582e08340c7"
+    },
+    {
+      "case": "hevc-ht-decode-itu-aligned-444p8",
+      "filename": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_8BIT_RExt_Sony_1.hevc",
+      "bytes": 187218,
+      "sha256": "07c7a14717fffb5828d9b3472d1db1de554acb9a126d34ca4e73ef1ed6f68734"
+    },
+    {
+      "case": "hevc-ht-decode-itu-aligned-444p10",
+      "filename": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_10BIT_RExt_Sony_1.hevc",
+      "bytes": 298803,
+      "sha256": "5fe487203641fdc5920c2fbc85f1a0e329a01462e18862850b42890f90f148ae"
+    },
+    {
+      "case": "hevc-ht-decode-itu-aligned-444p12",
+      "filename": "EXTPREC_HIGHTHROUGHPUT_444_16_INTRA_12BIT_RExt_Sony_1.hevc",
+      "bytes": 413760,
+      "sha256": "bebb8d008469343017680082d847309a0122f3133b9a8296d5bea8f402d3f445"
+    },
+    {
+      "case": "hevc-ht-decode-xiph-foreman-444p10",
+      "filename": "foreman-high-throughput-444p10.hevc",
+      "bytes": 627830,
+      "sha256": "0b8ce0466aab63419939396fd34600cbae748b66a4074f7bf931a571b4d92828"
+    }
+  ]
+}

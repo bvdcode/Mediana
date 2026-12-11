@@ -8,13 +8,15 @@ namespace Mediana.Codecs.H264
     /// <summary>One opening SPS, with native identifiers, inferred syntax defaults and raw VUI color/timing codes.</summary>
     public class H264SequenceMetadata : VideoStreamConfiguration
     {
-        internal H264SequenceMetadata(H264SequenceParameterSet sequence)
+        internal H264SequenceMetadata(H264SequenceParameterSet sequence, H264SequenceExtension? extension = null)
             : base(sequence.Width, sequence.Height, Sampling(sequence.ChromaFormat), sequence.LumaBitDepth,
                 sequence.ChromaFormat == 0 ? null : sequence.ChromaBitDepth,
                 sequence.FrameMbsOnly ? true : null, H264VideoFormat.ReadSampleAspectRatio(sequence.Vui),
                 H264VideoFormat.ReadColor(sequence.Vui, CommonChromaLocation(sequence)))
         {
-            PixelFormat = H264VideoFormat.ReadPixelFormat(sequence);
+            int alphaBitDepth = extension is { AuxiliaryFormatId: 1 } &&
+                H264AuxiliaryDecoder.GetUnsupportedReason(sequence, extension) is null ? extension.BitDepth : 0;
+            PixelFormat = H264VideoFormat.ReadPixelFormat(sequence, alphaBitDepth);
             SequenceId = sequence.Id;
             ProfileIdc = sequence.Profile;
             ConstraintFlags = sequence.Constraints;

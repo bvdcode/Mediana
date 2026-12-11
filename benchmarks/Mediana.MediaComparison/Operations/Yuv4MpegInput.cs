@@ -13,7 +13,6 @@ namespace Mediana.OperationComparison
     {
         private readonly byte[] marker = new byte[6];
         private readonly PlaneLayout[] layout = format.CreateTightLayout();
-        private readonly int bytes = checked(format.Width * format.Height * 3 / 2);
         private long index;
         public VideoFormat Format { get; } = format;
         public TimeBase Clock { get; } = clock;
@@ -35,6 +34,7 @@ namespace Mediana.OperationComparison
             TimeBase? clock = null;
             SampleAspectRatio aspect = new(1, 1);
             ChromaLocation? chroma = null;
+            VideoPixelFormat? pixelFormat = null;
             bool progressive = false;
             foreach (string field in fields.Skip(1))
             {
@@ -52,15 +52,16 @@ namespace Mediana.OperationComparison
                         break;
                     case 'I': progressive = field == "Ip"; break;
                     case 'C':
-                        chroma = field switch
+                        (pixelFormat, chroma) = field switch
                         {
-                            "C420" or "C420jpeg" => ChromaLocation.Center,
-                            "C420mpeg2" => ChromaLocation.Left,
-                            _ => throw new NotSupportedException("The comparison requires 8-bit planar 4:2:0 samples.")
+                            "C420" or "C420jpeg" => (VideoPixelFormat.Yuv420P8, ChromaLocation.Center),
+                            "C420mpeg2" => (VideoPixelFormat.Yuv420P8, ChromaLocation.Left),
+                            "C422p10" when BitConverter.IsLittleEndian => (VideoPixelFormat.Yuv422P10, ChromaLocation.Left),
+                            _ => throw new NotSupportedException($"The comparison does not support {field} samples.")
                         };
                         break;
                     case 'X':
-                        if (field is not ("XYSCSS=420JPEG" or "XYSCSS=420MPEG2" or "XCOLORRANGE=LIMITED"))
+                        if (field is not ("XYSCSS=420JPEG" or "XYSCSS=420MPEG2" or "XYSCSS=422P10" or "XCOLORRANGE=LIMITED"))
                         {
                             throw new NotSupportedException($"Unsupported YUV4MPEG2 extension: {field}.");
                         }
@@ -68,26 +69,27 @@ namespace Mediana.OperationComparison
                     default: throw new NotSupportedException($"Unsupported YUV4MPEG2 field: {field}.");
                 }
             }
-            if (!progressive || clock is null || chroma is null || (width & 1) != 0 || (height & 1) != 0)
+            if (!progressive || clock is null || chroma is null || pixelFormat is null ||
+                pixelFormat == VideoPixelFormat.Yuv420P8 && ((width | height) & 1) != 0)
             {
-                throw new InvalidDataException("The comparison requires progressive even-sized YUV420 pictures with an explicit frame rate.");
+                throw new InvalidDataException("The comparison requires progressive YUV pictures with an explicit frame rate and supported geometry.");
             }
-            VideoFormat format = new(width, height, VideoPixelFormat.Yuv420P8,
+            VideoFormat format = new(width, height, pixelFormat,
                 new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, chroma.Value), aspect);
             return new(input, format, clock.Value);
         }
 
-        public async Task<VideoFrame?> ReadFrameAsync(MediaBufferAllocator allocator)
+        public async ValueTask<VideoFrame?> ReadFrameAsync(MediaBufferAllocator allocator, CancellationToken cancellationToken)
         {
-            int count = await input.ReadAsync(marker.AsMemory(0, 1));
+            int count = await input.ReadAsync(marker.AsMemory(0, 1), cancellationToken);
             if (count == 0) { return null; }
-            await input.ReadExactlyAsync(marker.AsMemory(1));
+            await input.ReadExactlyAsync(marker.AsMemory(1), cancellationToken);
             if (!marker.AsSpan().SequenceEqual("FRAME\n"u8))
             {
                 throw new InvalidDataException("The comparison requires untagged complete YUV4MPEG2 frames.");
             }
-            using WritableMediaBuffer writable = allocator.Allocate(bytes);
-            await input.ReadExactlyAsync(writable.Memory);
+            using WritableMediaBuffer writable = allocator.Allocate(checked((int)layout[^1].EndOffset));
+            await input.ReadExactlyAsync(writable.Memory, cancellationToken);
             using MediaBuffer data = writable.Publish();
             return new(Format, data, layout, new(index++, Clock), new(1, Clock));
         }

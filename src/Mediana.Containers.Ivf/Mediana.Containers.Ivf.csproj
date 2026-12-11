@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Managed IVF container reader for VP8, VP9 and AV1.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mediana.Containers/Mediana.Containers.csproj" />
+    <ProjectReference Include="../Mediana.Formats/Mediana.Formats.csproj" />
+  </ItemGroup>
+</Project>

@@ -91,13 +91,23 @@ namespace Mediana.Codecs.H264
                     throw new InvalidDataException("The AVC picture parameter identifier is duplicated.");
                 }
             }
+            int extensionCount = record.ReadSequenceExtensionCount();
+            Dictionary<int, H264SequenceExtension> extensions = [];
+            for (int index = 0; index < extensionCount; index++)
+            {
+                H264SequenceExtension extension = H264SequenceExtension.Parse(record.ReadNal());
+                if (!sequences.ContainsKey(extension.SequenceId) || !extensions.TryAdd(extension.SequenceId, extension))
+                {
+                    throw new InvalidDataException("The AVC sequence extension must refer to a unique opening sequence parameter set.");
+                }
+            }
             record.Finish();
             if (sequences.Count == 0 || pictures.Count == 0)
             {
                 throw new InvalidDataException("The AVC configuration is incomplete.");
             }
             return new VideoStreamMetadata(sequences.Values.OrderBy(sequence => sequence.Id)
-                .Select(sequence => new H264SequenceMetadata(sequence)));
+                .Select(sequence => new H264SequenceMetadata(sequence, extensions.GetValueOrDefault(sequence.Id))));
         }
     }
 }

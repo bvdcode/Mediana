@@ -8,74 +8,110 @@ namespace Mediana.Codecs.Av1
 {
     internal static class Av1LoopFilterKernel
     {
-        internal static void Apply<T>(Span<T> pixels, int origin, int step, int size, bool chroma, int limit, int boundaryLimit, int threshold, int bitDepth = 8) where T : unmanaged, IBinaryInteger<T>
+        internal static int CoefficientShift<T>(int bitDepth) where T : unmanaged, IBinaryInteger<T>
         {
-            int coefficientShift;
             if (typeof(T) == typeof(byte))
             {
-                if (bitDepth != 8) { throw new ArgumentOutOfRangeException(nameof(bitDepth)); }
-                coefficientShift = 0;
+                ArgumentOutOfRangeException.ThrowIfNotEqual(bitDepth, 8);
+                return 0;
             }
-            else
+            return bitDepth switch
             {
-                coefficientShift = bitDepth switch
-                {
-                    8 => 0,
-                    10 => 2,
-                    12 => 4,
-                    _ => throw new ArgumentOutOfRangeException(nameof(bitDepth))
-                };
-            }
+                8 => 0,
+                10 => 2,
+                12 => 4,
+                _ => throw new ArgumentOutOfRangeException(nameof(bitDepth))
+            };
+        }
+
+        internal static void ApplyEdge<T>(Span<T> pixels, int origin, int across, int along, int size, bool chroma,
+            int limit, int boundaryLimit, int threshold, int coefficientShift) where T : unmanaged, IBinaryInteger<T>
+        {
             int flatThreshold = 1 << coefficientShift;
             int center = 128 << coefficientShift;
             limit <<= coefficientShift;
             boundaryLimit <<= coefficientShift;
             threshold <<= coefficientShift;
-            int radius = size == 4 ? 2 : chroma ? 3 : size == 8 ? 4 : 7;
-            Span<int> samples = stackalloc int[14];
-            for (int index = -radius; index < radius; index++) { samples[index + 7] = int.CreateTruncating(pixels[origin + index * step]); }
-            int p0 = samples[6];
-            int q0 = samples[7];
-            int p1 = samples[5];
-            int q1 = samples[8];
+            for (int lane = 0; lane < 4; lane++)
+            {
+                ApplyLine(pixels, origin + lane * along, across, size, chroma, limit, boundaryLimit, threshold, flatThreshold, center);
+            }
+        }
+
+        private static void ApplyLine<T>(Span<T> pixels, int origin, int step, int size, bool chroma,
+            int limit, int boundaryLimit, int threshold, int flatThreshold, int center) where T : unmanaged, IBinaryInteger<T>
+        {
+            int p0 = int.CreateTruncating(pixels[origin - step]);
+            int q0 = int.CreateTruncating(pixels[origin]);
+            int p1 = int.CreateTruncating(pixels[origin - 2 * step]);
+            int q1 = int.CreateTruncating(pixels[origin + step]);
             if (Math.Abs(p0 - q0) * 2 + Math.Abs(p1 - q1) / 2 > boundaryLimit) { return; }
-            int adjacent = Math.Min(radius, 4);
-            for (int index = 1; index < adjacent; index++)
+            int difference = Math.Max(Math.Abs(p1 - p0), Math.Abs(q1 - q0));
+            if (difference > limit) { return; }
+
+            if (size > 4)
             {
-                if (Math.Abs(samples[6 - index] - samples[7 - index]) > limit ||
-                    Math.Abs(samples[7 + index] - samples[6 + index]) > limit) { return; }
-            }
-            bool highVariance = Math.Abs(p1 - p0) > threshold || Math.Abs(q1 - q0) > threshold;
-            bool flat = size >= 8;
-            for (int index = 1; index < adjacent && flat; index++)
-            {
-                flat &= Math.Abs(samples[6 - index] - p0) <= flatThreshold && Math.Abs(samples[7 + index] - q0) <= flatThreshold;
-            }
-            if (!flat)
-            {
-                Narrow(pixels, origin, step, highVariance, p1, p0, q0, q1, center);
-                return;
-            }
-            bool wide = size == 16;
-            for (int index = 4; index < 7 && wide; index++)
-            {
-                wide &= Math.Abs(samples[6 - index] - p0) <= flatThreshold && Math.Abs(samples[7 + index] - q0) <= flatThreshold;
-            }
-            int taps = wide ? 6 : chroma ? 2 : 3;
-            int doubled = wide || chroma ? 1 : 0;
-            int shift = wide ? 4 : 3;
-            Span<int> filtered = stackalloc int[12];
-            for (int index = -taps; index < taps; index++)
-            {
-                int sum = 0;
-                for (int delta = -taps; delta <= taps; delta++)
+                int p2 = int.CreateTruncating(pixels[origin - 3 * step]);
+                int q2 = int.CreateTruncating(pixels[origin + 2 * step]);
+                if (Math.Max(Math.Abs(p2 - p1), Math.Abs(q2 - q1)) > limit) { return; }
+                int flatness = Math.Max(difference, Math.Max(Math.Abs(p2 - p0), Math.Abs(q2 - q0)));
+                if (!chroma)
                 {
-                    int position = Math.Clamp(index + delta, -taps - 1, taps);
-                    sum += samples[position + 7] * (Math.Abs(delta) <= doubled ? 2 : 1);
+                    int p3 = int.CreateTruncating(pixels[origin - 4 * step]);
+                    int q3 = int.CreateTruncating(pixels[origin + 3 * step]);
+                    if (Math.Max(Math.Abs(p3 - p2), Math.Abs(q3 - q2)) > limit) { return; }
+                    flatness = Math.Max(flatness, Math.Max(Math.Abs(p3 - p0), Math.Abs(q3 - q0)));
                 }
-                filtered[index + taps] = (sum + (1 << (shift - 1))) >> shift;
+                if (flatness <= flatThreshold)
+                {
+                    bool wide = size == 16 && IsOuterFlat(pixels, origin, step, p0, q0, flatThreshold);
+                    int taps = wide ? 6 : chroma ? 2 : 3;
+                    FilterFlat(pixels, origin, step, taps, wide || chroma, wide ? 4 : 3);
+                    return;
+                }
             }
-            for (int index = -taps; index < taps; index++) { pixels[origin + index * step] = T.CreateTruncating(filtered[index + taps]); }
+            Narrow(pixels, origin, step, difference > threshold, p1, p0, q0, q1, center);
+        }
+
+        private static bool IsOuterFlat<T>(ReadOnlySpan<T> pixels, int origin, int step, int p0, int q0, int threshold)
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            for (int index = 4; index < 7; index++)
+            {
+                int p = int.CreateTruncating(pixels[origin - (index + 1) * step]);
+                int q = int.CreateTruncating(pixels[origin + index * step]);
+                if (Math.Abs(p - p0) > threshold || Math.Abs(q - q0) > threshold) { return false; }
+            }
+            return true;
+        }
+
+        private static void FilterFlat<T>(Span<T> pixels, int origin, int step, int taps, bool doubleNeighbors, int shift)
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            Span<int> samples = stackalloc int[2 * taps + 2];
+            int destination = origin - taps * step;
+            int source = destination - step;
+            for (int index = 0; index < samples.Length; index++, source += step)
+            {
+                samples[index] = int.CreateTruncating(pixels[source]);
+            }
+            int sum = samples[0] * taps + (1 << (shift - 1));
+            for (int index = 1; index <= taps + 1; index++)
+            {
+                sum += samples[index];
+            }
+            int last = samples.Length - 1;
+            for (int center = 1; center < last; center++)
+            {
+                int weighted = sum + samples[center];
+                if (doubleNeighbors)
+                {
+                    weighted += samples[center - 1] + samples[center + 1];
+                }
+                pixels[destination] = T.CreateTruncating(weighted >> shift);
+                destination += step;
+                sum += samples[Math.Min(center + taps + 1, last)] - samples[Math.Max(center - taps, 0)];
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

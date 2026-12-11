@@ -15,14 +15,14 @@ namespace Mediana.Codecs.Hevc
         public DecodedPicture(SequenceParameters sequence)
         {
             Sequence = sequence;
-            Luma = new SamplePlane(sequence.Width, sequence.Height, sequence.BitDepth);
+            Luma = new SamplePlane(sequence.Width, sequence.Height, sequence.LumaBitDepth);
             bool initialized = false;
             try
             {
                 if (sequence.ChromaFormat != 0)
                 {
-                    Cb = new SamplePlane(sequence.Width / sequence.SubWidthC, sequence.Height / sequence.SubHeightC, sequence.BitDepth);
-                    Cr = new SamplePlane(sequence.Width / sequence.SubWidthC, sequence.Height / sequence.SubHeightC, sequence.BitDepth);
+                    Cb = new SamplePlane(sequence.Width / sequence.SubWidthC, sequence.Height / sequence.SubHeightC, sequence.ChromaBitDepth);
+                    Cr = new SamplePlane(sequence.Width / sequence.SubWidthC, sequence.Height / sequence.SubHeightC, sequence.ChromaBitDepth);
                 }
 
                 initialized = true;
@@ -41,20 +41,19 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(sequence); ArgumentNullException.ThrowIfNull(allocator);
             Sequence = sequence;
-            int bytesPerSample = (sequence.BitDepth + 7) / 8;
-            int lumaBytes = checked(sequence.Width * sequence.Height * bytesPerSample);
-            int chromaBytes = sequence.ChromaFormat == 0 ? 0 : checked((sequence.Width / sequence.SubWidthC) * (sequence.Height / sequence.SubHeightC) * bytesPerSample);
+            int lumaBytes = checked(sequence.Width * sequence.Height * ((sequence.LumaBitDepth + 7) / 8));
+            int chromaWidth = sequence.Width / sequence.SubWidthC;
+            int chromaHeight = sequence.Height / sequence.SubHeightC;
+            int chromaBytes = sequence.ChromaFormat == 0 ? 0 : checked(chromaWidth * chromaHeight * ((sequence.ChromaBitDepth + 7) / 8));
             bool initialized = false;
             try
             {
                 writablePixels = allocator.Allocate(checked(lumaBytes + 2 * chromaBytes));
-                Luma = new(sequence.Width, sequence.Height, sequence.BitDepth, writablePixels.Memory[..lumaBytes]);
+                Luma = new(sequence.Width, sequence.Height, sequence.LumaBitDepth, writablePixels.Memory[..lumaBytes]);
                 if (sequence.ChromaFormat != 0)
                 {
-                    Cb = new(sequence.Width / sequence.SubWidthC, sequence.Height / sequence.SubHeightC,
-                        sequence.BitDepth, writablePixels.Memory.Slice(lumaBytes, chromaBytes));
-                    Cr = new(sequence.Width / sequence.SubWidthC, sequence.Height / sequence.SubHeightC,
-                        sequence.BitDepth, writablePixels.Memory.Slice(lumaBytes + chromaBytes, chromaBytes));
+                    Cb = new(chromaWidth, chromaHeight, sequence.ChromaBitDepth, writablePixels.Memory.Slice(lumaBytes, chromaBytes));
+                    Cr = new(chromaWidth, chromaHeight, sequence.ChromaBitDepth, writablePixels.Memory.Slice(lumaBytes + chromaBytes, chromaBytes));
                 }
                 initialized = true;
             }

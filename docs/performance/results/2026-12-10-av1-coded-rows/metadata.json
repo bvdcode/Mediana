@@ -1,0 +1,561 @@
+{
+  "revision": "acc71d6f",
+  "mediana_sha256": "71e4a6c620023e3a87a265209a1de6b2b2145dc98a43fa980cca108f546f2c39",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-uvg-bosphorus-coded-rows-before",
+      "input": "bosphorus-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (bosphorus-av1-main8.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "id": "av1-decode-uvg-bosphorus-coded-rows",
+      "input": "bosphorus-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (bosphorus-av1-main8.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "id": "av1-decode-foreman-coded-rows-before",
+      "input": "foreman-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (foreman-av1-main8.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "id": "av1-decode-foreman-coded-rows",
+      "input": "foreman-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (foreman-av1-main8.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "id": "av1-decode-motion-main10-coded-rows-before",
+      "input": "motion-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (motion-av1-main10.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    },
+    {
+      "id": "av1-decode-motion-main10-coded-rows",
+      "input": "motion-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (motion-av1-main10.mp4); coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    },
+    {
+      "id": "av1-decode-xiph-hearthstone-high-rgb-coded-rows-before",
+      "input": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "output_extension": ".framehash",
+      "description": "Decode 300 Xiph Hearthstone 720p30 pictures from MP4 to native gbrp10le frame hashes; coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    },
+    {
+      "id": "av1-decode-xiph-hearthstone-high-rgb-coded-rows",
+      "input": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "output_extension": ".framehash",
+      "description": "Decode 300 Xiph Hearthstone 720p30 pictures from MP4 to native gbrp10le frame hashes; coded coefficient rows",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gbrp10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    },
+    {
+      "id": "avif-uvg-4k-nearest-coded-rows-before",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; nearest; coded coefficient rows",
+      "mediana": {
+        "tool": "mediana_heif",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before_heif",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "id": "avif-uvg-4k-nearest-coded-rows",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; nearest; coded coefficient rows",
+      "mediana": {
+        "tool": "mediana_heif",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "id": "avif-uvg-4k-bilinear-coded-rows-before",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; bilinear; coded coefficient rows",
+      "mediana": {
+        "tool": "mediana_heif",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before_heif",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "id": "avif-uvg-4k-bilinear-coded-rows",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; bilinear; coded coefficient rows",
+      "mediana": {
+        "tool": "mediana_heif",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-uvg-bosphorus-coded-rows-before",
+      "filename": "bosphorus-av1-main8.mp4",
+      "bytes": 1424433,
+      "sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "case": "av1-decode-uvg-bosphorus-coded-rows",
+      "filename": "bosphorus-av1-main8.mp4",
+      "bytes": 1424433,
+      "sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "case": "av1-decode-foreman-coded-rows-before",
+      "filename": "foreman-av1-main8.mp4",
+      "bytes": 1328824,
+      "sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "case": "av1-decode-foreman-coded-rows",
+      "filename": "foreman-av1-main8.mp4",
+      "bytes": 1328824,
+      "sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "case": "av1-decode-motion-main10-coded-rows-before",
+      "filename": "motion-av1-main10.mp4",
+      "bytes": 1447755,
+      "sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    },
+    {
+      "case": "av1-decode-motion-main10-coded-rows",
+      "filename": "motion-av1-main10.mp4",
+      "bytes": 1447755,
+      "sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    },
+    {
+      "case": "av1-decode-xiph-hearthstone-high-rgb-coded-rows-before",
+      "filename": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "bytes": 4845087,
+      "sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    },
+    {
+      "case": "av1-decode-xiph-hearthstone-high-rgb-coded-rows",
+      "filename": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "bytes": 4845087,
+      "sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    },
+    {
+      "case": "avif-uvg-4k-nearest-coded-rows-before",
+      "filename": "bosphorus-2160p10.avif",
+      "bytes": 139982,
+      "sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "case": "avif-uvg-4k-nearest-coded-rows",
+      "filename": "bosphorus-2160p10.avif",
+      "bytes": 139982,
+      "sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "case": "avif-uvg-4k-bilinear-coded-rows-before",
+      "filename": "bosphorus-2160p10.avif",
+      "bytes": 139982,
+      "sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "case": "avif-uvg-4k-bilinear-coded-rows",
+      "filename": "bosphorus-2160p10.avif",
+      "bytes": 139982,
+      "sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    }
+  ]
+}

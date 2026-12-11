@@ -9,6 +9,20 @@ namespace Mediana.Codecs.H264
         private static ReadOnlySpan<int> ScaleOdd => [16, 18, 20, 23, 25, 29];
         private static ReadOnlySpan<int> ScaleMixed => [13, 14, 16, 18, 20, 23];
 
+        internal static int DefaultLevelScale4x4(int qp, int position)
+        {
+            int index = qp % 6;
+            int parity = (position & 1) + ((position >> 2) & 1);
+            int scale = parity switch
+            {
+                0 => ScaleEven[index],
+                1 => ScaleMixed[index],
+                2 => ScaleOdd[index],
+                _ => throw new ArgumentOutOfRangeException(nameof(position))
+            };
+            return scale << (qp / 6);
+        }
+
         public static int ChromaQp(int lumaQp, int offset)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(lumaQp);

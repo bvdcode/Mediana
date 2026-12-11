@@ -22,6 +22,27 @@ namespace Mediana.Containers.MpegTs
         public ContainerInfo Info { get; } = info;
         public IReadOnlyList<EncodedStreamInfo> Streams { get; } = Array.AsReadOnly(new[] { stream });
 
+        internal static async ValueTask<int> ReadOpeningAsync(IByteSource source, Memory<byte> opening,
+            Func<ReadOnlySpan<byte>, bool> recognizes, CancellationToken cancellationToken)
+        {
+            int read = 0;
+            while (read < opening.Length && !recognizes(opening.Span[..read]))
+            {
+                int count = await source.ReadAsync(opening[read..], cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if ((uint)count > (uint)(opening.Length - read))
+                {
+                    throw new InvalidDataException("The source returned an invalid read length.");
+                }
+                if (count == 0)
+                {
+                    break;
+                }
+                read += count;
+            }
+            return read;
+        }
+
         public StreamMetadata? GetStreamMetadata(int streamIndex)
         {
             ObjectDisposedException.ThrowIf(disposed, this);

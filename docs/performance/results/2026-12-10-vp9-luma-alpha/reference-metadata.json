@@ -1,0 +1,352 @@
+{
+  "revision": "8391f718",
+  "mediana_sha256": "5dd7534f59e6cc4cf324088f60986722f86d784ef9e870946bf4caac06a44edb",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp9-luma-park-town-vp9-alpha",
+      "description": "Xiph Park Joy and Old Town Cross VP9 alpha, 720p50",
+      "input": "park-town-vp9-alpha.webm",
+      "input_sha256": "2bd8eaee82b19ee6d109607991cab63d1f16fdb4357aabd8f012da7cb2ca2e2b",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    },
+    {
+      "id": "vp9-luma-crowd-ducks-vp9-alpha",
+      "description": "Xiph Crowd Run and Ducks Take Off VP9 alpha, 1080p50",
+      "input": "crowd-ducks-vp9-alpha.webm",
+      "input_sha256": "edaf9b0822d0038d90266b8d69de3d9d31e1fca7adf5c08b21ec57ebabef0190",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    },
+    {
+      "id": "vp9-luma-ducks-parkrun-vp9-alpha",
+      "description": "Xiph Ducks Take Off and Park Run VP9 alpha, 300 pictures at 720p50",
+      "input": "ducks-parkrun-vp9-alpha.webm",
+      "input_sha256": "5f43c1deb6fa9ec391a9f9f34d3acd031c033c7a09591cba99a4d132e3836fd4",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "output": "{output}",
+        "environment": {}
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx-vp9",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "output": "{output}",
+        "environment": {}
+      }
+    },
+    {
+      "id": "vp9-luma-foreman-p1",
+      "input": "foreman-p1.webm",
+      "output_extension": ".framehash",
+      "description": "Foreman, 300 frames, 352x288, 8-bit 4:4:4",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "reference_pcm_order": [],
+      "input_sha256": "2c3e954dad56388e8cad3026939cec78a5674c69148753bcc892719a0f8180e4"
+    },
+    {
+      "id": "vp9-luma-bosphorus-p2",
+      "input": "bosphorus-p2.webm",
+      "output_extension": ".framehash",
+      "description": "UVG Bosphorus, 120 frames, 1920x1080, 10-bit 4:2:0",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "reference_pcm_order": [],
+      "input_sha256": "c7930ebb1a622b889d5d14426565ba9419df850a3cb3d26b785ef8fbebf0b963"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp9-luma-park-town-vp9-alpha",
+      "filename": "park-town-vp9-alpha.webm",
+      "bytes": 9365208,
+      "sha256": "2bd8eaee82b19ee6d109607991cab63d1f16fdb4357aabd8f012da7cb2ca2e2b"
+    },
+    {
+      "case": "vp9-luma-crowd-ducks-vp9-alpha",
+      "filename": "crowd-ducks-vp9-alpha.webm",
+      "bytes": 26486039,
+      "sha256": "edaf9b0822d0038d90266b8d69de3d9d31e1fca7adf5c08b21ec57ebabef0190"
+    },
+    {
+      "case": "vp9-luma-ducks-parkrun-vp9-alpha",
+      "filename": "ducks-parkrun-vp9-alpha.webm",
+      "bytes": 61559676,
+      "sha256": "5f43c1deb6fa9ec391a9f9f34d3acd031c033c7a09591cba99a4d132e3836fd4"
+    },
+    {
+      "case": "vp9-luma-foreman-p1",
+      "filename": "foreman-p1.webm",
+      "bytes": 868828,
+      "sha256": "2c3e954dad56388e8cad3026939cec78a5674c69148753bcc892719a0f8180e4"
+    },
+    {
+      "case": "vp9-luma-bosphorus-p2",
+      "filename": "bosphorus-p2.webm",
+      "bytes": 3756207,
+      "sha256": "c7930ebb1a622b889d5d14426565ba9419df850a3cb3d26b785ef8fbebf0b963"
+    }
+  ]
+}

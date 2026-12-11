@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers;
 using System.Buffers.Binary;
 
 namespace Mediana.Formats.Video
 {
     internal struct H264NalReader
     {
-        internal static ReadOnlySpan<byte> StartCode => [0, 0, 1];
+        internal static ReadOnlySpan<byte> StartCode => AnnexBNalReader.StartCode;
 
-        internal static bool StartsWithAnnexB(ReadOnlySpan<byte> data)
-        {
-            int start = data.IndexOf(StartCode);
-            return start >= 0 && data[..start].IndexOfAnyExcept((byte)0) < 0;
-        }
+        internal static bool StartsWithAnnexB(ReadOnlySpan<byte> data) => AnnexBNalReader.StartsWithAnnexB(data);
 
         private readonly ReadOnlyMemory<byte> data;
         private readonly int lengthSize;
@@ -77,24 +74,11 @@ namespace Mediana.Formats.Video
 
         private ReadOnlyMemory<byte> ReadAnnexB()
         {
-            ReadOnlySpan<byte> prefix = StartCode;
-            ReadOnlySpan<byte> remaining = data.Span[offset..];
-            int startCode = remaining.IndexOf(prefix);
-            if (startCode < 0 || remaining[..startCode].IndexOfAnyExcept((byte)0) >= 0)
+            if (AnnexBNalReader.Read(data.Span, ref offset, complete: true, out Range unit) != OperationStatus.Done)
             {
-                throw new InvalidDataException("The H.264 Annex B start code is missing.");
+                throw new InvalidDataException("The H.264 Annex B start code or NAL unit is missing.");
             }
-            int start = offset + startCode + prefix.Length;
-            ReadOnlySpan<byte> nalAndRest = data.Span[start..];
-            int next = nalAndRest.IndexOf(prefix);
-            int end = next < 0 ? data.Length : start + next;
-            int bytes = data.Span[start..end].TrimEnd((byte)0).Length;
-            if (bytes == 0)
-            {
-                throw new InvalidDataException("The H.264 Annex B NAL unit is empty.");
-            }
-            offset = end;
-            return data.Slice(start, bytes);
+            return data[unit];
         }
     }
 }

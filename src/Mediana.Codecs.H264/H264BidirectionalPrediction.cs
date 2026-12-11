@@ -24,7 +24,7 @@ namespace Mediana.Codecs.H264
             H264MacroblockPredictionContext context = H264MacroblockPredictionContext.Create(target, x, y);
             Span<byte> scratch = width == 16 ? [] : stackalloc byte[target.LumaMacroblockBytes];
             Span<byte> second = reference0 is not null && reference1 is not null ? stackalloc byte[target.LumaMacroblockBytes] : [];
-            for (int plane = 0; plane < 3; plane++)
+            for (int plane = 0; plane < target.PlaneCount; plane++)
             {
                 H264PredictionPartition partition = new(target, plane, x, y, width, height, prediction);
                 Span<byte> samples = partition.PackedSamples(scratch);

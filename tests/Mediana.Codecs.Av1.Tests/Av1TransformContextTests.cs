@@ -37,6 +37,26 @@ namespace Mediana.Codecs.Av1.Tests
         }
 
         [Fact]
+        public void CoefficientScanPrefixesCoverTheirLastCodedRow()
+        {
+            for (int index = 0; index < Av1TransformSize.Count; index++)
+            {
+                Av1TransformSize size = Av1TransformSize.FromIndex(index);
+                ReadOnlySpan<ushort> scan = Av1CoefficientTables.Scan(size.CodedWidth, size.CodedHeight);
+                int defaultRow = 0;
+                int columnMajorRow = 0;
+                for (int ordinal = 0; ordinal < scan.Length; ordinal++)
+                {
+                    defaultRow = Math.Max(defaultRow, scan[ordinal] / size.CodedWidth);
+                    columnMajorRow = Math.Max(columnMajorRow, ordinal % size.CodedHeight);
+                    Assert.Equal(defaultRow + 1, Av1CoefficientTables.CodedRows(size, 0, ordinal + 1));
+                    Assert.Equal(columnMajorRow + 1, Av1CoefficientTables.CodedRows(size, 1, ordinal + 1));
+                    Assert.Equal(ordinal / size.CodedWidth + 1, Av1CoefficientTables.CodedRows(size, 2, ordinal + 1));
+                }
+            }
+        }
+
+        [Fact]
         public void TransformMetadataUsesTheExistingMotionGridExtent()
         {
             Assert.Equal(16, Unsafe.SizeOf<Av1MotionBlock>());

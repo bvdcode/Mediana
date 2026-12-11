@@ -20,7 +20,7 @@ namespace Mediana.Tests
                 ReadOnlySpan<int> offsets = HevcCabacInitialization.GetOffsets(type).Span;
                 CabacContext[] contexts = new CabacContext[offsets[^1]];
                 HevcCabacInitialization.Initialize(contexts, type, qp);
-                if (groups != offsets.Length - 1) { throw new InvalidDataException("The HEVC context group count differs."); }
+                VerifyRangeExtensionContexts(groups, offsets, contexts, type, qp);
                 for (int group = 0; group < groups; group++)
                 {
                     int count = input.ReadInt32();
@@ -59,6 +59,47 @@ namespace Mediana.Tests
             }
             if (file.ReadByte() != -1) { throw new InvalidDataException("The HEVC reference has trailing data."); }
             return total;
+        }
+
+        private static void VerifyRangeExtensionContexts(int referenceGroups, ReadOnlySpan<int> offsets,
+            ReadOnlySpan<CabacContext> contexts, int type, int qp)
+        {
+            ReadOnlySpan<int> lengths = [1, 1, 8, 2, 2, 2, 2];
+            if (referenceGroups != (int)CabacElement.ChromaQpOffsetFlag ||
+                offsets.Length != referenceGroups + lengths.Length + 1)
+            {
+                throw new InvalidDataException("The HEVC context group count differs.");
+            }
+            for (int i = 0; i < lengths.Length; i++)
+            {
+                int group = referenceGroups + i;
+                if (offsets[group + 1] - offsets[group] != lengths[i])
+                {
+                    throw new InvalidDataException("The HEVC range extension context group size differs.");
+                }
+            }
+            foreach (CabacContext context in contexts[offsets[referenceGroups]..offsets[(int)CabacElement.TransformSkipSignificantCoefficient]])
+            {
+                if (context.State != 0 || !context.MostProbableSymbol)
+                {
+                    throw new InvalidDataException("The HEVC range extension context does not start at initialization value 154.");
+                }
+            }
+            ReadOnlySpan<int> initValues = type == 0 ? [141, 111, 139, 139, 139, 139] : [140, 140, 139, 139, 139, 139];
+            ReadOnlySpan<CabacContext> extended = contexts[offsets[(int)CabacElement.TransformSkipSignificantCoefficient]..];
+            for (int i = 0; i < initValues.Length; i++)
+            {
+                int value = initValues[i];
+                int slope = ((value >> 4) * 5) - 45;
+                int intercept = ((value & 15) * 8) - 16;
+                int initial = Math.Clamp(((slope * Math.Clamp(qp, 0, 51)) >> 4) + intercept, 1, 126);
+                bool mps = initial >= 64;
+                int state = mps ? initial - 64 : 63 - initial;
+                if (extended[i].State != state || extended[i].MostProbableSymbol != mps)
+                {
+                    throw new InvalidDataException("An HEVC transform skip or RDPCM context has an incorrect initialization.");
+                }
+            }
         }
 
         private static void Decode(HevcCabacReader reader, ReadOnlySpan<byte> operations)

@@ -8,7 +8,7 @@ using Mediana.Formats;
 
 namespace Mediana.Codecs.Vp8
 {
-    /// <summary>Decodes complete VP8 coded frames into shared planar YUV420 storage.
+    /// <summary>Decodes complete VP8 coded frames into planar YUV420 or YUVA420 storage.
     /// Hidden pictures update reference state without producing output. A keyframe is required after reset.</summary>
     public class Vp8DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
@@ -19,6 +19,7 @@ namespace Mediana.Codecs.Vp8
         {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Kind != MediaKind.Video || stream.CodecId != CodecId) { return "The stream is not VP8 video."; }
+            if (stream.Format == StreamFormats.Vp8WithAlpha) { return null; }
             return StreamFormats.Vp8.GetUnsupportedReason(stream.Format);
         }
 
@@ -32,7 +33,7 @@ namespace Mediana.Codecs.Vp8
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
         {
             if (GetUnsupportedReason(stream) is string reason) { throw new NotSupportedException(reason); }
-            return new Vp8RandomAccessInspector(stream.StreamIndex);
+            return new Vp8RandomAccessInspector(stream.StreamIndex, stream.Format == StreamFormats.Vp8WithAlpha);
         }
     }
 }

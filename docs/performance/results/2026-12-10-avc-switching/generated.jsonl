@@ -1,0 +1,4 @@
+{"fixture": "switching-primary.h264", "frames": 8, "encoded_sha256": "49768b0da0cfe4ee5f107499356d41da9722926c2e489f41ce106e03e97027c6", "native_yuv_sha256": "9a6e4993cb8a2939f91d433d5e03d260a937868522dd226609a7fc9edf4a0977"}
+{"fixture": "switching-secondary.h264", "frames": 8, "encoded_sha256": "9cad21c56f0d2818dc2c9928b225d29627cbd6501d5208d2103b40e2c8915237", "native_yuv_sha256": "c5dc303e6410df196a3d6e9764e1efb88f444995afe756ee85b7f77d9c8ba056"}
+{"fixture": "switching-si.h264", "frames": 8, "encoded_sha256": "84bdf05d00c223482c8587d648bb69a84050113962970379166fd626298a8957", "native_yuv_sha256": "f25d95bae531697c5dd123a0af80be1ac9e80ec9cddf6f8b713733ea31305750"}
+{"fixture": "switching-si-constrained.h264", "frames": 8, "encoded_sha256": "cbdf2882129fb5f1bb63c375e3065c4365d5cb74ccd3b51f4e27909f9f0d6206", "native_yuv_sha256": "9c0027560063047b2d0d728a83ca55ff9ce6d78f69c221ebe06c8adb5303267d"}

@@ -3,5 +3,6 @@
 
 namespace Mediana.Codecs.Hevc
 {
-    internal record HevcAccessUnit(HevcConfiguration Configuration, IReadOnlyList<HevcSliceHeader> Slices, bool EndSequence, bool EndStream);
+    internal record HevcAccessUnit(HevcConfiguration Configuration, IReadOnlyList<HevcSliceHeader> Slices,
+        bool EndSequence, bool EndStream, bool ContainsOtherLayerPicture);
 }

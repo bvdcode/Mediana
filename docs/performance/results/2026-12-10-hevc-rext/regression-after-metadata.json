@@ -1,0 +1,90 @@
+{
+  "revision": "0e5666f5",
+  "mediana_sha256": "93b098deecd5c8191c8ed10d76236fb6f93b38198863640ae67baa2b4eb0cb49",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-annexb-decode-fate-main-dslice",
+      "input": "DSLICE_B_HHI_5.bit",
+      "output_extension": ".framehash",
+      "description": "FATE Main dependent WPP, 50 pictures at 1920x1080",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "db582f1181f3b8ed3beeb32246a1a99123700dbdc3d3be4e1797032fcd46c486"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-annexb-decode-fate-main-dslice",
+      "filename": "DSLICE_B_HHI_5.bit",
+      "bytes": 379617,
+      "sha256": "db582f1181f3b8ed3beeb32246a1a99123700dbdc3d3be4e1797032fcd46c486"
+    }
+  ]
+}

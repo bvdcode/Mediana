@@ -73,4 +73,15 @@ all 17, with chroma differences on 13. The following
 [MBAFF chroma DC comparison](../2026-12-06-avc-mbaff-chroma-dc/README.md)
 records the fix and the complete inventory recheck.
 
+The [monochrome comparison](../2026-12-10-avc-monochrome/README.md) verifies
+all three monochrome inputs and rechecks the 189 previously matching streams.
+The [frame number gap comparison](../2026-12-10-avc-frame-number-gaps/README.md)
+verifies the three original TANDBERG inputs across all picture order count types.
+The [slice group comparison](../2026-12-10-avc-fmo/README.md) verifies the three
+original FMO inputs against JM and their packaged YUV. These follow-up checks
+are included in the [SP and SI report](../2026-12-10-avc-switching/README.md).
+It verifies 200 of the 201 input streams on one build, including the original
+SP streams against JM. The [auxiliary alpha report](../2026-12-10-avc-alpha/README.md)
+verifies the final original input and rechecks the previous 200 on the same build.
+
 [Inventory by archive member](inventory.jsonl)

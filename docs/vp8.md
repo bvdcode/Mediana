@@ -15,10 +15,20 @@ their common precedence. Reserved bitstream versions and color spaces are
 rejected.
 
 The shared Matroska reader accepts both `matroska` and `webm` document types
-and maps `V_VP8` without requiring CodecPrivate. Unsupported alpha or stereo
-track presentation remains outside this mapping. The CLI registers the
-same public decoder used by library clients. The IVF files in the test
-corpus supply coded packets; an IVF container reader is a separate feature.
+and maps `V_VP8` without requiring CodecPrivate. IVF also supplies complete
+VP8 coded-frame packets. The CLI registers the same decoder as library clients.
+
+WebM with `AlphaMode=1` uses `StreamFormats.Vp8WithAlpha`. The decoder reads
+the coded alpha plane from `EncodedAlphaPlane.Kind` and maintains separate
+VP8 reference state for color and alpha. The visible output is planar
+`VideoPixelFormat.Yuva420P8` with straight alpha. Each displayed color picture
+requires a matching displayed alpha picture in this representation. An indexed
+restart verifies independent coded frames for both layers. The color planes
+are reconstructed in the output allocation, and the fourth plane receives
+the luma samples from the alpha decoder. Alpha reference surfaces store only
+luma. The decoder consumes the chroma coefficient syntax and preserves its
+effect on luma filtering.
+[WebM alpha channel](https://wiki.webmproject.org/alpha-channel)
 
 Correctness checks compare every visible YUV sample against independent
 native decoding on eight synthetic streams: versions 0–3, odd dimensions,
@@ -33,6 +43,19 @@ corpus and do not establish conformance for every possible VP8 stream.
 - [Reconstruction corpus](../tests/Mediana.Tests/Data/Vp8/README.md)
 
 ## Complete decode performance
+
+[Loop filtering on FATE and Xiph](performance/results/2026-12-10-vp8-loop-filter/README.md)
+compares eight-lane SIMD edge filtering with the previous scalar filter.
+Vertical edges use the shared x86 byte transpose. Both builds retain
+the original YUV and YUVA samples.
+
+[Sub-pixel prediction on FATE and Xiph](performance/results/2026-12-10-vp8-motion/README.md)
+compares the four-lane SIMD predictor with the earlier scalar predictor on
+opaque and alpha video, including 720p50 and 1080p50.
+
+[FATE and Xiph alpha measurements](performance/results/2026-12-10-vp8-luma-alpha/README.md)
+compare full process costs and native output before and after luma-only alpha
+reconstruction, with a two-thread libvpx reference.
 
 [December 1 results](performance/results/2026-12-01-video-codecs/README.md)
 compare three complete VP8 decodes with FFmpeg 6.1.1 on .NET 11 Native AOT.

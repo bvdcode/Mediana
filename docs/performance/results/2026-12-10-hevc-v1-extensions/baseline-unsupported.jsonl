@@ -1,0 +1,2 @@
+{"input": "PS_A_VIDYO_3.bit", "revision": "9efcfcdf", "output_frames": 0, "diagnostic": "Unhandled exception. Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC picture extensions"}
+{"input": "EXT_A_ericsson_3.bit", "revision": "9efcfcdf", "output_frames": 0, "diagnostic": "Unhandled exception. Mediana.Codecs.Hevc.UnsupportedHevcFeatureException: Unsupported HEVC feature: HEVC sequence extensions"}

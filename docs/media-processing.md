@@ -169,7 +169,7 @@ to the same decoding pipeline used by file operations and requested HLS windows.
 
 ## Encoded MP4 fragments
 
-`Mp4EncodedFragmentWriter` writes shared AVC/HEVC video and AAC-LC audio initialization
+`Mp4EncodedFragmentWriter` writes shared AVC, HEVC or AV1 video and AAC-LC audio initialization
 and media fragments. `Mp4VideoTrackDefinition` and `Mp4AudioTrackDefinition` carry
 separate stream and MP4 track identities. `Mp4EncodedFragmentPacketWriter` implements
 the same container-writer contract consumed by `MediaProcessingSession`; it retains

@@ -5,10 +5,11 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Vp9
 {
-    internal static class Vp9SubpixelFilter
+    internal static partial class Vp9SubpixelFilter
     {
         private const int TapCount = 8;
         private const int Center = 3;
@@ -103,7 +104,11 @@ namespace Mediana.Codecs.Vp9
         {
             source = source[..(output.Length + (TapCount - 1) * tapStep)];
             int column = 0;
-            if (Vector128.IsHardwareAccelerated && (typeof(T) == typeof(byte) || typeof(T) == typeof(ushort)))
+            if (Sse2.IsSupported && (typeof(T) == typeof(byte) || typeof(T) == typeof(ushort)))
+            {
+                column = ApplyX86(source, output, tapStep, coefficients, maximum);
+            }
+            else if (Vector128.IsHardwareAccelerated && (typeof(T) == typeof(byte) || typeof(T) == typeof(ushort)))
             {
                 ref T samples = ref MemoryMarshal.GetReference(source);
                 ref T destination = ref MemoryMarshal.GetReference(output);

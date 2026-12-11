@@ -1,0 +1,100 @@
+{
+  "revision": "053d4eb8",
+  "mediana_sha256": "bf444bbea3b6b327c24a794c464aaecf08d9f74c15fce4aba6e3d86e908cbef8",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-fate-decode-v1-pps",
+      "input": "PS_A_VIDYO_3.bit",
+      "description": "Complete FATE 25-picture Main stream with HEVC version 1 PPS extension data",
+      "output_extension": ".bin",
+      "input_sha256": "6ab5194e7d9931e8618661f19f474ebb9f332705debdc7a85da900e22d8f2e13",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm10",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-fate-decode-v1-sps-pps",
+      "input": "EXT_A_ericsson_3.bit",
+      "description": "Complete FATE three-picture Main stream with HEVC version 1 SPS and PPS extension data",
+      "output_extension": ".bin",
+      "input_sha256": "63f4532b481122f883d355d2d5d9a54b850a1dac3363385e0d2bfb63fedfc3dc",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm10",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-fate-decode-v1-pps",
+      "filename": "PS_A_VIDYO_3.bit",
+      "bytes": 17058,
+      "sha256": "6ab5194e7d9931e8618661f19f474ebb9f332705debdc7a85da900e22d8f2e13"
+    },
+    {
+      "case": "hevc-fate-decode-v1-sps-pps",
+      "filename": "EXT_A_ericsson_3.bit",
+      "bytes": 27620,
+      "sha256": "63f4532b481122f883d355d2d5d9a54b850a1dac3363385e0d2bfb63fedfc3dc"
+    }
+  ],
+  "reference": {
+    "version": "HM 10.0",
+    "source": "https://vcgit.hhi.fraunhofer.de/jvet/HM/-/archive/HM-10.0/HM-HM-10.0.tar.gz",
+    "source_sha256": "173f48087b71186af81c5eb696320698b27483af5b5f1d9b173431c6d7bfbcdd",
+    "compiler": "GCC 13.3.0",
+    "executable_sha256": "cf0f986899aeec56a471a0c531beb500a7e666e211dfd84304914b246fc3031a"
+  }
+}

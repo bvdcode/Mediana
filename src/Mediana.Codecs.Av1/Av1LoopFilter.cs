@@ -16,65 +16,76 @@ namespace Mediana.Codecs.Av1
             {
                 throw new ArgumentException("The AV1 loop-filter buffers have invalid extents.");
             }
+            int coefficientShift = Av1LoopFilterKernel.CoefficientShift<T>(bitDepth);
             int planes = sequence.Monochrome ? 1 : 3;
             for (int plane = 0; plane < planes; plane++)
             {
                 if ((plane == 1 && parameters.U == 0) || (plane == 2 && parameters.V == 0)) { continue; }
-                int subX = sequence.PlaneShiftX(plane);
-                int subY = sequence.PlaneShiftY(plane);
-                int stepX = 1 << subX;
-                int stepY = 1 << subY;
-                for (int pass = 0; pass < 2; pass++)
-                {
-                    for (int row = 0; row < sequence.MiRows; row += stepY)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        for (int column = 0; column < sequence.MiColumns; column += stepX)
-                        {
-                            Edge(pixels, sequence, parameters, blocks, plane, pass, row, column, subX, subY, segmentation, bitDepth);
-                        }
-                    }
-                }
+                int stride = sequence.PlaneStride(plane);
+                Span<T> samples = pixels.Slice(sequence.PlaneOffset(plane), stride * sequence.PlaneStorageHeight(plane));
+                FilterPass(samples, stride, sequence, parameters, blocks, plane, vertical: true, segmentation,
+                    coefficientShift, cancellationToken);
+                FilterPass(samples, stride, sequence, parameters, blocks, plane, vertical: false, segmentation,
+                    coefficientShift, cancellationToken);
             }
         }
 
-        private static void Edge<T>(Span<T> pixels, Av1SequenceHeader sequence, Av1LoopFilterParameters parameters,
-            ReadOnlySpan<Av1FilterBlock> blocks, int plane, int pass, int row, int column, int subX, int subY, Av1Segmentation segmentation,
-            int bitDepth) where T : unmanaged, IBinaryInteger<T>
+        private static void FilterPass<T>(Span<T> pixels, int stride, Av1SequenceHeader sequence,
+            Av1LoopFilterParameters parameters, ReadOnlySpan<Av1FilterBlock> blocks, int plane, bool vertical,
+            Av1Segmentation segmentation, int coefficientShift, CancellationToken cancellationToken)
+            where T : unmanaged, IBinaryInteger<T>
         {
-            int x = column * 4;
-            int y = row * 4;
-            if (x >= sequence.Width || y >= sequence.Height || (pass == 0 && x == 0) || (pass == 1 && y == 0)) { return; }
-            row |= subY;
-            column |= subX;
-            int previousRow = row - (pass << subY);
-            int previousColumn = column - ((1 - pass) << subX);
-            Av1FilterBlock current = blocks[row * sequence.MiColumns + column];
-            Av1FilterBlock previous = blocks[previousRow * sequence.MiColumns + previousColumn];
-            Av1TransformSize transform = Av1TransformSize.FromIndex(current.Transform(plane));
-            Av1TransformSize previousTransform = Av1TransformSize.FromIndex(previous.Transform(plane));
-            int planeX = x >> subX;
-            int planeY = y >> subY;
-            int coordinate = pass == 0 ? planeX : planeY;
-            int transformExtent = pass == 0 ? transform.Width : transform.Height;
-            if (coordinate % transformExtent != 0) { return; }
-            int blockExtent = Math.Max(4, pass == 0 ? (current.Width4 * 4) >> subX : (current.Height4 * 4) >> subY);
-            if (coordinate % blockExtent != 0 && current.Skip && current.Reference != 0) { return; }
-            int level = parameters.Level(plane, pass, current, segmentation);
-            if (level == 0) { level = parameters.Level(plane, pass, previous, segmentation); }
-            if (level == 0) { return; }
+            int subX = sequence.PlaneShiftX(plane);
+            int subY = sequence.PlaneShiftY(plane);
+            int width = sequence.PlaneVisibleWidth(plane);
+            int height = sequence.PlaneVisibleHeight(plane);
+            int miColumns = sequence.MiColumns;
+            int blockRowStep = miColumns << subY;
+            int blockColumnStep = 1 << subX;
+            int previousOffset = vertical ? blockColumnStep : blockRowStep;
+            int across = vertical ? 1 : stride;
+            int along = vertical ? stride : 1;
+            bool chroma = plane != 0;
+            int largestFilter = chroma ? 8 : 16;
+            int index = Av1LoopFilterParameters.FilterIndex(plane, vertical ? 0 : 1);
+            int baseLevel = parameters.BaseLevel(index);
             int shift = parameters.Sharpness switch { > 4 => 2, > 0 => 1, _ => 0 };
-            int limit = parameters.Sharpness > 0 ? Math.Clamp(level >> shift, 1, 9 - parameters.Sharpness) : Math.Max(1, level);
-            int boundaryLimit = 2 * (level + 2) + limit;
-            int previousExtent = pass == 0 ? previousTransform.Width : previousTransform.Height;
-            int filterSize = Math.Min(plane == 0 ? 16 : 8, Math.Min(transformExtent, previousExtent));
-            int stride = sequence.PlaneStride(plane);
-            int offset = sequence.PlaneOffset(plane) + planeY * stride + planeX;
-            int across = pass == 0 ? 1 : stride;
-            int along = pass == 0 ? stride : 1;
-            for (int index = 0; index < 4; index++)
+            int maxLimit = parameters.Sharpness > 0 ? 9 - parameters.Sharpness : 63;
+            int firstX = vertical ? 4 : 0;
+            int firstY = vertical ? 0 : 4;
+            int blockRow = subY * miColumns + subX + (vertical ? 0 : blockRowStep);
+            int subAcross = vertical ? subX : subY;
+
+            for (int y = firstY; y < height; y += 4, blockRow += blockRowStep)
             {
-                Av1LoopFilterKernel.Apply(pixels, offset + index * along, across, filterSize, plane != 0, limit, boundaryLimit, level >> 4, bitDepth);
+                cancellationToken.ThrowIfCancellationRequested();
+                int offset = y * stride;
+                int blockIndex = blockRow + (vertical ? blockColumnStep : 0);
+                for (int x = firstX; x < width; x += 4, blockIndex += blockColumnStep)
+                {
+                    Av1FilterBlock current = blocks[blockIndex];
+                    Av1TransformSize transform = Av1TransformSize.FromIndex(chroma ? current.ChromaTransform : current.LumaTransform);
+                    int transformExtent = vertical ? transform.Width : transform.Height;
+                    int coordinate = vertical ? x : y;
+                    if ((coordinate & (transformExtent - 1)) != 0) { continue; }
+                    if (current.Skip && current.Reference != 0)
+                    {
+                        int blockExtent = Math.Max(4, ((vertical ? current.Width4 : current.Height4) * 4) >> subAcross);
+                        if ((coordinate & (blockExtent - 1)) != 0) { continue; }
+                    }
+
+                    Av1FilterBlock previous = blocks[blockIndex - previousOffset];
+                    int level = parameters.LevelForIndex(index, baseLevel, current, segmentation);
+                    if (level == 0) { level = parameters.LevelForIndex(index, baseLevel, previous, segmentation); }
+                    if (level == 0) { continue; }
+                    Av1TransformSize previousTransform = Av1TransformSize.FromIndex(chroma ? previous.ChromaTransform : previous.LumaTransform);
+                    int previousExtent = vertical ? previousTransform.Width : previousTransform.Height;
+                    int filterSize = Math.Min(largestFilter, Math.Min(transformExtent, previousExtent));
+                    int limit = Math.Clamp(level >> shift, 1, maxLimit);
+                    int boundaryLimit = 2 * (level + 2) + limit;
+                    Av1LoopFilterKernel.ApplyEdge(pixels, offset + x, across, along, filterSize, chroma,
+                        limit, boundaryLimit, level >> 4, coefficientShift);
+                }
             }
         }
     }

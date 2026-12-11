@@ -1,0 +1,9 @@
+{
+  "frames": 30,
+  "input": "lcevc/L_AV1_854x480p_8bit8bit_2D_dd.mkv",
+  "revision": "8f5bb0ad",
+  "native_hashes_match": true,
+  "pts_match_at_container_millisecond_resolution": true,
+  "max_abs_pts_delta_ns": 333343,
+  "max_abs_duration_delta_ns": 333333
+}

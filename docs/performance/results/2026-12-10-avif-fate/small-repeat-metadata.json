@@ -1,0 +1,400 @@
+{
+  "revision": "10c90225",
+  "mediana_sha256": "3eae74d61db5e2e612e6125a8234d830f75b3aede657f35c1c980eb499056faa",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 9,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "avif-fate-420-before",
+      "input": "still_image.avif",
+      "output_extension": ".rgba",
+      "description": "FATE still image 352\u00d7288 YUV 4:2:0; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "daa43814cf6c46be195c5642da5e00a8c1dc773308435296a48fb199d4b7f689"
+    },
+    {
+      "id": "avif-fate-420",
+      "input": "still_image.avif",
+      "output_extension": ".rgba",
+      "description": "FATE still image 352\u00d7288 YUV 4:2:0; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "daa43814cf6c46be195c5642da5e00a8c1dc773308435296a48fb199d4b7f689"
+    },
+    {
+      "id": "avif-fate-extents-before",
+      "input": "still_image_multiple_extents.avif",
+      "output_extension": ".rgba",
+      "description": "FATE multiple-extents still image 160\u00d7120; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "0fbe90cd7958c31d04de1423e91dd63d773812ba7dbd4c63c7e79e18b2a7aabd"
+    },
+    {
+      "id": "avif-fate-extents",
+      "input": "still_image_multiple_extents.avif",
+      "output_extension": ".rgba",
+      "description": "FATE multiple-extents still image 160\u00d7120; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "0fbe90cd7958c31d04de1423e91dd63d773812ba7dbd4c63c7e79e18b2a7aabd"
+    },
+    {
+      "id": "avif-fate-12bit-gbr-before",
+      "input": "st_12_4.avif",
+      "output_extension": ".rgba",
+      "description": "FATE 12-bit planar RGB still image 512\u00d7384; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "16b04ed487562030cb19a2058da53d5f050ba36e05df8d057ef353033d0c0cc9"
+    },
+    {
+      "id": "avif-fate-12bit-gbr",
+      "input": "st_12_4.avif",
+      "output_extension": ".rgba",
+      "description": "FATE 12-bit planar RGB still image 512\u00d7384; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "16b04ed487562030cb19a2058da53d5f050ba36e05df8d057ef353033d0c0cc9"
+    },
+    {
+      "id": "avif-fate-grid-alpha-before",
+      "input": "gain_map_alpha_grid.avif",
+      "output_extension": ".rgba",
+      "description": "FATE tiled 10-bit color and alpha, 512\u00d7600; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "173ad7f308180daf61167dcd34e01fe11acca0be5876ea25c49ca892eedb4c53"
+    },
+    {
+      "id": "avif-fate-grid-alpha",
+      "input": "gain_map_alpha_grid.avif",
+      "output_extension": ".rgba",
+      "description": "FATE tiled 10-bit color and alpha, 512\u00d7600; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "173ad7f308180daf61167dcd34e01fe11acca0be5876ea25c49ca892eedb4c53"
+    },
+    {
+      "id": "avif-uvg-4k-nearest-before",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "id": "avif-uvg-4k-nearest",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "id": "avif-uvg-4k-bilinear-before",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; bilinear",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "id": "avif-uvg-4k-bilinear",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; bilinear",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "bilinear",
+          "scalar-color"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    },
+    {
+      "id": "avif-uvg-4k-native-reference",
+      "input": "bosphorus-2160p10.avif",
+      "output_extension": ".rgba",
+      "description": "UVG Bosphorus AVIF 3840\u00d72160 YUV420P10; decode to source-color RGBA8; nearest",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "avif_reference",
+        "arguments": [
+          "{input}",
+          "{output}",
+          "nearest"
+        ],
+        "environment": {
+          "LD_LIBRARY_PATH": "{avif_libraries}"
+        },
+        "output": "{output}"
+      },
+      "input_sha256": "792c51dd03f8dd699fee56945415c20e25b36af23a6622473d41363af1b2c9eb"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "avif-fate-420-before",
+      "filename": "still_image.avif",
+      "bytes": 36554,
+      "sha256": "daa43814cf6c46be195c5642da5e00a8c1dc773308435296a48fb199d4b7f689"
+    }
+  ]
+}

@@ -45,21 +45,21 @@ namespace Mediana.Tests
         public static string PlaneHash(DecodedPicture picture)
         {
             List<byte> samples = new List<byte>();
-            AddPlane(samples, picture.Luma, picture.Sequence.BitDepth);
+            AddPlane(samples, picture.Luma);
             if (picture.Cb is not null)
             {
-                AddPlane(samples, picture.Cb, picture.Sequence.BitDepth);
+                AddPlane(samples, picture.Cb);
             }
             if (picture.Cr is not null)
             {
-                AddPlane(samples, picture.Cr, picture.Sequence.BitDepth);
+                AddPlane(samples, picture.Cr);
             }
             return Convert.ToHexString(SHA256.HashData(samples.ToArray()));
         }
 
-        private static void AddPlane(List<byte> samples, SamplePlane plane, int depth)
+        private static void AddPlane(List<byte> samples, SamplePlane plane)
         {
-            if (depth == 8)
+            if (plane.BitDepth == 8)
             {
                 samples.AddRange(plane.ByteView.Samples.ToArray());
                 return;
@@ -67,10 +67,7 @@ namespace Mediana.Tests
             foreach (ushort sample in plane.WordView.Samples)
             {
                 samples.Add((byte)(sample & 255));
-                if (depth == 10)
-                {
-                    samples.Add((byte)(sample >> 8));
-                }
+                samples.Add((byte)(sample >> 8));
             }
         }
 

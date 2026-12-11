@@ -38,7 +38,7 @@ namespace Mediana.Codecs.H264
             Span<byte> motion = MotionStorage(list);
             int current = Grid.Address(currentX, currentY);
             (int originX, int originY) = Grid.Position(current);
-            H264NeighbourLocation? neighbour = Grid.Neighbour(current, x - originX, y - originY, 16, 16, FirstMacroblock);
+            H264NeighbourLocation? neighbour = Grid.Neighbour(current, x - originX, y - originY, 16, 16, FirstMacroblock, owners: SliceOwners);
             if (neighbour is not H264NeighbourLocation location)
             {
                 return new H264MotionSample(false, -1, 0, 0);

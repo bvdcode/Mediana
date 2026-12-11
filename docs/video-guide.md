@@ -180,10 +180,21 @@ configuration. Register `H264AnnexBDecoderFactory` for Annex B access units or
 byte-range packets. Indexed Annex B access units can use the same seeking API.
 `H264RandomAccessInspector` identifies IDR access points from the bitstream and
 checks the slice headers and their parameter sets.
+CAVLC supports all seven slice-group map types and arbitrary slice order
+when permitted by the profile. See [the ITU slice-group verification](performance/results/2026-12-10-avc-fmo/README.md).
+Extended-profile decoding also supports primary SP, secondary SP and SI slices.
+See [switching slice verification](performance/results/2026-12-10-avc-switching/README.md).
+An auxiliary picture declared by an AVC sequence extension can supply a
+full-resolution straight alpha plane in Annex B and MP4 decoding.
+See [auxiliary alpha verification](performance/results/2026-12-10-avc-alpha/README.md).
+Compatible validation accepts zero padding after the SPS or PPS trailing bits
+and reports it through the decoder warning handler. Strict validation rejects
+the padding.
 
 The decoder handles CAVLC and CABAC I/P/B pictures with SPS/PPS scaling lists,
 8-bit and 10-bit planar 4:2:0, 4:2:2 and 4:4:4, and interlaced frame/field
-reconstruction. See [10-bit decoding](h264-high10.md), [4:2:2](h264-chroma-422.md),
+reconstruction. Monochrome pictures expose one native luma plane at the
+coded precision. See [10-bit decoding](h264-high10.md), [4:2:2](h264-chroma-422.md),
 [4:4:4 and RGB planes](h264-chroma-444.md), and [PAFF and MBAFF](h264-interlaced.md).
 Output frames retain the decoded picture allocation and expose visible plane
 geometry, sample aspect ratio, color, presentation timestamp and duration.

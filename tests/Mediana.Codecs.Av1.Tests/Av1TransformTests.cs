@@ -52,6 +52,60 @@ namespace Mediana.Codecs.Av1.Tests
             Assert.Equal(-1, gzip.ReadByte());
         }
 
+        [Theory]
+        [InlineData(8)]
+        [InlineData(10)]
+        [InlineData(12)]
+        public void DcOnlyTransformMatchesFullDctAtEverySize(int bitDepth)
+        {
+            Span<int> fullBlock = stackalloc int[64 * 64];
+            Span<int> dcBlock = stackalloc int[64 * 64];
+            int limit = 1 << (bitDepth + 7);
+            ReadOnlySpan<int> coefficients = [-limit, -65, -32, -1, 0, 1, 32, 65, limit - 1];
+            for (int index = 0; index < 19; index++)
+            {
+                Av1TransformSize size = Av1TransformSize.FromIndex(index);
+                int area = size.Width * size.Height;
+                foreach (int coefficient in coefficients)
+                {
+                    fullBlock[..area].Clear();
+                    fullBlock[0] = coefficient;
+                    dcBlock[0] = coefficient;
+                    Av1InverseTransform.Inverse(fullBlock[..area], size.Width, size.Height, 0, bitDepth);
+                    Av1InverseTransform.InverseDctDcOnly(dcBlock[..area], size, bitDepth);
+                    Assert.True(fullBlock[..area].SequenceEqual(dcBlock[..area]));
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(8)]
+        [InlineData(10)]
+        [InlineData(12)]
+        public void CodedRowExtentMatchesTheDenseTransform(int bitDepth)
+        {
+            Span<int> fullBlock = stackalloc int[64 * 64];
+            Span<int> sparseBlock = stackalloc int[64 * 64];
+            for (int index = 0; index < Av1TransformSize.Count; index++)
+            {
+                Av1TransformSize size = Av1TransformSize.FromIndex(index);
+                int area = size.Width * size.Height;
+                for (int rows = 1; rows <= size.Height; rows *= 2)
+                {
+                    int codedLength = rows * size.Width;
+                    fullBlock[..area].Clear();
+                    for (int coefficient = 0; coefficient < codedLength; coefficient++)
+                    {
+                        fullBlock[coefficient] = (coefficient * 29 + 17) % 127 - 63;
+                    }
+                    fullBlock[..area].CopyTo(sparseBlock);
+                    Av1InverseTransform.Inverse(fullBlock[..area], size.Width, size.Height, 0, bitDepth);
+                    Av1InverseTransform.Inverse(sparseBlock[..area], size.Width, size.Height, 0, bitDepth, rows);
+                    Assert.True(fullBlock[..area].SequenceEqual(sparseBlock[..area]));
+                }
+            }
+        }
+
         [Fact]
         public void EveryFourPointTransformMatchesIndependentAomReconstruction()
         {

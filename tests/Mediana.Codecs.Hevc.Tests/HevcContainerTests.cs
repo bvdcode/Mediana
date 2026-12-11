@@ -11,6 +11,7 @@ using Mediana.Containers.Mp4;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Formats;
@@ -21,6 +22,51 @@ namespace Mediana.Codecs.Hevc.Tests
 {
     public class HevcContainerTests
     {
+        [Theory]
+        [InlineData("rext-422p10.mp4", "yuv422p10", VideoChromaSampling.Sampling422, "0d14013c180e5ad60552638d91de2851462e106aefa0ad04ab50f4fed6531d17")]
+        [InlineData("rext-gbrp8.mp4", "gbrp8", VideoChromaSampling.Sampling444, "50b5d0b812a3f52d302edf634f2ba36b05a7c58ac49f0784b3afdbb72c3993dd")]
+        [InlineData("rext-444p12.mp4", "yuv444p12", VideoChromaSampling.Sampling444, "2e5850558406d2ad478dd2d5fae32ad8eff09367cf4a49b4916bba1bffdabd78")]
+        [InlineData("rext-gray10.mp4", "gray10", VideoChromaSampling.Monochrome, "cacdb28d1daa0c4d94664c5a8a495ac75ea5f4b44ee3025f690b97c2b49126bf")]
+        public async Task RangeExtensionTracksPreserveNativeSamples(string fixture, string pixelFormat, VideoChromaSampling chromaSampling, string expectedHash)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", fixture);
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Mp4ReaderFactory())
+                .AddStreamMetadataReader(new HevcStreamMetadataReader())
+                .AddVideoDecoder(new HevcDecoderFactory())
+                .Build();
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
+            MediaInfo probe = await engine.ProbeAsync(source);
+            VideoStreamMetadata metadata = Assert.IsType<VideoStreamMetadata>(probe.StreamMetadata[0]);
+            VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
+            Assert.Equal(pixelFormat, configuration.PixelFormat?.Name);
+            Assert.Equal(chromaSampling, configuration.ChromaSampling);
+            if (chromaSampling == VideoChromaSampling.Monochrome)
+            {
+                Assert.Null(configuration.ChromaBitDepth);
+                Assert.Equal(ChromaLocation.Unspecified, configuration.Color.ChromaLocation);
+            }
+
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            int count = 0;
+            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), streamIndex: 0))
+            {
+                while (await session.ReadFrameAsync() is VideoFrame frame)
+                {
+                    using (frame)
+                    {
+                        Assert.Equal(configuration.PixelFormat, frame.Format.PixelFormat);
+                        AppendRows(hash, frame);
+                    }
+                    count++;
+                }
+            }
+            Assert.Equal(24, count);
+            Assert.Equal(expectedHash, Convert.ToHexStringLower(hash.GetHashAndReset()));
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Fact]
         public async Task QuickTimeMetadataTracksPreserveHevcSeekAndAacDecoding()
         {
@@ -52,13 +98,7 @@ namespace Mediana.Codecs.Hevc.Tests
                 Assert.Equal(VideoPixelFormat.Yuv420P10, frame.Format.PixelFormat);
                 Assert.Equal(new MediaTimestamp(8573, new TimeBase(1, 16384)), frame.Timestamp);
                 using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                for (int plane = 0; plane < frame.Planes.Count; plane++)
-                {
-                    for (int row = 0; row < frame.Planes[plane].Height; row++)
-                    {
-                        hash.AppendData(frame.GetRow(plane, row));
-                    }
-                }
+                AppendRows(hash, frame);
                 Assert.Equal("f2f879b99dfd2ffb9055e53b7db289e7deb53d3280b4c30f787fbcef1793264f", Convert.ToHexStringLower(hash.GetHashAndReset()));
             }
             await using (AudioSession session = await engine.OpenAudioAsync(source, allocator, new(), streamIndex: null))
@@ -148,6 +188,17 @@ namespace Mediana.Codecs.Hevc.Tests
             }
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.True(file.CanRead);
+        }
+
+        private static void AppendRows(IncrementalHash hash, VideoFrame frame)
+        {
+            for (int plane = 0; plane < frame.Planes.Count; plane++)
+            {
+                for (int row = 0; row < frame.Planes[plane].Height; row++)
+                {
+                    hash.AppendData(frame.GetRow(plane, row));
+                }
+            }
         }
     }
 }

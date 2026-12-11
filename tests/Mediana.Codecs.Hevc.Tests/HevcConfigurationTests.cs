@@ -7,6 +7,22 @@ namespace Mediana.Codecs.Hevc.Tests
 {
     public class HevcConfigurationTests
     {
+        [Fact]
+        public void SequenceExtensionDataPreservesTheRbspStopBit()
+        {
+            BitReader reader = new(new byte[] { 0x83, 0x55, 0x90 });
+            Assert.Equal(default, HevcSyntax.ReadSequenceExtensions(reader, allowVersionOne: false, out _));
+            HevcSyntax.TrailingBits(reader);
+        }
+
+        [Fact]
+        public void SequenceExtensionDataStillRequiresAnRbspStopBit()
+        {
+            BitReader reader = new(new byte[] { 0x83, 0x55, 0 });
+            HevcSyntax.ReadSequenceExtensions(reader, allowVersionOne: false, out _);
+            Assert.Throws<InvalidDataException>(() => HevcSyntax.TrailingBits(reader));
+        }
+
         private static byte[] Record => [1, 0x62, 0x60, 0, 0, 0, 0xb0, 0, 0, 0, 0, 1, 93,
             0xf0, 7, 0xfd, 0xfd, 0xfa, 0xfa, 0, 24, 0x8f, 1, 0xa1, 0, 1, 0, 3, 0x42, 1, 0x80];
 

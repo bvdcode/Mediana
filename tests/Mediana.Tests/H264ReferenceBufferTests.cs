@@ -143,6 +143,49 @@ namespace Mediana.Tests
             Assert.Throws<InvalidDataException>(() => buffer.GetList0(missing));
         }
 
+        [Fact]
+        public void NonExistingReferencesOccupySlotsWithoutAllocatingPictures()
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using H264ReferenceBuffer buffer = new();
+            H264SliceHeader idr = Header(0, idr: true);
+            H264SequenceParameterSet sequence = idr.Sequence with { FrameNumberGapsAllowed = true };
+            Store(buffer, allocator, idr with { Sequence = sequence });
+            long allocated = allocator.AllocatedBytes;
+            H264SliceHeader next = Header(3) with { Sequence = sequence };
+            buffer.AddNonExistingFrames(next, new H264FrameNumberGap(1, 2, 0), CancellationToken.None);
+            Assert.Equal(3, buffer.Count);
+            Assert.Equal(allocated, allocator.AllocatedBytes);
+            Assert.Equal(new int?[] { null, null, 0 }, Numbers(buffer.GetList0(next)));
+            Assert.Equal(new int?[] { 0, null, null }, Numbers(buffer.GetList0(next with { ReferenceModifications = [new(0, 2)] })));
+            Assert.Throws<InvalidDataException>(() => buffer.GetList0(next with { ReferenceModifications = [new(0, 0)] }));
+            H264SliceHeader bidirectional = next with { Kind = H264SliceKind.B, ActiveReferencesL1 = 3 };
+            H264BidirectionalReferences lists = buffer.GetBidirectionalLists(bidirectional, new H264PictureOrder(4, 4));
+            Assert.Equal(new int?[] { 0, null, null }, Numbers(lists.L0));
+            Assert.Equal(new int?[] { 0, null, null }, Numbers(lists.L1));
+        }
+
+        [Fact]
+        public void SlidingWindowKeepsLongTermPicturesAndCanRemoveAnInferredReference()
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using H264ReferenceBuffer buffer = new();
+            H264SliceHeader idr = Header(0, idr: true);
+            H264SequenceParameterSet sequence = idr.Sequence with { FrameNumberGapsAllowed = true };
+            Store(buffer, allocator, idr with { Sequence = sequence, LongTermReference = true });
+            Store(buffer, allocator, Header(1) with { Sequence = sequence });
+            long allocated = allocator.AllocatedBytes;
+            H264SliceHeader next = Header(6) with { Sequence = sequence, AdaptiveMarking = true, MemoryOperations = [new(1)] };
+            H264FrameNumberGap gap = new(2, 4, 0);
+            Assert.Throws<OperationCanceledException>(() => buffer.AddNonExistingFrames(next, gap, new CancellationToken(true)));
+            Assert.Equal(allocated, allocator.AllocatedBytes);
+            buffer.AddNonExistingFrames(next, gap, CancellationToken.None);
+            Assert.True(allocator.AllocatedBytes < allocated);
+            Assert.Equal(new int?[] { null, null, 0 }, Numbers(buffer.GetList0(next)));
+            Store(buffer, allocator, next);
+            Assert.Equal(new int?[] { 6, null, 0 }, Numbers(buffer.GetList0(Header(7) with { Sequence = sequence })));
+        }
+
         private static int?[] Numbers(IReadOnlyList<H264ReferencePicture?> references) => references.Select(value => value?.FrameNumber).ToArray();
 
         private static void Store(H264ReferenceBuffer buffer, MediaBufferAllocator allocator, H264SliceHeader header) =>

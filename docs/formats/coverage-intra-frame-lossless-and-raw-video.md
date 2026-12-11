@@ -6,7 +6,7 @@
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| <a id="prores-422"></a>`prores-422` | ProRes — 422 Proxy/LT/standard/HQ | — | D ◐ · E □ | B | Managed 10-bit progressive and field-interleaved decoding with neutral chroma recovery for grayscale slices. [API](../prores.md). [prores](sources.md#prores) | [Intra-frame video decoding performance (7)](../performance/video-intra.md#prores-decode-422), [prores-encode-422](../performance/video-encoding.md#prores-encode-422) |
+| <a id="prores-422"></a>`prores-422` | ProRes — 422 Proxy/LT/standard/HQ | — | D ◐ · E ◐ | B | Managed 10-bit progressive and field-interleaved decoding and progressive Standard encoding. [API](../prores.md). [prores](sources.md#prores) | [Intra-frame video decoding performance (7)](../performance/video-intra.md#prores-decode-422), [Video encoding and transcoding performance (4)](../performance/video-encoding.md#prores-encode-422) |
 | <a id="prores-4444"></a>`prores-4444` | ProRes — 4444 / 4444 XQ with alpha | — | D ◐ · E □ | B | [prores](sources.md#prores) | — |
 | <a id="dnxhd"></a>`dnxhd` | DNxHD — HD editing profiles | — | D □ · E □ | C | [mxf](sources.md#mxf), [discovery](sources.md#discovery) | — |
 | <a id="dnxhr"></a>`dnxhr` | DNxHR — Resolution-independent profiles | — | D □ · E □ | C | [mxf](sources.md#mxf), [discovery](sources.md#discovery) | — |
@@ -16,7 +16,7 @@
 | <a id="huffyuv"></a>`huffyuv` | HuffYUV — Lossless video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="utvideo"></a>`utvideo` | Ut Video — Lossless video families | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="ffvhuff"></a>`ffvhuff` | FFVHUFF — HuffYUV-derived lossless video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
-| <a id="mjpeg"></a>`mjpeg` | Motion JPEG — Independently JPEG-coded video frames | — | D ◐ · E □ | B | Self-contained JPEG and OpenDML AVI1 baseline frames or field pairs. [API](../mjpeg.md). [jpeg](sources.md#jpeg), [mpeg-video](sources.md#mpeg-video) | [Intra-frame video decoding performance (6)](../performance/video-intra.md#mjpeg-decode-avi), [mjpeg-encode-video](../performance/video-encoding.md#mjpeg-encode-video) |
+| <a id="mjpeg"></a>`mjpeg` | Motion JPEG — Independently JPEG-coded video frames | — | D ◐ · E ◐ | B | Self-contained JPEG and OpenDML AVI1 baseline frames or field pairs. Progressive baseline encoding from straight RGB and full-range JFIF components. [API](../mjpeg.md). [jpeg](sources.md#jpeg), [mpeg-video](sources.md#mpeg-video) | [Intra-frame video decoding performance (6)](../performance/video-intra.md#mjpeg-decode-avi), [Video encoding and transcoding performance (4)](../performance/video-encoding.md#mjpeg-encode-video) |
 | <a id="mjpeg2000"></a>`mjpeg2000` | Motion JPEG 2000 — Independently JPEG 2000-coded frames | — | D □ · E □ | C | [jpeg2000](sources.md#jpeg2000) | — |
 | <a id="vc2"></a>`vc2` | VC-2 / Dirac — Wavelet video | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="cineform"></a>`cineform` | CineForm — Wavelet editing codec | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |

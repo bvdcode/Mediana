@@ -7,7 +7,7 @@ namespace Mediana.Containers.Matroska
     {
         private static ReadOnlySpan<uint> Fields => [0xD7, 0x73C5, 0x83, 0x86, 0x63A2,
             0xB9, 0x88, 0x55AA, 0x9C, 0x23E383, 0x23314F, 0x56AA, 0x56BB,
-            0x536E, 0x22B59C, 0x22B59D, 0xE0, 0xE1, 0x6D80, 0xE2];
+            0x536E, 0x22B59C, 0x22B59D, 0xE0, 0xE1, 0x6D80, 0xE2, 0x55EE];
 
         public static async ValueTask<IReadOnlyList<MatroskaTrack>> ReadAsync(MatroskaMetadataReader reader,
             EbmlElement master, CancellationToken token = default)
@@ -61,11 +61,19 @@ namespace Mediana.Containers.Matroska
             MatroskaAudioSettings? audio = null;
             EbmlElement? encodings = null;
             EbmlElement? operation = null;
+            ulong maximumBlockAdditionId = 0;
+            List<MatroskaBlockAdditionMapping>? mappings = null;
             MatroskaFieldSet seen = new();
             long offset = master.DataOffset;
             while (await reader.ReadChildAsync(master, offset, token).ConfigureAwait(false) is EbmlElement child)
             {
                 offset = child.EndOffset!.Value;
+                if (child.Id == MatroskaBlockAdditionMappingReader.ElementId)
+                {
+                    mappings ??= [];
+                    mappings.Add(await MatroskaBlockAdditionMappingReader.ReadAsync(reader, child, token).ConfigureAwait(false));
+                    continue;
+                }
                 if (!seen.TryMark(child.Id, Fields))
                 {
                     continue;
@@ -92,14 +100,35 @@ namespace Mediana.Containers.Matroska
                     case 0xE1: audio = await MatroskaAudioReader.ReadAsync(reader, child, token).ConfigureAwait(false); break;
                     case 0x6D80: encodings = child; break;
                     case 0xE2: operation = child; break;
+                    case 0x55EE: maximumBlockAdditionId = await reader.ReadUnsignedAsync(child, 0, token).ConfigureAwait(false); break;
                 }
             }
             if (number == 0 || uid == 0 || type == 0 || string.IsNullOrEmpty(codec) || duration == 0)
             {
                 throw new InvalidDataException("A Matroska track requires positive identifiers, CodecID and any declared DefaultDuration.");
             }
+            if (mappings is not null)
+            {
+                ValidateMappings(mappings, maximumBlockAdditionId);
+            }
             return new(number, uid, type, codec, new(enabled, defaultTrack, forced, lacing), new(scale, duration, delay, preroll),
-                new(name, language, bcp47), configuration, video, audio, encodings, operation);
+                new(name, language, bcp47), configuration, video, audio, encodings, operation)
+            {
+                MaximumBlockAdditionId = maximumBlockAdditionId,
+                BlockAdditionMappings = mappings is not null ? mappings.AsReadOnly() : [],
+            };
+        }
+
+        private static void ValidateMappings(List<MatroskaBlockAdditionMapping> mappings, ulong maximumId)
+        {
+            HashSet<ulong> ids = [];
+            foreach (MatroskaBlockAdditionMapping mapping in mappings)
+            {
+                if (mapping.Id is ulong id && (id > maximumId || !ids.Add(id)))
+                {
+                    throw new InvalidDataException("Matroska BlockAddIDValue must be unique and within the track maximum.");
+                }
+            }
         }
     }
 }

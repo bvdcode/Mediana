@@ -28,7 +28,6 @@ namespace Mediana.Containers.Ogg
         public override int SampleRate => identification.SampleRate;
         public override int ChannelCount => identification.ChannelCount;
         public override string[] GetChannelOrder() => VorbisChannelOrder.Create(ChannelCount);
-        public override int HeaderCount => 3;
         public override int PreSkip => 0;
         public override int SeekPreroll => 0;
         public override int MinimumSeekPackets => 1;
@@ -37,7 +36,7 @@ namespace Mediana.Containers.Ogg
         public override int InitialLead(int firstPacketSamples) => firstPacketSamples;
         public override ReadOnlyMemory<byte> Configuration => configuration;
 
-        public override void ReadHeader(OggPacket packet, CancellationToken token)
+        public override bool ReadHeader(OggPacket packet, CancellationToken token)
         {
             switch (packet.PacketIndex)
             {
@@ -52,12 +51,12 @@ namespace Mediana.Containers.Ogg
                         throw new InvalidDataException("The Vorbis comment framing bit is absent.");
                     }
                     comments = packet.Data.ToArray();
-                    break;
+                    return false;
                 case 2:
                     setup = VorbisSetupInfo.Read(identification, packet.Data.Span, token);
                     configuration = XiphLacedHeaders.Write(first, comments, packet.Data.Span);
                     comments = [];
-                    break;
+                    return true;
                 default:
                     throw new InvalidDataException("The Vorbis headers are out of order.");
             }

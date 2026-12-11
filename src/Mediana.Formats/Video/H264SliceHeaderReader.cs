@@ -6,7 +6,7 @@ namespace Mediana.Formats.Video
     internal static class H264SliceHeaderReader
     {
         public static H264SliceHeader Read(ref H264BitReader bits, H264Configuration configuration, byte nalHeader,
-            int maxReferenceOperations = int.MaxValue)
+            int maxReferenceOperations = int.MaxValue, H264SequenceParameterSet? auxiliarySequence = null)
         {
             int nalType = nalHeader & 31;
             int referenceIndicator = (nalHeader >> 5) & 3;
@@ -22,7 +22,8 @@ namespace Mediana.Formats.Video
                 0 => H264SliceKind.P,
                 1 => H264SliceKind.B,
                 2 => H264SliceKind.I,
-                3 or 4 => throw new NotSupportedException("SP and SI slices are not supported yet."),
+                3 => H264SliceKind.Sp,
+                4 => H264SliceKind.Si,
                 _ => throw new InvalidDataException("Invalid H.264 slice type.")
             };
             if (idr && kind != H264SliceKind.I)
@@ -35,7 +36,19 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("The H.264 slice references an unknown picture parameter set.");
             }
             H264SequenceParameterSet sequence = configuration.Sequences[picture.SequenceId];
+            if (auxiliarySequence is not null)
+            {
+                if (sequence.Id != auxiliarySequence.Id)
+                {
+                    throw new InvalidDataException("An H.264 auxiliary slice refers to a different sequence than the primary picture.");
+                }
+                sequence = auxiliarySequence;
+            }
             ValidateConfiguration(sequence);
+            if (kind is H264SliceKind.Sp or H264SliceKind.Si && (sequence.Profile != 88 || picture.Cabac))
+            {
+                throw new InvalidDataException("H.264 SP and SI slices require Extended profile with CAVLC.");
+            }
             int frameNumber = (int)bits.ReadBits(sequence.FrameNumberBits);
             H264PictureStructure structure = H264PictureStructure.Frame;
             if (!sequence.FrameMbsOnly && bits.ReadFlag())
@@ -61,7 +74,7 @@ namespace Mediana.Formats.Video
             IReadOnlyList<H264ReferenceModification> modificationsL1 = [];
             H264WeightTable? weights = null;
             H264WeightTable? weightsL1 = null;
-            if (kind is H264SliceKind.P or H264SliceKind.B)
+            if (kind is H264SliceKind.P or H264SliceKind.Sp or H264SliceKind.B)
             {
                 bool overrideReferences = bits.ReadFlag();
                 activeReferencesL0 = H264ReferenceSyntax.ReadActiveCount(ref bits, picture.DefaultReferencesL0,
@@ -76,10 +89,10 @@ namespace Mediana.Formats.Video
                 {
                     modificationsL1 = H264ReferenceSyntax.ReadModifications(ref bits, activeReferencesL1, layout.MaximumPictureNumber, layout.IsField);
                 }
-                if ((kind == H264SliceKind.P && picture.WeightedPrediction)
+                if ((kind is H264SliceKind.P or H264SliceKind.Sp && picture.WeightedPrediction)
                     || (kind == H264SliceKind.B && picture.WeightedBiPrediction == 1))
                 {
-                    (weights, weightsL1) = H264WeightTable.Read(ref bits, activeReferencesL0, activeReferencesL1);
+                    (weights, weightsL1) = H264WeightTable.Read(ref bits, activeReferencesL0, activeReferencesL1, sequence.ChromaFormat != 0);
                 }
             }
             bool noPriorOutput = false;
@@ -109,6 +122,14 @@ namespace Mediana.Formats.Video
             }
             H264Quantizer quantizer = new(sequence.LumaBitDepth);
             int qp = quantizer.FromSyntax(picture.InitialQp + bits.ReadSe(-quantizer.Maximum, quantizer.Maximum));
+            bool switchPrediction = false;
+            int switchingQp = 0;
+            if (kind is H264SliceKind.Sp or H264SliceKind.Si)
+            {
+                switchPrediction = kind == H264SliceKind.Si || bits.ReadFlag();
+                int initial = picture.InitialSwitchingQp;
+                switchingQp = initial + bits.ReadSe(-initial, 51 - initial);
+            }
             int disableDeblocking = picture.DeblockingControlPresent ? bits.ReadUe(2) : 0;
             int alphaOffset = 0;
             int betaOffset = 0;
@@ -117,6 +138,7 @@ namespace Mediana.Formats.Video
                 alphaOffset = bits.ReadSe(-6, 6) * 2;
                 betaOffset = bits.ReadSe(-6, 6) * 2;
             }
+            int sliceGroupChangeCycle = picture.SliceGroups?.ReadChangeCycle(ref bits, sequence) ?? 0;
             return new H264SliceHeader(sequence, picture, structure)
             {
                 Kind = kind,
@@ -124,6 +146,7 @@ namespace Mediana.Formats.Video
                 IsIdr = idr,
                 ReferenceIndicator = referenceIndicator,
                 FirstMacroblock = firstMacroblock,
+                SliceGroupChangeCycle = sliceGroupChangeCycle,
                 FrameNumber = frameNumber,
                 IdrPictureId = idrPictureId,
                 PictureOrderLsb = orderLsb,
@@ -143,6 +166,8 @@ namespace Mediana.Formats.Video
                 MemoryOperations = operations,
                 CabacInitIdc = cabacInitIdc,
                 Qp = qp,
+                SwitchPrediction = switchPrediction,
+                SwitchingQp = switchingQp,
                 DeblockingIdc = disableDeblocking,
                 AlphaOffset = alphaOffset,
                 BetaOffset = betaOffset
@@ -190,14 +215,14 @@ namespace Mediana.Formats.Video
             {
                 return "H.264 separate colour planes are not supported.";
             }
-            if (sequence.LumaBitDepth != sequence.ChromaBitDepth)
+            if (sequence.ChromaFormat != 0 && sequence.LumaBitDepth != sequence.ChromaBitDepth)
             {
                 return "H.264 luma and chroma depths must match.";
             }
             return (sequence.ChromaFormat, sequence.LumaBitDepth) switch
             {
-                (1 or 2 or 3, 8 or 9 or 10) or (3, 14) => null,
-                _ => "H.264 decoding supports 8-, 9- and 10-bit 4:2:0, 4:2:2 and 4:4:4, and 14-bit 4:4:4."
+                (0, >= 8 and <= 14) or (1 or 2 or 3, 8 or 9 or 10) or (3, 14) => null,
+                _ => "H.264 decoding supports 8- to 14-bit monochrome, 8-, 9- and 10-bit 4:2:0, 4:2:2 and 4:4:4, and 14-bit 4:4:4."
             };
         }
     }

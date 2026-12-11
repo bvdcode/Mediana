@@ -1,0 +1,82 @@
+{
+  "core": 2,
+  "nominal_random_interval_ms": [
+    4,
+    9
+  ],
+  "source": "Scissorhands 4.0",
+  "complete_operation": "audio",
+  "before": {
+    "processes": 3,
+    "interruptions": 59,
+    "decoder_observations": 50,
+    "decoder_leaves": {
+      "DtsSynthesis.Apply": 17,
+      "DtsSubbandDecoder.Read": 11,
+      "DtsBitReader.Read": 8,
+      "DtsSubbandDecoder.ReadSamples": 5,
+      "(unknown)": 3,
+      "Dct32.ForwardThirtyTwo": 2,
+      "Dct32.ForwardSixteen": 2,
+      "RhpPInvokeReturn": 1,
+      "DtsSubframeHeader.Read": 1
+    },
+    "decoder_lines": {
+      "DtsSubbandDecoder.cs:38": 8,
+      "DtsSynthesis.cs:26": 5,
+      "DtsBitReader.cs:41": 5,
+      "DtsSynthesis.cs:24": 4,
+      "DtsBitReader.cs:45": 3,
+      "DtsSubbandDecoder.cs:36": 3,
+      "DtsSynthesis.cs:27": 3,
+      "DtsSubbandDecoder.cs:75": 2,
+      "DtsSynthesis.cs:17": 2,
+      "DtsSynthesis.cs:29": 2,
+      "DtsSubbandDecoder.cs:68": 1,
+      "DtsSynthesis.cs:19": 1,
+      "DtsSubbandDecoder.cs:67": 1,
+      "DtsSubbandDecoder.cs:54": 1,
+      "DtsSubframeHeader.cs:39": 1
+    }
+  },
+  "after": {
+    "processes": 3,
+    "interruptions": 43,
+    "decoder_observations": 34,
+    "decoder_leaves": {
+      "DtsSynthesis.FilterVector": 9,
+      "DtsSubbandDecoder.Read": 7,
+      "DtsSubbandDecoder.ReadSamples": 4,
+      "DtsSynthesis.Apply": 4,
+      "DtsBitReader.Read": 3,
+      "DtsHuffmanCodebook.Read": 2,
+      "DtsBitReader.get_Remaining": 1,
+      "Dct32.Transform": 1,
+      "DtsSubframeHeader.Read": 1,
+      "Dct32.ForwardSixteen": 1,
+      "Dct32.ForwardThirtyTwo": 1
+    },
+    "decoder_lines": {
+      "DtsSubbandDecoder.cs:38": 5,
+      "DtsSynthesis.cs:20": 3,
+      "DtsSynthesis.cs:77": 2,
+      "DtsSynthesis.cs:75": 2,
+      "DtsSubbandDecoder.cs:68": 2,
+      "DtsBitReader.cs:41": 2,
+      "DtsSynthesis.cs:74": 2,
+      "DtsHuffmanCodebook.cs:40": 1,
+      "DtsHuffmanCodebook.cs:37": 1,
+      "DtsSynthesis.cs:68": 1,
+      "DtsBitReader.cs:48": 1,
+      "DtsSynthesis.cs:81": 1,
+      "DtsBitReader.cs:33": 1,
+      "DtsSynthesis.cs:59": 1,
+      "DtsSubbandDecoder.cs:67": 1,
+      "DtsSubframeHeader.cs:26": 1,
+      "DtsSubbandDecoder.cs:39": 1,
+      "DtsSubbandDecoder.cs:36": 1,
+      "DtsSynthesis.cs:22": 1,
+      "DtsSubbandDecoder.cs:75": 1
+    }
+  }
+}

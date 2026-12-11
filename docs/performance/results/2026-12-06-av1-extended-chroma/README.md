@@ -22,8 +22,10 @@ before rounding.
 
 `profile1_core/streams/test1251.obu` places a second temporal delimiter in
 the first temporal unit's third frame unit. `aomdec` decodes it and matches
-the packaged digest. The Mediana Annex B reader reports invalid placement.
-[AV1 Annex B framing](https://aomediacodec.github.io/av1-spec/#length-delimited-bitstream-semantics)
+the packaged digest. The Mediana Annex B reader at `41887efd` reports invalid
+placement. The compatible mode introduced in `841611c6` recovers the sequence
+boundary and produces the same digest. [AV1 Annex B framing](https://aomediacodec.github.io/av1-spec/#length-delimited-bitstream-semantics) ·
+[Compatible-mode coverage](../2026-12-09-av1-argon-core/README.md)
 
 [Argon member names, input hashes and output checks](coverage.jsonl)
 

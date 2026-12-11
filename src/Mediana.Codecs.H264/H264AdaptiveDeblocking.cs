@@ -14,16 +14,21 @@ namespace Mediana.Codecs.H264
             for (int address = header.FirstMacroblock; address < endMacroblock; address++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                for (int plane = 0; plane < 3; plane++)
+                ApplyMacroblock(picture, header, address, ref context);
+            }
+        }
+
+        internal static void ApplyMacroblock(H264Picture picture, H264SliceHeader header, int address, ref H264DeblockingContext context)
+        {
+            for (int plane = 0; plane < picture.PlaneCount; plane++)
+            {
+                if (picture.SampleBytes == 1)
                 {
-                    if (picture.SampleBytes == 1)
-                    {
-                        ApplyMacroblock(picture, header, address, plane, picture.Plane(plane), ref context);
-                    }
-                    else
-                    {
-                        ApplyMacroblock(picture, header, address, plane, MemoryMarshal.Cast<byte, ushort>(picture.Plane(plane)), ref context);
-                    }
+                    ApplyMacroblock(picture, header, address, plane, picture.Plane(plane), ref context);
+                }
+                else
+                {
+                    ApplyMacroblock(picture, header, address, plane, MemoryMarshal.Cast<byte, ushort>(picture.Plane(plane)), ref context);
                 }
             }
         }
@@ -66,7 +71,7 @@ namespace Mediana.Codecs.H264
             H264NeighbourLocation? first = picture.Grid.SampleLocation(x - (vertical ? 1 : 0),
                 y - (vertical ? 0 : rowStep), width, height);
             if (first is not H264NeighbourLocation firstNeighbour ||
-                (header.DeblockingIdc == 2 && firstNeighbour.Address < header.FirstMacroblock))
+                (header.DeblockingIdc == 2 && !picture.SharesSlice(address, firstNeighbour.Address, header.FirstMacroblock)))
             {
                 return;
             }
@@ -82,7 +87,7 @@ namespace Mediana.Codecs.H264
                 H264NeighbourLocation? previous = picture.Grid.SampleLocation(qx - (vertical ? 1 : 0),
                     qy - (vertical ? 0 : rowStep), width, height);
                 if (previous is not H264NeighbourLocation p ||
-                    (header.DeblockingIdc == 2 && p.Address < header.FirstMacroblock))
+                    (header.DeblockingIdc == 2 && !picture.SharesSlice(address, p.Address, header.FirstMacroblock)))
                 {
                     continue;
                 }

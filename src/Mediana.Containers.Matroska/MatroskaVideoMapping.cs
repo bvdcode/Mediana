@@ -10,12 +10,13 @@ namespace Mediana.Containers.Matroska
         private const ulong UnknownDisplayUnit = 4;
 
         public static bool TryGetAspectRatio(MatroskaVideoSettings video, out VideoAspectRatioDescription? aspectRatio,
-            bool requireYuv420 = true, int maximumBitDepth = 8)
+            bool requireYuv420 = true, int maximumBitDepth = 8, bool supportsAlpha = false)
         {
             aspectRatio = null;
             if (video.PixelWidth == 0 || video.PixelHeight == 0 || video.CropLeft != 0 || video.CropRight != 0 ||
                 video.CropTop != 0 || video.CropBottom != 0 || video.Interlaced == 1 ||
-                video.Projection is not null || video.DisplayUnit > UnknownDisplayUnit || video.StereoMode != 0 || video.AlphaMode != 0)
+                video.Projection is not null || video.DisplayUnit > UnknownDisplayUnit || video.StereoMode != 0 ||
+                (video.AlphaMode != 0 && !(supportsAlpha && video.AlphaMode == 1)))
             {
                 return false;
             }

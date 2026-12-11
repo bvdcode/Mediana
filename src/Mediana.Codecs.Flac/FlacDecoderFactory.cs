@@ -10,10 +10,10 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Flac
 {
-    /// <summary>Decodes FLAC frames from arbitrary contiguous encoded chunks, starting at frame zero.
+    /// <summary>Decodes FLAC from contiguous encoded chunks starting at frame zero or from independent frame packets.
     /// Outputs native-endian interleaved signed32 PCM with the original precision left-aligned.
     /// Checks frame/header CRC and sequential sample counts; STREAMINFO MD5 verification is not performed.</summary>
-    public class FlacDecoderFactory : IAudioDecoderFactory
+    public class FlacDecoderFactory : IAudioDecoderFactory, IRandomAccessDecoderFactory
     {
         private readonly int maxFrameBytes;
 
@@ -44,7 +44,8 @@ namespace Mediana.Codecs.Flac
         }
 
         /// <summary>Calls must not overlap. Failure/cancellation requires reset or disposal.
-        /// Reset restarts frame/sample numbering at zero. Custom channel masks require container-level handling.</summary>
+        /// After reset, a complete frame packet establishes its coded sample position.
+        /// Native FLAC byte chunks restart at frame zero. Custom channel masks require container-level handling.</summary>
         public IMediaCodec<MediaPacket, AudioFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)
         {
             ArgumentNullException.ThrowIfNull(allocator);
@@ -55,6 +56,16 @@ namespace Mediana.Codecs.Flac
             }
             FlacConfiguration configuration = FlacConfiguration.ReadStreamInfo(stream.Configuration.Span);
             return new FlacDecoder(stream.StreamIndex, configuration, allocator, maxFrameBytes, stream.Format == StreamFormats.FlacFrame);
+        }
+
+        public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
+        {
+            if (GetUnsupportedReason(stream) is string reason)
+            {
+                throw new NotSupportedException(reason);
+            }
+            return new FlacRandomAccessInspector(stream.StreamIndex,
+                FlacConfiguration.ReadStreamInfo(stream.Configuration.Span), stream.Format == StreamFormats.FlacFrame);
         }
     }
 }

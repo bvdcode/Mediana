@@ -11,7 +11,8 @@ namespace Mediana.Codecs.Hevc
         public IReadOnlyList<HevcPredictionWeight> List0 { get; } = Array.AsReadOnly(list0);
         public IReadOnlyList<HevcPredictionWeight> List1 { get; } = Array.AsReadOnly(list1);
 
-        public static HevcPredictionWeights Read(BitReader reader, bool chroma, int count0, int count1)
+        public static HevcPredictionWeights Read(BitReader reader, bool chroma, int count0, int count1,
+            int offsetHalfRange = 128, int? chromaOffsetHalfRange = null)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(count0, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(count0, 15);
@@ -20,13 +21,14 @@ namespace Mediana.Codecs.Hevc
             int luma = HevcSyntax.Ue(reader, 7, "luma_log2_weight_denom");
             int chromaDenom = chroma ? luma + HevcSyntax.Se(reader, -luma, 7 - luma, "delta_chroma_log2_weight_denom") : luma;
             int flags = 0;
-            HevcPredictionWeight[] first = ReadList(reader, chroma, count0, luma, chromaDenom, ref flags);
-            HevcPredictionWeight[] second = ReadList(reader, chroma, count1, luma, chromaDenom, ref flags);
+            int chromaRange = chromaOffsetHalfRange ?? offsetHalfRange;
+            HevcPredictionWeight[] first = ReadList(reader, chroma, count0, luma, chromaDenom, offsetHalfRange, chromaRange, ref flags);
+            HevcPredictionWeight[] second = ReadList(reader, chroma, count1, luma, chromaDenom, offsetHalfRange, chromaRange, ref flags);
             return new(luma, chromaDenom, first, second);
         }
 
         private static HevcPredictionWeight[] ReadList(BitReader reader, bool chroma, int count,
-            int lumaDenom, int chromaDenom, ref int flagCount)
+            int lumaDenom, int chromaDenom, int lumaRange, int chromaRange, ref int flagCount)
         {
             Span<bool> lumaFlags = stackalloc bool[count], chromaFlags = stackalloc bool[count];
             chromaFlags.Clear();
@@ -44,24 +46,24 @@ namespace Mediana.Codecs.Hevc
                 if (lumaFlags[i])
                 {
                     lumaWeight += HevcSyntax.Se(reader, -128, 127, "delta_luma_weight");
-                    lumaOffset = HevcSyntax.Se(reader, -128, 127, "luma_offset");
+                    lumaOffset = HevcSyntax.Se(reader, -lumaRange, lumaRange - 1, "luma_offset");
                 }
                 if (chromaFlags[i])
                 {
                     cbWeight += HevcSyntax.Se(reader, -128, 127, "delta_chroma_weight");
-                    cbOffset = ReadChromaOffset(reader, cbWeight, chromaDenom);
+                    cbOffset = ReadChromaOffset(reader, cbWeight, chromaDenom, chromaRange);
                     crWeight += HevcSyntax.Se(reader, -128, 127, "delta_chroma_weight");
-                    crOffset = ReadChromaOffset(reader, crWeight, chromaDenom);
+                    crOffset = ReadChromaOffset(reader, crWeight, chromaDenom, chromaRange);
                 }
                 weights[i] = new(lumaWeight, lumaOffset, cbWeight, cbOffset, crWeight, crOffset);
             }
             return weights;
         }
 
-        private static int ReadChromaOffset(BitReader reader, int weight, int denominator)
+        private static int ReadChromaOffset(BitReader reader, int weight, int denominator, int halfRange)
         {
-            int delta = HevcSyntax.Se(reader, -512, 511, "delta_chroma_offset");
-            return Math.Clamp(128 + delta - ((128 * weight) >> denominator), -128, 127);
+            int delta = HevcSyntax.Se(reader, -4 * halfRange, 4 * halfRange - 1, "delta_chroma_offset");
+            return Math.Clamp(halfRange + delta - ((halfRange * weight) >> denominator), -halfRange, halfRange - 1);
         }
     }
 }

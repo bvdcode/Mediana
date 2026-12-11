@@ -1,0 +1,529 @@
+{
+  "revision": "ccedc619",
+  "mediana_sha256": "bd4c33d1805ca61d982c743551c83bc1b929503316accb6bbc5dd301d5e4dfb4",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-multiview-base-itu-a",
+      "input": "MVHEVCS_A.bit",
+      "description": "Complete base view of ITU MV-HEVC case A with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "f9358ead8ba3f7433713f4429d20ba7c75878a2a19090730026bb0926a2e9fa2",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-b",
+      "input": "MVHEVCS_B.bit",
+      "description": "Complete base view of ITU MV-HEVC case B with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "bd34a09a13754b290c435f34744c53d41dec004b5796e03520b19f2c5d088696",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-c",
+      "input": "MVHEVCS_C.bit",
+      "description": "Complete base view of ITU MV-HEVC case C with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "336285436cf02ccff6af42f49786d7b4744ae5494b1a585120a6225e44fde9e7",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-d",
+      "input": "MVHEVCS_D.bit",
+      "description": "Complete base view of ITU MV-HEVC case D with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "63748a77948e4d3669b04a65eee04025eb8a92feb3a03a365260ce4145ee9e49",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-e",
+      "input": "MVHEVCS_E.bit",
+      "description": "Complete base view of ITU MV-HEVC case E with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "b83890b9691a496d37dae27dea81fd0ede1905e2a757d46646ce257e105de630",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-f",
+      "input": "MVHEVCS_F.bit",
+      "description": "Complete base view of ITU MV-HEVC case F with 2 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "6a09a8b5f2829d2d24fe13ce5ab5720154d3c8f2318cbf64bfd70ccae01b944a",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-g",
+      "input": "MVHEVCS_G.bit",
+      "description": "Complete base view of ITU MV-HEVC case G with 3 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "b8912087e4731d1aa941f1fba95a56e3b464cbd24aa68803de51112d2d8c6985",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-h",
+      "input": "MVHEVCS_H.bit",
+      "description": "Complete base view of ITU MV-HEVC case H with 3 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "beeba333856b8301ef938c4b503a98bb21ffcf28dd8f940785135acd877afda5",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-multiview-base-itu-i",
+      "input": "MVHEVCS_I.bit",
+      "description": "Complete base view of ITU MV-HEVC case I with 6 coded layers",
+      "output_extension": ".bin",
+      "input_sha256": "daa8857e6cb34ca3f56554b0fcd12eb939a3e484156e25982c5e5c22cd71ba14",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads:v",
+          "1",
+          "-f",
+          "rawvideo",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-multiview-base-itu-a",
+      "filename": "MVHEVCS_A.bit",
+      "bytes": 214382,
+      "sha256": "f9358ead8ba3f7433713f4429d20ba7c75878a2a19090730026bb0926a2e9fa2"
+    },
+    {
+      "case": "hevc-multiview-base-itu-b",
+      "filename": "MVHEVCS_B.bit",
+      "bytes": 616300,
+      "sha256": "bd34a09a13754b290c435f34744c53d41dec004b5796e03520b19f2c5d088696"
+    },
+    {
+      "case": "hevc-multiview-base-itu-c",
+      "filename": "MVHEVCS_C.bit",
+      "bytes": 222569,
+      "sha256": "336285436cf02ccff6af42f49786d7b4744ae5494b1a585120a6225e44fde9e7"
+    },
+    {
+      "case": "hevc-multiview-base-itu-d",
+      "filename": "MVHEVCS_D.bit",
+      "bytes": 11059,
+      "sha256": "63748a77948e4d3669b04a65eee04025eb8a92feb3a03a365260ce4145ee9e49"
+    },
+    {
+      "case": "hevc-multiview-base-itu-e",
+      "filename": "MVHEVCS_E.bit",
+      "bytes": 240393,
+      "sha256": "b83890b9691a496d37dae27dea81fd0ede1905e2a757d46646ce257e105de630"
+    },
+    {
+      "case": "hevc-multiview-base-itu-f",
+      "filename": "MVHEVCS_F.bit",
+      "bytes": 268751,
+      "sha256": "6a09a8b5f2829d2d24fe13ce5ab5720154d3c8f2318cbf64bfd70ccae01b944a"
+    },
+    {
+      "case": "hevc-multiview-base-itu-g",
+      "filename": "MVHEVCS_G.bit",
+      "bytes": 29761,
+      "sha256": "b8912087e4731d1aa941f1fba95a56e3b464cbd24aa68803de51112d2d8c6985"
+    },
+    {
+      "case": "hevc-multiview-base-itu-h",
+      "filename": "MVHEVCS_H.bit",
+      "bytes": 380308,
+      "sha256": "beeba333856b8301ef938c4b503a98bb21ffcf28dd8f940785135acd877afda5"
+    },
+    {
+      "case": "hevc-multiview-base-itu-i",
+      "filename": "MVHEVCS_I.bit",
+      "bytes": 20449,
+      "sha256": "daa8857e6cb34ca3f56554b0fcd12eb939a3e484156e25982c5e5c22cd71ba14"
+    }
+  ],
+  "reference": {
+    "version": "FFmpeg 6.1.1",
+    "executable_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41"
+  },
+  "view_check_reference": {
+    "version": "FFmpeg 8.0",
+    "source": "https://ffmpeg.org/releases/ffmpeg-8.0.tar.xz",
+    "source_sha256": "b2751fccb6cc4c77708113cd78b561059b6fa904b24162fa0be2d60273d27b8e",
+    "executable_sha256": "31900b6e968870b38dc121781b91b19c36699275265c9fb0038b028acc906653",
+    "x86asm": false
+  }
+}

@@ -2,11 +2,14 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.IO;
+using Mediana.Core;
 
 namespace Mediana.Codecs.Hevc
 {
     internal static class HevcSyntax
     {
+        public const int ParameterExtensionFlagCount = 8;
+
         public static int Ue(BitReader reader, int maximum, string field)
         {
             uint value = reader.ReadUev();
@@ -62,12 +65,21 @@ namespace Mediana.Codecs.Hevc
             }
         }
 
-        public static int ProfileTierLevel(BitReader reader, int maxSubLayer)
+        public static bool IsSupportedProfile(int profile, MediaValidationMode validationMode) =>
+            profile is >= 1 and <= 5 || (profile == 0 && validationMode == MediaValidationMode.Compatible);
+
+        public static int ProfileTierLevel(BitReader reader, int maxSubLayer, MediaValidationMode validationMode, out int level)
         {
-            reader.SkipBits(3);
+            int profileSpace = reader.Read(2);
+            if (profileSpace != 0)
+            {
+                throw new UnsupportedHevcFeatureException("HEVC profile space " + profileSpace);
+            }
+            reader.SkipBits(1);
             int profile = reader.Read(5);
-            reader.SkipBits(32 + 48 + 8);
-            if ((profile < 1) || (profile > 4))
+            reader.SkipBits(32 + 48);
+            level = reader.Read(8);
+            if (!IsSupportedProfile(profile, validationMode))
             {
                 throw new UnsupportedHevcFeatureException("HEVC profile " + profile);
             }
@@ -95,20 +107,80 @@ namespace Mediana.Codecs.Hevc
             return profile;
         }
 
-        public static void SequenceExtensions(BitReader reader)
+        public static void ReportCompatibilityNotices(HevcCompatibilityNotice notices, Action<string> report)
         {
+            if ((notices & HevcCompatibilityNotice.UnspecifiedProfile) != 0)
+            {
+                report("The HEVC profile is unspecified (profile 0). Decoding uses the signalled single-layer syntax.");
+            }
+            if ((notices & HevcCompatibilityNotice.PcmMinimum) != 0)
+            {
+                report("The HEVC minimum PCM block size is below the minimum coding block size. PCM applies only to existing coding blocks.");
+            }
+            if ((notices & HevcCompatibilityNotice.TransformSkipMaximum) != 0)
+            {
+                report("The HEVC transform skip limit exceeds the sequence transform block size. Using the sequence limit.");
+            }
+            if ((notices & HevcCompatibilityNotice.VersionOneParameterExtensions) != 0)
+            {
+                report("Ignoring reserved HEVC version 1 parameter-set extension data.");
+            }
+            if ((notices & HevcCompatibilityNotice.AdditionalCodedLayers) != 0)
+            {
+                report("The HEVC stream contains additional coded layers. Video output uses the base layer.");
+            }
+        }
+
+        public static HevcSequenceRangeExtension ReadSequenceExtensions(BitReader reader, bool allowVersionOne,
+            out bool versionOne)
+        {
+            versionOne = false;
             if (!reader.ReadFlag())
             {
-                return;
+                return default;
             }
+            if (allowVersionOne && reader.RbspDataBitsRemaining < ParameterExtensionFlagCount)
+            {
+                SkipExtensionData(reader);
+                versionOne = true;
+                return default;
+            }
+
             bool range = reader.ReadFlag();
-            if (reader.Read(7) != 0)
+            bool multilayer = reader.ReadFlag();
+            if (reader.Read(2) != 0)
             {
                 throw new UnsupportedHevcFeatureException("HEVC sequence extensions");
             }
-            if (range && (reader.Read(9) != 0))
+            bool extensionData = reader.Read(4) != 0;
+            HevcSequenceRangeExtension result = range ? ReadSequenceRangeExtension(reader) : default;
+            if (multilayer) { reader.SkipBits(1); } // inter_view_mv_vert_constraint_flag
+            if (extensionData) { SkipExtensionData(reader); }
+            return result;
+        }
+
+        private static HevcSequenceRangeExtension ReadSequenceRangeExtension(BitReader reader)
+        {
+            bool rotation = reader.ReadFlag();
+            bool transformSkipContexts = reader.ReadFlag();
+            bool implicitRdpcm = reader.ReadFlag();
+            bool explicitRdpcm = reader.ReadFlag();
+            bool extendedPrecision = reader.ReadFlag();
+            bool intraSmoothingDisabled = reader.ReadFlag();
+            bool highPrecisionOffsets = reader.ReadFlag();
+            bool persistentRice = reader.ReadFlag();
+            bool bypassAlignment = reader.ReadFlag();
+            return new(rotation, transformSkipContexts, implicitRdpcm, explicitRdpcm, extendedPrecision, intraSmoothingDisabled,
+                highPrecisionOffsets, persistentRice, bypassAlignment);
+        }
+
+        public static void SkipExtensionData(BitReader reader)
+        {
+            ulong endPosition = reader.GetBitPosition() + (ulong)reader.BitsRemaining;
+            if (reader.BitsRemaining > 8) { reader.SkipBits(reader.BitsRemaining - 8); }
+            while (reader.HasMoreRbspData(endPosition))
             {
-                throw new UnsupportedHevcFeatureException("HEVC range extension tools");
+                reader.SkipBits(1);
             }
         }
     }

@@ -134,6 +134,35 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task MissingBlockDurationsUseTheDeclaredPeriodOnlyInCompatibleMode()
+        {
+            byte[][] payloads = await Vp8PayloadsAsync();
+            byte[] data = MatroskaVideoTestData.Document("V_VP8", 40_000_000,
+                Field(0xA0, Block(0xA1, flags: 0, payload: payloads[0])),
+                Field(0xA0, Block(0xA1, timestamp: 40, flags: 0, payload: payloads[2])),
+                Field(0xA0, [.. Block(0xA1, timestamp: 80, flags: 0, payload: payloads[0]), .. Unsigned(0x9B, 10)]));
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            List<string> warnings = [];
+            await using (TrackingRandomAccessSource source = new(data))
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator, new() { WarningHandler = warnings.Add }))
+            {
+                TimeBase nanoseconds = new(1, 1_000_000_000);
+                MediaDuration period = new(40_000_000, nanoseconds);
+                Assert.Equal(period, reader.GetPacketTiming(0, 0).Duration);
+                Assert.Equal(period, reader.GetPacketTiming(0, 1).Duration);
+                Assert.Equal(new MediaDuration(10_000_000, nanoseconds), reader.GetPacketTiming(0, 2).Duration);
+                Assert.Equal(new MediaTimestamp(40_000_000, nanoseconds), reader.GetPacketTiming(0, 1).PresentationTime);
+            }
+            Assert.Contains("2 Matroska BlockGroup entries", Assert.Single(warnings), StringComparison.Ordinal);
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            await using TrackingRandomAccessSource strict = new(data);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await MatroskaReader.OpenAsync(strict, allocator,
+                new() { ValidationMode = MediaValidationMode.Strict }));
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task ExplicitShortBlockDurationsPreserveGaps()
         {
             byte[][] payloads = await Vp8PayloadsAsync();

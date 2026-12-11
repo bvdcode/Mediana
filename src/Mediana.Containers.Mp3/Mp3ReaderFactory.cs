@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Audio;
+using Mediana.Containers.Id3;
 using Mediana.Core.Memory;
 using Mediana.IO;
 
@@ -20,9 +21,10 @@ namespace Mediana.Containers.Mp3
         }
 
         public string ImplementationId => "mp3.managed";
+        public bool SupportsLeadingId3v2 => true;
         public int ProbeLength => 4;
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.Length >= ProbeLength
-            && (prefix[..3].SequenceEqual("ID3"u8) || Mp3FrameHeader.HasLayer3Sync(prefix));
+            && (Id3TagHeader.HasSignature(prefix) || Mp3FrameHeader.HasLayer3Sync(prefix));
 
         public async ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default) =>

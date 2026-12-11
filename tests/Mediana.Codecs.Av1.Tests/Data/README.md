@@ -61,6 +61,18 @@ change between frames; `sequence.reference.yuv` contains all five pictures
 independently decoded with libdav1d 1.4.1. Tests also remove repeated sequence
 headers and supply the initial sequence through a standard av1C record.
 
+`largeScaleTileLists.obu` contains four 64×128 Main-profile 4:2:0 anchor
+pictures, a camera header and two tile lists. Each list composes four 64×64
+tiles in a 512×512 raster. Consecutive entries reuse the same camera tile
+coordinates with different motion. The anchor and camera input is a synthetic
+4×4 grid of shifted, seeded luma textures with chroma ramps. The libaom
+3.8.2 `lightfield_encoder` and `lightfield_bitstream_parsing` examples encode
+the frames and select tiles. Order hints, CDEF and restoration are disabled
+for the sequence, and CDF updates are disabled for the camera frames. The
+camera is stored as a standalone frame-header OBU with trailing bits.
+The independent `lightfield_tile_list_decoder` YUV1D output has SHA-256
+`9f662158d34935cc1e3616883896945defc19541656d96b8253e75ef41f74591`.
+
 `quantized4.obu` and `quantizedNoise*.obu` exercise lossy Main-profile 4:2:0
 four-point DCT, ADST and identity reconstruction. The former uses changing
 luma/chroma ramps at 48×40; the latter uses independent seeded color noise at

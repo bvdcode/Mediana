@@ -13,7 +13,8 @@ namespace Mediana.Images.Heif.Container
     /// <summary>
     /// Decodes image items with immutable ancestor paths and read-only document metadata.
     /// </summary>
-    internal class ImageItemDecoder(HeifContainer container, IReadOnlyDictionary<uint, ImageProperties> metadata, HeicDecodeOptions options, CancellationToken cancellationToken)
+    internal class ImageItemDecoder(HeifContainer container, IReadOnlyDictionary<uint, ImageProperties> metadata,
+        HeicDecodeOptions options, CancellationToken cancellationToken, AvifImageItemDecoder? avif = null)
     {
         public async Task<RgbaImage> DecodeAsync(uint id)
         {
@@ -54,14 +55,21 @@ namespace Mediana.Images.Heif.Container
             int expectedHeight = properties.Height;
             int transformedProperties = 0;
             RgbaImage result;
-            if (item.Type == HeifBox.Code("hvc1"))
+            if (item.Type == HeifBox.Code("hvc1") || item.Type == HeifBox.Code("av01"))
             {
                 ImageCrop crop = ImageCrop.ReadPrefix(expectedWidth, expectedHeight, properties.Transforms);
                 expectedWidth = crop.Width;
                 expectedHeight = crop.Height;
                 transformedProperties = crop.PropertyCount;
-                result = await DecodeCodedAsync(item, properties, crop, color, icc, alpha, parallel, buffers, alphaInformation,
-                    transformedProperties == properties.Transforms.Count ? destination : default);
+                Memory<byte> codedDestination = transformedProperties == properties.Transforms.Count ? destination : default;
+                if (avif is not null && item.Type == HeifBox.Code("av01"))
+                {
+                    result = avif.Decode(container.ReadData(item.Id), properties, crop, color, icc, alpha, buffers, codedDestination, cancellationToken);
+                }
+                else
+                {
+                    result = await DecodeCodedAsync(item, properties, crop, color, icc, alpha, parallel, buffers, alphaInformation, codedDestination);
+                }
             }
             else if (item.Type == HeifBox.Code("grid"))
             {
@@ -188,9 +196,10 @@ namespace Mediana.Images.Heif.Container
                 throw new InvalidDataException("Pixel information component count disagrees with the HEVC sequence.");
             }
 
-            foreach (byte depth in depths)
+            for (int component = 0; component < depths.Length; component++)
             {
-                if (depth != sequence.BitDepth)
+                int expected = component == 0 ? sequence.LumaBitDepth : sequence.ChromaBitDepth;
+                if (depths[component] != expected)
                 {
                     throw new InvalidDataException("Pixel information depth disagrees with the HEVC sequence.");
                 }

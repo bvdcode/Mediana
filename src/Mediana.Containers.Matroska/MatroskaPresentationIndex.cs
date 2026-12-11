@@ -37,7 +37,7 @@ namespace Mediana.Containers.Matroska
             try
             {
                 using MatroskaVideoVisibility visibility = new(source, allocator);
-                using MatroskaBlockReader blocks = new(source, allocator, options.MaximumBlockHeaderBytes, options.MaximumFrameBytes);
+                using MatroskaBlockReader blocks = new(source, allocator, options);
                 for (int stream = 0; stream < configurations.Count; stream++)
                 {
                     EncodedStreamInfo configuration = configurations[stream].Stream;

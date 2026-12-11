@@ -1,0 +1,154 @@
+{
+  "revision": "8a9476fa",
+  "mediana_sha256": "bbf86c809ab8f4e68b0c13b735e54b7e1ba455fc87d1820b2923325965e1e7b6",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp8-filter-xiph-720-one-core",
+      "description": "Xiph Park Joy and Old Town Cross, 720p50 alpha WebM, 100 pictures on one logical CPU",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "park-town-alpha-720.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "40420a8af258ef29f07266bab25dc4cbbf0f2885f7e64d57215cf1c32511ca14"
+    },
+    {
+      "id": "vp8-filter-xiph-1080-one-core",
+      "description": "Xiph Crowd Run and Ducks Take Off, 1080p50 alpha WebM, 100 pictures on one logical CPU",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "crowd-ducks-alpha-1080.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ef01a5eabf1801a9c8d86c5454f4332c43084f50de2641a6bde9daff7f18161a"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp8-filter-xiph-720-one-core",
+      "filename": "park-town-alpha-720.webm",
+      "bytes": 2518847,
+      "sha256": "40420a8af258ef29f07266bab25dc4cbbf0f2885f7e64d57215cf1c32511ca14"
+    },
+    {
+      "case": "vp8-filter-xiph-1080-one-core",
+      "filename": "crowd-ducks-alpha-1080.webm",
+      "bytes": 5095575,
+      "sha256": "ef01a5eabf1801a9c8d86c5454f4332c43084f50de2641a6bde9daff7f18161a"
+    }
+  ]
+}

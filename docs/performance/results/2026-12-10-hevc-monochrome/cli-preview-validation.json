@@ -1,0 +1,12 @@
+{
+  "input": "mono10.mp4",
+  "timestamp": {
+    "value": 15360,
+    "time_base": "1/12288"
+  },
+  "width": 98,
+  "height": 66,
+  "opaque_pixels": 6468,
+  "different_pixels": 0,
+  "maximum_channel_error": 0
+}

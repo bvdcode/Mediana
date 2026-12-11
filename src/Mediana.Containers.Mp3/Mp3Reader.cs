@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Containers.Id3;
 using Mediana.Core;
-using Mediana.Core.Metadata;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -23,9 +23,8 @@ namespace Mediana.Containers.Mp3
         private readonly MediaBufferAllocator allocator;
         private readonly Mp3ReadOptions options;
         private readonly WritableMediaBuffer scratch;
-        private MediaBuffer? tag;
+        private Id3Tag? tag;
         private MediaBuffer? pending;
-        private IReadOnlyList<Id3Picture> pictures = [];
         private long position;
         private long frames;
         private bool ended;
@@ -82,13 +81,12 @@ namespace Mediana.Containers.Mp3
             }
         }
 
-        private ContainerInfo CreateInfo(MediaDuration? duration) => new("mp3", duration,
-            TextFrames.Select(frame => new MediaTag("id3v2", frame.FrameId, frame.Values, frame.Description)));
+        private ContainerInfo CreateInfo(MediaDuration? duration) => new("mp3", duration, tag?.Tags ?? []);
 
         private async ValueTask InitializeAsync(CancellationToken cancellationToken)
         {
             await ReadExactlyAsync(scratch.Memory[..4], cancellationToken).ConfigureAwait(false);
-            if (scratch.Memory.Span[..3].SequenceEqual("ID3"u8))
+            if (Id3TagHeader.HasSignature(scratch.Memory.Span[..4]))
             {
                 await ReadTagAsync(cancellationToken).ConfigureAwait(false);
                 await ReadExactlyAsync(scratch.Memory[..4], cancellationToken).ConfigureAwait(false);
@@ -121,27 +119,12 @@ namespace Mediana.Containers.Mp3
 
         private async ValueTask ReadTagAsync(CancellationToken cancellationToken)
         {
-            await ReadExactlyAsync(scratch.Memory.Slice(4, 6), cancellationToken).ConfigureAwait(false);
-            Id3TagHeader header = Id3TagHeader.Read(scratch.Memory.Span[..10], options);
-            using WritableMediaBuffer body = allocator.Allocate(Math.Max(1, header.BodyBytes));
-            await ReadExactlyAsync(body.Memory[..header.BodyBytes], cancellationToken).ConfigureAwait(false);
-            Id3TagData data = Id3TagParser.Read(body.Memory.Span[..header.BodyBytes], header.Version, header.Flags, options, cancellationToken);
-            if (header.HasFooter)
-            {
-                await ReadExactlyAsync(scratch.Memory.Slice(10, 10), cancellationToken).ConfigureAwait(false);
-                if (!scratch.Memory.Span.Slice(10, 3).SequenceEqual("3DI"u8)
-                    || !scratch.Memory.Span.Slice(13, 7).SequenceEqual(scratch.Memory.Span.Slice(3, 7)))
-                {
-                    throw new InvalidDataException("The ID3 footer disagrees with its header.");
-                }
-            }
-            TextFrames = data.TextFrames;
-            pictures = data.Pictures;
-            Pictures = Array.AsReadOnly(pictures.Select(picture => picture.Info).ToArray());
-            if (pictures.Count != 0)
-            {
-                tag = body.Publish();
-            }
+            Id3ReadLimits limits = new(options.MaxMetadataBytes, options.MaxMetadataFrames, options.MaxTextBytes, options.MaxPictures);
+            tag = await Id3Tag.ReadAsync(source, scratch.Memory, allocator, limits, cancellationToken).ConfigureAwait(false);
+            position = tag.EncodedBytes;
+            TextFrames = Array.AsReadOnly(tag.Tags.Select(frame => new Id3TextFrame(frame.Name, frame.Description, frame.Values)).ToArray());
+            Pictures = Array.AsReadOnly(tag.Pictures.Select(picture => new Id3PictureInfo((byte)picture.Info.PictureType!.Value,
+                picture.Info.MediaType!, picture.Info.Description!, picture.Info.ByteLength)).ToArray());
         }
 
         private async ValueTask<MediaBuffer> ReadFrameAsync(Mp3FrameHeader header, CancellationToken cancellationToken)
@@ -228,7 +211,7 @@ namespace Mediana.Containers.Mp3
         private async ValueTask ReadNextAsync(CancellationToken cancellationToken)
         {
             bool found = await ReadHeaderAsync(cancellationToken).ConfigureAwait(false);
-            if (found && scratch.Memory.Span[..3].SequenceEqual("TAG"u8))
+            if (found && Id3v1Metadata.HasSignature(scratch.Memory.Span[..4]))
             {
                 await ReadExactlyAsync(scratch.Memory[4..], cancellationToken).ConfigureAwait(false);
                 TrailingTag = Id3v1Tag.Read(scratch.Memory.Span);
@@ -263,10 +246,8 @@ namespace Mediana.Containers.Mp3
             {
                 RequireActive();
                 ArgumentOutOfRangeException.ThrowIfNegative(index);
-                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, pictures.Count);
-                Id3Picture picture = pictures[index];
-                return (tag ?? throw new InvalidOperationException("ID3 picture storage is missing."))
-                    .Slice(picture.Offset, picture.Info.ByteLength);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Pictures.Count);
+                return tag!.ReadPicture(index);
             }
             finally
             {

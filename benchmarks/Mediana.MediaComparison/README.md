@@ -94,6 +94,17 @@ successful process exit alone does not establish conformance or visual equality.
 
 ## Additional operations
 
+The HEIF comparison executable also reads AVIF primary images through the
+public image decoder. `avif_reference.c` uses libavif with dav1d and writes the
+same source-color RGBA8 row format. Select `nearest` or `bilinear` in both
+executables. The reference's optional `scalar-color` selects libavif's own
+color conversion while keeping the same AV1 decoder.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror benchmarks/Mediana.MediaComparison/avif_reference.c \
+  $(pkg-config --cflags --libs libavif) -o artifacts/comparison/avif-reference
+```
+
 `Operations` is a Native AOT consumer of public video, Ogg, spreadsheet and
 animation APIs. It drains complete streams and releases owned frames. Video
 output contains SHA-256 of every visible YUV plane, with its presentation clock;
@@ -200,6 +211,9 @@ The framehash writer uses an exact common clock for each presentation timestamp
 and duration. A `#tb 0:` record applies to frames up to the next clock record.
 Use `Mediana.OperationComparison video-corpus-yuv input output.yuv stream-index`
 to compare native sample values outside the timed framehash runs.
+Use `video-corpus-yuv-md5` with the same arguments to write one digest of
+the visible samples in display order. The digest covers the same bytes as
+native YUV output and retains no decoded video on disk.
 For scalable AV1, append the operating-point index and `true` to emit every
 shown spatial layer, or `false` to emit the last shown layer of each unit.
 
@@ -209,6 +223,13 @@ The [AOMedia Argon 2.1.1 archive](https://aomedia.org/av1-video-decoder-verifica
 contains `profile0_core/streams/test60.obu`, a Main 10 segment-quantization
 and super-resolution case. Extract the Annex B stream into a local corpus
 directory and remux it with FFmpeg 6.1.1.
+
+Run `run_argon.py` for native sample validation directly from the archive.
+Supply the archive, Mediana and `aomdec` paths, revision, output JSONL and
+a scratch directory. Repeat `--group` for each archive group. The runner
+compares packaged digests and calls `aomdec` on unresolved inputs. Use
+`--reference all` to cross-check every input. Reuse the output path to
+resume with the same selected inputs and executable fingerprints.
 
 ```sh
 unzip -p argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip \
@@ -226,6 +247,45 @@ digest in the archive. Use [workloads-argon.json](workloads-argon.json) in the
 corpus command above to compare the pinned MP4 against libaom with exact native
 frame and timestamp verification.
 
+### Argon AV1 tile-list reference
+
+The [AV1 large-scale tile process](https://aomediacodec.github.io/av1-spec/#large-scale-tile-decoding-process)
+uses a camera-frame header and externally supplied anchor frames. The Argon
+2.1.1 tile-list groups provide the anchor count and tile-list count in the
+reference recipe for each input. Build the AOMedia `lightfield_tile_list_decoder`
+example from libaom 3.8.2 and run the check on Linux.
+
+```sh
+python3 benchmarks/Mediana.MediaComparison/run_argon_tile_lists.py \
+  --archive argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip \
+  --reference aom-build/examples/lightfield_tile_list_decoder \
+  --output tile-reference.jsonl --scratch scratch --timeout 240
+```
+
+Use the same runner with `--mediana path/to/Mediana.OperationComparison`
+in place of `--reference` and a separate output file to verify Mediana.
+The runner reads the recipe parameters and checks the packaged YUV1D MD5.
+`--per-group 1` selects the smallest input from each of the six groups.
+Reuse the same arguments and output file to resume. The checkpoint records
+the selection and decoder fingerprints. The operation consumer can also
+write YUV1D through `video-corpus-av1-tiles-yuv1d input.obu output.yuv anchor-count`.
+
+## AV1 encoder comparison
+
+```sh
+Mediana.OperationComparison av1-lossless-encode input.y4m output.obu 120
+Mediana.OperationComparison av1-encode input.y4m output.mp4 120 112 60
+```
+
+Both operations read the requested number of progressive 8-bit 4:2:0 frames
+through the same YUV4MPEG2 input as the H.264 comparison. The lossless command
+writes low-overhead AV1 temporal units. The MP4 command uses the supplied
+quantizer index and writes an indexed MP4 through the library container
+writer. The optional final argument sets the key-picture interval in frames.
+Omit it to encode every picture independently. Compare compressed payload and file bytes, CPU, elapsed time and
+peak RSS. For quantized output, validate native decoded samples against an
+independent decoder and measure PSNR and SSIM against the source.
+
 ## H.264 encoder comparison input
 
 The operation consumer accepts progressive, even-sized 8-bit YUV420 YUV4MPEG2 input
@@ -234,12 +294,16 @@ through the public encoder and MPEG-TS writer APIs:
 ```sh
 Mediana.OperationComparison h264-encode input.y4m output.ts 26 0 48
 Mediana.OperationComparison h264-encode input.y4m output.ts 26 4000000 60 cabac rd filter pooled
+Mediana.OperationComparison h264-encode input.y4m output.ts 26 0 60 cabac fast filter pooled adaptive-b
 ```
 
 Arguments select QP, target bits per second (zero selects fixed QP), and the IDR
 interval in frames. Optional arguments select `cavlc`/`cabac`, `fast`/`rd`,
-`unfiltered`/`filter`, and `unpooled`/`pooled`, in that order. Defaults are CAVLC,
-Fast analysis, disabled deblocking and unpooled media buffers. RD requires CABAC.
+`unfiltered`/`filter`, `unpooled`/`pooled` and `ip`/`adaptive-b`, in that order.
+Defaults are CAVLC, Fast analysis, disabled deblocking, unpooled media buffers
+and I/P pictures. RD requires CABAC. `adaptive-b` measures High Profile with
+fixed-quantizer Fast CABAC, temporal quantization and adaptive B-picture
+transforms, matching the options of the corresponding transcode mode.
 Pooling uses the existing caller-owned `MemoryPool<byte>.Shared` allocation path;
 it changes buffer reuse rather than encoded pixels. Both buffer configurations
 must be reported explicitly when comparing allocation totals and peak RSS.

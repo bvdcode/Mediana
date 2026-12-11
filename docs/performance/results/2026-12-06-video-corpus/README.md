@@ -43,8 +43,8 @@ It contains 300 frames, uses 1,328,824 bytes of MP4 storage, and achieves
 42.337574 dB PSNR against the Y4M source after independent decoding.
 
 The median libaom reference used 17.99 s CPU, 12.21 s elapsed and 70.0 MB
-peak RSS. The encode workload has a reference result; Mediana's AV1 encode
-implementation is planned.
+peak RSS. The [single-core comparison with Mediana](../2026-12-10-av1-quantized-encode/README.md)
+uses separate PSNR and compressed-payload calibration.
 
 [Encoder reference runs](av1-encode-reference.jsonl)
 

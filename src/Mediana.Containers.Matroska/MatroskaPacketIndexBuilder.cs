@@ -22,7 +22,7 @@ namespace Mediana.Containers.Matroska
             MatroskaElementBudget elementBudget = new(metadataLimits.MaximumElements);
             using MatroskaSegmentReader segments = new(source, allocator, maximumSizeWidth, elementBudget);
             using MatroskaMetadataReader metadata = new(source, allocator, metadataLimits, maximumSizeWidth, elementBudget);
-            using MatroskaBlockReader blocks = new(source, allocator, options.MaximumBlockHeaderBytes, options.MaximumFrameBytes);
+            using MatroskaBlockReader blocks = new(source, allocator, options);
             MatroskaPacketIndex index = new(allocator, tracks, options);
             bool success = false;
             try

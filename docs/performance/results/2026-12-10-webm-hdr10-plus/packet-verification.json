@@ -1,0 +1,19 @@
+{
+  "input": "mkv/hdr10_plus_vp9_sample.webm",
+  "input_sha256": "593fdb481f9862ab1a33293656e11cdf635742024c6fcd1e675ac8900fb9adb5",
+  "doc_type": "webm",
+  "max_block_addition_id": null,
+  "block_add_id": 4,
+  "block_additional_bytes": 64,
+  "block_additional_sha256": "9bd942fdde6951a2b96cc658e010c289e5ec44aa31b8f8f55376a4518a979fd8",
+  "side_data_kind": "matroska.block-additional.4",
+  "readers": [
+    "sequential",
+    "indexed"
+  ],
+  "warning": "Accepted WebM ITU-T T.35 BlockAddID 4 on track 1 without a positive MaxBlockAdditionID.",
+  "frames": 1,
+  "pts_milliseconds": 0,
+  "duration_milliseconds": 40,
+  "frame_sha256": "2664e56d72d5b81b46a09b49ae5dc43b3d5bf720e78061e0ca4859b06ff9079d"
+}

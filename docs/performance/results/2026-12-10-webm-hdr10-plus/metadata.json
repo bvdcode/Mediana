@@ -1,0 +1,86 @@
+{
+  "revision": "520fb8bf",
+  "mediana_sha256": "9f43e932ca9f5f8b4b9a367a5cf92b9e44e04e4ad9ae5b5bb7fc85a7157aaa0d",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp9-fate-hdr10-plus",
+      "input": "hdr10_plus_vp9_sample.webm",
+      "input_sha256": "593fdb481f9862ab1a33293656e11cdf635742024c6fcd1e675ac8900fb9adb5",
+      "description": "Original FATE VP9 Profile 2 WebM with HDR10+ T.35 addition",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp9-fate-hdr10-plus",
+      "filename": "hdr10_plus_vp9_sample.webm",
+      "bytes": 14032,
+      "sha256": "593fdb481f9862ab1a33293656e11cdf635742024c6fcd1e675ac8900fb9adb5"
+    }
+  ]
+}

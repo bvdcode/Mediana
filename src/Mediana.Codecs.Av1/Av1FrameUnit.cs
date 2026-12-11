@@ -45,7 +45,7 @@ namespace Mediana.Codecs.Av1
         {
             if (Type == 8)
             {
-                throw new NotSupportedException("AV1 tile lists are not implemented.");
+                throw new NotSupportedException("AV1 tile lists require an Av1TileListDecoder and caller-supplied anchors.");
             }
             if (Payload.IsEmpty)
             {

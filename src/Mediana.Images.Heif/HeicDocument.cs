@@ -3,8 +3,6 @@
 
 using System;
 using System.Buffers;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,36 +19,17 @@ namespace Mediana.Images.Heif
     /// </remarks>
     public partial class HeicDocument
     {
-        private readonly HeifContainer container;
-        private readonly HeicDecodeOptions options;
-        private readonly IReadOnlyDictionary<uint, ImageProperties> metadata;
+        private readonly HeifImageDocument document;
 
         private HeicDocument(ReadOnlyMemory<byte> encodedInput, HeicDecodeOptions options)
         {
-            this.options = options;
-            container = new HeifContainerReader(options).Read(encodedInput);
-            Dictionary<uint, ImageProperties> images = new Dictionary<uint, ImageProperties>();
-            foreach (HeifItem item in container.Items.Values)
-            {
-                if ((item.Type == HeifBox.Code("hvc1")) || (item.Type == HeifBox.Code("grid")) || (item.Type == HeifBox.Code("iden")) ||
-                    (item.Type == HeifBox.Code("iovl")))
-                {
-                    ImageProperties properties = ImageProperties.Read(container, item);
-                    if (((long)properties.Width * properties.Height) > options.MaxPixels)
-                    {
-                        throw new InvalidDataException("Image dimensions exceed the pixel limit.");
-                    }
-                    images.Add(item.Id, properties);
-                }
-            }
-
-            metadata = new ReadOnlyDictionary<uint, ImageProperties>(images);
+            document = new HeifImageDocument(encodedInput, options, HeifBox.Code("hvc1"));
         }
 
         /// <summary>
         /// Gets the primary image item identifier from the file.
         /// </summary>
-        public uint PrimaryItemId => container.PrimaryItemId;
+        public uint PrimaryItemId => document.PrimaryItemId;
 
         /// <summary>
         /// Copies a complete encoded HEIC file and parses its bounded metadata.
@@ -128,15 +107,7 @@ namespace Mediana.Images.Heif
         /// </summary>
         /// <param name="itemId">An image item identifier belonging to this document.</param>
         /// <returns>A new RGBA8 image whose pixels remain valid independently of the document.</returns>
-        public Task<RgbaImage> DecodeImageAsync(uint itemId, CancellationToken cancellationToken = default)
-        {
-            if (!container.Items.ContainsKey(itemId))
-            {
-                throw new ArgumentOutOfRangeException(nameof(itemId), "The document has no item with this identifier.");
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            return new ImageItemDecoder(container, metadata, options, cancellationToken).DecodeAsync(itemId);
-        }
+        public Task<RgbaImage> DecodeImageAsync(uint itemId, CancellationToken cancellationToken = default) =>
+            document.DecodeImageAsync(itemId, cancellationToken);
     }
 }

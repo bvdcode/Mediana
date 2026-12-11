@@ -12,10 +12,11 @@ namespace Mediana.Containers.Mp4
         private readonly MediaBufferAllocator allocator;
         private readonly Dictionary<int, Mp4ClassicTrack> tracks;
         private readonly FileStream payload;
+        private readonly bool quickTime;
         private bool finished;
         private int busy;
 
-        internal Mp4ClassicWriter(Stream destination, Mp4TrackDefinition[] definitions, MediaBufferAllocator allocator)
+        internal Mp4ClassicWriter(Stream destination, Mp4TrackDefinition[] definitions, MediaBufferAllocator allocator, bool quickTime = false)
         {
             ArgumentNullException.ThrowIfNull(destination);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -23,6 +24,7 @@ namespace Mediana.Containers.Mp4
             if (definitions.Length == 0) { throw new ArgumentException("Select at least one MP4 track.", nameof(definitions)); }
             this.destination = destination;
             this.allocator = allocator;
+            this.quickTime = quickTime;
             tracks = definitions.ToDictionary(track => track.Stream.StreamIndex, track => new Mp4ClassicTrack(track));
             FileStreamOptions storage = new()
             {
@@ -46,6 +48,7 @@ namespace Mediana.Containers.Mp4
             ArgumentNullException.ThrowIfNull(packet);
             cancellationToken.ThrowIfCancellationRequested();
             if (!tracks.TryGetValue(packet.StreamIndex, out Mp4ClassicTrack? track)) { throw new InvalidDataException("Unknown MP4 track."); }
+            Mp4VideoTrackDefinition.ValidatePacket(track.Definition, packet);
             Enter();
             try
             {
@@ -76,9 +79,9 @@ namespace Mediana.Containers.Mp4
             Mp4ClassicTrack[] selected = tracks.Values.ToArray();
             if (selected.Any(track => track.SampleCount == 0)) { throw new InvalidDataException("An MP4 track contains no samples."); }
             Mp4BoxWriter measure = new(default);
-            Mp4ClassicHeader.Write(measure, selected, 0, payload.Position, cancellationToken);
+            Mp4ClassicHeader.Write(measure, selected, 0, payload.Position, quickTime, cancellationToken);
             using WritableMediaBuffer header = allocator.Allocate(measure.Position);
-            Mp4ClassicHeader.Write(new(header.Memory), selected, header.Memory.Length, payload.Position, cancellationToken);
+            Mp4ClassicHeader.Write(new(header.Memory), selected, header.Memory.Length, payload.Position, quickTime, cancellationToken);
             await destination.WriteAsync(header.Memory, cancellationToken).ConfigureAwait(false);
             payload.Position = 0;
             await payload.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);

@@ -45,22 +45,31 @@ namespace Mediana.Codecs.H264
 
         public static void DecodeSlice(ref H264BitReader bits, H264SliceHeader header,
             IReadOnlyList<H264ReferencePicture?> references, H264Picture result, int endMacroblock,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, int sliceIndex = 0)
         {
             result.SetScaling(header.Picture);
             int qp = header.Qp;
+            if (header.Kind is H264SliceKind.Sp or H264SliceKind.Si)
+            {
+                result.HasSwitchingSlices = true;
+            }
             H264AdaptiveReferences? adaptive = null;
-            if (header.Layout.MacroblockAdaptiveFrameField && header.Kind == H264SliceKind.P)
+            if (header.Layout.MacroblockAdaptiveFrameField && header.Kind is H264SliceKind.P or H264SliceKind.Sp)
             {
                 adaptive = new(new(references, []));
             }
-            H264Picture? stationaryReference = header.Kind == H264SliceKind.P
+            H264SliceMap? map = result.SliceMap;
+            H264Picture? stationaryReference = header.Kind == H264SliceKind.P && map is null
                 ? H264InterPrediction.FindStationaryReference(result, header, references) : null;
             int columns = header.Sequence.WidthInMbs;
-            H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock);
+            H264CavlcSliceCursor cursor = new(header.Layout, header.Kind, header.FirstMacroblock, endMacroblock, map, sliceIndex);
             while (cursor.MoveNext(ref bits, result.Grid, out int address, out bool skipped))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (map is not null)
+                {
+                    result.BeginMappedMacroblock(address);
+                }
                 if (skipped && stationaryReference is not null && cursor.RemainingSkip > 0)
                 {
                     (int row, int column) = Math.DivRem(address, columns);
@@ -80,6 +89,13 @@ namespace Mediana.Codecs.H264
                     case H264SliceKind.I:
                         H264IntraMacroblock.Read(ref bits, result, header, address, bits.ReadUe(25), ref qp);
                         break;
+                    case H264SliceKind.Si:
+                        result.MacroblockFlags[address] |= H264MacroblockFlags.SwitchingSlice;
+                        H264IntraMacroblock.ReadSi(ref bits, result, header, address, ref qp);
+                        break;
+                    case H264SliceKind.Sp:
+                        result.MacroblockFlags[address] |= H264MacroblockFlags.SwitchingSlice;
+                        goto case H264SliceKind.P;
                     case H264SliceKind.P:
                         IReadOnlyList<H264ReferencePicture?> active = references;
                         if (adaptive is not null)
@@ -91,7 +107,7 @@ namespace Mediana.Codecs.H264
                         H264InterMacroblock.Read(ref bits, result, header, active, address, ref qp, skipped);
                         break;
                     default:
-                        throw new NotSupportedException("Only H.264 CAVLC I and P picture reconstruction is implemented.");
+                        throw new NotSupportedException("The H.264 slice kind has no supported reconstruction path here.");
                 }
             }
             bits.ReadTrailingBits();

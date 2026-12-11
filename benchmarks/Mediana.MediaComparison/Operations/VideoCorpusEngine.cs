@@ -16,6 +16,7 @@ using Mediana.Codecs.Vp9;
 using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Av1;
+using Mediana.Containers.Ivf;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.MpegTs;
@@ -29,7 +30,7 @@ namespace Mediana.OperationComparison
     {
         internal static MediaEngine Create(Av1DecoderOptions? av1 = null) => new MediaEngineBuilder()
             .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
-            .AddContainer(new MatroskaReaderFactory())
+            .AddContainer(new MatroskaReaderFactory(new() { WarningHandler = Console.Error.WriteLine }))
             .AddContainer(new AviReaderFactory(new()
             {
                 ValidationMode = MediaValidationMode.Compatible,
@@ -40,16 +41,22 @@ namespace Mediana.OperationComparison
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new H264ElementaryReaderFactory())
+            .AddContainer(new HevcElementaryReaderFactory())
             .AddContainer(new Av1AnnexBReaderFactory(new()
             {
                 ValidationMode = MediaValidationMode.Compatible,
                 WarningHandler = Console.Error.WriteLine
             }))
             .AddContainer(new Av1ObuReaderFactory())
+            .AddContainer(new IvfReaderFactory())
             .AddContainer(new OggReaderFactory())
             .AddVideoDecoder(new H264DecoderFactory())
             .AddVideoDecoder(new H264AnnexBDecoderFactory())
-            .AddVideoDecoder(new HevcDecoderFactory())
+            .AddVideoDecoder(new HevcDecoderFactory(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = Console.Error.WriteLine
+            }))
             .AddVideoDecoder(new Av1DecoderFactory(av1 ?? new()))
             .AddVideoDecoder(new Vp8DecoderFactory())
             .AddVideoDecoder(new Vp9DecoderFactory())

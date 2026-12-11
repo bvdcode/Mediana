@@ -84,6 +84,11 @@ namespace Mediana.Codecs.H264
             }
             bool previousMacroblock = ((vertical ? x : y) & 15) == 0;
             int previousAddress = previousMacroblock ? address - (vertical ? 1 : columns) : address;
+            if (picture.HasSwitchingSlices &&
+                ((flags[previousAddress] | flags[address]) & H264MacroblockFlags.SwitchingSlice) != 0)
+            {
+                return macroblockEdge && (vertical || !picture.Layout.IsField) ? 4 : 3;
+            }
             bool residual = packedResiduals.IsEmpty
                 ? HasResidual(x - (vertical ? 1 : 0), y - (vertical ? 0 : 1), previous, previousAddress)
                     || HasResidual(x, y, current, address)

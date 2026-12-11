@@ -13,9 +13,24 @@ namespace Mediana.Containers.Mp4
     {
         internal static readonly TimeBase MovieClock = new(1, 1000000);
 
-        public static void Write(Mp4BoxWriter writer, IReadOnlyList<Mp4ClassicTrack> tracks, long payloadOffset, long payloadBytes, CancellationToken token)
+        public static void Write(Mp4BoxWriter writer, IReadOnlyList<Mp4ClassicTrack> tracks, long payloadOffset, long payloadBytes,
+            bool quickTime, CancellationToken token)
         {
-            writer.Box("ftyp", "isom\0\0\u0002\0isomiso2avc1mp41"u8);
+            if (quickTime)
+            {
+                writer.Box("ftyp", "qt  \0\0\0\0qt  "u8);
+            }
+            else if (tracks.Any(track => Mp4VideoTrackDefinition.IsAv1(track.Definition)))
+            {
+                int type = writer.Begin("ftyp");
+                writer.Bytes("isom\0\0\u0002\0isomiso2iso6mp41av01"u8);
+                if (tracks.Any(track => track.Definition.Stream.CodecId == "h264")) { writer.Bytes("avc1"u8); }
+                writer.End(type);
+            }
+            else
+            {
+                writer.Box("ftyp", "isom\0\0\u0002\0isomiso2avc1mp41"u8);
+            }
             int movie = writer.Begin("moov");
             int header = writer.Full("mvhd", 1u << 24);
             writer.Zeros(16);

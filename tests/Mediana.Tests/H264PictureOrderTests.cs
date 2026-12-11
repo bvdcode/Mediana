@@ -91,13 +91,49 @@ namespace Mediana.Tests
             H264PictureOrderState state = new H264PictureOrderState().Advance(Header(0, 0, idr: true));
             Assert.Throws<InvalidDataException>(() => state.Advance(Header(0, 0)));
             Assert.Throws<InvalidDataException>(() => state.Advance(Header(0, 2)));
-            H264SequenceParameterSet gaps = Header(0, 0).Sequence with { FrameNumberGapsAllowed = true };
-            H264PictureOrderState allowed = new H264PictureOrderState().Advance(Header(0, 0, idr: true) with { Sequence = gaps });
-            Assert.Throws<NotSupportedException>(() => allowed.Advance(Header(0, 2) with { Sequence = gaps }));
             Assert.Throws<InvalidDataException>(() => new H264PictureOrderState().Advance(Header(0, 0, idr: true) with { PictureOrderLsb = 1 }));
             Assert.Equal(0, state.Current.Value);
             state = state.Advance(Header(0, 1) with { PictureOrderLsb = 2 });
             Assert.Equal(2, state.Current.Value);
+        }
+
+        [Fact]
+        public void TypeZeroGapsKeepThePreviousDecodedReferencePoc()
+        {
+            H264SequenceParameterSet sequence = Header(0, 0).Sequence with { FrameNumberGapsAllowed = true };
+            H264PictureOrderState order = new H264PictureOrderState().Advance(Header(0, 0, idr: true) with { Sequence = sequence });
+            order = order.Advance(Header(0, 1) with { Sequence = sequence, PictureOrderLsb = 6 });
+            order = order.Advance(Header(0, 4) with { Sequence = sequence, PictureOrderLsb = 12 }, out H264FrameNumberGap gap);
+            Assert.Equal(2, gap.Count);
+            Assert.Equal(2, gap.FirstFrameNumber);
+            Assert.Equal(12, order.Current.Value);
+        }
+
+        [Theory]
+        [InlineData(1, 37, 40, 39, 42)]
+        [InlineData(2, 30, 32, 33, 34)]
+        public void NonReferencePictureInfersGapAcrossWrap(int type, int firstMissing, int lastMissing, int current, int next)
+        {
+            H264SequenceParameterSet sequence = Header(type, 0).Sequence with { FrameNumberGapsAllowed = true };
+            H264PictureOrderState order = new H264PictureOrderState().Advance(Header(type, 0, idr: true) with { Sequence = sequence });
+            for (int index = 1; index < 15; index++)
+            {
+                order = order.Advance(Header(type, index) with { Sequence = sequence });
+            }
+            order = order.Advance(Header(type, 1) with { Sequence = sequence, ReferenceIndicator = 0 }, out H264FrameNumberGap gap);
+            Assert.Equal(2, gap.Count);
+            Assert.Equal((15, firstMissing), FrameAndOrder(gap, sequence, 0));
+            Assert.Equal((0, lastMissing), FrameAndOrder(gap, sequence, 1));
+            Assert.Equal(current, order.Current.Value);
+            order = order.Advance(Header(type, 1) with { Sequence = sequence }, out H264FrameNumberGap nextGap);
+            Assert.Equal(0, nextGap.Count);
+            Assert.Equal(next, order.Current.Value);
+        }
+
+        private static (int Number, int Order) FrameAndOrder(H264FrameNumberGap gap, H264SequenceParameterSet sequence, int index)
+        {
+            (int number, H264PictureOrder order) = gap.PictureAt(index, sequence);
+            return (number, order.Value);
         }
 
         [Fact]

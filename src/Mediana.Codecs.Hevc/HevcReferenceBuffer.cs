@@ -10,6 +10,8 @@ namespace Mediana.Codecs.Hevc
         private bool disposed;
         public int Count => pictures.Count;
 
+        public bool Contains(int order) => pictures.ContainsKey(order);
+
         public HevcReferenceSet Select(HevcSliceReferences syntax, int order, int log2Order)
         {
             ObjectDisposedException.ThrowIf(disposed, this);

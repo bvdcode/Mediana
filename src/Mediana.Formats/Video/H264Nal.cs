@@ -20,7 +20,7 @@ namespace Mediana.Formats.Video
             {
                 throw new InvalidDataException($"Expected an H.264 NAL of type {type}.");
             }
-            if (type is 5 or 7 or 8 && (nal[0] & 0x60) == 0)
+            if (type is 5 or 7 or 8 or 13 && (nal[0] & 0x60) == 0)
             {
                 throw new InvalidDataException("The H.264 reference NAL indicator is zero.");
             }

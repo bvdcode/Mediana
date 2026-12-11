@@ -10,10 +10,6 @@ namespace Mediana.Codecs.Av1
 {
     internal static class Av1VideoFormat
     {
-        private static readonly VideoPixelFormat Gray8 = new("gray8", new VideoPlaneFormat(1, 1, 1));
-        private static readonly VideoPixelFormat Gray10 = new("gray10", new VideoPlaneFormat(1, 1, 2));
-        private static readonly VideoPixelFormat Gray12 = new("gray12", new VideoPlaneFormat(1, 1, 2));
-
         internal static VideoFormat Create(Av1FrameHeader header, EncodedStreamInfo stream)
         {
             Av1SequenceHeader geometry = header.PixelGeometry;
@@ -55,9 +51,9 @@ namespace Mediana.Codecs.Av1
         internal static VideoPixelFormat ReadPixelFormat(Av1SequenceHeader geometry) =>
             (ReadChromaSampling(geometry), geometry.BitDepth, geometry.MatrixCoefficients == 0) switch
             {
-                (VideoChromaSampling.Monochrome, 8, false) => Gray8,
-                (VideoChromaSampling.Monochrome, 10, false) => Gray10,
-                (VideoChromaSampling.Monochrome, 12, false) => Gray12,
+                (VideoChromaSampling.Monochrome, 8, false) => VideoPixelFormat.Gray8,
+                (VideoChromaSampling.Monochrome, 10, false) => VideoPixelFormat.Gray10,
+                (VideoChromaSampling.Monochrome, 12, false) => VideoPixelFormat.Gray12,
                 (VideoChromaSampling.Sampling420, 8, false) => VideoPixelFormat.Yuv420P8,
                 (VideoChromaSampling.Sampling420, 10, false) => VideoPixelFormat.Yuv420P10,
                 (VideoChromaSampling.Sampling420, 12, false) => VideoPixelFormat.Yuv420P12,

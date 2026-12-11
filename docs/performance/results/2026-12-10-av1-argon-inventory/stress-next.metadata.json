@@ -1,0 +1,16 @@
+{
+  "archive": "argon_coveragetool_av1_base_and_extended_profiles_v2.1.1.zip",
+  "revision": "250eaaac",
+  "groups": [
+    "profile0_stress",
+    "profile1_stress",
+    "profile2_stress"
+  ],
+  "match": "^(?:argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile0_stress/streams/test27989\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile0_stress/streams/test76971\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile0_stress/streams/test45934\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile1_stress/streams/test8129\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile1_stress/streams/test93634\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile1_stress/streams/test36876\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_stress/streams/test65381\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_stress/streams/test69902\\.obu|argon_coveragetool_av1_base_and_extended_profiles_v2\\.1/profile2_stress/streams/test21086\\.obu)$",
+  "input_count": 9,
+  "selected_index_sha256": "4c62fbbd33df527546c126908a66a00a04a0ec422045cb83d7a165688ae3271c",
+  "mediana_sha256": "fdd928e77b16910cb01f43007149b3d79cd658d4170657c5358ada89a42fe772",
+  "aomdec_sha256": "f1ce4feb44612d26ec8d0bc9efa62c0f087d24e37b2a4dafeb61876a805255d7",
+  "reference_mode": "missing-or-different",
+  "timeout_seconds": 510.0
+}

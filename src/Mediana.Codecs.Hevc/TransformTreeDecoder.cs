@@ -84,18 +84,22 @@ namespace Mediana.Codecs.Hevc
             {
                 quantization.ReadDelta();
             }
+            if (!bypass && (cb != 0 || cr != 0)) { quantization.ReadChromaOffset(); }
             blocks.MarkTransform(x, y, 1 << log2Size);
             if (luma) { blocks.MarkLumaResidual(x, y, 1 << log2Size); }
-            reconstruction.Reconstruct(x, y, log2Size, 0, blocks.Mode(x, y), luma, bypass, intra);
+            int lumaMode = blocks.Mode(x, y);
+            bool crossComponent = slice.Picture.CrossComponentPrediction && luma && (!intra || chromaModes[0] == lumaMode);
+            reconstruction.Reconstruct(x, y, log2Size, 0, lumaMode, luma, bypass, intra,
+                retainLumaResidual: crossComponent);
             if ((sequence.ChromaFormat != 0) && ((sequence.ChromaFormat == 3) || (log2Size > 2) || (index == 3)))
             {
-                ReconstructChroma(x, y, baseX, baseY, log2Size, chromaModes[0], cb, cr, bypass, reconstruction);
+                ReconstructChroma(x, y, baseX, baseY, log2Size, chromaModes[0], cb, cr, bypass, crossComponent, reconstruction);
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ReconstructChroma(int x, int y, int baseX, int baseY, int log2Size, int chromaMode,
-            int cb, int cr, bool bypass, BlockReconstructor reconstruction)
+            int cb, int cr, bool bypass, bool crossComponent, BlockReconstructor reconstruction)
         {
             bool sharedChroma = (sequence.ChromaFormat != 3) && (log2Size == 2);
             int chromaX = (sharedChroma ? baseX : x) / sequence.SubWidthC;
@@ -105,10 +109,11 @@ namespace Mediana.Codecs.Hevc
             for (int component = 1; component <= 2; component++)
             {
                 int flags = component == 1 ? cb : cr;
+                int scale = crossComponent ? reader.ReadCrossComponentScale(component) : 0;
                 for (int block = 0; block < blockCount; block++)
                 {
                     reconstruction.Reconstruct(chromaX, chromaY + (block << log2Chroma), log2Chroma,
-                        component, chromaMode, (flags & (1 << block)) != 0, bypass, intra);
+                        component, chromaMode, (flags & (1 << block)) != 0, bypass, intra, crossComponentScale: scale);
                 }
             }
         }

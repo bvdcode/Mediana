@@ -150,9 +150,26 @@ is converted from Track Ticks. A total laced BlockDuration is not divided into
 guessed equal frame durations. DTS remains unknown. MP3 packets must retain their
 opening sampling format and contain one complete Layer III frame.
 
-Invisible frames, codec state changes, BlockAdditions and other nonzero
-DiscardPadding modes require additional packet semantics. Native index metadata
-preserves these declarations.
+`MatroskaTrackInfo` exposes the declared maximum BlockAddID and track mappings,
+including the registered type, name and extra data. Read the original bytes of
+each `BlockAdditional` from `MediaPacket` side data with
+`MatroskaBlockAdditional.GetKind(id)`. The side data belongs to the first packet
+of a laced block. Its payload is read on demand through the media allocator, so
+seeking and opening the index do not load additions unless checksum verification
+requires the bytes. The codec or caller interprets the side data.
+For a track declaring `AlphaMode=1`, BlockAddID 1 is also available through
+the common `EncodedAlphaPlane.Kind`. Both side-data entries share the same
+backing allocation. Compatible mode accepts BlockAddID 1 with a warning when
+the alpha track has no nonzero `MaxBlockAdditionID`.
+For VP9 in WebM, compatible mode also accepts the defined ITU-T T.35
+BlockAddID 4 when the track has no positive maximum. The original bytes are
+available as `MatroskaBlockAdditional.GetKind(4)` on the packet. The first
+recovered packet on each track reports the missing declaration.
+[WebM BlockAddID](https://www.webmproject.org/docs/container/#BlockAddID)
+
+Invisible frames, codec state changes and other nonzero DiscardPadding modes
+require additional packet semantics. Native index metadata preserves these
+declarations.
 ContentEncodings, TrackOperation and unmapped codecs retain native stored frames.
 They require a compatible decoder/adapter before decoding or normalized stream copy.
 Color labels and representable aspect ratios are passed to the common video
@@ -281,8 +298,13 @@ ReferencePriority and deferred CodecState/BlockAdditions extents. ReferenceBlock
 values determine dependency presence; a zero reference must be the only reference.
 BlockGroup requires exactly one Block and rejects duplicate singleton fields.
 A track with DefaultDuration requires BlockDuration in its BlockGroups, as
-specified in RFC 9559, section 5.1.3.5.3. Undeclared track numbers and lacing
-forbidden by the track reject explicitly.
+specified in [RFC 9559, section 5.1.3.5.3](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.3.5.3).
+Compatible mode accepts an omitted BlockDuration with a warning and uses the
+available codec or track period. It also accepts a misplaced SimpleBlock
+key-frame flag inside a BlockGroup with a warning. The block index retains the
+raw flags and determines dependencies from ReferenceBlock. Undeclared track
+numbers and lacing forbidden by the track reject explicitly.
+[RFC 9559, sections 10.1 and 10.2](https://www.rfc-editor.org/rfc/rfc9559.html#section-10.1)
 
 Allocator-backed pages share an index byte limit. Pages grow to a bounded size
 without copying earlier entries, and BlockGroup extensions use a separate sparse

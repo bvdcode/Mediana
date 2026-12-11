@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.IO.Compression;
+using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.Av1.Tests
 {
@@ -10,7 +11,7 @@ namespace Mediana.Codecs.Av1.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void DecodesIndependentArithmeticStatesAndCdfAdaptation(bool adaptive)
+        public void MatchesIndependentArithmeticStatesAndCdfAdaptation(bool adaptive)
         {
             using FileStream file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "entropy.bin.gz"));
             using GZipStream compressed = new(file, CompressionMode.Decompress);
@@ -34,6 +35,9 @@ namespace Mediana.Codecs.Av1.Tests
                 Assert.Equal(encodedLength, encoded.Length);
                 Av1SymbolReader reader = new(encoded, updates);
                 bool selected = updates == adaptive;
+                using Av1EncodedBuffer? output = adaptive && selected ? new(new MediaBufferAllocator(8192), 16) : null;
+                Av1SymbolWriter writer = output is not null ? new(output) : default;
+                ushort[] encoderCdf = output is not null ? (ushort[])cdf.Clone() : [];
                 if (selected)
                 {
                     selectedCases++;
@@ -64,6 +68,22 @@ namespace Mediana.Codecs.Av1.Tests
                     Assert.Equal(value, reader.Value);
                     Assert.Equal(consumed, reader.BitsConsumed);
                     Assert.Equal(expectedCdf, cdf);
+                    if (output is not null)
+                    {
+                        switch (operation)
+                        {
+                            case 0: writer.WriteSymbol(encoderCdf, (int)expected); break;
+                            case 1: writer.WriteBit(expected != 0); break;
+                            case 2: writer.WriteLiteral(unchecked((int)expected), bits); break;
+                            default: throw new InvalidDataException("An entropy fixture operation is invalid.");
+                        }
+                        Assert.Equal(expectedCdf, encoderCdf);
+                    }
+                }
+                if (output is not null)
+                {
+                    writer.Finish();
+                    Assert.Equal(encoded, output.Span.ToArray());
                 }
                 if (selected)
                 {

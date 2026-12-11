@@ -15,10 +15,11 @@ namespace Mediana.Codecs.Hevc
             SequenceParameters sequence = picture.Sequence;
             VideoFormat format = HevcVideoFormat.Create(sequence, color, aspect);
             PlaneLayout[] planes = format.CreateTightLayout();
-            int bytes = (sequence.BitDepth + 7) / 8, offset = 0;
+            int offset = 0;
             for (int i = 0; i < planes.Length; i++)
             {
                 int scaleX = i == 0 ? 1 : sequence.SubWidthC, scaleY = i == 0 ? 1 : sequence.SubHeightC;
+                int bytes = format.PixelFormat.Planes[i].BytesPerElement;
                 int stride = checked(sequence.Width / scaleX * bytes);
                 int start = checked(offset + sequence.CropTop / scaleY * stride + sequence.CropLeft / scaleX * bytes);
                 planes[i] = new(start, stride, planes[i].RowBytes, planes[i].Height);

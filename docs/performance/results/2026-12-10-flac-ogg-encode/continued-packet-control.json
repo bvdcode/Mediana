@@ -1,0 +1,21 @@
+{
+  "samples_per_channel": 4730,
+  "channels": 8,
+  "sample_rate": 48000,
+  "bits_per_sample": 32,
+  "pcm_sha256": "79ff3a62879b36e8ba1f1ae44af0aece47a36c50ef4f6e522036c3cb2b70f24a",
+  "packets": 2,
+  "payload_bytes": 151394,
+  "packet_timestamps": "exact",
+  "pages": 6,
+  "completed_ogg_packets": 4,
+  "input_sha256": "a8c97f11b96ea40e0a565298b40d6be54d5e147e04c120c5a30dc190e1bb2f5e",
+  "output_sha256": "37b5c3557294fc6099d0eee243e1a316a0491a5baa4ba527fee07776512d749e",
+  "output_bytes": 152223,
+  "noise_seed": 2903,
+  "layout": "7.1",
+  "packet_samples": [
+    4096,
+    634
+  ]
+}

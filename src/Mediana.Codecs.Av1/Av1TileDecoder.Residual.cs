@@ -79,7 +79,7 @@ namespace Mediana.Codecs.Av1
             int x4 = (column >> sequence.PlaneShiftX(plane)) + x;
             int y4 = (row >> sequence.PlaneShiftY(plane)) + y;
             int mode = prediction.Mode;
-            Coefficients(plane, x4, y4, blockWidth, blockHeight, skip, prediction.TransformMode, residual, inter, row, column, size.Width, size.Height);
+            bool hasResidual = ReadResidual(plane, x4, y4, blockWidth, blockHeight, skip, prediction.TransformMode, residual, inter, row, column, size);
             int pixelX = x4 * 4;
             int pixelY = y4 * 4;
             int stride = sequence.PlaneStride(plane);
@@ -115,12 +115,17 @@ namespace Mediana.Codecs.Av1
                     PredictChromaFromLuma(plane, pixelX, pixelY, alpha, lumaEndX, lumaEndY, size.Width, size.Height);
                 }
             }
-            for (int dy = 0; dy < reconstructionHeight; dy++)
+            if (hasResidual)
             {
-                Span<T> target = output.Slice(offset + (pixelY + dy) * stride + pixelX, reconstructionWidth);
-                for (int dx = 0; dx < reconstructionWidth; dx++)
+                int maximum = (1 << SampleBitDepth) - 1;
+                for (int dy = 0; dy < reconstructionHeight; dy++)
                 {
-                    target[dx] = T.CreateTruncating(Math.Clamp(int.CreateTruncating(target[dx]) + residual[dy * size.Width + dx], 0, (1 << SampleBitDepth) - 1));
+                    Span<T> target = output.Slice(offset + (pixelY + dy) * stride + pixelX, reconstructionWidth);
+                    ReadOnlySpan<int> additions = residual.Slice(dy * size.Width, reconstructionWidth);
+                    for (int dx = 0; dx < reconstructionWidth; dx++)
+                    {
+                        target[dx] = T.CreateTruncating(Math.Clamp(int.CreateTruncating(target[dx]) + additions[dx], 0, maximum));
+                    }
                 }
             }
             StoreFilterTransform(plane, x4, y4, size);

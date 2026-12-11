@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using System.Numerics;
 
 namespace Mediana.Codecs.Flac
@@ -12,6 +13,56 @@ namespace Mediana.Codecs.Flac
         public int Position { get; private set; } = position;
 
         public bool TryRead(int count, out ulong value)
+        {
+            if (count == 0)
+            {
+                value = 0;
+                return true;
+            }
+            int skip = Position & 7;
+            if (count <= 64 - skip && TryPeekWord(out ulong word))
+            {
+                value = (word << skip) >> (64 - count);
+                Position += count;
+                return true;
+            }
+            return TryReadAcrossBytes(count, out value);
+        }
+
+        public bool TryReadRice(int parameter, out ulong folded)
+        {
+            folded = 0;
+            if (!TryPeekWord(out ulong word))
+            {
+                return false;
+            }
+            int skip = Position & 7;
+            word <<= skip;
+            int leading = BitOperations.LeadingZeroCount(word);
+            int width = leading + 1 + parameter;
+            if (width > 64 - skip)
+            {
+                return false;
+            }
+            ulong remainder = (word >> (64 - width)) & ((1UL << parameter) - 1);
+            folded = ((ulong)leading << parameter) | remainder;
+            Position += width;
+            return true;
+        }
+
+        private bool TryPeekWord(out ulong word)
+        {
+            int offset = Position >> 3;
+            if (offset > bytes.Length - sizeof(ulong))
+            {
+                word = 0;
+                return false;
+            }
+            word = BinaryPrimitives.ReadUInt64BigEndian(bytes[offset..]);
+            return true;
+        }
+
+        private bool TryReadAcrossBytes(int count, out ulong value)
         {
             value = 0;
             if ((long)Position + count > (long)bytes.Length * 8)

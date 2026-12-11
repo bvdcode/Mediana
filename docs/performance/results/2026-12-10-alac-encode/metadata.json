@@ -1,0 +1,109 @@
+{
+  "revision": "339d65a8",
+  "sdk": "11.0.100",
+  "target": "Linux x64 Native AOT",
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    2
+  ],
+  "repetitions": 5,
+  "mediana_sha256": "51b1be202172e8b80f420c84f6bdb24e7f3ac0d8a476dc3f5c704a59c5010ca1",
+  "ffmpeg": "FFmpeg 6.1.1",
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "workloads": [
+    {
+      "id": "alac-encode-m4a",
+      "input": "inside-pcm16.wav",
+      "output_extension": ".m4a",
+      "description": "Full FATE inside stereo PCM16 to ALAC M4A",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "alac-encode",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:a:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-map_metadata",
+          "-1",
+          "-c:a",
+          "alac",
+          "-threads",
+          "1",
+          "-movflags",
+          "+faststart",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "38d3126093a93e882e22c32e7212909452eeb93157a9c69d8646e6ec6cd461e0",
+      "reference_pcm_order": []
+    },
+    {
+      "id": "alac-encode-m4a-dungeon",
+      "input": "dungeon-pcm16.wav",
+      "output_extension": ".m4a",
+      "description": "Full FFmpeg Samples Dungeon stereo PCM16 to ALAC M4A",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "alac-encode",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:a:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-map_metadata",
+          "-1",
+          "-c:a",
+          "alac",
+          "-threads",
+          "1",
+          "-movflags",
+          "+faststart",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1cfa7d25265234e618896fcdc57f0943c2077788245cb2918ebb756a8fef4c31",
+      "reference_pcm_order": []
+    }
+  ]
+}

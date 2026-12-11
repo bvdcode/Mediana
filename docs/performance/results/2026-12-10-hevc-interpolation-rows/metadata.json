@@ -1,0 +1,271 @@
+{
+  "revision": "a06ae856",
+  "mediana_sha256": "9bc9b1af42e43bc458d168bc340954bb566163ed3a69ee1dfd0b3178010f4e9d",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-fate-decode-legacy-amp",
+      "input": "AMP_A_Samsung_6.bit",
+      "input_sha256": "51ce631db13a8207706182544d9ec9c69aacb85ead5805dd2b3196e352100183",
+      "output_extension": ".framehash",
+      "description": "Complete 60-picture FATE 2560×1600 HEVC stream with asymmetric motion partitions and unspecified profile",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-rext-decode-fate-422p10",
+      "input": "Main_422_10_A_RExt_Sony_1.bin",
+      "output_extension": ".framehash",
+      "description": "Complete FATE Main 4:2:2 10 inter stream with CU chroma QP offsets",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "91f796b1ef99c5391a4e1a2f3c5d64471290b642e272965201e7c7bb1bdac3be"
+    },
+    {
+      "id": "hevc-decode-xiph-crowd-main10-1080p",
+      "input": "crowd-run-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete 120-frame Xiph Crowd Run Main 10 1080p50 MP4 to native frame hashes",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "5376e0473b1d81aad50e5653a276f9c631ca71d904725c7ab610e6e2f09b48c0"
+    },
+    {
+      "id": "hevc-decode-main",
+      "input": "foreman-hevc-main.mp4",
+      "output_extension": ".framehash",
+      "description": "Xiph Derf Foreman CIF, libx265 HEVC · foreman-hevc-main.mp4 · stream 0 · hevc Main yuv420p 352x288",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "0f44b86cb7a20b017f2cf632ff9de11e5235ab2357d10eb8584d5ed7611e103c"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-fate-decode-legacy-amp",
+      "filename": "AMP_A_Samsung_6.bit",
+      "bytes": 2096976,
+      "sha256": "51ce631db13a8207706182544d9ec9c69aacb85ead5805dd2b3196e352100183"
+    },
+    {
+      "case": "hevc-rext-decode-fate-422p10",
+      "filename": "Main_422_10_A_RExt_Sony_1.bin",
+      "bytes": 4072670,
+      "sha256": "91f796b1ef99c5391a4e1a2f3c5d64471290b642e272965201e7c7bb1bdac3be"
+    },
+    {
+      "case": "hevc-decode-xiph-crowd-main10-1080p",
+      "filename": "crowd-run-main10.mp4",
+      "bytes": 7179980,
+      "sha256": "5376e0473b1d81aad50e5653a276f9c631ca71d904725c7ab610e6e2f09b48c0"
+    },
+    {
+      "case": "hevc-decode-main",
+      "filename": "foreman-hevc-main.mp4",
+      "bytes": 538233,
+      "sha256": "0f44b86cb7a20b017f2cf632ff9de11e5235ab2357d10eb8584d5ed7611e103c"
+    }
+  ]
+}

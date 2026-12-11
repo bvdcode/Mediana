@@ -17,6 +17,7 @@ namespace Mediana.Containers.Flac
         }
 
         public string ImplementationId => "flac.managed";
+        public bool SupportsLeadingId3v2 => true;
         public int ProbeLength => 4;
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.Length >= ProbeLength && prefix[..4].SequenceEqual("fLaC"u8);
 

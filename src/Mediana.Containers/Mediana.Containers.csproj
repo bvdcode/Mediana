@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Mediana" />
+    <InternalsVisibleTo Include="Mediana.Containers.Flac" />
+    <InternalsVisibleTo Include="Mediana.Containers.Mp3" />
     <ProjectReference Include="../Mediana.Core/Mediana.Core.csproj" />
     <ProjectReference Include="../Mediana.IO/Mediana.IO.csproj" />
   </ItemGroup>

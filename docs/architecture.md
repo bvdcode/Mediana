@@ -175,6 +175,13 @@ structural scanning; that cost belongs to opening the container. Image readers m
 retains its own parsing-work limits. A successful probe describes declared metadata
 and does not guarantee support for every encoded feature.
 
+MP3 and native FLAC share the ID3 tag reader. When a reader accepts leading
+ID3v2, container probing uses the tag length and optional footer to locate the
+media signature. The selected reader receives the complete input, including
+ID3 text and pictures. Random access reads the signature at its offset.
+Sequential probing buffers the prefix for replay within the probe and memory
+budgets. [ID3v2.4 tag structure](https://id3.org/id3v2.4.0-structure)
+
 `MediaInfo.StreamMetadata` contains typed opening audio/video parameters separately
 from native property scopes. Registered codec readers inspect configuration first.
 Containers may expose `IContainerStreamMetadataProvider` for facts already established

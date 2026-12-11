@@ -1,0 +1,3 @@
+{"case": "av1-decode-argon-stress-high-8k", "repetition": 1, "validation_succeeded": true, "expected_output_md5": "5c9c96e8053c11cbd5cc9418567c1523", "pictures": 40}
+{"case": "av1-decode-argon-stress-high-8k", "repetition": 2, "validation_succeeded": true, "expected_output_md5": "5c9c96e8053c11cbd5cc9418567c1523", "pictures": 40}
+{"case": "av1-decode-argon-stress-high-8k", "repetition": 3, "validation_succeeded": true, "expected_output_md5": "5c9c96e8053c11cbd5cc9418567c1523", "pictures": 40}

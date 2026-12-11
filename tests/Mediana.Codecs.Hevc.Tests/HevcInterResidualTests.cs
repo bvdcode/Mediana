@@ -8,6 +8,7 @@ namespace Mediana.Codecs.Hevc.Tests
         [Theory]
         [InlineData(8)]
         [InlineData(10)]
+        [InlineData(12)]
         public void ResidualsModifyOnlyTheirTransformBlockAndPublishAvailability(int depth)
         {
             using SamplePlane plane = new(16, 16, depth);
@@ -31,6 +32,44 @@ namespace Mediana.Codecs.Hevc.Tests
             plane.Freeze();
             Assert.Throws<InvalidOperationException>(() => plane.AddResidual(4, 8, 4, residual));
             Assert.Throws<InvalidOperationException>(() => plane.MarkAvailable(4, 8, 4, 4));
+        }
+
+        [Theory]
+        [InlineData(100_000, 1_563, 262_143)]
+        [InlineData(-100_000, -1_562, -262_144)]
+        public void ExtendedTransformPreservesWideCoefficientsAndUsesTheExtendedShift(
+            int coefficient, int expectedResidual, int expectedScaled)
+        {
+            HevcTransformPrecision precision = new(12, true);
+            int[] coefficients = new int[16];
+            coefficients[0] = coefficient;
+            int[] residual = new int[16];
+            using TransformWorkspace workspace = new();
+
+            IntegerTransform.Inverse(coefficients, residual, 4, precision, false, workspace);
+            Assert.All(residual, sample => Assert.Equal(expectedResidual, sample));
+
+            CoefficientMath.Dequantize(coefficients, ScalingLists.Flat, 3, 0, 2, precision);
+            Assert.Equal(expectedScaled, coefficients[0]);
+        }
+
+        [Theory]
+        [InlineData(4_194_303, 131_072)]
+        [InlineData(-4_194_304, -131_072)]
+        public void ExtendedSixteenBitTransformAccumulatesBeforeClipping(int coefficient, int expected)
+        {
+            const int size = 32;
+            int[] coefficients = new int[size * size];
+            for (int row = 0; row < size; row++)
+            {
+                coefficients[row * size] = coefficient;
+            }
+            int[] residual = new int[coefficients.Length];
+            using TransformWorkspace workspace = new();
+
+            IntegerTransform.Inverse(coefficients, residual, size, new(16, true), false, workspace);
+
+            Assert.All(residual[..size], sample => Assert.Equal(expected, sample));
         }
 
         [Fact]

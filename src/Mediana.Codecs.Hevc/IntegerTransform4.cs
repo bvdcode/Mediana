@@ -13,11 +13,13 @@ namespace Mediana.Codecs.Hevc
         private const int Size = 4;
 
         public static void Inverse(ReadOnlySpan<int> coefficients, Span<int> residual,
-            int bitDepth, bool sine, TransformWorkspace workspace)
+            HevcTransformPrecision precision, bool sine, TransformWorkspace workspace)
         {
+            int minimum = precision.MinimumCoefficient;
+            int maximum = precision.MaximumCoefficient;
             for (int i = 0; i < (Size * Size); i++)
             {
-                if ((coefficients[i] < short.MinValue) || (coefficients[i] > short.MaxValue))
+                if (coefficients[i] < minimum || coefficients[i] > maximum)
                 {
                     throw new ArgumentOutOfRangeException(nameof(coefficients));
                 }
@@ -31,11 +33,11 @@ namespace Mediana.Codecs.Hevc
                     coefficients[(3 * Size) + x], sums, sine);
                 for (int y = 0; y < Size; y++)
                 {
-                    intermediate[(y * Size) + x] = Math.Max(short.MinValue, Math.Min(short.MaxValue, (sums[y] + 64) >> 7));
+                    intermediate[(y * Size) + x] = Math.Max(minimum, Math.Min(maximum, (sums[y] + 64) >> 7));
                 }
             }
 
-            int shift = 20 - bitDepth;
+            int shift = precision.ResidualShift;
             int offset = 1 << (shift - 1);
             for (int y = 0; y < Size; y++)
             {

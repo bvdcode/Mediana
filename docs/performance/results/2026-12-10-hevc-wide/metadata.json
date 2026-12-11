@@ -1,0 +1,282 @@
+{
+  "revision": "1f0cf47d",
+  "mediana_sha256": "4515524ced343d77ef44e8a0a575336640267ce3712d870dddd1685bd360bd87",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-wide-decode-itu-mono16",
+      "input": "GENERAL_16b_400_RExt_Sony_1.hevc",
+      "input_sha256": "9c867a622a389cf336daff0d6aa0352e846579e38e0247f31910dd3cb9e3de96",
+      "description": "Complete ITU Monochrome 16 multi-sequence stream",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-wide-decode-itu-rext-444p16",
+      "input": "GENERAL_16b_444_RExt_Sony_2.hevc",
+      "input_sha256": "51cde74f6a300ab6228c4f46dd9f952b80cc27dfa4513c485c3d6d9f73123fe7",
+      "description": "Complete ITU Main Range Extensions 16-picture 4:4:4 stream",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-wide-decode-itu-ht-444p16",
+      "input": "GENERAL_16b_444_highThroughput_RExt_Sony_2.hevc",
+      "input_sha256": "9075ed7736024067bc4e715af487127fd0c44ddc1b33d77751320258691f9800",
+      "description": "Complete ITU High Throughput 16-picture 4:4:4 stream",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-wide-decode-itu-ht-tiles16",
+      "input": "WAVETILES_RExt_Sony_2.hevc",
+      "input_sha256": "d8f99160cd452951165e4374d01ea87ff8ff2af33cd194b694aed33763cac992",
+      "description": "Complete ITU High Throughput 16-bit wavefront, tile and dependent segment stream",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-wide-decode-hm-inter-444p14",
+      "input": "inter-444p14.hevc",
+      "input_sha256": "2f19a0688bf0f3f427e24ca1ae2979247246b98a1daff235f3770954f426230e",
+      "description": "Complete 17-picture High Throughput 14-bit stream with reordered B pictures",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-wide-decode-hm-inter-444p16",
+      "input": "inter-444p16.hevc",
+      "input_sha256": "2f1e45baa12e56834cf285f1f084fbb139f67be5665e0d60652bbc682d401216",
+      "description": "Complete 17-picture HM development stream with 16-bit 4:4:4 reordered B pictures",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-wide-decode-xiph-foreman-444p16",
+      "input": "foreman-high-throughput-444p16.hevc",
+      "input_sha256": "1826acc1cfdfcef842b53ca09de1fc425e3f02cde3bce62ae6b59d9df3b5e415",
+      "description": "Complete 120-picture Xiph Foreman High Throughput Intra stream with 16-bit 4:4:4 samples",
+      "output_extension": ".bin",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus-yuv",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "hm_decoder",
+        "arguments": [
+          "-b",
+          "{input}",
+          "-o",
+          "{output}"
+        ],
+        "environment": {
+          "OMP_NUM_THREADS": "2"
+        },
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-wide-decode-itu-mono16",
+      "filename": "GENERAL_16b_400_RExt_Sony_1.hevc",
+      "bytes": 536345,
+      "sha256": "9c867a622a389cf336daff0d6aa0352e846579e38e0247f31910dd3cb9e3de96"
+    },
+    {
+      "case": "hevc-wide-decode-itu-rext-444p16",
+      "filename": "GENERAL_16b_444_RExt_Sony_2.hevc",
+      "bytes": 5436752,
+      "sha256": "51cde74f6a300ab6228c4f46dd9f952b80cc27dfa4513c485c3d6d9f73123fe7"
+    },
+    {
+      "case": "hevc-wide-decode-itu-ht-444p16",
+      "filename": "GENERAL_16b_444_highThroughput_RExt_Sony_2.hevc",
+      "bytes": 5457180,
+      "sha256": "9075ed7736024067bc4e715af487127fd0c44ddc1b33d77751320258691f9800"
+    },
+    {
+      "case": "hevc-wide-decode-itu-ht-tiles16",
+      "filename": "WAVETILES_RExt_Sony_2.hevc",
+      "bytes": 476592,
+      "sha256": "d8f99160cd452951165e4374d01ea87ff8ff2af33cd194b694aed33763cac992"
+    },
+    {
+      "case": "hevc-wide-decode-hm-inter-444p14",
+      "filename": "inter-444p14.hevc",
+      "bytes": 9296,
+      "sha256": "2f19a0688bf0f3f427e24ca1ae2979247246b98a1daff235f3770954f426230e"
+    },
+    {
+      "case": "hevc-wide-decode-hm-inter-444p16",
+      "filename": "inter-444p16.hevc",
+      "bytes": 14182,
+      "sha256": "2f1e45baa12e56834cf285f1f084fbb139f67be5665e0d60652bbc682d401216"
+    },
+    {
+      "case": "hevc-wide-decode-xiph-foreman-444p16",
+      "filename": "foreman-high-throughput-444p16.hevc",
+      "bytes": 1047604,
+      "sha256": "1826acc1cfdfcef842b53ca09de1fc425e3f02cde3bce62ae6b59d9df3b5e415"
+    }
+  ]
+}

@@ -16,12 +16,14 @@ namespace Mediana.Codecs.H264
         private readonly H264Configuration startupConfiguration = initialConfiguration;
         private H264Configuration configuration = initialConfiguration;
         private H264ReferenceBuffer references = new();
+        private H264AuxiliaryDecoder? auxiliary;
         private H264FrameQueue frames = new(allocator);
         private H264PictureOrderState order = new();
         private MediaTimestamp? presentationStart;
         private H264SequenceParameterSet? checkedBufferLevel;
         private bool reportedBufferLevel;
         private bool reportedSpsPadding;
+        private bool reportedPpsPadding;
         private bool reportedCabacPadding;
         private bool reportedPictureTiming;
         private bool inputCompleted;
@@ -81,6 +83,7 @@ namespace Mediana.Codecs.H264
                     frames.Drain();
                     references.Dispose();
                     references = new H264ReferenceBuffer();
+                    ReleaseAuxiliary();
                     order = new H264PictureOrderState();
                 }
                 cancellationToken.ThrowIfCancellationRequested();
@@ -124,6 +127,7 @@ namespace Mediana.Codecs.H264
                 EnsureAvailable();
                 frames.Drain();
                 references.Dispose();
+                ReleaseAuxiliary();
                 inputCompleted = true;
                 succeeded = true;
             }
@@ -141,6 +145,7 @@ namespace Mediana.Codecs.H264
                 ObjectDisposedException.ThrowIf(disposed, this);
                 frames.Dispose();
                 references.Dispose();
+                ReleaseAuxiliary();
                 frames = new H264FrameQueue(allocator);
                 references = new H264ReferenceBuffer();
                 order = new H264PictureOrderState();
@@ -166,6 +171,7 @@ namespace Mediana.Codecs.H264
                     disposed = true;
                     frames.Dispose();
                     references.Dispose();
+                    ReleaseAuxiliary();
                 }
             }
             finally
@@ -178,6 +184,7 @@ namespace Mediana.Codecs.H264
         {
             IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, cancellationToken);
             H264SliceHeader header = slices[0].Header;
+            H264SequenceExtension? extension = H264AuxiliaryDecoder.GetExtension(unit, header);
             string? reason = H264Support.GetUnsupportedReason(unit.Configuration, options.ValidationMode);
             foreach (H264SliceRegion slice in slices)
             {
@@ -192,8 +199,17 @@ namespace Mediana.Codecs.H264
                 warningHandler(H264SequenceParser.PaddingWarning);
                 reportedSpsPadding = true;
             }
+            if (warningHandler is not null && unit.Configuration.RecoveredPpsZeroPadding && !reportedPpsPadding)
+            {
+                warningHandler(H264PictureParser.PaddingWarning);
+                reportedPpsPadding = true;
+            }
             ReportUnderstatedBufferLevel(header.Sequence);
-            H264PictureOrderState nextOrder = order.Advance(header);
+            H264PictureOrderState nextOrder = order.Advance(header, out H264FrameNumberGap gap);
+            if (gap.Count != 0)
+            {
+                references.AddNonExistingFrames(header, gap, cancellationToken);
+            }
             H264PictureTiming? timing = H264SeiReader.ReadPictureTiming(unit.PictureTimingNal.Span, header.Sequence.Vui, cancellationToken);
             VideoFramePresentation presentation = H264Presentation.Create(header, nextOrder.Current, timing,
                 options.IgnoreInconsistentPictureTiming, out bool ignoredTiming);
@@ -202,7 +218,7 @@ namespace Mediana.Codecs.H264
                 warningHandler?.Invoke("Ignored an inconsistent H.264 picture-timing display hint; presentation follows the coded picture structure and field order.");
                 reportedPictureTiming = true;
             }
-            if (IsDiscardablePreroll(header, packet, presentation))
+            if (extension is null && IsDiscardablePreroll(header, packet, presentation))
             {
                 foreach (H264SliceRegion slice in slices)
                 {
@@ -215,12 +231,21 @@ namespace Mediana.Codecs.H264
                 return;
             }
             H264Picture picture = H264MultiSliceDecoder.Decode(slices, references, nextOrder.Current, allocator,
-                options.ValidationMode.AllowsRecovery(), cancellationToken, out bool recoveredPadding);
+                options.ValidationMode.AllowsRecovery(), cancellationToken, out bool recoveredPadding, extension?.BitDepth ?? 0);
             VideoFrame? frame = null;
             bool stored = false;
             bool queued = false;
             try
             {
+                if (extension is not null)
+                {
+                    auxiliary ??= new H264AuxiliaryDecoder(allocator, options);
+                    recoveredPadding |= auxiliary.Decode(unit, header, extension, picture, cancellationToken);
+                }
+                else if (auxiliary is not null)
+                {
+                    ReleaseAuxiliary();
+                }
                 if (recoveredPadding && !reportedCabacPadding)
                 {
                     warningHandler?.Invoke("Ignored data after the H.264 CABAC slice terminator that does not form complete zero words.");
@@ -246,6 +271,12 @@ namespace Mediana.Codecs.H264
                     frame?.Dispose();
                 }
             }
+        }
+
+        private void ReleaseAuxiliary()
+        {
+            auxiliary?.Dispose();
+            auxiliary = null;
         }
 
         private void ReportUnderstatedBufferLevel(H264SequenceParameterSet sequence)

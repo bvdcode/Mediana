@@ -15,11 +15,19 @@ namespace Mediana.Formats
         public static EncodedStreamFormat AvcAnnexBAccessUnit { get; } =
             new(Avc.ConfigurationSyntax, AvcAnnexB.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Hevc { get; } = new("hevc.decoder-configuration-record", "hevc.length-prefixed", EncodedPacketBoundary.AccessUnit);
+        /// <summary>Annex B byte fragments with an opening SPS NAL without its start code.</summary>
+        public static EncodedStreamFormat HevcAnnexB { get; } = new("hevc.sequence-parameter-set", "hevc.annex-b", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat Av1 { get; } = new("av1.codec-configuration-record", "av1.low-overhead.access-unit", EncodedPacketBoundary.AccessUnit);
         /// <summary>AV1 temporal units normalized to sized OBUs, with an opening sequence header payload.</summary>
         public static EncodedStreamFormat Av1Elementary { get; } = new("av1.sequence-header", Av1.PacketFraming, EncodedPacketBoundary.AccessUnit);
+        /// <summary>AV1 temporal units with sequence configuration carried in the encoded packets.</summary>
+        public static EncodedStreamFormat Av1InBand { get; } = new("none", Av1.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp9 { get; } = new("none", "vp9.access-unit", EncodedPacketBoundary.AccessUnit);
+        /// <summary>VP9 access units with a separately coded alpha plane in packet side data.</summary>
+        public static EncodedStreamFormat Vp9WithAlpha { get; } = new("none", "vp9.access-unit-with-alpha", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vp8 { get; } = new("none", "vp8.complete-frame", EncodedPacketBoundary.AccessUnit);
+        /// <summary>VP8 color frames and independently coded VP8 alpha frames in packet side data.</summary>
+        public static EncodedStreamFormat Vp8WithAlpha { get; } = new("none", "vp8.complete-frame-with-alpha", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat ProRes { get; } = new("none", "prores.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Dv { get; } = new("none", "dv.dif-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Ffv1 { get; } = new("ffv1.coded-size-and-extradata", "ffv1.frame", EncodedPacketBoundary.AccessUnit);

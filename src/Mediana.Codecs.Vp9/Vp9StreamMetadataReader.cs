@@ -24,7 +24,8 @@ namespace Mediana.Codecs.Vp9
         public StreamMetadata? ReadPacketPrefix(EncodedStreamInfo stream, ReadOnlySpan<byte> prefix)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            if (stream.Format != StreamFormats.Vp9 || Vp9FrameHeader.ReadOpeningGeometry(prefix) is not Vp9PictureGeometry geometry)
+            if ((stream.Format != StreamFormats.Vp9 && stream.Format != StreamFormats.Vp9WithAlpha) ||
+                Vp9FrameHeader.ReadOpeningGeometry(prefix) is not Vp9PictureGeometry geometry)
             {
                 return null;
             }

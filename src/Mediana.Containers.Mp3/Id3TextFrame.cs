@@ -5,11 +5,11 @@ namespace Mediana.Containers.Mp3
 {
     public class Id3TextFrame
     {
-        internal Id3TextFrame(string frameId, string? description, string[] values)
+        internal Id3TextFrame(string frameId, string? description, IReadOnlyList<string> values)
         {
             FrameId = frameId;
             Description = description;
-            Values = Array.AsReadOnly(values);
+            Values = values;
         }
 
         public string FrameId { get; }

@@ -7,15 +7,7 @@ namespace Mediana.Formats.Audio
     {
         public const ushort Initial = ushort.MaxValue;
 
-        public static ushort Calculate(ReadOnlySpan<byte> data)
-        {
-            ushort remainder = Initial;
-            foreach (byte value in data)
-            {
-                remainder = Append(remainder, value, 8);
-            }
-            return remainder;
-        }
+        public static ushort Calculate(ReadOnlySpan<byte> data) => AudioCrc16.Calculate(data, Initial);
 
         public static ushort Append(ushort remainder, int value, int count)
         {
@@ -25,7 +17,7 @@ namespace Mediana.Formats.Audio
                 remainder = (ushort)(remainder << 1);
                 if (feedback != 0)
                 {
-                    remainder ^= 0x8005;
+                    remainder ^= AudioCrc16.Polynomial;
                 }
             }
             return remainder;

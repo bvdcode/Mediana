@@ -52,6 +52,18 @@ namespace Mediana.Formats.Video
         public int LengthSize { get; }
         public IReadOnlyList<HevcNalArray> Arrays { get; }
 
+        internal IEnumerable<ReadOnlyMemory<byte>> EnumerateLayerUnits(int type, int layer)
+        {
+            foreach (HevcNalArray array in Arrays)
+            {
+                if (array.Type != type) { continue; }
+                foreach (ReadOnlyMemory<byte> unit in array.Units)
+                {
+                    if (HevcNalHeader.Read(unit.Span).Layer == layer) { yield return unit; }
+                }
+            }
+        }
+
         /// <summary>Parses a configuration without copying NAL payloads. The input must remain immutable.</summary>
         public static HevcDecoderConfiguration Read(ReadOnlyMemory<byte> data)
         {

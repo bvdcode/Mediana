@@ -70,7 +70,9 @@ namespace Mediana.Codecs.Av1
             }
             ReadOnlySpan<byte> angles = [0, 90, 180, 45, 135, 113, 157, 203, 67];
             int angle = angles[mode] + prediction.AngleDelta * 3;
-            Av1IntraEdges<T> edges = new(top, prior, reconstructionWidth, reconstructionHeight,
+            int referenceWidth = Math.Min(width, maximumX - x + 1);
+            int referenceHeight = Math.Min(height, maximumY - y + 1);
+            Av1IntraEdges<T> edges = new(top, prior, reconstructionWidth, reconstructionHeight, referenceWidth, referenceHeight,
                 hasTop, hasLeft, sequence.IntraEdgeFilter && SmoothNeighbors(plane, blockRow, blockColumn));
             Av1DirectionalPrediction.Predict(output[(offset + y * stride + x)..], stride, new(width, height), edges, angle, sequence.IntraEdgeFilter, SampleBitDepth);
         }

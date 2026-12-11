@@ -1,0 +1,298 @@
+{
+  "revision": "f5872f30",
+  "mediana_sha256": "a6fe637d4606da642d09d359d5c6c7e3d5da667378d790f75ba5d6a56505ad66",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-fate-decode-legacy-amp",
+      "input": "AMP_A_Samsung_6.bit",
+      "input_sha256": "51ce631db13a8207706182544d9ec9c69aacb85ead5805dd2b3196e352100183",
+      "output_extension": ".framehash",
+      "description": "Complete 60-picture FATE 2560×1600 HEVC stream with asymmetric motion partitions and unspecified profile",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-fate-decode-legacy-entropy",
+      "input": "ENTP_B_LG_2.bit",
+      "input_sha256": "e437bf31ee60bea1e114817b24283e51351f407a7dafca79d8a00abe80517001",
+      "output_extension": ".framehash",
+      "description": "Complete 50-picture FATE HEVC entropy stream with unspecified profile",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-fate-decode-legacy-pcm",
+      "input": "DBLK_A_MAIN10_VIXS_2.bit",
+      "input_sha256": "7da55ba87bf18ce1c2edf41dabcf3a3eb44f19a65d5da78ee8010a75e17d0d77",
+      "output_extension": ".framehash",
+      "description": "Complete eight-picture FATE HEVC Main 10 stream with an undersized declared PCM minimum",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-c:v",
+          "rawvideo",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-fate-decode-reserved-sps",
+      "input": "PS_B_VIDYO_3.bit",
+      "input_sha256": "3f16134cdcaea5a2cc33a4b539693c3af1bf0e78b7c5ca051a7fb1d8ddc41ce3",
+      "output_extension": ".framehash",
+      "description": "Complete 25-picture FATE HEVC Main stream with reserved SPS extension data",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:v",
+          "rawvideo",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "hevc-fate-decode-legacy-transform-skip",
+      "input": "PERSIST_RPARAM_A_RExt_Sony_1.bit",
+      "input_sha256": "e5e83ec018379e9bf83cad62a8f18ea7502261c8a554ab93cad16849154eca36",
+      "output_extension": ".framehash",
+      "description": "Complete two-picture FATE HEVC Range Extensions stream with an excessive declared transform skip limit",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-fps_mode",
+          "passthrough",
+          "-pix_fmt",
+          "yuv444p12le",
+          "-c:v",
+          "rawvideo",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-fate-decode-legacy-amp",
+      "filename": "AMP_A_Samsung_6.bit",
+      "bytes": 2096976,
+      "sha256": "51ce631db13a8207706182544d9ec9c69aacb85ead5805dd2b3196e352100183"
+    },
+    {
+      "case": "hevc-fate-decode-legacy-entropy",
+      "filename": "ENTP_B_LG_2.bit",
+      "bytes": 141176,
+      "sha256": "e437bf31ee60bea1e114817b24283e51351f407a7dafca79d8a00abe80517001"
+    },
+    {
+      "case": "hevc-fate-decode-legacy-pcm",
+      "filename": "DBLK_A_MAIN10_VIXS_2.bit",
+      "bytes": 100467,
+      "sha256": "7da55ba87bf18ce1c2edf41dabcf3a3eb44f19a65d5da78ee8010a75e17d0d77"
+    },
+    {
+      "case": "hevc-fate-decode-reserved-sps",
+      "filename": "PS_B_VIDYO_3.bit",
+      "bytes": 17052,
+      "sha256": "3f16134cdcaea5a2cc33a4b539693c3af1bf0e78b7c5ca051a7fb1d8ddc41ce3"
+    },
+    {
+      "case": "hevc-fate-decode-legacy-transform-skip",
+      "filename": "PERSIST_RPARAM_A_RExt_Sony_1.bit",
+      "bytes": 707261,
+      "sha256": "e5e83ec018379e9bf83cad62a8f18ea7502261c8a554ab93cad16849154eca36"
+    }
+  ]
+}

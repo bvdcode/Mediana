@@ -1,0 +1,77 @@
+{
+  "implementation_revision": "4dfb1d5a",
+  "sdk": "11.0.100",
+  "target": "linux-x64 Native AOT",
+  "executable_sha256": "f3402d64ae40f174e4fcafe245793ccdeaf4fe9424a28aca9a96605e64f313ac",
+  "reference": "FFmpeg 6.1.1 / libaom 3.8.2",
+  "reference_executable_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "validator": "FFmpeg 6.1.1 / libdav1d 1.4.1",
+  "hardware": "Intel Core i5-12450H",
+  "trials": 3,
+  "observable_caches": "normal page cache on a shared host",
+  "output": "classic faststart MP4 on the same local filesystem",
+  "reference_picture_types": {
+    "foreman": {
+      "I": 5,
+      "P": 295
+    },
+    "ducks": {
+      "I": 1,
+      "P": 99
+    },
+    "bosphorus": {
+      "I": 2,
+      "P": 118
+    }
+  },
+  "workloads": [
+    {
+      "clip": "foreman",
+      "frames": 300,
+      "source_sha256": "498a47bbc4f3eef6ff2dcb2d851671afa25ad4b93ff0bc50037770a8a62bc696",
+      "cpu": 6,
+      "reference": {
+        "cpu_used": 6,
+        "lag_in_frames": 0,
+        "gop": 60,
+        "crf": 30
+      },
+      "mediana_qindex": {
+        "psnr": 65,
+        "size": 177
+      }
+    },
+    {
+      "clip": "ducks",
+      "frames": 100,
+      "source_sha256": "b834173451ef741e018fddc5de826988c0b55fe77e143ad3d7267bb04e715127",
+      "cpu": 2,
+      "reference": {
+        "cpu_used": 7,
+        "lag_in_frames": 19,
+        "gop": 100,
+        "crf": 32
+      },
+      "mediana_qindex": {
+        "psnr": 134,
+        "size": 209
+      }
+    },
+    {
+      "clip": "bosphorus",
+      "frames": 120,
+      "source_sha256": "39b219661ed036f89a6c7ee8dd3cd5f82d966a50b1ad9a51c2c0c7582db0302a",
+      "cpu": 0,
+      "reference": {
+        "cpu_used": 7,
+        "lag_in_frames": 19,
+        "gop": 60,
+        "crf": 32
+      },
+      "mediana_qindex": {
+        "psnr": 115,
+        "size": 218
+      }
+    }
+  ]
+}

@@ -23,7 +23,8 @@ namespace Mediana.Codecs.H264
         private H264BidirectionalReferences GetFieldBidirectionalLists(H264SliceHeader header, H264PictureOrder order)
         {
             IGrouping<H264PictureIdentity, H264ReferencePicture>[] shortTerm = references
-                .Where(value => value.LongTermIndex is null).GroupBy(value => value.FrameIdentity).ToArray();
+                .Where(value => value.LongTermIndex is null && (header.Sequence.PictureOrderType != 0 || !value.IsNonExisting))
+                .GroupBy(value => value.FrameIdentity).ToArray();
             IGrouping<H264PictureIdentity, H264ReferencePicture>[] longTerm = references
                 .Where(value => value.LongTermIndex is not null).GroupBy(value => value.FrameIdentity)
                 .OrderBy(group => group.First().LongTermIndex).ToArray();

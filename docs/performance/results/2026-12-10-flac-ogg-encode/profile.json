@@ -1,0 +1,37 @@
+{
+  "input": "dungeon-pcm16.wav",
+  "cpu": 2,
+  "nominal_sample_interval_ms": [
+    3,
+    7
+  ],
+  "before": {
+    "processes": 5,
+    "stops": 39,
+    "codec_and_container_leaves": {
+      "FlacSubframeEncoder.Plan": 9,
+      "MsbBitWriter.WriteZeroes": 7,
+      "FlacSubframeEncoder.Write": 6,
+      "FlacSubframeEncoder.SelectParameter": 5,
+      "FlacSubframeEncoder.ChooseOrder": 5,
+      "FlacFixedPredictor.Predict": 2,
+      "AudioCrc16.Calculate": 1,
+      "FlacPacketEncoder.Load<Int16>": 1
+    }
+  },
+  "after": {
+    "processes": 5,
+    "stops": 30,
+    "codec_and_container_leaves": {
+      "FlacSubframeEncoder.SelectParameter": 6,
+      "FlacSubframeEncoder.ChooseOrder": 6,
+      "FlacSubframeEncoder.Plan": 4,
+      "FlacFixedPredictor.Predict": 4,
+      "FlacSubframeEncoder.Write": 3,
+      "AudioCrc16.Calculate": 2,
+      "MsbBitWriter.Write": 2,
+      "FlacSubframeEncoder.InspectSamples": 1,
+      "OggCrc.Append": 1
+    }
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "revision": "841611c6",
+  "mediana_sha256": "c7c02ffa859b55601ad756bc0e75052eb844d4d4db1884986b2a5802ba742d26",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary files on NVMe; validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-xiph-hearthstone-high-rgb",
+      "input": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "output_extension": ".framehash",
+      "description": "Decode 300 Xiph Hearthstone 720p30 pictures from MP4 to native gbrp10le frame hashes",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "gbrp10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    },
+    {
+      "id": "av1-decode-xiph-hearthstone-professional-422",
+      "input": "xiph-hearthstone-720p30-av1-professional-422.mp4",
+      "output_extension": ".framehash",
+      "description": "Decode 300 Xiph Hearthstone 720p30 pictures from MP4 to native yuv422p10le frame hashes",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "1",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libdav1d",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv422p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "7a205abea43452ed52adfed6483d35563aca4a672ce55e7c1a5ae213f30aa154"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-xiph-hearthstone-high-rgb",
+      "filename": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "bytes": 4845087,
+      "sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    },
+    {
+      "case": "av1-decode-xiph-hearthstone-professional-422",
+      "filename": "xiph-hearthstone-720p30-av1-professional-422.mp4",
+      "bytes": 2100266,
+      "sha256": "7a205abea43452ed52adfed6483d35563aca4a672ce55e7c1a5ae213f30aa154"
+    }
+  ],
+  "reference": {
+    "tool": "FFmpeg",
+    "ubuntu_package_version": "6.1.1-3ubuntu5",
+    "sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+    "decoder": "libdav1d 1.4.1",
+    "libdav1d_sha256": "314d53716c5f74d39dcfcfe29e341671ad25bf43022a218e54d019c35ce5222c"
+  }
+}

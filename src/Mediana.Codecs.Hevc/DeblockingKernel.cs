@@ -17,7 +17,7 @@ namespace Mediana.Codecs.Hevc
     /// </remarks>
     internal static class DeblockingKernel
     {
-        public static void Luma(Span<int> rows, int beta, int tc, int depth, bool writeP, bool writeQ)
+        public static bool Luma(Span<int> rows, int beta, int tc, int depth, bool writeP, bool writeQ)
         {
             int dp0 = Curvature(rows, 0, false);
             int dp3 = Curvature(rows, 3, false);
@@ -27,7 +27,7 @@ namespace Mediana.Codecs.Hevc
             int dq = dq0 + dq3;
             if ((dp + dq) >= beta)
             {
-                return;
+                return false;
             }
             bool strong = Strong(rows.Slice(0, 8), 2 * (dp0 + dq0), beta, tc) &&
                 Strong(rows.Slice(24, 8), 2 * (dp3 + dq3), beta, tc);
@@ -45,6 +45,7 @@ namespace Mediana.Codecs.Hevc
                     WeakLine(line, tc, depth, secondP, secondQ, writeP, writeQ);
                 }
             }
+            return true;
         }
 
         public static void Chroma(Span<int> row, int tc, int depth, bool writeP, bool writeQ)

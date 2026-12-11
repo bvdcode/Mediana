@@ -1,0 +1,26 @@
+{
+  "frames": 120,
+  "different_timestamps": 0,
+  "duration_counts_milliseconds": [
+    {
+      "mediana": 32,
+      "libvpx": 33,
+      "count": 1
+    },
+    {
+      "mediana": 33,
+      "libvpx": 33,
+      "count": 79
+    },
+    {
+      "mediana": 34,
+      "libvpx": 33,
+      "count": 39
+    },
+    {
+      "mediana": null,
+      "libvpx": 33,
+      "count": 1
+    }
+  ]
+}

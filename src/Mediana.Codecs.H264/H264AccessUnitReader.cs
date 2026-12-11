@@ -14,7 +14,10 @@ namespace Mediana.Codecs.H264
             }
             H264NalReader reader = new(packet, configuration.LengthSize, options.MaxNalsPerPacket);
             List<ReadOnlyMemory<byte>> slices = [];
+            List<ReadOnlyMemory<byte>>? auxiliary = null;
             int previousMacroblock = -1;
+            int previousType = 0;
+            ReadOnlyMemory<byte> previousSequence = default;
             bool seenNal = false;
             bool endSequence = false;
             bool endStream = false;
@@ -31,18 +34,35 @@ namespace Mediana.Codecs.H264
                 {
                     case 1:
                     case 5:
+                        if (auxiliary is not null)
+                        {
+                            throw new InvalidDataException("The H.264 primary picture must precede the auxiliary picture.");
+                        }
                         H264BitReader sliceBits = H264Nal.Payload(nal.Span, type);
                         int firstMacroblock = sliceBits.ReadUe();
-                        if (firstMacroblock <= previousMacroblock)
+                        if (firstMacroblock == previousMacroblock)
                         {
-                            throw new InvalidDataException("AVC slice macroblock ranges must be strictly increasing within one picture.");
-                        }
-                        if (slices.Count == 0 && firstMacroblock != 0)
-                        {
-                            throw new NotSupportedException("AVC pictures must start at macroblock zero; arbitrary slice order is not supported.");
+                            throw new InvalidDataException("Two H.264 slices start at the same macroblock.");
                         }
                         previousMacroblock = firstMacroblock;
                         slices.Add(nal);
+                        break;
+                    case 19:
+                        if (slices.Count == 0)
+                        {
+                            throw new InvalidDataException("An H.264 auxiliary picture requires a preceding primary picture.");
+                        }
+                        (auxiliary ??= []).Add(nal);
+                        break;
+                    case 13:
+                        if (previousType != 7)
+                        {
+                            throw new InvalidDataException("An H.264 sequence extension must immediately follow its sequence parameter set.");
+                        }
+                        H264BitReader sequenceBits = H264Nal.Payload(previousSequence.Span, 7);
+                        sequenceBits.ReadBits(24);
+                        configuration = configuration.WithParameterSet(nal.Span, options.HeaderLimits,
+                            sequenceBits.ReadUe(31, "seq_parameter_set_id"));
                         break;
                     case 6:
                     case 7:
@@ -55,6 +75,10 @@ namespace Mediana.Codecs.H264
                         if (type is 7 or 8)
                         {
                             configuration = configuration.WithParameterSet(nal.Span, options.HeaderLimits);
+                            if (type == 7)
+                            {
+                                previousSequence = nal;
+                            }
                         }
                         else if (type == 6)
                         {
@@ -87,9 +111,10 @@ namespace Mediana.Codecs.H264
                     default:
                         throw new NotSupportedException($"H.264 NAL type {type} is not supported.");
                 }
+                previousType = type;
                 seenNal = true;
             }
-            return new H264AccessUnit(configuration, slices, endSequence, endStream, pictureTimingNal);
+            return new H264AccessUnit(configuration, slices, endSequence, endStream, pictureTimingNal, auxiliary);
         }
 
         private static void ReadAuxiliary(ReadOnlySpan<byte> nal, int type, CancellationToken cancellationToken)

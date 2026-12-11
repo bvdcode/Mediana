@@ -55,7 +55,7 @@ namespace Mediana.Images.Heif.Hevc
             SequenceParameters sequence = picture.Sequence;
             if (alpha)
             {
-                if (alphaInformation is not null && (alphaInformation.BitDepth != sequence.BitDepth))
+                if (alphaInformation is not null && (alphaInformation.BitDepth != sequence.LumaBitDepth))
                 {
                     throw new InvalidDataException("Alpha information depth disagrees with the HEVC sequence.");
                 }
@@ -63,14 +63,14 @@ namespace Mediana.Images.Heif.Hevc
             }
 
             int matrix = picture.Cb is null ? 1 : color.Matrix;
-            return new ColorConversion(sequence.BitDepth, color.FullRange, matrix);
+            return new ColorConversion(sequence.LumaBitDepth, color.FullRange, matrix);
         }
 
         private static void RenderGrayscale(DecodedPicture picture, ImageCrop crop, ColorConversion? conversion,
             Span<byte> pixels, bool alpha, AlphaChannelInformation? alphaInformation)
         {
             SequenceParameters sequence = picture.Sequence;
-            switch (sequence.BitDepth)
+            switch (sequence.LumaBitDepth)
             {
                 case 8:
                     RenderGray<byte, ByteSampleFormat>(picture.Luma.ByteView, sequence, crop, conversion, pixels, alpha, alphaInformation);
@@ -88,7 +88,7 @@ namespace Mediana.Images.Heif.Hevc
             where TSample : unmanaged
             where TFormat : struct, ISampleFormat<TSample>
         {
-            int maximum = (1 << sequence.BitDepth) - 1;
+            int maximum = (1 << sequence.LumaBitDepth) - 1;
             for (int y = 0; y < crop.Height; y++)
             {
                 ReadOnlySpan<TSample> luma = plane.Row(y + sequence.CropTop + crop.Top).Slice(sequence.CropLeft + crop.Left, crop.Width);
@@ -135,7 +135,7 @@ namespace Mediana.Images.Heif.Hevc
                 picture.Cb!.Stride, subWidth, subHeight, left % subWidth, top % subHeight);
             int lumaOffset = (top * picture.Luma.Stride) + left;
             int chromaOffset = ((top / subHeight) * picture.Cb!.Stride) + (left / subWidth);
-            switch (sequence.BitDepth)
+            switch (sequence.LumaBitDepth)
             {
                 case 8:
                     conversion!.ConvertRows(picture.Luma.ByteView.Samples.Slice(lumaOffset),

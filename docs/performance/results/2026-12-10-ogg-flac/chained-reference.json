@@ -1,0 +1,28 @@
+{
+  "input": "ogg-flac/chained-meta.ogg",
+  "sha256": "03809147054f307c79913e25aab5dfa9294773796d591dbc556e0adb98388a7a",
+  "reference": "FFmpeg 6.1.1 FLAC",
+  "pcm_layout": "native channels, signed 32-bit little endian",
+  "links": [
+    {
+      "stream_index": 0,
+      "serial": 3039399786,
+      "additional_header_count": 1,
+      "input_offset": 0,
+      "input_length": 2638,
+      "input_sha256": "d00630e04d5e3dc53c595a4da4c7461a7c6d7ad4ad33967bcedac445930bed5f",
+      "pcm_s32le_bytes": 35280,
+      "pcm_s32le_sha256": "430d3977eca2f938748ee405d5839860efd8b038a99c81374eb537b38c1a1d47"
+    },
+    {
+      "stream_index": 1,
+      "serial": 3201298059,
+      "additional_header_count": 1,
+      "input_offset": 2638,
+      "input_length": 2639,
+      "input_sha256": "2b38b36113058e4c990c3aca555742af615ecdbe489bff96e884022fc71f3d23",
+      "pcm_s32le_bytes": 35280,
+      "pcm_s32le_sha256": "430d3977eca2f938748ee405d5839860efd8b038a99c81374eb537b38c1a1d47"
+    }
+  ]
+}

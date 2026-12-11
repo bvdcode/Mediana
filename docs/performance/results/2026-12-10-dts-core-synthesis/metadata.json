@@ -1,0 +1,233 @@
+{
+  "revision": "e21c5f83",
+  "mediana_sha256": "02cb11e20da5e86e3d7d99de8d888a7d965be729c3440fc4f20e185d69724b79",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "dts-decode-mkv",
+      "input": "Edward.Scissorhands.x264.DTS-4.0-48_24.mkv",
+      "output_extension": ".f32le",
+      "description": "FFmpeg Samples DTS Core 4.0 at 48 kHz, whole Matroska track",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "1"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:1",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-af",
+          "asetpts=N/SR/TB",
+          "-c:a",
+          "pcm_f32le",
+          "-threads",
+          "1",
+          "-f",
+          "f32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "7b8143d097287b7b461a3625314cb39143911999678ab5d0b4188b4faf1c2c0a",
+      "reference_pcm_order": [
+        2,
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "dts-decode-mkv-synthesis",
+      "input": "Edward.Scissorhands.x264.DTS-4.0-48_24.mkv",
+      "output_extension": ".f32le",
+      "description": "FFmpeg Samples DTS Core 4.0 at 48 kHz, whole Matroska track",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "1"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before_dts",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "1"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "7b8143d097287b7b461a3625314cb39143911999678ab5d0b4188b4faf1c2c0a",
+      "reference_pcm_order": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "dts-decode-matroska-51",
+      "input": "dts-51-20s.mka",
+      "output_extension": ".f32le",
+      "description": "20 seconds of FFmpeg Samples DTS Core 5.1 from 48 kHz Matroska to Float32 PCM",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-vn",
+          "-sn",
+          "-dn",
+          "-af",
+          "asetpts=N/SR/TB",
+          "-c:a",
+          "pcm_f32le",
+          "-threads",
+          "1",
+          "-f",
+          "f32le",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "6366ebe024e78e977c31179413a3df092b99c8b5742dbf21a0b785a230e3e171",
+      "reference_pcm_order": [
+        2,
+        0,
+        1,
+        4,
+        5,
+        3
+      ]
+    },
+    {
+      "id": "dts-decode-matroska-51-synthesis",
+      "input": "dts-51-20s.mka",
+      "output_extension": ".f32le",
+      "description": "20 seconds of FFmpeg Samples DTS Core 5.1 from 48 kHz Matroska to Float32 PCM",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before_dts",
+        "arguments": [
+          "audio-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "6366ebe024e78e977c31179413a3df092b99c8b5742dbf21a0b785a230e3e171",
+      "reference_pcm_order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "case": "dts-decode-mkv",
+      "filename": "Edward.Scissorhands.x264.DTS-4.0-48_24.mkv",
+      "bytes": 60208384,
+      "sha256": "7b8143d097287b7b461a3625314cb39143911999678ab5d0b4188b4faf1c2c0a"
+    },
+    {
+      "case": "dts-decode-mkv-synthesis",
+      "filename": "Edward.Scissorhands.x264.DTS-4.0-48_24.mkv",
+      "bytes": 60208384,
+      "sha256": "7b8143d097287b7b461a3625314cb39143911999678ab5d0b4188b4faf1c2c0a"
+    },
+    {
+      "case": "dts-decode-matroska-51",
+      "filename": "dts-51-20s.mka",
+      "bytes": 3786284,
+      "sha256": "6366ebe024e78e977c31179413a3df092b99c8b5742dbf21a0b785a230e3e171"
+    },
+    {
+      "case": "dts-decode-matroska-51-synthesis",
+      "filename": "dts-51-20s.mka",
+      "bytes": 3786284,
+      "sha256": "6366ebe024e78e977c31179413a3df092b99c8b5742dbf21a0b785a230e3e171"
+    }
+  ],
+  "ffmpeg_sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41",
+  "before_revision": "df6906d5",
+  "before_sha256": "b8dc7caa60b82c50f7e42f1b0685c414fdf4406d1a6b442e18c4a2e0388e9790",
+  "source_51": {
+    "url": "https://samples.ffmpeg.org/A-codecs/DTS/dts/5.1%2024bit.dts",
+    "sha256": "3956047bd9706aa373e3d8b7c8994843374b67351d670ffbb2cd480c3f3190d6"
+  }
+}

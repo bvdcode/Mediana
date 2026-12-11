@@ -26,7 +26,10 @@ namespace Mediana.Codecs.H264
                 }
                 return;
             }
-            ReadChroma(ref bits, reader, target, header.Picture, x / 2, y / target.ChromaVerticalScale, chromaMode, pattern >> 4, qp);
+            if (target.HasChroma)
+            {
+                ReadChroma(ref bits, reader, target, header.Picture, x / 2, y / target.ChromaVerticalScale, chromaMode, pattern >> 4, qp);
+            }
         }
 
         private static void ReadLuma<TReader>(ref H264BitReader bits, TReader reader, H264Picture target, int x, int y, int type, int pattern, int qp, bool constrained, int plane = 0)
@@ -45,6 +48,7 @@ namespace Mediana.Codecs.H264
             bool field = target.IsFieldMacroblock(x, y);
             ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: true);
             if (reader is H264CavlcResidualReader cavlc && plane == 0 && scaling.IsEmpty &&
+                (!constrained || !target.HasSwitchingIntra) &&
                 H264CavlcResidualReader.SupportsRaster420(target))
             {
                 H264CavlcIntra4x4.Read(ref bits, target, x, y, pattern, qp, constrained, cavlc.LumaMaximumPrefix);

@@ -141,10 +141,8 @@ namespace Mediana.Codecs.Av1.Tests
                 1 => (16, 1),
                 _ => throw new InvalidDataException("The AV1 deblocking fixture direction is invalid.")
             };
-            for (int lane = 0; lane < 4; lane++)
-            {
-                Av1LoopFilterKernel.Apply<T>(pixels, 136 + lane * along, across, size, chroma, limit, boundary, threshold, depth);
-            }
+            int shift = Av1LoopFilterKernel.CoefficientShift<T>(depth);
+            Av1LoopFilterKernel.ApplyEdge(pixels, 136, across, along, size, chroma, limit, boundary, threshold, shift);
         }
 
         private static void Copy(ReadOnlySpan<ushort> source, Span<byte> destination)

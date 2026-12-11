@@ -104,6 +104,21 @@ namespace Mediana.Codecs.H264
             return checked((int)(value < 0 ? -magnitude : magnitude));
         }
 
+        internal static int QuantizeSwitchingLevel(int value, int qp, int position, bool chromaDc)
+        {
+            int index = qp % 6;
+            int parity = (position & 1) + ((position >> 2) & 1);
+            int scale = parity switch
+            {
+                0 => Even[index],
+                1 => Mixed[index],
+                2 => Odd[index],
+                _ => throw new ArgumentOutOfRangeException(nameof(position))
+            };
+            int shift = (chromaDc ? 16 : 15) + qp / 6;
+            return Quantize(value, scale, shift, 1L << (shift - 1));
+        }
+
         private static void QuantizeSse2(ReadOnlySpan<int> transformed, ReadOnlySpan<int> scales,
             int shift, long rounding, Span<int> scanned)
         {

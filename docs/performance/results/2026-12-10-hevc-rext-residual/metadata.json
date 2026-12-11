@@ -1,0 +1,291 @@
+{
+  "revision": "be39f4f1",
+  "mediana_sha256": "60c96cbef982ace79ff7fbc47c2c2b7978037dd1c125ffcc9ee32ab3b15cb3be",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "hevc-rext-decode-itu-rdpcm",
+      "input": "ExplicitRdpcm_A_BBC_1.hevc",
+      "output_extension": ".framehash",
+      "description": "Complete 600-picture ITU 720p25 4:4:4 inter stream with explicit RDPCM",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "f8ba09b0ab7fcd9d9bcab1868f16344f97fab0ef719126132e3f1a1909cb3918"
+    },
+    {
+      "id": "hevc-rext-decode-itu-tsctx",
+      "input": "TSCTX_10bit_RExt_SHARP_1.hevc",
+      "output_extension": ".framehash",
+      "description": "Complete nine-picture ITU 1080p 4:4:4 10-bit transform skip context stream",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "73e6a97d3de0141d4dcf7b19da334aed719c7a7a0e158745df1d74017b0927d4"
+    },
+    {
+      "id": "hevc-rext-decode-itu-ccp-full",
+      "input": "CCP_10bit_RExt_QCOM_1.hevc",
+      "output_extension": ".framehash",
+      "description": "Complete nine-picture ITU 1080p 4:4:4 10-bit cross-component prediction stream",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "6e40e49ba5bef61d951c4088b0234db20e1f264804c59a007b9f32a117a45603"
+    },
+    {
+      "id": "hevc-rext-decode-itu-general-44410",
+      "input": "GENERAL_10b_444_RExt_Sony_2.hevc",
+      "output_extension": ".framehash",
+      "description": "Complete twelve-picture ITU 4:4:4 10-bit multi-sequence stream",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-f",
+          "hevc",
+          "-flags",
+          "+unaligned",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv444p10le",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ab9c7d7c0554e6342836fa0212e6334ecc894141f1cb90cd4512c108dabcb936"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "hevc-rext-decode-itu-rdpcm",
+      "filename": "ExplicitRdpcm_A_BBC_1.hevc",
+      "bytes": 2996252,
+      "sha256": "f8ba09b0ab7fcd9d9bcab1868f16344f97fab0ef719126132e3f1a1909cb3918"
+    },
+    {
+      "case": "hevc-rext-decode-itu-tsctx",
+      "filename": "TSCTX_10bit_RExt_SHARP_1.hevc",
+      "bytes": 604531,
+      "sha256": "73e6a97d3de0141d4dcf7b19da334aed719c7a7a0e158745df1d74017b0927d4"
+    },
+    {
+      "case": "hevc-rext-decode-itu-ccp-full",
+      "filename": "CCP_10bit_RExt_QCOM_1.hevc",
+      "bytes": 109026,
+      "sha256": "6e40e49ba5bef61d951c4088b0234db20e1f264804c59a007b9f32a117a45603"
+    },
+    {
+      "case": "hevc-rext-decode-itu-general-44410",
+      "filename": "GENERAL_10b_444_RExt_Sony_2.hevc",
+      "bytes": 510412,
+      "sha256": "ab9c7d7c0554e6342836fa0212e6334ecc894141f1cb90cd4512c108dabcb936"
+    }
+  ]
+}

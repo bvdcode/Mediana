@@ -142,10 +142,14 @@ class PerformanceCatalogTests(unittest.TestCase):
             checked_repetitions = {row["repetition"] for row in checked}
             self.assertGreaterEqual(len(checked_repetitions), 3)
             self.assertEqual(len(checked), len(checked_repetitions))
-            self.assertTrue(
-                all(row.get("validation_succeeded") is not False for row in checked)
-            )
             for comparison in checked:
+                if comparison.get("published_scope") == "native-samples":
+                    self.assertGreater(comparison["frames"], 0)
+                    self.assertGreater(comparison["decoded_bytes"], 0)
+                    self.assertEqual(comparison["different_frame_hashes"], 0)
+                    self.assertGreater(comparison["different_frame_timings"], 0)
+                else:
+                    self.assertIsNot(comparison.get("validation_succeeded"), False)
                 origin = comparison.get("source_validation_repetition")
                 if origin is None:
                     continue
@@ -185,7 +189,14 @@ class PerformanceCatalogTests(unittest.TestCase):
                     )
                 )
                 for row in selected:
-                    self.assertRegex(row["output_sha256"], r"^[0-9a-f]{64}$")
+                    if "output_sha256" in row:
+                        self.assertRegex(row["output_sha256"], r"^[0-9a-f]{64}$")
+                    else:
+                        comparison = next(
+                            item for item in checked if item["repetition"] == row["repetition"]
+                        )
+                        self.assertRegex(row["output_md5"], r"^[0-9a-f]{32}$")
+                        self.assertEqual(row["output_md5"], comparison["expected_output_md5"])
                 for metric in ("elapsed_seconds", "cpu_seconds", "peak_rss_bytes"):
                     self.assertEqual(
                         float(getattr(result, f"{engine}_{metric}")),

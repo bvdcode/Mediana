@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Managed AV1 video decoding for Mediana.</Description>
+    <Description>Managed AV1 video decoding and intra-frame encoding for Mediana.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Mediana.Core/Mediana.Core.csproj" />
     <ProjectReference Include="../Mediana.Codecs/Mediana.Codecs.csproj" />
     <ProjectReference Include="../Mediana.Formats/Mediana.Formats.csproj" />
     <InternalsVisibleTo Include="Mediana.Codecs.Av1.Tests" />
+    <InternalsVisibleTo Include="Mediana.Images.Heif" />
   </ItemGroup>
 </Project>

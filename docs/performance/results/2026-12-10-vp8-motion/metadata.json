@@ -1,0 +1,629 @@
+{
+  "revision": "60a4840e",
+  "mediana_sha256": "36e4c42fe7ec594bd2dbe4f84bde579ae8c24dc0f5e1eb625ff8015c94498204",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "vp8-motion-fate-alpha-before",
+      "description": "FATE original 320\u00d7213 alpha WebM, 120 pictures before and after subpixel prediction changes",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-alpha.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "86868f1098a8f89ea781786260fd7b0c791451857aa13ed82dbe62fb9502a209"
+    },
+    {
+      "id": "vp8-motion-fate-alpha",
+      "description": "FATE original 320\u00d7213 alpha WebM, 120 pictures",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-alpha.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "86868f1098a8f89ea781786260fd7b0c791451857aa13ed82dbe62fb9502a209"
+    },
+    {
+      "id": "vp8-motion-xiph-720-before",
+      "description": "Xiph Park Joy and Old Town Cross, 720p50 alpha WebM, 100 pictures before and after subpixel prediction changes",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "park-town-alpha-720.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "40420a8af258ef29f07266bab25dc4cbbf0f2885f7e64d57215cf1c32511ca14"
+    },
+    {
+      "id": "vp8-motion-xiph-720",
+      "description": "Xiph Park Joy and Old Town Cross, 720p50 alpha WebM, 100 pictures",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "park-town-alpha-720.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "40420a8af258ef29f07266bab25dc4cbbf0f2885f7e64d57215cf1c32511ca14"
+    },
+    {
+      "id": "vp8-motion-xiph-1080-before",
+      "description": "Xiph Crowd Run and Ducks Take Off, 1080p50 alpha WebM, 100 pictures before and after subpixel prediction changes",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "crowd-ducks-alpha-1080.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ef01a5eabf1801a9c8d86c5454f4332c43084f50de2641a6bde9daff7f18161a"
+    },
+    {
+      "id": "vp8-motion-xiph-1080",
+      "description": "Xiph Crowd Run and Ducks Take Off, 1080p50 alpha WebM, 100 pictures",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuva420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "crowd-ducks-alpha-1080.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "ef01a5eabf1801a9c8d86c5454f4332c43084f50de2641a6bde9daff7f18161a"
+    },
+    {
+      "id": "vp8-motion-fate-dash-360-before",
+      "description": "FATE original DASH 640\u00d7360 opaque WebM, 812 pictures before and after subpixel prediction changes",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-dash-360.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "id": "vp8-motion-fate-dash-360",
+      "description": "FATE original DASH 640\u00d7360 opaque WebM, 812 pictures",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-dash-360.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "id": "vp8-motion-fate-dash-240-before",
+      "description": "FATE original DASH 320\u00d7240 opaque WebM, 812 pictures before and after subpixel prediction changes",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-dash-240.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    },
+    {
+      "id": "vp8-motion-fate-dash-240",
+      "description": "FATE original DASH 320\u00d7240 opaque WebM, 812 pictures",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-dash-240.webm",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    },
+    {
+      "id": "vp8-motion-fate-sintel-before",
+      "description": "FATE original 854\u00d7480 Sintel reference sign bias IVF, nine shown pictures before and after subpixel prediction changes",
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-sintel-signbias.ivf",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "4d008fe41fbd14b3adc57b1ee48d0da25aab370717df07524c57bf13fd2e2104"
+    },
+    {
+      "id": "vp8-motion-fate-sintel",
+      "description": "FATE original 854\u00d7480 Sintel reference sign bias IVF, nine shown pictures",
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-c:v",
+          "libvpx",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-noautoscale",
+          "-fps_mode",
+          "passthrough",
+          "-enc_time_base",
+          "-1",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input": "fate-sintel-signbias.ivf",
+      "output_extension": ".framehash",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "4d008fe41fbd14b3adc57b1ee48d0da25aab370717df07524c57bf13fd2e2104"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp8-motion-fate-alpha-before",
+      "filename": "fate-alpha.webm",
+      "bytes": 238011,
+      "sha256": "86868f1098a8f89ea781786260fd7b0c791451857aa13ed82dbe62fb9502a209"
+    },
+    {
+      "case": "vp8-motion-fate-alpha",
+      "filename": "fate-alpha.webm",
+      "bytes": 238011,
+      "sha256": "86868f1098a8f89ea781786260fd7b0c791451857aa13ed82dbe62fb9502a209"
+    },
+    {
+      "case": "vp8-motion-xiph-720-before",
+      "filename": "park-town-alpha-720.webm",
+      "bytes": 2518847,
+      "sha256": "40420a8af258ef29f07266bab25dc4cbbf0f2885f7e64d57215cf1c32511ca14"
+    },
+    {
+      "case": "vp8-motion-xiph-720",
+      "filename": "park-town-alpha-720.webm",
+      "bytes": 2518847,
+      "sha256": "40420a8af258ef29f07266bab25dc4cbbf0f2885f7e64d57215cf1c32511ca14"
+    },
+    {
+      "case": "vp8-motion-xiph-1080-before",
+      "filename": "crowd-ducks-alpha-1080.webm",
+      "bytes": 5095575,
+      "sha256": "ef01a5eabf1801a9c8d86c5454f4332c43084f50de2641a6bde9daff7f18161a"
+    },
+    {
+      "case": "vp8-motion-xiph-1080",
+      "filename": "crowd-ducks-alpha-1080.webm",
+      "bytes": 5095575,
+      "sha256": "ef01a5eabf1801a9c8d86c5454f4332c43084f50de2641a6bde9daff7f18161a"
+    },
+    {
+      "case": "vp8-motion-fate-dash-360-before",
+      "filename": "fate-dash-360.webm",
+      "bytes": 1116098,
+      "sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "case": "vp8-motion-fate-dash-360",
+      "filename": "fate-dash-360.webm",
+      "bytes": 1116098,
+      "sha256": "c7a7b903e886aa4298ed06e6585f933faf44f78a2c3cb5ecf7621260eea9d3ed"
+    },
+    {
+      "case": "vp8-motion-fate-dash-240-before",
+      "filename": "fate-dash-240.webm",
+      "bytes": 871646,
+      "sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    },
+    {
+      "case": "vp8-motion-fate-dash-240",
+      "filename": "fate-dash-240.webm",
+      "bytes": 871646,
+      "sha256": "dd0bdcc9269d3c49e20da8e1381b93b1c3eafd643bb1f66182888b4aeaefa68a"
+    },
+    {
+      "case": "vp8-motion-fate-sintel-before",
+      "filename": "fate-sintel-signbias.ivf",
+      "bytes": 126063,
+      "sha256": "4d008fe41fbd14b3adc57b1ee48d0da25aab370717df07524c57bf13fd2e2104"
+    },
+    {
+      "case": "vp8-motion-fate-sintel",
+      "filename": "fate-sintel-signbias.ivf",
+      "bytes": 126063,
+      "sha256": "4d008fe41fbd14b3adc57b1ee48d0da25aab370717df07524c57bf13fd2e2104"
+    }
+  ]
+}

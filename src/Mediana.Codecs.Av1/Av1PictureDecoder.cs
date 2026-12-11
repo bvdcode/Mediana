@@ -5,7 +5,8 @@ using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.Av1
 {
-    internal partial class Av1PictureDecoder(MediaBufferAllocator allocator, Av1Configuration? configuration = null) : IDisposable
+    internal partial class Av1PictureDecoder(MediaBufferAllocator allocator, Av1Configuration? configuration = null,
+        int? maximumPicturePixels = null) : IDisposable
     {
         private readonly Av1ReferencePictures references = new();
         private Av1SequenceHeader? savedSequence = configuration?.Sequence;
@@ -52,6 +53,10 @@ namespace Mediana.Codecs.Av1
             }
             if (!separateHeader) { unit.ValidateNoFollowingPictureData(cancellationToken); }
             Av1FrameHeader header = Av1FrameHeader.Parse(frame, geometry, references, separateHeader, layer);
+            if (maximumPicturePixels is int limit && (long)header.PixelGeometry.Width * header.PixelGeometry.Height > limit)
+            {
+                throw new InvalidDataException("The AV1 picture exceeds the declared pixel extent.");
+            }
             ReadOnlySpan<byte> tileData = separateHeader ? unit.Following : frame[header.TileOffset..];
             ReadOnlySpan<byte> primaryHeader = separateHeader ? frame : default;
             Av1Picture picture = header.Geometry.BitDepth switch

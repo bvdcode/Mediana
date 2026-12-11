@@ -1,0 +1,165 @@
+{
+  "revision": "a50b5c52",
+  "mediana_sha256": "9e62e8e7468e3e6a410306f8277e7d5b73e7f7839565a9170713acbd918918dc",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 3,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "av1-decode-uvg-bosphorus-compound",
+      "input": "bosphorus-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (bosphorus-av1-main8.mp4)",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "id": "av1-decode-foreman-compound",
+      "input": "foreman-av1-main8.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (foreman-av1-main8.mp4)",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "id": "av1-decode-motion-main10-compound",
+      "input": "motion-av1-main10.mp4",
+      "output_extension": ".framehash",
+      "description": "Complete decode to native AV1 frame hashes (motion-av1-main10.mp4)",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    },
+    {
+      "id": "av1-decode-xiph-hearthstone-high-rgb-compound",
+      "input": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "output_extension": ".framehash",
+      "description": "Decode 300 Xiph Hearthstone 720p30 pictures from MP4 to native gbrp10le frame hashes",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "before",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-decode-uvg-bosphorus-compound",
+      "filename": "bosphorus-av1-main8.mp4",
+      "bytes": 1424433,
+      "sha256": "d56cb17e2e6423c17adf6dd94a088b48f9dd895af0bc57f76111dc908d8cd647"
+    },
+    {
+      "case": "av1-decode-foreman-compound",
+      "filename": "foreman-av1-main8.mp4",
+      "bytes": 1328824,
+      "sha256": "688f1812506ae84cdbfb6b970b54ba2dc848c12792d724e4d5f0ce07f599e0ed"
+    },
+    {
+      "case": "av1-decode-motion-main10-compound",
+      "filename": "motion-av1-main10.mp4",
+      "bytes": 1447755,
+      "sha256": "1e2c67dda66a589d431cf513eca340476a97fef4779dc2ae99169e77f0dd3646"
+    },
+    {
+      "case": "av1-decode-xiph-hearthstone-high-rgb-compound",
+      "filename": "xiph-hearthstone-720p30-av1-high-rgb.mp4",
+      "bytes": 4845087,
+      "sha256": "fef779eaba5d6f21562fe7e335344616bd69f956795e9d3d2927695a0b949667"
+    }
+  ],
+  "earlier_revision": "e3cf3592",
+  "earlier_binary_sha256": "ee550839735bf0feddd55fa68611ea7c12d00d0c4914cf3efc4f6620835258b6"
+}

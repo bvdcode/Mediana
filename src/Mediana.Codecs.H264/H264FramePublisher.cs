@@ -28,10 +28,10 @@ namespace Mediana.Codecs.H264
                 H264PictureStructure.BottomField => VideoScanMode.BottomField,
                 _ => throw new ArgumentOutOfRangeException(nameof(picture))
             };
-            VideoFormat format = H264VideoFormat.Create(picture.Sequence, colorDescription, aspectRatioDescription, scanMode);
+            VideoFormat format = H264VideoFormat.Create(picture.Sequence, colorDescription, aspectRatioDescription, scanMode, picture.AlphaBitDepth);
             PlaneLayout[] layout = format.CreateTightLayout();
             int offset = 0;
-            for (int plane = 0; plane < layout.Length; plane++)
+            for (int plane = 0; plane < picture.PlaneCount; plane++)
             {
                 int scale = picture.HorizontalScale(plane);
                 int startX = picture.Sequence.CropLeft / scale * picture.SampleBytes;
@@ -40,6 +40,14 @@ namespace Mediana.Codecs.H264
                 int stride = picture.Stride(plane) * picture.SampleBytes;
                 layout[plane] = new(checked(offset + startY * stride + startX), stride, layout[plane].RowBytes, layout[plane].Height);
                 offset += checked(stride * (picture.Height / verticalScale));
+            }
+            if (picture.AlphaBitDepth != 0)
+            {
+                int sampleBytes = (picture.AlphaBitDepth + 7) / 8;
+                int stride = picture.Width * sampleBytes;
+                int cropTop = picture.Sequence.CropTop / (picture.Layout.IsField ? 2 : 1);
+                int start = checked(offset + cropTop * stride + picture.Sequence.CropLeft * sampleBytes);
+                layout[^1] = new(start, stride, layout[^1].RowBytes, layout[^1].Height);
             }
             cancellationToken.ThrowIfCancellationRequested();
             using MediaBuffer buffer = picture.PublishPixels();
