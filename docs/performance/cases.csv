@@ -117,7 +117,7 @@ av1-decode-uvg-bosphorus,mp4-classic;av1-main,decode,120-frame 1920×1080 AV1 Ma
 av1-decode-uvg-bosphorus-interpolation,mp4-classic;av1-main,decode,120-frame 1920×1080 UVG Bosphorus AV1 Main 8-bit with SIMD motion interpolation,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-06-av1-interpolation/README.md
 av1-decode-foreman-interpolation,mp4-classic;av1-main,decode,300-frame Foreman CIF AV1 Main 8-bit with SIMD motion interpolation,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-interpolation/README.md
 av1-decode-motion-main10-interpolation,mp4-classic;av1-main,decode,144-frame 960×540 AV1 Main 10-bit with SIMD motion interpolation,FFmpeg 6.1.1 / libdav1d,ordinary,results/2026-12-06-av1-interpolation/README.md
-av1-decode-main10,mp4-classic;av1-main,decode,Sustained AV1 Main 10-bit sequence to native frame hashes,FFmpeg / libdav1d,heavy,results/2026-12-06-video-corpus/README.md
+av1-decode-main10,mp4-classic;av1-main,decode,"20-second Xiph Netflix Dinner Scene, 600 frames at 720p30 AV1 Main 10 MP4 to native frame hashes",FFmpeg 6.1.1 / libdav1d 1.4.1,heavy,results/2026-12-10-av1-main10-dinner-scene/README.md
 av1-decode-high,av1-obu;av1-high,decode,Complete six-picture Argon AV1 High ten-bit 4:4:4 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md
 av1-decode-professional,av1-obu;av1-professional,decode,Complete three-picture Argon AV1 Professional twelve-bit 4:2:2 OBU stream to native output,AOMedia aomdec 3.8.2,ordinary,results/2026-12-06-av1-extended-chroma/README.md
 av1-encode-foreman-main8,mp4-classic;av1-main,encode,300-frame Xiph Foreman CIF AV1 Main MP4 at the closest decoded PSNR,FFmpeg 6.1.1 / libaom 3.8.2,ordinary,results/2026-12-10-av1-quantized-encode/README.md

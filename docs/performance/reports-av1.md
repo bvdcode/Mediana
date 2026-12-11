@@ -22,6 +22,7 @@
 | AV1 compound subpixel prediction on UVG Bosphorus, Xiph Foreman, Main 10 motion and Xiph Hearthstone | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Paired measurements and CPU profile](results/2026-12-10-av1-compound-rows/README.md) |
 | Direct IVF decode on FFmpeg FATE and UVG Bosphorus | FFmpeg 6.1.1 / libdav1d | [Native frames, presentation times and paired process measurements](results/2026-12-10-ivf-fate/README.md) |
 | FATE AV1 low-overhead OBU, Annex B and Matroska with enhancement data | FFmpeg 6.1.1 / libdav1d | [41 exact base pictures, Matroska packet side data and paired measurements](results/2026-12-10-av1-fate-framing/README.md) |
+| Sustained AV1 Main 10 decoding on Xiph Netflix Dinner Scene | FFmpeg 6.1.1 / libdav1d 1.4.1 | [600 exact 720p30 native frames and timings](results/2026-12-10-av1-main10-dinner-scene/README.md) |
 | AV1 reconstruction with empty residuals and DC-only DCT | FFmpeg 6.1.1 / libdav1d and earlier Mediana | [Four paired workloads, CPU profile and Argon/FATE checks](results/2026-12-10-av1-sparse-residual/README.md) |
 | Four-column inverse DCT on AV1 video and 4K AVIF | FFmpeg 6.1.1 / libdav1d, libavif 1.4.2 and earlier Mediana | [Six paired workloads, CPU profile and corpus checks](results/2026-12-10-av1-column-dct/README.md) |
 | Inverse transforms bounded by coded AV1 coefficient rows | FFmpeg 6.1.1 / libdav1d, libavif 1.4.2 and earlier Mediana | [Six paired workloads, CPU profile and corpus checks](results/2026-12-10-av1-coded-rows/README.md) |
