@@ -2,7 +2,9 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Mediana.Core.Video;
 
 namespace Mediana.Codecs.ProRes
@@ -64,6 +66,11 @@ namespace Mediana.Codecs.ProRes
         {
             int lastColumn = layout.RowBytes / sizeof(ushort) - 1;
             int lastRow = layout.Height - 1;
+            if (Vector256.IsHardwareAccelerated && x <= lastColumn - (BlockSide - 1) && y <= lastRow - (BlockSide - 1))
+            {
+                LoadInterior(pixels, layout, x, y, samples);
+                return;
+            }
             for (int row = 0; row < BlockSide; row++)
             {
                 int position = layout.Offset + Math.Min(y + row, lastRow) * layout.Stride;
@@ -77,6 +84,28 @@ namespace Mediana.Codecs.ProRes
                     }
                     samples[row * BlockSide + column] = value - Midpoint;
                 }
+            }
+        }
+
+        private static void LoadInterior(ReadOnlySpan<byte> pixels, PlaneLayout layout, int x, int y, Span<float> samples)
+        {
+            ref byte start = ref MemoryMarshal.GetReference(pixels);
+            ref float target = ref MemoryMarshal.GetReference(samples);
+            int offset = layout.Offset + y * layout.Stride + x * sizeof(ushort);
+            Vector128<ushort> maximum = Vector128.Create((ushort)MaximumSample);
+            Vector256<float> midpoint = Vector256.Create((float)Midpoint);
+            for (int row = 0; row < BlockSide; row++)
+            {
+                ref ushort source = ref Unsafe.As<byte, ushort>(ref Unsafe.Add(ref start, offset));
+                Vector128<ushort> packed = Vector128.LoadUnsafe(ref source);
+                if (Vector128.GreaterThanAny(packed, maximum))
+                {
+                    throw new InvalidDataException("A ProRes input sample exceeds ten bits.");
+                }
+                (Vector128<uint> lower, Vector128<uint> upper) = Vector128.Widen(packed);
+                Vector256<float> centered = Vector256.ConvertToSingle(Vector256.Create(lower, upper).AsInt32()) - midpoint;
+                centered.StoreUnsafe(ref target, (nuint)(row * BlockSide));
+                offset += layout.Stride;
             }
         }
 
