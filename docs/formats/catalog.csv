@@ -11,7 +11,7 @@ ogg,Multimedia containers,Ogg,Single and multiplexed logical streams,container,.
 ogg-chained,Multimedia containers,Ogg,Chained logical streams,container,.ogg .opus,B,ogg,Current reader keeps chained links separately selectable; selecting a link does not concatenate links.
 ogg-flac,Multimedia containers,Ogg,FLAC mapping 1.0,container,.ogg .oga,A,ogg;flac,"Indexes FLAC frames, STREAMINFO and Vorbis comments, including separately selectable chained links. Streams a single FLAC logical stream for output."
 ogg-flac-legacy,Multimedia containers,Ogg,Unversioned FLAC mapping,container,.ogg .oga,C,ogg;flac,"Compatible reading supports the historical fLaC packet, separate STREAMINFO and audio on the final metadata page."
-avi,Multimedia containers,AVI,RIFF AVI 1.0,container,.avi,B,riff,Indexed input includes MJPEG/AVC/MPEG-4 Visual/VP8/VP9/PCM/MP3. Packed DivX/Xvid normalizes into complete VOPs. [API](../avi.md).
+avi,Multimedia containers,AVI,RIFF AVI 1.0,container,.avi,B,riff,Indexed input includes MJPEG/AVC/MPEG-4 Visual/VP8/VP9/PCM/MP3. Packed DivX/Xvid normalizes into complete VOPs. Classic indexed MJPEG output. [API](../avi.md).
 avi-opendml,Multimedia containers,AVI,OpenDML / AVI 2.0,container,.avi,B,riff;discovery,
 asf,Multimedia containers,ASF,File and streaming structure,container,.asf .wmv .wma,B,asf,
 flv,Multimedia containers,FLV,Classic file structure,container,.flv,B,flv,
@@ -254,7 +254,7 @@ ffv1-v3,"Intra-frame, lossless and raw video",FFV1,"Version 3, slices and integr
 huffyuv,"Intra-frame, lossless and raw video",HuffYUV,Lossless video,video-codec,,C,discovery,
 utvideo,"Intra-frame, lossless and raw video",Ut Video,Lossless video families,video-codec,,C,discovery,
 ffvhuff,"Intra-frame, lossless and raw video",FFVHUFF,HuffYUV-derived lossless video,video-codec,,C,discovery,
-mjpeg,"Intra-frame, lossless and raw video",Motion JPEG,Independently JPEG-coded video frames,video-codec,,B,jpeg;mpeg-video,Self-contained JPEG and OpenDML AVI1 baseline frames or field pairs. [API](../mjpeg.md).
+mjpeg,"Intra-frame, lossless and raw video",Motion JPEG,Independently JPEG-coded video frames,video-codec,,B,jpeg;mpeg-video,Self-contained JPEG and OpenDML AVI1 baseline frames or field pairs. Progressive baseline encoding from straight RGB and full-range JFIF components. [API](../mjpeg.md).
 mjpeg2000,"Intra-frame, lossless and raw video",Motion JPEG 2000,Independently JPEG 2000-coded frames,video-codec,,C,jpeg2000,
 vc2,"Intra-frame, lossless and raw video",VC-2 / Dirac,Wavelet video,video-codec,,C,discovery,
 cineform,"Intra-frame, lossless and raw video",CineForm,Wavelet editing codec,video-codec,,C,discovery,

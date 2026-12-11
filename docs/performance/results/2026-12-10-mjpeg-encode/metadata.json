@@ -1,0 +1,188 @@
+{
+  "cpu_model": "Intel Core i5-12450H",
+  "cpus": [
+    6
+  ],
+  "repetitions": 3,
+  "orders": [
+    [
+      "before",
+      "mediana",
+      "alternative"
+    ],
+    [
+      "alternative",
+      "mediana",
+      "before"
+    ],
+    [
+      "mediana",
+      "before",
+      "alternative"
+    ]
+  ],
+  "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "builds": {
+    "before": {
+      "revision": "fffd0929",
+      "sha256": "09b4d4ffe88956961663601039f8e7d767a4e26b45b2a0088bf4d9c5eef5847d"
+    },
+    "mediana": {
+      "revision": "ef7ac05c",
+      "sha256": "2e759edb7c3ba1bfe5db2a6470ab2a7c40a0120f1f0e948cdbf53546c86e21f8"
+    }
+  },
+  "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10",
+  "inputs": [
+    {
+      "id": "mjpeg-encode-video",
+      "filename": "aerial-720p30-420-full.yuv",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "frames": 180,
+      "sampling": "420",
+      "reference_q": 5,
+      "sha256": "67c33c673c0f7308186763d67e425feb91dfc9e414b6c58405490cf8e96bf49c",
+      "bytes": 248832000,
+      "mediana_quality": 80,
+      "commands": {
+        "before": [
+          "taskset",
+          "-c",
+          "6",
+          "Mediana.OperationComparison",
+          "mjpeg-encode",
+          "{input}",
+          "{output}",
+          "1280",
+          "720",
+          "30",
+          "80",
+          "420"
+        ],
+        "mediana": [
+          "taskset",
+          "-c",
+          "6",
+          "Mediana.OperationComparison",
+          "mjpeg-encode",
+          "{input}",
+          "{output}",
+          "1280",
+          "720",
+          "30",
+          "80",
+          "420"
+        ],
+        "alternative": [
+          "taskset",
+          "-c",
+          "6",
+          "/usr/bin/ffmpeg",
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-f",
+          "rawvideo",
+          "-pix_fmt",
+          "yuvj420p",
+          "-video_size",
+          "1280x720",
+          "-framerate",
+          "30",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-c:v",
+          "mjpeg",
+          "-q:v",
+          "5",
+          "-threads",
+          "1",
+          "-pix_fmt",
+          "yuvj420p",
+          "{output}"
+        ]
+      }
+    },
+    {
+      "id": "mjpeg-encode-dancers-422",
+      "filename": "dancers-540p24-422-full.yuv",
+      "width": 960,
+      "height": 540,
+      "fps": 24,
+      "frames": 48,
+      "sampling": "422",
+      "reference_q": 3,
+      "sha256": "5041bb1c01ba73d3c39d27c172bca6532f7e7e0106ccffc1f9fd6cae342c0931",
+      "bytes": 49766400,
+      "mediana_quality": 81,
+      "commands": {
+        "before": [
+          "taskset",
+          "-c",
+          "6",
+          "Mediana.OperationComparison",
+          "mjpeg-encode",
+          "{input}",
+          "{output}",
+          "960",
+          "540",
+          "24",
+          "81",
+          "422"
+        ],
+        "mediana": [
+          "taskset",
+          "-c",
+          "6",
+          "Mediana.OperationComparison",
+          "mjpeg-encode",
+          "{input}",
+          "{output}",
+          "960",
+          "540",
+          "24",
+          "81",
+          "422"
+        ],
+        "alternative": [
+          "taskset",
+          "-c",
+          "6",
+          "/usr/bin/ffmpeg",
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-f",
+          "rawvideo",
+          "-pix_fmt",
+          "yuvj422p",
+          "-video_size",
+          "960x540",
+          "-framerate",
+          "24",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-c:v",
+          "mjpeg",
+          "-q:v",
+          "3",
+          "-threads",
+          "1",
+          "-pix_fmt",
+          "yuvj422p",
+          "{output}"
+        ]
+      }
+    }
+  ]
+}

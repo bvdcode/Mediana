@@ -95,7 +95,8 @@ has SHA-256 `67c33c673c0f7308186763d67e425feb91dfc9e414b6c58405490cf8e96bf49c`.
 Five reference encodes at FFmpeg quantizer 5 write identical
 28,262,920-byte AVI files and yield 36.49 dB
 native YUV PSNR across 180 independently decoded frames. The reference
-median is 1,056.1 ms / 552.5 ms / 78.6 MB (CPU, elapsed and peak RSS). Motion JPEG
-video encoding in Mediana remains planned.
+median is 1,056.1 ms / 552.5 ms / 78.6 MB (CPU, elapsed and peak RSS).
+The [paired encoder comparison](../2026-12-10-mjpeg-encode/README.md)
+uses the same raw source for Mediana and FFmpeg.
 
 [Reference encode runs](encode-reference.jsonl) · [Input, arguments and quality](encode-metadata.json)

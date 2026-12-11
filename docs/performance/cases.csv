@@ -263,7 +263,7 @@ mjpeg-decode-dancers-idct,avi;mjpeg,decode,Complete two-second Xiph Dancers 4:2:
 mjpeg-decode-aerial-chroma,avi;mjpeg,decode,Complete Xiph Aerial MJPEG AVI with vector centered 4:2:0 chroma reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,heavy,results/2026-12-06-mjpeg-chroma/README.md
 mjpeg-decode-dancers-chroma,avi;mjpeg,decode,Complete Xiph Dancers MJPEG AVI with vector centered 4:2:2 chroma reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,ordinary,results/2026-12-06-mjpeg-chroma/README.md
 mjpeg-decode-avi1-fields,avi;mjpeg,decode,Full FATE OpenDML AVI1 Motion JPEG decode with field pairs and abbreviated Huffman tables,FFmpeg 6.1.1 MJPEG,ordinary,results/2026-12-06-mjpeg-avi1/README.md
-mjpeg-encode-video,avi;mjpeg,encode,Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-mjpeg-idct/README.md
+mjpeg-encode-video,avi;mjpeg,encode,"Complete 180-picture Xiph Aerial, 720p30 4:2:0 planar encode to Motion JPEG AVI at comparable decoded PSNR",FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-10-mjpeg-encode/README.md
 ivf-read-video,ivf,read,"Original FATE AV1 Main all-intra IVF, 39 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
 av1-obu-read,av1-obu,read,Read 120 complete UVG Bosphorus low-overhead OBU temporal units,FFmpeg 6.1.1 OBU demuxer and muxer,ordinary,results/2026-12-06-av1-obu/README.md
 av1-annexb-read,av1-annexb,read,Read 120 complete UVG Bosphorus Annex B temporal units to sized OBUs,FFmpeg 6.1.1 AV1 demuxer and OBU muxer,ordinary,results/2026-12-06-av1-annexb/README.md
@@ -520,3 +520,4 @@ av1-decode-bosphorus-wiener-rows,mp4-classic;av1-main,decode,"Complete 120-pictu
 av1-decode-foreman-wiener-rows,mp4-classic;av1-main,decode,"Complete 300-picture AV1 decode on Xiph Foreman, CIF Main, with row-based Wiener restoration",FFmpeg 6.1.1 / libdav1d 1.4.1,ordinary,results/2026-12-10-av1-wiener-rows/README.md
 av1-decode-motion-main10-wiener-rows,mp4-classic;av1-main,decode,"Complete 144-picture AV1 decode on Motion sequence, 960×540 Main 10, with row-based Wiener restoration",FFmpeg 6.1.1 / libdav1d 1.4.1,ordinary,results/2026-12-10-av1-wiener-rows/README.md
 av1-decode-hearthstone-wiener-rows,mp4-classic;av1-high,decode,"Complete 300-picture AV1 decode on Xiph Hearthstone, 720p High RGB, with row-based Wiener restoration",FFmpeg 6.1.1 / libdav1d 1.4.1,heavy,results/2026-12-10-av1-wiener-rows/README.md
+mjpeg-encode-dancers-422,avi;mjpeg,encode,"Complete 48-picture Xiph Dancers, 540p24 4:2:2 planar encode to Motion JPEG AVI at comparable decoded PSNR",FFmpeg 6.1.1 MJPEG,ordinary,results/2026-12-10-mjpeg-encode/README.md

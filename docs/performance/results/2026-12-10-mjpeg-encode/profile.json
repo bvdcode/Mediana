@@ -1,0 +1,78 @@
+{
+  "case": "mjpeg-encode-video",
+  "quality": 80,
+  "cpus": [
+    6
+  ],
+  "profiled_runs_per_build": 2,
+  "nominal_cpu_interval_us": 2503,
+  "avi_sha256": "4764b517706e4e09ff645987674fb31da9ebcf40a802fe066a615ec72096d247",
+  "builds": {
+    "before": {
+      "revision": "fffd0929",
+      "sha256": "09b4d4ffe88956961663601039f8e7d767a4e26b45b2a0088bf4d9c5eef5847d"
+    },
+    "mediana": {
+      "revision": "ef7ac05c",
+      "sha256": "2e759edb7c3ba1bfe5db2a6470ab2a7c40a0120f1f0e948cdbf53546c86e21f8"
+    }
+  },
+  "before": {
+    "samples": 1867,
+    "dct_samples": 413,
+    "leaf_samples": {
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegMcuEncoder__WriteBlock": 694,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegForwardTransform__Quantize": 312,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegOutput__Bits": 241,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegPlanarSamples__FillBlock": 236,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegForwardTransform__Transform": 101,
+      "Mediana_Core_Mediana_Core_Video_VideoFrame__GetRow": 95,
+      "outside executable or unresolved": 49,
+      "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 33,
+      "Mediana_Core_Mediana_Core_Memory_MediaBuffer__get_Memory": 25,
+      "S_P_CoreLib_System_Array_1<Mediana_Core_Mediana_Core_Video_PlaneLayout>__get_Item": 24,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegPlanarSamples__Fill": 22,
+      "RhpInterfaceDispatch": 9,
+      "Mediana_Core_Mediana_Core_Memory_MediaBuffer__GetStorage": 8,
+      "S_P_CoreLib_System_Collections_ObjectModel_ReadOnlyCollection_1<Mediana_Core_Mediana_Core_Video_PlaneLayout>__get_Item": 8,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegMcuEncoder__Write": 6,
+      "S_P_CoreLib_System_SpanHelpers__ZeroMemoryNative": 3,
+      "Mediana_Core_Mediana_Core_MediaPacket___ctor": 1
+    }
+  },
+  "after": {
+    "samples": 1834,
+    "dct_samples": 298,
+    "leaf_samples": {
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegMcuEncoder__WriteBlock": 723,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegOutput__Bits": 261,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegPlanarSamples__FillBlock": 253,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegForwardTransform__QuantizeTransposed": 104,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegForwardTransform__Transform": 100,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegForwardTransform__Transpose": 94,
+      "Mediana_Core_Mediana_Core_Video_VideoFrame__GetRow": 88,
+      "outside executable or unresolved": 69,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegPlanarSamples__Fill": 30,
+      "S_P_CoreLib_System_Array_1<Mediana_Core_Mediana_Core_Video_PlaneLayout>__get_Item": 26,
+      "Mediana_Core_Mediana_Core_Memory_MediaBuffer__get_Memory": 21,
+      "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 20,
+      "S_P_CoreLib_System_Collections_ObjectModel_ReadOnlyCollection_1<Mediana_Core_Mediana_Core_Video_PlaneLayout>__get_Item": 15,
+      "RhpInterfaceDispatch": 7,
+      "Mediana_Core_Mediana_Core_Memory_MediaBuffer__GetStorage": 6,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegFrameEncoding__TryEncodeBatch": 3,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegMcuEncoder__Write": 2,
+      "RhpPInvokeReturn": 1,
+      "Mediana_Codecs_Jpeg_Mediana_Codecs_Jpeg_JpegFrameEncoding__StartFrame": 1,
+      "S_P_CoreLib_System_SpanHelpers__IndexOfNullByte": 1,
+      "S_P_CoreLib_System_UInt128__DivRem": 1,
+      "S_P_CoreLib_System_SpanHelpers__ZeroMemoryNative": 1,
+      "S_P_CoreLib_System_Threading_PortableThreadPool__ShouldAdjustMaxWorkersActive": 1,
+      "RhpPInvoke": 1,
+      "RhpNewFast": 1,
+      "_ZN3WKS7gc_heap10plan_phaseEi": 1,
+      "S_P_CoreLib_System_IO_Stream__ReadAtLeastAsyncCore_d__48__MoveNext": 1,
+      "S_P_CoreLib_System_Runtime_CompilerServices_AsyncHelpers_RuntimeAsyncTask_1<S_P_CoreLib_System_Threading_Tasks_VoidTaskResult>__DispatchContinuations": 1,
+      "S_P_CoreLib_System_SpanHelpers__Memmove": 1
+    }
+  }
+}

@@ -47,6 +47,19 @@ multiscan, grayscale, restart and storage ownership behavior. Native tests run a
 complete pooled Matroska MJPEG → RGB preparation → AVC/MPEG-TS operation and
 then decode the source again.
 
+## Encoding
+
+`MjpegEncoderFactory` produces one progressive baseline JPEG packet per
+picture. It accepts straight sRGB RGBA32 and matching planar full-range
+8-bit JFIF samples. The planar path takes the source planes directly and
+retains their subsampling. `JpegEncoder.GetComponentColor` gives the
+required color interpretation for the chosen sampling.
+
+The [AVI writer](avi.md#motion-jpeg-output) writes and indexes these packets.
+[Encoding comparisons](performance/results/2026-12-10-mjpeg-encode/README.md)
+cover complete Xiph Aerial and Dancers sequences, the forward transform
+optimization, and result quality and size against FFmpeg.
+
 ## Complete decode performance
 
 The [OpenDML comparison](performance/results/2026-12-06-mjpeg-avi1/README.md)
