@@ -287,7 +287,7 @@ eac3-decode-fate-spx-51,ac3-framing;eac3,decode,Complete FATE 5.1 E-AC-3 with sp
 eac3-decode-fate-mixed-71,ac3-framing;eac3,decode,Complete FATE 7.1 programme with an AC-3 main and an E-AC-3 dependent,FFmpeg 6.1.1 E-AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
 eac3-decode-samples-51,ac3-framing;eac3,decode,Complete 68-second Serenity 5.1 E-AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 E-AC-3,heavy,results/2026-12-06-ac3-corpus/README.md
 eac3-encode-track,eac3,encode,Source track to E-AC-3 at comparable bitrate and decoded quality,FFmpeg E-AC-3,ordinary,results/2026-12-06-video-corpus/README.md
-dts-decode-mkv,matroska-indexed;dts-core,decode,Whole DTS Core Matroska track to channel-aligned PCM,FFmpeg DTS,ordinary,results/2026-12-06-video-corpus/README.md
+dts-decode-mkv,matroska-indexed;dts-core,decode,Whole 77-second DTS Core 4.0 Matroska track from FFmpeg Samples to channel-aligned Float32 PCM,FFmpeg 6.1.1 DTS,ordinary,results/2026-12-10-dts-core-synthesis/README.md
 dts-encode-track,dts-core,encode,Source track to DTS Core at comparable bitrate and decoded quality,FFmpeg DCA,ordinary,results/2026-12-06-video-corpus/README.md
 vp9-decode-fate-p1-yuv422,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 160×90, 8-bit 4:2:2",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
 vp9-decode-fate-p1-yuv440,webm-file;vp9-p1,decode,"Complete 10-picture FATE VP9 Profile 1 WebM, 160×90, 8-bit 4:4:0",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-06-vp9-fate-profiles/README.md
@@ -503,3 +503,4 @@ av1-encode-subpixel-ducks-psnr,mp4-classic;av1-main,encode,"100-frame Xiph Ducks
 av1-encode-subpixel-ducks-size,mp4-classic;av1-main,encode,"100-frame Xiph Ducks Take Off, 1280×720 AV1 Main MP4 with quarter-sample motion at closest compressed payload",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-subpixel-encode/README.md
 av1-encode-subpixel-bosphorus-psnr,mp4-classic;av1-main,encode,"120-frame UVG Bosphorus, 1920×1080 AV1 Main MP4 with quarter-sample motion at closest decoded PSNR",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-subpixel-encode/README.md
 av1-encode-subpixel-bosphorus-size,mp4-classic;av1-main,encode,"120-frame UVG Bosphorus, 1920×1080 AV1 Main MP4 with quarter-sample motion at closest compressed payload",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-subpixel-encode/README.md
+dts-decode-matroska-51,matroska-indexed;dts-core,decode,20 seconds of DTS Core 5.1 from FFmpeg Samples in Matroska to channel-aligned Float32 PCM,FFmpeg 6.1.1 DTS,ordinary,results/2026-12-10-dts-core-synthesis/README.md

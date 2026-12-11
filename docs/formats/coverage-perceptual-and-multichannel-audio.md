@@ -13,7 +13,7 @@
 | <a id="vorbis"></a>`vorbis` | Vorbis — Vorbis I mono/stereo/multichannel | — | D ◐ · E □ | A | [vorbis](sources.md#vorbis) | [Audio codec and processing performance (3)](../performance/audio.md#vorbis-decode-ogg) |
 | <a id="ac3"></a>`ac3` | AC-3 — Dolby Digital | — | D ◐ · E □ | B | Float32 PCM decoding for the base channel modes and optional LFE at 32/44.1/48 kHz. [API](../../src/Mediana.Codecs.Ac3/README.md). [etsi-audio](sources.md#etsi-audio) | [Audio codec and processing performance (4)](../performance/audio.md#ac3-decode-track) |
 | <a id="eac3"></a>`eac3` | E-AC-3 — Dolby Digital Plus | — | D ◐ · E □ | B | Single programme with an AC-3 or E-AC-3 main and dependent channels. Output uses up to 16 channels of Float32 PCM. [API](../../src/Mediana.Codecs.Ac3/README.md). [etsi-audio](sources.md#etsi-audio) | [Audio codec and processing performance (6)](../performance/audio.md#eac3-decode-track) |
-| <a id="dts-core"></a>`dts-core` | DTS — Core coding | — | D ◐ · E □ | B | [discovery](sources.md#discovery) | [Audio codec and processing performance (2)](../performance/audio.md#dts-decode-mkv) |
+| <a id="dts-core"></a>`dts-core` | DTS — Core coding | — | D ◐ · E □ | B | [discovery](sources.md#discovery) | [Audio codec and processing performance (3)](../performance/audio.md#dts-decode-mkv) |
 | <a id="dts-hd"></a>`dts-hd` | DTS-HD — High-resolution / lossless extensions | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="wma"></a>`wma` | Windows Media Audio — Standard coding revisions | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |
 | <a id="wma-pro"></a>`wma-pro` | Windows Media Audio — Professional coding | — | D □ · E □ | C | [discovery](sources.md#discovery) | — |

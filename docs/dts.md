@@ -58,6 +58,10 @@ with approximately 24.3 MB peak RSS before and after. Stereo process time fell
 from 0.806 s to 0.547 s. These are five paired fresh-process runs with alternating
 order on an i5-12450H; they cover generated audio rather than a broad media corpus.
 
+The 128-bit synthesis filter reduced CPU time by 23–24% on the two
+4.0 and 5.1 FFmpeg Samples workloads with identical decoded PCM.
+[Full-track comparisons and profile](performance/results/2026-12-10-dts-core-synthesis/README.md)
+
 PCM export negotiates the writer's channel order through
 `IAudioFrameWriterFactory.SelectFormat`. WAVE selects speaker-mask order, and the
 shared `AudioFramePreparation` combines permutation and sample conversion in one
