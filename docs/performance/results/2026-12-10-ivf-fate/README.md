@@ -51,3 +51,5 @@ FFmpeg with `-copyts -map 0:v:0 -c:v copy -f ivf`.
 
 [Measurements](measurements.jsonl) · [Frame checks](validation.jsonl) ·
 [Input fingerprints and commands](metadata.json)
+
+[Packet reading, timestamps and payload hashes without decoding](../2026-12-10-ivf-packets/README.md)

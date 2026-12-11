@@ -1,0 +1,233 @@
+{
+  "revision": "92203804",
+  "mediana_sha256": "d8ce196ea31770e14062649c25433c6eb6a36b1898d3c51319fea42babf0ecff",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 5,
+  "require_identical_frames": false,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system, including GNU time and waited descendants",
+    "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
+    "resource_timer_sha256": "3b11dec50514a8473e9f6efa7a34d584d0657538c09988f61b72d38ad4991a10"
+  },
+  "manifest": [
+    {
+      "id": "ivf-read-video",
+      "input": "av1-1-b8-02-allintra.ivf",
+      "output_extension": ".bin",
+      "description": "Original FATE AV1 Main all-intra IVF",
+      "input_sha256": "5fcd265fd9f9bdd0d3179340b4c4532f1422ca5e5d97741c7481b84cb5dc122f",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "ivf-packets",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffprobe",
+        "arguments": [
+          "-v",
+          "error",
+          "-nofind_stream_info",
+          "-show_data_hash",
+          "SHA256",
+          "-show_entries",
+          "packet=pts,size,data_hash:stream=time_base:stream_disposition=",
+          "-of",
+          "csv=p=0",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "ivf-read-fate-vp8",
+      "input": "vp80-00-comprehensive-014.ivf",
+      "output_extension": ".bin",
+      "description": "Original FATE VP8 comprehensive IVF",
+      "input_sha256": "f2848f9f098c12f1179edb477b16a87fe1b4dbda1df253997300fdc0b0effd9a",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "ivf-packets",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffprobe",
+        "arguments": [
+          "-v",
+          "error",
+          "-nofind_stream_info",
+          "-show_data_hash",
+          "SHA256",
+          "-show_entries",
+          "packet=pts,size,data_hash:stream=time_base:stream_disposition=",
+          "-of",
+          "csv=p=0",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "ivf-read-fate-vp9",
+      "input": "vp90-2-05-resize.ivf",
+      "output_extension": ".bin",
+      "description": "Original FATE VP9 IVF with resolution change",
+      "input_sha256": "84a345546e47e37de87d2959347bf731f9f440f9f2ab32bede3f0e416100c585",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "ivf-packets",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffprobe",
+        "arguments": [
+          "-v",
+          "error",
+          "-nofind_stream_info",
+          "-show_data_hash",
+          "SHA256",
+          "-show_entries",
+          "packet=pts,size,data_hash:stream=time_base:stream_disposition=",
+          "-of",
+          "csv=p=0",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "ivf-read-uvg-av1",
+      "input": "bosphorus-av1-main8.ivf",
+      "output_extension": ".bin",
+      "description": "UVG Bosphorus AV1 Main 8-bit 1920×1080 IVF",
+      "input_sha256": "f7b7e054ff67231d8f3a50b8d6d94e7111059207c1c21c7cf3262617425d32db",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "ivf-packets",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffprobe",
+        "arguments": [
+          "-v",
+          "error",
+          "-nofind_stream_info",
+          "-show_data_hash",
+          "SHA256",
+          "-show_entries",
+          "packet=pts,size,data_hash:stream=time_base:stream_disposition=",
+          "-of",
+          "csv=p=0",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    },
+    {
+      "id": "ivf-read-uvg-vp9",
+      "input": "bosphorus-p3.ivf",
+      "output_extension": ".bin",
+      "description": "UVG Bosphorus VP9 Profile 3 12-bit 960×540 IVF",
+      "input_sha256": "4e487838151a9cd48cfe852be6371c82d04cb73cd3a80f2739e96dd766ad7dd2",
+      "mediana": {
+        "tool": "mediana",
+        "arguments": [
+          "ivf-packets",
+          "{input}",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffprobe",
+        "arguments": [
+          "-v",
+          "error",
+          "-nofind_stream_info",
+          "-show_data_hash",
+          "SHA256",
+          "-show_entries",
+          "packet=pts,size,data_hash:stream=time_base:stream_disposition=",
+          "-of",
+          "csv=p=0",
+          "-o",
+          "{output}",
+          "{input}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "ivf-read-video",
+      "filename": "av1-1-b8-02-allintra.ivf",
+      "bytes": 1488725,
+      "sha256": "5fcd265fd9f9bdd0d3179340b4c4532f1422ca5e5d97741c7481b84cb5dc122f"
+    },
+    {
+      "case": "ivf-read-fate-vp8",
+      "filename": "vp80-00-comprehensive-014.ivf",
+      "bytes": 196808,
+      "sha256": "f2848f9f098c12f1179edb477b16a87fe1b4dbda1df253997300fdc0b0effd9a"
+    },
+    {
+      "case": "ivf-read-fate-vp9",
+      "filename": "vp90-2-05-resize.ivf",
+      "bytes": 9141,
+      "sha256": "84a345546e47e37de87d2959347bf731f9f440f9f2ab32bede3f0e416100c585"
+    },
+    {
+      "case": "ivf-read-uvg-av1",
+      "filename": "bosphorus-av1-main8.ivf",
+      "bytes": 1424805,
+      "sha256": "f7b7e054ff67231d8f3a50b8d6d94e7111059207c1c21c7cf3262617425d32db"
+    },
+    {
+      "case": "ivf-read-uvg-vp9",
+      "filename": "bosphorus-p3.ivf",
+      "bytes": 1561929,
+      "sha256": "4e487838151a9cd48cfe852be6371c82d04cb73cd3a80f2739e96dd766ad7dd2"
+    }
+  ],
+  "ffprobe_sha256": "272f6ebc634a63d9c8b4ca68e964119d980f25154e5aa2c35e5487da48e9a58f"
+}

@@ -264,7 +264,7 @@ mjpeg-decode-aerial-chroma,avi;mjpeg,decode,Complete Xiph Aerial MJPEG AVI with 
 mjpeg-decode-dancers-chroma,avi;mjpeg,decode,Complete Xiph Dancers MJPEG AVI with vector centered 4:2:2 chroma reconstruction,FFmpeg 6.1.1 MJPEG with centered bilinear chroma,ordinary,results/2026-12-06-mjpeg-chroma/README.md
 mjpeg-decode-avi1-fields,avi;mjpeg,decode,Full FATE OpenDML AVI1 Motion JPEG decode with field pairs and abbreviated Huffman tables,FFmpeg 6.1.1 MJPEG,ordinary,results/2026-12-06-mjpeg-avi1/README.md
 mjpeg-encode-video,avi;mjpeg,encode,Six-second 720p30 Xiph Aerial to MJPEG AVI at comparable decoded quality,FFmpeg 6.1.1 MJPEG,heavy,results/2026-12-06-mjpeg-idct/README.md
-ivf-read-video,ivf,read,Read every AV1 or VP9 IVF packet with timestamps,FFmpeg IVF,ordinary,results/2026-12-06-video-corpus/README.md
+ivf-read-video,ivf,read,"Original FATE AV1 Main all-intra IVF, 39 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
 av1-obu-read,av1-obu,read,Read 120 complete UVG Bosphorus low-overhead OBU temporal units,FFmpeg 6.1.1 OBU demuxer and muxer,ordinary,results/2026-12-06-av1-obu/README.md
 av1-annexb-read,av1-annexb,read,Read 120 complete UVG Bosphorus Annex B temporal units to sized OBUs,FFmpeg 6.1.1 AV1 demuxer and OBU muxer,ordinary,results/2026-12-06-av1-annexb/README.md
 opus-decode-ogg,ogg;opus-celt,decode,"FATE stereo tones, CELT packets to Float32 PCM",FFmpeg 6.1.1 / libopus 1.4,ordinary,results/2026-12-06-ogg-float-audio/README.md
@@ -504,3 +504,7 @@ av1-encode-subpixel-ducks-size,mp4-classic;av1-main,encode,"100-frame Xiph Ducks
 av1-encode-subpixel-bosphorus-psnr,mp4-classic;av1-main,encode,"120-frame UVG Bosphorus, 1920×1080 AV1 Main MP4 with quarter-sample motion at closest decoded PSNR",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-subpixel-encode/README.md
 av1-encode-subpixel-bosphorus-size,mp4-classic;av1-main,encode,"120-frame UVG Bosphorus, 1920×1080 AV1 Main MP4 with quarter-sample motion at closest compressed payload",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-subpixel-encode/README.md
 dts-decode-matroska-51,matroska-indexed;dts-core,decode,20 seconds of DTS Core 5.1 from FFmpeg Samples in Matroska to channel-aligned Float32 PCM,FFmpeg 6.1.1 DTS,ordinary,results/2026-12-10-dts-core-synthesis/README.md
+ivf-read-fate-vp8,ivf,read,"Original FATE VP8 comprehensive IVF, 49 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
+ivf-read-fate-vp9,ivf,read,"Original FATE VP9 IVF with resolution change, 10 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
+ivf-read-uvg-av1,ivf,read,"UVG Bosphorus AV1 Main 8-bit 1920×1080 IVF, 120 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
+ivf-read-uvg-vp9,ivf,read,"UVG Bosphorus VP9 Profile 3 12-bit 960×540 IVF, 120 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
