@@ -42,4 +42,5 @@
 | Base-view HEVC on ITU multi-view inputs | FFmpeg 6.1.1, FFmpeg 8.0 and published ITU reconstruction digests | [Base-view benchmarks, MP4 timing and FATE verification](results/2026-12-10-hevc-base-layer/README.md) |
 | HEVC intra reference reads and vector reconstruction stores | Earlier Mediana and FFmpeg 6.1.1 | [Paired complete decode and native sample checks](results/2026-12-10-hevc-reconstruction/README.md) |
 | MJPEG AVI encoding on Xiph Aerial and Dancers | FFmpeg 6.1.1 and earlier Mediana | [CPU, memory, decoded quality and AVI sizes](results/2026-12-10-mjpeg-encode/README.md) |
+| MJPEG AVI encoding with per-picture Huffman tables | FFmpeg 6.1.1 and standard Mediana tables | [CPU, RSS, AVI size and exact decoded sample comparison](results/2026-12-10-mjpeg-huffman/README.md) |
 | MJPEG decoding and pooling | Mediana buffer configurations | [Complete decode performance](../mjpeg.md#complete-decode-performance) |

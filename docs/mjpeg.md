@@ -66,6 +66,8 @@ The [AVI writer](avi.md#motion-jpeg-output) writes and indexes these packets.
 [Encoding comparisons](performance/results/2026-12-10-mjpeg-encode/README.md)
 cover complete Xiph Aerial and Dancers sequences, the forward transform
 optimization, and result quality and size against FFmpeg.
+[Per-picture Huffman measurements](performance/results/2026-12-10-mjpeg-huffman/README.md)
+compare both entropy modes on the same sequences.
 
 ## Complete decode performance
 
