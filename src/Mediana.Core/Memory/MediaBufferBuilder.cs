@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+namespace Mediana.Core.Memory
+{
+    internal class MediaBufferBuilder(MediaBufferAllocator allocator) : IDisposable
+    {
+        private WritableMediaBuffer? storage;
+        private bool disposed;
+
+        internal int Length { get; private set; }
+        internal ReadOnlyMemory<byte> Memory => storage is null ? default : storage.Memory[..Length];
+
+        internal Span<byte> Append(int bytes, int initialCapacity)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            int end = checked(Length + bytes);
+            if (storage is null || end > storage.Memory.Length)
+            {
+                int capacity = (int)Math.Min(int.MaxValue, Math.Max(end,
+                    storage is null ? initialCapacity : (long)storage.Memory.Length * 2));
+                WritableMediaBuffer next = allocator.Allocate(capacity);
+                Memory.Span.CopyTo(next.Span);
+                storage?.Dispose();
+                storage = next;
+            }
+            Span<byte> appended = storage.Span.Slice(Length, bytes);
+            Length = end;
+            return appended;
+        }
+
+        internal MediaBuffer Publish()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            using MediaBuffer full = (storage ?? throw new InvalidOperationException("The media buffer is empty.")).Publish();
+            storage = null;
+            MediaBuffer result = full.Slice(0, Length);
+            Length = 0;
+            return result;
+        }
+
+        public void Dispose()
+        {
+            if (disposed) { return; }
+            disposed = true;
+            storage?.Dispose();
+            storage = null;
+            Length = 0;
+            GC.SuppressFinalize(this);
+        }
+    }
+}

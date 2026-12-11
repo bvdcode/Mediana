@@ -6,11 +6,14 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Jpeg
 {
-    internal class JpegMcuEncoder(JpegOutput output, int horizontal, int vertical, bool monochrome, JpegBackgroundColor? background)
+    internal class JpegMcuEncoder(JpegOutput output, int horizontal, int vertical, bool monochrome,
+        bool planarInput, JpegBackgroundColor? background)
     {
         private int previousY;
         private int previousCb;
         private int previousCr;
+
+        internal void Reset() => previousY = previousCb = previousCr = 0;
 
         internal void Write(VideoFrame input, int left, int top, ReadOnlySpan<float> quantization)
         {
@@ -18,7 +21,14 @@ namespace Mediana.Codecs.Jpeg
             int lumaBlocks = horizontal * vertical;
             Span<float> cb = samples.Slice(lumaBlocks * 64, 64);
             Span<float> cr = samples.Slice((lumaBlocks + 1) * 64, 64);
-            JpegSampleConverter.Fill(input, samples, left, top, horizontal, vertical, monochrome, background);
+            if (planarInput)
+            {
+                JpegPlanarSamples.Fill(input, samples, left, top, horizontal, vertical, monochrome);
+            }
+            else
+            {
+                JpegSampleConverter.Fill(input, samples, left, top, horizontal, vertical, monochrome, background);
+            }
             for (int block = 0; block < lumaBlocks; block++)
             {
                 previousY = WriteBlock(samples.Slice(block * 64, 64), quantization[..64], previousY, JpegEncodingTables.LumaDc, JpegEncodingTables.LumaAc);

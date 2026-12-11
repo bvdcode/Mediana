@@ -3,13 +3,22 @@
 
 namespace Mediana.Codecs.Jpeg
 {
-    internal class JpegOutput(Stream destination, Memory<byte> storage)
+    internal class JpegOutput(Memory<byte> storage)
     {
         private int count;
         private ulong pending;
         private int pendingBits;
-        internal long Written { get; private set; }
         internal bool CanWriteMcu => storage.Length - count >= 4096;
+        internal ReadOnlyMemory<byte> BytesWritten => storage[..count];
+
+        internal void BeginBatch() => count = 0;
+
+        internal void Reset()
+        {
+            count = 0;
+            pending = 0;
+            pendingBits = 0;
+        }
 
         internal void Byte(int value) => storage.Span[count++] = (byte)value;
         internal void Word(int value) { Byte(value >> 8); Byte(value); }
@@ -39,12 +48,5 @@ namespace Mediana.Codecs.Jpeg
             if (pendingBits != 0) { Bits(127, 8 - pendingBits); }
         }
 
-        internal async Task FlushAsync(CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await destination.WriteAsync(storage[..count], cancellationToken).ConfigureAwait(false);
-            Written += count;
-            count = 0;
-        }
     }
 }
