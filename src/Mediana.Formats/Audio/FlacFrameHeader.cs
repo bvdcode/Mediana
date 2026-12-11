@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
+using System.Numerics;
+
 namespace Mediana.Formats.Audio
 {
     /// <summary>FLAC frame syntax through the CRC-8 byte, independent of subframe decoding.</summary>
@@ -8,6 +11,62 @@ namespace Mediana.Formats.Audio
         long Number, int ByteLength)
     {
         public const int MaximumHeaderBytes = 16;
+
+        internal static int WriteFixed(Span<byte> destination, FlacConfiguration configuration, int samples,
+            int assignment, int frameNumber)
+        {
+            int blockCode = samples >= 256 && BitOperations.IsPow2((uint)samples)
+                ? BitOperations.Log2((uint)samples) : samples <= 256 ? 6 : 7;
+            int rateCode = configuration.SampleRate switch
+            {
+                88200 => 1, 176400 => 2, 192000 => 3, 8000 => 4, 16000 => 5, 22050 => 6,
+                24000 => 7, 32000 => 8, 44100 => 9, 48000 => 10, 96000 => 11,
+                int rate when rate % 1000 == 0 && rate / 1000 <= 255 => 12,
+                <= ushort.MaxValue => 13,
+                int rate when rate % 10 == 0 && rate / 10 <= ushort.MaxValue => 14,
+                _ => 0
+            };
+            int depthCode = configuration.BitsPerSample switch
+            {
+                8 => 1, 12 => 2, 16 => 4, 20 => 5, 24 => 6, 32 => 7, _ => 0
+            };
+            destination[0] = 0xff;
+            destination[1] = 0xf8;
+            destination[2] = (byte)((blockCode << 4) | rateCode);
+            destination[3] = (byte)((assignment << 4) | (depthCode << 1));
+            int position = 4 + WriteNumber(destination[4..], frameNumber);
+            if (blockCode == 6) { destination[position++] = (byte)(samples - 1); }
+            if (blockCode == 7)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(destination[position..], (ushort)(samples - 1));
+                position += 2;
+            }
+            if (rateCode == 12) { destination[position++] = (byte)(configuration.SampleRate / 1000); }
+            if (rateCode is 13 or 14)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(destination[position..], (ushort)(configuration.SampleRate / (rateCode == 13 ? 1 : 10)));
+                position += 2;
+            }
+            destination[position] = CalculateCrc(destination[..position]);
+            return position + 1;
+        }
+
+        private static int WriteNumber(Span<byte> destination, int number)
+        {
+            if (number < 128)
+            {
+                destination[0] = (byte)number;
+                return 1;
+            }
+            int length = number switch { < 0x800 => 2, < 0x10000 => 3, < 0x200000 => 4, < 0x4000000 => 5, _ => 6 };
+            for (int index = length - 1; index > 0; index--)
+            {
+                destination[index] = (byte)(0x80 | (number & 63));
+                number >>= 6;
+            }
+            destination[0] = (byte)((0xff << (8 - length)) | number);
+            return length;
+        }
 
         public static bool TryRead(ReadOnlySpan<byte> data, FlacConfiguration configuration, out FlacFrameHeader header)
         {

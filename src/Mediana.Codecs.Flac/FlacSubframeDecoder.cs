@@ -78,7 +78,7 @@ namespace Mediana.Codecs.Flac
                     {
                         return false;
                     }
-                    long prediction = type >= 32 ? LinearPrediction(samples) : FixedPrediction(samples);
+                    long prediction = type >= 32 ? LinearPrediction(samples) : FlacFixedPredictor.Predict(samples, index, order);
                     sample = prediction + residual;
                     ValidatePrecision(sample, precision);
                     remaining--;
@@ -248,16 +248,6 @@ namespace Mediana.Codecs.Flac
             remainderPending = false;
             return true;
         }
-
-        private long FixedPrediction(ReadOnlySpan<long> samples) => order switch
-        {
-            0 => 0,
-            1 => samples[index - 1],
-            2 => 2 * samples[index - 1] - samples[index - 2],
-            3 => 3 * samples[index - 1] - 3 * samples[index - 2] + samples[index - 3],
-            4 => 4 * samples[index - 1] - 6 * samples[index - 2] + 4 * samples[index - 3] - samples[index - 4],
-            _ => throw new InvalidOperationException("The fixed FLAC predictor order is invalid.")
-        };
 
         private long LinearPrediction(ReadOnlySpan<long> samples)
         {

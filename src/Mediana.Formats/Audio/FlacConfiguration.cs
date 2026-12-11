@@ -69,6 +69,24 @@ namespace Mediana.Formats.Audio
             return new FlacConfiguration(data);
         }
 
+        internal static byte[] CreateFixedBlockStreamInfo(int blockSize, int sampleRate, int channelCount, int bitsPerSample)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(blockSize, 16);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(blockSize, ushort.MaxValue);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(sampleRate, 1048575);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channelCount);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(channelCount, 8);
+            ArgumentOutOfRangeException.ThrowIfLessThan(bitsPerSample, 4);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(bitsPerSample, 32);
+            byte[] data = new byte[StreamInfoBytes];
+            BinaryPrimitives.WriteUInt16BigEndian(data, (ushort)blockSize);
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), (ushort)blockSize);
+            ulong fields = ((ulong)sampleRate << 44) | ((ulong)(channelCount - 1) << 41) | ((ulong)(bitsPerSample - 1) << 36);
+            BinaryPrimitives.WriteUInt64BigEndian(data.AsSpan(10), fields);
+            return data;
+        }
+
         /// <summary>Returns the speaker labels in the default FLAC sample order.</summary>
         public string[] GetDefaultChannelOrder() => ChannelCount switch
         {
