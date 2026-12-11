@@ -20,7 +20,7 @@ namespace Mediana.OperationComparison
     {
         internal static Task RunAsync(string[] arguments)
         {
-            if (arguments.Length == 8 && arguments[0] == "mjpeg-encode")
+            if (arguments.Length is 8 or 9 && arguments[0] == "mjpeg-encode")
             {
                 int width = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 int height = int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture);
@@ -34,7 +34,12 @@ namespace Mediana.OperationComparison
                     "444" => VideoChromaSampling.Sampling444,
                     _ => throw new ArgumentException("Expected gray, 420, 422 or 444 for Motion JPEG.")
                 };
-                return MjpegEncodingComparison.RunAsync(arguments[1], arguments[2], width, height, framesPerSecond, quality, sampling);
+                bool optimizeHuffman = arguments.Length == 9;
+                if (optimizeHuffman && arguments[8] != "--optimize-huffman")
+                {
+                    throw new ArgumentException("Expected --optimize-huffman as the final Motion JPEG option.");
+                }
+                return MjpegEncodingComparison.RunAsync(arguments[1], arguments[2], width, height, framesPerSecond, quality, sampling, optimizeHuffman);
             }
             if (arguments.Length == 4 && arguments[0] == "flac-ogg-encode")
             {

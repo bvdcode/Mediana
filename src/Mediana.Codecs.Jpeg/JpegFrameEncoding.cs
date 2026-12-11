@@ -23,6 +23,7 @@ namespace Mediana.Codecs.Jpeg
         private readonly Memory<byte> reciprocals;
         private readonly JpegOutput output;
         private readonly JpegMcuEncoder encoder;
+        private readonly JpegEntropyCache? entropy;
         private int x;
         private int y;
         private bool finished;
@@ -41,6 +42,7 @@ namespace Mediana.Codecs.Jpeg
                 VideoChromaSampling.Sampling420 => (2, 2, false),
                 _ => throw new ArgumentOutOfRangeException(nameof(options))
             };
+            entropy = options.OptimizeHuffmanTables ? new(allocator, monochrome) : null;
             workspace = allocator.Allocate(BatchCapacity + QuantizationBytes + ReciprocalBytes);
             quantization = workspace.Memory.Slice(BatchCapacity, QuantizationBytes);
             reciprocals = workspace.Memory[(BatchCapacity + QuantizationBytes)..];
@@ -52,7 +54,7 @@ namespace Mediana.Codecs.Jpeg
                 values[index] = 1f / divisors[(index & 64) + (index & 7) * 8 + (index & 63) / 8];
             }
             output = new(workspace.Memory[..BatchCapacity]);
-            encoder = new(output, horizontal, vertical, monochrome, planar, options.BackgroundColor);
+            encoder = new(horizontal, vertical, monochrome, planar, options.BackgroundColor);
         }
 
         internal static (SampleAspectRatio Aspect, bool Planar) ValidateInput(VideoFormat format, JpegEncodingOptions options)
@@ -104,6 +106,7 @@ namespace Mediana.Codecs.Jpeg
             finished = false;
             output.Reset();
             encoder.Reset();
+            entropy?.Reset();
         }
 
         internal bool TryEncodeBatch(VideoFrame input, CancellationToken token, out ReadOnlyMemory<byte> batch)
@@ -112,23 +115,8 @@ namespace Mediana.Codecs.Jpeg
             batch = default;
             if (finished) { return false; }
             output.BeginBatch();
-            if (x == 0 && y == 0)
-            {
-                JpegEncodingHeaders.Write(output, format, aspect, quantization.Span, horizontal, vertical, monochrome);
-            }
-            ReadOnlySpan<float> values = MemoryMarshal.Cast<byte, float>(reciprocals.Span);
-            while (y < format.Height && output.CanWriteMcu)
-            {
-                token.ThrowIfCancellationRequested();
-                encoder.Write(input, x, y, values);
-                x += horizontal * 8;
-                if (x >= format.Width)
-                {
-                    x = 0;
-                    y += vertical * 8;
-                }
-            }
-            if (y >= format.Height)
+            bool complete = entropy is null ? EncodeStandardBatch(input, token) : EncodeOptimizedBatch(input, entropy, token);
+            if (complete)
             {
                 output.FinishEntropy();
                 output.Marker(217);
@@ -138,11 +126,57 @@ namespace Mediana.Codecs.Jpeg
             return true;
         }
 
+        private bool EncodeStandardBatch(VideoFrame input, CancellationToken token)
+        {
+            if (x == 0 && y == 0)
+            {
+                JpegEncodingHeaders.Write(output, format, aspect, quantization.Span, horizontal, vertical, monochrome);
+            }
+            ReadOnlySpan<float> values = MemoryMarshal.Cast<byte, float>(reciprocals.Span);
+            JpegStandardEntropySink sink = new(output);
+            while (y < format.Height && output.CanWriteMcu)
+            {
+                token.ThrowIfCancellationRequested();
+                encoder.Write(input, x, y, values, sink);
+                AdvanceMcu();
+            }
+            return y >= format.Height;
+        }
+
+        private bool EncodeOptimizedBatch(VideoFrame input, JpegEntropyCache cache, CancellationToken token)
+        {
+            if (x == 0 && y == 0)
+            {
+                ReadOnlySpan<float> values = MemoryMarshal.Cast<byte, float>(reciprocals.Span);
+                JpegCollectingEntropySink sink = new(cache);
+                while (y < format.Height)
+                {
+                    token.ThrowIfCancellationRequested();
+                    encoder.Write(input, x, y, values, sink);
+                    AdvanceMcu();
+                }
+                cache.BuildTables();
+                JpegEncodingHeaders.Write(output, format, aspect, quantization.Span, horizontal, vertical, monochrome, cache);
+            }
+            return cache.Replay(output, token);
+        }
+
+        private void AdvanceMcu()
+        {
+            x += horizontal * 8;
+            if (x >= format.Width)
+            {
+                x = 0;
+                y += vertical * 8;
+            }
+        }
+
         public void Dispose()
         {
             if (disposed) { return; }
             disposed = true;
-            workspace.Dispose();
+            try { entropy?.Dispose(); }
+            finally { workspace.Dispose(); }
             GC.SuppressFinalize(this);
         }
     }

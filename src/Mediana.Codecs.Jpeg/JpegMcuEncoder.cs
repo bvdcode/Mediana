@@ -6,7 +6,7 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Jpeg
 {
-    internal class JpegMcuEncoder(JpegOutput output, int horizontal, int vertical, bool monochrome,
+    internal class JpegMcuEncoder(int horizontal, int vertical, bool monochrome,
         bool planarInput, JpegBackgroundColor? background)
     {
         private static readonly byte[] TransposedScan = CreateTransposedScan();
@@ -16,7 +16,8 @@ namespace Mediana.Codecs.Jpeg
 
         internal void Reset() => previousY = previousCb = previousCr = 0;
 
-        internal void Write(VideoFrame input, int left, int top, ReadOnlySpan<float> quantization)
+        internal void Write<TSink>(VideoFrame input, int left, int top, ReadOnlySpan<float> quantization, TSink sink)
+            where TSink : struct, IJpegEntropySink
         {
             Span<float> samples = stackalloc float[384];
             int lumaBlocks = horizontal * vertical;
@@ -32,36 +33,45 @@ namespace Mediana.Codecs.Jpeg
             }
             for (int block = 0; block < lumaBlocks; block++)
             {
-                previousY = WriteBlock(samples.Slice(block * 64, 64), quantization[..64], previousY, JpegEncodingTables.LumaDc, JpegEncodingTables.LumaAc);
+                previousY = WriteBlock(samples.Slice(block * 64, 64), quantization[..64], previousY,
+                    0, JpegEncodingTables.LumaDc, JpegEncodingTables.LumaAc, sink);
             }
             if (!monochrome)
             {
-                previousCb = WriteBlock(cb, quantization[64..], previousCb, JpegEncodingTables.ChromaDc, JpegEncodingTables.ChromaAc);
-                previousCr = WriteBlock(cr, quantization[64..], previousCr, JpegEncodingTables.ChromaDc, JpegEncodingTables.ChromaAc);
+                previousCb = WriteBlock(cb, quantization[64..], previousCb,
+                    2, JpegEncodingTables.ChromaDc, JpegEncodingTables.ChromaAc, sink);
+                previousCr = WriteBlock(cr, quantization[64..], previousCr,
+                    2, JpegEncodingTables.ChromaDc, JpegEncodingTables.ChromaAc, sink);
             }
         }
 
-        private int WriteBlock(ReadOnlySpan<float> samples, ReadOnlySpan<float> quantization, int previousDc,
-            ReadOnlySpan<uint> dcTable, ReadOnlySpan<uint> acTable)
+        private static int WriteBlock<TSink>(ReadOnlySpan<float> samples, ReadOnlySpan<float> quantization, int previousDc,
+            int dcSlot, ReadOnlySpan<uint> dcTable, ReadOnlySpan<uint> acTable, TSink sink)
+            where TSink : struct, IJpegEntropySink
         {
             Span<int> coefficients = stackalloc int[64];
             JpegForwardTransform.QuantizeTransposed(samples, quantization, coefficients);
             int dc = coefficients[0];
             int delta = dc - previousDc;
             int category = Category(delta);
-            Symbol(dcTable[category], delta, category);
+            sink.Write(dcSlot, dcTable, category, delta, category);
+            int acSlot = dcSlot + 1;
             int zeros = 0;
             ReadOnlySpan<byte> scan = TransposedScan;
             for (int i = 1; i < scan.Length; i++)
             {
                 int value = coefficients[scan[i]];
                 if (value == 0) { zeros++; continue; }
-                while (zeros >= 16) { Huffman(acTable[240]); zeros -= 16; }
+                while (zeros >= 16)
+                {
+                    sink.Write(acSlot, acTable, 240, 0, 0);
+                    zeros -= 16;
+                }
                 category = Category(value);
-                Symbol(acTable[(zeros << 4) | category], value, category);
+                sink.Write(acSlot, acTable, (zeros << 4) | category, value, category);
                 zeros = 0;
             }
-            if (zeros != 0) { Huffman(acTable[0]); }
+            if (zeros != 0) { sink.Write(acSlot, acTable, 0, 0, 0); }
             return dc;
         }
 
@@ -78,11 +88,5 @@ namespace Mediana.Codecs.Jpeg
         }
 
         private static int Category(int value) => value == 0 ? 0 : BitOperations.Log2((uint)Math.Abs(value)) + 1;
-        private void Huffman(uint entry) => output.Bits(entry & 65535, (int)(entry >> 16));
-        private void Symbol(uint entry, int value, int length)
-        {
-            uint amplitude = unchecked((uint)(value < 0 ? value - 1 : value)) & ((1u << length) - 1);
-            output.Bits(((entry & 65535) << length) | amplitude, (int)(entry >> 16) + length);
-        }
     }
 }

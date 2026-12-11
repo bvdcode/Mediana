@@ -11,6 +11,12 @@ namespace Mediana.Core.Memory
         internal int Length { get; private set; }
         internal ReadOnlyMemory<byte> Memory => storage is null ? default : storage.Memory[..Length];
 
+        internal void Clear()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            Length = 0;
+        }
+
         internal Span<byte> Append(int bytes, int initialCapacity)
         {
             ObjectDisposedException.ThrowIf(disposed, this);

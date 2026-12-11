@@ -10,6 +10,8 @@ namespace Mediana.Codecs.Jpeg
         /// <summary>Quantization quality from 0 to 100. Even 100 uses lossy DCT encoding.</summary>
         public int Quality { get; init; } = 75;
         public VideoChromaSampling ChromaSampling { get; init; } = VideoChromaSampling.Sampling420;
+        /// <summary>Builds image-specific entropy tables using additional allocator-budgeted workspace.</summary>
+        public bool OptimizeHuffmanTables { get; init; }
         /// <summary>Optional background for straight alpha, composited in encoded sRGB. Without it, nonopaque pixels are rejected.</summary>
         public JpegBackgroundColor? BackgroundColor { get; init; }
 

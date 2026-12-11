@@ -14,7 +14,8 @@ namespace Mediana.Codecs.Jpeg
 
         /// <summary>Writes baseline sequential JPEG from straight sRGB RGBA32 or full-range 8-bit JFIF samples.
         /// Retains the input and leaves the output open. A failed output must be discarded.
-        /// Supports nonseekable streams and reserves 17,024 allocator bytes plus fixed block workspace.</summary>
+        /// Supports nonseekable streams. The default entropy tables use 17,024 allocator bytes plus fixed block workspace.
+        /// Optimized entropy tables also retain the current image's entropy values.</summary>
         public static async Task<long> EncodeAsync(VideoFrame input, Stream destination, MediaBufferAllocator allocator,
             JpegEncodingOptions? options = null, CancellationToken cancellationToken = default)
         {

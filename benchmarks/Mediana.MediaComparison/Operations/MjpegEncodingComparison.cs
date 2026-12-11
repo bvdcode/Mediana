@@ -17,7 +17,7 @@ namespace Mediana.OperationComparison
     internal static class MjpegEncodingComparison
     {
         internal static async Task RunAsync(string inputPath, string outputPath, int width, int height,
-            int framesPerSecond, int quality, VideoChromaSampling sampling)
+            int framesPerSecond, int quality, VideoChromaSampling sampling, bool optimizeHuffman)
         {
             VideoPixelFormat layout = sampling switch
             {
@@ -40,7 +40,7 @@ namespace Mediana.OperationComparison
                 throw new InvalidDataException("The planar source must contain complete input pictures.");
             }
             long count = source.Length / frameBytes;
-            JpegEncodingOptions options = new() { Quality = quality, ChromaSampling = sampling };
+            JpegEncodingOptions options = new() { Quality = quality, ChromaSampling = sampling, OptimizeHuffmanTables = optimizeHuffman };
             using IMediaEncoder<VideoFrame> encoder = new MjpegEncoderFactory(options).Create(format, clock, allocator);
             await using FileStream output = new(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using IContainerWriter writer = new AviWriterFactory().Create(output, [encoder.Stream], allocator);

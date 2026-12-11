@@ -29,6 +29,12 @@ namespace Mediana.Codecs.Jpeg
             count += values.Length;
         }
 
+        internal static uint EncodeAmplitude(int value, int length)
+            => unchecked((uint)(value < 0 ? value - 1 : value)) & ((1u << length) - 1);
+
+        internal void WriteSymbol(uint entry, uint amplitude, int length)
+            => Bits(((entry & 65535) << length) | amplitude, (int)(entry >> 16) + length);
+
         internal void Bits(uint value, int length)
         {
             pending = (pending << length) | (value & ((1u << length) - 1));

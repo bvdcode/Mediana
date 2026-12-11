@@ -55,6 +55,13 @@ picture. It accepts straight sRGB RGBA32 and matching planar full-range
 retains their subsampling. `JpegEncoder.GetComponentColor` gives the
 required color interpretation for the chosen sampling.
 
+Set `JpegEncodingOptions.OptimizeHuffmanTables` to build entropy tables
+from each picture's symbol frequencies. Quantized coefficients and decoded
+samples stay identical. The option holds the current picture's entropy
+values in allocator-budgeted memory. The encoder reuses the capacity across
+video pictures. The same option applies to standalone JPEG encoding and
+supports nonseekable output.
+
 The [AVI writer](avi.md#motion-jpeg-output) writes and indexes these packets.
 [Encoding comparisons](performance/results/2026-12-10-mjpeg-encode/README.md)
 cover complete Xiph Aerial and Dancers sequences, the forward transform

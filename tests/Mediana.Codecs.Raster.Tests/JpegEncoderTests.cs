@@ -69,6 +69,73 @@ namespace Mediana.Codecs.Raster.Tests
             }
         }
 
+        [Theory]
+        [InlineData(VideoChromaSampling.Monochrome)]
+        [InlineData(VideoChromaSampling.Sampling420)]
+        [InlineData(VideoChromaSampling.Sampling422)]
+        [InlineData(VideoChromaSampling.Sampling444)]
+        public async Task OptimizedEntropyPreservesPixelsAcrossOutputBatches(VideoChromaSampling sampling)
+        {
+            using VideoFrame frame = Frame(513, 97, new(513 * 97 * 4));
+            MediaBufferAllocator workspace = new(4 * 1024 * 1024);
+            JpegEncodingOptions options = new() { Quality = 100, ChromaSampling = sampling };
+            using JpegTestOutput standard = new();
+            using JpegTestOutput optimized = new();
+            await JpegEncoder.EncodeAsync(frame, standard, workspace, options);
+            await JpegEncoder.EncodeAsync(frame, optimized, workspace, options with { OptimizeHuffmanTables = true });
+            Assert.True(optimized.Bytes.Length > JpegFrameEncoding.BatchCapacity);
+            Assert.Equal(0, workspace.AllocatedBytes);
+
+            JpegImageDecoder decoder = new();
+            using VideoFrame expected = await decoder.DecodeAsync(standard.Bytes, new(), workspace);
+            using VideoFrame actual = await decoder.DecodeAsync(optimized.Bytes, new(), workspace);
+            Assert.True(expected.Data.Span.SequenceEqual(actual.Data.Span));
+        }
+
+        [Fact]
+        public async Task OptimizedEntropyAccountsForWorkspaceBeforeWriting()
+        {
+            using VideoFrame frame = Frame(513, 97, new(513 * 97 * 4));
+            MediaBufferAllocator workspace = new(17024 + 4096);
+            using JpegTestOutput output = new();
+            await Assert.ThrowsAsync<MediaMemoryLimitException>(() => JpegEncoder.EncodeAsync(frame, output, workspace,
+                new() { OptimizeHuffmanTables = true, Quality = 100 }));
+            Assert.Empty(output.Bytes);
+            Assert.Equal(0, workspace.AllocatedBytes);
+        }
+
+        [Fact]
+        public void OptimizedHuffmanTreesLimitLengthsAndReserveTheAllOnesCode()
+        {
+            int[] histogram = new int[256];
+            histogram[0] = 1;
+            histogram[1] = 1;
+            for (int symbol = 2; symbol < 30; symbol++)
+            {
+                histogram[symbol] = histogram[symbol - 2] + histogram[symbol - 1];
+            }
+            Span<byte> counts = stackalloc byte[JpegHuffmanOptimizer.MaximumLength];
+            Span<byte> symbols = stackalloc byte[histogram.Length];
+            int used = JpegHuffmanOptimizer.Build(histogram, counts, symbols);
+            Assert.Equal(30, used);
+            Assert.True(counts[^1] > 0);
+            Assert.Equal(Enumerable.Range(0, used), symbols[..used].ToArray().Select(symbol => (int)symbol).Order());
+            uint[] codes = new uint[histogram.Length];
+            JpegEncodingTables.WriteCodes(counts, symbols[..used], codes);
+            for (int symbol = 0; symbol < used; symbol++)
+            {
+                int length = (int)(codes[symbol] >> 16);
+                Assert.InRange(length, 1, JpegHuffmanOptimizer.MaximumLength);
+                Assert.True((codes[symbol] & 65535) < (1u << length) - 1);
+            }
+
+            Array.Clear(histogram);
+            histogram[0] = 99;
+            Assert.Equal(1, JpegHuffmanOptimizer.Build(histogram, counts, symbols));
+            Assert.Equal(1, counts[0]);
+            Assert.Equal(0, symbols[0]);
+        }
+
         [Fact]
         public async Task AlphaNeedsAnExplicitMatteAndDoesNotLeakHiddenColor()
         {
