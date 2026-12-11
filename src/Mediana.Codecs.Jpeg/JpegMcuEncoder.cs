@@ -50,7 +50,7 @@ namespace Mediana.Codecs.Jpeg
             where TSink : struct, IJpegEntropySink
         {
             Span<int> coefficients = stackalloc int[64];
-            JpegForwardTransform.QuantizeTransposed(samples, quantization, coefficients);
+            Dct8x8.QuantizeTransposed(samples, quantization, coefficients);
             int dc = coefficients[0];
             int delta = dc - previousDc;
             int category = Category(delta);

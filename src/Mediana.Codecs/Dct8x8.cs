@@ -5,9 +5,9 @@ using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 using System.Runtime.InteropServices;
 
-namespace Mediana.Codecs.Jpeg
+namespace Mediana.Codecs
 {
-    internal static class JpegForwardTransform
+    internal static class Dct8x8
     {
         private const float C0 = 0.35355339059f;
         private const float C1 = 0.49039264020f;

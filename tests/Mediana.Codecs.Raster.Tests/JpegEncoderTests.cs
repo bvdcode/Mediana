@@ -223,7 +223,7 @@ namespace Mediana.Codecs.Raster.Tests
                 for (int i = 0; i < 64; i++) { samples[i] = random.Next(-128, 128); }
                 JpegEncodingTables.Quantization(iteration * 5, quantization);
                 for (int i = 0; i < 64; i++) { reciprocals[i] = 1f / quantization[(i & 7) * 8 + i / 8]; }
-                JpegForwardTransform.QuantizeTransposed(samples, reciprocals, actual);
+                Dct8x8.QuantizeTransposed(samples, reciprocals, actual);
                 for (int v = 0; v < 8; v++)
                 {
                     for (int u = 0; u < 8; u++)
