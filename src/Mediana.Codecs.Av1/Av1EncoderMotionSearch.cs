@@ -13,13 +13,15 @@ namespace Mediana.Codecs.Av1
     {
         private const int BlockSide = 8;
         private const int VectorUnit = 8;
+        private const int HalfSample = VectorUnit / 2;
+        private const int QuarterSample = VectorUnit / 4;
         private const int SearchRadius = 16;
         internal const int NearestMode = 13;
         internal const int GlobalMode = 15;
         internal const int NewMode = 16;
 
         internal static Av1MotionBlock Select(ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry,
-            int x, int y, Av1MotionCandidate nearest, int quantizerStep, int intraCost)
+            int x, int y, Av1MotionCandidate nearest, int quantizerStep, int intraCost, Span<byte> prediction)
         {
             int predictionX = nearest.Column / VectorUnit;
             int predictionY = nearest.Row / VectorUnit;
@@ -29,7 +31,8 @@ namespace Mediana.Codecs.Av1
             int bestCost = Sad(block, reference, geometry, x, y) + lambda;
             if (predictionX != 0 || predictionY != 0)
             {
-                int nearestCost = Sad(block, reference, geometry, x + predictionX, y + predictionY) + lambda * 2;
+                int nearestCost = Sad(block, reference, geometry, x + predictionX, y + predictionY) +
+                    VectorCost(predictionX * VectorUnit, predictionY * VectorUnit, nearest, lambda);
                 if (nearestCost < bestCost)
                 {
                     bestX = predictionX;
@@ -54,7 +57,7 @@ namespace Mediana.Codecs.Av1
                         int dy = centerY + directions[direction + 1] * step;
                         if (dx < minX || dx > maxX || dy < minY || dy > maxY) { continue; }
                         int cost = Sad(block, reference, geometry, x + dx, y + dy) +
-                            lambda * (4 + MagnitudeBits(dx - predictionX) + MagnitudeBits(dy - predictionY));
+                            VectorCost(dx * VectorUnit, dy * VectorUnit, nearest, lambda);
                         if (cost < bestCost)
                         {
                             bestCost = cost;
@@ -64,56 +67,121 @@ namespace Mediana.Codecs.Av1
                     }
                 }
             }
+            int column = bestX * VectorUnit;
+            int row = bestY * VectorUnit;
+            Span<byte> fractionalPrediction = stackalloc byte[BlockSide * BlockSide];
+            if (bestCost > lambda * 3)
+            {
+                Refine(block, reference, geometry, x, y, nearest, lambda, fractionalPrediction, ref column, ref row, ref bestCost);
+            }
             if (bestCost > intraCost + lambda * 2)
             {
                 return new() { Width = 2, Height = 2 };
             }
-            int mode = bestX == 0 && bestY == 0 ? GlobalMode
-                : bestX == predictionX && bestY == predictionY ? NearestMode : NewMode;
-            return new()
+            Av1MotionBlock motion = CreateMotion(column, row, nearest);
+            if (HasFraction(column, row))
+            {
+                fractionalPrediction.CopyTo(prediction);
+            }
+            else
+            {
+                Av1MotionCompensation.PredictUnscaled(prediction, geometry, reference, 0, x, y, BlockSide, BlockSide, motion);
+            }
+            return motion;
+        }
+
+        private static void Refine(ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry,
+            int x, int y, Av1MotionCandidate nearest, int lambda, Span<byte> prediction, ref int column, ref int row, ref int bestCost)
+        {
+            int candidateColumn = column;
+            int candidateRow = row;
+            int proxy = bestCost;
+            ReadOnlySpan<int> directions = [-1, 0, 1, 0, -1];
+            for (int step = HalfSample; step >= QuarterSample; step >>= 1)
+            {
+                int centerColumn = candidateColumn;
+                int centerRow = candidateRow;
+                for (int direction = 0; direction < 4; direction++)
+                {
+                    int dx = centerColumn + directions[direction] * step;
+                    int dy = centerRow + directions[direction + 1] * step;
+                    int cost = Av1EncoderBilinearSad.Measure(block, reference, geometry, x, y, dx, dy) +
+                        VectorCost(dx, dy, nearest, lambda);
+                    if (cost < proxy)
+                    {
+                        candidateColumn = dx;
+                        candidateRow = dy;
+                        proxy = cost;
+                    }
+                }
+            }
+
+            Span<byte> filtered = stackalloc byte[BlockSide * BlockSide];
+            if (candidateColumn != column || candidateRow != row)
+            {
+                int cost = FractionalCost(block, reference, geometry, x, y, candidateColumn, candidateRow, nearest, lambda, filtered);
+                if (cost < bestCost)
+                {
+                    column = candidateColumn;
+                    row = candidateRow;
+                    bestCost = cost;
+                    filtered.CopyTo(prediction);
+                }
+            }
+            if (HasFraction(nearest.Column, nearest.Row) &&
+                (nearest.Column != candidateColumn || nearest.Row != candidateRow))
+            {
+                int cost = FractionalCost(block, reference, geometry, x, y, nearest.Column, nearest.Row, nearest, lambda, filtered);
+                if (cost < bestCost)
+                {
+                    column = nearest.Column;
+                    row = nearest.Row;
+                    bestCost = cost;
+                    filtered.CopyTo(prediction);
+                }
+            }
+        }
+
+        private static int FractionalCost(ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry,
+            int x, int y, int column, int row, Av1MotionCandidate nearest, int lambda, Span<byte> prediction)
+        {
+            Av1MotionCompensation.PredictUnscaled(prediction, geometry, reference, 0, x, y, BlockSide, BlockSide,
+                CreateMotion(column, row, nearest));
+            return InteriorSad(block, prediction, BlockSide) + VectorCost(column, row, nearest, lambda);
+        }
+
+        private static bool HasFraction(int column, int row) => ((column | row) & (VectorUnit - 1)) != 0;
+
+        private static Av1MotionBlock CreateMotion(int column, int row, Av1MotionCandidate nearest)
+        {
+            int mode = column == 0 && row == 0 ? GlobalMode
+                : column == nearest.Column && row == nearest.Row ? NearestMode : NewMode;
+            return new Av1MotionBlock
             {
                 Reference = 1,
                 Width = 2,
                 Height = 2,
                 Mode = (byte)mode,
-                Column = bestX * VectorUnit,
-                Row = bestY * VectorUnit
+                Column = column,
+                Row = row
             };
         }
 
-        private static int MagnitudeBits(int value) => BitOperations.Log2((uint)Math.Abs(value) + 1);
+        private static int VectorCost(int column, int row, Av1MotionCandidate nearest, int lambda)
+        {
+            if (column == 0 && row == 0) { return lambda; }
+            if (column == nearest.Column && row == nearest.Row) { return lambda * 2; }
+            return lambda * (4 + MagnitudeBits(column - nearest.Column) + MagnitudeBits(row - nearest.Row));
+        }
+
+        private static int MagnitudeBits(int value) => BitOperations.Log2((uint)(Math.Abs(value) / VectorUnit) + 1);
 
         private static int Sad(ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry, int x, int y)
         {
             int stride = geometry.Stride;
             if (x >= 0 && x <= geometry.Width - BlockSide && y >= 0 && y <= geometry.Height - BlockSide)
             {
-                ReadOnlySpan<byte> input = reference[(stride * y + x)..];
-                if (Sse2.IsSupported)
-                {
-                    ref byte start = ref MemoryMarshal.GetReference(input);
-                    ref byte original = ref MemoryMarshal.GetReference(block);
-                    Vector128<ulong> sum = Vector128<ulong>.Zero;
-                    for (int row = 0; row < BlockSide; row += 2)
-                    {
-                        ulong first = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref start, row * stride));
-                        ulong second = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref start, (row + 1) * stride));
-                        Vector128<byte> inputs = Vector128.Create(first, second).AsByte();
-                        Vector128<byte> targets = Vector128.LoadUnsafe(ref original, (nuint)(row * BlockSide));
-                        sum += Sse2.SumAbsoluteDifferences(inputs, targets).AsUInt64();
-                    }
-                    return (int)Vector128.Sum(sum);
-                }
-                int direct = 0;
-                for (int row = 0; row < BlockSide; row++)
-                {
-                    ReadOnlySpan<byte> samples = input.Slice(row * stride, BlockSide);
-                    for (int column = 0; column < BlockSide; column++)
-                    {
-                        direct += Math.Abs(block[row * BlockSide + column] - samples[column]);
-                    }
-                }
-                return direct;
+                return InteriorSad(block, reference[(stride * y + x)..], stride);
             }
             int sad = 0;
             for (int row = 0; row < BlockSide; row++)
@@ -123,6 +191,35 @@ namespace Mediana.Codecs.Av1
                 {
                     int source = reference[offset + Math.Clamp(x + column, 0, geometry.Width - 1)];
                     sad += Math.Abs(block[row * BlockSide + column] - source);
+                }
+            }
+            return sad;
+        }
+
+        private static int InteriorSad(ReadOnlySpan<byte> block, ReadOnlySpan<byte> source, int stride)
+        {
+            if (Sse2.IsSupported)
+            {
+                ref byte start = ref MemoryMarshal.GetReference(source);
+                ref byte original = ref MemoryMarshal.GetReference(block);
+                Vector128<ulong> sum = Vector128<ulong>.Zero;
+                for (int row = 0; row < BlockSide; row += 2)
+                {
+                    ulong first = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref start, row * stride));
+                    ulong second = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref start, (row + 1) * stride));
+                    Vector128<byte> inputs = Vector128.Create(first, second).AsByte();
+                    Vector128<byte> targets = Vector128.LoadUnsafe(ref original, (nuint)(row * BlockSide));
+                    sum += Sse2.SumAbsoluteDifferences(inputs, targets).AsUInt64();
+                }
+                return (int)Vector128.Sum(sum);
+            }
+            int sad = 0;
+            for (int row = 0; row < BlockSide; row++)
+            {
+                ReadOnlySpan<byte> samples = source.Slice(row * stride, BlockSide);
+                for (int column = 0; column < BlockSide; column++)
+                {
+                    sad += Math.Abs(block[row * BlockSide + column] - samples[column]);
                 }
             }
             return sad;

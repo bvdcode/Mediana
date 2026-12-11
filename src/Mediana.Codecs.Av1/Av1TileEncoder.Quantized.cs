@@ -25,12 +25,7 @@ namespace Mediana.Codecs.Av1
             int y = row * 4;
             LoadInputBlock(0, x, y, 8, source[..lumaSamples]);
             int mode = PredictIntra(0, x, y, 8, source[..lumaSamples], prediction[..lumaSamples], out int intraCost);
-            Av1InterBlockDecision decision = ChooseInter(row, column, source[..lumaSamples], intraCost);
-            if (decision.IsInter)
-            {
-                Av1MotionCompensation.PredictUnscaled(prediction[..lumaSamples], sequence, referencePixels,
-                    0, x, y, 8, 8, decision.Motion);
-            }
+            Av1InterBlockDecision decision = ChooseInter(row, column, source[..lumaSamples], intraCost, prediction[..lumaSamples]);
             bool nonzero = Quantize(8, source[..lumaSamples], prediction[..lumaSamples], coefficients[..lumaSamples]);
             for (int plane = 1; plane < planes; plane++)
             {

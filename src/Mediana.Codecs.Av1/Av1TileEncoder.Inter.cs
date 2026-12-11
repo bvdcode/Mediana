@@ -7,7 +7,8 @@ namespace Mediana.Codecs.Av1
 {
     internal ref partial struct Av1TileEncoder
     {
-        private Av1InterBlockDecision ChooseInter(int row, int column, scoped ReadOnlySpan<byte> samples, int intraCost)
+        private Av1InterBlockDecision ChooseInter(int row, int column, scoped ReadOnlySpan<byte> samples, int intraCost,
+            scoped Span<byte> prediction)
         {
             if (referencePixels.IsEmpty) { return default; }
             Span<Av1MotionCandidate> storage = stackalloc Av1MotionCandidate[Av1MotionCandidates.Capacity];
@@ -17,7 +18,7 @@ namespace Mediana.Codecs.Av1
             candidates.Build();
             Av1MotionCandidate nearest = candidates[0];
             Av1MotionBlock motion = Av1EncoderMotionSearch.Select(samples, referencePixels, sequence, column * 4, row * 4,
-                nearest, acStep, intraCost);
+                nearest, acStep, intraCost, prediction);
             int drl = candidates.Count > 1 ? candidates.DrlContext(0) : -1;
             return new(motion, nearest, candidates.NewContext, candidates.ZeroContext, candidates.ReferenceContext, drl);
         }

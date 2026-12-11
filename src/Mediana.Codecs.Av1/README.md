@@ -35,7 +35,9 @@ picture must fit in one AV1 tile with 64-pixel superblocks.
 Pictures are independently decodable by default. Pass `keyFrameInterval` and
 a positive quantizer index to encode periodic key pictures with predicted
 pictures between them. Predicted pictures reference the previous reconstructed
-picture and use integer-pixel luma motion search. `Reset` starts a new key picture.
+picture. Luma motion search starts at integer positions and evaluates half- and
+quarter-sample candidates. Final selection and reconstruction use the AV1
+interpolation filter. `Reset` starts a new key picture.
 
 Key-picture packets include an in-band sequence header. `encoder.Stream` also contains
 the corresponding `av1C` configuration for classic or fragmented MP4.

@@ -12,6 +12,39 @@ namespace Mediana.Codecs.Av1.Tests
     public class Av1InterEncoderTests
     {
         [Theory]
+        [InlineData(2, 0)]
+        [InlineData(-2, 0)]
+        [InlineData(0, 2)]
+        [InlineData(0, -2)]
+        public void FindsQuarterSampleMotionAndReturnsTheExactPrediction(int column, int row)
+        {
+            Av1SequenceHeader geometry = default(Av1SequenceHeader) with { Width = 64, Height = 64, Monochrome = true, BitDepth = 8 };
+            byte[] reference = new byte[geometry.SampleCount];
+            for (int y = 0; y < geometry.Height; y++)
+            {
+                for (int x = 0; x < geometry.Width; x++)
+                {
+                    reference[y * geometry.Stride + x] = (byte)(9 * x + 13 * y + ((x / 6) ^ (y / 7)) * 17);
+                }
+            }
+
+            Span<byte> samples = stackalloc byte[64];
+            Span<byte> prediction = stackalloc byte[64];
+            const int xOffset = 24;
+            const int yOffset = 24;
+            Av1MotionBlock translated = new() { Column = column, Row = row };
+            Av1MotionCompensation.PredictUnscaled(samples, geometry, reference, 0, xOffset, yOffset, 8, 8, translated);
+
+            Av1MotionBlock found = Av1EncoderMotionSearch.Select(samples, reference, geometry, xOffset, yOffset, default,
+                quantizerStep: 8, intraCost: 4096, prediction);
+
+            Assert.Equal(Av1EncoderMotionSearch.NewMode, found.Mode);
+            Assert.Equal(column, found.Column);
+            Assert.Equal(row, found.Row);
+            Assert.True(samples.SequenceEqual(prediction));
+        }
+
+        [Theory]
         [InlineData(39, 35, true)]
         [InlineData(65, 41, false)]
         [InlineData(128, 80, false)]
