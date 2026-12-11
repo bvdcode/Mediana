@@ -18,6 +18,8 @@
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Mpeg2/Mediana.Codecs.Mpeg2.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Asf/Mediana.Containers.Asf.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Alac/Mediana.Codecs.Alac.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Flac/Mediana.Codecs.Flac.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Flac/Mediana.Containers.Flac.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Dts/Mediana.Codecs.Dts.csproj" />

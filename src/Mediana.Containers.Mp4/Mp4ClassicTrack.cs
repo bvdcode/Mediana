@@ -18,7 +18,7 @@ namespace Mediana.Containers.Mp4
         private long padding;
 
         public Mp4TrackDefinition Definition => definition;
-        public TimeBase Clock { get; } = definition is Mp4AudioTrackDefinition audio ? new(1, audio.Configuration.SampleRate) : definition.TimeBase;
+        public TimeBase Clock { get; } = definition.AudioSampleRate is int rate ? new(1, rate) : definition.TimeBase;
         public long MediaDuration => checked(lastDecode - firstDecode + samples[^1].Duration);
         public long Start => checked(firstPresentation + priming);
         public long End => checked(lastPresentationEnd - padding);
@@ -30,8 +30,8 @@ namespace Mediana.Containers.Mp4
         {
             ArgumentOutOfRangeException.ThrowIfNegative(leading);
             ArgumentOutOfRangeException.ThrowIfNegative(trailing);
-            if (definition is not Mp4AudioTrackDefinition audio) { throw new ArgumentException("Trimming requires an audio track."); }
-            TimeBase clock = new(1, audio.Configuration.SampleRate);
+            if (definition.AudioSampleRate is not int rate) { throw new ArgumentException("Trimming requires an audio track."); }
+            TimeBase clock = new(1, rate);
             priming = Ticks(new(leading, clock));
             padding = Ticks(new(trailing, clock));
         }

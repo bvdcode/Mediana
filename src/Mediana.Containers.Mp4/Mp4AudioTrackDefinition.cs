@@ -22,25 +22,13 @@ namespace Mediana.Containers.Mp4
         }
 
         public AacConfiguration Configuration { get; }
+        internal override int? AudioSampleRate => Configuration.SampleRate;
         internal override void WritePresentationSize(Mp4BoxWriter writer) => writer.Zeros(8);
-        internal override void WriteMediaHeader(Mp4BoxWriter writer)
-        {
-            int smhd = writer.Full("smhd");
-            writer.Zeros(4);
-            writer.End(smhd);
-        }
+        internal override void WriteMediaHeader(Mp4BoxWriter writer) => WriteSoundMediaHeader(writer);
 
         internal override void WriteSampleEntry(Mp4BoxWriter writer)
         {
-            int sample = writer.Begin("mp4a");
-            writer.Zeros(6);
-            writer.UInt16(1);
-            writer.Zeros(8);
-            writer.UInt16((ushort)Configuration.ChannelCount);
-            writer.UInt16(16);
-            writer.Zeros(4);
-            // Frequencies outside the 16.16 field are conveyed by AudioSpecificConfig.
-            writer.UInt32(Configuration.SampleRate <= ushort.MaxValue ? (uint)Configuration.SampleRate << 16 : 0);
+            int sample = BeginAudioSampleEntry(writer, "mp4a", Configuration.ChannelCount, 16, Configuration.SampleRate);
             int esds = writer.Full("esds");
             int configBytes = Stream.Configuration.Length;
             int decoderBytes = checked(13 + DescriptorBytes(configBytes));
