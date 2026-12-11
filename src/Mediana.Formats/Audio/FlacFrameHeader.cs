@@ -19,8 +19,17 @@ namespace Mediana.Formats.Audio
                 ? BitOperations.Log2((uint)samples) : samples <= 256 ? 6 : 7;
             int rateCode = configuration.SampleRate switch
             {
-                88200 => 1, 176400 => 2, 192000 => 3, 8000 => 4, 16000 => 5, 22050 => 6,
-                24000 => 7, 32000 => 8, 44100 => 9, 48000 => 10, 96000 => 11,
+                88200 => 1,
+                176400 => 2,
+                192000 => 3,
+                8000 => 4,
+                16000 => 5,
+                22050 => 6,
+                24000 => 7,
+                32000 => 8,
+                44100 => 9,
+                48000 => 10,
+                96000 => 11,
                 int rate when rate % 1000 == 0 && rate / 1000 <= 255 => 12,
                 <= ushort.MaxValue => 13,
                 int rate when rate % 10 == 0 && rate / 10 <= ushort.MaxValue => 14,
@@ -28,7 +37,13 @@ namespace Mediana.Formats.Audio
             };
             int depthCode = configuration.BitsPerSample switch
             {
-                8 => 1, 12 => 2, 16 => 4, 20 => 5, 24 => 6, 32 => 7, _ => 0
+                8 => 1,
+                12 => 2,
+                16 => 4,
+                20 => 5,
+                24 => 6,
+                32 => 7,
+                _ => 0
             };
             destination[0] = 0xff;
             destination[1] = 0xf8;
