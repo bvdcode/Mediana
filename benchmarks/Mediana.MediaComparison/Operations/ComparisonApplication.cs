@@ -5,6 +5,7 @@ using System.Buffers;
 using Mediana.Codecs.Av1;
 using Mediana.Codecs.H264;
 using Mediana.Containers.Av1;
+using Mediana.Containers.Ivf;
 using Mediana.Containers.Ogg;
 using Mediana.Core;
 using Mediana.Core.Audio;
@@ -225,6 +226,7 @@ namespace Mediana.OperationComparison
                 "video-yuv" => VideoComparison.RunAsync(arguments[1], arguments[2], true, VideoComparisonOutput.NativePixels),
                 "video-pooled" => VideoComparison.RunAsync(arguments[1], arguments[2], true),
                 "ogg" => PacketComparison.RunAsync(arguments[1], arguments[2], new OggReaderFactory()),
+                "ivf-packets" => PacketComparison.RunAsync(arguments[1], arguments[2], new IvfReaderFactory(), reportTimestamps: true),
                 "av1-annexb" => PacketComparison.RunAsync(arguments[1], arguments[2], new Av1AnnexBReaderFactory()),
                 "av1-obu" => PacketComparison.RunAsync(arguments[1], arguments[2], new Av1ObuReaderFactory()),
                 "xlsx" => SpreadsheetComparison.RunAsync(arguments[1], arguments[2]),
