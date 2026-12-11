@@ -7,6 +7,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| AV1 Main encoding with the second spatial motion candidate | FFmpeg 6.1.1 / libaom and earlier Mediana | [Separate quality and size comparisons with a libaom partition control](results/2026-12-10-av1-near-motion/README.md) |
 | AV1 Main encoding with quarter-sample motion on Xiph and UVG | FFmpeg 6.1.1 / libaom and whole-sample Mediana | [Matched-PSNR and matched-payload comparisons](results/2026-12-10-av1-subpixel-encode/README.md) |
 | AV1 Main encoding with periodic key pictures | FFmpeg 6.1.1 / libaom and Mediana independent-picture encoding | [Matched-size and matched-PSNR measurements](results/2026-12-10-av1-inter-encode/README.md) |
 | Quantized AV1 Main MP4 on Xiph Foreman, Xiph Ducks Take Off and UVG Bosphorus | FFmpeg 6.1.1 / libaom | [Independent quality and payload comparisons](results/2026-12-10-av1-quantized-encode/README.md) |
