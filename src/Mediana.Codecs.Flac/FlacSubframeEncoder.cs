@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Mediana.Codecs.Flac
 {
@@ -15,14 +17,7 @@ namespace Mediana.Codecs.Flac
 
         public static FlacSubframePlan Plan(ReadOnlySpan<long> samples, int depth, Span<long> scratch, CancellationToken token)
         {
-            long variation = 0;
-            long used = 0;
-            long first = samples[0];
-            foreach (long sample in samples)
-            {
-                variation |= first ^ sample;
-                used |= sample;
-            }
+            (long variation, long used) = InspectSamples(samples);
             if (variation == 0) { return new(Constant, depth, 0, 8 + depth); }
 
             int wasted = Math.Min(BitOperations.TrailingZeroCount((ulong)used), depth - 1);
@@ -30,16 +25,31 @@ namespace Mediana.Codecs.Flac
             FlacSubframePlan best = new(Verbatim, precision, wasted, 8 + wasted + samples.Length * precision);
             int order = ChooseOrder(samples, wasted, precision);
             Span<long> residual = scratch[..(samples.Length - order)];
-            for (int i = order; i < samples.Length; i++)
-            {
-                if ((i & 255) == 0) { token.ThrowIfCancellationRequested(); }
-                residual[i - order] = Fold((samples[i] >> wasted) - FlacFixedPredictor.Predict(samples, i, order, wasted));
-            }
-            best = PlanPartitions(best, residual, order, samples.Length, 0);
             int partitionCount = 1 << MaximumPartitionOrder;
-            if (samples.Length % partitionCount == 0 && samples.Length / partitionCount > order)
+            int partitionOrder = samples.Length % partitionCount == 0 && samples.Length / partitionCount > order ? MaximumPartitionOrder : 0;
+            int partitions = 1 << partitionOrder;
+            int partSize = samples.Length >> partitionOrder;
+            Span<long> sums = stackalloc long[partitions];
+            long total = 0;
+            for (int partition = 0; partition < partitions; partition++)
             {
-                best = PlanPartitions(best, residual, order, samples.Length, MaximumPartitionOrder);
+                int start = partition == 0 ? order : partition * partSize;
+                int end = (partition + 1) * partSize;
+                long sum = 0;
+                for (int i = start; i < end; i++)
+                {
+                    if ((i & 255) == 0) { token.ThrowIfCancellationRequested(); }
+                    long value = Fold((samples[i] >> wasted) - FlacFixedPredictor.Predict(samples, i, order, wasted));
+                    residual[i - order] = value;
+                    sum += value;
+                }
+                sums[partition] = sum;
+                total += sum;
+            }
+            best = PlanPartitions(best, residual, order, samples.Length, 0, [total]);
+            if (partitionOrder != 0)
+            {
+                best = PlanPartitions(best, residual, order, samples.Length, partitionOrder, sums);
             }
             return best;
         }
@@ -81,10 +91,49 @@ namespace Mediana.Codecs.Flac
                     if ((i & 255) == 0) { token.ThrowIfCancellationRequested(); }
                     long residual = (samples[i] >> plan.WastedBits) - FlacFixedPredictor.Predict(samples, i, warmup, plan.WastedBits);
                     ulong value = (ulong)Fold(residual);
-                    bits.WriteZeroes(checked((int)(value >> k)));
-                    bits.Write((mask + 1) | (value & mask), k + 1);
+                    int zeros = checked((int)(value >> k));
+                    ulong code = (mask + 1) | (value & mask);
+                    int width = zeros + k + 1;
+                    if (width <= 56)
+                    {
+                        bits.Write(code, width);
+                    }
+                    else
+                    {
+                        bits.WriteZeroes(zeros);
+                        bits.Write(code, k + 1);
+                    }
                 }
             }
+        }
+
+        private static (long Variation, long Used) InspectSamples(ReadOnlySpan<long> samples)
+        {
+            long first = samples[0];
+            long variation = 0;
+            long used = 0;
+            int offset = 0;
+            if (Vector128.IsHardwareAccelerated)
+            {
+                Vector128<long> opening = Vector128.Create(first);
+                Vector128<long> changed = Vector128<long>.Zero;
+                Vector128<long> present = Vector128<long>.Zero;
+                ref readonly long source = ref MemoryMarshal.GetReference(samples);
+                for (; offset <= samples.Length - Vector128<long>.Count; offset += Vector128<long>.Count)
+                {
+                    Vector128<long> block = Vector128.LoadUnsafe(in source, (nuint)offset);
+                    changed |= opening ^ block;
+                    present |= block;
+                }
+                variation = changed.ToScalar() | changed.GetElement(1);
+                used = present.ToScalar() | present.GetElement(1);
+            }
+            foreach (long sample in samples[offset..])
+            {
+                variation |= first ^ sample;
+                used |= sample;
+            }
+            return (variation, used);
         }
 
         private static int ChooseOrder(ReadOnlySpan<long> samples, int wasted, int precision)
@@ -132,7 +181,7 @@ namespace Mediana.Codecs.Flac
         }
 
         private static FlacSubframePlan PlanPartitions(FlacSubframePlan best, ReadOnlySpan<long> residual, int order,
-            int samples, int partitionOrder)
+            int samples, int partitionOrder, ReadOnlySpan<long> sums)
         {
             int partitions = 1 << partitionOrder;
             int partitionSize = samples >> partitionOrder;
@@ -143,7 +192,7 @@ namespace Mediana.Codecs.Flac
             for (int partition = 0; partition < partitions; partition++)
             {
                 int length = partition == 0 ? partitionSize - order : partitionSize;
-                int k = SelectParameter(residual.Slice(offset, length), out long encoded);
+                int k = SelectParameter(residual.Slice(offset, length), sums[partition], out long encoded);
                 offset += length;
                 bits += encoded;
                 parameters |= (uint)k << (partition * 5);
@@ -155,10 +204,8 @@ namespace Mediana.Codecs.Flac
                 : best;
         }
 
-        private static int SelectParameter(ReadOnlySpan<long> residual, out long bits)
+        private static int SelectParameter(ReadOnlySpan<long> residual, long total, out long bits)
         {
-            long total = 0;
-            foreach (long value in residual) { total += value; }
             int middle = EstimateParameter(total, residual.Length);
             int lower = Math.Max(0, middle - 1);
             int upper = Math.Min(30, middle + 1);
