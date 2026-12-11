@@ -244,7 +244,7 @@ mpeg2-encode-422,mpeg2-422,encode,Source sequence to MPEG-2 4:2:2 at comparable 
 mpeg4-visual-decode-avi,avi;mpeg4-asp,decode,Whole 591-picture Xvid AVI with B-pictures to native frame hashes,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-avi/README.md
 mpeg4-visual-decode-packed-framedrop,avi;mpeg4-asp,decode,Whole 265-picture packed Xvid AVI to native frame hashes,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-avi/README.md
 mpeg4-visual-decode-divx60-qpel,avi;mpeg4-asp,decode,Whole 280-picture DivX 6.0 quarter-pixel AVI to native frame hashes,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-mpeg4-quarter-sample/README.md
-mpeg4-visual-decode-fate-packed,avi;mpeg4-asp,decode,Complete 16-picture FATE packed Xvid AVI including the final B-picture,FFmpeg after MPEG-4 Visual stream copy,ordinary,results/2026-12-06-mpeg4-avi/README.md
+mpeg4-visual-decode-fate-packed,avi;mpeg4-asp,decode,Complete 16-picture FATE packed Xvid AVI including the last coded B-picture,FFmpeg 6.1.1 (M4V stream copy and decode),ordinary,results/2026-12-10-mpeg4-fate-packed/README.md
 mpeg4-visual-decode-divx661-qpel,avi;mpeg4-asp,decode,Complete 281-picture packed DivX 6.6.1 quarter-pixel AVI,FFmpeg after MPEG-4 Visual stream copy,ordinary,results/2026-12-06-mpeg4-quarter-sample/README.md
 mpeg4-visual-decode-avi-ogg,avi;mpeg4-simple,decode,Complete 201-picture MPEG-4 Visual track in AVI with an unselected Ogg track and trailing JUNK,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-layout/README.md
 mpeg4-visual-decode-avi-numbers,avi;mpeg4-simple,decode,Complete 10-picture Numbers Xvid AVI with constant coded VOP timestamps,FFmpeg 6.1.1 MPEG-4,ordinary,results/2026-12-06-avi-vop-clock/README.md

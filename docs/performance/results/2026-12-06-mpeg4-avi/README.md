@@ -50,6 +50,7 @@ ffmpeg -nostdin -v error -xerror -threads 2 -f m4v -i reference.m4v \
 FATE achieves 68.07 dB YUV PSNR with a maximum difference of two sample codes.
 DivX 6.6.1 reaches 51.67 dB with a maximum difference of seven luma codes.
 Both elementary-stream comparisons use all displayed pictures in order.
+[Paired FATE measurements and verification of the last coded B picture](../2026-12-10-mpeg4-fate-packed/README.md)
 
 ## Encoding reference
 
