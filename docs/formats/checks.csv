@@ -4,7 +4,7 @@ mp4-classic,write,partial,partial,partial,planned,planned,partial,../cli.md;../.
 mp4-fragmented,read,partial,partial,partial,planned,partial,partial,../mp4-fragmented-input.md;../../tests/Mediana.Tests/Data/Mp4/fragment-input.md
 mp4-fragmented,write,partial,partial,partial,planned,planned,planned,../media-processing.md;../../tests/Mediana.Codecs.Av1.Tests/Av1QuantizedEncoderTests.cs
 mov,read,partial,partial,partial,planned,planned,planned,../architecture.md;../../tests/Mediana.Tests/Data/Mp4/README.md
-mov,write,planned,planned,planned,planned,planned,planned,
+mov,write,partial,partial,partial,partial,partial,partial,../prores.md;../../tests/Mediana.Codecs.ProRes.Tests/ProResEncoderTests.cs;../performance/results/2026-12-10-prores-encode/README.md
 3gp,read,planned,planned,planned,planned,planned,planned,
 3gp,write,planned,planned,planned,planned,planned,planned,
 matroska-indexed,read,partial,partial,partial,planned,planned,partial,../matroska-ebml.md;../../tests/Mediana.Tests/Data/Matroska/README.md;../performance/results/2026-12-10-av1-fate-framing/README.md
@@ -492,7 +492,7 @@ vp7,encode,planned,planned,planned,planned,planned,planned,
 avs-family,decode,planned,planned,planned,planned,planned,planned,
 avs-family,encode,planned,planned,planned,planned,planned,planned,
 prores-422,decode,partial,partial,partial,partial,partial,partial,../prores.md;../../tests/Mediana.Codecs.ProRes.Tests/Data/README.md;../performance/results/2026-12-06-prores-corpus/README.md;../performance/results/2026-12-06-prores-bit-window/README.md
-prores-422,encode,planned,planned,planned,planned,planned,planned,../performance/results/2026-12-06-prores-corpus/README.md
+prores-422,encode,partial,partial,partial,partial,partial,partial,../prores.md;../../tests/Mediana.Codecs.ProRes.Tests/ProResEncoderTests.cs;../performance/results/2026-12-10-prores-encode/README.md
 prores-4444,decode,partial,partial,partial,partial,partial,partial,../prores.md;../../tests/Mediana.Codecs.ProRes.Tests/Data/README.md
 prores-4444,encode,planned,planned,planned,planned,planned,planned,
 dnxhd,decode,planned,planned,planned,planned,planned,planned,

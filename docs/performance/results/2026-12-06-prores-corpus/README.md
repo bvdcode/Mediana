@@ -65,7 +65,8 @@ Five fresh reference encodes produce identical 56,880,779-byte MOV files at
 75.84 Mbit/s including the container. FFmpeg-decoded 10-bit YUV compared
 with the prepared source gives 40.64 dB PSNR across all 180 frames.
 Reference medians are 27,639.8 ms / 13,937.2 ms / 85.7 MB (CPU, elapsed and peak RSS).
-The Mediana ProRes encoder remains planned.
+[Paired results with Mediana ProRes encoding](../2026-12-10-prores-encode/README.md)
+use the same Aerial reference and add Xiph Dancers.
 
 [Reference encode runs](encode-reference.jsonl) · [Input, arguments and quality](encode-metadata.json)
 

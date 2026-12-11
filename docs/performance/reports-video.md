@@ -4,6 +4,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| ProRes 422 Standard MOV encoding on Xiph Aerial and Dancers | FFmpeg 6.1.1 / prores_ks and earlier Mediana | [Complete timing, native samples and separately matched quality and size](results/2026-12-10-prores-encode/README.md) |
 | Complete VP8, VP9, Theora and MPEG-4 Visual decode | FFmpeg 6.1.1 single-thread software decode | [CPU, elapsed time, peak RSS and output checks for 12 inputs](results/2026-12-01-video-codecs/README.md) |
 | VP8 alpha WebM and regular VP8 on FATE | FFmpeg 6.1.1 / libvpx and earlier Mediana | [YUVA reconstruction, 17 IVF inputs and paired performance](results/2026-12-10-vp8-fate-alpha/README.md) |
 | VP8 luma-only alpha reconstruction on FATE and Xiph 720p50 and 1080p50 | FFmpeg 6.1.1 / libvpx and earlier Mediana | [Paired CPU and memory, native output checks, and profile](results/2026-12-10-vp8-luma-alpha/README.md) |

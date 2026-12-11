@@ -6,7 +6,7 @@
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| <a id="prores-422"></a>`prores-422` | ProRes — 422 Proxy/LT/standard/HQ | — | D ◐ · E □ | B | Managed 10-bit progressive and field-interleaved decoding with neutral chroma recovery for grayscale slices. [API](../prores.md). [prores](sources.md#prores) | [Intra-frame video decoding performance (7)](../performance/video-intra.md#prores-decode-422), [prores-encode-422](../performance/video-encoding.md#prores-encode-422) |
+| <a id="prores-422"></a>`prores-422` | ProRes — 422 Proxy/LT/standard/HQ | — | D ◐ · E ◐ | B | Managed 10-bit progressive and field-interleaved decoding and progressive Standard encoding. [API](../prores.md). [prores](sources.md#prores) | [Intra-frame video decoding performance (7)](../performance/video-intra.md#prores-decode-422), [Video encoding and transcoding performance (4)](../performance/video-encoding.md#prores-encode-422) |
 | <a id="prores-4444"></a>`prores-4444` | ProRes — 4444 / 4444 XQ with alpha | — | D ◐ · E □ | B | [prores](sources.md#prores) | — |
 | <a id="dnxhd"></a>`dnxhd` | DNxHD — HD editing profiles | — | D □ · E □ | C | [mxf](sources.md#mxf), [discovery](sources.md#discovery) | — |
 | <a id="dnxhr"></a>`dnxhr` | DNxHR — Resolution-independent profiles | — | D □ · E □ | C | [mxf](sources.md#mxf), [discovery](sources.md#discovery) | — |

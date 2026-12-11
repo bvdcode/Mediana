@@ -1,7 +1,7 @@
 id,section,name,variant,kind,extensions,tier,specs,notes
 mp4-classic,Multimedia containers,MP4 / ISO BMFF,Non-fragmented files,container,.mp4 .m4a .m4v,A,iso-bmff,"Indexed input and faststart output for AVC, HEVC, AV1, AAC and ALAC. Additional audio and video codecs can be read."
 mp4-fragmented,Multimedia containers,MP4 / ISO BMFF,Fragmented files,container,.mp4 .m4s,A,iso-bmff,"Indexed fragment input and encoded AVC, HEVC, AV1 and AAC fragment output. [API](../mp4-fragmented-input.md)."
-mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Current MP4-family reader covers a subset; legacy QuickTime sample descriptions remain open.
+mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Indexed ProRes 422 Standard movie writing and shared ISO BMFF reading; legacy QuickTime sample descriptions remain open.
 3gp,Multimedia containers,3GPP,3GP / 3G2 files,container,.3gp .3g2,B,iso-bmff;discovery,Validate their brands and track mappings independently of MP4.
 matroska-indexed,Multimedia containers,Matroska,Indexed file presentation,container,.mkv .mka .mks,A,matroska,Indexed coded packets with native BlockAdditional side data and track mappings. [API](../matroska-ebml.md).
 matroska-live,Multimedia containers,Matroska,Live / unknown-size stream,container,.mkv,B,matroska,
@@ -244,7 +244,7 @@ wmv2,MPEG and other inter-frame video,Windows Media Video,WMV2 (Windows Media Vi
 vp6,"AV1, AV2 and VPx video",VP6,Legacy web video,video-codec,,C,discovery,
 vp7,"AV1, AV2 and VPx video",VP7,Legacy video,video-codec,,C,discovery,
 avs-family,MPEG and other inter-frame video,AVS,AVS1 / AVS2 / AVS3 families,video-codec,,C,discovery,These are separate standards; split them before implementation.
-prores-422,"Intra-frame, lossless and raw video",ProRes,422 Proxy/LT/standard/HQ,video-codec,,B,prores,Managed 10-bit progressive and field-interleaved decoding with neutral chroma recovery for grayscale slices. [API](../prores.md).
+prores-422,"Intra-frame, lossless and raw video",ProRes,422 Proxy/LT/standard/HQ,video-codec,,B,prores,Managed 10-bit progressive and field-interleaved decoding and progressive Standard encoding. [API](../prores.md).
 prores-4444,"Intra-frame, lossless and raw video",ProRes,4444 / 4444 XQ with alpha,video-codec,,B,prores,
 dnxhd,"Intra-frame, lossless and raw video",DNxHD,HD editing profiles,video-codec,,C,mxf;discovery,
 dnxhr,"Intra-frame, lossless and raw video",DNxHR,Resolution-independent profiles,video-codec,,C,mxf;discovery,

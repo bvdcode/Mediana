@@ -1,0 +1,162 @@
+{
+  "before_revision": "6bfe0cb6",
+  "after_revision": "3ece58db",
+  "sdk": "11.0.100",
+  "target": "Linux x64 Native AOT",
+  "reference": "FFmpeg 6.1.1 / prores_ks",
+  "cpu_model": "Intel Core i5-12450H",
+  "inputs": [
+    {
+      "case": "prores-encode-422",
+      "source": {
+        "name": "aerial",
+        "filename": "aerial-720p30-422p10.y4m",
+        "frames": 180,
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "sha256": "7e8112d8c04bc5e8b02b8e4fb4b893fa93f23ea1b25a71c6ef77f3c3f5995ce6"
+      },
+      "selected_quantizers": {
+        "psnr": 46,
+        "size": 32
+      },
+      "baseline_sha256": "8bf54a9005979e2dd8f58e7491f7a5a3340136dceb914e241640ca4e9b2acafe",
+      "optimized_sha256": "60dd573d0210afb98a01b5565c674af1c446e4c8a6413c484d43932838bab50b",
+      "orders": [
+        [
+          "reference",
+          "before-psnr",
+          "after-psnr",
+          "before-size",
+          "after-size"
+        ],
+        [
+          "after-size",
+          "before-size",
+          "after-psnr",
+          "before-psnr",
+          "reference"
+        ],
+        [
+          "after-psnr",
+          "before-psnr",
+          "reference",
+          "after-size",
+          "before-size"
+        ]
+      ],
+      "reference_threads": 2,
+      "reference_command": [
+        "/usr/bin/ffmpeg",
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-n",
+        "-i",
+        "{input}",
+        "-map",
+        "0:v:0",
+        "-an",
+        "-c:v",
+        "prores_ks",
+        "-profile:v",
+        "2",
+        "-threads",
+        "2",
+        "-pix_fmt",
+        "yuv422p10le",
+        "OUTPUT.mov"
+      ],
+      "mediana_command": [
+        "Mediana.OperationComparison",
+        "prores-encode",
+        "{input}",
+        "OUTPUT.mov",
+        "180",
+        "46"
+      ],
+      "cpus": [
+        2,
+        4
+      ]
+    },
+    {
+      "case": "prores-encode-422-dancers",
+      "source": {
+        "name": "dancers",
+        "filename": "dancers-540p24-422p10.y4m",
+        "frames": 48,
+        "width": 960,
+        "height": 540,
+        "fps": 24,
+        "sha256": "5168493295ae17a434e21645cb76d8aa7f005175698864a1e982345a0923741e"
+      },
+      "selected_quantizers": {
+        "psnr": 8,
+        "size": 7
+      },
+      "baseline_sha256": "8bf54a9005979e2dd8f58e7491f7a5a3340136dceb914e241640ca4e9b2acafe",
+      "optimized_sha256": "60dd573d0210afb98a01b5565c674af1c446e4c8a6413c484d43932838bab50b",
+      "orders": [
+        [
+          "reference",
+          "before-psnr",
+          "after-psnr",
+          "before-size",
+          "after-size"
+        ],
+        [
+          "after-size",
+          "before-size",
+          "after-psnr",
+          "before-psnr",
+          "reference"
+        ],
+        [
+          "after-psnr",
+          "before-psnr",
+          "reference",
+          "after-size",
+          "before-size"
+        ]
+      ],
+      "reference_threads": 2,
+      "reference_command": [
+        "/usr/bin/ffmpeg",
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-n",
+        "-i",
+        "{input}",
+        "-map",
+        "0:v:0",
+        "-an",
+        "-c:v",
+        "prores_ks",
+        "-profile:v",
+        "2",
+        "-threads",
+        "2",
+        "-pix_fmt",
+        "yuv422p10le",
+        "OUTPUT.mov"
+      ],
+      "mediana_command": [
+        "Mediana.OperationComparison",
+        "prores-encode",
+        "{input}",
+        "OUTPUT.mov",
+        "48",
+        "8"
+      ],
+      "cpus": [
+        0,
+        6
+      ]
+    }
+  ]
+}

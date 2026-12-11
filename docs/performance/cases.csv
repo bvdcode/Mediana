@@ -229,7 +229,6 @@ prores-decode-422-hq-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422
 prores-decode-422-gray-fate,mp4-classic;prores-422,decode,Complete FATE ProRes 422 576i MOV with omitted chroma to native frame hashes,FFmpeg 6.1.1 ProRes,ordinary,results/2026-12-06-prores-corpus/README.md
 prores-decode-422-aerial,mp4-classic;prores-422,decode,Complete six-second Xiph Aerial ProRes 422 Standard 720p30 MOV,FFmpeg 6.1.1 ProRes,heavy,results/2026-12-06-prores-corpus/README.md
 prores-decode-422-aerial-bit-window,mp4-classic;prores-422,decode,Complete Xiph Aerial ProRes 422 MOV with buffered coefficient reads,FFmpeg 6.1.1 ProRes,heavy,results/2026-12-06-prores-bit-window/README.md
-prores-encode-422,prores-422,encode,Six seconds of 720p30 Xiph Aerial to ProRes 422 Standard MOV at comparable quality,FFmpeg 6.1.1 / prores_ks,heavy,results/2026-12-06-prores-corpus/README.md
 mpeg2-decode-video,mpeg-ps;mpeg2-main,decode,Complete FATE MatrixBench MPEG-2 Main program stream to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg2-decode-fate-dvd,mpeg-ps;mpeg2-main,decode,Complete FATE single-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
 mpeg2-decode-fate-dvd-still,mpeg-ps;mpeg2-main,decode,Complete FATE still-picture DVD VOB to native frame hashes,FFmpeg 6.1.1 MPEG-2,ordinary,results/2026-12-06-mpeg2-corpus/README.md
@@ -529,3 +528,7 @@ av1-encode-near-ducks-psnr,mp4-classic;av1-main,encode,"100-picture Xiph Ducks T
 av1-encode-near-ducks-size,mp4-classic;av1-main,encode,"100-picture Xiph Ducks Take Off, 1280×720 AV1 Main MP4 with near motion at closest compressed payload",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-near-motion/README.md
 av1-encode-near-bosphorus-psnr,mp4-classic;av1-main,encode,"120-picture UVG Bosphorus, 1920×1080 AV1 Main MP4 with near motion at closest decoded PSNR",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-near-motion/README.md
 av1-encode-near-bosphorus-size,mp4-classic;av1-main,encode,"120-picture UVG Bosphorus, 1920×1080 AV1 Main MP4 with near motion at closest compressed payload",FFmpeg 6.1.1 / libaom 3.8.2,heavy,results/2026-12-10-av1-near-motion/README.md
+prores-encode-422,mov;prores-422,encode,"180-picture Xiph Aerial, 1280×720 at 30 fps, progressive ProRes 422 Standard MOV at closest decoded PSNR",FFmpeg 6.1.1 / prores_ks,heavy,results/2026-12-10-prores-encode/README.md
+prores-encode-422-size,mov;prores-422,encode,"180-picture Xiph Aerial, 1280×720 at 30 fps, progressive ProRes 422 Standard MOV at closest compressed payload",FFmpeg 6.1.1 / prores_ks,heavy,results/2026-12-10-prores-encode/README.md
+prores-encode-422-dancers,mov;prores-422,encode,"48-picture Xiph Dancers, 960×540 at 24 fps, progressive ProRes 422 Standard MOV at closest decoded PSNR",FFmpeg 6.1.1 / prores_ks,ordinary,results/2026-12-10-prores-encode/README.md
+prores-encode-422-dancers-size,mov;prores-422,encode,"48-picture Xiph Dancers, 960×540 at 24 fps, progressive ProRes 422 Standard MOV at closest compressed payload",FFmpeg 6.1.1 / prores_ks,ordinary,results/2026-12-10-prores-encode/README.md

@@ -56,3 +56,6 @@ index selected by the caller.
 including color information and the declared pixel aspect ratio. Register it
 as a container writer alongside `Mp4ReaderFactory` and `ProResDecoderFactory`
 for full encode, playback and seek workflows.
+
+[Complete Xiph encodes](performance/results/2026-12-10-prores-encode/README.md)
+compare CPU, elapsed time, peak memory, file size and decoded quality with FFmpeg.
