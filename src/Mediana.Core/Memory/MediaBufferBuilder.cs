@@ -19,10 +19,20 @@ namespace Mediana.Core.Memory
             {
                 int capacity = (int)Math.Min(int.MaxValue, Math.Max(end,
                     storage is null ? initialCapacity : (long)storage.Memory.Length * 2));
+                WritableMediaBuffer? previous = storage;
                 WritableMediaBuffer next = allocator.Allocate(capacity);
-                Memory.Span.CopyTo(next.Span);
-                storage?.Dispose();
-                storage = next;
+                bool transferred = false;
+                try
+                {
+                    Memory.Span.CopyTo(next.Span);
+                    storage = next;
+                    transferred = true;
+                }
+                finally
+                {
+                    if (!transferred) { next.Dispose(); }
+                }
+                previous?.Dispose();
             }
             Span<byte> appended = storage.Span.Slice(Length, bytes);
             Length = end;
@@ -43,9 +53,10 @@ namespace Mediana.Core.Memory
         {
             if (disposed) { return; }
             disposed = true;
-            storage?.Dispose();
+            WritableMediaBuffer? previous = storage;
             storage = null;
             Length = 0;
+            previous?.Dispose();
             GC.SuppressFinalize(this);
         }
     }

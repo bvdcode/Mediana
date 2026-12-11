@@ -16,6 +16,27 @@ namespace Mediana.Tests
 {
     public class MjpegEncodingTests
     {
+        [Fact]
+        public void FailedPoolReturnDuringGrowthReleasesTheNewPacketStorageAndAllowsRetry()
+        {
+            using VideoFrame frame = CreateFrame(VideoChromaSampling.Sampling444, new(1024 * 1024));
+            using FailingReturnMemoryPool pool = new(JpegFrameEncoding.BatchCapacity);
+            MediaBufferAllocator allocator = new(2 * 1024 * 1024, pool);
+            JpegEncodingOptions settings = new() { ChromaSampling = VideoChromaSampling.Sampling444, Quality = 100 };
+            using IMediaEncoder<VideoFrame> encoder = new MjpegEncoderFactory(settings).Create(frame.Format, new(1, 30), allocator);
+
+            Assert.Throws<IOException>(() => encoder.TrySend(frame));
+            Assert.Equal(17024, allocator.AllocatedBytes);
+            Assert.Equal(CodecOutputStatus.InputRequired, encoder.Receive().Status);
+            Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(frame));
+            using (MediaPacket packet = encoder.Receive().Value)
+            {
+                Assert.True(packet.Data.Length > JpegFrameEncoding.BatchCapacity);
+            }
+            encoder.CompleteInput();
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(VideoChromaSampling.Monochrome)]
         [InlineData(VideoChromaSampling.Sampling420)]
