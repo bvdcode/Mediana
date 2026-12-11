@@ -44,6 +44,6 @@ ffmpeg -nostdin -v error -xerror -threads 2 -i inside-pcm16.wav -map 0:a:0 \
 On the same cores, five FFmpeg reference runs used a median 80 ms / 400 ms / 55.7 MB
 in CPU time, elapsed time and peak RSS. The encoded files were byte-identical,
 at 1,271,741 bytes, and decoded to the same PCM SHA-256 as
-the original FATE input. The Mediana ALAC encoder is planned.
+the original FATE input. [Paired Mediana encoding measurements on FATE and FFmpeg Samples](../2026-12-10-alac-encode/README.md)
 
 [Encoder reference runs](encode-reference.jsonl) · [Audio comparisons](../../audio.md)

@@ -1,4 +1,6 @@
-# ALAC decoding
+# ALAC
+
+## Decoding
 
 Mediana.Codecs.Alac supplies AlacDecoderFactory for complete Apple Lossless access
 units. Register it with Mp4ReaderFactory to decode M4A/MP4 audio through the common
@@ -33,3 +35,21 @@ and 0.210 s respectively, with about 54 MB peak RSS. Median elapsed times were
 process startup and complete PCM hashing. Mediana used pooled buffers; FFmpeg
 used one configured decoder, output and filter thread. These short generated
 workloads do not establish performance across arbitrary music recordings.
+
+## Encoding
+
+`AlacEncoderFactory` accepts interleaved mono or left/right stereo signed16 and
+signed32 PCM. Submit contiguous timestamps on a sample-exact clock. The encoder
+uses 4,096 samples per full packet and writes an explicit length on the final
+partial packet, preserving every sample. Packets are independently decodable and
+carry exact presentation times and durations.
+
+The encoder selects a prediction order and stereo representation per packet and
+codes residuals with ALAC Rice coding. Stereo signed32 separates the low bytes
+so the coupled predictor fits within the bitstream precision. The encoder
+retains at most one input frame and a bounded workspace under the caller's
+allocator. Returned packets have independent leases.
+
+Create `Mp4WriterFactory` with `encoder.Stream` and pass the encoder, writer and
+PCM reader to `MediaOperations.EncodeAudioAsync` for a classic M4A file.
+[Native AOT measurements and independent round-trip checks](performance/results/2026-12-10-alac-encode/README.md)

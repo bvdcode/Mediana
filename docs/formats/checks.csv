@@ -1,6 +1,6 @@
 format_id,operation,implementation,samples,correctness,cpu,memory,aot,evidence
 mp4-classic,read,partial,partial,partial,planned,planned,partial,../architecture.md;../../tests/Mediana.Tests/Data/Mp4/README.md
-mp4-classic,write,partial,partial,partial,planned,planned,partial,../cli.md;../../tests/Mediana.Tests/Mp4FastStartTests.cs;../../tests/Mediana.Tests/Mp4MovieConversionTests.cs;../performance/results/2026-12-10-av1-quantized-encode/README.md
+mp4-classic,write,partial,partial,partial,planned,planned,partial,../cli.md;../../tests/Mediana.Tests/Mp4FastStartTests.cs;../../tests/Mediana.Tests/Mp4MovieConversionTests.cs;../performance/results/2026-12-10-av1-quantized-encode/README.md;../performance/results/2026-12-10-alac-encode/README.md
 mp4-fragmented,read,partial,partial,partial,planned,partial,partial,../mp4-fragmented-input.md;../../tests/Mediana.Tests/Data/Mp4/fragment-input.md
 mp4-fragmented,write,partial,partial,partial,planned,planned,planned,../media-processing.md;../../tests/Mediana.Codecs.Av1.Tests/Av1QuantizedEncoderTests.cs
 mov,read,partial,partial,partial,planned,planned,planned,../architecture.md;../../tests/Mediana.Tests/Data/Mp4/README.md
@@ -584,7 +584,7 @@ mpegh-audio,encode,planned,planned,planned,planned,planned,planned,
 flac-codec,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Flac/README.md;../performance/results/2026-11-06/README.md;../performance/results/2026-11-06-expanded/README.md;../performance/results/2026-12-10-ogg-flac/README.md;../performance/results/2026-12-10-flac-word-reader/README.md
 flac-codec,encode,planned,planned,planned,planned,planned,planned,
 alac,decode,partial,partial,partial,partial,partial,partial,../alac.md;../../tests/Mediana.Codecs.Alac.Tests/Data/README.md;../performance/results/2026-12-06-alac-fate/README.md
-alac,encode,planned,planned,planned,planned,planned,planned,
+alac,encode,partial,partial,partial,partial,partial,partial,../alac.md;../../tests/Mediana.Codecs.Alac.Tests/AlacEncoderTests.cs;../performance/results/2026-12-10-alac-encode/README.md
 opus-silk,decode,partial,partial,partial,partial,partial,partial,../opus-decoding.md;../../src/Mediana.Codecs.Opus/OpusDecoderFactory.cs;../../tests/Mediana.Codecs.Opus.Tests/OpusDecoderTests.cs;../../tests/Mediana.Codecs.Opus.Tests/OpusFrameDecoderTests.cs;../performance/results/2026-12-06-ogg-float-audio/README.md
 opus-silk,encode,planned,planned,planned,planned,planned,planned,
 opus-celt,decode,partial,partial,partial,partial,partial,partial,../opus-decoding.md;../../src/Mediana.Codecs.Opus/OpusDecoderFactory.cs;../../tests/Mediana.Codecs.Opus.Tests/OpusDecoderTests.cs;../../tests/Mediana.Codecs.Opus.Tests/OpusFrameDecoderTests.cs;../performance/results/2026-12-06-ogg-float-audio/README.md

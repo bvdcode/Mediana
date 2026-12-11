@@ -276,7 +276,7 @@ vorbis-decode-ogg,ogg;vorbis,decode,FATE mono chapter demonstration to Float32 P
 vorbis-decode-stereo-ogg,ogg;vorbis,decode,FATE stereo tos.ogg to Float32 PCM,FFmpeg 6.1.1 native Vorbis,ordinary,results/2026-12-06-ogg-float-audio/README.md
 vorbis-encode-ogg,ogg;vorbis,encode,Mono speech to Ogg Vorbis at quality 4,FFmpeg 6.1.1 / libvorbis 1.3.7,ordinary,results/2026-12-06-ogg-float-audio/README.md
 alac-decode-m4a,mp4-classic;alac,decode,Complete stereo FATE inside.m4a to native PCM32 SHA-256,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
-alac-encode-m4a,mp4-classic;alac,encode,FATE inside stereo PCM16 to ALAC M4A with exact PCM round trip,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-06-alac-fate/README.md
+alac-encode-m4a,mp4-classic;alac,encode,Full FATE inside stereo PCM16 to ALAC M4A with exact PCM and sample times,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-10-alac-encode/README.md
 ac3-decode-track,ac3-framing;ac3,decode,Complete 48 kHz stereo AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
 ac3-decode-fate-quad,ac3-framing;ac3,decode,Complete FATE 4.0 AC-3 to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
 ac3-decode-samples-51,ac3-framing;ac3,decode,Complete Canyon 5.1 AC-3 from FFmpeg Samples to Float32 PCM,FFmpeg 6.1.1 AC-3,ordinary,results/2026-12-06-ac3-corpus/README.md
@@ -508,3 +508,4 @@ ivf-read-fate-vp8,ivf,read,"Original FATE VP8 comprehensive IVF, 49 packets with
 ivf-read-fate-vp9,ivf,read,"Original FATE VP9 IVF with resolution change, 10 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
 ivf-read-uvg-av1,ivf,read,"UVG Bosphorus AV1 Main 8-bit 1920×1080 IVF, 120 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
 ivf-read-uvg-vp9,ivf,read,"UVG Bosphorus VP9 Profile 3 12-bit 960×540 IVF, 120 packets with PTS and payload hashes",FFprobe 6.1.1 IVF,ordinary,results/2026-12-10-ivf-packets/README.md
+alac-encode-m4a-dungeon,mp4-classic;alac,encode,Full FFmpeg Samples Dungeon stereo PCM16 to ALAC M4A with exact PCM and sample times,FFmpeg 6.1.1 ALAC,ordinary,results/2026-12-10-alac-encode/README.md

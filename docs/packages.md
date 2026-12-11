@@ -37,7 +37,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures and compressed chunks |
 | `Mediana.Containers.Matroska` | [Indexed MKV/MKA/WebM reading and packet mapping for AVC, HEVC, AV1, VP8/VP9, AAC, MP3, AC-3, Opus, Vorbis and FLAC](matroska-ebml.md) |
 | `Mediana.Containers.Mp3` | MPEG Layer III frames, ID3 text and original pictures, Xing/Info and coded timing |
-| `Mediana.Containers.Mp4` | MP4/MOV/M4A metadata and packet reading, original cover art, and classic and fragmented MP4 writing for AVC, HEVC, AV1 and AAC |
+| `Mediana.Containers.Mp4` | MP4/MOV/M4A metadata and packet reading, original cover art, classic MP4 writing for AVC, HEVC, AV1, AAC and ALAC, and fragmented MP4 writing for AVC, HEVC, AV1 and AAC |
 | `Mediana.Containers.MpegTs` | MPEG-TS, MPEG-PS and MPEG-2 elementary video input, plus a single-program AVC/AAC/MP3 transport-stream writer |
 | `Mediana.Containers.Ogg` | Ogg Theora/Opus/Vorbis packets, comments, granule clocks and indexed seek ([API](ogg-reading.md)) |
 | `Mediana.Containers.Wave` | Sequential RIFF/WAVE integer/float PCM, G.711 A-law and μ-law, IMA ADPCM and Microsoft ADPCM reading |
@@ -49,7 +49,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | --- | --- |
 | `Mediana.Codecs.Aac` | AAC-LC decoding through 7.1 wide, HE-AAC with SBR and parametric stereo, and mono/stereo AAC-LC encoding ([encoding](aac-encoding.md), [HE-AAC](he-aac-decoding.md)) |
 | `Mediana.Codecs.Ac3` | Managed AC-3/E-AC-3 transforms, coupling, spectral extension, transient processing and dependent channels ([API](../src/Mediana.Codecs.Ac3/README.md)) |
-| `Mediana.Codecs.Alac` | Managed Apple Lossless decoding, M4A metadata and indexed seeking; [details](alac.md) |
+| `Mediana.Codecs.Alac` | Managed Apple Lossless decoding and mono/stereo signed PCM encoding, M4A metadata and indexed seeking. [Details](alac.md) |
 | `Mediana.Codecs.Dts` | Managed DTS Core decoding, MKV metadata and indexed seeking; [details](dts.md) |
 | `Mediana.Codecs.Flac` | Lossless FLAC PCM, predictors/Rice, stereo decorrelation and frame CRC |
 | `Mediana.Codecs.Mp3` | MPEG-1/2/2.5 Layer III to float32 PCM, all standard rates, mono/stereo and joint stereo |
