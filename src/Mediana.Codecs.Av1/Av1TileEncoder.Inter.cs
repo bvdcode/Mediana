@@ -17,9 +17,11 @@ namespace Mediana.Codecs.Av1
             Av1MotionCandidates candidates = new(storage, motionBlocks, sequence, header, bounds, null, row, column, BlockSide, BlockSide, 1);
             candidates.Build();
             Av1MotionCandidate nearest = candidates[0];
+            Av1EncoderMotionPredictors predictors = new(nearest, candidates.Count > 1 ? candidates[1] : default);
             Av1MotionBlock motion = Av1EncoderMotionSearch.Select(samples, referencePixels, sequence, column * 4, row * 4,
-                nearest, acStep, intraCost, prediction);
-            int drl = candidates.Count > 1 ? candidates.DrlContext(0) : -1;
+                predictors, acStep, intraCost, prediction);
+            int index = motion.Mode == Av1EncoderMotionSearch.NearMode ? 1 : 0;
+            int drl = candidates.Count > index + 1 ? candidates.DrlContext(index) : -1;
             return new(motion, nearest, candidates.NewContext, candidates.ZeroContext, candidates.ReferenceContext, drl);
         }
 
@@ -58,20 +60,27 @@ namespace Mediana.Codecs.Av1
                 symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.ZeroMvOffset + decision.ZeroContext * 3, 3), global ? 0 : 1);
                 if (!global)
                 {
-                    symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.RefMvOffset + decision.ReferenceContext * 3, 3), 0);
+                    bool near = mode == Av1EncoderMotionSearch.NearMode;
+                    symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.RefMvOffset + decision.ReferenceContext * 3, 3), near ? 1 : 0);
+                    if (near) { WriteFirstDynamicReference(decision.DrlContext); }
                 }
                 return;
             }
-            if (decision.DrlContext >= 0)
-            {
-                symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.DrlOffset + decision.DrlContext * 3, 3), 0);
-            }
+            WriteFirstDynamicReference(decision.DrlContext);
             int deltaY = decision.Motion.Row - decision.Predictor.Row;
             int deltaX = decision.Motion.Column - decision.Predictor.Column;
             int joint = (deltaY == 0 ? 0 : 2) + (deltaX == 0 ? 0 : 1);
             symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.MvJointOffset, 5), joint);
             if (deltaY != 0) { WriteMotionComponent(deltaY, 0); }
             if (deltaX != 0) { WriteMotionComponent(deltaX, 1); }
+        }
+
+        private void WriteFirstDynamicReference(int context)
+        {
+            if (context >= 0)
+            {
+                symbols.WriteSymbol(probabilities.Slice(Av1DefaultCdfs.DrlOffset + context * 3, 3), 0);
+            }
         }
 
         private void WriteMotionComponent(int delta, int component)

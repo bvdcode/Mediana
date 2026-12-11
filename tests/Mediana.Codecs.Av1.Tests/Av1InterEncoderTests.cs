@@ -12,11 +12,13 @@ namespace Mediana.Codecs.Av1.Tests
     public class Av1InterEncoderTests
     {
         [Theory]
-        [InlineData(2, 0)]
-        [InlineData(-2, 0)]
-        [InlineData(0, 2)]
-        [InlineData(0, -2)]
-        public void FindsQuarterSampleMotionAndReturnsTheExactPrediction(int column, int row)
+        [InlineData(2, 0, false)]
+        [InlineData(-2, 0, false)]
+        [InlineData(0, 2, false)]
+        [InlineData(0, -2, false)]
+        [InlineData(24, -16, true)]
+        [InlineData(-18, 26, true)]
+        public void FindsMotionAndReturnsTheExactPrediction(int column, int row, bool hasNear)
         {
             Av1SequenceHeader geometry = default(Av1SequenceHeader) with { Width = 64, Height = 64, Monochrome = true, BitDepth = 8 };
             byte[] reference = new byte[geometry.SampleCount];
@@ -35,10 +37,11 @@ namespace Mediana.Codecs.Av1.Tests
             Av1MotionBlock translated = new() { Column = column, Row = row };
             Av1MotionCompensation.PredictUnscaled(samples, geometry, reference, 0, xOffset, yOffset, 8, 8, translated);
 
-            Av1MotionBlock found = Av1EncoderMotionSearch.Select(samples, reference, geometry, xOffset, yOffset, default,
+            Av1EncoderMotionPredictors predictors = hasNear ? new(new(16, 8, 640), new(row, column, 620)) : default;
+            Av1MotionBlock found = Av1EncoderMotionSearch.Select(samples, reference, geometry, xOffset, yOffset, predictors,
                 quantizerStep: 8, intraCost: 4096, prediction);
 
-            Assert.Equal(Av1EncoderMotionSearch.NewMode, found.Mode);
+            Assert.Equal(hasNear ? Av1EncoderMotionSearch.NearMode : Av1EncoderMotionSearch.NewMode, found.Mode);
             Assert.Equal(column, found.Column);
             Assert.Equal(row, found.Row);
             Assert.True(samples.SequenceEqual(prediction));

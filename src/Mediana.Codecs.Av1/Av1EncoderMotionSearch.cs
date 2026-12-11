@@ -17,12 +17,14 @@ namespace Mediana.Codecs.Av1
         private const int QuarterSample = VectorUnit / 4;
         private const int SearchRadius = 16;
         internal const int NearestMode = 13;
+        internal const int NearMode = 14;
         internal const int GlobalMode = 15;
         internal const int NewMode = 16;
 
         internal static Av1MotionBlock Select(ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry,
-            int x, int y, Av1MotionCandidate nearest, int quantizerStep, int intraCost, Span<byte> prediction)
+            int x, int y, Av1EncoderMotionPredictors predictors, int quantizerStep, int intraCost, Span<byte> prediction)
         {
+            Av1MotionCandidate nearest = predictors.Nearest;
             int predictionX = nearest.Column / VectorUnit;
             int predictionY = nearest.Row / VectorUnit;
             int lambda = Math.Max(1, quantizerStep / 8);
@@ -32,12 +34,25 @@ namespace Mediana.Codecs.Av1
             if (predictionX != 0 || predictionY != 0)
             {
                 int nearestCost = Sad(block, reference, geometry, x + predictionX, y + predictionY) +
-                    VectorCost(predictionX * VectorUnit, predictionY * VectorUnit, nearest, lambda);
+                    VectorCost(predictionX * VectorUnit, predictionY * VectorUnit, predictors, lambda);
                 if (nearestCost < bestCost)
                 {
                     bestX = predictionX;
                     bestY = predictionY;
                     bestCost = nearestCost;
+                }
+            }
+            Av1MotionCandidate near = predictors.Near;
+            if (predictors.HasDistinctNear && !HasFraction(near.Column, near.Row) && bestCost > lambda * 3)
+            {
+                int nearX = near.Column / VectorUnit;
+                int nearY = near.Row / VectorUnit;
+                int nearCost = Sad(block, reference, geometry, x + nearX, y + nearY) + lambda * 3;
+                if (nearCost < bestCost)
+                {
+                    bestX = nearX;
+                    bestY = nearY;
+                    bestCost = nearCost;
                 }
             }
             if (bestCost > lambda * 2)
@@ -57,7 +72,7 @@ namespace Mediana.Codecs.Av1
                         int dy = centerY + directions[direction + 1] * step;
                         if (dx < minX || dx > maxX || dy < minY || dy > maxY) { continue; }
                         int cost = Sad(block, reference, geometry, x + dx, y + dy) +
-                            VectorCost(dx * VectorUnit, dy * VectorUnit, nearest, lambda);
+                            VectorCost(dx * VectorUnit, dy * VectorUnit, predictors, lambda);
                         if (cost < bestCost)
                         {
                             bestCost = cost;
@@ -72,13 +87,13 @@ namespace Mediana.Codecs.Av1
             Span<byte> fractionalPrediction = stackalloc byte[BlockSide * BlockSide];
             if (bestCost > lambda * 3)
             {
-                Refine(block, reference, geometry, x, y, nearest, lambda, fractionalPrediction, ref column, ref row, ref bestCost);
+                Refine(block, reference, geometry, x, y, predictors, lambda, fractionalPrediction, ref column, ref row, ref bestCost);
             }
             if (bestCost > intraCost + lambda * 2)
             {
                 return new() { Width = 2, Height = 2 };
             }
-            Av1MotionBlock motion = CreateMotion(column, row, nearest);
+            Av1MotionBlock motion = CreateMotion(column, row, predictors);
             if (HasFraction(column, row))
             {
                 fractionalPrediction.CopyTo(prediction);
@@ -91,7 +106,7 @@ namespace Mediana.Codecs.Av1
         }
 
         private static void Refine(ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry,
-            int x, int y, Av1MotionCandidate nearest, int lambda, Span<byte> prediction, ref int column, ref int row, ref int bestCost)
+            int x, int y, Av1EncoderMotionPredictors predictors, int lambda, Span<byte> prediction, ref int column, ref int row, ref int bestCost)
         {
             int candidateColumn = column;
             int candidateRow = row;
@@ -106,7 +121,7 @@ namespace Mediana.Codecs.Av1
                     int dx = centerColumn + directions[direction] * step;
                     int dy = centerRow + directions[direction + 1] * step;
                     int cost = Av1EncoderBilinearSad.Measure(block, reference, geometry, x, y, dx, dy) +
-                        VectorCost(dx, dy, nearest, lambda);
+                        VectorCost(dx, dy, predictors, lambda);
                     if (cost < proxy)
                     {
                         candidateColumn = dx;
@@ -119,7 +134,7 @@ namespace Mediana.Codecs.Av1
             Span<byte> filtered = stackalloc byte[BlockSide * BlockSide];
             if (candidateColumn != column || candidateRow != row)
             {
-                int cost = FractionalCost(block, reference, geometry, x, y, candidateColumn, candidateRow, nearest, lambda, filtered);
+                int cost = FractionalCost(block, reference, geometry, x, y, candidateColumn, candidateRow, predictors, lambda, filtered);
                 if (cost < bestCost)
                 {
                     column = candidateColumn;
@@ -128,51 +143,74 @@ namespace Mediana.Codecs.Av1
                     filtered.CopyTo(prediction);
                 }
             }
-            if (HasFraction(nearest.Column, nearest.Row) &&
-                (nearest.Column != candidateColumn || nearest.Row != candidateRow))
+            Av1MotionCandidate nearest = predictors.Nearest;
+            CheckFractional(nearest, candidateColumn, candidateRow, block, reference, geometry, x, y, predictors, lambda,
+                filtered, prediction, ref column, ref row, ref bestCost);
+            if (predictors.HasDistinctNear)
             {
-                int cost = FractionalCost(block, reference, geometry, x, y, nearest.Column, nearest.Row, nearest, lambda, filtered);
-                if (cost < bestCost)
-                {
-                    column = nearest.Column;
-                    row = nearest.Row;
-                    bestCost = cost;
-                    filtered.CopyTo(prediction);
-                }
+                CheckFractional(predictors.Near, candidateColumn, candidateRow, block, reference, geometry, x, y, predictors, lambda,
+                    filtered, prediction, ref column, ref row, ref bestCost);
+            }
+        }
+
+        private static void CheckFractional(Av1MotionCandidate candidate, int checkedColumn, int checkedRow,
+            ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry, int x, int y,
+            Av1EncoderMotionPredictors predictors, int lambda, Span<byte> filtered, Span<byte> prediction,
+            ref int column, ref int row, ref int bestCost)
+        {
+            if (!HasFraction(candidate.Column, candidate.Row) || (candidate.Column == checkedColumn && candidate.Row == checkedRow))
+            {
+                return;
+            }
+            int cost = FractionalCost(block, reference, geometry, x, y, candidate.Column, candidate.Row, predictors, lambda, filtered);
+            if (cost < bestCost)
+            {
+                column = candidate.Column;
+                row = candidate.Row;
+                bestCost = cost;
+                filtered.CopyTo(prediction);
             }
         }
 
         private static int FractionalCost(ReadOnlySpan<byte> block, ReadOnlySpan<byte> reference, Av1SequenceHeader geometry,
-            int x, int y, int column, int row, Av1MotionCandidate nearest, int lambda, Span<byte> prediction)
+            int x, int y, int column, int row, Av1EncoderMotionPredictors predictors, int lambda, Span<byte> prediction)
         {
             Av1MotionCompensation.PredictUnscaled(prediction, geometry, reference, 0, x, y, BlockSide, BlockSide,
-                CreateMotion(column, row, nearest));
-            return InteriorSad(block, prediction, BlockSide) + VectorCost(column, row, nearest, lambda);
+                CreateMotion(column, row, predictors));
+            return InteriorSad(block, prediction, BlockSide) + VectorCost(column, row, predictors, lambda);
         }
 
         private static bool HasFraction(int column, int row) => ((column | row) & (VectorUnit - 1)) != 0;
 
-        private static Av1MotionBlock CreateMotion(int column, int row, Av1MotionCandidate nearest)
+        private static Av1MotionBlock CreateMotion(int column, int row, Av1EncoderMotionPredictors predictors)
         {
-            int mode = column == 0 && row == 0 ? GlobalMode
-                : column == nearest.Column && row == nearest.Row ? NearestMode : NewMode;
             return new Av1MotionBlock
             {
                 Reference = 1,
                 Width = 2,
                 Height = 2,
-                Mode = (byte)mode,
+                Mode = (byte)MotionMode(column, row, predictors),
                 Column = column,
                 Row = row
             };
         }
 
-        private static int VectorCost(int column, int row, Av1MotionCandidate nearest, int lambda)
+        private static int MotionMode(int column, int row, Av1EncoderMotionPredictors predictors)
         {
-            if (column == 0 && row == 0) { return lambda; }
-            if (column == nearest.Column && row == nearest.Row) { return lambda * 2; }
-            return lambda * (4 + MagnitudeBits(column - nearest.Column) + MagnitudeBits(row - nearest.Row));
+            if ((column | row) == 0) { return GlobalMode; }
+            if (column == predictors.Nearest.Column && row == predictors.Nearest.Row) { return NearestMode; }
+            return column == predictors.Near.Column && row == predictors.Near.Row ? NearMode : NewMode;
         }
+
+        private static int VectorCost(int column, int row, Av1EncoderMotionPredictors predictors, int lambda)
+            => lambda * (MotionMode(column, row, predictors) switch
+            {
+                GlobalMode => 1,
+                NearestMode => 2,
+                NearMode => 3,
+                NewMode => 4 + MagnitudeBits(column - predictors.Nearest.Column) + MagnitudeBits(row - predictors.Nearest.Row),
+                _ => throw new InvalidOperationException("The AV1 encoder motion mode is invalid.")
+            });
 
         private static int MagnitudeBits(int value) => BitOperations.Log2((uint)(Math.Abs(value) / VectorUnit) + 1);
 
