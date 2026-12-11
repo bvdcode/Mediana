@@ -310,13 +310,16 @@
     <ProjectReference Include="../../src/Mediana.Codecs.Ac3/Mediana.Codecs.Ac3.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Av1/Mediana.Codecs.Av1.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
+    <ProjectReference Include="../../src/Mediana.Containers.Ivf/Mediana.Containers.Ivf.csproj" />
     <Compile Include="../Shared/Av1ContainerTestInput.cs" Link="Av1ContainerTestInput.cs" />
+    <Compile Include="../Shared/IvfTestInput.cs" Link="IvfTestInput.cs" />
     <Compile Include="../Shared/Av1PictureSequenceTestInput.cs" Link="Av1PictureSequenceTestInput.cs" />
     <Compile Include="../Shared/Av1GrainDisplayTestInput.cs" Link="Av1GrainDisplayTestInput.cs" />
     <Compile Include="../Shared/Av1SuperResolutionTestInput.cs" Link="Av1SuperResolutionTestInput.cs" />
     <Compile Include="../Shared/Av1Main10TestInput.cs" Link="Av1Main10TestInput.cs" />
     <Compile Include="../Shared/Av1Main10ContainerTestInput.cs" Link="Av1Main10ContainerTestInput.cs" />
     <None Include="../Mediana.Codecs.Av1.Tests/Data/main10Default.mp4;../Mediana.Codecs.Av1.Tests/Data/main10Default.mkv" Link="Data/Av1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Mediana.Codecs.Av1.Tests/Data/yuvNoise32.obu" Link="Data/Av1/yuvNoise32.obu" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Av1.Tests/Data/main10*.obu;../Mediana.Codecs.Av1.Tests/Data/main10*.sha256" Link="Data/Av1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Av1.Tests/Data/superres*.obu;../Mediana.Codecs.Av1.Tests/Data/superres*.sha256" Link="Data/Av1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Av1.Tests/Data/grain*.obu;../Mediana.Codecs.Av1.Tests/Data/grain*.sha256" Link="Data/Av1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
