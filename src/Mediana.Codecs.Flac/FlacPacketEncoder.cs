@@ -14,14 +14,15 @@ namespace Mediana.Codecs.Flac
         private const int SideRight = 9;
         private const int MidSide = 10;
 
-        internal static int ScratchBytes(FlacConfiguration configuration) => checked((1 + PlaneCount(configuration.ChannelCount)) *
-            configuration.MaximumBlockSize * sizeof(long));
+        internal static int ScratchBytes(FlacConfiguration configuration, bool linearPrediction) =>
+            checked((1 + PlaneCount(configuration.ChannelCount) * (linearPrediction ? 2 : 1)) *
+                configuration.MaximumBlockSize * sizeof(long));
 
         internal static int MaximumBytes(FlacConfiguration configuration, int samples) => FlacFrameHeader.MaximumHeaderBytes +
             sizeof(ushort) + configuration.ChannelCount * (1 + ((samples * configuration.BitsPerSample + 7) >> 3));
 
         internal static int Write(ReadOnlySpan<byte> pcm, int samples, int frameNumber, int storageBytes, FlacConfiguration config,
-            Span<long> scratch, Span<byte> destination, CancellationToken token)
+            Span<long> scratch, Span<byte> destination, bool linearPrediction, CancellationToken token)
         {
             int channels = config.ChannelCount;
             int planes = PlaneCount(channels);
@@ -40,10 +41,16 @@ namespace Mediana.Codecs.Flac
             }
 
             Span<FlacSubframePlan> plans = stackalloc FlacSubframePlan[planes];
+            int coefficientSlots = linearPrediction ? FlacLinearPredictor.MaximumOrder : 0;
+            int residualSlots = linearPrediction ? samples : 0;
+            Span<int> coefficients = stackalloc int[planes * coefficientSlots];
+            Span<long> linearResiduals = scratch.Slice(samples * (planes + 1), planes * residualSlots);
             for (int plane = 0; plane < planes; plane++)
             {
                 int depth = config.BitsPerSample + (channels == 2 && plane == 3 ? 1 : 0);
-                plans[plane] = FlacSubframeEncoder.Plan(planar.Slice(plane * samples, samples), depth, residual, token);
+                plans[plane] = FlacSubframeEncoder.Plan(planar.Slice(plane * samples, samples), depth, residual,
+                    coefficients.Slice(plane * coefficientSlots, coefficientSlots),
+                    linearResiduals.Slice(plane * residualSlots, residualSlots), token);
             }
             int assignment = channels == 2 ? ChooseStereo(plans) : channels - 1;
             int header = FlacFrameHeader.WriteFixed(destination, config, samples, assignment, frameNumber);
@@ -56,7 +63,9 @@ namespace Mediana.Codecs.Flac
                     (MidSide, 0) => 2,
                     _ => channel
                 };
-                FlacSubframeEncoder.Write(ref bits, planar.Slice(plane * samples, samples), plans[plane], token);
+                FlacSubframeEncoder.Write(ref bits, planar.Slice(plane * samples, samples), plans[plane],
+                    coefficients.Slice(plane * coefficientSlots, coefficientSlots),
+                    linearResiduals.Slice(plane * residualSlots, residualSlots), token);
             }
             int payload = bits.FinishByteAligned();
             if (payload == 0) { throw new InvalidOperationException("FLAC payload exceeded its reserved capacity."); }

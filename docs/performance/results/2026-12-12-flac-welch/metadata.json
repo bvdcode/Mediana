@@ -1,0 +1,74 @@
+{
+  "builds": {
+    "baseline": {
+      "revision": "acb7d091",
+      "executable_sha256": "19742cfe30bc244df82ee0b5389c05e2cf228b3c51c4327edd08f9ecc14b3ae9"
+    },
+    "welch": {
+      "revision": "720ef287",
+      "executable_sha256": "3d55c617ebf25bb121468a312c70e01188bd71decf6b6545433ae77ec5e52c85"
+    }
+  },
+  "sdk": "11.0.100",
+  "target": "Linux x64 Release Native AOT",
+  "reference": "FFmpeg 6.1.1 FLAC",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpus": [
+    2
+  ],
+  "smt_sibling": 3,
+  "reference_threads": 1,
+  "encode_repetitions": 8,
+  "encode_order": "Rotating reference, matched reference, Mediana before, Mediana Welch",
+  "decode_repetitions": 5,
+  "decode_order": "Alternating reference and Mediana",
+  "timed_storage": "RAM-backed files",
+  "wav_preparation": "ffmpeg -nostdin -v error -xerror -threads 1 -i SOURCE -map 0:a:0 -map_metadata -1 -c:a pcm_s16le|pcm_s32le -threads:a 1 -fflags +bitexact INPUT.wav",
+  "reference_encode": "ffmpeg -nostdin -v error -xerror -threads 1 -i INPUT.wav -map 0:a:0 -map_metadata -1 -c:a flac -threads:a 1 -compression_level 5 -metadata_header_padding 0 -fflags +bitexact OUTPUT.flac",
+  "matched_reference_options": [
+    "-frame_size",
+    "4096",
+    "-max_partition_order",
+    "2"
+  ],
+  "reference_ablation_options": {
+    "default": [],
+    "partition-2": [
+      "-max_partition_order",
+      "2"
+    ],
+    "fixed": [
+      "-lpc_type",
+      "fixed",
+      "-max_prediction_order",
+      "4"
+    ],
+    "fixed-partition-2": [
+      "-lpc_type",
+      "fixed",
+      "-max_prediction_order",
+      "4",
+      "-max_partition_order",
+      "2"
+    ],
+    "block-4096": [
+      "-frame_size",
+      "4096"
+    ],
+    "block-4096-partition-2": [
+      "-frame_size",
+      "4096",
+      "-max_partition_order",
+      "2"
+    ],
+    "block-4096-order-search": [
+      "-frame_size",
+      "4096",
+      "-prediction_order_method",
+      "search"
+    ]
+  },
+  "mediana_encode": "Mediana.OperationComparison flac-lpc-encode INPUT.wav OUTPUT.flac PRECISION",
+  "reference_decode": "ffmpeg -nostdin -v error -xerror -threads 1 -i INPUT.flac -map 0:a:0 -c:a pcm_s32le -threads:a 1 -f s32le OUTPUT.s32",
+  "mediana_decode": "Mediana.OperationComparison audio-corpus-s32 INPUT.flac OUTPUT.s32 0"
+}

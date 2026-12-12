@@ -6,7 +6,7 @@
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| <a id="flac-codec"></a>`flac-codec` | FLAC — Lossless sample coding | .flac | D ◐ · E ◐ | A | Decodes fixed/LPC predictors and encodes signed PCM with fixed prediction. Supports Rice residuals, stereo assignments and frame CRC. [flac](sources.md#flac) | [Audio codec and processing performance (12)](../performance/audio.md#flac-track) |
+| <a id="flac-codec"></a>`flac-codec` | FLAC — Lossless sample coding | .flac | D ◐ · E ◐ | A | Decodes fixed and linear predictors. Encodes signed PCM with fixed and optional linear prediction, Rice residuals, stereo assignments and frame CRC. [flac](sources.md#flac) | [Audio codec and processing performance (60)](../performance/audio.md#flac-track) |
 | <a id="alac"></a>`alac` | Apple Lossless — ALAC sample coding | — | D ◐ · E ◐ | A | Managed decoding and mono/stereo signed16 and signed32 encoding. [API](../alac.md). [alac](sources.md#alac) | [Audio codec and processing performance (3)](../performance/audio.md#alac-decode-m4a) |
 | <a id="wavpack-lossless"></a>`wavpack-lossless` | WavPack — Lossless coding | .wv | D □ · E □ | B | [wavpack](sources.md#wavpack) | — |
 | <a id="wavpack-hybrid"></a>`wavpack-hybrid` | WavPack — Hybrid lossy/correction streams | .wv .wvc | D □ · E □ | B | [wavpack](sources.md#wavpack) | — |

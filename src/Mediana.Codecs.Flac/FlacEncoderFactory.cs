@@ -18,6 +18,8 @@ namespace Mediana.Codecs.Flac
 
         public string ImplementationId => "mediana.flac.encoder";
         public string CodecId => FlacConfiguration.CodecId;
+        /// <summary>Evaluates a linear predictor as an additional candidate for smaller encoded frames.</summary>
+        public bool EnableLinearPrediction { get; init; }
 
         public IMediaEncoder<AudioFrame> Create(AudioFormat format, TimeBase timeBase, MediaBufferAllocator allocator, int streamIndex = 0)
         {
@@ -49,7 +51,7 @@ namespace Mediana.Codecs.Flac
                 throw new NotSupportedException("FLAC encoding requires the default FLAC channel order.");
             }
             EncodedStreamInfo stream = new(streamIndex, MediaKind.Audio, CodecId, StreamFormats.FlacFrame, timeBase, information);
-            return new FlacEncoder(format, configuration, stream, allocator);
+            return new FlacEncoder(format, configuration, stream, allocator, EnableLinearPrediction);
         }
     }
 }

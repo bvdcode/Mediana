@@ -1,0 +1,79 @@
+{
+  "source_revision": "5e86ffc993180d0f6fc9f230535fa674c29e9c37",
+  "executable_sha256": "d7c276314774afec5509c66fdeb307fbee6b5e9041cf8182df300784f8afe2ef",
+  "sdk": "11.0.100",
+  "cpu_model": "Intel Core i5-12450H",
+  "target": "Linux x64 Release Native AOT",
+  "logical_cpus": [
+    2
+  ],
+  "reference": "FFmpeg 6.1.1 HuffYUV",
+  "reference_threads": 1,
+  "process_repetitions": 3,
+  "run_orders": [
+    [
+      "alternative",
+      "mediana"
+    ],
+    [
+      "mediana",
+      "alternative"
+    ],
+    [
+      "alternative",
+      "mediana"
+    ]
+  ],
+  "input_storage": "tmpfs",
+  "output_storage": "tmpfs",
+  "inputs": {
+    "yuv-v1": {
+      "source_name": "yuv_v1.avi",
+      "input_sha256": "54f6d3aaed1814c449e08347e4776dfd12be61e0406493989db41243dcc5e542",
+      "input_bytes": 927744,
+      "frames": 42
+    },
+    "rgb-v1": {
+      "source_name": "rgb_v1.avi",
+      "input_sha256": "3074dabfd4e8fd4e06794b6f0e89b0a9aba9806057a271b1df0ea93071df698f",
+      "input_bytes": 1556480,
+      "frames": 42
+    },
+    "yuv-gradient": {
+      "source_name": "yuv_predgrad.avi",
+      "input_sha256": "d6ea5322e1ab0c59168fef1d2d2e7ee786f9ee7ae30ee419718fd774fbb858f1",
+      "input_bytes": 784384,
+      "frames": 42
+    },
+    "yuv-field-median": {
+      "source_name": "huffyuv_sample.avi",
+      "input_sha256": "e15a1a370b38b9f0493a97288e1f8f14ce407f2d891aac39a36ac7964c4dacc9",
+      "input_bytes": 13020008,
+      "frames": 126
+    },
+    "rgb-plain": {
+      "source_name": "rgb_predleftnodecorr.avi",
+      "input_sha256": "153652b7b340bdf761a263d5f98109d6a1bb513ec320fb2aaf449bab14007455",
+      "input_bytes": 1603584,
+      "frames": 42
+    },
+    "rgb-gradient": {
+      "source_name": "rgb_predgrad.avi",
+      "input_sha256": "7f12e30d49c2819b46ecae721643da506f7b6228f2882bb3d402341f91830e65",
+      "input_bytes": 1144832,
+      "frames": 42
+    },
+    "rgba-field": {
+      "source_name": "camera2_hfyu32.avi",
+      "input_sha256": "e858e7577911f8773c9d2ac20a16fef0b89bdb7fca9e1c9dbda1665fa9a5e585",
+      "input_bytes": 11025120,
+      "frames": 30
+    },
+    "yuv-720p": {
+      "source_name": "huffyuv-yuv-720p.avi",
+      "input_sha256": "84f668b724e49753f81a38f467102e14820189a1fb4b52b404388596830277f7",
+      "input_bytes": 156730022,
+      "frames": 300
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "samples_per_channel": 4101,
+  "final_block_samples": 5,
+  "precision": 32,
+  "channels": 2,
+  "decoded_bytes": 32808,
+  "exact_s32le_sha256": "2a34068ead334a4051513dc8e1c47b87ab884263875a6214c6b13826ff593de0",
+  "ffmpeg_and_mediana_decode_exact": true,
+  "outputs": {
+    "baseline": {
+      "bytes": 14052,
+      "sha256": "8a94c9b28115f14b4d95f9a562e118a12ab1f47b14eea6bbb8553abcd17c96e1",
+      "first_frame_channel_assignment": 10
+    },
+    "welch": {
+      "bytes": 11820,
+      "sha256": "b0f202247243d84db81fb878b1c9ba841800b37595a2b52002e30fa17df155d9",
+      "first_frame_channel_assignment": 10
+    }
+  }
+}

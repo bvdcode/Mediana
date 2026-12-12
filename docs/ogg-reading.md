@@ -76,6 +76,8 @@ source samples to be left-aligned with zero padding. The encoder selects
 constant, verbatim or fixed-prediction subframes, partitions Rice residuals
 and chooses a stereo assignment per frame. It emits independent, checksummed
 frames with up to 4,096 samples. The last frame carries its exact sample count.
+Set `EnableLinearPrediction` on the encoder factory to evaluate a linear
+predictor in addition to the fixed predictors.
 
 Create `OggWriterFactory` with the encoder's stream declaration and use
 `MediaOperations.EncodeAudioAsync` with a sample-exact PCM reader. The muxer
@@ -86,3 +88,6 @@ writable destination. An explicit serial number makes the file reproducible.
 The streaming encoder leaves the STREAMINFO total and MD5 unspecified. The
 last Ogg granule records the exact number of samples.
 [Independent PCM checks and performance](performance/results/2026-12-10-flac-ogg-encode/README.md)
+
+Use [the native FLAC writer](audio-guide.md#writing-native-flac) to produce a
+`.flac` file with the same encoder.

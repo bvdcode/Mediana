@@ -2,20 +2,14 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
-using Mediana.Core.Timing;
 using Mediana.Formats.Audio;
 
 namespace Mediana.Containers.Ogg
 {
     internal class OggFlacWriter(EncodedStreamInfo stream, FlacConfiguration configuration, OggPageWriter pages) : IContainerWriter
     {
-        private readonly TimeBase sampleClock = new(1, configuration.SampleRate);
+        private readonly FlacPacketSequence sequence = new(stream.StreamIndex, configuration);
         private MediaPacket? pending;
-        private MediaTimestamp? origin;
-        private long samples;
-        private long frames;
-        private bool? variableBlocks;
-        private bool shortFixedBlock;
         private bool completed;
         private bool disposed;
         private bool faulted;
@@ -29,8 +23,7 @@ namespace Mediana.Containers.Ogg
                 EnsureOpen();
                 ArgumentNullException.ThrowIfNull(packet);
                 cancellationToken.ThrowIfCancellationRequested();
-                FlacFrameHeader frame = Validate(packet);
-                long end = checked(samples + frame.BlockSize);
+                FlacFrameHeader frame = sequence.Validate(packet, out long end);
                 MediaPacket? next = packet.Retain();
                 bool written = false;
                 try
@@ -41,16 +34,12 @@ namespace Mediana.Containers.Ogg
                     }
                     else
                     {
-                        await pages.WritePacketAsync(pending.Data, samples, false, false, cancellationToken).ConfigureAwait(false);
+                        await pages.WritePacketAsync(pending.Data, sequence.Samples, false, false, cancellationToken).ConfigureAwait(false);
                         pending.Dispose();
                     }
                     pending = next;
                     next = null;
-                    origin ??= packet.PresentationTime;
-                    variableBlocks ??= frame.VariableBlockSize;
-                    shortFixedBlock = !frame.VariableBlockSize && frame.BlockSize < configuration.MaximumBlockSize;
-                    samples = end;
-                    frames++;
+                    sequence.Advance(packet.PresentationTime, frame, end);
                     written = true;
                 }
                 finally
@@ -60,31 +49,6 @@ namespace Mediana.Containers.Ogg
                 }
             }
             finally { Exit(); }
-        }
-
-        private FlacFrameHeader Validate(MediaPacket packet)
-        {
-            if (packet.StreamIndex != stream.StreamIndex || packet.PresentationTime is not MediaTimestamp time ||
-                packet.DecodeTime is MediaTimestamp decode && decode != time || packet.Duration is not MediaDuration duration)
-            {
-                throw new InvalidDataException("An Ogg FLAC packet requires its stream index, presentation time and duration.");
-            }
-            MediaTimestamp start = origin ?? time;
-            TimeBase common = TimeBase.Common(sampleClock, start.TimeBase, time.TimeBase);
-            long relative = checked(time.Rescale(common, TimestampRounding.TowardZero).Value - start.Rescale(common, TimestampRounding.TowardZero).Value);
-            if (new MediaTimestamp(relative, common) != new MediaTimestamp(samples, sampleClock) ||
-                !FlacFrameHeader.TryRead(packet.Data.Span, configuration, out FlacFrameHeader frame) ||
-                packet.Data.Length - frame.ByteLength < 3 ||
-                new MediaTimestamp(duration.Value, duration.TimeBase) != new MediaTimestamp(frame.BlockSize, sampleClock))
-            {
-                throw new InvalidDataException("Ogg FLAC packets must contain a complete frame on a contiguous sample clock.");
-            }
-            if (frame.Number != (frame.VariableBlockSize ? samples : frames) || shortFixedBlock ||
-                variableBlocks is bool variable && variable != frame.VariableBlockSize)
-            {
-                throw new InvalidDataException("The Ogg FLAC frame numbering or blocking strategy is inconsistent.");
-            }
-            return frame;
         }
 
         private async ValueTask WriteHeadersAsync(CancellationToken token)
@@ -109,15 +73,13 @@ namespace Mediana.Containers.Ogg
             {
                 EnsureOpen();
                 cancellationToken.ThrowIfCancellationRequested();
-                if (pending is null || (configuration.TotalSamples != 0 && configuration.TotalSamples != samples))
-                {
-                    throw new InvalidDataException("The Ogg FLAC sample count differs from the stream declaration or is empty.");
-                }
+                sequence.ValidateComplete();
+                MediaPacket last = pending ?? throw new InvalidOperationException("The last FLAC packet is missing.");
                 bool written = false;
                 try
                 {
-                    await pages.WritePacketAsync(pending.Data, samples, false, true, cancellationToken).ConfigureAwait(false);
-                    pending.Dispose();
+                    await pages.WritePacketAsync(last.Data, sequence.Samples, false, true, cancellationToken).ConfigureAwait(false);
+                    last.Dispose();
                     pending = null;
                     completed = true;
                     written = true;

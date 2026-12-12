@@ -34,7 +34,7 @@ aiff,Audio containers,AIFF,Big-endian integer PCM,container,.aif .aiff,B,aiff,Cu
 aifc,Audio containers,AIFF-C,Compressed / alternate PCM mappings,container,.aifc .aiff,B,aiff,"Current mappings: NONE/twos, supported sowt and float32/64; no general compressed AIFF-C decoder."
 caf,Audio containers,Core Audio Format,Chunked audio container,container,.caf,B,caf,
 au,Audio containers,Sun / NeXT AU,Audio container,container,.au .snd,B,discovery,
-flac-native,Audio containers,FLAC,Native file framing and metadata,container,.flac,A,flac,FLAC codec operation is tracked separately.
+flac-native,Audio containers,FLAC,Native file framing and metadata,container,.flac,A,flac,Reads native framing and metadata. Writes one FLAC stream with a speaker mask and final sample and frame-size totals on seekable output.
 flac-id3v2,Audio containers,FLAC,Native framing with ID3 tags,container,.flac,B,flac;metadata,"Reads native FLAC after ID3v2.3 or ID3v2.4, including supported text and pictures and an optional ID3v1 trailer."
 mp3-file,Audio containers,MP3,Layer III frame stream with metadata,container,.mp3,A,mpeg-audio;metadata,"Writer means framing/metadata and stream copy, not MP3 compression."
 heif-wrapper,Image and texture containers,HEIF,Image item graph and derived items,container,.heif .heic,A,heif,"Current HEIC item graph includes grids, identity, overlays, transforms and alpha."
@@ -251,7 +251,7 @@ dnxhr,"Intra-frame, lossless and raw video",DNxHR,Resolution-independent profile
 dv,"Intra-frame, lossless and raw video",DV,DV25 / DV50 / DV100,video-codec,.avi,C,discovery,Managed 625/50 and 525/60 DV25 Type-2 AVI decoding and indexed seeking. [API](../dv.md).
 ffv1-v1,"Intra-frame, lossless and raw video",FFV1,Version 1 archival coding,video-codec,,B,ffv1,
 ffv1-v3,"Intra-frame, lossless and raw video",FFV1,"Version 3, slices and integrity checks",video-codec,,B,ffv1,Managed 8-bit planar YUV decoding and progressive intra-only encoding with checksummed slices. [API](../matroska-ebml.md#ffv1-video).
-huffyuv,"Intra-frame, lossless and raw video",HuffYUV,Lossless video,video-codec,,C,discovery,
+huffyuv,"Intra-frame, lossless and raw video",HuffYUV,Lossless video,video-codec,,C,discovery,"Classic 1.x and 2.x AVI decoding with 8-bit 4:2:2, RGB and RGBA. [API](../huffyuv.md)."
 utvideo,"Intra-frame, lossless and raw video",Ut Video,Lossless video families,video-codec,,C,discovery,
 ffvhuff,"Intra-frame, lossless and raw video",FFVHUFF,HuffYUV-derived lossless video,video-codec,,C,discovery,
 mjpeg,"Intra-frame, lossless and raw video",Motion JPEG,Independently JPEG-coded video frames,video-codec,,B,jpeg;mpeg-video,Self-contained JPEG and OpenDML AVI1 baseline frames or field pairs. Progressive baseline encoding from straight RGB and full-range JFIF components. [API](../mjpeg.md).
@@ -289,7 +289,7 @@ aac-eld,MPEG audio,AAC-ELD,Enhanced Low Delay,audio-codec,,B,mpeg-audio,
 usac,MPEG audio,USAC / xHE-AAC,Unified speech and audio coding,audio-codec,,B,mpeg-audio,
 mpeg-surround,MPEG audio,MPEG Surround,Spatial audio coding extension,audio-codec,,C,mpeg-audio,
 mpegh-audio,MPEG audio,MPEG-H 3D Audio,Channel/object/scene-based audio,audio-codec,,C,mpeg-audio,
-flac-codec,Lossless and direct-stream audio,FLAC,Lossless sample coding,audio-codec,.flac,A,flac,"Decodes fixed/LPC predictors and encodes signed PCM with fixed prediction. Supports Rice residuals, stereo assignments and frame CRC."
+flac-codec,Lossless and direct-stream audio,FLAC,Lossless sample coding,audio-codec,.flac,A,flac,"Decodes fixed and linear predictors. Encodes signed PCM with fixed and optional linear prediction, Rice residuals, stereo assignments and frame CRC."
 alac,Lossless and direct-stream audio,Apple Lossless,ALAC sample coding,audio-codec,,A,alac,"Managed decoding and mono/stereo signed16 and signed32 encoding. [API](../alac.md)."
 opus-silk,Perceptual and multichannel audio,Opus,SILK speech mode,audio-codec,,A,opus,"Public managed decoder covers SILK speech, DTX and mode transitions with independent PCM references; explicit loss/FEC APIs remain separate."
 opus-celt,Perceptual and multichannel audio,Opus,CELT transform mode,audio-codec,,A,opus,"Public managed 48 kHz Float32 decoding covers CELT, transitions and retained-state recovery with independent libopus references."

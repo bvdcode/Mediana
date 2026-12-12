@@ -32,9 +32,9 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Adts` | Streaming/indexed ADTS transport reading, CRC, multiple AAC blocks and exact core sample clocks |
 | `Mediana.Containers.Aiff` | Sequential mono/stereo AIFF and AIFF-C PCM and Apple IMA4 reading |
 | `Mediana.Containers.Asf` | ASF/WMV audio and video media objects with native header metadata |
-| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/MJPEG/MPEG-4 Visual/PCM input ([API](avi.md)) |
+| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/HuffYUV/MJPEG/MPEG-4 Visual/PCM input ([API](avi.md)) |
 | `Mediana.Containers.Av1` | Forward-only AV1 Annex B and low-overhead OBU input ([API](av1-container-mapping.md#elementary-av1)) |
-| `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures and compressed chunks |
+| `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures, compressed chunks and a single-stream writer |
 | `Mediana.Containers.Matroska` | [Indexed MKV/MKA/WebM reading and packet mapping for AVC, HEVC, AV1, VP8/VP9, AAC, MP3, AC-3, Opus, Vorbis and FLAC](matroska-ebml.md) |
 | `Mediana.Containers.Mp3` | MPEG Layer III frames, ID3 text and original pictures, Xing/Info and coded timing |
 | `Mediana.Containers.Mp4` | MP4/MOV/M4A metadata and packet reading, original cover art, classic MP4 writing for AVC, HEVC, AV1, AAC and ALAC, and fragmented MP4 writing for AVC, HEVC, AV1 and AAC |
@@ -51,7 +51,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Ac3` | Managed AC-3/E-AC-3 transforms, coupling, spectral extension, transient processing and dependent channels ([API](../src/Mediana.Codecs.Ac3/README.md)) |
 | `Mediana.Codecs.Alac` | Managed Apple Lossless decoding and mono/stereo signed PCM encoding, M4A metadata and indexed seeking. [Details](alac.md) |
 | `Mediana.Codecs.Dts` | Managed DTS Core decoding, MKV metadata and indexed seeking; [details](dts.md) |
-| `Mediana.Codecs.Flac` | Managed lossless FLAC decoding and signed PCM encoding with Rice residuals, stereo decorrelation and frame CRC |
+| `Mediana.Codecs.Flac` | Managed lossless FLAC decoding and signed PCM encoding with fixed and optional linear prediction |
 | `Mediana.Codecs.Mp3` | MPEG-1/2/2.5 Layer III to float32 PCM, all standard rates, mono/stereo and joint stereo |
 | `Mediana.Codecs.Opus` | Managed SILK/CELT/hybrid PCM, multistream, gain and seek priming ([API](opus-decoding.md)) |
 | `Mediana.Codecs.Pcm` | Integer/float PCM conversion and WAVE G.711 and ADPCM decoding |
@@ -66,6 +66,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Ffv1` | Managed planar 8-bit FFV1 versions 0, 1 and 3 with indexed AVI seeking ([API](avi.md)) |
 | `Mediana.Codecs.H264` | AVC and Annex B decoding, native monochrome and planar colour output, and Constrained Baseline/Main encoding ([API](video-guide.md#decoding-h264)) |
 | `Mediana.Codecs.Hevc` | Managed Main/Main10 I/P/B decoding, native ten-bit frames and indexed seeking ([API](hevc-decoding.md)) |
+| `Mediana.Codecs.HuffYuv` | Managed classic HuffYUV decoding in AVI with native 4:2:2 and RGBA output ([API](huffyuv.md)) |
 | `Mediana.Codecs.Mpeg2` | MPEG-2 Simple, Main and 4:2:2 profile frame and field decoding ([coverage](formats/coverage-mpeg-and-other-inter-frame-video.md#mpeg2-main)) |
 | `Mediana.Codecs.Mpeg4Visual` | Managed MPEG-4 Part 2 I/P/B video, half/quarter-pixel motion and indexed AVI/MP4 seeking ([API](mpeg4-visual.md)) |
 | `Mediana.Codecs.ProRes` | Six ProRes profiles, MOV decoding and full alpha precision; [details](prores.md) |
