@@ -21,6 +21,8 @@
     <InternalsVisibleTo Include="Mediana.Codecs.Jpeg2000" />
     <InternalsVisibleTo Include="Mediana.Codecs.Jpeg" />
     <InternalsVisibleTo Include="Mediana.Codecs.ProRes" />
+    <InternalsVisibleTo Include="Mediana.Codecs.HuffYuv" />
+    <InternalsVisibleTo Include="Mediana.Codecs.UtVideo" />
     <InternalsVisibleTo Include="Mediana.Codecs.Raster.Tests" />
     <ProjectReference Include="../Mediana.Core/Mediana.Core.csproj" />
   </ItemGroup>

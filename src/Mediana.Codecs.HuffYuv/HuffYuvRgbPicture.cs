@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using Mediana.Codecs.Entropy;
 using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.HuffYuv
@@ -12,7 +13,7 @@ namespace Mediana.Codecs.HuffYuv
         private const uint ColorMask = 0x00ffffff;
         private const uint ByteLanes = 0x00ff00ff;
 
-        internal static void Decode(ref HuffYuvBitReader bits, uint seed, HuffYuvConfiguration configuration,
+        internal static void Decode(ref WordSwappedBitReader bits, uint seed, HuffYuvConfiguration configuration,
             HuffYuvTables tables, Span<byte> pixels, int stride, CancellationToken token)
         {
             bool alpha = configuration.CodedBits == 32;
@@ -41,7 +42,7 @@ namespace Mediana.Codecs.HuffYuv
         private static uint ReadOpeningColor(uint bgra) =>
             ((bgra & 255) << 16) | (bgra & 0xff00ff00) | ((bgra >> 16) & 255);
 
-        private static uint ReadResidual(ref HuffYuvBitReader bits, HuffYuvTables tables, bool decorrelate, bool alpha)
+        private static uint ReadResidual(ref WordSwappedBitReader bits, HuffYuvTables tables, bool decorrelate, bool alpha)
         {
             byte blue, green, red;
             if (decorrelate)

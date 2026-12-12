@@ -10,6 +10,7 @@
     <Project Path="src/Mediana.Codecs.Dv/Mediana.Codecs.Dv.csproj" />
     <Project Path="src/Mediana.Codecs.Ffv1/Mediana.Codecs.Ffv1.csproj" />
     <Project Path="src/Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
+    <Project Path="src/Mediana.Codecs.UtVideo/Mediana.Codecs.UtVideo.csproj" />
     <Project Path="src/Mediana.Codecs.Dts/Mediana.Codecs.Dts.csproj" />
     <Project Path="src/Mediana.Codecs.Alac/Mediana.Codecs.Alac.csproj" />
     <Project Path="src/Mediana.Codecs.OpenExr/Mediana.Codecs.OpenExr.csproj" />

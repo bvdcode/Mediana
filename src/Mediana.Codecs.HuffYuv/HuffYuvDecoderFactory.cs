@@ -29,7 +29,8 @@ namespace Mediana.Codecs.HuffYuv
         {
             ArgumentNullException.ThrowIfNull(allocator);
             Validate(stream);
-            return new HuffYuvDecoder(stream, HuffYuvConfiguration.Read(stream.Configuration), allocator);
+            HuffYuvPictureDecoder pictures = new(stream, HuffYuvConfiguration.Read(stream.Configuration), allocator);
+            return new IntraPictureVideoDecoder(stream.StreamIndex, pictures.Decode);
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)

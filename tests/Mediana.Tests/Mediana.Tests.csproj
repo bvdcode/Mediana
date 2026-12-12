@@ -140,6 +140,8 @@
     <None Include="Data/ReadSupport/*" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/HuffYuvTestInput.cs" Link="HuffYuvTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
+    <Compile Include="../Shared/UtVideoTestInput.cs" Link="UtVideoTestInput.cs" />
+    <ProjectReference Include="../../src/Mediana.Codecs.UtVideo/Mediana.Codecs.UtVideo.csproj" />
     <Compile Include="../Shared/EbmlElementTestSource.cs" Link="EbmlElementTestSource.cs" />
     <Compile Include="../Shared/EbmlElementTestInput.cs" Link="EbmlElementTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Containers.Matroska/Mediana.Containers.Matroska.csproj" />

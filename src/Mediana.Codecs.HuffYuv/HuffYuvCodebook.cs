@@ -2,62 +2,19 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.CompilerServices;
+using Mediana.Codecs.Entropy;
 
 namespace Mediana.Codecs.HuffYuv
 {
     internal class HuffYuvCodebook
     {
-        internal const int Symbols = 256;
-        private const int PrefixBits = 10;
+        internal const int Symbols = ByteHuffmanTable.SymbolCount;
         private const int MaximumLength = 31;
-        private readonly short[] prefix = new short[1 << PrefixBits];
-        private readonly short[] tree = new short[2 * Symbols];
+        private readonly short[] storage = new short[ByteHuffmanTable.StorageLength];
 
         internal HuffYuvCodebook(ReadOnlySpan<byte> lengths, ReadOnlySpan<uint> codes)
         {
-            int nodes = 1;
-            for (int symbol = 0; symbol < Symbols; symbol++)
-            {
-                int length = lengths[symbol];
-                if (length == 0) { continue; }
-                uint code = codes[symbol];
-                int node = 0;
-                for (int bit = length - 1; bit >= 0; bit--)
-                {
-                    int branch = 2 * node + (int)((code >> bit) & 1);
-                    short child = tree[branch];
-                    if (bit == 0)
-                    {
-                        if (child != 0) { throw InvalidTable(); }
-                        tree[branch] = (short)~symbol;
-                    }
-                    else
-                    {
-                        if (child < 0) { throw InvalidTable(); }
-                        if (child == 0)
-                        {
-                            if (nodes == Symbols) { throw InvalidTable(); }
-                            child = (short)nodes++;
-                            tree[branch] = child;
-                        }
-                        node = child;
-                    }
-                }
-            }
-            if (tree.AsSpan(0, 2 * nodes).Contains((short)0)) { throw InvalidTable(); }
-
-            for (int i = 0; i < prefix.Length; i++)
-            {
-                int node = 0;
-                for (int depth = 1; depth <= PrefixBits; depth++)
-                {
-                    node = tree[2 * node + ((i >> (PrefixBits - depth)) & 1)];
-                    if (node >= 0) { continue; }
-                    prefix[i] = (short)((depth << 8) | ~node);
-                    break;
-                }
-                if (node >= 0) { prefix[i] = (short)~node; }
-            }
+            ByteHuffmanTable.Build(lengths, codes, storage);
         }
 
         internal static HuffYuvCodebook Read(ReadOnlySpan<byte> data, ref int offset)
@@ -110,23 +67,7 @@ namespace Mediana.Codecs.HuffYuv
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal byte Decode(ref HuffYuvBitReader reader)
-        {
-            int entry = prefix[reader.Peek(PrefixBits)];
-            if (entry >= 0)
-            {
-                reader.Skip(entry >> 8);
-                return (byte)entry;
-            }
-            reader.Skip(PrefixBits);
-            int node = ~entry;
-            do
-            {
-                node = tree[2 * node + reader.ReadBit()];
-            }
-            while (node >= 0);
-            return (byte)~node;
-        }
+        internal byte Decode(ref WordSwappedBitReader reader) => ByteHuffmanTable.Decode(ref reader, storage);
 
         private static InvalidDataException InvalidTable() => new("The HuffYUV Huffman code table is invalid.");
     }

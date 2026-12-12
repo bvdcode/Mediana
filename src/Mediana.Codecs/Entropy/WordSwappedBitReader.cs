@@ -4,14 +4,17 @@
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 
-namespace Mediana.Codecs.HuffYuv
+namespace Mediana.Codecs.Entropy
 {
-    internal ref struct HuffYuvBitReader(ReadOnlySpan<byte> data)
+    internal ref struct WordSwappedBitReader(ReadOnlySpan<byte> data)
     {
         private readonly ReadOnlySpan<byte> bytes = data;
         private ulong window;
         private int available;
         private int offset;
+
+        internal int BytesRemaining => bytes.Length - offset;
+        internal int BufferedBits => available;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal uint Peek(int width)
@@ -31,7 +34,7 @@ namespace Mediana.Codecs.HuffYuv
         {
             if (available < width)
             {
-                throw new InvalidDataException("The HuffYUV packet ends in a codeword.");
+                throw new InvalidDataException("The bitstream ends in a codeword.");
             }
             available -= width;
             window <<= width;

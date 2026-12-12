@@ -10,6 +10,7 @@ using Mediana.Codecs.ProRes;
 using Mediana.Codecs.Dv;
 using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.HuffYuv;
+using Mediana.Codecs.UtVideo;
 using Mediana.Codecs.Vp8;
 using Mediana.Codecs.Vp9;
 using Mediana.Codecs.Theora;
@@ -52,6 +53,7 @@ namespace Mediana.Cli
                 .AddVideoDecoder(new DvDecoderFactory())
                 .AddVideoDecoder(new Ffv1DecoderFactory())
                 .AddVideoDecoder(new HuffYuvDecoderFactory())
+                .AddVideoDecoder(new UtVideoDecoderFactory())
                 .AddVideoDecoder(new MjpegDecoderFactory(warningHandler: warningHandler))
                 .AddVideoDecoder(new Vp8DecoderFactory())
                 .AddVideoDecoder(new Vp9DecoderFactory())

@@ -70,6 +70,11 @@ Each variable-size video chunk carries an independently decodable picture.
 The decoder uses the bitmap format block to select the predictor and Huffman
 tables, and seeking uses the AVI packet index.
 
+Classic eight-bit Ut Video tracks use [`UtVideoDecoderFactory`](ut-video.md).
+Their picture bands and Huffman lengths are carried in each variable-size
+chunk. All pictures use the declared AVI stream clock and are independently
+seekable.
+
 DivX/Xvid packed bitstreams are normalized into one VOP per logical packet.
 Opening structurally scans packed reference chunks with bounded scratch storage
 to locate secondary VOPs. It retains only packet ranges and timing metadata,

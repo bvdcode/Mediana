@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Entropy;
 using Mediana.Core.Video;
 using Mediana.Formats.Video;
 
@@ -8,7 +9,7 @@ namespace Mediana.Codecs.HuffYuv
 {
     internal static class HuffYuvYuv422Picture
     {
-        internal static void Decode(ref HuffYuvBitReader bits, uint seed, HuffYuvConfiguration configuration,
+        internal static void Decode(ref WordSwappedBitReader bits, uint seed, HuffYuvConfiguration configuration,
             HuffYuvTables tables, Span<byte> pixels, ReadOnlySpan<PlaneLayout> layout, CancellationToken token)
         {
             PlaneLayout luma = layout[0], cb = layout[1], cr = layout[2];
@@ -61,7 +62,7 @@ namespace Mediana.Codecs.HuffYuv
         private static Span<byte> Row(Span<byte> pixels, PlaneLayout plane, int row) =>
             pixels.Slice(plane.Offset + row * plane.Stride, plane.RowBytes);
 
-        private static void ReadResiduals(ref HuffYuvBitReader bits, HuffYuvTables tables, Span<byte> y, Span<byte> u, Span<byte> v)
+        private static void ReadResiduals(ref WordSwappedBitReader bits, HuffYuvTables tables, Span<byte> y, Span<byte> u, Span<byte> v)
         {
             HuffYuvCodebook luma = tables.First, cb = tables.Second, cr = tables.Third;
             for (int pair = 0; pair < u.Length; pair++)

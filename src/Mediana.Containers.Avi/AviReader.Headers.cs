@@ -318,9 +318,9 @@ namespace Mediana.Containers.Avi
                             Ffv1StreamConfiguration.Write(width, height, format[BitmapInfoHeader.Size..]), VideoDisplayMatrix.Identity, duration,
                             aspectRatioDescription: aspectRatio);
                     }
-                    if (HuffYuvConfiguration.IsBitmapCompression(compression))
+                    if (CreateIntraBitmapVideoStream(streamIndex, sampleSize, clock, duration, format, aspectRatio, compression) is EncodedStreamInfo intra)
                     {
-                        return CreateHuffYuvStream(streamIndex, sampleSize, clock, duration, format, aspectRatio, compression);
+                        return intra;
                     }
                     if (compression is 0x34504d46 or 0x58564944 or 0x30355844 or 0x44495658 or 0x64697678 or 0x5634504d or 0x7634706d or 0x32564933)
                     {

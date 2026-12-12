@@ -20,6 +20,9 @@
     <ProjectReference Include="../../src/Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
     <Compile Include="../Shared/HuffYuvTestInput.cs" Link="HuffYuvTestInput.cs" />
     <None Include="../Mediana.Tests/Data/ReadSupport/huffyuv-*.avi" Link="Data/ReadSupport/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/Mediana.Codecs.UtVideo/Mediana.Codecs.UtVideo.csproj" />
+    <Compile Include="../Shared/UtVideoTestInput.cs" Link="UtVideoTestInput.cs" />
+    <None Include="../Mediana.Tests/Data/ReadSupport/utvideo-*.avi" Link="Data/ReadSupport/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/DvAviTestInput.cs" Link="DvAviTestInput.cs" />
     <None Include="../Mediana.Containers.Avi.Tests/Data/Dv/*" Link="Data/Dv/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Alac.Tests/Data/*" Link="Data/Alac/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

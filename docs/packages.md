@@ -32,7 +32,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Adts` | Streaming/indexed ADTS transport reading, CRC, multiple AAC blocks and exact core sample clocks |
 | `Mediana.Containers.Aiff` | Sequential mono/stereo AIFF and AIFF-C PCM and Apple IMA4 reading |
 | `Mediana.Containers.Asf` | ASF/WMV audio and video media objects with native header metadata |
-| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/HuffYUV/MJPEG/MPEG-4 Visual/PCM input ([API](avi.md)) |
+| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/HuffYUV/MJPEG/MPEG-4 Visual/Ut Video/PCM input ([API](avi.md)) |
 | `Mediana.Containers.Av1` | Forward-only AV1 Annex B and low-overhead OBU input ([API](av1-container-mapping.md#elementary-av1)) |
 | `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures, compressed chunks and a single-stream writer |
 | `Mediana.Containers.Matroska` | [Indexed MKV/MKA/WebM reading and packet mapping for AVC, HEVC, AV1, VP8/VP9, AAC, MP3, AC-3, Opus, Vorbis and FLAC](matroska-ebml.md) |
@@ -71,6 +71,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Mpeg4Visual` | Managed MPEG-4 Part 2 I/P/B video, half/quarter-pixel motion and indexed AVI/MP4 seeking ([API](mpeg4-visual.md)) |
 | `Mediana.Codecs.ProRes` | Six ProRes profiles, MOV decoding and full alpha precision; [details](prores.md) |
 | `Mediana.Codecs.Theora` | Managed Theora video, native planar sampling and indexed Ogg seeking ([API](theora.md)) |
+| `Mediana.Codecs.UtVideo` | Managed classic Ut Video with native planar YUV, GBR and alpha output ([API](ut-video.md)) |
 | `Mediana.Codecs.Vp8` | Managed VP8 video, planar references and indexed WebM seeking ([API](vp8.md)) |
 | `Mediana.Codecs.Vp9` | Managed VP9 profiles 0–3, native planar precision, scaled references and indexed WebM seeking ([API](vp9.md)) |
 
