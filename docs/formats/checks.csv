@@ -8,7 +8,7 @@ mov,write,partial,partial,partial,partial,partial,partial,../prores.md;../../tes
 3gp,read,planned,planned,planned,planned,planned,planned,
 3gp,write,planned,planned,planned,planned,planned,planned,
 matroska-indexed,read,partial,partial,partial,planned,planned,partial,../matroska-ebml.md;../../tests/Mediana.Tests/Data/Matroska/README.md;../performance/results/2026-12-10-av1-fate-framing/README.md
-matroska-indexed,write,planned,planned,planned,planned,planned,planned,
+matroska-indexed,write,partial,partial,partial,partial,partial,partial,../matroska-ebml.md;../../tests/Mediana.Tests/MatroskaFfv1WriterTests.cs;../performance/results/2026-12-12-ffv1-matroska/README.md
 matroska-live,read,planned,planned,planned,planned,planned,planned,
 matroska-live,write,planned,planned,planned,planned,planned,planned,
 webm-file,read,partial,partial,partial,planned,planned,partial,../vp8.md;../../tests/Mediana.Tests/Data/Vp8/README.md;../performance/results/2026-12-10-vp8-fate-alpha/README.md;../performance/results/2026-12-10-webm-hdr10-plus/README.md
@@ -503,8 +503,8 @@ dv,decode,partial,partial,partial,partial,partial,partial,../dv.md;../../tests/M
 dv,encode,planned,planned,planned,planned,planned,planned,
 ffv1-v1,decode,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/ContainerReadSupportTests.cs
 ffv1-v1,encode,planned,planned,planned,planned,planned,planned,
-ffv1-v3,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/ContainerReadSupportTests.cs;../performance/results/2026-12-06-video-formats/README.md
-ffv1-v3,encode,planned,planned,planned,planned,planned,planned,
+ffv1-v3,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/ContainerReadSupportTests.cs;../performance/results/2026-12-06-video-formats/README.md;../performance/results/2026-12-12-ffv1-matroska/README.md
+ffv1-v3,encode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Ffv1EncoderTests.cs;../performance/results/2026-12-12-ffv1-matroska/README.md
 huffyuv,decode,planned,planned,planned,planned,planned,planned,
 huffyuv,encode,planned,planned,planned,planned,planned,planned,
 utvideo,decode,planned,planned,planned,planned,planned,planned,

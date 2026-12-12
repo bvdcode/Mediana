@@ -1,10 +1,33 @@
-# Matroska reader
+# Matroska reader and writer
 
 `Mediana.Containers.Matroska` provides `MatroskaReader` and
 `MatroskaReaderFactory` for one known-length, random-access Matroska Segment.
 Register the factory with `MediaEngineBuilder`; supported AVC, AAC and MP3 tracks
 use the existing decoder modules. The CLI registers the reader for content-based
 probing, complete audio decoding and timestamped video previews.
+
+## FFV1 video
+
+Native `V_FFV1` tracks use the coded dimensions from `Video` and the
+configuration record from `CodecPrivate`. Register `Ffv1DecoderFactory` from
+`Mediana.Codecs.Ffv1` to decode supported FFV1 frames and seek to independently
+decodable pictures. The mapping is defined in
+[RFC 9043 section 4.3.3.4](https://www.rfc-editor.org/rfc/rfc9043.html#section-4.3.3.4).
+
+`MatroskaWriterFactory` accepts a single progressive FFV1 version 3 track
+produced by `Ffv1EncoderFactory`. Set up the encoder with the input `VideoFormat`
+and clock, pass its `Stream` declaration to the writer, and transfer each
+encoded `MediaPacket` with `WritePacketAsync`. The encoder supports lossless
+8-bit planar 4:2:0, 4:2:2, 4:4:4 and 4:1:1 with checksummed slices.
+
+The writer borrows a seekable destination positioned at its end. Each packet
+must declare an independent picture, a nonnegative increasing presentation
+time and a positive duration. Times round to the nearest even nanosecond;
+every picture has an explicit `BlockDuration`. `CompleteAsync` writes Cues
+and fills in the SeekHead position, duration and finite Segment size. Packet
+payloads are written directly, and the shared allocator accounts for the
+growing cue table. The writer leaves the destination open. A partial I/O
+failure faults the writer.
 
 ## Public API and resource bounds
 
