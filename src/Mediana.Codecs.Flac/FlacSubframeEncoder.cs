@@ -29,7 +29,7 @@ namespace Mediana.Codecs.Flac
             best = PlanPredictor(samples, scratch, best, new(Fixed + order, precision, wasted, 0), [], [], token);
             if (coefficients.IsEmpty) { return best; }
 
-            int linearOrder = FlacLinearPredictor.Fit(samples, wasted, precision, scratch, coefficients, out int shift, token);
+            int linearOrder = FlacLinearPredictor.Fit(samples, wasted, precision, scratch, linearResiduals, coefficients, out int shift, token);
             return linearOrder == 0 ? best : PlanPredictor(samples, linearResiduals, best,
                 new(Linear - 1 + linearOrder, precision, wasted, 0, PredictionShift: shift),
                 coefficients[..linearOrder], MemoryMarshal.Cast<long, double>(scratch), token);

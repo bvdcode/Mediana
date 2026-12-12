@@ -14,22 +14,26 @@ namespace Mediana.Codecs.Flac
         private const double IntegerBias = 3L << 51;
 
         internal static int Fit(ReadOnlySpan<long> samples, int wasted, int precision, Span<long> scratch,
-            Span<int> quantized, out int shift, CancellationToken token)
+            Span<long> residualScratch, Span<int> quantized, out int shift, CancellationToken token)
         {
             shift = 0;
-            int limit = Math.Min(MaximumOrder, samples.Length - 1);
             if (samples.Length < 2 * MaximumOrder) { return 0; }
 
             Span<double> signal = MemoryMarshal.Cast<long, double>(scratch[..samples.Length]);
+            Span<double> windowed = MemoryMarshal.Cast<long, double>(residualScratch[..samples.Length]);
+            double step = 2.0 / (samples.Length - 1);
             for (int i = 0; i < signal.Length; i++)
             {
-                signal[i] = samples[i] >> wasted;
+                double sample = samples[i] >> wasted;
+                double position = i * step - 1;
+                signal[i] = sample;
+                windowed[i] = sample * (1 - position * position);
             }
             Span<double> correlation = stackalloc double[MaximumOrder + 1];
-            for (int lag = 0; lag <= limit; lag++)
+            for (int lag = 0; lag <= MaximumOrder; lag++)
             {
                 token.ThrowIfCancellationRequested();
-                correlation[lag] = Dot(signal[..(signal.Length - lag)], signal[lag..]);
+                correlation[lag] = Dot(windowed[..(windowed.Length - lag)], windowed[lag..]);
             }
 
             Span<double> coefficients = stackalloc double[MaximumOrder];
@@ -38,7 +42,7 @@ namespace Mediana.Codecs.Flac
             double error = correlation[0];
             double bestCost = double.PositiveInfinity;
             int bestOrder = 0;
-            for (int order = 1; order <= limit; order++)
+            for (int order = 1; order <= MaximumOrder; order++)
             {
                 int history = order - 1;
                 double unexplained = correlation[order];
