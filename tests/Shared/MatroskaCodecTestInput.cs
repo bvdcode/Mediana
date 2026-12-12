@@ -6,6 +6,7 @@ using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
+using Mediana.Formats.Video;
 using static Mediana.Tests.MatroskaMetadataTestData;
 using static Mediana.Tests.MatroskaIndexTestData;
 using static Mediana.Tests.MatroskaPacketTestData;
@@ -102,6 +103,45 @@ namespace Mediana.Tests
                 byte[] changed = new byte[417];
                 new byte[] { 0xFF, 0xFB, 0x90, 0xC0 }.CopyTo(changed, 0);
                 await RejectAsync<NotSupportedException>(() => { result[0].ValidatePacket(changed); return Task.CompletedTask; });
+            }
+            Require(allocator.AllocatedBytes == 0);
+            await VerifyFfv1BitmapMappingAsync(allocator);
+        }
+
+        private static async Task VerifyFfv1BitmapMappingAsync(MediaBufferAllocator allocator)
+        {
+            byte[] privateData = Convert.FromHexString("2C00000020000000180000000100180046465631000000000000000000000000000000000000000012345678");
+            MatroskaTrack track = AudioTrack(privateData) with
+            {
+                Type = 1,
+                CodecId = "V_MS/VFW/FOURCC",
+                Audio = null,
+                Video = new() { PixelWidth = 32, PixelHeight = 24 }
+            };
+            await using (EbmlElementTestSource source = new(Data(privateData)) { MaximumRead = 1 })
+            {
+                using MatroskaPacketIndex index = await BuildAsync(source, allocator, [track]);
+                long retained = allocator.AllocatedBytes;
+                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(source, allocator, [track], index);
+                EncodedStreamInfo stream = result[0].Stream;
+                Require(stream.CodecId == Ffv1StreamConfiguration.CodecId && stream.Format == StreamFormats.Ffv1);
+                Require(stream.CodecFourCc == 0x31564646);
+                Ffv1StreamConfiguration decoded = Ffv1StreamConfiguration.Read(stream.Configuration);
+                Require(decoded.Width == 32 && decoded.Height == 24 && decoded.ExtraData.Span.SequenceEqual(privateData.AsSpan(40)));
+                Require(allocator.AllocatedBytes == retained && !source.IsDisposed);
+            }
+            await RejectMappingAsync(Data(privateData), [track with { Video = track.Video! with { PixelWidth = 31 } }]);
+            byte[] invalid = (byte[])privateData.Clone();
+            invalid[0]++;
+            await RejectMappingAsync(Data(invalid), [track]);
+            byte[] otherCodec = (byte[])privateData.Clone();
+            "XVID"u8.CopyTo(otherCodec.AsSpan(16));
+            await using (EbmlElementTestSource source = new(Data(otherCodec)))
+            {
+                using MatroskaPacketIndex index = await BuildAsync(source, allocator, [track]);
+                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(source, allocator, [track], index);
+                Require(result[0].Stream.Format == MatroskaStreamFormats.StoredFrames &&
+                    result[0].Stream.Configuration.Span.SequenceEqual(otherCodec));
             }
             Require(allocator.AllocatedBytes == 0);
         }

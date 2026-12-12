@@ -8,6 +8,7 @@ using Mediana.Codecs.Ffv1;
 using Mediana.Containers;
 using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
+using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Memory;
@@ -64,9 +65,11 @@ namespace Mediana.Tests
         [Theory]
         [InlineData("ffv1-small.avi", "8F8084CBA39D8738FA969B8DF57F7D6419161EAB82CD8F1A3D87A347C27ED4F3", "F2F05A5DDB817239B260B0A7E9F4A8E13634AFF76A6CEB7A002777A4B70AC022")]
         [InlineData("ffv1-slices.avi", "56E52AFA30E34107AC278D2CF3E53A4CA3B7E05D547B14DF39719905582EA530", "5187925BDE933A4EDC2480821F6DCFFF280B31CC061635A65BB494A236D79A0D")]
+        [InlineData("ffv1-small.mkv", "8F8084CBA39D8738FA969B8DF57F7D6419161EAB82CD8F1A3D87A347C27ED4F3", "F2F05A5DDB817239B260B0A7E9F4A8E13634AFF76A6CEB7A002777A4B70AC022")]
+        [InlineData("ffv1-slices.mkv", "56E52AFA30E34107AC278D2CF3E53A4CA3B7E05D547B14DF39719905582EA530", "5187925BDE933A4EDC2480821F6DCFFF280B31CC061635A65BB494A236D79A0D")]
         public async Task Ffv1DecodesAndSeeksAcrossDependentFrames(string file, string firstHash, string finalHash)
         {
-            MediaEngine engine = new MediaEngineBuilder().AddContainer(new AviReaderFactory())
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new AviReaderFactory()).AddContainer(new MatroskaReaderFactory())
                 .AddVideoDecoder(new Ffv1DecoderFactory()).AddStreamMetadataReader(new Ffv1StreamMetadataReader()).Build();
             await using RandomAccessStreamByteSource source = Open(file);
             MediaInfo probe = await engine.ProbeAsync(source);

@@ -9,6 +9,7 @@ using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
+using Mediana.Formats.Riff;
 using Mediana.Formats.Video;
 using Mediana.IO;
 
@@ -16,7 +17,6 @@ namespace Mediana.Containers.Avi
 {
     public partial class AviReader
     {
-        private const int BitmapInfoHeaderSize = 40;
         private async ValueTask InitializeAsync(ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             sourceLength = source.Length ?? throw new NotSupportedException("AVI indexing requires a known source length.");
@@ -264,12 +264,12 @@ namespace Mediana.Containers.Avi
             switch (type)
             {
                 case 0x73646976:
-                    uint bitmapSize = format.Length >= BitmapInfoHeaderSize ? BinaryPrimitives.ReadUInt32LittleEndian(format) : 0;
-                    if (bitmapSize < BitmapInfoHeaderSize || bitmapSize > format.Length)
+                    if (!BitmapInfoHeader.TryRead(format, out BitmapInfoHeader bitmap))
                     {
                         throw new InvalidDataException("An AVI video stream requires a complete bitmap header.");
                     }
-                    uint compression = BinaryPrimitives.ReadUInt32LittleEndian(format[16..]);
+                    int bitmapSize = bitmap.DeclaredSize;
+                    uint compression = bitmap.Compression;
                     if (IsAvcCompression(compression))
                     {
                         if (sampleSize != 0)
@@ -277,7 +277,7 @@ namespace Mediana.Containers.Avi
                             throw new InvalidDataException("AVI AVC video requires one variable-size sample per chunk.");
                         }
                         return new(streamIndex, MediaKind.Video, "h264", StreamFormats.AvcAnnexBAccessUnit, clock,
-                            ReadAvcExtra(format, (int)bitmapSize), VideoDisplayMatrix.Identity, duration, aspectRatioDescription: aspectRatio);
+                            ReadAvcExtra(format, bitmapSize), VideoDisplayMatrix.Identity, duration, aspectRatioDescription: aspectRatio);
                     }
                     if (compression == 0x47504a4d)
                     {
@@ -306,21 +306,21 @@ namespace Mediana.Containers.Avi
                         return new(streamIndex, MediaKind.Video, DvFrameHeader.CodecId, StreamFormats.Dv, clock,
                             displayMatrix: VideoDisplayMatrix.Identity, codedDuration: duration, aspectRatioDescription: aspectRatio);
                     }
-                    if (compression is 0x31564646 or 0x31766666)
+                    if (Ffv1StreamConfiguration.IsBitmapCompression(compression))
                     {
-                        int width = BinaryPrimitives.ReadInt32LittleEndian(format[4..]);
-                        int height = BinaryPrimitives.ReadInt32LittleEndian(format[8..]);
+                        int width = bitmap.Width;
+                        int height = bitmap.Height;
                         if (width <= 0 || height <= 0)
                         {
                             throw new InvalidDataException("An AVI FFV1 stream requires positive dimensions.");
                         }
                         return new(streamIndex, MediaKind.Video, Ffv1StreamConfiguration.CodecId, StreamFormats.Ffv1, clock,
-                            Ffv1StreamConfiguration.Write(width, height, format[BitmapInfoHeaderSize..]), VideoDisplayMatrix.Identity, duration,
+                            Ffv1StreamConfiguration.Write(width, height, format[BitmapInfoHeader.Size..]), VideoDisplayMatrix.Identity, duration,
                             aspectRatioDescription: aspectRatio);
                     }
                     if (compression is 0x34504d46 or 0x58564944 or 0x30355844 or 0x44495658 or 0x64697678 or 0x5634504d or 0x7634706d or 0x32564933)
                     {
-                        ReadOnlySpan<byte> extension = format[(int)bitmapSize..];
+                        ReadOnlySpan<byte> extension = format[bitmapSize..];
                         ReadOnlySpan<byte> configuration = extension.ContainsAnyExcept((byte)0) ? extension : [];
                         return new(streamIndex, MediaKind.Video, Mpeg4VisualConfiguration.CodecId, StreamFormats.Mpeg4Visual, clock,
                             configuration, VideoDisplayMatrix.Identity, duration,
@@ -337,7 +337,7 @@ namespace Mediana.Containers.Avi
                         {
                             throw new InvalidDataException("An AVI Microsoft MPEG-4 stream requires positive dimensions.");
                         }
-                        MicrosoftMpeg4Configuration config = new(width, height, format[BitmapInfoHeaderSize..].ToArray());
+                        MicrosoftMpeg4Configuration config = new(width, height, format[BitmapInfoHeader.Size..].ToArray());
                         (string codec, EncodedStreamFormat packetFormat) = compression switch
                         {
                             0x3334504d or 0x33564944 => (MicrosoftMpeg4Configuration.Version3CodecId, StreamFormats.MicrosoftMpeg4V3),
@@ -373,12 +373,12 @@ namespace Mediana.Containers.Avi
 
         private static ReadOnlySpan<byte> ReadAvcExtra(ReadOnlySpan<byte> format, int bitmapSize)
         {
-            int end = bitmapSize > BitmapInfoHeaderSize ? bitmapSize : format.Length;
+            int end = bitmapSize > BitmapInfoHeader.Size ? bitmapSize : format.Length;
             if (end != format.Length && (end % 2 == 0 || format.Length - end != 1 || format[end] != 0))
             {
                 throw new InvalidDataException("The AVI AVC bitmap header has unexpected data after its declared size.");
             }
-            return format[BitmapInfoHeaderSize..end];
+            return format[BitmapInfoHeader.Size..end];
         }
 
         private static bool IsAvcCompression(uint compression)

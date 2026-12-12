@@ -2,12 +2,41 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Video;
+using Mediana.Formats.Riff;
+using Mediana.Formats.Video;
 
 namespace Mediana.Containers.Matroska
 {
     internal static class MatroskaVideoMapping
     {
         private const ulong UnknownDisplayUnit = 4;
+
+        internal static bool TryGetFfv1AspectRatio(MatroskaVideoSettings video, out VideoAspectRatioDescription? aspectRatio)
+        {
+            aspectRatio = null;
+            return video.PixelWidth <= int.MaxValue && video.PixelHeight <= int.MaxValue &&
+                TryGetAspectRatio(video, out aspectRatio, requireYuv420: false);
+        }
+
+        internal static bool TryReadFfv1BitmapHeader(MatroskaTrack track, ReadOnlySpan<byte> codecPrivate,
+            out BitmapInfoHeader bitmap, out VideoAspectRatioDescription? aspectRatio)
+        {
+            bitmap = default;
+            aspectRatio = null;
+            if (track.CodecId != MatroskaStreamFormats.VfwCodecId || track.Video is not MatroskaVideoSettings video ||
+                track.ContentEncodings is not null || track.TrackOperation is not null ||
+                !Ffv1StreamConfiguration.IsBitmapCompression(BitmapInfoHeader.ReadCompression(codecPrivate)) ||
+                !TryGetFfv1AspectRatio(video, out aspectRatio))
+            {
+                return false;
+            }
+            if (!BitmapInfoHeader.TryRead(codecPrivate, out bitmap) || bitmap.Planes != 1 ||
+                bitmap.Width <= 0 || bitmap.Height <= 0 || (ulong)bitmap.Width != video.PixelWidth || (ulong)bitmap.Height != video.PixelHeight)
+            {
+                throw new InvalidDataException("The Matroska FFV1 bitmap header is invalid or disagrees with the track dimensions.");
+            }
+            return true;
+        }
 
         public static bool TryGetAspectRatio(MatroskaVideoSettings video, out VideoAspectRatioDescription? aspectRatio,
             bool requireYuv420 = true, int maximumBitDepth = 8, bool supportsAlpha = false)
