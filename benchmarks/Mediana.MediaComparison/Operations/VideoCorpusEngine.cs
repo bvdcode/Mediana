@@ -5,6 +5,7 @@ using Mediana.Codecs.Av1;
 using Mediana.Codecs.Dv;
 using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.HuffYuv;
+using Mediana.Codecs.Lagarith;
 using Mediana.Codecs.UtVideo;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Hevc;
@@ -69,6 +70,7 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new DvDecoderFactory())
             .AddVideoDecoder(new Ffv1DecoderFactory())
             .AddVideoDecoder(new HuffYuvDecoderFactory())
+            .AddVideoDecoder(new LagarithDecoderFactory())
             .AddVideoDecoder(new UtVideoDecoderFactory())
             .AddVideoDecoder(new ProResDecoderFactory())
             .AddVideoDecoder(new TheoraDecoderFactory())

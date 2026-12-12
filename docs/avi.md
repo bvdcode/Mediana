@@ -75,11 +75,9 @@ Their picture bands and Huffman lengths are carried in each variable-size
 chunk. All pictures use the declared AVI stream clock and are independently
 seekable.
 
-AVI reads and indexes `LAGS` packets as the opaque `avi.LAGS` stream format.
-Lagarith decoding and encoding remain planned. FFmpeg 6.1.1 decodes all
-25 RGB pictures in `lagarith-red.avi`, the 4:2:2 picture in `lag-yuy2.avi`,
-and both 4:2:0 pictures in `lag-yv12.avi`. These three AVI files open for
-probing in Mediana and expose their packet counts and clocks.
+`LAGS` video chunks use [`LagarithDecoderFactory`](lagarith.md). Each
+coded picture is independently accessible. Native GBR, alpha and YUV
+output follow the picture declaration and the AVI track clock.
 [Lagarith FATE inputs](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/tests/fate/lossless-video.mak)
 
 DivX/Xvid packed bitstreams are normalized into one VOP per logical packet.

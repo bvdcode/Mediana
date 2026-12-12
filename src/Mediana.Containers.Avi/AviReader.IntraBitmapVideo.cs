@@ -26,6 +26,11 @@ namespace Mediana.Containers.Avi
                 codecId = UtVideoConfiguration.CodecId;
                 packetFormat = StreamFormats.UtVideo;
             }
+            else if (LagarithConfiguration.IsBitmapCompression(compression))
+            {
+                codecId = LagarithConfiguration.CodecId;
+                packetFormat = StreamFormats.Lagarith;
+            }
             else
             {
                 return null;

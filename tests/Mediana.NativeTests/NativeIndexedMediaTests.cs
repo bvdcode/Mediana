@@ -16,6 +16,10 @@ namespace Mediana.NativeTests
             }
             await UtVideoTestInput.VerifyAsync(readSupport, false);
             await UtVideoTestInput.VerifyAsync(readSupport, true);
+            foreach (string variant in new[] { "alpha", "yuy2", "yv12", "yv12-runs" })
+            {
+                await LagarithTestInput.VerifyAsync(readSupport, variant);
+            }
             foreach (string name in new[] { "fragment-relative.mp4", "fragment-absolute.mp4", "fragment-implicit.mp4", "fragment-signed.mp4", "fragment-hybrid.mp4" })
             {
                 await Mp4FragmentVideoTestInput.VerifyAsync(name);

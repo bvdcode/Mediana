@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Transforms;
+
 namespace Mediana.Codecs.UtVideo
 {
     internal static class UtVideoPlanePredictor
@@ -65,14 +67,7 @@ namespace Mediana.Codecs.UtVideo
             {
                 int above = top[position];
                 int gradient = (byte)(left + above - diagonal);
-                int difference = left - above;
-                int swap = difference & (difference >> 31);
-                int lower = above + swap;
-                int upper = left - swap;
-                int below = gradient - lower;
-                gradient -= below & (below >> 31);
-                int aboveUpper = upper - gradient;
-                int prediction = gradient + (aboveUpper & (aboveUpper >> 31));
+                int prediction = ByteMedianPredictor.Select(left, above, gradient);
                 left = current[position] = (byte)(current[position] + prediction);
                 diagonal = above;
             }
