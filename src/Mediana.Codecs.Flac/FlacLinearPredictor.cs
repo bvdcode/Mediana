@@ -11,6 +11,7 @@ namespace Mediana.Codecs.Flac
         internal const int MaximumOrder = 8;
         internal const int CoefficientBits = 15;
         private const int MaximumShift = 15;
+        private const double IntegerBias = 3L << 51;
 
         internal static int Fit(ReadOnlySpan<long> samples, int wasted, int precision, Span<long> scratch,
             Span<int> quantized, out int shift, CancellationToken token)
@@ -88,15 +89,65 @@ namespace Mediana.Codecs.Flac
             return bestOrder;
         }
 
-        internal static long Predict(ReadOnlySpan<long> samples, int index, ReadOnlySpan<int> coefficients, int wasted, int shift)
+        internal static long StoreResiduals(ReadOnlySpan<double> signal, int start, ReadOnlySpan<int> coefficients,
+            int shift, Span<long> residuals, CancellationToken token)
         {
-            long sum = 0;
-            for (int i = 0; i < coefficients.Length; i++)
+            int offset = 0;
+            long total = 0;
+            if (Vector.IsHardwareAccelerated)
             {
-                sum += (samples[index - i - 1] >> wasted) * coefficients[i];
+                ref readonly double source = ref MemoryMarshal.GetReference(signal);
+                ref long output = ref MemoryMarshal.GetReference(residuals);
+                Vector<long> sum = Vector<long>.Zero;
+                Vector<long> limit = new(uint.MaxValue - 1L);
+                Span<Vector<double>> taps = stackalloc Vector<double>[coefficients.Length];
+                for (int i = 0; i < taps.Length; i++)
+                {
+                    taps[i] = new Vector<double>(coefficients[i]);
+                }
+                int lanes = Vector<double>.Count;
+                for (; offset <= residuals.Length - lanes; offset += lanes)
+                {
+                    if ((offset & 255) == 0) { token.ThrowIfCancellationRequested(); }
+                    int index = start + offset;
+                    Vector<double> prediction = Vector<double>.Zero;
+                    for (int tap = 0; tap < taps.Length; tap++)
+                    {
+                        Vector<double> history = Vector.LoadUnsafe(in source, (nuint)(index - tap - 1));
+                        prediction += history * taps[tap];
+                    }
+                    Vector<long> sample = ToExactInt64(Vector.LoadUnsafe(in source, (nuint)index));
+                    Vector<long> difference = sample - (ToExactInt64(prediction) >> shift);
+                    Vector<long> folded = (difference << 1) ^ (difference >> 63);
+                    if (Vector.GreaterThanAny(folded, limit)) { return -1; }
+
+                    folded.StoreUnsafe(ref output, (nuint)offset);
+                    sum += folded;
+                }
+                total = Vector.Sum(sum);
             }
-            return sum >> shift;
+            for (; offset < residuals.Length; offset++)
+            {
+                if ((offset & 255) == 0) { token.ThrowIfCancellationRequested(); }
+                int index = start + offset;
+                double prediction = 0;
+                for (int tap = 0; tap < coefficients.Length; tap++)
+                {
+                    prediction += signal[index - tap - 1] * coefficients[tap];
+                }
+                long difference = (long)signal[index] - ((long)prediction >> shift);
+                long folded = (difference << 1) ^ (difference >> 63);
+                if (folded >= uint.MaxValue) { return -1; }
+
+                residuals[offset] = folded;
+                total += folded;
+            }
+            return total;
         }
+
+        private static Vector<long> ToExactInt64(Vector<double> integers) =>
+            Vector.AsVectorInt64(integers + new Vector<double>(IntegerBias)) -
+            new Vector<long>(BitConverter.DoubleToInt64Bits(IntegerBias));
 
         private static double Dot(ReadOnlySpan<double> a, ReadOnlySpan<double> b)
         {

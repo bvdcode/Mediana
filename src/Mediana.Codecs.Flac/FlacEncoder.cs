@@ -11,7 +11,7 @@ namespace Mediana.Codecs.Flac
 {
     internal class FlacEncoder(AudioFormat format, FlacConfiguration configuration, EncodedStreamInfo stream,
         MediaBufferAllocator allocator, bool linearPrediction)
-        : PcmBlockEncoder(format, configuration.MaximumBlockSize, FlacPacketEncoder.ScratchBytes(configuration), stream, allocator)
+        : PcmBlockEncoder(format, configuration.MaximumBlockSize, FlacPacketEncoder.ScratchBytes(configuration, linearPrediction), stream, allocator)
     {
         private readonly int bytesPerSample = format.BytesPerSample;
 

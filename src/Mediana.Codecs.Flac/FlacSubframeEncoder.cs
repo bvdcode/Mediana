@@ -17,7 +17,7 @@ namespace Mediana.Codecs.Flac
         private const int MaximumPartitionOrder = 2;
 
         public static FlacSubframePlan Plan(ReadOnlySpan<long> samples, int depth, Span<long> scratch,
-            Span<int> coefficients, CancellationToken token)
+            Span<int> coefficients, Span<long> linearResiduals, CancellationToken token)
         {
             (long variation, long used) = InspectSamples(samples);
             if (variation == 0) { return new(Constant, depth, 0, 8 + depth); }
@@ -26,16 +26,18 @@ namespace Mediana.Codecs.Flac
             int precision = depth - wasted;
             FlacSubframePlan best = new(Verbatim, precision, wasted, 8 + wasted + samples.Length * precision);
             int order = ChooseOrder(samples, wasted, precision);
-            best = PlanPredictor(samples, scratch, best, new(Fixed + order, precision, wasted, 0), [], token);
+            best = PlanPredictor(samples, scratch, best, new(Fixed + order, precision, wasted, 0), [], [], token);
             if (coefficients.IsEmpty) { return best; }
 
             int linearOrder = FlacLinearPredictor.Fit(samples, wasted, precision, scratch, coefficients, out int shift, token);
-            return linearOrder == 0 ? best : PlanPredictor(samples, scratch, best,
-                new(Linear - 1 + linearOrder, precision, wasted, 0, PredictionShift: shift), coefficients[..linearOrder], token);
+            return linearOrder == 0 ? best : PlanPredictor(samples, linearResiduals, best,
+                new(Linear - 1 + linearOrder, precision, wasted, 0, PredictionShift: shift),
+                coefficients[..linearOrder], MemoryMarshal.Cast<long, double>(scratch), token);
         }
 
         private static FlacSubframePlan PlanPredictor(ReadOnlySpan<long> samples, Span<long> scratch,
-            FlacSubframePlan best, FlacSubframePlan candidate, ReadOnlySpan<int> coefficients, CancellationToken token)
+            FlacSubframePlan best, FlacSubframePlan candidate, ReadOnlySpan<int> coefficients, ReadOnlySpan<double> signal,
+            CancellationToken token)
         {
             int order = GetPredictorOrder(candidate.Type);
             Span<long> residual = scratch[..(samples.Length - order)];
@@ -49,16 +51,12 @@ namespace Mediana.Codecs.Flac
             {
                 int start = partition == 0 ? order : partition * partSize;
                 int end = (partition + 1) * partSize;
-                long sum = 0;
-                for (int i = start; i < end; i++)
-                {
-                    if ((i & 255) == 0) { token.ThrowIfCancellationRequested(); }
-                    long value = Fold((samples[i] >> candidate.WastedBits) - Predict(samples, i, order, candidate, coefficients));
-                    if (value >= uint.MaxValue) { return best; }
+                Span<long> part = residual.Slice(start - order, end - start);
+                long sum = coefficients.IsEmpty
+                    ? StoreFixedResiduals(samples, start, order, candidate, part, token)
+                    : FlacLinearPredictor.StoreResiduals(signal, start, coefficients, candidate.PredictionShift, part, token);
+                if (sum < 0) { return best; }
 
-                    residual[i - order] = value;
-                    sum += value;
-                }
                 sums[partition] = sum;
                 total += sum;
             }
@@ -71,7 +69,7 @@ namespace Mediana.Codecs.Flac
         }
 
         public static void Write(ref MsbBitWriter bits, scoped ReadOnlySpan<long> samples, FlacSubframePlan plan,
-            scoped ReadOnlySpan<int> coefficients, CancellationToken token)
+            scoped ReadOnlySpan<int> coefficients, scoped ReadOnlySpan<long> linearResiduals, CancellationToken token)
         {
             bits.Write((uint)((plan.Type << 1) | (plan.WastedBits == 0 ? 0 : 1)), 8);
             if (plan.WastedBits != 0)
@@ -116,8 +114,9 @@ namespace Mediana.Codecs.Flac
                 for (int i = start; i < end; i++)
                 {
                     if ((i & 255) == 0) { token.ThrowIfCancellationRequested(); }
-                    long residual = (samples[i] >> plan.WastedBits) - Predict(samples, i, warmup, plan, coefficients);
-                    ulong value = (ulong)Fold(residual);
+                    ulong value = coefficients.IsEmpty
+                        ? (ulong)Fold((samples[i] >> plan.WastedBits) - FlacFixedPredictor.Predict(samples, i, warmup, plan.WastedBits))
+                        : (ulong)linearResiduals[i - warmup];
                     int zeros = checked((int)(value >> k));
                     ulong code = (mask + 1) | (value & mask);
                     int width = zeros + k + 1;
@@ -234,10 +233,24 @@ namespace Mediana.Codecs.Flac
 
         private static int GetPredictorOrder(int type) => type >= Linear ? type - (Linear - 1) : type - Fixed;
 
-        private static long Predict(ReadOnlySpan<long> samples, int index, int order, FlacSubframePlan plan,
-            ReadOnlySpan<int> coefficients) => coefficients.IsEmpty
-            ? FlacFixedPredictor.Predict(samples, index, order, plan.WastedBits)
-            : FlacLinearPredictor.Predict(samples, index, coefficients, plan.WastedBits, plan.PredictionShift);
+        private static long StoreFixedResiduals(ReadOnlySpan<long> samples, int start, int order, FlacSubframePlan plan,
+            Span<long> residuals, CancellationToken token)
+        {
+            int wasted = plan.WastedBits;
+            bool checkRange = plan.Precision + order >= 32;
+            long total = 0;
+            for (int offset = 0; offset < residuals.Length; offset++)
+            {
+                if ((offset & 255) == 0) { token.ThrowIfCancellationRequested(); }
+                int index = start + offset;
+                long value = Fold((samples[index] >> wasted) - FlacFixedPredictor.Predict(samples, index, order, wasted));
+                if (checkRange && value >= uint.MaxValue) { return -1; }
+
+                residuals[offset] = value;
+                total += value;
+            }
+            return total;
+        }
 
         private static int SelectParameter(ReadOnlySpan<long> residual, long total, out long bits)
         {
@@ -247,7 +260,26 @@ namespace Mediana.Codecs.Flac
             long lowBits = residual.Length * (lower + 1L);
             long midBits = residual.Length * (middle + 1L);
             long highBits = residual.Length * (upper + 1L);
-            foreach (long value in residual)
+            int offset = 0;
+            if (Vector.IsHardwareAccelerated)
+            {
+                Vector<long> low = Vector<long>.Zero;
+                Vector<long> mid = Vector<long>.Zero;
+                Vector<long> high = Vector<long>.Zero;
+                ref readonly long source = ref MemoryMarshal.GetReference(residual);
+                int lanes = Vector<long>.Count;
+                for (; offset <= residual.Length - lanes; offset += lanes)
+                {
+                    Vector<long> values = Vector.LoadUnsafe(in source, (nuint)offset);
+                    low += Vector.ShiftRightLogical(values, lower);
+                    mid += Vector.ShiftRightLogical(values, middle);
+                    high += Vector.ShiftRightLogical(values, upper);
+                }
+                lowBits += Vector.Sum(low);
+                midBits += Vector.Sum(mid);
+                highBits += Vector.Sum(high);
+            }
+            foreach (long value in residual[offset..])
             {
                 lowBits += value >> lower;
                 midBits += value >> middle;

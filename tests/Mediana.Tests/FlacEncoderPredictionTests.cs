@@ -18,17 +18,20 @@ namespace Mediana.Tests
         private static readonly AudioFormat Mono = new(48000, AudioSampleFormat.Signed32, AudioStorageLayout.Interleaved,
             ["front-center"]);
 
-        [Fact]
-        public void LinearPredictionUsesSmallerSubframeAndPreservesEverySample()
+        [Theory]
+        [InlineData(16)]
+        [InlineData(24)]
+        [InlineData(32)]
+        public void LinearPredictionUsesSmallerSubframeAndPreservesEverySample(int precision)
         {
             int[] samples = new int[4096];
             for (int i = 0; i < samples.Length; i++)
             {
-                double value = 1_000_000 * Math.Sin(i * 0.31) + 400_000 * Math.Sin(i * 0.83);
-                samples[i] = (int)Math.Round(value) << 8;
+                double value = Math.ScaleB(Math.Sin(i * 0.31) + 0.4 * Math.Sin(i * 0.83), precision - 3);
+                samples[i] = (int)Math.Round(value) << (32 - precision);
             }
-            (int fixedSize, _) = EncodeAndVerify(samples, 24, linearPrediction: false);
-            (int linearSize, int type) = EncodeAndVerify(samples, 24, linearPrediction: true);
+            (int fixedSize, _) = EncodeAndVerify(samples, precision, linearPrediction: false);
+            (int linearSize, int type) = EncodeAndVerify(samples, precision, linearPrediction: true);
             Assert.InRange(type, 32, 63);
             Assert.True(linearSize < fixedSize);
         }
