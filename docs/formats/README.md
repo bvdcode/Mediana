@@ -4,7 +4,7 @@ Mediana's target formats and independently tracked operations.
 
 **496 variants · 1121 operations · 28 groups.**
 
-**Existing implementations: 213 variants · 281 operations.** These counts include implemented subsets.
+**Existing implementations: 214 variants · 282 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -34,7 +34,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="avc-hevc-and-vvc-video"></a>[AVC, HEVC and VVC video](coverage-avc-hevc-and-vvc-video.md) | 29 | 38 | 32 | 75 |
 | <a id="av1-av2-and-vpx-video"></a>[AV1, AV2 and VPx video](coverage-av1-av2-and-vpx-video.md) | 12 | 15 | 13 | 30 |
 | <a id="mpeg-and-other-inter-frame-video"></a>[MPEG and other inter-frame video](coverage-mpeg-and-other-inter-frame-video.md) | 7 | 15 | 7 | 30 |
-| <a id="intra-frame-lossless-and-raw-video"></a>[Intra-frame, lossless and raw video](coverage-intra-frame-lossless-and-raw-video.md) | 6 | 15 | 9 | 30 |
+| <a id="intra-frame-lossless-and-raw-video"></a>[Intra-frame, lossless and raw video](coverage-intra-frame-lossless-and-raw-video.md) | 7 | 15 | 10 | 30 |
 | <a id="pcm-companded-audio-and-adpcm"></a>[PCM, companded audio and ADPCM](coverage-pcm-companded-audio-and-adpcm.md) | 12 | 14 | 17 | 28 |
 | <a id="mpeg-audio"></a>[MPEG audio](coverage-mpeg-audio.md) | 4 | 16 | 5 | 32 |
 | <a id="lossless-and-direct-stream-audio"></a>[Lossless and direct-stream audio](coverage-lossless-and-direct-stream-audio.md) | 2 | 13 | 4 | 26 |

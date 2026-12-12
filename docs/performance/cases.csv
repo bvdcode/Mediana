@@ -608,3 +608,11 @@ flac-encode-welch-96k-rice2,flac-native;flac-codec,encode,Complete FFmpeg Sample
 flac-encode-welch-matched-96k-rice2,flac-native;flac-codec,encode,Complete FFmpeg Samples 96 kHz 24-bit stereo Rice2 source PCM to native FLAC using Welch-windowed linear prediction with matching block length and Rice partition limit,"FFmpeg 6.1.1, 4096 samples and partition order ≤2",ordinary,results/2026-12-12-flac-welch/README.md
 flac-encode-welch-before-after-96k-rice2,flac-native;flac-codec,encode,Complete FFmpeg Samples 96 kHz 24-bit stereo Rice2 source PCM to native FLAC using Welch-windowed linear prediction compared with unwindowed prediction,Mediana without analysis window,ordinary,results/2026-12-12-flac-welch/README.md
 flac-decode-welch-output-96k-rice2,flac-native;flac-codec,decode,Complete FFmpeg Samples 96 kHz 24-bit stereo Rice2 source Welch-mode FLAC output to S32LE,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-12-flac-welch/README.md
+huffyuv-decode-yuv-v1,avi;huffyuv,decode,Complete 42-picture HuffYUV 1.x fixed-table YUV 4:2:2,FFmpeg 6.1.1 HuffYUV,ordinary,results/2026-12-12-huffyuv-avi/README.md
+huffyuv-decode-rgb-v1,avi;huffyuv,decode,Complete 42-picture HuffYUV 1.x fixed-table RGB24,FFmpeg 6.1.1 HuffYUV,ordinary,results/2026-12-12-huffyuv-avi/README.md
+huffyuv-decode-yuv-gradient,avi;huffyuv,decode,Complete 42-picture HuffYUV 2.x YUV 4:2:2 gradient,FFmpeg 6.1.1 HuffYUV,ordinary,results/2026-12-12-huffyuv-avi/README.md
+huffyuv-decode-yuv-field-median,avi;huffyuv,decode,"Complete 126-picture HuffYUV 2.x YUV 4:2:2 field median, AVI repack",FFmpeg 6.1.1 HuffYUV,ordinary,results/2026-12-12-huffyuv-avi/README.md
+huffyuv-decode-rgb-plain,avi;huffyuv,decode,Complete 42-picture HuffYUV 2.x RGB24 left without decorrelation,FFmpeg 6.1.1 HuffYUV,ordinary,results/2026-12-12-huffyuv-avi/README.md
+huffyuv-decode-rgb-gradient,avi;huffyuv,decode,Complete 42-picture HuffYUV 2.x RGB24 gradient,FFmpeg 6.1.1 HuffYUV,ordinary,results/2026-12-12-huffyuv-avi/README.md
+huffyuv-decode-rgba-field,avi;huffyuv,decode,Complete 30-picture HuffYUV 2.x RGBA field gradient,FFmpeg 6.1.1 HuffYUV,ordinary,results/2026-12-12-huffyuv-avi/README.md
+huffyuv-decode-yuv-720p,avi;huffyuv,decode,"Complete 300-picture HuffYUV 2.x YUV 4:2:2 gradient, generated 720p30",FFmpeg 6.1.1 HuffYUV,heavy,results/2026-12-12-huffyuv-avi/README.md
