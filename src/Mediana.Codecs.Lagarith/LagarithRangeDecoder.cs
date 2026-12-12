@@ -15,6 +15,8 @@ namespace Mediana.Codecs.Lagarith
         private readonly ReadOnlySpan<byte> buckets;
         private readonly int precision;
         private readonly int bucketShift;
+        private readonly uint firstFrequency;
+        private readonly uint lastCumulative;
         private int position;
         private uint range;
         private uint code;
@@ -31,6 +33,8 @@ namespace Mediana.Codecs.Lagarith
             this.buckets = buckets;
             this.precision = precision;
             bucketShift = Math.Max(0, precision - LagarithProbabilityModel.BucketBits);
+            firstFrequency = cumulative[1];
+            lastCumulative = cumulative[255];
             position = sizeof(uint) - 1;
             range = InitialRange;
             code = BinaryPrimitives.ReadUInt32BigEndian(data) >> 1;
@@ -44,18 +48,18 @@ namespace Mediana.Codecs.Lagarith
                 Refill();
             }
             uint unit = range >> precision;
-            uint highestStart = unit * cumulative[255];
+            uint firstEnd = unit * firstFrequency;
+            if (code < firstEnd)
+            {
+                range = firstEnd;
+                return 0;
+            }
+            uint highestStart = unit * lastCumulative;
             if (code >= highestStart)
             {
                 code -= highestStart;
                 range -= highestStart;
                 return 255;
-            }
-            uint firstEnd = unit * cumulative[1];
-            if (code < firstEnd)
-            {
-                range = firstEnd;
-                return 0;
             }
             int symbol = buckets[(int)(code / (unit << bucketShift))];
             uint upper;
@@ -69,6 +73,7 @@ namespace Mediana.Codecs.Lagarith
             return (byte)symbol;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Refill()
         {
             do
@@ -77,8 +82,8 @@ namespace Mediana.Codecs.Lagarith
                 {
                     throw new InvalidDataException("The Lagarith range data is truncated.");
                 }
-                uint next = ((uint)data[position] << 7) | ((uint)data[position + 1] >> 1);
-                code = (code << 8) | (byte)next;
+                ushort word = BinaryPrimitives.ReadUInt16BigEndian(data[position..]);
+                code = (code << 8) | (byte)(word >> 1);
                 range <<= 8;
                 position++;
             }
