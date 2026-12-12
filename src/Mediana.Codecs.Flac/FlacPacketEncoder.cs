@@ -21,7 +21,7 @@ namespace Mediana.Codecs.Flac
             sizeof(ushort) + configuration.ChannelCount * (1 + ((samples * configuration.BitsPerSample + 7) >> 3));
 
         internal static int Write(ReadOnlySpan<byte> pcm, int samples, int frameNumber, int storageBytes, FlacConfiguration config,
-            Span<long> scratch, Span<byte> destination, CancellationToken token)
+            Span<long> scratch, Span<byte> destination, bool linearPrediction, CancellationToken token)
         {
             int channels = config.ChannelCount;
             int planes = PlaneCount(channels);
@@ -40,10 +40,13 @@ namespace Mediana.Codecs.Flac
             }
 
             Span<FlacSubframePlan> plans = stackalloc FlacSubframePlan[planes];
+            int coefficientSlots = linearPrediction ? FlacLinearPredictor.MaximumOrder : 0;
+            Span<int> coefficients = stackalloc int[planes * coefficientSlots];
             for (int plane = 0; plane < planes; plane++)
             {
                 int depth = config.BitsPerSample + (channels == 2 && plane == 3 ? 1 : 0);
-                plans[plane] = FlacSubframeEncoder.Plan(planar.Slice(plane * samples, samples), depth, residual, token);
+                plans[plane] = FlacSubframeEncoder.Plan(planar.Slice(plane * samples, samples), depth, residual,
+                    coefficients.Slice(plane * coefficientSlots, coefficientSlots), token);
             }
             int assignment = channels == 2 ? ChooseStereo(plans) : channels - 1;
             int header = FlacFrameHeader.WriteFixed(destination, config, samples, assignment, frameNumber);
@@ -56,7 +59,8 @@ namespace Mediana.Codecs.Flac
                     (MidSide, 0) => 2,
                     _ => channel
                 };
-                FlacSubframeEncoder.Write(ref bits, planar.Slice(plane * samples, samples), plans[plane], token);
+                FlacSubframeEncoder.Write(ref bits, planar.Slice(plane * samples, samples), plans[plane],
+                    coefficients.Slice(plane * coefficientSlots, coefficientSlots), token);
             }
             int payload = bits.FinishByteAligned();
             if (payload == 0) { throw new InvalidOperationException("FLAC payload exceeded its reserved capacity."); }

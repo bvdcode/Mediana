@@ -45,12 +45,13 @@ namespace Mediana.OperationComparison
                 }
                 return MjpegEncodingComparison.RunAsync(arguments[1], arguments[2], width, height, framesPerSecond, quality, sampling, optimizeHuffman);
             }
-            if (arguments.Length == 4 && arguments[0] is "flac-encode" or "flac-ogg-encode")
+            if (arguments.Length == 4 && arguments[0] is "flac-encode" or "flac-lpc-encode" or "flac-ogg-encode")
             {
                 int precision = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
-                return arguments[0] == "flac-encode"
-                    ? LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(precision), new FlacWriterFactory())
-                    : LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(precision), new OggWriterFactory(1));
+                FlacEncoderFactory encoder = new(precision) { EnableLinearPrediction = arguments[0] == "flac-lpc-encode" };
+                return arguments[0] == "flac-ogg-encode"
+                    ? LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], encoder, new OggWriterFactory(1))
+                    : LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], encoder, new FlacWriterFactory());
             }
             if (arguments.Length == 4 && arguments[0] == "av1-lossless-encode")
             {

@@ -9,7 +9,8 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Flac
 {
-    internal class FlacEncoder(AudioFormat format, FlacConfiguration configuration, EncodedStreamInfo stream, MediaBufferAllocator allocator)
+    internal class FlacEncoder(AudioFormat format, FlacConfiguration configuration, EncodedStreamInfo stream,
+        MediaBufferAllocator allocator, bool linearPrediction)
         : PcmBlockEncoder(format, configuration.MaximumBlockSize, FlacPacketEncoder.ScratchBytes(configuration), stream, allocator)
     {
         private readonly int bytesPerSample = format.BytesPerSample;
@@ -19,6 +20,6 @@ namespace Mediana.Codecs.Flac
         protected override int WritePacket(ReadOnlySpan<byte> pcm, int samples, long firstSample,
             Span<byte> scratch, Span<byte> destination, CancellationToken token) => FlacPacketEncoder.Write(pcm,
                 samples, checked((int)(firstSample / configuration.MaximumBlockSize)), bytesPerSample, configuration,
-                MemoryMarshal.Cast<byte, long>(scratch), destination, token);
+                MemoryMarshal.Cast<byte, long>(scratch), destination, linearPrediction, token);
     }
 }
