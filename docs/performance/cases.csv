@@ -628,3 +628,15 @@ utvideo-decode-fate-field-median,avi;utvideo,decode,"Complete 1-picture FATE 64�
 utvideo-decode-fate-field-median-before-after,avi;utvideo,decode,"Complete 1-picture FATE 64×48 BT.709 4:2:0, field median before and after optimization",Mediana before optimization,ordinary,results/2026-12-12-ut-video/README.md
 utvideo-decode-fate-single-symbol,avi;utvideo,decode,"Complete 1-picture FATE 1024×768 RGBA, single-symbol planes",FFmpeg 6.1.1 Ut Video,ordinary,results/2026-12-12-ut-video/README.md
 utvideo-decode-fate-single-symbol-before-after,avi;utvideo,decode,"Complete 1-picture FATE 1024×768 RGBA, single-symbol planes before and after optimization",Mediana before optimization,ordinary,results/2026-12-12-ut-video/README.md
+lagarith-decode-fate-solid-rgb,avi;lagarith,decode,"Complete 25-picture FATE solid RGB24, 320×240",FFmpeg 6.1.1 Lagarith,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-fate-solid-rgb-before-after,avi;lagarith,decode,"Complete 25-picture FATE solid RGB24, 320×240 before and after range optimization",Mediana before range optimization,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-fate-yuy2,avi;lagarith,decode,"Complete 1-picture FATE YUY2, 1024×768",FFmpeg 6.1.1 Lagarith,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-fate-yuy2-before-after,avi;lagarith,decode,"Complete 1-picture FATE YUY2, 1024×768 before and after range optimization",Mediana before range optimization,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-fate-yv12,avi;lagarith,decode,"Complete 2-picture FATE YV12, 256×240",FFmpeg 6.1.1 Lagarith,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-fate-yv12-before-after,avi;lagarith,decode,"Complete 2-picture FATE YV12, 256×240 before and after range optimization",Mediana before range optimization,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-samples-rgb,avi;lagarith,decode,"Complete 274-picture FFmpeg Samples RGB24, 480×256",FFmpeg 6.1.1 Lagarith,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-samples-rgb-before-after,avi;lagarith,decode,"Complete 274-picture FFmpeg Samples RGB24, 480×256 before and after range optimization",Mediana before range optimization,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-samples-rgba,avi;lagarith,decode,"Complete 111-picture FFmpeg Samples RGBA, 720×480",FFmpeg 6.1.1 Lagarith,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-samples-rgba-before-after,avi;lagarith,decode,"Complete 111-picture FFmpeg Samples RGBA, 720×480 before and after range optimization",Mediana before range optimization,ordinary,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-samples-1080p,avi;lagarith,decode,"Complete 66-picture FFmpeg Samples 4:2:2, 1920×1080",FFmpeg 6.1.1 Lagarith,heavy,results/2026-12-12-lagarith-avi/README.md
+lagarith-decode-samples-1080p-before-after,avi;lagarith,decode,"Complete 66-picture FFmpeg Samples 4:2:2, 1920×1080 before and after range optimization",Mediana before range optimization,heavy,results/2026-12-12-lagarith-avi/README.md

@@ -511,7 +511,7 @@ utvideo,decode,partial,partial,partial,partial,partial,partial,../ut-video.md;..
 utvideo,encode,planned,planned,planned,planned,planned,planned,
 ffvhuff,decode,planned,planned,planned,planned,planned,planned,
 ffvhuff,encode,planned,planned,planned,planned,planned,planned,
-lagarith,decode,planned,partial,planned,planned,planned,planned,../avi.md
+lagarith,decode,partial,partial,partial,partial,partial,partial,../lagarith.md;../../tests/Shared/LagarithTestInput.cs;../performance/results/2026-12-12-lagarith-avi/README.md
 lagarith,encode,planned,planned,planned,planned,planned,planned,
 mjpeg,decode,partial,partial,partial,partial,partial,partial,../mjpeg.md;../../tests/Mediana.Tests/Data/Mjpeg/fixture.md;../performance/results/2026-12-06-video-formats/README.md;../performance/results/2026-12-06-mjpeg-idct/README.md;../performance/results/2026-12-06-mjpeg-chroma/README.md;../performance/results/2026-12-06-mjpeg-avi1/README.md
 mjpeg,encode,partial,partial,partial,partial,partial,partial,../mjpeg.md;../../tests/Mediana.Tests/MjpegEncodingTests.cs;../performance/results/2026-12-10-mjpeg-encode/README.md;../performance/results/2026-12-10-mjpeg-huffman/README.md

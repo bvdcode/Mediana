@@ -4,6 +4,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Lagarith AVI on FATE and FFmpeg Samples | FFmpeg 6.1.1 and earlier Mediana | [Complete frame comparisons, AVI picture holds, CPU profiles and process timings](results/2026-12-12-lagarith-avi/README.md) |
 | Classic Ut Video AVI on FATE and Xiph | FFmpeg 6.1.1 and earlier Mediana | [Full native frame comparisons, CPU profiles, elapsed time and peak RSS](results/2026-12-12-ut-video/README.md) |
 | Classic HuffYUV versions 1 and 2 in AVI | FFmpeg 6.1.1 HuffYUV | [Native frame hashes, clocks, CPU and peak RSS](results/2026-12-12-huffyuv-avi/README.md) |
 | FFV1 range and Golomb–Rice decoding on Xiph sequences | FFmpeg 6.1.1 and earlier Mediana | [CPU sampling, full-frame hashes, timing, CPU and peak RSS](results/2026-12-12-ffv1-entropy-decoding/README.md) |

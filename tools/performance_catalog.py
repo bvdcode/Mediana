@@ -36,6 +36,7 @@ VIDEO_DECODE_PAGES = {
     "FFV1": "video-intra.md",
     "H.264 / AVC": "video-avc.md",
     "HuffYUV": "video-intra.md",
+    "Lagarith": "video-intra.md",
     "Motion JPEG": "video-intra.md",
     "Motion JPEG 2000": "video-intra.md",
     "MPEG-1 Video": "video-mpeg.md",

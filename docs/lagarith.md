@@ -16,3 +16,4 @@ packets remain outside this implementation.
 
 [Lagarith Codec and original source](https://lags.leetcode.net/codec.html)
 · [FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/lagarith.c)
+· [Whole-file comparisons](performance/results/2026-12-12-lagarith-avi/README.md)
