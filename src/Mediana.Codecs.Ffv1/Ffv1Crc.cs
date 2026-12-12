@@ -7,14 +7,16 @@ namespace Mediana.Codecs.Ffv1
     {
         private static readonly uint[] Table = CreateTable();
 
-        public static bool IsValid(ReadOnlySpan<byte> data)
+        public static bool IsValid(ReadOnlySpan<byte> data) => Calculate(data) == 0;
+
+        internal static uint Calculate(ReadOnlySpan<byte> data)
         {
             uint remainder = 0;
             foreach (byte value in data)
             {
                 remainder = (remainder << 8) ^ Table[(remainder >> 24) ^ value];
             }
-            return remainder == 0;
+            return remainder;
         }
 
         private static uint[] CreateTable()

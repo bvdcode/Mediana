@@ -20,8 +20,16 @@ namespace Mediana.Core.Memory
 
         internal Span<byte> Append(int bytes, int initialCapacity)
         {
+            Span<byte> available = GetAppendSpan(bytes, initialCapacity);
+            Length += bytes;
+            return available[..bytes];
+        }
+
+        internal Span<byte> GetAppendSpan(int minimumBytes, int initialCapacity)
+        {
             ObjectDisposedException.ThrowIf(disposed, this);
-            int end = checked(Length + bytes);
+            ArgumentOutOfRangeException.ThrowIfNegative(minimumBytes);
+            int end = checked(Length + minimumBytes);
             if (storage is null || end > storage.Memory.Length)
             {
                 int capacity = (int)Math.Min(int.MaxValue, Math.Max(end,
@@ -41,9 +49,15 @@ namespace Mediana.Core.Memory
                 }
                 previous?.Dispose();
             }
-            Span<byte> appended = storage.Span.Slice(Length, bytes);
-            Length = end;
-            return appended;
+            return storage.Span[Length..];
+        }
+
+        internal void Advance(int bytes)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(bytes, (storage?.Memory.Length ?? 0) - Length);
+            Length += bytes;
         }
 
         internal MediaBuffer Publish()
