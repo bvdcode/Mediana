@@ -36,6 +36,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 | FLAC encoding into Ogg from 16-bit and 24-bit PCM | FFmpeg 6.1.1 FLAC and Mediana prior to packet-code optimization | [Exact PCM, payload sizes and paired measurements](results/2026-12-10-flac-ogg-encode/README.md) |
 | Native FLAC encoding and decoding on four FATE and FFmpeg Samples tracks | FFmpeg 6.1.1 FLAC | [Exact PCM, speaker layout, packet clocks, size and performance](results/2026-12-12-flac-native/README.md) |
 | FLAC linear prediction and vectorized residual coding | FFmpeg 6.1.1 and previous Mediana builds | [Exact PCM, file size, CPU profile and complete encode and decode runs](results/2026-12-12-flac-linear-prediction/README.md) |
+| Welch-windowed FLAC prediction on six complete tracks | FFmpeg 6.1.1 and Mediana before windowing | [Reference parameter checks, compression, exact PCM and process timing](results/2026-12-12-flac-welch/README.md) |
 | FLAC bit and Rice code reading | FFmpeg 6.1.1 and Mediana before word reads | [Six Ogg PCM comparisons and native FLAC coverage](results/2026-12-10-flac-word-reader/README.md) |
 | Native FLAC with leading and trailing ID3 | FFmpeg 6.1.1 FLAC | [Original-file coverage and native PCM comparisons](results/2026-12-10-flac-id3-framing/README.md) |
 | Historical FLAC-in-Ogg | FFmpeg 6.1.1 FLAC | [Full-track performance, packet clocks and seeking](results/2026-12-10-ogg-flac-legacy/README.md) |
