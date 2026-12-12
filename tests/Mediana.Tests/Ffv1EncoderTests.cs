@@ -66,6 +66,23 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void RangeHeaderKeepsTheLargestSupportedInteger()
+        {
+            SampleAspectRatio ratio = new(int.MaxValue, int.MaxValue - 1);
+            VideoFormat format = new(16, 16, VideoPixelFormat.Yuv420P8, sampleAspectRatio: ratio);
+            MediaBufferAllocator allocator = new(128 * 1024);
+            using IMediaEncoder<VideoFrame> encoder = new Ffv1EncoderFactory().Create(format, Clock, allocator);
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new Ffv1DecoderFactory().Create(encoder.Stream, allocator);
+            using VideoFrame input = CreateFrame(format, allocator, 0);
+            Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(input));
+            using MediaPacket packet = encoder.Receive().Value;
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+            using VideoFrame frame = decoder.Receive().Value;
+            Assert.Equal(ratio, frame.Format.SampleAspectRatio);
+            Assert.True(input.Data.Span.SequenceEqual(frame.Data.Span));
+        }
+
+        [Fact]
         public void BudgetFailureAndCancellationReleasePartialEncodingAndPermitRetry()
         {
             VideoFormat format = new(64, 33, VideoPixelFormat.Yuv420P8);

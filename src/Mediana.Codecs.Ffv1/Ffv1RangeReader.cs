@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.Ffv1
 {
@@ -37,45 +39,49 @@ namespace Mediana.Codecs.Ffv1
 
         internal void SetTransitions(ReadOnlySpan<byte> table) => transitions = table;
 
-        internal bool ReadBit(scoped ref byte state)
+        internal bool ReadBit(scoped ref byte state) => ReadBit(ref state, ref range, ref low);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool ReadBit(scoped ref byte state, scoped ref int interval, scoped ref int code)
         {
-            int upper = range * state >> 8;
-            range -= upper;
-            bool bit = low >= range;
+            int probability = state;
+            int upper = interval * probability >> 8;
+            int nextRange = interval - upper;
+            int nextCode = code;
+            bool bit = nextCode >= nextRange;
             if (bit)
             {
-                low -= range;
-                range = upper;
-                state = transitions[state];
+                nextCode -= nextRange;
+                nextRange = upper;
+                state = transitions[probability];
             }
             else
             {
-                state = unchecked((byte)(256 - transitions[256 - state]));
+                state = unchecked((byte)(256 - transitions[256 - probability]));
             }
-            if (range < 256)
+            if (nextRange < 256)
             {
-                range <<= 8;
-                low <<= 8;
-                if (offset < bytes.Length)
-                {
-                    low |= bytes[offset++];
-                }
-                else if (++virtualBytes > 2)
-                {
-                    throw new InvalidDataException("The FFV1 range-coded payload is truncated.");
-                }
+                nextRange <<= 8;
+                nextCode = (nextCode << 8) | ReadRefillByte();
             }
+            interval = nextRange;
+            code = nextCode;
             return bit;
         }
 
         internal int ReadSymbol(scoped Span<byte> states, bool signed = false)
         {
-            if (ReadBit(ref states[0]))
+            ref byte probability = ref MemoryMarshal.GetReference(states[..Ffv1FrameModel.StateBytes]);
+            int interval = range;
+            int code = low;
+            if (ReadBit(ref probability, ref interval, ref code))
             {
+                range = interval;
+                low = code;
                 return 0;
             }
             int exponent = 0;
-            while (ReadBit(ref states[1 + Math.Min(9, exponent)]))
+            while (ReadBit(ref Unsafe.Add(ref probability, 1 + Math.Min(9, exponent)), ref interval, ref code))
             {
                 if (++exponent == 31)
                 {
@@ -85,9 +91,33 @@ namespace Mediana.Codecs.Ffv1
             int magnitude = 1;
             for (int power = exponent - 1; power >= 0; power--)
             {
-                magnitude = 2 * magnitude + (ReadBit(ref states[22 + Math.Min(9, power)]) ? 1 : 0);
+                bool bit = ReadBit(ref Unsafe.Add(ref probability, 22 + Math.Min(9, power)), ref interval, ref code);
+                magnitude = 2 * magnitude + (bit ? 1 : 0);
             }
-            return signed && ReadBit(ref states[11 + Math.Min(10, exponent)]) ? -magnitude : magnitude;
+            bool negative = signed && ReadBit(ref Unsafe.Add(ref probability, 11 + Math.Min(10, exponent)), ref interval, ref code);
+            range = interval;
+            low = code;
+            return negative ? -magnitude : magnitude;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private byte ReadRefillByte()
+        {
+            if ((uint)offset < (uint)bytes.Length)
+            {
+                return bytes[offset++];
+            }
+            return ReadVirtualByte();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private byte ReadVirtualByte()
+        {
+            if (++virtualBytes > 2)
+            {
+                throw new InvalidDataException("The FFV1 range-coded payload is truncated.");
+            }
+            return 0;
         }
 
         private static byte[] BuildTransitions()
