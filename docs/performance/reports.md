@@ -34,6 +34,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 | DTS Core 4.0 and 5.1 decoding from Matroska | FFmpeg 6.1.1 DTS and Mediana before vectorized synthesis | [Full-track PCM, profile and performance](results/2026-12-10-dts-core-synthesis/README.md) |
 | FLAC-in-Ogg decoding to native PCM | FFmpeg 6.1.1 and Mediana before table-driven CRC | [Chained links, exact PCM, CPU and peak RSS](results/2026-12-10-ogg-flac/README.md) |
 | FLAC encoding into Ogg from 16-bit and 24-bit PCM | FFmpeg 6.1.1 FLAC and Mediana prior to packet-code optimization | [Exact PCM, payload sizes and paired measurements](results/2026-12-10-flac-ogg-encode/README.md) |
+| Native FLAC encoding and decoding on four FATE and FFmpeg Samples tracks | FFmpeg 6.1.1 FLAC | [Exact PCM, speaker layout, packet clocks, size and performance](results/2026-12-12-flac-native/README.md) |
 | FLAC bit and Rice code reading | FFmpeg 6.1.1 and Mediana before word reads | [Six Ogg PCM comparisons and native FLAC coverage](results/2026-12-10-flac-word-reader/README.md) |
 | Native FLAC with leading and trailing ID3 | FFmpeg 6.1.1 FLAC | [Original-file coverage and native PCM comparisons](results/2026-12-10-flac-id3-framing/README.md) |
 | Historical FLAC-in-Ogg | FFmpeg 6.1.1 FLAC | [Full-track performance, packet clocks and seeking](results/2026-12-10-ogg-flac-legacy/README.md) |

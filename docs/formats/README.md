@@ -4,7 +4,7 @@ Mediana's target formats and independently tracked operations.
 
 **496 variants · 1121 operations · 28 groups.**
 
-**Existing implementations: 213 variants · 280 operations.** These counts include implemented subsets.
+**Existing implementations: 213 variants · 281 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -23,7 +23,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | Group | Implemented variants | Target variants | Implemented operations | Target operations |
 | --- | ---: | ---: | ---: | ---: |
 | <a id="multimedia-containers"></a>[Multimedia containers](coverage-multimedia-containers.md) | 14 | 24 | 23 | 48 |
-| <a id="audio-containers"></a>[Audio containers](coverage-audio-containers.md) | 7 | 14 | 10 | 28 |
+| <a id="audio-containers"></a>[Audio containers](coverage-audio-containers.md) | 7 | 14 | 11 | 28 |
 | <a id="image-and-texture-containers"></a>[Image and texture containers](coverage-image-and-texture-containers.md) | 3 | 9 | 3 | 18 |
 | <a id="elementary-streams-and-packet-representations"></a>[Elementary streams and packet representations](coverage-elementary-streams-and-packet-representations.md) | 11 | 16 | 15 | 32 |
 | <a id="jpeg-families-and-monochrome-coding"></a>[JPEG families and monochrome coding](coverage-jpeg-families-and-monochrome-coding.md) | 10 | 23 | 11 | 46 |

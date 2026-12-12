@@ -11,6 +11,7 @@ Open audio sessions, decode compressed audio and transform PCM through the publi
 - [Decoding MP3 audio](#decoding-mp3-audio)
 - [Reading native FLAC metadata and pictures](#reading-native-flac-metadata-and-pictures)
 - [Decoding native FLAC audio](#decoding-native-flac-audio)
+- [Writing native FLAC](#writing-native-flac)
 - [Processing PCM](#processing-pcm)
 
 ## Reading WAVE audio
@@ -311,9 +312,8 @@ dotnet run --project tools/Mediana.Cli -c Release --no-build -- cover flac tests
 The probe reads metadata only. Cover extraction publishes original embedded bytes
 after successful processing; replacement requires confirmation or explicit
 `--overwrite` / `-y`. URI pictures are
-rejected by that sample. Decoded-audio MD5
-verification, seeking, encoding, custom channel masks,
-reserved metadata block types and Ogg/MP4 FLAC mapping remain unsupported.
+rejected by that sample. Custom channel masks and reserved metadata block
+types are unsupported. The [Ogg reader](ogg-reading.md) handles FLAC in Ogg.
 The managed and Linux Native AOT samples extract the original reference PNG/JPEG
 bytes exactly and release all retained media buffers.
 
@@ -343,8 +343,8 @@ Frame headers, reserved/forbidden syntax, CRC8/CRC16, zero padding, reconstructe
 sample ranges and continuous frame/sample numbering are checked before output.
 Frame timestamps start at sample zero. Fixed/variable blocking and final short
 blocks are supported; when drained, known STREAMINFO sample totals must match.
-Changing rate/channel count/precision mid-stream is unsupported. STREAMINFO MD5
-verification, seeking and encoding remain open.
+Changing rate/channel count/precision mid-stream is unsupported. The decoder
+validates frame CRCs and exposes the STREAMINFO MD5 as metadata.
 
 `FlacDecoderFactory(maxFrameBytes)` can bound individual encoded frames. A
 nonzero STREAMINFO frame limit also applies. Input packets retain their original leases. Encoded storage, prediction
@@ -364,6 +364,32 @@ RMS/peak windows and timestamps for music/speech match their original WAVE sourc
 exactly. The shared decoder checks use a 512 KiB media-buffer budget and verify
 retained frame ownership and full release. See the
 [FLAC references](../tests/Mediana.Tests/Data/Flac/README.md) for provenance and commands.
+
+## Writing native FLAC
+
+Register `FlacEncoderFactory` and `FlacWriterFactory` to encode one interleaved
+signed16 or signed32 PCM stream in the default FLAC channel order. For explicit
+precision below the PCM storage width, provide left-aligned samples with zero
+padding. Supply a reader whose frames use a continuous sample clock.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddAudioEncoder(new FlacEncoderFactory())
+    .AddContainerWriter(new FlacWriterFactory())
+    .Build();
+using IMediaEncoder<AudioFrame> encoder = engine.CreateAudioEncoder(
+    "flac", pcmFormat, new TimeBase(1, pcmFormat.SampleRate), allocator);
+await using IContainerWriter writer = engine.CreateContainerWriter(
+    "flac", destination, [encoder.Stream], allocator);
+await MediaOperations.EncodeAudioAsync(readPcmFrameAsync, encoder, writer);
+```
+
+The writer sends each encoded frame directly to the destination. Completion
+records the total sample count and frame-size range in a seekable file. A
+forward-only destination gets the STREAMINFO supplied by the encoder, which
+leaves those values unknown. The encoder leaves the PCM MD5 unspecified.
+The writer records the speaker mask in a Vorbis comment. The caller owns the
+destination stream. [FLAC framing, RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html#section-8)
 
 ## Processing PCM
 

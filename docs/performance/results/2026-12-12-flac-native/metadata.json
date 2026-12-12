@@ -1,0 +1,29 @@
+{
+  "mediana_revision": "560b59c70507a309046287840e63e39a56dea264",
+  "mediana_executable_sha256": "72ae4a55ce86d77c425ec4cc76c31f857bf6ef535af74c34920a29c3804e5805",
+  "ogg_control_revision": "b5ea214a",
+  "reference": "FFmpeg 6.1.1 FLAC",
+  "sdk": "11.0.100",
+  "native_target": "Linux x64 Release Native AOT",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpus": [
+    2
+  ],
+  "same_physical_core_sibling_cpu": 3,
+  "ffmpeg_decoder_and_encoder_threads": 1,
+  "repetitions": 5,
+  "odd_repetition_order": [
+    "ffmpeg",
+    "mediana"
+  ],
+  "even_repetition_order": [
+    "mediana",
+    "ffmpeg"
+  ],
+  "storage": "RAM-backed files",
+  "wav_preparation": "ffmpeg -nostdin -v error -xerror -threads 1 -i SOURCE -map 0:a:0 -map_metadata -1 -c:a pcm_s16le|pcm_s32le -threads:a 1 -fflags +bitexact INPUT.wav",
+  "ffmpeg_encode": "ffmpeg -nostdin -v error -xerror -threads 1 -i INPUT.wav -map 0:a:0 -map_metadata -1 -c:a flac -threads:a 1 -compression_level 5 -metadata_header_padding 0 -fflags +bitexact OUTPUT.flac",
+  "mediana_encode": "Mediana.OperationComparison flac-encode INPUT.wav OUTPUT.flac PRECISION",
+  "ffmpeg_decode": "ffmpeg -nostdin -v error -xerror -threads 1 -i INPUT.flac -map 0:a:0 -c:a pcm_s32le -threads:a 1 -f s32le OUTPUT.s32",
+  "mediana_decode": "Mediana.OperationComparison audio-corpus-s32 INPUT.flac OUTPUT.s32 0"
+}
