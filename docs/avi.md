@@ -65,6 +65,11 @@ the opening picture. Version 3 uses its external configuration and verifies
 slice CRCs when present. Seeking restarts at an indexed FFV1 keyframe and
 rebuilds entropy contexts through the requested picture. See [RFC 9043](https://www.rfc-editor.org/rfc/rfc9043.html).
 
+`HFYU` and `hfyu` tracks use [`HuffYuvDecoderFactory`](huffyuv.md).
+Each variable-size video chunk carries an independently decodable picture.
+The decoder uses the bitmap format block to select the predictor and Huffman
+tables, and seeking uses the AVI packet index.
+
 DivX/Xvid packed bitstreams are normalized into one VOP per logical packet.
 Opening structurally scans packed reference chunks with bounded scratch storage
 to locate secondary VOPs. It retains only packet ranges and timing metadata,

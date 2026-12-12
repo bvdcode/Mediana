@@ -9,6 +9,11 @@ namespace Mediana.NativeTests
     {
         public static async Task VerifyAsync(string root)
         {
+            string huffYuvRoot = Path.Combine(AppContext.BaseDirectory, "Data", "ReadSupport");
+            foreach (string variant in new[] { "median", "rgb", "alpha" })
+            {
+                await HuffYuvTestInput.VerifyAsync(huffYuvRoot, variant);
+            }
             foreach (string name in new[] { "fragment-relative.mp4", "fragment-absolute.mp4", "fragment-implicit.mp4", "fragment-signed.mp4", "fragment-hybrid.mp4" })
             {
                 await Mp4FragmentVideoTestInput.VerifyAsync(name);

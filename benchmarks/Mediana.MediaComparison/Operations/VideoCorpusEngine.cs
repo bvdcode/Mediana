@@ -4,6 +4,7 @@
 using Mediana.Codecs.Av1;
 using Mediana.Codecs.Dv;
 using Mediana.Codecs.Ffv1;
+using Mediana.Codecs.HuffYuv;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Hevc;
 using Mediana.Codecs.Jpeg;
@@ -66,6 +67,7 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Wmv2CodecId))
             .AddVideoDecoder(new DvDecoderFactory())
             .AddVideoDecoder(new Ffv1DecoderFactory())
+            .AddVideoDecoder(new HuffYuvDecoderFactory())
             .AddVideoDecoder(new ProResDecoderFactory())
             .AddVideoDecoder(new TheoraDecoderFactory())
             .AddVideoDecoder(new MjpegDecoderFactory())

@@ -14,7 +14,7 @@ namespace Mediana.Containers.Avi
         public bool PresentsInPacketOrder => Stream.Kind == MediaKind.Audio ||
             IsIntraVideo || Stream.CodecId is "vp8" or "vp9" or MicrosoftMpeg4Configuration.Version3CodecId or
                 MicrosoftMpeg4Configuration.Wmv2CodecId or Ffv1StreamConfiguration.CodecId;
-        private bool IsIntraVideo => Stream.CodecId is "mjpeg" or DvFrameHeader.CodecId;
+        private bool IsIntraVideo => Stream.CodecId is "mjpeg" or DvFrameHeader.CodecId or HuffYuvConfiguration.CodecId;
         public TimeBase PresentationClock { get; set; } = stream.TimeBase;
         public void SetConfiguration(ReadOnlySpan<byte> configuration) => SetRepresentation(Stream.Format, configuration);
 

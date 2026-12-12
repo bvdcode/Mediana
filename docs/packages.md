@@ -32,7 +32,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Adts` | Streaming/indexed ADTS transport reading, CRC, multiple AAC blocks and exact core sample clocks |
 | `Mediana.Containers.Aiff` | Sequential mono/stereo AIFF and AIFF-C PCM and Apple IMA4 reading |
 | `Mediana.Containers.Asf` | ASF/WMV audio and video media objects with native header metadata |
-| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/MJPEG/MPEG-4 Visual/PCM input ([API](avi.md)) |
+| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/HuffYUV/MJPEG/MPEG-4 Visual/PCM input ([API](avi.md)) |
 | `Mediana.Containers.Av1` | Forward-only AV1 Annex B and low-overhead OBU input ([API](av1-container-mapping.md#elementary-av1)) |
 | `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures, compressed chunks and a single-stream writer |
 | `Mediana.Containers.Matroska` | [Indexed MKV/MKA/WebM reading and packet mapping for AVC, HEVC, AV1, VP8/VP9, AAC, MP3, AC-3, Opus, Vorbis and FLAC](matroska-ebml.md) |
@@ -66,6 +66,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Ffv1` | Managed planar 8-bit FFV1 versions 0, 1 and 3 with indexed AVI seeking ([API](avi.md)) |
 | `Mediana.Codecs.H264` | AVC and Annex B decoding, native monochrome and planar colour output, and Constrained Baseline/Main encoding ([API](video-guide.md#decoding-h264)) |
 | `Mediana.Codecs.Hevc` | Managed Main/Main10 I/P/B decoding, native ten-bit frames and indexed seeking ([API](hevc-decoding.md)) |
+| `Mediana.Codecs.HuffYuv` | Managed classic HuffYUV decoding in AVI with native 4:2:2 and RGBA output ([API](huffyuv.md)) |
 | `Mediana.Codecs.Mpeg2` | MPEG-2 Simple, Main and 4:2:2 profile frame and field decoding ([coverage](formats/coverage-mpeg-and-other-inter-frame-video.md#mpeg2-main)) |
 | `Mediana.Codecs.Mpeg4Visual` | Managed MPEG-4 Part 2 I/P/B video, half/quarter-pixel motion and indexed AVI/MP4 seeking ([API](mpeg4-visual.md)) |
 | `Mediana.Codecs.ProRes` | Six ProRes profiles, MOV decoding and full alpha precision; [details](prores.md) |
