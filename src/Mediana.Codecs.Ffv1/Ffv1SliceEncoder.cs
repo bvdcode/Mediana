@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
 
@@ -70,31 +71,60 @@ namespace Mediana.Codecs.Ffv1
             scoped Span<byte> states, CancellationToken token)
         {
             ReadOnlySpan<short> quantizers = Ffv1EncodingConfiguration.Quantizer.Values;
-            ReadOnlySpan<byte> above = [];
-            ReadOnlySpan<byte> aboveTwo = [];
-            for (int row = 0; row < height; row++)
+            token.ThrowIfCancellationRequested();
+            ReadOnlySpan<byte> above = frame.GetRow(plane, y).Slice(x, width);
+            EncodeFirstRow(ref range, above, quantizers, states);
+            int precedingRowFirstSample = 0;
+            for (int row = 1; row < height; row++)
             {
                 token.ThrowIfCancellationRequested();
                 ReadOnlySpan<byte> current = frame.GetRow(plane, y + row).Slice(x, width);
-                int left = above.IsEmpty ? 0 : above[0];
-                int diagonal = aboveTwo.IsEmpty ? 0 : aboveTwo[0];
-                for (int column = 0; column < current.Length; column++)
+                int left = above[0];
+                int diagonal = precedingRowFirstSample;
+                int top = left;
+                for (int column = 0; column < current.Length - 1; column++)
                 {
-                    int top = above.IsEmpty ? 0 : above[column];
-                    int right = above.IsEmpty ? 0 : above[Math.Min(column + 1, width - 1)];
-                    int context = quantizers[(left - diagonal) & 255] + quantizers[256 + ((diagonal - top) & 255)]
-                        + quantizers[512 + ((top - right) & 255)];
-                    int prediction = Math.Clamp(left + top - diagonal, Math.Min(left, top), Math.Max(left, top));
-                    int difference = current[column] - prediction;
-                    int residual = unchecked((sbyte)(context < 0 ? -difference : difference));
-                    int offset = Math.Abs(context) * Ffv1FrameModel.StateBytes;
-                    range.WriteSymbol(states.Slice(offset, Ffv1FrameModel.StateBytes), residual, signed: true);
+                    int right = above[column + 1];
+                    int sample = current[column];
+                    EncodeSample(ref range, states, quantizers, sample, left, top, diagonal, right);
                     diagonal = top;
-                    left = current[column];
+                    top = right;
+                    left = sample;
                 }
-                aboveTwo = above;
+                EncodeSample(ref range, states, quantizers, current[^1], left, top, diagonal, top);
+                precedingRowFirstSample = above[0];
                 above = current;
             }
+        }
+
+        private static void EncodeFirstRow(ref Ffv1RangeWriter range, scoped ReadOnlySpan<byte> row,
+            scoped ReadOnlySpan<short> quantizers, scoped Span<byte> states)
+        {
+            int left = 0;
+            foreach (int sample in row)
+            {
+                EncodeResidual(ref range, states, sample - left, quantizers[left]);
+                left = sample;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void EncodeSample(ref Ffv1RangeWriter range, scoped Span<byte> states, scoped ReadOnlySpan<short> quantizers,
+            int sample, int left, int top, int diagonal, int right)
+        {
+            int context = quantizers[(left - diagonal) & 255] + quantizers[256 + ((diagonal - top) & 255)]
+                + quantizers[512 + ((top - right) & 255)];
+            int gradient = left + top - diagonal;
+            int prediction = Math.Min(Math.Max(gradient, Math.Min(left, top)), Math.Max(left, top));
+            EncodeResidual(ref range, states, sample - prediction, context);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void EncodeResidual(ref Ffv1RangeWriter range, scoped Span<byte> states, int difference, int context)
+        {
+            int residual = unchecked((sbyte)(context < 0 ? -difference : difference));
+            int offset = Math.Abs(context) * Ffv1FrameModel.StateBytes;
+            range.WriteSymbol(states.Slice(offset, Ffv1FrameModel.StateBytes), residual, signed: true);
         }
 
         private static int Scale(int index, int extent, int slices) => (int)((long)index * extent / slices);
