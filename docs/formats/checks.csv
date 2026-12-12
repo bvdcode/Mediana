@@ -503,7 +503,7 @@ dv,decode,partial,partial,partial,partial,partial,partial,../dv.md;../../tests/M
 dv,encode,planned,planned,planned,planned,planned,planned,
 ffv1-v1,decode,partial,partial,partial,planned,planned,partial,../../tests/Mediana.Tests/ContainerReadSupportTests.cs;../matroska-ebml.md;../performance/results/2026-12-12-ffv1-vfw-crc/README.md
 ffv1-v1,encode,planned,planned,planned,planned,planned,planned,
-ffv1-v3,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/ContainerReadSupportTests.cs;../performance/results/2026-12-06-video-formats/README.md;../performance/results/2026-12-12-ffv1-matroska/README.md;../performance/results/2026-12-12-ffv1-vfw-crc/README.md
+ffv1-v3,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/ContainerReadSupportTests.cs;../performance/results/2026-12-06-video-formats/README.md;../performance/results/2026-12-12-ffv1-matroska/README.md;../performance/results/2026-12-12-ffv1-vfw-crc/README.md;../performance/results/2026-12-12-ffv1-entropy-decoding/README.md
 ffv1-v3,encode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Ffv1EncoderTests.cs;../performance/results/2026-12-12-ffv1-matroska/README.md;../performance/results/2026-12-12-ffv1-vfw-crc/README.md
 huffyuv,decode,planned,planned,planned,planned,planned,planned,
 huffyuv,encode,planned,planned,planned,planned,planned,planned,

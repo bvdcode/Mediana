@@ -1,0 +1,83 @@
+{
+  "sampling_interval_cpu_seconds": 0.0011,
+  "baseline": [
+    {
+      "workload": "aerial",
+      "samples": 12044,
+      "functions": {
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1RangeReader__ReadBit": 6894,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1PlaneDecoder__Decode": 3708,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1RangeReader__ReadSymbol": 1203,
+        "Outside executable mapping": 156,
+        "Mediana_Formats_Mediana_Formats_NonReflectedIeeeCrc32__Append": 64,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Mediana_Codecs_H264_Mediana_Codecs_H264_H264MacroblockFlags>": 4,
+        "Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__<AsyncCallable>Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__RunAsync": 2,
+        "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+        "Mediana_Codecs_Mpeg4Visual_Mediana_Codecs_Mpeg4Visual_Mpeg4DecoderFactory__get_ImplementationId": 1,
+        "S_P_CoreLib_System_Threading_Monitor__Enter": 1,
+        "_ZN3WKS7gc_heap12compact_plugEPhmiPNS0_12compact_argsE": 1,
+        "System_Runtime_Numerics_System_Numerics_BigInteger__GreatestCommonDivisor": 1,
+        "S_P_CoreLib_System_Runtime_RuntimeExports__RhNewObject": 1,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1SlicedPicture__GetSliceStarts": 1,
+        "Mediana_Core_Mediana_Core_Memory_MediaBufferAllocator__Reserve": 1,
+        "RhpNewFast": 1,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1Decoder__Decode": 1,
+        "S_P_CoreLib_System_Enum__GetEnumInfo_0<UInt32>": 1,
+        "S_P_CoreLib_System_Threading_ThreadPoolWorkQueue__Dispatch": 1,
+        "S_P_CoreLib_System_Buffers_SharedArrayPool_1<Char>__InitializeTlsBucketsAndTrimming": 1
+      }
+    },
+    {
+      "workload": "ducks-range",
+      "samples": 9590,
+      "functions": {
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1RangeReader__ReadBit": 5754,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1PlaneDecoder__Decode": 2729,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1RangeReader__ReadSymbol": 927,
+        "Outside executable mapping": 127,
+        "Mediana_Formats_Mediana_Formats_NonReflectedIeeeCrc32__Append": 45,
+        "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+        "S_P_CoreLib_Internal_NativeFormat_NativePrimitiveDecoder__DecodeUnsigned": 1,
+        "Mediana_Containers_Matroska_Mediana_Containers_Matroska_MatroskaPresentationIndex__Units": 1,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Mediana_Codecs_H264_Mediana_Codecs_H264_H264MacroblockFlags>": 1,
+        "System_Runtime_Numerics_System_Numerics_BigInteger__GreatestCommonDivisor": 1,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1Decoder__TrySend": 1,
+        "RhpCheckedAssignRefESI": 1,
+        "S_P_CoreLib_System_SpanHelpers__Memmove": 1
+      }
+    },
+    {
+      "workload": "ducks-rice",
+      "samples": 7861,
+      "functions": {
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1PlaneDecoder__Decode": 2930,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1RiceContext__Read": 1843,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1RiceReader__Read": 1838,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1RiceReader__ReadSigned": 1079,
+        "Outside executable mapping": 104,
+        "Mediana_Formats_Mediana_Formats_NonReflectedIeeeCrc32__Append": 54,
+        "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+        "S_P_CoreLib_System_SpanHelpers__IndexOf": 1,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1FrameModel__ReadQuantizer_0": 1,
+        "_ZN3WKS7gc_heap23relocate_in_uoh_objectsEi": 1,
+        "Unmapped executable instruction": 1,
+        "Mediana_Mediana_MediaDecodeSession_1<System___Canon>__<AsyncCallable>Mediana_Mediana_MediaDecodeSession_1__ReadFrameAsync": 1,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1Decoder__TrySend": 1,
+        "Mediana_IO_Mediana_IO_RandomAccessByteSourceExtensions__<AsyncCallable>Mediana_IO_Mediana_IO_RandomAccessByteSourceExtensions__ReadExactlyAtAsync": 1,
+        "S_P_CoreLib_System_Collections_Concurrent_ConcurrentQueueSegment_1<System___Canon>__TryPeek": 1,
+        "S_P_CoreLib_System_Threading_ThreadPoolWorkQueue__Dequeue": 1,
+        "Mediana_Codecs_Ffv1_Mediana_Codecs_Ffv1_Ffv1SlicedPicture__Decode": 1,
+        "RhpInterfaceDispatch": 1,
+        "S_P_CoreLib_Internal_NativeFormat_NativeArray__TryGetAt": 1
+      }
+    }
+  ],
+  "range_symbol_code_bytes": {
+    "before": 344,
+    "after": 1194
+  },
+  "range_symbol_direct_bit_reader_calls": {
+    "before": 4,
+    "after": 0
+  }
+}
