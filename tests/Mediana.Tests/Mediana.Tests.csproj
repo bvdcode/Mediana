@@ -139,6 +139,7 @@
     <None Include="Data/Matroska/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data/ReadSupport/*" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/HuffYuvTestInput.cs" Link="HuffYuvTestInput.cs" />
+    <Compile Include="../Shared/FfvHuffTestInput.cs" Link="FfvHuffTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
     <Compile Include="../Shared/LagarithTestInput.cs" Link="LagarithTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Codecs.Lagarith/Mediana.Codecs.Lagarith.csproj" />

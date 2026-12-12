@@ -13,8 +13,16 @@ namespace Mediana.Codecs.Entropy
         private int available;
         private int offset;
 
-        internal int BytesRemaining => bytes.Length - offset;
-        internal int BufferedBits => available;
+        internal readonly int BytesRemaining => bytes.Length - offset;
+        internal readonly int BufferedBits => available;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal uint Read(int width)
+        {
+            uint value = Peek(width);
+            Skip(width);
+            return value;
+        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal uint Peek(int width)

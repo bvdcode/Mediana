@@ -32,6 +32,7 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Dv { get; } = new("none", "dv.dif-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Ffv1 { get; } = new("ffv1.coded-size-and-extradata", "ffv1.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat HuffYuv { get; } = new("huffyuv.bitmap-info-header", "huffyuv.frame", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat FfvHuff { get; } = new("ffvhuff.bitmap-info-header", "ffvhuff.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat UtVideo { get; } = new("utvideo.bitmap-info-header", "utvideo.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Lagarith { get; } = new("lagarith.bitmap-info-header", "lagarith.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Dts { get; } = new("none", "dts.core-frame", EncodedPacketBoundary.AccessUnit);

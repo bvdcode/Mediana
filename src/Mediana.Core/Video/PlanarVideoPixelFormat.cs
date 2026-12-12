@@ -57,7 +57,10 @@ namespace Mediana.Core.Video
             {
                 throw new ArgumentOutOfRangeException(nameof(horizontal));
             }
-            ArgumentOutOfRangeException.ThrowIfLessThan(vertical, 1); ArgumentOutOfRangeException.ThrowIfGreaterThan(vertical, 2);
+            if (vertical is not (1 or 2 or 4))
+            {
+                throw new ArgumentOutOfRangeException(nameof(vertical));
+            }
             switch (colorModel)
             {
                 case PlanarColorModel.Yuv: break;

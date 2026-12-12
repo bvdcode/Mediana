@@ -7,7 +7,6 @@ using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
-using Mediana.Formats.Riff;
 using Mediana.Formats.Video;
 using Mediana.IO;
 
@@ -69,15 +68,14 @@ namespace Mediana.Containers.Matroska
                 MediaDuration? duration = null;
                 ReadOnlySpan<byte> normalized = bytes.Memory.Span;
                 uint? fourCc = null;
-                if (native && MatroskaVideoMapping.TryReadFfv1BitmapHeader(track, normalized, out BitmapInfoHeader bitmap,
-                    out VideoAspectRatioDescription? bitmapAspectRatio))
+                if (native && MatroskaVideoMapping.MapBitmapVideo(track, normalized) is { } bitmap)
                 {
-                    codecId = Ffv1StreamConfiguration.CodecId;
-                    format = StreamFormats.Ffv1;
+                    codecId = bitmap.CodecId;
+                    format = bitmap.Format;
                     native = false;
-                    aspectRatio = bitmapAspectRatio;
+                    aspectRatio = bitmap.AspectRatio;
                     fourCc = bitmap.Compression;
-                    normalized = normalized[BitmapInfoHeader.Size..];
+                    normalized = normalized[bitmap.ConfigurationOffset..];
                 }
                 if (!native)
                 {
@@ -105,6 +103,7 @@ namespace Mediana.Containers.Matroska
                         case "mjpeg":
                         case "vp8":
                         case Ffv1StreamConfiguration.CodecId:
+                        case FfvHuffConfiguration.CodecId:
                         case OpusConfiguration.CodecId:
                         case VorbisIdentification.CodecId:
                             break;

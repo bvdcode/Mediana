@@ -70,6 +70,7 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new DvDecoderFactory())
             .AddVideoDecoder(new Ffv1DecoderFactory())
             .AddVideoDecoder(new HuffYuvDecoderFactory())
+            .AddVideoDecoder(new FfvHuffDecoderFactory())
             .AddVideoDecoder(new LagarithDecoderFactory())
             .AddVideoDecoder(new UtVideoDecoderFactory())
             .AddVideoDecoder(new ProResDecoderFactory())

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Buffers.Binary;
 using Mediana.Codecs.Entropy;
 using Mediana.Core;
 using Mediana.Core.Memory;
@@ -45,12 +44,16 @@ namespace Mediana.Codecs.HuffYuv
             {
                 throw new InvalidDataException("The HuffYUV packet has too few bits for the coded picture.");
             }
-            uint seed = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
-            WordSwappedBitReader reader = new(bytes[sizeof(uint)..]);
-            using WritableMediaBuffer pixels = allocator.Allocate(bufferBytes);
-            if (configuration.CodedBits == 16)
+            WordSwappedBitReader reader = new(bytes);
+            if (configuration.PictureTables)
             {
-                HuffYuvYuv422Picture.Decode(ref reader, seed, configuration, tables, pixels.Span, layout, token);
+                tables.ReadPictureTables(ref reader);
+            }
+            uint seed = reader.Read(32);
+            using WritableMediaBuffer pixels = allocator.Allocate(bufferBytes);
+            if (configuration.CodedBits is 12 or 16)
+            {
+                HuffYuvYuvPicture.Decode(ref reader, seed, configuration, tables, pixels.Span, layout, token);
             }
             else
             {

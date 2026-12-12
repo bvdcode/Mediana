@@ -21,6 +21,11 @@ namespace Mediana.Containers.Avi
                 codecId = HuffYuvConfiguration.CodecId;
                 packetFormat = StreamFormats.HuffYuv;
             }
+            else if (FfvHuffConfiguration.IsBitmapCompression(compression))
+            {
+                codecId = FfvHuffConfiguration.CodecId;
+                packetFormat = StreamFormats.FfvHuff;
+            }
             else if (UtVideoConfiguration.IsBitmapCompression(compression))
             {
                 codecId = UtVideoConfiguration.CodecId;

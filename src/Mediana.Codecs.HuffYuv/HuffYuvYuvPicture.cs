@@ -7,7 +7,7 @@ using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.HuffYuv
 {
-    internal static class HuffYuvYuv422Picture
+    internal static class HuffYuvYuvPicture
     {
         internal static void Decode(ref WordSwappedBitReader bits, uint seed, HuffYuvConfiguration configuration,
             HuffYuvTables tables, Span<byte> pixels, ReadOnlySpan<PlaneLayout> layout, CancellationToken token)
@@ -25,37 +25,71 @@ namespace Mediana.Codecs.HuffYuv
             AddLeft(u[1..], ref leftU);
             AddLeft(v[1..], ref leftV);
 
+            int fieldStride = configuration.FieldStride;
+            HuffYuvPredictor predictor = configuration.Predictor;
             for (int row = 1; row < configuration.Height; row++)
             {
                 token.ThrowIfCancellationRequested();
                 y = Row(pixels, luma, row);
-                u = Row(pixels, cb, row);
-                v = Row(pixels, cr, row);
-                ReadResiduals(ref bits, tables, y, u, v);
-                int above = row - configuration.FieldStride;
-                switch (configuration.Predictor)
+                int chromaRow = GetChromaRow(configuration, row);
+                if (chromaRow < 0)
                 {
-                    case HuffYuvPredictor.Left:
-                    case HuffYuvPredictor.Gradient when above < 0:
-                    case HuffYuvPredictor.Median when above < 0:
-                        AddLeft(y, ref leftY);
-                        AddLeft(u, ref leftU);
-                        AddLeft(v, ref leftV);
-                        break;
-                    case HuffYuvPredictor.Gradient:
-                        AddGradient(y, Row(pixels, luma, above), ref leftY);
-                        AddGradient(u, Row(pixels, cb, above), ref leftU);
-                        AddGradient(v, Row(pixels, cr, above), ref leftV);
-                        break;
-                    case HuffYuvPredictor.Median:
-                        int first = above == 0 ? 4 : 0;
-                        AddMedian(y, Row(pixels, luma, above), first, ref leftY, ref topY);
-                        AddMedian(u, Row(pixels, cb, above), first / 2, ref leftU, ref topU);
-                        AddMedian(v, Row(pixels, cr, above), first / 2, ref leftV, ref topV);
-                        break;
-                    default:
-                        throw new InvalidOperationException("The HuffYUV predictor is invalid.");
+                    for (int x = 0; x < y.Length; x++)
+                    {
+                        y[x] = tables.First.Decode(ref bits);
+                    }
+                    AddPrediction(pixels, y, luma, row - fieldStride, predictor, 4, ref leftY, ref topY);
+                    continue;
                 }
+                u = Row(pixels, cb, chromaRow);
+                v = Row(pixels, cr, chromaRow);
+                ReadResiduals(ref bits, tables, y, u, v);
+                int aboveChroma = chromaRow - fieldStride;
+                int aboveLuma = aboveChroma < 0 ? -1 : row - fieldStride;
+                AddPrediction(pixels, y, luma, aboveLuma, predictor, 4, ref leftY, ref topY);
+                AddPrediction(pixels, u, cb, aboveChroma, predictor, 2, ref leftU, ref topU);
+                AddPrediction(pixels, v, cr, aboveChroma, predictor, 2, ref leftV, ref topV);
+            }
+        }
+
+        private static int GetChromaRow(HuffYuvConfiguration configuration, int row)
+        {
+            if (configuration.CodedBits == 16)
+            {
+                return row;
+            }
+            if (configuration.Predictor == HuffYuvPredictor.Median)
+            {
+                if (row <= configuration.FieldStride)
+                {
+                    return row;
+                }
+                if (row / 2 <= configuration.FieldStride)
+                {
+                    return -1;
+                }
+            }
+            return (row & 1) == 0 ? row / 2 : -1;
+        }
+
+        private static void AddPrediction(Span<byte> pixels, Span<byte> line, PlaneLayout plane, int above,
+            HuffYuvPredictor predictor, int leftPrefix, ref byte left, ref byte diagonal)
+        {
+            switch (predictor)
+            {
+                case HuffYuvPredictor.Left:
+                case HuffYuvPredictor.Gradient when above < 0:
+                case HuffYuvPredictor.Median when above < 0:
+                    AddLeft(line, ref left);
+                    break;
+                case HuffYuvPredictor.Gradient:
+                    AddGradient(line, Row(pixels, plane, above), ref left);
+                    break;
+                case HuffYuvPredictor.Median:
+                    AddMedian(line, Row(pixels, plane, above), above == 0 ? leftPrefix : 0, ref left, ref diagonal);
+                    break;
+                default:
+                    throw new InvalidOperationException("The HuffYUV predictor is invalid.");
             }
         }
 

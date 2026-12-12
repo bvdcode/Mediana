@@ -14,6 +14,11 @@ namespace Mediana.NativeTests
             {
                 await HuffYuvTestInput.VerifyAsync(readSupport, variant);
             }
+            foreach (string variant in FfvHuffTestInput.Variants)
+            {
+                await FfvHuffTestInput.VerifyAsync(readSupport, variant);
+            }
+            Console.WriteLine("PASS FFVHUFF AVI and Matroska: exact native planes, complete reads and indexed seeks.");
             await UtVideoTestInput.VerifyAsync(readSupport, false);
             await UtVideoTestInput.VerifyAsync(readSupport, true);
             foreach (string variant in new[] { "alpha", "yuy2", "yv12", "yv12-runs" })
