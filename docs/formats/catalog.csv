@@ -3,7 +3,7 @@ mp4-classic,Multimedia containers,MP4 / ISO BMFF,Non-fragmented files,container,
 mp4-fragmented,Multimedia containers,MP4 / ISO BMFF,Fragmented files,container,.mp4 .m4s,A,iso-bmff,"Indexed fragment input and encoded AVC, HEVC, AV1 and AAC fragment output. [API](../mp4-fragmented-input.md)."
 mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Indexed ProRes 422 Standard movie writing and shared ISO BMFF reading; legacy QuickTime sample descriptions remain open.
 3gp,Multimedia containers,3GPP,3GP / 3G2 files,container,.3gp .3g2,B,iso-bmff;discovery,Validate their brands and track mappings independently of MP4.
-matroska-indexed,Multimedia containers,Matroska,Indexed file presentation,container,.mkv .mka .mks,A,matroska,Indexed coded packets with native BlockAdditional side data and track mappings. Indexed output for a single FFV1 v3 track. [API](../matroska-ebml.md).
+matroska-indexed,Multimedia containers,Matroska,Indexed file presentation,container,.mkv .mka .mks,A,matroska,Indexed coded packets with native BlockAdditional side data and track mappings. FFV1 input in native and Video for Windows mappings. Indexed output for one FFV1 v3 track. [API](../matroska-ebml.md).
 matroska-live,Multimedia containers,Matroska,Live / unknown-size stream,container,.mkv,B,matroska,
 webm-file,Multimedia containers,WebM,File presentation,container,.webm,A,webm,Codec mappings and track constraints must conform to WebM.
 webm-live,Multimedia containers,WebM,Incremental / live presentation,container,.webm,B,webm,"Track metadata, unknown sizes and incremental clusters need separate fixtures."

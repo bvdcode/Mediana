@@ -92,6 +92,5 @@ thread.
 
 The measured writer supports one progressive, independently coded FFV1 v3
 track. Higher precision, alpha, RGB, interlaced picture encoding and other
-Matroska output track types remain open. The reader recognizes the native
-`V_FFV1` mapping. The FFV1 `V_MS/VFW/FOURCC` files produced by FFmpeg 6.1.1
-require a separate mapping.
+Matroska output track types remain open. These decode measurements used the
+native `V_FFV1` mapping. [Video for Windows mapping results](../2026-12-12-ffv1-vfw-crc/README.md)

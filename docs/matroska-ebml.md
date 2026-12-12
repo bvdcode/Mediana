@@ -14,6 +14,15 @@ configuration record from `CodecPrivate`. Register `Ffv1DecoderFactory` from
 decodable pictures. The mapping is defined in
 [RFC 9043 section 4.3.3.4](https://www.rfc-editor.org/rfc/rfc9043.html#section-4.3.3.4).
 
+Video for Windows tracks with the `FFV1` or `ffv1` compression tag use the
+same decoder. The little-endian `BITMAPINFOHEADER` in `CodecPrivate` declares
+the coded geometry and precedes the FFV1 configuration bytes. Geometry must
+agree with the Matroska `Video` settings. Versions 0 and 1 carry their
+parameters in-band and can have an empty configuration after the bitmap
+header. Matroska keeps the original CodecID in `MatroskaTrackInfo` and exposes
+the normalized FFV1 configuration and FourCC in `Stream`.
+[Matroska Video for Windows mapping](https://www.matroska.org/technical/codec_specs.html#v_msvfwfourcc)
+
 `MatroskaWriterFactory` accepts a single progressive FFV1 version 3 track
 produced by `Ffv1EncoderFactory`. Set up the encoder with the input `VideoFormat`
 and clock, pass its `Stream` declaration to the writer, and transfer each
