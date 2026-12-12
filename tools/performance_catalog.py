@@ -42,6 +42,7 @@ VIDEO_DECODE_PAGES = {
     "MPEG-2 Video": "video-mpeg.md",
     "MPEG-4 Visual": "video-mpeg.md",
     "ProRes": "video-intra.md",
+    "Ut Video": "video-intra.md",
     "VP8": "video-vpx.md",
     "VP9": "video-vpx.md",
 }

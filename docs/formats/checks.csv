@@ -507,7 +507,7 @@ ffv1-v3,decode,partial,partial,partial,partial,partial,partial,../../tests/Media
 ffv1-v3,encode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Ffv1EncoderTests.cs;../performance/results/2026-12-12-ffv1-matroska/README.md;../performance/results/2026-12-12-ffv1-vfw-crc/README.md
 huffyuv,decode,partial,partial,partial,partial,partial,partial,../huffyuv.md;../../tests/Shared/HuffYuvTestInput.cs;../performance/results/2026-12-12-huffyuv-avi/README.md
 huffyuv,encode,planned,planned,planned,planned,planned,planned,
-utvideo,decode,planned,planned,planned,planned,planned,planned,
+utvideo,decode,partial,partial,partial,partial,partial,partial,../ut-video.md;../../tests/Shared/UtVideoTestInput.cs;../performance/results/2026-12-12-ut-video/README.md
 utvideo,encode,planned,planned,planned,planned,planned,planned,
 ffvhuff,decode,planned,planned,planned,planned,planned,planned,
 ffvhuff,encode,planned,planned,planned,planned,planned,planned,
