@@ -5,6 +5,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
+using Mediana.Formats;
 
 namespace Mediana.Codecs.Ffv1
 {
@@ -48,7 +49,7 @@ namespace Mediana.Codecs.Ffv1
             }
             Span<byte> footer = output.Append(FooterBytes, initialCapacity);
             BinaryPrimitives.WriteUInt32BigEndian(footer, (uint)payload << 8);
-            uint crc = Ffv1Crc.Calculate(output.Written.Slice(start, payload + sizeof(uint)));
+            uint crc = NonReflectedIeeeCrc32.Compute(output.Written.Slice(start, payload + sizeof(uint)));
             BinaryPrimitives.WriteUInt32BigEndian(footer[sizeof(uint)..], crc);
         }
 

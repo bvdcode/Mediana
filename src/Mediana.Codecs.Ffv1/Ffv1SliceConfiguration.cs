@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Video;
+using Mediana.Formats;
 using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Ffv1
@@ -12,7 +13,7 @@ namespace Mediana.Codecs.Ffv1
         public static Ffv1SliceConfiguration Read(Ffv1StreamConfiguration stream)
         {
             ReadOnlySpan<byte> data = stream.ExtraData.Span;
-            if (data.Length < 6 || !Ffv1Crc.IsValid(data))
+            if (data.Length < 6 || NonReflectedIeeeCrc32.Compute(data) != 0)
             {
                 throw new InvalidDataException("The FFV1 configuration checksum is invalid.");
             }

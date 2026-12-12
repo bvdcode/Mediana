@@ -4,6 +4,7 @@
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
+using Mediana.Formats;
 using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Ffv1
@@ -82,7 +83,8 @@ namespace Mediana.Codecs.Ffv1
                 int trailer = end - footer;
                 int size = (data[trailer] << 16) | (data[trailer + 1] << 8) | data[trailer + 2];
                 int start = trailer - size;
-                if (size < 2 || start < 0 || (configuration.HasCrc && (data[trailer + 3] != 0 || !Ffv1Crc.IsValid(data[start..end]))))
+                if (size < 2 || start < 0 ||
+                    (configuration.HasCrc && (data[trailer + 3] != 0 || NonReflectedIeeeCrc32.Compute(data[start..end]) != 0)))
                 {
                     throw new InvalidDataException("Invalid FFV1 slice length, error status or checksum.");
                 }
