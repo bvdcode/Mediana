@@ -253,7 +253,7 @@ ffv1-v1,"Intra-frame, lossless and raw video",FFV1,Version 1 archival coding,vid
 ffv1-v3,"Intra-frame, lossless and raw video",FFV1,"Version 3, slices and integrity checks",video-codec,,B,ffv1,Managed 8-bit planar YUV decoding and progressive intra-only encoding with checksummed slices. [API](../matroska-ebml.md#ffv1-video).
 huffyuv,"Intra-frame, lossless and raw video",HuffYUV,Lossless video,video-codec,,C,discovery,"Classic 1.x and 2.x AVI decoding with 8-bit 4:2:2, RGB and RGBA. [API](../huffyuv.md)."
 utvideo,"Intra-frame, lossless and raw video",Ut Video,Lossless video families,video-codec,,C,discovery,"Classic 8-bit Huffman-coded AVI decoding with YUV 4:2:0, 4:2:2 and 4:4:4, GBR and straight alpha. [API](../ut-video.md)."
-ffvhuff,"Intra-frame, lossless and raw video",FFVHUFF,HuffYUV-derived lossless video,video-codec,,C,discovery,
+ffvhuff,"Intra-frame, lossless and raw video",FFVHUFF,HuffYUV-derived lossless video,video-codec,,C,ffvhuff,"Interleaved and planar AVI and VFW Matroska decoding with native sample precision, optional alpha and indexed seeking. [API](../huffyuv.md#ffvhuff-decoding)."
 lagarith,"Intra-frame, lossless and raw video",Lagarith,Lossless AVI video,video-codec,,C,discovery,"Eight-bit GBR, alpha, YUV 4:2:2 and 4:2:0 decoding with indexed AVI access. [API](../lagarith.md)."
 mjpeg,"Intra-frame, lossless and raw video",Motion JPEG,Independently JPEG-coded video frames,video-codec,,B,jpeg;mpeg-video,Self-contained JPEG and OpenDML AVI1 baseline frames or field pairs. Progressive baseline encoding from straight RGB and full-range JFIF components. [API](../mjpeg.md).
 mjpeg2000,"Intra-frame, lossless and raw video",Motion JPEG 2000,Independently JPEG 2000-coded frames,video-codec,,C,jpeg2000,

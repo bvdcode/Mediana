@@ -51,6 +51,8 @@ Discovery entries identify targets; they do not establish conformance requiremen
 - **theora** — [Xiph Theora specification](https://www.theora.org/doc/).
 <a id="ffv1"></a>
 - **ffv1** — [FFV1, RFC 9043](https://www.rfc-editor.org/rfc/rfc9043.html).
+<a id="ffvhuff"></a>
+- **ffvhuff** — FFmpeg 6.1.1 [reference decoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/huffyuvdec.c), [encoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/huffyuvenc.c) and [FATE readvitc input](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/tests/fate/filter-video.mak#L689).
 <a id="prores"></a>
 - **prores** — [Apple ProRes overview and family](https://support.apple.com/en-us/102207); discovery, not a normative bitstream specification.
 <a id="mpeg-audio"></a>

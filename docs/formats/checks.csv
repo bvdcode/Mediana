@@ -509,7 +509,7 @@ huffyuv,decode,partial,partial,partial,partial,partial,partial,../huffyuv.md;../
 huffyuv,encode,planned,planned,planned,planned,planned,planned,
 utvideo,decode,partial,partial,partial,partial,partial,partial,../ut-video.md;../../tests/Shared/UtVideoTestInput.cs;../performance/results/2026-12-12-ut-video/README.md
 utvideo,encode,planned,planned,planned,planned,planned,planned,
-ffvhuff,decode,planned,planned,planned,planned,planned,planned,
+ffvhuff,decode,partial,partial,partial,partial,partial,partial,../huffyuv.md;../../tests/Shared/FfvHuffTestInput.cs;../performance/results/2026-12-12-ffvhuff-avi/README.md
 ffvhuff,encode,planned,planned,planned,planned,planned,planned,
 lagarith,decode,partial,partial,partial,partial,partial,partial,../lagarith.md;../../tests/Shared/LagarithTestInput.cs;../performance/results/2026-12-12-lagarith-avi/README.md
 lagarith,encode,planned,planned,planned,planned,planned,planned,
