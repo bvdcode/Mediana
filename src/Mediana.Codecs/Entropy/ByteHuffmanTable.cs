@@ -8,8 +8,8 @@ namespace Mediana.Codecs.Entropy
     internal static class ByteHuffmanTable
     {
         internal const int SymbolCount = 256;
-        private const int PrefixBits = 10;
-        private const int PrefixLength = 1 << PrefixBits;
+        internal const int PrefixBits = 10;
+        internal const int PrefixLength = 1 << PrefixBits;
         internal const int StorageLength = PrefixLength + 2 * SymbolCount;
 
         internal static void Build(ReadOnlySpan<byte> lengths, ReadOnlySpan<uint> codes, Span<short> storage)
@@ -77,6 +77,11 @@ namespace Mediana.Codecs.Entropy
                 reader.Skip(entry >> 8);
                 return (byte)entry;
             }
+            return DecodeLong(ref reader, storage, entry);
+        }
+
+        internal static byte DecodeLong(ref WordSwappedBitReader reader, scoped ReadOnlySpan<short> storage, int entry)
+        {
             reader.Skip(PrefixBits);
             int node = ~entry;
             do

@@ -57,14 +57,23 @@ namespace Mediana.Codecs.UtVideo
             {
                 return;
             }
-            byte diagonal = pixels[0];
-            byte left = pixels[columns] = (byte)(pixels[columns] + diagonal);
-            for (int position = columns + 1; position < pixels.Length; position++)
+            Span<byte> current = pixels[columns..];
+            ReadOnlySpan<byte> top = pixels[..current.Length];
+            int diagonal = top[0];
+            int left = current[0] = (byte)(current[0] + diagonal);
+            for (int position = 1; position < current.Length; position++)
             {
-                byte above = pixels[position - columns];
-                byte gradient = (byte)(left + above - diagonal);
-                byte prediction = Math.Clamp(gradient, Math.Min(left, above), Math.Max(left, above));
-                left = pixels[position] = (byte)(pixels[position] + prediction);
+                int above = top[position];
+                int gradient = (byte)(left + above - diagonal);
+                int difference = left - above;
+                int swap = difference & (difference >> 31);
+                int lower = above + swap;
+                int upper = left - swap;
+                int below = gradient - lower;
+                gradient -= below & (below >> 31);
+                int aboveUpper = upper - gradient;
+                int prediction = gradient + (aboveUpper & (aboveUpper >> 31));
+                left = current[position] = (byte)(current[position] + prediction);
                 diagonal = above;
             }
         }

@@ -14,6 +14,11 @@ namespace Mediana.Codecs.UtVideo
         {
             const int codeLengths = ByteHuffmanTable.SymbolCount;
             int encodedConstant = UtVideoHuffman.Build(input[..codeLengths], table);
+            Span<int> pairs = stackalloc int[ByteHuffmanTable.PrefixLength];
+            if (encodedConstant < 0)
+            {
+                ByteHuffmanPairs.Build(table, pairs);
+            }
             ReadOnlySpan<byte> offsets = input.Slice(codeLengths, bands * sizeof(uint));
             ReadOnlySpan<byte> payload = input[(codeLengths + offsets.Length)..];
             int firstRow = 0;
@@ -37,7 +42,7 @@ namespace Mediana.Codecs.UtVideo
                 }
                 else
                 {
-                    DecodeResiduals(coded, residuals, columns, table, cancellationToken);
+                    DecodeResiduals(coded, residuals, columns, table, pairs, cancellationToken);
                 }
                 if (!residuals.IsEmpty)
                 {
@@ -49,7 +54,7 @@ namespace Mediana.Codecs.UtVideo
         }
 
         private static void DecodeResiduals(ReadOnlySpan<byte> coded, Span<byte> residuals, int columns,
-            ReadOnlySpan<short> table, CancellationToken cancellationToken)
+            ReadOnlySpan<short> table, ReadOnlySpan<int> pairs, CancellationToken cancellationToken)
         {
             if ((long)coded.Length * 8 < residuals.Length)
             {
@@ -59,11 +64,7 @@ namespace Mediana.Codecs.UtVideo
             for (int row = 0; row < residuals.Length; row += columns)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                Span<byte> line = residuals.Slice(row, columns);
-                for (int x = 0; x < line.Length; x++)
-                {
-                    line[x] = ByteHuffmanTable.Decode(ref reader, table);
-                }
+                ByteHuffmanPairs.Decode(ref reader, table, pairs, residuals.Slice(row, columns));
             }
             if ((long)reader.BytesRemaining * 8 + reader.BufferedBits > 32)
             {
