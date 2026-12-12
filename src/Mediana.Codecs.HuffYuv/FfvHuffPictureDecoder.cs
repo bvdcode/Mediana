@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Mediana.Codecs.Entropy;
 using Mediana.Codecs.Transforms;
@@ -101,6 +102,7 @@ namespace Mediana.Codecs.HuffYuv
         {
             int mask = (1 << configuration.Precision) - 1;
             bool extraBits = configuration.Precision == 16;
+            HuffYuvPredictor predictor = configuration.Predictor;
             int fieldStride = configuration.FieldStride * width;
             int previous = 0;
             int diagonal = 0;
@@ -108,28 +110,15 @@ namespace Mediana.Codecs.HuffYuv
             {
                 token.ThrowIfCancellationRequested();
                 Span<T> row = plane.Slice(offset, width);
-                for (int x = 0; x < row.Length; x++)
+                if (offset < fieldStride || predictor == HuffYuvPredictor.Left)
                 {
-                    int residual = table.Decode(ref bits);
-                    if (extraBits)
-                    {
-                        residual = (residual << 2) | (int)bits.Read(2);
-                    }
-                    row[x] = T.CreateTruncating(residual);
-                }
-                if (offset < fieldStride || configuration.Predictor == HuffYuvPredictor.Left)
-                {
-                    previous = AddLeft(row, previous, mask);
+                    previous = DecodeLeft(ref bits, row, table, extraBits, previous, mask);
                     continue;
                 }
                 ReadOnlySpan<T> above = plane.Slice(offset - fieldStride, width);
-                if (configuration.Predictor == HuffYuvPredictor.Gradient)
+                if (predictor == HuffYuvPredictor.Gradient)
                 {
-                    previous = AddLeft(row, previous, mask);
-                    for (int x = 0; x < row.Length; x++)
-                    {
-                        row[x] = T.CreateTruncating((int.CreateTruncating(row[x]) + int.CreateTruncating(above[x])) & mask);
-                    }
+                    previous = DecodeGradient(ref bits, row, above, table, extraBits, previous, mask);
                 }
                 else
                 {
@@ -137,27 +126,58 @@ namespace Mediana.Codecs.HuffYuv
                     {
                         diagonal = (byte)int.CreateTruncating(plane[0]);
                     }
-                    for (int x = 0; x < row.Length; x++)
-                    {
-                        int top = int.CreateTruncating(above[x]);
-                        int gradient = (previous + top - diagonal) & mask;
-                        int prediction = ByteMedianPredictor.Select(previous, top, gradient);
-                        previous = (int.CreateTruncating(row[x]) + prediction) & mask;
-                        row[x] = T.CreateTruncating(previous);
-                        diagonal = top;
-                    }
+                    previous = DecodeMedian(ref bits, row, above, table, extraBits, previous, mask, ref diagonal);
                 }
             }
         }
 
-        private static int AddLeft<T>(Span<T> row, int previous, int mask) where T : unmanaged, IBinaryInteger<T>
+        private static int DecodeLeft<T>(ref WordSwappedBitReader bits, scoped Span<T> row, FfvHuffCodebook table,
+            bool extraBits, int previous, int mask) where T : unmanaged, IBinaryInteger<T>
         {
             for (int x = 0; x < row.Length; x++)
             {
-                previous = (int.CreateTruncating(row[x]) + previous) & mask;
+                previous = (ReadResidual(ref bits, table, extraBits) + previous) & mask;
                 row[x] = T.CreateTruncating(previous);
             }
             return previous;
+        }
+
+        private static int DecodeGradient<T>(ref WordSwappedBitReader bits, scoped Span<T> row,
+            scoped ReadOnlySpan<T> above, FfvHuffCodebook table, bool extraBits, int previous, int mask)
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            for (int x = 0; x < row.Length; x++)
+            {
+                previous = (ReadResidual(ref bits, table, extraBits) + previous) & mask;
+                row[x] = T.CreateTruncating((previous + int.CreateTruncating(above[x])) & mask);
+            }
+            return previous;
+        }
+
+        private static int DecodeMedian<T>(ref WordSwappedBitReader bits, scoped Span<T> row, scoped ReadOnlySpan<T> above,
+            FfvHuffCodebook table, bool extraBits, int previous, int mask, ref int diagonal)
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            int previousTop = diagonal;
+            for (int x = 0; x < row.Length; x++)
+            {
+                int residual = ReadResidual(ref bits, table, extraBits);
+                int top = int.CreateTruncating(above[x]);
+                int gradient = (previous + top - previousTop) & mask;
+                int prediction = ByteMedianPredictor.Select(previous, top, gradient);
+                previous = (residual + prediction) & mask;
+                row[x] = T.CreateTruncating(previous);
+                previousTop = top;
+            }
+            diagonal = previousTop;
+            return previous;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static int ReadResidual(ref WordSwappedBitReader bits, FfvHuffCodebook table, bool extraBits)
+        {
+            int residual = table.Decode(ref bits);
+            return extraBits ? (residual << 2) | (int)bits.Read(2) : residual;
         }
     }
 }

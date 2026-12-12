@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.Entropy;
+using Mediana.Codecs.Transforms;
 using Mediana.Core.Video;
 using Mediana.Formats.Video;
 
@@ -142,7 +143,7 @@ namespace Mediana.Codecs.HuffYuv
             {
                 byte top = above[x];
                 byte gradient = (byte)(previous + top - diagonal);
-                int prediction = Math.Clamp(gradient, Math.Min(previous, top), Math.Max(previous, top));
+                int prediction = ByteMedianPredictor.Select(previous, top, gradient);
                 previous = line[x] = (byte)(line[x] + prediction);
                 diagonal = top;
             }

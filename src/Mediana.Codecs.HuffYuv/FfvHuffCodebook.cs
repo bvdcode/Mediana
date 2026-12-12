@@ -8,12 +8,14 @@ namespace Mediana.Codecs.HuffYuv
 {
     internal class FfvHuffCodebook(int symbolCount)
     {
-        private const int PrefixBits = ByteHuffmanTable.PrefixBits;
+        private const int PrefixBits = 12;
         private readonly int[] prefix = new int[1 << PrefixBits];
         private readonly ushort[] ordered = new ushort[symbolCount];
         private readonly uint[] starts = new uint[HuffYuvLengths.LengthCount];
         private readonly int[] counts = new int[HuffYuvLengths.LengthCount];
         private readonly int[] offsets = new int[HuffYuvLengths.LengthCount];
+        private readonly uint[] thresholds = new uint[HuffYuvLengths.LengthCount];
+        private int longestCode;
 
         internal void Build(ReadOnlySpan<byte> lengths)
         {
@@ -22,10 +24,16 @@ namespace Mediana.Codecs.HuffYuv
             Span<int> used = stackalloc int[HuffYuvLengths.LengthCount];
             used.Clear();
             int offset = 0;
+            longestCode = PrefixBits;
             for (int length = PrefixBits + 1; length < offsets.Length; length++)
             {
                 offsets[length] = offset;
+                thresholds[length] = starts[length] << (32 - length);
                 offset += counts[length];
+                if (counts[length] != 0)
+                {
+                    longestCode = length;
+                }
             }
             for (int symbol = 0; symbol < lengths.Length; symbol++)
             {
@@ -63,16 +71,27 @@ namespace Mediana.Codecs.HuffYuv
         private int DecodeLong(ref WordSwappedBitReader bits)
         {
             uint lookahead = bits.Peek(32);
-            for (int length = PrefixBits + 1; length < counts.Length; length++)
+            int first = PrefixBits + 1;
+            int last = longestCode;
+            while (first < last)
             {
-                uint index = (lookahead >> (32 - length)) - starts[length];
-                if (index < (uint)counts[length])
+                int middle = (first + last) / 2;
+                if (lookahead < thresholds[middle])
                 {
-                    bits.Skip(length);
-                    return ordered[offsets[length] + (int)index];
+                    first = middle + 1;
+                }
+                else
+                {
+                    last = middle;
                 }
             }
-            throw new InvalidDataException("The FFVHUFF packet contains an invalid Huffman code.");
+            uint index = (lookahead >> (32 - first)) - starts[first];
+            if (index >= (uint)counts[first])
+            {
+                throw new InvalidDataException("The FFVHUFF packet contains an invalid Huffman code.");
+            }
+            bits.Skip(first);
+            return ordered[offsets[first] + (int)index];
         }
     }
 }
