@@ -51,7 +51,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Ac3` | Managed AC-3/E-AC-3 transforms, coupling, spectral extension, transient processing and dependent channels ([API](../src/Mediana.Codecs.Ac3/README.md)) |
 | `Mediana.Codecs.Alac` | Managed Apple Lossless decoding and mono/stereo signed PCM encoding, M4A metadata and indexed seeking. [Details](alac.md) |
 | `Mediana.Codecs.Dts` | Managed DTS Core decoding, MKV metadata and indexed seeking; [details](dts.md) |
-| `Mediana.Codecs.Flac` | Managed lossless FLAC decoding and signed PCM encoding with Rice residuals, stereo decorrelation and frame CRC |
+| `Mediana.Codecs.Flac` | Managed lossless FLAC decoding and signed PCM encoding with fixed and optional linear prediction |
 | `Mediana.Codecs.Mp3` | MPEG-1/2/2.5 Layer III to float32 PCM, all standard rates, mono/stereo and joint stereo |
 | `Mediana.Codecs.Opus` | Managed SILK/CELT/hybrid PCM, multistream, gain and seek priming ([API](opus-decoding.md)) |
 | `Mediana.Codecs.Pcm` | Integer/float PCM conversion and WAVE G.711 and ADPCM decoding |

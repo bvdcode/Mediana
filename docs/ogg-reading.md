@@ -76,6 +76,8 @@ source samples to be left-aligned with zero padding. The encoder selects
 constant, verbatim or fixed-prediction subframes, partitions Rice residuals
 and chooses a stereo assignment per frame. It emits independent, checksummed
 frames with up to 4,096 samples. The last frame carries its exact sample count.
+Set `EnableLinearPrediction` on the encoder factory to evaluate a linear
+predictor in addition to the fixed predictors.
 
 Create `OggWriterFactory` with the encoder's stream declaration and use
 `MediaOperations.EncodeAudioAsync` with a sample-exact PCM reader. The muxer

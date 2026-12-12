@@ -1,0 +1,20 @@
+{
+  "samples_per_channel": 4101,
+  "channels": 2,
+  "precision": 32,
+  "decoded_bytes": 32808,
+  "exact_s32le_sha256": "2a34068ead334a4051513dc8e1c47b87ab884263875a6214c6b13826ff593de0",
+  "final_block_samples": 5,
+  "outputs": {
+    "initial": {
+      "file_bytes": 14052,
+      "file_sha256": "8a94c9b28115f14b4d95f9a562e118a12ab1f47b14eea6bbb8553abcd17c96e1",
+      "first_frame_channel_assignment": 10
+    },
+    "optimized": {
+      "file_bytes": 14052,
+      "file_sha256": "8a94c9b28115f14b4d95f9a562e118a12ab1f47b14eea6bbb8553abcd17c96e1",
+      "first_frame_channel_assignment": 10
+    }
+  }
+}

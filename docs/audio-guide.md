@@ -384,6 +384,11 @@ await using IContainerWriter writer = engine.CreateContainerWriter(
 await MediaOperations.EncodeAudioAsync(readPcmFrameAsync, encoder, writer);
 ```
 
+Use `new FlacEncoderFactory { EnableLinearPrediction = true }` to evaluate an
+additional predictor for smaller files. The encoder compares the actual
+residual bit cost with fixed prediction. The option uses more CPU and encoder
+workspace. [Compression and performance](performance/results/2026-12-12-flac-linear-prediction/README.md)
+
 The writer sends each encoded frame directly to the destination. Completion
 records the total sample count and frame-size range in a seekable file. A
 forward-only destination gets the STREAMINFO supplied by the encoder, which
