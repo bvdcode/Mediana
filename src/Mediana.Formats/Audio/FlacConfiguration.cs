@@ -12,6 +12,9 @@ namespace Mediana.Formats.Audio
     {
         public const string CodecId = "flac";
         public const int StreamInfoBytes = 34;
+        internal const int MaximumFrameSizeField = 0xffffff;
+        internal const long MaximumSampleCount = (1L << 36) - 1;
+        internal const string ChannelMaskCommentName = "WAVEFORMATEXTENSIBLE_CHANNEL_MASK";
 
         private FlacConfiguration(ReadOnlySpan<byte> data)
         {
@@ -23,7 +26,7 @@ namespace Mediana.Formats.Audio
             SampleRate = (int)(audio >> 44);
             ChannelCount = (int)((audio >> 41) & 7) + 1;
             BitsPerSample = (int)((audio >> 36) & 31) + 1;
-            TotalSamples = (long)(audio & 0xfffffffff);
+            TotalSamples = (long)(audio & (ulong)MaximumSampleCount);
             Md5 = data[18..].ToArray();
             if (MinimumBlockSize < 16 || MaximumBlockSize < MinimumBlockSize || BitsPerSample < 4
                 || (MinimumFrameBytes != 0 && MaximumFrameBytes != 0 && MinimumFrameBytes > MaximumFrameBytes))
@@ -87,6 +90,15 @@ namespace Mediana.Formats.Audio
             return data;
         }
 
+        internal static void WriteStreamTotals(Span<byte> info, int minimumFrameBytes, int maximumFrameBytes, long samples)
+        {
+            WriteUInt24(info[4..], minimumFrameBytes);
+            WriteUInt24(info[7..], maximumFrameBytes);
+            Span<byte> audio = info[10..];
+            ulong fields = BinaryPrimitives.ReadUInt64BigEndian(audio) & ~(ulong)MaximumSampleCount;
+            BinaryPrimitives.WriteUInt64BigEndian(audio, fields | (ulong)samples);
+        }
+
         /// <summary>Returns the speaker labels in the default FLAC sample order.</summary>
         public string[] GetDefaultChannelOrder() => ChannelCount switch
         {
@@ -103,7 +115,7 @@ namespace Mediana.Formats.Audio
 
         internal void ValidateChannelMaskComment(string name, ReadOnlySpan<char> value)
         {
-            if (!name.Equals("WAVEFORMATEXTENSIBLE_CHANNEL_MASK", StringComparison.OrdinalIgnoreCase))
+            if (!name.Equals(ChannelMaskCommentName, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
@@ -119,5 +131,11 @@ namespace Mediana.Formats.Audio
         }
 
         private static int ReadUInt24(ReadOnlySpan<byte> data) => data[0] << 16 | data[1] << 8 | data[2];
+
+        private static void WriteUInt24(Span<byte> field, int value)
+        {
+            field[0] = (byte)(value >> 16);
+            BinaryPrimitives.WriteUInt16BigEndian(field[1..], (ushort)value);
+        }
     }
 }
