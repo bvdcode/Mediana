@@ -1,0 +1,114 @@
+{
+  "before_revision": "b75d932a",
+  "after_revision": "9ccc0ae6",
+  "sdk": "11.0.100",
+  "target": "Linux x64 Release Native AOT",
+  "reference": "FFmpeg 6.1.1 FFV1",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpus": [
+    2
+  ],
+  "encoding_threads": {
+    "reference": 1,
+    "mediana": 1
+  },
+  "optimized_executable_sha256": "00d5727e27045772acfe8163771c1e3ca0d34521fe85d5550729331e0235bdc7",
+  "baseline_executable_sha256": "131b986a2ec8c8315dc2952c4edc0530cea17d912e31e6bb1654ba65abaf896d",
+  "orders": [
+    [
+      "ffmpeg",
+      "base",
+      "rows"
+    ],
+    [
+      "rows",
+      "ffmpeg",
+      "base"
+    ],
+    [
+      "base",
+      "rows",
+      "ffmpeg"
+    ]
+  ],
+  "inputs": [
+    {
+      "case": "ffv1-encode-v3",
+      "source": "Netflix_Aerial_4096x2160_60fps_10bit_420.y4m",
+      "fps": "30/1",
+      "pixel_format": "yuv420p",
+      "mediana_slices": 4,
+      "pictures": 180,
+      "prepared_y4m_sha256": "475aee73d3f8b55acc2ee75a52e50d8b87ddca37b784a948293ec19fb90c8e7f"
+    },
+    {
+      "case": "ffv1-encode-foreman",
+      "source": "foreman_cif.y4m",
+      "fps": "30000/1001",
+      "pixel_format": "yuv420p",
+      "mediana_slices": 1,
+      "pictures": 300,
+      "prepared_y4m_sha256": "498a47bbc4f3eef6ff2dcb2d851671afa25ad4b93ff0bc50037770a8a62bc696"
+    },
+    {
+      "case": "ffv1-encode-ducks-422",
+      "source": "ducks_take_off_422_720p50.y4m",
+      "fps": "50/1",
+      "pixel_format": "yuv422p",
+      "mediana_slices": 4,
+      "pictures": 100,
+      "prepared_y4m_sha256": "0e9168b52f0c3b597dd998a1b3858dde27bf39979a96abce4b01c82664cbf3d6"
+    }
+  ],
+  "input_storage": "tmpfs",
+  "output_storage": "tmpfs",
+  "measurement": "Linux wait4 user and system CPU and process peak RSS, monotonic wall clock",
+  "reference_argv": [
+    "ffmpeg",
+    "-nostdin",
+    "-v",
+    "error",
+    "-threads",
+    "1",
+    "-i",
+    "INPUT.y4m",
+    "-frames:v",
+    "FRAMES",
+    "-threads:v",
+    "1",
+    "-c:v",
+    "ffv1",
+    "-level",
+    "3",
+    "-coder",
+    "range_def",
+    "-context",
+    "0",
+    "-g",
+    "1",
+    "-slicecrc",
+    "1",
+    "-slices",
+    "4",
+    "-fflags",
+    "+bitexact",
+    "OUTPUT.mkv"
+  ],
+  "mediana_argv": [
+    "Mediana.OperationComparison",
+    "ffv1-encode",
+    "INPUT.y4m",
+    "OUTPUT.mkv",
+    "FRAMES"
+  ],
+  "decode_inputs": [
+    {
+      "case": "ffv1-decode-matroska-aerial",
+      "derived_from": "ffv1-encode-v3",
+      "sha256": "2f631dc92c0dcb722549897347ea3d627833f847f4e67962327b11b94d0d4aad",
+      "file_size_bytes": 123927183,
+      "time_base": "1/1000000000",
+      "pictures": 180
+    }
+  ]
+}

@@ -37,11 +37,11 @@ namespace Mediana.OperationComparison
                 bytes += packet.Data.Length;
             }
             encoder.CompleteInput();
+            if (writer is not null) { await writer.CompleteAsync(); }
             if (encoder.Receive().Status != CodecOutputStatus.EndOfStream || allocator.AllocatedBytes != 0)
             {
                 throw new InvalidOperationException("The video encoder did not drain all of its output.");
             }
-            if (writer is not null) { await writer.CompleteAsync(); }
             await output.FlushAsync();
             string byteField = writer is null ? "obu-bytes" : "packet-bytes";
             await Console.Out.WriteLineAsync(FormattableString.Invariant($"pictures={frameCount}; {byteField}={bytes}; retained-bytes=0"));

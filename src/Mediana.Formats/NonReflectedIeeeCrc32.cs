@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using System.Buffers.Binary;
+
+namespace Mediana.Formats
+{
+    internal static class NonReflectedIeeeCrc32
+    {
+        private const int ByteValues = 256;
+        private const int WordBytes = sizeof(ulong);
+        private const uint Polynomial = 0x04c11db7;
+        private static readonly uint[] Table = CreateTable();
+
+        internal static uint Compute(ReadOnlySpan<byte> data) => Append(0, data);
+
+        internal static uint Append(uint checksum, ReadOnlySpan<byte> data)
+        {
+            uint[] table = Table;
+            int offset = 0;
+            for (; offset <= data.Length - WordBytes; offset += WordBytes)
+            {
+                ulong word = BinaryPrimitives.ReadUInt64BigEndian(data[offset..]) ^ ((ulong)checksum << 32);
+                checksum = table[7 * ByteValues + (byte)(word >> 56)]
+                    ^ table[6 * ByteValues + (byte)(word >> 48)]
+                    ^ table[5 * ByteValues + (byte)(word >> 40)]
+                    ^ table[4 * ByteValues + (byte)(word >> 32)]
+                    ^ table[3 * ByteValues + (byte)(word >> 24)]
+                    ^ table[2 * ByteValues + (byte)(word >> 16)]
+                    ^ table[ByteValues + (byte)(word >> 8)]
+                    ^ table[(byte)word];
+            }
+            foreach (byte value in data[offset..])
+            {
+                checksum = (checksum << 8) ^ table[(byte)(checksum >> 24) ^ value];
+            }
+            return checksum;
+        }
+
+        private static uint[] CreateTable()
+        {
+            uint[] table = new uint[WordBytes * ByteValues];
+            for (uint index = 0; index < ByteValues; index++)
+            {
+                uint crc = index << 24;
+                for (int bit = 0; bit < 8; bit++)
+                {
+                    crc = (crc & 0x8000_0000U) != 0 ? (crc << 1) ^ Polynomial : crc << 1;
+                }
+                table[index] = crc;
+            }
+            for (int offset = ByteValues; offset < table.Length; offset++)
+            {
+                uint crc = table[offset - ByteValues];
+                table[offset] = (crc << 8) ^ table[crc >> 24];
+            }
+            return table;
+        }
+    }
+}

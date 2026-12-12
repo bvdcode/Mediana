@@ -1,0 +1,67 @@
+{
+  "before_revision": "9ccc0ae6",
+  "after_revision": "0ae43e6e",
+  "sdk": "11.0.100",
+  "reference": "FFmpeg 6.1.1 FFV1",
+  "cpu_model": "Intel Core i5-12450H",
+  "target": "Linux x64 Release Native AOT",
+  "logical_cpus": [
+    2
+  ],
+  "process_repetitions": 3,
+  "reference_threads": 1,
+  "before_executable_sha256": "00d5727e27045772acfe8163771c1e3ca0d34521fe85d5550729331e0235bdc7",
+  "after_executable_sha256": "4ba9b7b268b508a4bb4de20a538f0c4f9733d0494d4df8062f92e20bc2805d98",
+  "source_archive": "https://samples.ffmpeg.org/avi/ffv1/",
+  "archive_members": {
+    "sample_range": {
+      "file": "testset/ffv1.3-4-1-0-0-yuv444p.avi",
+      "sha256": "b32db0d762e120a8d6e2688ed56bed47dc7d142935be17179990e5ef9bf962e4"
+    },
+    "sample_rice": {
+      "file": "testset/ffv1.3-4-0-0-0-yuv444p.avi",
+      "sha256": "95cc89ac025a092f59e573772d4d1724639c0a4ec06c80c6ebaf7535bfc45aaf"
+    },
+    "damaged": {
+      "file": "ffv1.3-11ec.avi",
+      "sha256": "f08473dfddc8a67adc31d140375b3485580b372f833b25b419873de2ea66ef7b"
+    }
+  },
+  "native_encode_sources": {
+    "aerial": {
+      "prepared_y4m_sha256": "475aee73d3f8b55acc2ee75a52e50d8b87ddca37b784a948293ec19fb90c8e7f",
+      "frames": 180
+    },
+    "ducks422": {
+      "prepared_y4m_sha256": "0e9168b52f0c3b597dd998a1b3858dde27bf39979a96abce4b01c82664cbf3d6",
+      "frames": 100
+    }
+  },
+  "decode_sources": {
+    "samples-yuv444": {
+      "input_sha256": "7e1556890be6e201cd2393273f1ab0bcaf808a34e84808f35f8f9d29f3465bbe",
+      "frames": 25,
+      "bytes": 82717
+    },
+    "samples-rice444": {
+      "input_sha256": "3436d0773b8352cc886f45409c1f23016916eb306f3f0b7f7167861225b4e3d3",
+      "frames": 25,
+      "bytes": 151445
+    },
+    "vfw-ducks": {
+      "input_sha256": "ceacc5154e0845f8bc8b5d69854c6f4fd08575b04f595bff17051923cd9de041",
+      "frames": 100,
+      "bytes": 98919358
+    },
+    "aerial": {
+      "input_sha256": "2f631dc92c0dcb722549897347ea3d627833f847f4e67962327b11b94d0d4aad",
+      "frames": 180,
+      "bytes": 123927183
+    },
+    "ducks422": {
+      "input_sha256": "6ea98baf4495b5fcd809d1e112c3ef8976dfe3b882c0c6613d332bff8211ff13",
+      "frames": 100,
+      "bytes": 100475984
+    }
+  }
+}

@@ -7,6 +7,7 @@ using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
+using Mediana.Formats.Riff;
 using Mediana.Formats.Video;
 using Mediana.IO;
 
@@ -44,7 +45,7 @@ namespace Mediana.Containers.Matroska
                 bool native = format == MatroskaStreamFormats.StoredFrames;
                 bool mpegHeader = !native && codecId == Mp3FrameHeader.CodecId;
                 int configurationBytes = format.ConfigurationSyntax == "none" ? 0 : mpegHeader ? Mp3FrameHeader.HeaderBytes :
-                    GetConfigurationSize(track.CodecPrivate, source.Length, required: !native && format.ConfigurationSyntax != "none");
+                    GetConfigurationSize(track.CodecPrivate, source.Length, required: !native && codecId != Ffv1StreamConfiguration.CodecId);
                 if (configurationBytes > maximumConfigurationBytes || configurationBytes > maximumTotalConfigurationBytes - totalBytes)
                 {
                     throw new NotSupportedException("Matroska codec configurations exceed the configured byte limits.");
@@ -67,6 +68,17 @@ namespace Mediana.Containers.Matroska
                 token.ThrowIfCancellationRequested();
                 MediaDuration? duration = null;
                 ReadOnlySpan<byte> normalized = bytes.Memory.Span;
+                uint? fourCc = null;
+                if (native && MatroskaVideoMapping.TryReadFfv1BitmapHeader(track, normalized, out BitmapInfoHeader bitmap,
+                    out VideoAspectRatioDescription? bitmapAspectRatio))
+                {
+                    codecId = Ffv1StreamConfiguration.CodecId;
+                    format = StreamFormats.Ffv1;
+                    native = false;
+                    aspectRatio = bitmapAspectRatio;
+                    fourCc = bitmap.Compression;
+                    normalized = normalized[BitmapInfoHeader.Size..];
+                }
                 if (!native)
                 {
                     switch (codecId)
@@ -92,6 +104,7 @@ namespace Mediana.Containers.Matroska
                             break;
                         case "mjpeg":
                         case "vp8":
+                        case Ffv1StreamConfiguration.CodecId:
                         case OpusConfiguration.CodecId:
                         case VorbisIdentification.CodecId:
                             break;
@@ -105,7 +118,7 @@ namespace Mediana.Containers.Matroska
                             throw new InvalidOperationException("The Matroska codec mapping is inconsistent.");
                     }
                 }
-                configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, normalized), duration, mp3);
+                configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, normalized, fourCc), duration, mp3);
                 totalBytes += configurationBytes;
             }
             token.ThrowIfCancellationRequested();
@@ -114,10 +127,20 @@ namespace Mediana.Containers.Matroska
 
         private static EncodedStreamInfo CreateStream(int streamIndex, MediaKind kind, string codecId,
             EncodedStreamFormat format, MatroskaTrack track, bool native, VideoAspectRatioDescription? aspectRatio,
-            ReadOnlySpan<byte> configuration) => new(streamIndex, kind, codecId, format, MatroskaTrackClock.TimeBase,
+            ReadOnlySpan<byte> configuration, uint? fourCc = null)
+        {
+            if (codecId == Ffv1StreamConfiguration.CodecId && !native)
+            {
+                configuration = Ffv1StreamConfiguration.Write((int)track.Video!.PixelWidth, (int)track.Video.PixelHeight, configuration);
+            }
+            return new(streamIndex, kind, codecId, format, MatroskaTrackClock.TimeBase,
                 configuration, displayMatrix: kind == MediaKind.Video && !native ? VideoDisplayMatrix.Identity : null,
                 colorDescription: !native && track.Video?.Colour is MatroskaColourSettings colour ? new MatroskaColorDescription(colour) : null,
-                aspectRatioDescription: aspectRatio);
+                aspectRatioDescription: aspectRatio)
+            {
+                CodecFourCc = fourCc
+            };
+        }
 
         private static (MediaKind Kind, string CodecId, EncodedStreamFormat Format, VideoAspectRatioDescription? AspectRatio) Map(MatroskaTrack track)
         {
@@ -128,7 +151,8 @@ namespace Mediana.Containers.Matroska
                 17 => MediaKind.Subtitle,
                 _ => MediaKind.Data
             };
-            if (((track.CodecId is "V_MPEG4/ISO/AVC" or "V_MPEGH/ISO/HEVC" or "V_MJPEG" or "V_VP8" or "V_VP9" or "V_AV1" or "V_MPEG2") && track.Type != 1) ||
+            if (((track.CodecId is "V_MPEG4/ISO/AVC" or "V_MPEGH/ISO/HEVC" or "V_MJPEG" or "V_VP8" or "V_VP9" or "V_AV1" or "V_MPEG2" or
+                MatroskaStreamFormats.Ffv1CodecId or MatroskaStreamFormats.VfwCodecId) && track.Type != 1) ||
                 ((track.CodecId is "A_AAC" or "A_MPEG/L3" or "A_AC3" or "A_EAC3" or "A_DTS" or "A_OPUS" or "A_FLAC" or "A_VORBIS" or "A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") && track.Type != 2))
             {
                 throw new InvalidDataException("The Matroska codec and track type disagree.");
@@ -160,6 +184,8 @@ namespace Mediana.Containers.Matroska
                 (1, "V_MJPEG") when MatroskaVideoMapping.TryGetAspectRatio(track.Video!, out VideoAspectRatioDescription? aspect, requireYuv420: false) =>
                     (kind, "mjpeg", StreamFormats.Mjpeg, aspect),
                 (1, "V_MJPEG") => (kind, track.CodecId, MatroskaStreamFormats.StoredFrames, null),
+                (1, MatroskaStreamFormats.Ffv1CodecId) when MatroskaVideoMapping.TryGetFfv1AspectRatio(track.Video!, out VideoAspectRatioDescription? aspect) =>
+                    (kind, Ffv1StreamConfiguration.CodecId, StreamFormats.Ffv1, aspect),
                 (2, "A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") when GetPcmStorage(track) is PcmSampleBlockFormat storage =>
                     (kind, PcmConfiguration.CodecId, storage, null),
                 (2, "A_AAC") => (kind, AacConfiguration.CodecId, StreamFormats.Aac, null),

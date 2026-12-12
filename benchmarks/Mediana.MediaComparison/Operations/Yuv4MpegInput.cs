@@ -56,12 +56,13 @@ namespace Mediana.OperationComparison
                         {
                             "C420" or "C420jpeg" => (VideoPixelFormat.Yuv420P8, ChromaLocation.Center),
                             "C420mpeg2" => (VideoPixelFormat.Yuv420P8, ChromaLocation.Left),
+                            "C422" => (VideoPixelFormat.Yuv422P8, ChromaLocation.Left),
                             "C422p10" when BitConverter.IsLittleEndian => (VideoPixelFormat.Yuv422P10, ChromaLocation.Left),
                             _ => throw new NotSupportedException($"The comparison does not support {field} samples.")
                         };
                         break;
                     case 'X':
-                        if (field is not ("XYSCSS=420JPEG" or "XYSCSS=420MPEG2" or "XYSCSS=422P10" or "XCOLORRANGE=LIMITED"))
+                        if (field is not ("XYSCSS=420JPEG" or "XYSCSS=420MPEG2" or "XYSCSS=422" or "XYSCSS=422P10" or "XCOLORRANGE=LIMITED"))
                         {
                             throw new NotSupportedException($"Unsupported YUV4MPEG2 extension: {field}.");
                         }

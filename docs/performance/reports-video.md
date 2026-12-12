@@ -4,6 +4,9 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| FFV1 range and Golomb–Rice decoding on Xiph sequences | FFmpeg 6.1.1 and earlier Mediana | [CPU sampling, full-frame hashes, timing, CPU and peak RSS](results/2026-12-12-ffv1-entropy-decoding/README.md) |
+| FFV1 Video for Windows Matroska and shared CRC on FFmpeg Samples and Xiph | FFmpeg 6.1.1 and earlier Mediana | [Exact samples, timing, CPU, memory and recorded CRC failures](results/2026-12-12-ffv1-vfw-crc/README.md) |
+| FFV1 v3 Matroska encoding and decoding on three Xiph sequences | FFmpeg 6.1.1 and earlier Mediana | [Lossless picture hashes, seek, clocks, file and payload sizes, CPU and peak RSS](results/2026-12-12-ffv1-matroska/README.md) |
 | ProRes 422 Standard MOV encoding on Xiph Aerial and Dancers | FFmpeg 6.1.1 / prores_ks and earlier Mediana | [Complete timing, native samples and separately matched quality and size](results/2026-12-10-prores-encode/README.md) |
 | Complete VP8, VP9, Theora and MPEG-4 Visual decode | FFmpeg 6.1.1 single-thread software decode | [CPU, elapsed time, peak RSS and output checks for 12 inputs](results/2026-12-01-video-codecs/README.md) |
 | VP8 alpha WebM and regular VP8 on FATE | FFmpeg 6.1.1 / libvpx and earlier Mediana | [YUVA reconstruction, 17 IVF inputs and paired performance](results/2026-12-10-vp8-fate-alpha/README.md) |

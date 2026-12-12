@@ -1,0 +1,79 @@
+{
+  "builds": {
+    "baseline": {
+      "source_revision": "0ae43e6e",
+      "executable_sha256": "4ba9b7b268b508a4bb4de20a538f0c4f9733d0494d4df8062f92e20bc2805d98"
+    },
+    "range": {
+      "source_revision": "757a8772bb6ff1f21f691983f65ccfa55693883b",
+      "executable_sha256": "c329a4b237c7eb058e79610d5addd8f1f11eff716447d8dbbd0fcd40e0f01202"
+    },
+    "rice": {
+      "source_revision": "b5ea214a9881cfe917701dc824adb47be47ea881",
+      "executable_sha256": "baa6824df6d5cab51554af3c8441bc6d705c0e61b73fbcb82ab5a9abbf6e7b42"
+    }
+  },
+  "sdk": "11.0.100",
+  "reference": "FFmpeg 6.1.1 FFV1",
+  "cpu_model": "Intel Core i5-12450H",
+  "target": "Linux x64 Release Native AOT",
+  "logical_cpus": [
+    2
+  ],
+  "reference_threads": 1,
+  "process_repetitions": 3,
+  "run_orders": [
+    [
+      "ffmpeg",
+      "baseline",
+      "optimized"
+    ],
+    [
+      "optimized",
+      "ffmpeg",
+      "baseline"
+    ],
+    [
+      "baseline",
+      "optimized",
+      "ffmpeg"
+    ]
+  ],
+  "inputs": {
+    "aerial": {
+      "input_sha256": "2f631dc92c0dcb722549897347ea3d627833f847f4e67962327b11b94d0d4aad",
+      "input_bytes": 123927183,
+      "frames": 180,
+      "coder": "default range",
+      "input_time_base": "1/1000000000"
+    },
+    "ducks-range": {
+      "input_sha256": "cff0d1688ad72e3e1f448c9a6f6c9517fd550d8482e7d7d74f99d4ff4ba95b31",
+      "input_bytes": 98210502,
+      "frames": 100,
+      "coder": "custom range",
+      "input_time_base": "1/1000"
+    },
+    "ducks-rice": {
+      "input_sha256": "ae79a65bf497584259c676e418b5e3a0715a6ccbe9cd3fe8bc771d04e5b1adc9",
+      "input_bytes": 98275030,
+      "frames": 100,
+      "coder": "Golomb\u2013Rice, context 0",
+      "input_time_base": "1/1000"
+    },
+    "foreman": {
+      "input_sha256": "041a646a15294b4693b773e7dd9fa23b8ac40d13e1a7b3e6e8d3dd89249edede",
+      "input_bytes": 20134319,
+      "frames": 300,
+      "coder": "default range",
+      "input_time_base": "1/1000000000"
+    },
+    "aerial-rice": {
+      "input_sha256": "88c7f0194d6d56b4affbb0c98558b0a7f034a1de3285324e187a83242ec1f854",
+      "input_bytes": 121514136,
+      "frames": 180,
+      "coder": "Golomb\u2013Rice, context 1",
+      "input_time_base": "1/1000"
+    }
+  }
+}

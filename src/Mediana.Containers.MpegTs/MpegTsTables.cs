@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using Mediana.Formats;
 
 namespace Mediana.Containers.MpegTs
 {
@@ -41,18 +42,6 @@ namespace Mediana.Containers.MpegTs
             BinaryPrimitives.WriteUInt32BigEndian(section[^4..], Crc(section[..^4]));
         }
 
-        public static uint Crc(ReadOnlySpan<byte> data)
-        {
-            uint crc = uint.MaxValue;
-            foreach (byte value in data)
-            {
-                crc ^= (uint)value << 24;
-                for (int bit = 0; bit < 8; bit++)
-                {
-                    crc = (crc & 0x80000000) != 0 ? crc << 1 ^ 0x04C11DB7 : crc << 1;
-                }
-            }
-            return crc;
-        }
+        public static uint Crc(ReadOnlySpan<byte> data) => NonReflectedIeeeCrc32.Append(uint.MaxValue, data);
     }
 }
