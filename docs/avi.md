@@ -16,6 +16,8 @@ checked before publishing it. Indexless files require a scan of chunk headers;
 encoded payload is skipped. Record lists and odd-byte padding are respected.
 After the initial RIFF, file-level `JUNK` chunks are validated against the
 source extent and skipped without reading the filler.
+Compatible mode also accepts zero-filled bytes after the final top-level
+chunk and reports their count. Strict mode requires a valid chunk structure.
 For single-stream operations, AVI retains the original stream indices and
 indexes only the selected stream. The other tracks expose their declarations
 and opaque codec framing without a packet index.

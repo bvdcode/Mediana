@@ -137,6 +137,40 @@ namespace Mediana.Containers.Avi.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(3)]
+        [InlineData(128)]
+        public async Task CompatibleReaderIgnoresOnlyZeroPaddingAfterTheFinalRiff(int paddingBytes)
+        {
+            byte[] avi = AviTestData.BuildAvix();
+            byte[] padded = [.. avi, .. new byte[paddingBytes]];
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using AviTestSource strict = new(padded);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await AviReader.OpenAsync(strict, allocator));
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            List<string> warnings = [];
+            AviReaderFactory factory = new(new()
+            {
+                ValidationMode = MediaValidationMode.Compatible,
+                WarningHandler = warnings.Add,
+            });
+            await using AviTestSource compatible = new(padded);
+            await using (IContainerReader reader = await factory.OpenAsync(compatible, allocator))
+            {
+                AviReader aviReader = Assert.IsType<AviReader>(reader);
+                Assert.Equal(4, aviReader.GetPacketCount(0));
+                Assert.Contains("trailing zero bytes", Assert.Single(warnings), StringComparison.Ordinal);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            padded[^1] = 1;
+            await using AviTestSource malformed = new(padded);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await factory.OpenAsync(malformed, allocator));
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Single(warnings);
+        }
+
         [Fact]
         public async Task IndependentInterleavedReferenceMatchesEveryPacketWithoutReadingMediaAtOpen()
         {

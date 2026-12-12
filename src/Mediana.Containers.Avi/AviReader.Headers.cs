@@ -25,7 +25,8 @@ namespace Mediana.Containers.Avi
             long position = 0;
             while (position < sourceLength)
             {
-                AviChunk riff = await ReadChunkAsync(position, sourceLength, cancellationToken).ConfigureAwait(false);
+                AviChunk? topLevel = await ReadTopLevelChunkAsync(position, cancellationToken).ConfigureAwait(false);
+                if (topLevel is not AviChunk riff) { break; }
                 if (position != 0 && riff.Id == Junk)
                 {
                     position = riff.Next;
