@@ -28,7 +28,7 @@ namespace Mediana.Codecs.H264
         {
             int patchStride = width + FilterPadding;
             Span<ushort> patch = stackalloc ushort[(LumaBlockSize + FilterPadding) * (LumaBlockSize + FilterPadding)];
-            Copy(samples, stride, columns, rows, x - 2, y - 2, patchStride, height + FilterPadding, patch);
+            H264BorderExtension.Copy(samples, stride, columns, rows, x - 2, y - 2, patchStride, height + FilterPadding, patch);
             Span<int> horizontal = stackalloc int[LumaBlockSize * (LumaBlockSize + FilterPadding)];
             bool diagonal = dx != 0 && dy != 0 && (dx == 2 || dy == 2);
             if (diagonal)
@@ -112,7 +112,7 @@ namespace Mediana.Codecs.H264
         {
             int patchStride = width + 1;
             Span<ushort> patch = stackalloc ushort[(ChromaBlockSize + 1) * (ChromaBlockSize + 1)];
-            Copy(samples, stride, columns, rows, x, y, patchStride, height + 1, patch);
+            H264BorderExtension.Copy(samples, stride, columns, rows, x, y, patchStride, height + 1, patch);
             int a = (8 - dx) * (8 - dy);
             int b = dx * (8 - dy);
             int c = (8 - dx) * dy;
@@ -124,20 +124,6 @@ namespace Mediana.Codecs.H264
                     int index = row * patchStride + column;
                     output[row * outputStride + column] = (ushort)((a * patch[index] + b * patch[index + 1]
                         + c * patch[index + patchStride] + d * patch[index + patchStride + 1] + 32) >> 6);
-                }
-            }
-        }
-
-        public static void Copy(ReadOnlySpan<ushort> samples, int stride, int columns, int rows, long x, long y,
-            int width, int height, Span<ushort> output)
-        {
-            for (int row = 0; row < height; row++)
-            {
-                int sourceRow = (int)Math.Clamp(y + row, 0, rows - 1) * stride;
-                for (int column = 0; column < width; column++)
-                {
-                    int sourceColumn = (int)Math.Clamp(x + column, 0, columns - 1);
-                    output[row * width + column] = samples[sourceRow + sourceColumn];
                 }
             }
         }

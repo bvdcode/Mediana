@@ -76,7 +76,7 @@ namespace Mediana.Codecs.H264
                 }
                 else
                 {
-                    H264HighPrecisionInterpolation.Copy(MemoryMarshal.Cast<byte, ushort>(source), Columns, Columns, 1,
+                    H264BorderExtension.Copy(MemoryMarshal.Cast<byte, ushort>(source), Columns, Columns, 1,
                         x, 0, width, 1, MemoryMarshal.Cast<byte, ushort>(destination));
                 }
             }
