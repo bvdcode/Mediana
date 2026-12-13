@@ -70,7 +70,8 @@ namespace Mediana.Codecs.H264
                 Span<ushort> pixels = MemoryMarshal.Cast<byte, ushort>(output);
                 int maximum = (1 << bitDepth) - 1;
                 int scaledOffset = ((OffsetSum << (bitDepth - 8)) + 1) >> 1;
-                for (int index = 0; index < pixels.Length; index++)
+                int vectorized = H264BiPredictionVector.Apply(first, second, pixels, this, scaledOffset, maximum);
+                for (int index = vectorized; index < pixels.Length; index++)
                 {
                     pixels[index] = (ushort)Math.Clamp(((first[index] * Weight0 + second[index] * Weight1 + rounding)
                         >> (Denominator + 1)) + scaledOffset, 0, maximum);
