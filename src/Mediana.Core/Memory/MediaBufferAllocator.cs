@@ -27,6 +27,7 @@ namespace Mediana.Core.Memory
 
         public long LimitBytes { get; }
         public long AllocatedBytes => Interlocked.Read(ref allocatedBytes);
+        internal bool HasExplicitLimit => LimitBytes != long.MaxValue || parent?.HasExplicitLimit == true;
 
         private MediaBufferAllocator(long limitBytes, MediaBufferAllocator parent) : this(limitBytes)
         {

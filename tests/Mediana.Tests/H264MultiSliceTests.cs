@@ -20,10 +20,21 @@ namespace Mediana.Tests
         public async Task EveryReconstructedAndPublicSessionPixelMatchesIndependentDecoding(string name, int slices) =>
             await H264MultiSliceTestInput.VerifyAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp4"), name, slices);
 
-        [Fact]
-        public async Task ProgressiveRowSlicesPreserveFilteredPixelsAndPresentationClocks()
+        [Theory]
+        [InlineData(false, 8 * 1024 * 1024L)]
+        [InlineData(true, 8 * 1024 * 1024L)]
+        [InlineData(true, long.MaxValue)]
+        public async Task ProgressiveRowSlicesPreserveFilteredPixelsAndPresentationClocks(bool cabac, long budget)
         {
-            string[] expected =
+            string[] expected = cabac ?
+            [
+                "401b3e622685c20ca352bd2411c13850456e661e217bf4dea36d9da72447a4a9",
+                "33278546b85bffcbc123c141417d02967592a86b779536a5a974cf3e1a6fce48",
+                "cd6bec1790a35b1dfffca1e7702d4de2ca1f7c2434f624b98516aa8d7146e081",
+                "b3db645ee9a46bd217a9a44e8ad78bbd29e479c29924aaae307c086bb34eeca3",
+                "89eeca0ba3436034b60c6a8bf972adfbdf8cdc0416c40a8cba3b57ed64f24014",
+                "8dec10fcaf3307a90b90a1145db52cb8c837e9447d0d0cfda6c4c63db1f0b31b"
+            ] :
             [
                 "6f472857213fc6192d8565aaf89b3e6ee613e8076aff57c8fc0dd87bbd2eaf79",
                 "ca4ac6582c7ca0a168b7610ff0732909a0b2ec5904f3b88272cf9441e8849800",
@@ -35,9 +46,10 @@ namespace Mediana.Tests
             MediaEngine engine = new MediaEngineBuilder()
                 .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
                 .AddVideoDecoder(new H264DecoderFactory()).Build();
-            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
-            await using RandomAccessStreamByteSource source = new(File.OpenRead(Mp4TestData.PathFor("avc-progressive-row-slices.mp4")));
-            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0))
+            string name = cabac ? "avc-progressive-row-slices-cabac.mp4" : "avc-progressive-row-slices.mp4";
+            MediaBufferAllocator allocator = new(budget);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Mp4TestData.PathFor(name)));
+            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator.CreateScope(long.MaxValue), new(), 0))
             {
                 using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 for (int index = 0; index < expected.Length; index++)
@@ -46,18 +58,28 @@ namespace Mediana.Tests
                     Assert.Equal(0, frame.Timestamp!.Value.CompareTo(new MediaTimestamp(index, new(1, 6))));
                     MediaDuration duration = frame.Duration!.Value;
                     Assert.Equal(0, new MediaTimestamp(duration.Value, duration.TimeBase).CompareTo(new MediaTimestamp(1, new(1, 6))));
-                    for (int plane = 0; plane < frame.Planes.Count; plane++)
-                    {
-                        for (int row = 0; row < frame.Planes[plane].Height; row++)
-                        {
-                            hash.AppendData(frame.GetRow(plane, row));
-                        }
-                    }
-                    Assert.Equal(expected[index], Convert.ToHexStringLower(hash.GetHashAndReset()));
+                    Assert.Equal(expected[index], HashFrame(frame, hash));
                 }
                 Assert.Null(await session.ReadFrameAsync());
+                MediaTimestamp target = new(4, new TimeBase(1, 6));
+                await session.SeekAsync(target);
+                using VideoFrame selected = Assert.IsType<VideoFrame>(await session.ReadFrameAtOrAfterAsync(target));
+                Assert.Equal(0, selected.Timestamp!.Value.CompareTo(target));
+                Assert.Equal(expected[4], HashFrame(selected, hash));
             }
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static string HashFrame(VideoFrame frame, IncrementalHash hash)
+        {
+            for (int plane = 0; plane < frame.Planes.Count; plane++)
+            {
+                for (int row = 0; row < frame.Planes[plane].Height; row++)
+                {
+                    hash.AppendData(frame.GetRow(plane, row));
+                }
+            }
+            return Convert.ToHexStringLower(hash.GetHashAndReset());
         }
     }
 }

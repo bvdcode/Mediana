@@ -17,9 +17,10 @@ ffmpeg -threads 1 -i "avc-monochrome-$suffix.mp4" -map 0:v:0 -an -vf extractplan
   -threads 1 -c:v rawvideo -fps_mode passthrough -f rawvideo - | gzip -n > "avc-monochrome-$suffix.yuv.gz"
 ```
 
-## Progressive CAVLC row slices
+## Progressive row slices
 
-`avc-progressive-row-slices.mp4` contains six 512×512 pictures at 6 fps.
+`avc-progressive-row-slices.mp4` contains six 512×512 CAVLC pictures at 6 fps.
+`avc-progressive-row-slices-cabac.mp4` has the same geometry and cadence with CABAC I and P pictures.
 Each picture has four row-aligned slices with in-loop filtering enabled
 across slice boundaries. FFmpeg 6.1.1 supplies the independent frame hashes
 used by `H264MultiSliceTests`.
@@ -30,6 +31,11 @@ ffmpeg -f lavfi -i 'testsrc2=size=512x512:rate=6:duration=1' -frames:v 6 \
   -x264-params 'slices=4:keyint=6:scenecut=0:ref=1' -pix_fmt yuv420p \
   -movflags +faststart avc-progressive-row-slices.mp4
 ffmpeg -i avc-progressive-row-slices.mp4 -f framehash -hash sha256 -
+
+ffmpeg -f lavfi -i 'testsrc2=size=512x512:rate=6:duration=1' -an -pix_fmt yuv420p \
+  -c:v libx264 -preset fast -profile:v high -crf 23 -g 6 -bf 0 -x264-params slices=4 \
+  -threads 2 -movflags +faststart avc-progressive-row-slices-cabac.mp4
+ffmpeg -i avc-progressive-row-slices-cabac.mp4 -f framehash -hash sha256 -
 ```
 
 ## Container and codec fixtures
