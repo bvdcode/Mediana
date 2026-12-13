@@ -203,7 +203,7 @@ namespace Mediana.Codecs.H264
                 }
                 else
                 {
-                    H264DeblockingFilter.ApplyScalar<ushort>(MemoryMarshal.Cast<byte, ushort>(pixels), start, stride,
+                    H264DeblockingFilter.Apply(MemoryMarshal.Cast<byte, ushort>(pixels), start, stride,
                         vertical, plane != 0 && !picture.FullResolutionChroma, segmentLength, edgeStrengths, thresholds, picture.MaximumSample);
                 }
             }

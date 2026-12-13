@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
@@ -21,27 +22,8 @@ namespace Mediana.Codecs.H264
                 int size = 4 * segmentLength;
                 for (int offset = 0; offset < size; offset += 8)
                 {
-                    int segment = offset / segmentLength;
-                    short first = strengths[segment];
-                    short second = strengths[segment + 1];
-                    short firstClip = thresholds.Clipping(first);
-                    short secondClip = thresholds.Clipping(second);
-                    Vector128<short> boundary;
-                    Vector128<short> clipping;
-                    if (segmentLength == 2)
-                    {
-                        short third = strengths[2];
-                        short fourth = strengths[3];
-                        short thirdClip = thresholds.Clipping(third);
-                        short fourthClip = thresholds.Clipping(fourth);
-                        boundary = Vector128.Create(first, first, second, second, third, third, fourth, fourth);
-                        clipping = Vector128.Create(firstClip, firstClip, secondClip, secondClip, thirdClip, thirdClip, fourthClip, fourthClip);
-                    }
-                    else
-                    {
-                        boundary = Vector128.Create(first, first, first, first, second, second, second, second);
-                        clipping = Vector128.Create(firstClip, firstClip, firstClip, firstClip, secondClip, secondClip, secondClip, secondClip);
-                    }
+                    ExpandStrengths(strengths, segmentLength, offset, thresholds,
+                        out Vector128<short> boundary, out Vector128<short> clipping);
                     int position = start + offset * (vertical ? stride : 1);
                     H264DeblockingSamples samples = H264DeblockingVector.Read(pixels, position, stride, vertical);
                     if (H264DeblockingVector.Filter(ref samples, boundary, clipping, thresholds, chroma))
@@ -52,6 +34,54 @@ namespace Mediana.Codecs.H264
                 return;
             }
             ApplyScalar<byte>(pixels, start, stride, vertical, chroma, segmentLength, strengths, thresholds, byte.MaxValue);
+        }
+
+        public static void Apply(Span<ushort> pixels, int start, int stride, bool vertical, bool chroma,
+            int segmentLength, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds, int maximum)
+        {
+            // The largest sum is 8 * maximum + 4, which fits signed lanes through 12-bit precision.
+            if (vertical || maximum > 4095 || !Vector128.IsHardwareAccelerated)
+            {
+                ApplyScalar(pixels, start, stride, vertical, chroma, segmentLength, strengths, thresholds, maximum);
+                return;
+            }
+            Span<short> surface = MemoryMarshal.Cast<ushort, short>(pixels);
+            int size = 4 * segmentLength;
+            for (int offset = 0; offset < size; offset += 8)
+            {
+                ExpandStrengths(strengths, segmentLength, offset, thresholds,
+                    out Vector128<short> boundary, out Vector128<short> clipping);
+                int position = start + offset;
+                H264DeblockingSamples samples = H264DeblockingVector.ReadHorizontal(surface, position, stride);
+                if (H264DeblockingVector.Filter(ref samples, boundary, clipping, thresholds, chroma))
+                {
+                    H264DeblockingVector.WriteHorizontal(surface, position, stride, samples, maximum);
+                }
+            }
+        }
+
+        private static void ExpandStrengths(ReadOnlySpan<byte> strengths, int segmentLength, int offset,
+            in H264DeblockingThresholds thresholds, out Vector128<short> boundary, out Vector128<short> clipping)
+        {
+            int segment = offset / segmentLength;
+            short first = strengths[segment];
+            short second = strengths[segment + 1];
+            short firstClip = thresholds.Clipping(first);
+            short secondClip = thresholds.Clipping(second);
+            if (segmentLength == 2)
+            {
+                short third = strengths[2];
+                short fourth = strengths[3];
+                short thirdClip = thresholds.Clipping(third);
+                short fourthClip = thresholds.Clipping(fourth);
+                boundary = Vector128.Create(first, first, second, second, third, third, fourth, fourth);
+                clipping = Vector128.Create(firstClip, firstClip, secondClip, secondClip, thirdClip, thirdClip, fourthClip, fourthClip);
+            }
+            else
+            {
+                boundary = Vector128.Create(first, first, first, first, second, second, second, second);
+                clipping = Vector128.Create(firstClip, firstClip, firstClip, firstClip, secondClip, secondClip, secondClip, secondClip);
+            }
         }
 
         public static void ApplyScalar<TSample>(Span<TSample> pixels, int start, int stride, bool vertical, bool chroma,
