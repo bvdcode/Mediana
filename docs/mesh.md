@@ -210,6 +210,8 @@ acceptance remains in the
 
 CPU, memory and exact-output comparisons with the source renderer are recorded in
 [Mesh performance](mesh-performance.md).
+The [Spot turntable benchmark](../benchmarks/Mediana.MeshBenchmarks/README.md)
+measures full-frame throughput and provides a rendered animation.
 
 The [3MF Core specification](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md)
 defines model relationships and content types. The
