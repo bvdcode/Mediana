@@ -5,6 +5,7 @@ using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats;
+using Mediana.Formats.Video;
 using Mediana.Streaming.Rtp;
 
 namespace Mediana.Tests
@@ -158,6 +159,50 @@ namespace Mediana.Tests
             receiver.CompleteInput();
             Assert.Null(receiver.Read());
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void BorrowedFramesReuseFragmentStorageAndSinglePacketsUseTheirOwnPayload()
+        {
+            MediaBufferAllocator allocator = new(1024);
+            using RtpVp8FrameAssembler assembler = new(allocator);
+            byte[] first = [0x10, .. Key[..10]];
+            byte[] last = [0, .. Key[10..]];
+            byte[] single = [0x10, .. Delta];
+            for (ushort i = 0; i < 9; i += 3)
+            {
+                Assert.False(assembler.TryAssemble(new(96, false, i, i, 42, first), 0, out ReadOnlySpan<byte> start, out _));
+                Assert.True(start.IsEmpty);
+                Assert.True(assembler.TryAssemble(new(96, true, (ushort)(i + 1), i, 42, last), 0,
+                    out ReadOnlySpan<byte> frame, out Vp8FrameTag tag));
+                Assert.True(frame.SequenceEqual(Key));
+                Assert.True(tag.KeyFrame);
+                Assert.True(assembler.TryAssemble(new(96, true, (ushort)(i + 2), i + 1u, 42, single), 0,
+                    out frame, out tag));
+                Assert.True(frame.SequenceEqual(Delta));
+                Assert.True(frame.Overlaps(single));
+                Assert.False(tag.KeyFrame);
+            }
+            Assert.Equal(1024, allocator.AllocatedBytes);
+            Assert.Throws<ArgumentOutOfRangeException>(() => assembler.TryAssemble(default, -1, out _, out _));
+            assembler.Dispose();
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Throws<ObjectDisposedException>(() => assembler.TryAssemble(default, 0, out _, out _));
+        }
+
+        [Fact]
+        public void RetainedReceiverPacketsDoNotBorrowTheNextFramesWorkspace()
+        {
+            MediaBufferAllocator allocator = new(4096);
+            using RtpTrackReceiver receiver = Create(allocator);
+            Push(receiver, 1, 0, false, [0x10, .. Key[..10]]);
+            Push(receiver, 2, 0, true, [0, .. Key[10..]]);
+            using MediaPacket first = Assert.IsType<MediaPacket>(receiver.Read());
+            Push(receiver, 3, 3000, false, [0x10, .. Delta[..3]]);
+            Push(receiver, 4, 3000, true, [0, .. Delta[3..]]);
+            CheckFrame(receiver, false, 3000);
+            receiver.CompleteInput();
+            Assert.True(first.Data.Span.SequenceEqual(Key));
         }
 
         private static RtpTrackReceiver Create(MediaBufferAllocator allocator) =>

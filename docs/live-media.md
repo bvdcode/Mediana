@@ -73,6 +73,13 @@ frame while preserving the previous references. The RTP marker ends a frame.
 `RtpVp8PayloadDescriptor.TryParse` exposes partition starts, picture IDs and
 temporal-layer information independently of reassembly.
 
+For synchronous processing of already ordered packets from one source,
+`RtpVp8FrameAssembler.TryAssemble` takes the number of packets lost since the
+previous call. It returns a borrowed span over a complete single-packet
+frame or reusable fragment storage. Consume the span before releasing the
+input, advancing the assembler or disposing it. Use `RtpTrackReceiver`
+when the output must survive those operations or needs an extended clock.
+
 To send an encoded frame, supply a reusable payload buffer sized for the
 transport after accounting for RTP and network headers.
 
