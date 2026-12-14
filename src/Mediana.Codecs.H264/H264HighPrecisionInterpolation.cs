@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Runtime.Intrinsics.X86;
+using System.Numerics;
 
 namespace Mediana.Codecs.H264
 {
@@ -49,11 +49,11 @@ namespace Mediana.Codecs.H264
         private static void PredictLuma(ReadOnlySpan<ushort> patch, int stride, int dx, int dy,
             int width, int height, int outputStride, Span<ushort> output, int maximum)
         {
-            if (Avx2.IsSupported && width is 8 or 16)
+            if (CanVectorize(width))
             {
-                for (int left = 0; left < width; left += 8)
+                for (int left = 0; left < width; left += Vector<int>.Count)
                 {
-                    LumaEight(patch[left..], stride, dx, dy, height, outputStride, output[left..], maximum);
+                    LumaVector(patch[left..], stride, dx, dy, height, outputStride, output[left..], maximum);
                 }
                 return;
             }
@@ -164,9 +164,12 @@ namespace Mediana.Codecs.H264
         private static void PredictChroma(ReadOnlySpan<ushort> patch, int patchStride, int dx, int dy,
             int width, int height, int outputStride, Span<ushort> output)
         {
-            if (Avx2.IsSupported && width == 8)
+            if (CanVectorize(width))
             {
-                ChromaEight(patch, patchStride, dx, dy, height, outputStride, output);
+                for (int left = 0; left < width; left += Vector<int>.Count)
+                {
+                    ChromaVector(patch[left..], patchStride, dx, dy, height, outputStride, output[left..]);
+                }
                 return;
             }
             int a = (8 - dx) * (8 - dy);
@@ -183,6 +186,9 @@ namespace Mediana.Codecs.H264
                 }
             }
         }
+
+        private static bool CanVectorize(int width) =>
+            Vector.IsHardwareAccelerated && Vector<int>.Count is 4 or 8 && width % Vector<int>.Count == 0;
 
         private static int Half(ReadOnlySpan<ushort> samples, int position, int step, int maximum) =>
             Math.Clamp((Filter(samples, position, step) + 16) >> 5, 0, maximum);

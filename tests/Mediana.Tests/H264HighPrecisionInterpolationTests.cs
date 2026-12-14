@@ -8,6 +8,11 @@ namespace Mediana.Tests
     public class H264HighPrecisionInterpolationTests
     {
         [Theory]
+        [InlineData(9, 4, 4)]
+        [InlineData(10, 7, 3)]
+        [InlineData(10, 12, 5)]
+        [InlineData(12, 20, 9)]
+        [InlineData(14, 17, 7)]
         [InlineData(9, 8, 4)]
         [InlineData(10, 16, 16)]
         [InlineData(12, 24, 8)]
