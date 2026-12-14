@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.H264;
+using System.Runtime.InteropServices;
 
 namespace Mediana.Tests
 {
@@ -75,6 +76,29 @@ namespace Mediana.Tests
             samples = [0, 1, 2, 3, 254, 255];
             table.Apply(0, 1, samples);
             Assert.Equal(new byte[] { 128, 128, 127, 127, 1, 1 }, samples);
+        }
+
+        [Theory]
+        [InlineData(9)]
+        [InlineData(10)]
+        [InlineData(12)]
+        [InlineData(14)]
+        public void IdentityWeightsPreserveWideSamplesPerPlane(int bitDepth)
+        {
+            int maximum = (1 << bitDepth) - 1;
+            H264WeightTable table = new(7, 3, [new H264PredictionWeight(128, 0, 8, 1, 8, 0)]);
+            ushort[] original = [0, 1, 255, 256, (ushort)(maximum - 1), (ushort)maximum];
+            ushort[] samples = (ushort[])original.Clone();
+            Span<byte> bytes = MemoryMarshal.AsBytes(samples.AsSpan());
+            table.Apply(0, 0, bytes, bitDepth);
+            Assert.Equal(original, samples);
+            table.Apply(0, 2, bytes, bitDepth);
+            Assert.Equal(original, samples);
+            table.Apply(0, 1, bytes, bitDepth);
+            for (int i = 0; i < samples.Length; i++)
+            {
+                Assert.Equal(Math.Min(original[i] + (1 << (bitDepth - 8)), maximum), samples[i]);
+            }
         }
 
         [Fact]
