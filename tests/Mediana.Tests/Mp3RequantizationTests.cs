@@ -85,6 +85,23 @@ namespace Mediana.Tests
             }
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        [InlineData(4)]
+        [InlineData(360)]
+        [InlineData(574)]
+        public void ShortSpectrumClearsPreviouslyUsedCoefficientsEvenInsideABand(int length)
+        {
+            Mp3SpectralBand[] bands = new Mp3SpectralBand[Mp3ScaleFactors.Capacity];
+            int count = Mp3SpectralLayout.Write(44100, DefaultInfo, bands);
+            int[] input = Enumerable.Repeat(-1, length).ToArray();
+            double[] output = Enumerable.Repeat(double.NaN, Mp3ScaleFactorBands.SpectrumLength).ToArray();
+            Mp3Requantization.Apply(input, new byte[count], DefaultInfo, bands.AsSpan(0, count), output);
+            Assert.All(output[..length], value => Assert.Equal(-1.0, value));
+            Assert.All(output[length..], value => Assert.Equal(0.0, value));
+        }
+
         [Fact]
         public void EveryMagnitudeIncludingEscapeMaximumMatchesPowerLaw()
         {
