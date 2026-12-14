@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -89,6 +90,7 @@ namespace Mediana.Codecs.Aac
             return byteLength;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private void Synthesize(int codedChannel, Span<float> output, CancellationToken cancellationToken)
         {
             AacDecoderWorkspace current = workspace ?? throw new InvalidOperationException("AAC workspace is missing.");
@@ -135,6 +137,7 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void WriteChannelAvx(ReadOnlySpan<double> samples, Span<float> output, int channelIndex)
         {
             ReadOnlySpan<Vector256<double>> source = MemoryMarshal.Cast<double, Vector256<double>>(samples);

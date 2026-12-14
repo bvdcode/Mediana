@@ -57,6 +57,7 @@ namespace Mediana.Codecs.Aac
             fourth = evenDifference - oddDifference;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void TransformRadixTwoAvx(Span<Complex> values, ReadOnlySpan<Complex> stage, int half)
         {
             ref double source = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(values));

@@ -95,6 +95,7 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void ApplyJointTools(AacChannelState left, AacChannelState right, int maskMode,
             ReadOnlySpan<byte> mask, ref uint noiseState, CancellationToken cancellationToken)
         {

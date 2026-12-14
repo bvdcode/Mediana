@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Aac
 {
     internal static class AacChannelParser
@@ -95,6 +97,7 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void ReadScales(ref AacBitReader bits, scoped AacChannelSyntax channel, int gain)
         {
             int scale = gain;
@@ -140,6 +143,7 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void ReadSpectrum(ref AacBitReader bits, scoped AacChannelSyntax channel, CancellationToken cancellationToken)
         {
             AacWindowInfo info = channel.Info;

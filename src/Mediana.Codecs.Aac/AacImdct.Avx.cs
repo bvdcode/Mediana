@@ -47,6 +47,7 @@ namespace Mediana.Codecs.Aac
             return AacFourier.RotateAvx(pairs, Vector256.LoadUnsafe(ref factors, index));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void PostRotateAvx(ReadOnlySpan<Complex> work, Span<double> output, ReadOnlySpan<Complex> post)
         {
             ref double source = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(work));

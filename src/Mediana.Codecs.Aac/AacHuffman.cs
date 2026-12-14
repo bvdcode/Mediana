@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Aac
 {
     internal static class AacHuffman
@@ -12,6 +14,7 @@ namespace Mediana.Codecs.Aac
             return (entry >> 5) - 60;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public static void ReadSpectrum(ref AacBitReader bits, int codebook, scoped Span<int> values)
         {
             ReadOnlySpan<int> table = AacHuffmanLookup.Get(codebook);
