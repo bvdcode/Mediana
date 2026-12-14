@@ -28,6 +28,7 @@
     <None Include="../Mediana.Codecs.Vp9.Tests/Data/*.webm" Link="Data/Vp9/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Vp9.Tests/Data/*.sha256" Link="Data/Vp9/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data/Mjpeg/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/G722/*.wav" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/ImageExifOrientationTestInput.cs" Link="ImageExifOrientationTestInput.cs" />
     <Compile Include="../Shared/MediaExportTestInput.cs" Link="MediaExportTestInput.cs" />
     <Compile Include="../Shared/VideoTranscodeTestInput.cs" Link="VideoTranscodeTestInput.cs" />
@@ -345,6 +346,7 @@
     <Compile Include="../Shared/H264ChromaInterpolationTestInput.cs" Link="H264ChromaInterpolationTestInput.cs" />
     <Compile Include="../Shared/WavePcmTestInput.cs" Link="WavePcmTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
+    <ProjectReference Include="../../src/Mediana.Codecs.G722/Mediana.Codecs.G722.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

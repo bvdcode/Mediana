@@ -8,6 +8,7 @@ namespace Mediana.Formats.Audio
         MicrosoftAdpcm = 0x0002,
         ALaw = 0x0006,
         MuLaw = 0x0007,
-        ImaAdpcm = 0x0011
+        ImaAdpcm = 0x0011,
+        G722 = 0x028f
     }
 }

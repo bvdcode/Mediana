@@ -67,6 +67,8 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Wmv2 { get; } = new("wmv2.picture-description", "wmv2.picture", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Theora { get; } = new("theora.xiph-laced-headers", "theora.packet", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vorbis { get; } = new("vorbis.xiph-laced-headers", "vorbis.packet", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat G722 { get; } = new("g722.payload-configuration", "g722.payload", EncodedPacketBoundary.SampleBlock);
+        public static EncodedStreamFormat WaveG722 { get; } = new("wave.format", "g722.payload", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat WavePcm { get; } = new("wave.format", "pcm.samples", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat WaveALaw { get; } = new("wave.format", "g711.alaw.samples", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat WaveMuLaw { get; } = new("wave.format", "g711.mulaw.samples", EncodedPacketBoundary.SampleBlock);

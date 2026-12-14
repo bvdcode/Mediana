@@ -551,8 +551,8 @@ adpcm-ms,decode,partial,partial,partial,planned,planned,planned,../../tests/Medi
 adpcm-ms,encode,planned,planned,planned,planned,planned,planned,
 adpcm-g726,decode,planned,planned,planned,planned,planned,planned,
 adpcm-g726,encode,planned,planned,planned,planned,planned,planned,
-g722,decode,planned,planned,planned,planned,planned,planned,
-g722,encode,planned,planned,planned,planned,planned,planned,
+g722,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/G722Tests.cs
+g722,encode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/G722Tests.cs
 mp1,decode,planned,planned,planned,planned,planned,planned,
 mp1,encode,planned,planned,planned,planned,planned,planned,
 mp2,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Mp2/README.md

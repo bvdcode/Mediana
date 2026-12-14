@@ -19,6 +19,10 @@ namespace Mediana.Codecs.Pcm
         public WaveCompressedAudioCodec(WaveCompressedAudioEncoding encoding, int maxSamplesPerFrame = int.MaxValue)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSamplesPerFrame);
+            if (encoding == WaveCompressedAudioEncoding.G722)
+            {
+                throw new NotSupportedException("G.722 requires a stateful G.722 decoder.");
+            }
             this.encoding = encoding;
             this.maxSamplesPerFrame = maxSamplesPerFrame;
             CodecId = WaveCompressedAudioConfiguration.GetCodecId(encoding);

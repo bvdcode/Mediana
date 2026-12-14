@@ -5,6 +5,7 @@
 Open audio sessions, decode compressed audio and transform PCM through the public API. See [audio codec packages](packages.md#audio-codecs).
 
 - [Reading WAVE audio](#reading-wave-audio)
+- [G.722 payloads and WAVE](#g722-payloads-and-wave)
 - [Reading AIFF audio](#reading-aiff-audio)
 - [Decoding AAC-LC](#decoding-aac-lc)
 - [Reading MP3 metadata, frames and pictures](#reading-mp3-metadata-frames-and-pictures)
@@ -60,6 +61,24 @@ it reports the sample format, rate and channels needed to interpret its output.
 It does not write a WAVE header. The output directory must exist; replacement of
 an existing file requires confirmation or explicit `--overwrite` / `-y`. See the [WAVE fixtures](../tests/Mediana.Tests/Data/Wave/README.md)
 for independent references and format definitions.
+
+## G.722 payloads and WAVE
+
+Register `G722DecoderFactory` alongside `WaveReaderFactory` to open 64 kbps
+G.722 RIFF/WAVE through the normal audio API. The decoder returns mono PCM16
+at 16 kHz. Register the same factory as a stream metadata reader to probe
+the decoded sample rate and channel layout.
+
+For packetized audio, `G722Configuration` selects 48, 56 or 64 kbps and the
+payload packing. Use `G722EncoderFactory` and `G722DecoderFactory` with
+the audio codec contracts, or `G722PayloadEncoder` and `G722PayloadDecoder`
+with caller-owned spans. Keep each codec instance for the consecutive packets
+of one stream. Supply the sample count or packet duration to trim a padded
+final code or packed byte.
+
+Standard G.722 RTP uses the default 64 kbps octet-aligned payload, with an
+8 kHz RTP clock for 16 kHz PCM. A 20 ms payload contains 160 bytes and
+decodes to 320 samples. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc/rfc3551#section-4.5.2)
 
 ## Reading AIFF audio
 

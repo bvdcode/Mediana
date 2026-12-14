@@ -40,7 +40,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Mp4` | MP4/MOV/M4A metadata and packet reading, original cover art, classic MP4 writing for AVC, HEVC, AV1, AAC and ALAC, and fragmented MP4 writing for AVC, HEVC, AV1 and AAC |
 | `Mediana.Containers.MpegTs` | MPEG-TS, MPEG-PS and MPEG-2 elementary video input, plus a single-program AVC/AAC/MP3 transport-stream writer |
 | `Mediana.Containers.Ogg` | Ogg Theora, Opus, Vorbis and FLAC packet reading, comments, granule clocks, indexed seek and streaming FLAC writing. [API](ogg-reading.md) |
-| `Mediana.Containers.Wave` | Sequential RIFF/WAVE integer/float PCM, G.711 A-law and μ-law, IMA ADPCM and Microsoft ADPCM reading |
+| `Mediana.Containers.Wave` | Sequential RIFF/WAVE integer/float PCM, G.711 A-law and μ-law, G.722, IMA ADPCM and Microsoft ADPCM reading |
 | `Mediana.Streaming.Hls` | MP4 stream-copy HLS, streaming AVC variants, continuous AAC/MP3 audio playlists and measured transport output |
 
 ## Audio codecs
@@ -52,6 +52,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.Alac` | Managed Apple Lossless decoding and mono/stereo signed PCM encoding, M4A metadata and indexed seeking. [Details](alac.md) |
 | `Mediana.Codecs.Dts` | Managed DTS Core decoding, MKV metadata and indexed seeking; [details](dts.md) |
 | `Mediana.Codecs.Flac` | Managed lossless FLAC decoding and signed PCM encoding with fixed and optional linear prediction |
+| `Mediana.Codecs.G722` | Managed mono G.722 payload encoding and decoding at 48/56/64 kbps, plus G.722 WAVE decoding |
 | `Mediana.Codecs.Mp3` | MPEG-1/2/2.5 Layer III to float32 PCM, all standard rates, mono/stereo and joint stereo |
 | `Mediana.Codecs.Opus` | Managed SILK/CELT/hybrid PCM, multistream, gain and seek priming ([API](opus-decoding.md)) |
 | `Mediana.Codecs.Pcm` | Integer/float PCM conversion and WAVE G.711 and ADPCM decoding |

@@ -274,7 +274,7 @@ adpcm-ima-wave,"PCM, companded audio and ADPCM",IMA ADPCM,WAVE block layout,audi
 adpcm-ima-qt,"PCM, companded audio and ADPCM",IMA ADPCM,QuickTime block layout,audio-codec,,B,quicktime;discovery,
 adpcm-ms,"PCM, companded audio and ADPCM",Microsoft ADPCM,WAVE block layout,audio-codec,,B,riff;discovery,
 adpcm-g726,"PCM, companded audio and ADPCM",G.726,ADPCM bit-rate modes,audio-codec,,C,itu-audio,
-g722,"PCM, companded audio and ADPCM",G.722,Wideband sub-band coding,audio-codec,,C,itu-audio,
+g722,"PCM, companded audio and ADPCM",G.722,Wideband sub-band coding,audio-codec,.wav,B,itu-audio,"48/56/64 kbps payload encode/decode; 64 kbps mono RIFF/WAVE input and 8 kHz RTP clock."
 mp1,MPEG audio,MPEG Audio,MPEG-1/2 Layer I,audio-codec,.mp1,B,mpeg-audio,
 mp2,MPEG audio,MPEG Audio,MPEG-1/2 Layer II,audio-codec,.mp2 .mpg .ts,B,mpeg-audio,Managed indexed-bitrate decoding with CRC and joint stereo. Raw streams support indexed seeking with synthesis preroll.
 mp3-mpeg1,MPEG audio,MP3,MPEG-1 Layer III,audio-codec,.mp3,A,mpeg-audio,Decoder covers mono/stereo/joint stereo; managed mono/stereo Layer III encoding and MP3 file output.
