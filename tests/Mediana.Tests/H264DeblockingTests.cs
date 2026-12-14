@@ -85,17 +85,25 @@ namespace Mediana.Tests
         }
 
         [Theory]
-        [InlineData(false, 4)]
-        [InlineData(false, 8)]
-        [InlineData(true, 4)]
-        [InlineData(true, 8)]
-        public void ProgressiveMasksMatchScalarAcrossBordersAndTransformModes(bool packed, int step)
+        [InlineData(false, 4, (int)H264PictureStructure.Frame)]
+        [InlineData(false, 8, (int)H264PictureStructure.Frame)]
+        [InlineData(true, 4, (int)H264PictureStructure.Frame)]
+        [InlineData(true, 8, (int)H264PictureStructure.Frame)]
+        [InlineData(false, 4, (int)H264PictureStructure.TopField)]
+        [InlineData(false, 8, (int)H264PictureStructure.BottomField)]
+        public void RasterMasksMatchScalarAcrossBordersAndTransformModes(bool packed, int step, int structureValue)
         {
-            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, FrameMbsOnly = true };
+            H264PictureStructure structure = (H264PictureStructure)structureValue;
+            H264SequenceParameterSet sequence = new()
+            {
+                WidthInMbs = 2,
+                HeightInMapUnits = 2,
+                FrameMbsOnly = structure == H264PictureStructure.Frame
+            };
             MediaBufferAllocator allocator = new(64 * 1024);
-            using H264Picture picture = H264Picture.CreateForCoding(sequence, allocator, H264SliceKind.B, packedResiduals: packed);
-            using H264Picture first = new(sequence, allocator, H264SliceKind.P);
-            using H264Picture second = new(sequence, allocator, H264SliceKind.P);
+            using H264Picture picture = H264Picture.CreateForCoding(sequence, allocator, H264SliceKind.B, structure, packedResiduals: packed);
+            using H264Picture first = new(sequence, allocator, H264SliceKind.P, structure);
+            using H264Picture second = new(sequence, allocator, H264SliceKind.P, structure);
             H264ReferencePicture[] past = [new(first, 0, new(0, 0)), new(second, 1, new(2, 2))];
             H264ReferencePicture[] future = [past[1], past[0]];
             picture.Set8x8Transform(1, true);
@@ -132,7 +140,7 @@ namespace Mediana.Tests
                 context.FillStrengths(16, 16, true, firstEdge, step, scalar[..16]);
                 context.FillStrengths(16, 16, false, firstEdge, step, scalar[16..]);
                 context.BeginMacroblock(3);
-                context.FillProgressiveStrengths(16, 16, firstEdge, firstEdge, step, masks[..16], masks[16..]);
+                context.FillRasterStrengths(16, 16, firstEdge, firstEdge, step, masks[..16], masks[16..]);
                 Assert.Equal(scalar.ToArray(), masks.ToArray());
             }
         }

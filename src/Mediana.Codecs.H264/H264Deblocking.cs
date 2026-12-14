@@ -118,8 +118,14 @@ namespace Mediana.Codecs.H264
             ref H264DeblockingContext context, scoped Span<byte> strengths)
         {
             context.BeginMacroblock(address);
-            FillStrengths(picture, header, address, x, y, true, ref context, strengths[..16]);
-            FillStrengths(picture, header, address, x, y, false, ref context, strengths[16..]);
+            int edgeStep = !picture.Uses8x8Transform(address) || picture.Sequence.ChromaFormat == 2 ? 4 : 8;
+            int firstVertical = FirstFilterEdge(picture, header, address, x, 1, edgeStep);
+            int firstHorizontal = FirstFilterEdge(picture, header, address, y, header.Sequence.WidthInMbs, edgeStep);
+            context.FillRasterStrengths(x, y, firstVertical, firstHorizontal, edgeStep, strengths[..16], strengths[16..]);
+            if (!strengths.ContainsAnyExcept((byte)0))
+            {
+                return;
+            }
             for (int plane = 0; plane < picture.PlaneCount; plane++)
             {
                 int planeX = x / picture.HorizontalScale(plane);
@@ -150,20 +156,10 @@ namespace Mediana.Codecs.H264
             return picture.LumaQuantizer.Maximum + 1;
         }
 
-        private static void FillStrengths(H264Picture picture, H264SliceHeader header, int address, int x, int y,
-            bool vertical, ref H264DeblockingContext context,
-            scoped Span<byte> strengths)
-        {
-            int edgeStep = !picture.Uses8x8Transform(address) || picture.Sequence.ChromaFormat == 2 ? 4 : 8;
-            int coordinate = vertical ? x : y;
-            int offset = vertical ? 1 : header.Sequence.WidthInMbs;
-            int firstEdge = coordinate == 0 || (header.DeblockingIdc == 2 && !picture.SharesSlice(address, address - offset, header.FirstMacroblock))
+        private static int FirstFilterEdge(H264Picture picture, H264SliceHeader header, int address,
+            int coordinate, int neighbor, int edgeStep) =>
+            coordinate == 0 || (header.DeblockingIdc == 2 && !picture.SharesSlice(address, address - neighbor, header.FirstMacroblock))
                 ? edgeStep : 0;
-            context.FillStrengths(x, y, vertical, firstEdge, edgeStep, strengths);
-        }
-
-        private static int FirstFilterEdge(H264SliceHeader header, int address, int coordinate, int neighbor, int edgeStep) =>
-            coordinate == 0 || (header.DeblockingIdc == 2 && address - neighbor < header.FirstMacroblock) ? edgeStep : 0;
 
         internal static void ApplyEdges(H264Picture picture, H264SliceHeader header, int plane,
             int address, int x, int y, bool vertical, ReadOnlySpan<byte> strengths, int previousAddress, int rowStep)

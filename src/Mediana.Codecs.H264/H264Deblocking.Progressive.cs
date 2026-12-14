@@ -3,7 +3,6 @@
 
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
@@ -33,7 +32,6 @@ namespace Mediana.Codecs.H264
             int y = first / columns * 16;
             int width = columns * 16;
             Span<byte> strengths = stackalloc byte[32];
-            bool vectorStrengths = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian;
             int maximum = picture.MaximumSample;
             for (int address = first; address < endMacroblock; address++)
             {
@@ -44,20 +42,12 @@ namespace Mediana.Codecs.H264
                 if (qp >= firstFilterable || left >= firstFilterable || top >= firstFilterable)
                 {
                     int lumaStep = picture.Uses8x8Transform(address) ? 8 : 4;
-                    int firstVertical = FirstFilterEdge(header, address, x, 1, lumaStep);
-                    int firstHorizontal = FirstFilterEdge(header, address, y, columns, lumaStep);
+                    int firstVertical = FirstFilterEdge(picture, header, address, x, 1, lumaStep);
+                    int firstHorizontal = FirstFilterEdge(picture, header, address, y, columns, lumaStep);
                     context.BeginMacroblock(address);
                     Span<byte> vertical = strengths[..16];
                     Span<byte> horizontal = strengths[16..];
-                    if (vectorStrengths)
-                    {
-                        context.FillProgressiveStrengths(x, y, firstVertical, firstHorizontal, lumaStep, vertical, horizontal);
-                    }
-                    else
-                    {
-                        context.FillStrengths(x, y, true, firstVertical, lumaStep, vertical);
-                        context.FillStrengths(x, y, false, firstHorizontal, lumaStep, horizontal);
-                    }
+                    context.FillRasterStrengths(x, y, firstVertical, firstHorizontal, lumaStep, vertical, horizontal);
 
                     if (strengths.ContainsAnyExcept((byte)0))
                     {

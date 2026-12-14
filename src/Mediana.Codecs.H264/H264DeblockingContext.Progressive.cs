@@ -13,10 +13,11 @@ namespace Mediana.Codecs.H264
         private const uint BorderEdge = 0x000f;
         private const uint EightByEightEdges = 0x0f0f;
 
-        public void FillProgressiveStrengths(int x, int y, int firstVertical, int firstHorizontal, int edgeStep,
+        public void FillRasterStrengths(int x, int y, int firstVertical, int firstHorizontal, int edgeStep,
             scoped Span<byte> vertical, scoped Span<byte> horizontal)
         {
-            if ((flags[address] & H264MacroblockFlags.StationarySkip) != 0)
+            if (!Vector128.IsHardwareAccelerated || !BitConverter.IsLittleEndian || picture.HasSwitchingSlices ||
+                (flags[address] & H264MacroblockFlags.StationarySkip) != 0)
             {
                 FillStrengths(x, y, true, firstVertical, edgeStep, vertical);
                 FillStrengths(x, y, false, firstHorizontal, edgeStep, horizontal);
@@ -26,18 +27,18 @@ namespace Mediana.Codecs.H264
             int first = y / 4 * stride + x / 4;
             uint inter = ReadInterMask(first);
             uint residual = inter == 0 ? 0 : ReadResidualMask(address, first);
-            FillProgressiveDirection(first, H264DeblockingGrid.Transpose(inter), H264DeblockingGrid.Transpose(residual),
+            FillRasterDirection(first, H264DeblockingGrid.Transpose(inter), H264DeblockingGrid.Transpose(residual),
                 true, firstVertical, edgeStep, vertical);
-            FillProgressiveDirection(first, inter, residual, false, firstHorizontal, edgeStep, horizontal);
+            FillRasterDirection(first, inter, residual, false, firstHorizontal, edgeStep, horizontal);
         }
 
-        private void FillProgressiveDirection(int first, uint inter, uint residual, bool vertical, int firstEdge,
+        private void FillRasterDirection(int first, uint inter, uint residual, bool vertical, int firstEdge,
             int edgeStep, scoped Span<byte> strengths)
         {
             int offset = vertical ? 1 : stride;
             int neighbour = address - (vertical ? 1 : columns);
             uint motionEdges = FillBoundaryMasks(neighbour, first - offset * 4, inter, residual, vertical,
-                firstEdge, edgeStep, false, strengths);
+                firstEdge, edgeStep, !vertical && picture.Layout.IsField, strengths);
             if (motionEdges == 0)
             {
                 return;
