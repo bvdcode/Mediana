@@ -79,6 +79,31 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void HorizontalFrequenciesFillEveryRowIncludingAfterAChangeInOrientation()
+        {
+            const int stride = 15;
+            JpegInverseTransform transform = new(stackalloc double[JpegInverseTransform.WorkspaceSize]);
+            Random random = new(343);
+            int[] quantization = Enumerable.Repeat(1, 64).ToArray();
+            int[] values = new int[64];
+            byte[] result = new byte[stride * 8];
+            byte[] expected = new byte[stride * 8];
+            for (int i = 0; i < 256; i++)
+            {
+                Array.Clear(values);
+                int step = i % 2 == 0 ? 1 : 8;
+                for (int k = 0; k < 8; k++)
+                {
+                    values[k * step] = random.Next(-64, 65);
+                    quantization[k * step] = random.Next(1, 32);
+                }
+                Reference(values, quantization, expected, stride);
+                transform.Write(values, quantization, result, stride);
+                Assert.Equal(expected, result);
+            }
+        }
+
+        [Fact]
         public void DenseBlocksWithMaximumQuantizationSaturateWithoutWrapping()
         {
             JpegInverseTransform transform = new(stackalloc double[JpegInverseTransform.WorkspaceSize]);

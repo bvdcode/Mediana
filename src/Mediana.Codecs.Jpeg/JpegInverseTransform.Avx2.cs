@@ -25,6 +25,22 @@ namespace Mediana.Codecs.Jpeg
         private const double C6 = 0.19134171618254492;
         private const double C7 = 0.09754516100806417;
 
+        private static void WriteRepeatedRow(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
+            Span<byte> output, int stride)
+        {
+            ReadOnlySpan<Vector512<double>> basis = MemoryMarshal.Cast<double, Vector512<double>>(BasisByFrequency);
+            Vector512<double> sum = Vector512<double>.Zero;
+            for (int u = 0; u < 8; u++)
+            {
+                sum += basis[u] * (coefficients[u] * (double)quantization[u]);
+            }
+            Vector512<double> values = sum * C0 + Vector512.Create(128.5);
+            Vector128<int> low = Avx.ConvertToVector128Int32WithTruncation(values.GetLower());
+            Vector128<int> high = Avx.ConvertToVector128Int32WithTruncation(values.GetUpper());
+            Vector128<short> pixels = Sse2.PackSignedSaturate(low, high);
+            FillRows(Sse2.PackUnsignedSaturate(pixels, pixels).AsUInt64().ToScalar(), output, stride);
+        }
+
         private void WriteWide(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
             Span<byte> output, int stride)
         {

@@ -17,10 +17,18 @@ namespace Mediana.Codecs.Jpeg
         internal void Write(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
             Span<byte> output, int stride)
         {
-            if (!coefficients[1..64].ContainsAnyExcept(0))
+            if (!coefficients[8..64].ContainsAnyExcept(0))
             {
-                WriteConstant(coefficients[0] * quantization[0], output, stride, 8);
-                return;
+                if (!coefficients[1..8].ContainsAnyExcept(0))
+                {
+                    WriteConstant(coefficients[0] * quantization[0], output, stride, 8);
+                    return;
+                }
+                if (Avx2.IsSupported)
+                {
+                    WriteRepeatedRow(coefficients, quantization, output, stride);
+                    return;
+                }
             }
             if (Avx2.IsSupported)
             {

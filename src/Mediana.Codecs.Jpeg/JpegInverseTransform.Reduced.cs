@@ -60,14 +60,18 @@ namespace Mediana.Codecs.Jpeg
             byte sample = (byte)Math.Clamp(((dc + 4) >> 3) + 128, 0, 255);
             if (size == 8)
             {
-                ulong row = sample * 0x0101010101010101UL;
-                for (int y = 0; y < 8; y++)
-                {
-                    MemoryMarshal.Write(output[(y * stride)..], in row);
-                }
+                FillRows(sample * 0x0101010101010101UL, output, stride);
                 return;
             }
             for (int y = 0; y < size; y++) { output.Slice(y * stride, size).Fill(sample); }
+        }
+
+        private static void FillRows(ulong row, Span<byte> output, int stride)
+        {
+            for (int y = 0; y < 8; y++)
+            {
+                MemoryMarshal.Write(output[(y * stride)..], in row);
+            }
         }
 
         private static byte Sample(double value) => (byte)Math.Clamp((int)Math.Floor(value + 128.5), 0, 255);
