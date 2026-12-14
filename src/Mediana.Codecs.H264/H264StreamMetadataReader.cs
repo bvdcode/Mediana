@@ -60,7 +60,14 @@ namespace Mediana.Codecs.H264
                     ? new VideoStreamMetadata([new H264SequenceMetadata(ReadSequence(nal))])
                     : null;
             }
-            if (stream.Format != StreamFormats.AvcAnnexBAccessUnit)
+            if (stream.Format == StreamFormats.AvcAnnexBAccessUnit)
+            {
+                if (stream.Configuration.IsEmpty)
+                {
+                    return null;
+                }
+            }
+            else
             {
                 StreamFormats.Avc.Require(stream.Format);
             }
