@@ -31,6 +31,21 @@ namespace Mediana.Containers.Avi.Tests
             }
         }
 
+        [Theory]
+        [InlineData("h264-avcc.avi")]
+        [InlineData("h264-annexb.avi")]
+        public async Task ProbesFirstMovieChunkOnlyOnceAfterReadingTheOldIndex(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            long firstChunk = bytes.AsSpan().IndexOf("movi"u8) + 4;
+            int index = bytes.AsSpan().LastIndexOf("idx1"u8);
+            Assert.True(firstChunk > 3 && index > firstChunk);
+            List<long> offsets = [];
+            await using AviTestSource source = new(bytes, onOffset: offsets.Add);
+            await using AviReader reader = await AviReader.OpenAsync(source, new MediaBufferAllocator(1024 * 1024));
+            Assert.Single(offsets.SkipWhile(offset => offset < index), offset => offset == firstChunk);
+        }
+
         [Fact]
         public async Task LargeAvcPictureUsesOnlyItsOpeningHeader()
         {

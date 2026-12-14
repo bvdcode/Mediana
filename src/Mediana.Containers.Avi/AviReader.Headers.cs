@@ -37,12 +37,13 @@ namespace Mediana.Containers.Avi
                     throw new InvalidDataException("AVI requires an initial AVI RIFF followed by AVIX RIFF segments or JUNK chunks.");
                 }
                 AviChunk? movie = null;
+                AviChunk? firstMovieChild = null;
                 for (long offset = riff.Data + 4; offset < riff.End;)
                 {
                     AviChunk chunk = await ReadChunkAsync(offset, riff.End, cancellationToken).ConfigureAwait(false);
                     if (chunk.Id == List)
                     {
-                        uint type = await ReadListTypeAsync(chunk, cancellationToken).ConfigureAwait(false);
+                        (uint type, AviChunk? firstChild) = await ReadListHeaderAsync(chunk, true, cancellationToken).ConfigureAwait(false);
                         switch (type)
                         {
                             case Hdrl:
@@ -51,6 +52,7 @@ namespace Mediana.Containers.Avi
                                 break;
                             case Movi:
                                 if (declaredStreams is null || movie is not null) { throw new InvalidDataException("AVI requires headers and one movie list per RIFF segment."); }
+                                firstMovieChild = firstChild;
                                 movie = chunk;
                                 movies.Add(chunk);
                                 break;
@@ -59,7 +61,7 @@ namespace Mediana.Containers.Avi
                     else if (chunk.Id == Idx1)
                     {
                         if (movie is null) { throw new InvalidDataException("An AVI index precedes its movie list."); }
-                        oldIndexes.Add((chunk, movie.Value));
+                        oldIndexes.Add((chunk, movie.Value, firstMovieChild));
                     }
                     offset = chunk.Next;
                 }
@@ -80,10 +82,10 @@ namespace Mediana.Containers.Avi
                     await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
                 }
             }
-            foreach ((AviChunk index, AviChunk movie) in oldIndexes)
+            foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
             {
                 indexed = true;
-                await ReadOldIndexAsync(index, movie, cancellationToken).ConfigureAwait(false);
+                await ReadOldIndexAsync(index, movie, firstChild, cancellationToken).ConfigureAwait(false);
             }
             if (!indexed)
             {

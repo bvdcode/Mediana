@@ -5,7 +5,8 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Avi.Tests
 {
-    internal class AviTestSource(byte[] bytes, int maximumRead = int.MaxValue, Action<long>? afterRead = null) : IRandomAccessByteSource
+    internal class AviTestSource(byte[] bytes, int maximumRead = int.MaxValue, Action<long>? afterRead = null,
+        Action<long>? onOffset = null) : IRandomAccessByteSource
     {
         public long? Length => bytes.Length;
         public long ReadBytes { get; private set; }
@@ -20,6 +21,7 @@ namespace Mediana.Containers.Avi.Tests
             bytes.AsMemory((int)offset, count).CopyTo(destination);
             ReadBytes += count;
             afterRead?.Invoke(ReadBytes);
+            onOffset?.Invoke(offset);
             return ValueTask.FromResult(count);
         }
 
