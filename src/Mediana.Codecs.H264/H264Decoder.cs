@@ -11,7 +11,7 @@ namespace Mediana.Codecs.H264
     internal class H264Decoder(int streamIndex, H264Configuration initialConfiguration,
         MediaBufferAllocator allocator, H264DecoderOptions options, VideoColorDescription? colorDescription = null,
         VideoAspectRatioDescription? aspectRatioDescription = null, Action<string>? warningHandler = null)
-        : IMediaCodec<MediaPacket, VideoFrame>, IVideoPresentationPrerollDecoder, ILiveVideoRestart
+        : IMediaCodec<MediaPacket, VideoFrame>, IVideoPresentationPrerollDecoder, IIndexedVideoOpeningDecoder, ILiveVideoRestart
     {
         private readonly H264Configuration startupConfiguration = initialConfiguration;
         private H264Configuration configuration = initialConfiguration;
@@ -31,6 +31,10 @@ namespace Mediana.Codecs.H264
         private bool faulted;
         private bool disposed;
         private int busy;
+
+        int IIndexedVideoOpeningDecoder.OpeningLookaheadPackets => frames.HasReady ? 0 : frames.OpeningLookaheadPackets;
+
+        void IIndexedVideoOpeningDecoder.ReleaseOpeningFrame() => frames.ReleaseOpeningFrame();
 
         public void SetPresentationStart(MediaTimestamp start)
         {

@@ -12,6 +12,7 @@ namespace Mediana.Codecs.H264
         private H264QueuedField? pendingField;
         private bool disposed;
         public bool HasReady => frames.HasReady;
+        public int OpeningLookaheadPackets { get; private set; }
         public int PendingCount => frames.PendingCount + (pendingField is null ? 0 : 1);
 
         public void Add(VideoFrame frame, H264PictureOrder order, H264SliceHeader header, CancellationToken token = default)
@@ -74,6 +75,11 @@ namespace Mediana.Codecs.H264
                 frames.BeginSequence(header.IsIdr && header.NoOutputOfPriorPictures);
             }
             frames.Add(frame, order.Value, limits.ReorderFrames);
+            if (header.IsIdr && !header.Layout.IsField)
+            {
+                // A subsequent picture may occupy two packets when separate fields are allowed.
+                OpeningLookaheadPackets = header.Sequence.FrameMbsOnly ? limits.ReorderFrames : 2 * limits.ReorderFrames;
+            }
         }
 
         private void FlushField(bool discard)
@@ -88,6 +94,15 @@ namespace Mediana.Codecs.H264
                 Enqueue(pendingField.Frame, pendingField.Order, pendingField.Header);
             }
             pendingField = null;
+        }
+
+        public void ReleaseOpeningFrame()
+        {
+            if (OpeningLookaheadPackets == 0 || HasReady || pendingField is not null || frames.PendingCount != 1 ||
+                !frames.TryMakeFirstReady(out _))
+            {
+                throw new InvalidOperationException("Expected one pending H.264 opening frame.");
+            }
         }
 
         public VideoFrame? Receive() => frames.Receive();
