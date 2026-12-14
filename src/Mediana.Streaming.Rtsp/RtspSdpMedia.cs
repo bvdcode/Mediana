@@ -94,7 +94,7 @@ namespace Mediana.Streaming.Rtsp
             {
                 if (!mappings.TryGetValue(pt, out RtpPayloadDescription? map))
                 {
-                    map = GetStaticMapping(pt, mediaKind);
+                    map = RtpPayloadDescription.GetStaticMapping(pt, mediaKind);
                 }
                 if (map is not null)
                 {
@@ -126,15 +126,5 @@ namespace Mediana.Streaming.Rtsp
             }
             return (pt, value[space..].Trim());
         }
-
-        private static RtpPayloadDescription? GetStaticMapping(byte payloadType, MediaKind mediaKind) => (mediaKind, payloadType) switch
-        {
-            (MediaKind.Audio, 0) => new(payloadType, mediaKind, "PCMU", 8000, 1),
-            (MediaKind.Audio, 8) => new(payloadType, mediaKind, "PCMA", 8000, 1),
-            (MediaKind.Audio, 9) => new(payloadType, mediaKind, "G722", 8000, 1),
-            (MediaKind.Audio, 18) => new(payloadType, mediaKind, "G729", 8000, 1),
-            (MediaKind.Video, 26) => new(payloadType, mediaKind, "JPEG", 90000, 1),
-            _ => null
-        };
     }
 }

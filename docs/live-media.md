@@ -58,6 +58,43 @@ of asynchronous reads for timeouts to interrupt stalled input.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
 
+## Linear PCM over RTP and RTSP
+
+`RtspReader` accepts L16 over interleaved TCP and unicast UDP. Static RTP/AVP
+payloads 10 and 11 carry 44.1 kHz stereo and mono respectively. For a dynamic
+payload the SDP mapping sets the sample rate and channel count, for example
+`a=rtpmap:112 L16/48000/2`. Register the PCM decoder from `Mediana.Codecs.Pcm`.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddAudioDecoder(new PcmDecoderFactory())
+    .Build();
+await using RtspReader source = await RtspReader.OpenAsync(address, allocator,
+    new RtspReaderOptions { Transport = RtspTransport.UnicastUdp }, cancellationToken);
+await using AudioSession audio = engine.OpenAudio(source, allocator, cancellationToken: cancellationToken);
+using AudioFrame? frame = await audio.ReadFrameAsync(cancellationToken);
+```
+
+For direct RTP use `RtpAudioDepacketizerFactory` with `RtpTrackReceiver`.
+`RtpPayloadDescription.GetStaticMapping` resolves static assignments for a
+given media kind. The receiver converts big-endian wire samples to native
+interleaved signed PCM16. A packet and its decoded frame share sample storage.
+Dispose each independently. The channel labels in `frame.Format.Channels`
+follow the RTP order or the negotiated RFC 3190 `channel-order`.
+`RtpL16Format.HasCdPreEmphasis` reports signalled 50/15 µs pre-emphasis.
+The samples retain that emphasis.
+
+To send audio, construct `RtpL16Packetizer` from a live signed PCM16 frame or
+an interleaved `ReadOnlySpan<short>` and channel count in the negotiated order.
+Keep the source alive until the last payload is sent. Pass the space after the
+RTP header to `TryWritePayload`. Each successful call writes whole channel
+groups. Send the returned byte count, increment the sequence number once
+and advance the RTP timestamp by the returned samples per channel, modulo
+2³². The caller supplies the header and transport.
+
+For raw PCM outside RTP, `Mediana.Formats.Audio.Pcm16` converts signed
+samples to and from big-endian or little-endian bytes in caller-owned spans.
+
 ## HEVC over RTP and RTSP
 
 `RtspReader` accepts `H265/90000` over interleaved TCP and unicast UDP.
