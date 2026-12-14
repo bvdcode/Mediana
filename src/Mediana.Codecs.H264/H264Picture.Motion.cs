@@ -21,39 +21,46 @@ namespace Mediana.Codecs.H264
             {
                 return new H264MotionSample(false, -1, 0, 0);
             }
-            return ReadMotion(motion, x, y);
+            return ReadMotion(motion, BlockIndex(0, x, y));
         }
 
         public H264MotionSample NeighbourMotionAt(H264ReferenceList list, int currentX, int currentY, int x, int y)
         {
-            if (Layout.MacroblockAdaptiveFrameField)
-            {
-                return AdaptiveNeighbourMotionAt(list, currentX, currentY, x, y);
-            }
-            return MotionAt(list, x, y);
+            H264MotionLocation location = LocateMotion(currentX, currentY, x, y);
+            int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
+            return location.Scale(ReadMotion(MotionStorage(list), index));
         }
 
-        private H264MotionSample AdaptiveNeighbourMotionAt(H264ReferenceList list, int currentX, int currentY, int x, int y)
+        internal (H264MotionSample L0, H264MotionSample L1) NeighbourMotionPair(int currentX, int currentY, int x, int y)
         {
-            Span<byte> motion = MotionStorage(list);
+            H264MotionLocation location = LocateMotion(currentX, currentY, x, y);
+            int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
+            H264MotionSample past = ReadMotion(MotionStorage(H264ReferenceList.L0), index);
+            H264MotionSample future = ReadMotion(MotionStorage(H264ReferenceList.L1), index);
+            return (location.Scale(past), location.Scale(future));
+        }
+
+        internal H264MotionLocation LocateMotion(int currentX, int currentY, int x, int y)
+        {
+            if (!Layout.MacroblockAdaptiveFrameField)
+            {
+                return IsInCurrentSlice(x, y) ? new(x, y, Layout.IsField, Layout.IsField) : H264MotionLocation.Unavailable;
+            }
             int current = Grid.Address(currentX, currentY);
-            (int originX, int originY) = Grid.Position(current);
-            H264NeighbourLocation? neighbour = Grid.Neighbour(current, x - originX, y - originY, 16, 16, FirstMacroblock, owners: SliceOwners);
-            if (neighbour is not H264NeighbourLocation location)
+            bool field = Grid.IsField(current);
+            int localX = x - (currentX & ~15);
+            int localY = y - (currentY & ~15);
+            if ((uint)(localX | localY) < 16)
             {
-                return new H264MotionSample(false, -1, 0, 0);
+                return new(x, y, field, field);
             }
-            (int neighbourX, int neighbourY) = Grid.Position(location.Address);
-            H264MotionSample sample = ReadMotion(motion, neighbourX + location.X, neighbourY + location.Y);
-            if (sample.ReferenceIndex < 0 || Grid.IsField(current) == Grid.IsField(location.Address))
+            if (Grid.Neighbour(current, localX, localY, 16, 16, FirstMacroblock, field, SliceOwners)
+                is not H264NeighbourLocation neighbour)
             {
-                return sample;
+                return H264MotionLocation.Unavailable;
             }
-            if (Grid.IsField(current))
-            {
-                return sample with { ReferenceIndex = sample.ReferenceIndex * 2, Y = sample.Y / 2 };
-            }
-            return sample with { ReferenceIndex = sample.ReferenceIndex / 2, Y = sample.Y * 2 };
+            (int originX, int originY) = Grid.Position(neighbour.Address);
+            return new(originX + neighbour.X, originY + neighbour.Y, field, Grid.IsField(neighbour.Address));
         }
 
         internal H264RasterMotion ReadRasterMotion()
@@ -63,10 +70,9 @@ namespace Mediana.Codecs.H264
                 new H264StoredMotion(state[lumaBlocks..], lumaBlocks, motionComponentBytes == sizeof(int)));
         }
 
-        private H264MotionSample ReadMotion(ReadOnlySpan<byte> motion, int x, int y)
+        private H264MotionSample ReadMotion(ReadOnlySpan<byte> motion, int index)
         {
-            int index = BlockIndex(0, x, y);
-            byte mode = Modes[index];
+            byte mode = index < 0 ? byte.MaxValue : Modes[index];
             if (mode == byte.MaxValue)
             {
                 return new H264MotionSample(false, -1, 0, 0);

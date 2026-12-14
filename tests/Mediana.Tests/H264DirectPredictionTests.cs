@@ -13,6 +13,43 @@ namespace Mediana.Tests
         public void DirectRegionsPreserveEveryPixelAndBothMotionLists() => H264DirectRegionTestInput.Verify();
 
         [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void SpatialDirectSelectsOneNeighbourForBothLists(bool adaptive, bool field)
+        {
+            H264SequenceParameterSet sequence = new()
+            {
+                WidthInMbs = 3,
+                HeightInMapUnits = 4,
+                FrameMbsOnly = !adaptive,
+                MbAdaptiveFrameField = adaptive
+            };
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(256 * 1024), H264SliceKind.B);
+            if (adaptive)
+            {
+                for (int address = 0; address <= 8; address += 2)
+                {
+                    picture.Grid.SetFieldPair(address, address == 8 && field);
+                }
+            }
+            picture.Modes.Fill(byte.MaxValue);
+            picture.SetMotion(H264ReferenceList.L0, 32, 28, 4, 4, -1, 0, 0);
+            picture.SetMotion(H264ReferenceList.L1, 32, 28, 4, 4, 2, 11, -9);
+            picture.SetMotion(H264ReferenceList.L0, 12, 28, 4, 4, 1, 7, 13);
+            picture.SetMotion(H264ReferenceList.L1, 12, 28, 4, 4, -1, 0, 0);
+
+            H264DirectMotion direct = H264MotionPrediction.SpatialDirect(picture, 16, 32);
+            Assert.Equal(H264PartitionMotion.None, direct.L0);
+            Assert.Equal(new H264PartitionMotion(field ? 4 : 2, 11, field ? -4 : -9), direct.L1);
+
+            picture.Modes[picture.BlockIndex(0, 32, 28)] = byte.MaxValue;
+            direct = H264MotionPrediction.SpatialDirect(picture, 16, 32);
+            Assert.Equal(new H264PartitionMotion(field ? 2 : 1, 7, field ? 6 : 13), direct.L0);
+            Assert.Equal(H264PartitionMotion.None, direct.L1);
+        }
+
+        [Theory]
         [InlineData(8, 8)]
         [InlineData(8, 16)]
         [InlineData(16, 16)]
