@@ -65,8 +65,10 @@ namespace Mediana.Codecs.H264
         private static void ApplyEncoderEdges(Span<byte> plane, int stride, int origin, bool chroma,
             ReadOnlySpan<byte> edges, in H264DeblockingThresholds filter)
         {
-            ApplyProgressiveDirection(plane, stride, origin, true, chroma, 4, edges[..16], in filter, in filter, byte.MaxValue);
-            ApplyProgressiveDirection(plane, stride, origin, false, chroma, 4, edges[16..], in filter, in filter, byte.MaxValue);
+            int scale = chroma ? 2 : 1;
+            int samples = 4 / scale;
+            ApplyDirection(plane, stride, origin, true, chroma, 4, edges[..16], in filter, in filter, byte.MaxValue, scale, samples);
+            ApplyDirection(plane, stride, origin, false, chroma, 4, edges[16..], in filter, in filter, byte.MaxValue, scale, samples);
         }
     }
 }

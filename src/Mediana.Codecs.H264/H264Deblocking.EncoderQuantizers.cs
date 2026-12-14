@@ -53,15 +53,15 @@ namespace Mediana.Codecs.H264
                         {
                             verticalFields.CopyTo(vertical);
                             horizontalFields.CopyTo(horizontal);
-                            ApplyProgressivePlane(luma, stride, y * stride + column * 16, false, 4,
+                            ApplyRasterPlane(luma, stride, y * stride + column * 16, 1, 1, 4,
                                 qp, leftQp, topQp, vertical, horizontal, thresholds, byte.MaxValue);
                             int origin = y / 2 * chromaStride + column * 8;
                             int chroma = chromaQps[qp];
                             int leftChroma = chromaQps[leftQp];
                             int topChroma = chromaQps[topQp];
-                            ApplyProgressivePlane(blue, chromaStride, origin, true, 4, chroma & 255, leftChroma & 255,
+                            ApplyRasterPlane(blue, chromaStride, origin, 2, 2, 4, chroma & 255, leftChroma & 255,
                                 topChroma & 255, vertical, horizontal, thresholds, byte.MaxValue);
-                            ApplyProgressivePlane(red, chromaStride, origin, true, 4, chroma >> 8, leftChroma >> 8,
+                            ApplyRasterPlane(red, chromaStride, origin, 2, 2, 4, chroma >> 8, leftChroma >> 8,
                                 topChroma >> 8, vertical, horizontal, thresholds, byte.MaxValue);
                         }
                     }

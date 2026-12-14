@@ -58,38 +58,18 @@ namespace Mediana.Codecs.H264
             {
                 return;
             }
-            int columns = header.Sequence.WidthInMbs;
             H264DeblockingContext context = new(picture, references, referencesL1, singleReference);
             int entries = picture.LumaQuantizer.Maximum + 1;
             Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[entries];
             Span<ushort> chromaQps = stackalloc ushort[entries];
             FillThresholds(picture, header, thresholds, chromaQps);
-            H264SequenceParameterSet sequence = header.Sequence;
-            if (!picture.HasSwitchingSlices && sequence.FrameMbsOnly && sequence.ChromaFormat == 1 &&
-                sequence.LumaBitDepth == sequence.ChromaBitDepth)
-            {
-                ApplyProgressive420(picture, header, endMacroblock, firstFilterable, ref context, thresholds, chromaQps, cancellationToken);
-                return;
-            }
-            H264DeblockingTable table = new(quantizers, thresholds, chromaQps);
             if (picture.Layout.MacroblockAdaptiveFrameField)
             {
+                H264DeblockingTable table = new(quantizers, thresholds, chromaQps);
                 H264AdaptiveDeblocking.Apply(picture, header, endMacroblock, ref context, table, cancellationToken);
                 return;
             }
-            Span<byte> strengths = stackalloc byte[32];
-            for (int address = header.FirstMacroblock; address < endMacroblock; address++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int lumaX = address % columns * 16;
-                if (quantizers[address] < firstFilterable
-                    && (lumaX == 0 || quantizers[address - 1] < firstFilterable)
-                    && (address < columns || quantizers[address - columns] < firstFilterable))
-                {
-                    continue;
-                }
-                ApplyMacroblock(picture, header, address, lumaX, address / columns * 16, ref context, strengths, table);
-            }
+            ApplyRaster(picture, header, endMacroblock, firstFilterable, ref context, thresholds, chromaQps, cancellationToken);
         }
 
         private static void ApplyMapped(H264Picture picture, IReadOnlyList<H264SliceRegion> slices, ReadOnlySpan<int> owners,
