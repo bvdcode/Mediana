@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.Intrinsics;
+
 namespace Mediana.Codecs.H264
 {
     internal static partial class H264InverseTransform
@@ -45,6 +47,17 @@ namespace Mediana.Codecs.H264
                 residual.Fill(checked((int)((dc + 32) >> 6)));
                 return;
             }
+            if (Vector128.IsHardwareAccelerated && scaling.Length == 16 &&
+                TryWeightedResidual(scanned, qp, residual, scaledDc, field, scaling))
+            {
+                return;
+            }
+            Residual4x4Wide(scanned, qp, residual, scaledDc, field, scaling);
+        }
+
+        internal static void Residual4x4Wide(ReadOnlySpan<int> scanned, int qp, Span<int> residual,
+            int? scaledDc, bool field, ReadOnlySpan<byte> scaling)
+        {
             Span<long> values = stackalloc long[16];
             if (scaledDc is not null)
             {
