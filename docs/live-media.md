@@ -58,6 +58,61 @@ of asynchronous reads for timeouts to interrupt stalled input.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
 
+## HEVC over RTP and RTSP
+
+`RtspReader` accepts `H265/90000` over interleaved TCP and unicast UDP.
+Register `HevcDecoderFactory` from `Mediana.Codecs.Hevc` to decode pictures.
+Register `HevcStreamMetadataReader` when opening metadata is required.
+A track that supplies its parameter sets only in the media stream can be
+opened before its dimensions are known.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddVideoDecoder(new HevcDecoderFactory())
+    .AddStreamMetadataReader(new HevcStreamMetadataReader())
+    .Build();
+await using RtspReader camera = await RtspReader.OpenAsync(address, allocator,
+    new RtspReaderOptions { Transport = RtspTransport.InterleavedTcp }, cancellationToken);
+await using VideoSession video = engine.OpenVideo(camera, allocator, cancellationToken: cancellationToken);
+using VideoFrame? picture = await video.ReadFrameAsync(cancellationToken);
+```
+
+For ordered RTP datagrams use `RtpHevcDepacketizerFactory` with
+`RtpTrackReceiver`. Read the receiver after each push. Each returned
+`MediaPacket` owns one complete `StreamFormats.HevcAnnexBAccessUnit` with
+a 90 kHz presentation clock. Dispose it when finished. The optional opening
+configuration contains Annex B NAL units from the SDP parameters
+`sprop-vps`, `sprop-sps`, `sprop-pps` and `sprop-sei`. Parameter sets may
+also be transmitted in-band. The decoder needs the referenced SPS and PPS
+before the first slice that uses them.
+
+The receiver implements [RFC 7798](https://www.rfc-editor.org/rfc/rfc7798)
+single-stream transmission in decoding order (`tx-mode=SRST`,
+`sprop-max-don-diff=0`). It handles single NAL units, aggregation packets,
+fragmentation units and PACI encapsulation. The marker ends an access unit.
+Loss within an access unit discards the damaged picture. Pictures resume
+at a base-layer BLA, IDR or CRA picture.
+
+To transmit encoded HEVC, pass one access unit and the width of its NAL
+length fields to `RtpHevcPacketizer`. Use zero for Annex B. For MP4 or
+Matroska, obtain `LengthSize` from `HevcDecoderConfiguration.Read` and
+signal the matching parameter sets in SDP or supply them in-band.
+
+```csharp
+RtpHevcPacketizer sender = new(packet.Data, lengthSize);
+while (sender.TryWritePayload(payloadBuffer, out int written, out bool marker))
+{
+    SendRtpPayload(payloadBuffer.AsSpan(0, written), timestamp, marker);
+}
+```
+
+The sender borrows the packet and writes into the supplied payload buffer.
+It aggregates adjacent NAL units that fit unless `aggregate: false` is
+specified. Larger units are fragmented. Size the buffer for the payload
+after accounting for network and RTP headers. Use the same presentation
+timestamp for all payloads of one access unit, increment the sequence number
+per datagram and finish reading each payload before the next write.
+
 ## VP8 over RTP and RTSP
 
 `RtspReader` accepts SDP tracks declared as `VP8/90000` on interleaved TCP

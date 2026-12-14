@@ -17,6 +17,9 @@
     <Compile Include="../Shared/HevcCabacTestInput.cs" Link="HevcCabacTestInput.cs" />
     <Compile Include="../Shared/HevcSliceHeaderTestInput.cs" Link="HevcSliceHeaderTestInput.cs" />
     <Compile Include="../Mediana.Tests/ShortReadSource.cs" Link="ShortReadSource.cs" />
+    <Compile Include="../Mediana.Tests/RtspTestPeer.cs" Link="RtspTestPeer.cs" />
+    <ProjectReference Include="../../src/Mediana.Streaming.Rtp/Mediana.Streaming.Rtp.csproj" />
+    <ProjectReference Include="../../src/Mediana.Streaming.Rtsp/Mediana.Streaming.Rtsp.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Hevc/Mediana.Codecs.Hevc.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
     <ProjectReference Include="../../src/Mediana.Formats/Mediana.Formats.csproj" />

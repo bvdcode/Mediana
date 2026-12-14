@@ -40,7 +40,7 @@ namespace Mediana.Tests
         }
 
         public static async Task ServeAsync(TcpListener listener, RtspTransport transport, string trackName,
-            string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken)
+            string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken, bool sendGoodbye = false)
         {
             using TcpClient client = await listener.AcceptTcpClientAsync(cancellationToken);
             await using NetworkStream stream = client.GetStream();
@@ -116,6 +116,12 @@ namespace Mediana.Tests
                 }
             }
 
+            if (sendGoodbye)
+            {
+                Assert.Equal(RtspTransport.InterleavedTcp, transport);
+                byte[] goodbye = [(byte)'$', 13, 0, 8, 0x81, 203, 0, 1, 0, 0, 0, 42];
+                await stream.WriteAsync(goodbye, cancellationToken);
+            }
             Assert.Null(await requests.ReadLineAsync(cancellationToken));
         }
 
