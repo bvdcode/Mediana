@@ -9,6 +9,7 @@ namespace Mediana.Formats.Audio
         ALaw = 0x0006,
         MuLaw = 0x0007,
         ImaAdpcm = 0x0011,
+        G726 = 0x0045,
         G722 = 0x028f
     }
 }

@@ -15,7 +15,7 @@ namespace Mediana.Containers.Wave
 {
     /// <summary>Reads one RIFF/WAVE audio data chunk sequentially. Borrows its source.
     /// Trailing chunks and padding are validated when the packet stream is drained.
-    /// Supports PCM, IEEE float, G.711, G.722, IMA ADPCM and Microsoft ADPCM.</summary>
+    /// Supports PCM, IEEE float, G.711, G.722, G.726, IMA ADPCM and Microsoft ADPCM.</summary>
     public partial class WaveReader : IContainerReader, IContainerProbeInfoProvider
     {
         private const uint FormatChunk = 0x20746d66;
@@ -229,7 +229,7 @@ namespace Mediana.Containers.Wave
                 TimeBase timeBase = Streams[0].TimeBase;
                 using MediaBuffer buffer = writable.Publish();
                 MediaTimestamp timestamp = new(samplePosition, timeBase);
-                bool independent = samplePosition == 0 || compressedConfiguration?.Encoding != WaveCompressedAudioEncoding.G722;
+                bool independent = samplePosition == 0 || compressedConfiguration?.HasIndependentBlocks != false;
                 MediaPacket packet = new(0, buffer, timestamp, timestamp, new MediaDuration(samples, timeBase), isKeyFrame: independent);
                 samplePosition += samples;
                 dataRemaining -= bytes;
