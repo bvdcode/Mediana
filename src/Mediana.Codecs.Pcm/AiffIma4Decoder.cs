@@ -63,8 +63,8 @@ namespace Mediana.Codecs.Pcm
             }
             foreach (byte codes in source[sizeof(short)..])
             {
-                destination[offset] = predictor.Decode4(codes & 15);
-                destination[offset + stride] = predictor.Decode4(codes >> 4);
+                destination[offset] = predictor.DecodeApple(codes & 15);
+                destination[offset + stride] = predictor.DecodeApple(codes >> 4);
                 offset += 2 * stride;
             }
         }
