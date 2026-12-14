@@ -6,14 +6,15 @@ The bundled triangulated OBJ is the original CC0 model from the
 Its SHA-256 is `0738b5e8608fed74e5e8c7aa8dd0af97b4b74f9f6cbf7aac84cd7e40b2e44a75`.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="results/2026-12-13/screenshot.png">
-  <img src="results/2026-12-13/spot-window.webp" alt="Spot rotating beside the measured render throughput and scene settings">
+  <source media="(prefers-reduced-motion: reduce)" srcset="results/2026-12-14/screenshot.png">
+  <img src="results/2026-12-14/spot-window.webp" alt="Spot rotating beside the measured render throughput and scene settings">
 </picture>
 
-[Window recording](results/2026-12-13/spot-window.webp) ·
-[Still image](results/2026-12-13/screenshot.png) ·
-[Browser report](results/2026-12-13/index.html) ·
-[Raw measurements](results/2026-12-13/measurements.tsv)
+[Window recording](results/2026-12-14/spot-window.webp) ·
+[Still image](results/2026-12-14/screenshot.png) ·
+[Browser report](results/2026-12-14/index.html) ·
+[Frame timings](results/2026-12-14/frames.tsv) ·
+[Raw measurements](results/2026-12-14/measurements.tsv)
 
 ## Run
 
@@ -28,7 +29,13 @@ dotnet run -c Release --project benchmarks/Mediana.MeshBenchmarks -- preview art
 The optional measure arguments are canvas side in pixels, samples per axis,
 maximum shading workers, and measured frames per revolution. The defaults are
 `384 1 -1 180`, where `-1` uses .NET's default parallel scheduling. `preview`
-exports a PNG and a WebP loop using the 384 × 384 render settings.
+runs this benchmark, writes the ordered measurements to `frames.tsv`, then
+renders the same angles again for the PNG and WebP exports.
+
+The recording uses the first 384 × 384 JIT run. It shows every other pose
+from the 180-frame trace. The angle and frame time correspond to the displayed
+pose. Throughput is the number of renders in each consecutive group of ten
+divided by their total render time. Mean CPU time and peak RSS cover the run.
 
 Build the same harness for Native AOT on Linux x64:
 
@@ -53,6 +60,8 @@ dotnet artifacts/mesh-jit/Mediana.MeshBenchmarks.dll measure 512 2 -1 120
 
 The model's original Y-up coordinates are oriented Z-up. The model turns
 through one complete revolution about its vertical axis at evenly spaced angles.
+`MeshFraming.BoundingSphere` keeps the pivot at the center of the canvas
+and fixes the scale of both the camera and shadow map throughout the turn.
 Every measured frame rebuilds the posed geometry and orthographic framing,
 runs the main depth rasterizer and 512 × 512 shadow map, then shades visible
 samples using three studio lights, a weighted 5 × 5 shadow filter and
@@ -73,16 +82,18 @@ model loading and warm-up.
 ## Results
 
 Ubuntu 24.04 x64, Intel Core i5-12450H (8 physical cores, 12 logical CPU IDs),
-.NET 11.0.0, renderer source at `66d13c6d`. Each row is the median of three
+.NET 11.0.0, renderer source at `07e3ebbc`. Each row is the median of three
 fresh processes with access to CPU IDs 0–11, normal .NET scheduling, and
 alternating JIT and AOT order. The shared environment had an aggregate CPU
 quota equivalent to 11.75 logical CPUs. The 384 × 384 case measures 180
 frames and the 512 × 512 case measures 120. Shadows and ambient occlusion are
-active in both.
+active in both. Other workloads shared the machine. The 512 × 512 JIT runs
+ranged from 17.7 to 45.5 FPS. The fixed view changes how many pixels the
+model covers, so these timings are specific to this framing.
 
 | Runtime | Canvas | Samples/pixel | FPS | Mean ms | P95 ms | CPU ms/frame | Managed KiB/frame | Peak RSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| JIT | 384 × 384 | 1 | 96.9 | 10.32 | 13.74 | 29.72 | 6.01 | 55.1 |
-| Native AOT | 384 × 384 | 1 | 93.5 | 10.70 | 13.82 | 35.20 | 6.04 | 26.0 |
-| JIT | 512 × 512 | 4 | 28.0 | 35.68 | 50.98 | 166.75 | 6.82 | 68.6 |
-| Native AOT | 512 × 512 | 4 | 23.3 | 42.93 | 57.28 | 234.52 | 6.96 | 39.5 |
+| JIT | 384 × 384 | 1 | 135.4 | 7.39 | 9.77 | 20.76 | 6.09 | 57.1 |
+| Native AOT | 384 × 384 | 1 | 129.8 | 7.71 | 10.37 | 23.93 | 6.15 | 26.1 |
+| JIT | 512 × 512 | 4 | 35.6 | 28.10 | 36.94 | 116.19 | 6.63 | 70.6 |
+| Native AOT | 512 × 512 | 4 | 35.4 | 28.25 | 36.53 | 137.42 | 6.72 | 39.6 |

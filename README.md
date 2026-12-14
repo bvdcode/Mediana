@@ -73,8 +73,8 @@ a 5,856-triangle model with filtered shadows and ambient occlusion entirely in
 command to reproduce the run.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="benchmarks/Mediana.MeshBenchmarks/results/2026-12-13/screenshot.png">
-  <img src="benchmarks/Mediana.MeshBenchmarks/results/2026-12-13/spot-window.webp" alt="Spot rotating under studio lighting beside the measured frame rate">
+  <source media="(prefers-reduced-motion: reduce)" srcset="benchmarks/Mediana.MeshBenchmarks/results/2026-12-14/screenshot.png">
+  <img src="benchmarks/Mediana.MeshBenchmarks/results/2026-12-14/spot-window.webp" alt="Spot rotating in a fixed view with measured frame times and render throughput">
 </picture>
 
 ## Documentation
