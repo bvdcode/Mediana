@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Jpeg
 {
     internal class JpegHuffmanTable
     {
+        private const int PrefixBits = 9;
+        private readonly ushort[] prefixes = new ushort[1 << PrefixBits];
         private readonly int[] first = new int[17];
         private readonly int[] counts = new int[17];
         private readonly int[] offsets = new int[17];
@@ -32,17 +36,35 @@ namespace Mediana.Codecs.Jpeg
                 throw new InvalidDataException("JPEG Huffman symbol count is invalid.");
             }
             symbols = values.ToArray();
+            for (int length = 1; length <= PrefixBits; length++)
+            {
+                int width = 1 << (PrefixBits - length);
+                for (int i = 0; i < counts[length]; i++)
+                {
+                    ushort entry = (ushort)((length << 8) | symbols[offsets[length] + i]);
+                    prefixes.AsSpan((first[length] + i) * width, width).Fill(entry);
+                }
+            }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal int Decode(ref JpegEntropyReader bits)
         {
-            int code = 0;
-            for (int length = 1; length <= 16; length++)
+            int entry = prefixes[bits.PeekPrefix(PrefixBits)];
+            if (entry == 0) { return DecodeLong(ref bits); }
+            bits.Consume(entry >> 8);
+            return entry & 255;
+        }
+
+        private int DecodeLong(ref JpegEntropyReader bits)
+        {
+            int prefix = bits.PeekPrefix(16);
+            for (int length = PrefixBits + 1; length <= 16; length++)
             {
-                code = (code << 1) | bits.ReadBits(1);
-                int index = code - first[length];
+                int index = (prefix >> (16 - length)) - first[length];
                 if ((uint)index < (uint)counts[length])
                 {
+                    bits.Consume(length);
                     return symbols[offsets[length] + index];
                 }
             }
