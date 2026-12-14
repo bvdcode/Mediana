@@ -9,7 +9,8 @@ namespace Mediana.Codecs.H264
             int x, int y, scoped Span<byte> prediction)
         {
             (int motionX, int motionY) = H264MotionPrediction.Skip(target, x, y);
-            if ((motionX | motionY) == 0 && FindStationaryReference(target, header, references) is H264Picture reference)
+            if ((motionX | motionY) == 0 && FindAlignedReference(target, header, references,
+                H264MacroblockPredictionContext.Create(target, x, y).Structure) is H264Picture reference)
             {
                 target.WriteStationarySkip(reference, x, y);
                 return;
@@ -28,9 +29,16 @@ namespace Mediana.Codecs.H264
         internal static H264Picture? FindStationaryReference(H264Picture target, H264SliceHeader header,
             IReadOnlyList<H264ReferencePicture?> references)
         {
-            if (target.Layout.MacroblockAdaptiveFrameField || references.Count == 0 || references[0] is not H264ReferencePicture previous
-                || previous.Companion is not null || previous.Structure != target.Structure || previous.Picture.Structure != target.Structure
-                || previous.Picture.Layout.MacroblockAdaptiveFrameField || !ReferenceEquals(target.Sequence, previous.Picture.Sequence)
+            // Consecutive MBAFF addresses follow pairs, not a horizontal run.
+            return target.Layout.MacroblockAdaptiveFrameField ? null : FindAlignedReference(target, header, references, target.Structure);
+        }
+
+        private static H264Picture? FindAlignedReference(H264Picture target, H264SliceHeader header,
+            IReadOnlyList<H264ReferencePicture?> references, H264PictureStructure view)
+        {
+            if (references.Count == 0 || references[0] is not H264ReferencePicture previous
+                || previous.Companion is not null || previous.Structure != view || previous.Picture.Structure != target.Structure
+                || !ReferenceEquals(target.Sequence, previous.Picture.Sequence)
                 || (header.Weights is not null && !header.Weights.IsIdentity(0)))
             {
                 return null;
