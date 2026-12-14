@@ -183,6 +183,18 @@ namespace Mediana.Codecs.H264
         public void PredictChromaMacroblock(int x, int y, int mode, Span<byte> output, bool constrained = false)
         {
             int planeBytes = ChromaMacroblockBytes;
+            if (Layout.MacroblockAdaptiveFrameField && HasSubsampledChroma && mode == 0)
+            {
+                if (SampleBytes == 1)
+                {
+                    PredictMappedChromaDc(1, 2, x, y, output, ChromaMacroblockHeight, constrained);
+                }
+                else
+                {
+                    PredictMappedChromaDc(1, 2, x, y, MemoryMarshal.Cast<byte, ushort>(output), ChromaMacroblockHeight, constrained);
+                }
+                return;
+            }
             if (Layout.MacroblockAdaptiveFrameField || FullResolutionChroma)
             {
                 PredictMacroblock(1, x, y, mode, output[..planeBytes], constrained);
@@ -284,7 +296,7 @@ namespace Mediana.Codecs.H264
             int height = 16 / VerticalScale(plane);
             if (plane != 0 && !FullResolutionChroma && Layout.MacroblockAdaptiveFrameField && mode == 0)
             {
-                PredictMappedChromaDc(plane, x, y, output, height, constrained);
+                PredictMappedChromaDc(plane, 1, x, y, output, height, constrained);
                 return;
             }
             Span<TSample> top = stackalloc TSample[16];

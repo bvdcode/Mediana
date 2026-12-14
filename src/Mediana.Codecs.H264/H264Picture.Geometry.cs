@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
 {
@@ -102,24 +103,41 @@ namespace Mediana.Codecs.H264
             return (hasTop, hasLeft, corner);
         }
 
-        private void PredictMappedChromaDc<TSample>(int plane, int x, int y, Span<TSample> output, int height,
-            bool constrained) where TSample : unmanaged, IBinaryInteger<TSample>
+        private void PredictMappedChromaDc<TSample>(int firstPlane, int planeCount, int x, int y, Span<TSample> output,
+            int height, bool constrained) where TSample : unmanaged, IBinaryInteger<TSample>
         {
             const int BlockSize = 4;
             const int ChromaWidth = 8;
-            H264MappedIntraEdges<TSample> edges = new(this, plane, x, y, constrained);
-            Span<TSample> above = stackalloc TSample[ChromaWidth];
-            Span<TSample> left = stackalloc TSample[BlockSize];
-            ReadOnlySpan<TSample> topLeft = edges.Read(0, -1, above[..BlockSize])
-                ? above[..BlockSize] : [];
-            ReadOnlySpan<TSample> topRight = edges.Read(BlockSize, -1, above[BlockSize..])
-                ? above[BlockSize..] : [];
-            for (int row = 0; row < height; row += BlockSize)
+            H264MappedIntraEdges<TSample> edges = new(this, firstPlane, x, y, constrained);
+            bool hasTopLeft = edges.CanRead(0, -1, BlockSize);
+            bool hasTopRight = edges.CanRead(BlockSize, -1, BlockSize);
+            Span<bool> hasLeft = stackalloc bool[height / BlockSize];
+            for (int band = 0; band < hasLeft.Length; band++)
             {
-                ReadOnlySpan<TSample> beside = edges.Read(-1, row, left) ? left : [];
-                (int first, int second) = H264IntraPrediction<TSample>.ChromaDcBand(topLeft, topRight, beside, row == 0, MaximumSample);
-                Span<TSample> band = output.Slice(row * ChromaWidth, BlockSize * ChromaWidth);
-                H264IntraPrediction<TSample>.WriteChromaDcBand(band, first, second);
+                hasLeft[band] = edges.CanRead(-1, band * BlockSize, BlockSize);
+            }
+            Span<TSample> left = stackalloc TSample[BlockSize];
+            int top = edges.Position - edges.Pitch;
+            for (int index = 0; index < planeCount; index++)
+            {
+                ReadOnlySpan<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(firstPlane + index));
+                ReadOnlySpan<TSample> topLeft = hasTopLeft ? pixels.Slice(top, BlockSize) : [];
+                ReadOnlySpan<TSample> topRight = hasTopRight ? pixels.Slice(top + BlockSize, BlockSize) : [];
+                for (int band = 0; band < hasLeft.Length; band++)
+                {
+                    int row = band * BlockSize;
+                    if (hasLeft[band])
+                    {
+                        for (int i = 0; i < BlockSize; i++)
+                        {
+                            left[i] = pixels[edges.Position - 1 + (row + i) * edges.Pitch];
+                        }
+                    }
+                    (int first, int second) = H264IntraPrediction<TSample>.ChromaDcBand(topLeft, topRight,
+                        hasLeft[band] ? left : [], row == 0, MaximumSample);
+                    Span<TSample> samples = output.Slice((index * height + row) * ChromaWidth, BlockSize * ChromaWidth);
+                    H264IntraPrediction<TSample>.WriteChromaDcBand(samples, first, second);
+                }
             }
         }
     }

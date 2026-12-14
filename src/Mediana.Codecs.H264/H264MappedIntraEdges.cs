@@ -48,10 +48,12 @@ namespace Mediana.Codecs.H264
             position = row * stride + x;
         }
 
-        public bool Read(int offsetX, int offsetY, scoped Span<TSample> edge)
+        public int Position => position;
+        public int Pitch => pitch;
+
+        public bool CanRead(int offsetX, int offsetY, int length)
         {
             bool vertical = offsetX == -1;
-            int start = position + offsetY * pitch + offsetX;
             int nx = localX + offsetX;
             int ny = localY + offsetY;
             if (!TryLocate(nx, ny, out int block, out bool mixed))
@@ -62,7 +64,7 @@ namespace Mediana.Codecs.H264
             // Each aligned prediction edge fits one macroblock. A mixed left edge can alternate fields on every row.
             if (vertical && mixed)
             {
-                for (int row = 1; row < edge.Length; row++)
+                for (int row = 1; row < length; row++)
                 {
                     if (!TryLocate(nx, ny + row, out _, out _))
                     {
@@ -74,7 +76,7 @@ namespace Mediana.Codecs.H264
             {
                 int group = (vertical ? height : width) >> 2;
                 int step = vertical ? modeStride : 1;
-                for (int index = group; index < edge.Length; index += group)
+                for (int index = group; index < length; index += group)
                 {
                     block += step;
                     if (!Available(block))
@@ -84,7 +86,17 @@ namespace Mediana.Codecs.H264
                 }
             }
 
-            if (vertical)
+            return true;
+        }
+
+        public bool Read(int offsetX, int offsetY, scoped Span<TSample> edge)
+        {
+            if (!CanRead(offsetX, offsetY, edge.Length))
+            {
+                return false;
+            }
+            int start = position + offsetY * pitch + offsetX;
+            if (offsetX == -1)
             {
                 for (int row = 0; row < edge.Length; row++)
                 {

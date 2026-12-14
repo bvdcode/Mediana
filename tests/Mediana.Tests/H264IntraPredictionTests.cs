@@ -146,6 +146,12 @@ namespace Mediana.Tests
             int height = picture.ChromaMacroblockHeight;
             byte[] output = new byte[picture.ChromaMacroblockBytes];
             picture.PredictMacroblock(1, 8, height, 0, output, constrained: true);
+            picture.Plane(2).Clear();
+            byte[] pair = new byte[2 * output.Length];
+            picture.PredictChromaMacroblock(8, height, 0, pair, constrained: true);
+            Assert.Equal<byte>(output, pair.AsSpan(0, output.Length));
+            ReadOnlySpan<byte> red = pair.AsSpan(output.Length);
+            ReadOnlySpan<ushort> redWide = MemoryMarshal.Cast<byte, ushort>(red);
             ReadOnlySpan<ushort> highPrecision = MemoryMarshal.Cast<byte, ushort>(output);
             for (int i = 0; i < 8 * height; i++)
             {
@@ -153,6 +159,7 @@ namespace Mediana.Tests
                 int expected = top == excludeTop ? 1 << (depth - 1) : neighbour;
                 int actual = depth == 8 ? output[i] : highPrecision[i];
                 Assert.Equal(expected, actual);
+                Assert.Equal(top == excludeTop ? 1 << (depth - 1) : 0, depth == 8 ? red[i] : redWide[i]);
             }
         }
 
