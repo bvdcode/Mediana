@@ -14,7 +14,7 @@ namespace Mediana.Codecs.H264
         private const uint FirstChromaRows = 0x330000;
 
         public static bool Supports(H264SequenceParameterSet sequence) => sequence.FrameMbsOnly &&
-            sequence.ChromaFormat == 1 && sequence.LumaBitDepth == 8 && sequence.ChromaBitDepth == 8;
+            sequence.ChromaFormat == 1;
 
         public static int LumaIndex(int x, int y) => (y & 12) + ((x >> 2) & 3);
 

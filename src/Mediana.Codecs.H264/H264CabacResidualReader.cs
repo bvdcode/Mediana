@@ -32,7 +32,7 @@ namespace Mediana.Codecs.H264
         public bool TryReadPreparedLuma8x8(ref H264BitReader bits, int x, int y, int qp, scoped Span<int> coefficients,
             out H264ResidualSymmetry symmetry, out int dcLevel)
         {
-            if (window is null)
+            if (window is null || target.SampleBytes != 1)
             {
                 symmetry = H264ResidualSymmetry.None;
                 dcLevel = 0;
@@ -126,7 +126,7 @@ namespace Mediana.Codecs.H264
         {
             if (category == H264ResidualCategory.Luma8x8)
             {
-                int count = H264CabacResidual.Read(ref bits, reader, category, 0, coefficients);
+                int count = H264CabacResidual.Read(ref bits, reader, category, 0, coefficients, target.Sequence.LumaBitDepth);
                 if (count != 0)
                 {
                     flags.Mark8x8(H264CodedBlockFlags.LumaIndex(x, y));
@@ -136,7 +136,8 @@ namespace Mediana.Codecs.H264
             bool dc = category is H264ResidualCategory.Intra16LumaDc or H264ResidualCategory.ChromaDc;
             int block = dc ? 0 : H264CodedBlockFlags.BlockIndex(plane, x, y);
             int context = dc ? DcContext(plane) : flags.Context(block);
-            int total = H264CabacResidual.ReadProgressiveBlock(ref bits, reader, category, context, coefficients);
+            int bitDepth = plane == 0 ? target.Sequence.LumaBitDepth : target.Sequence.ChromaBitDepth;
+            int total = H264CabacResidual.ReadProgressiveBlock(ref bits, reader, category, context, coefficients, bitDepth);
             if (total != 0)
             {
                 if (dc)

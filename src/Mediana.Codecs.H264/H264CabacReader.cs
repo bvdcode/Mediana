@@ -28,7 +28,7 @@ namespace Mediana.Codecs.H264
                 qp, coefficients, out symmetry, out dcLevel);
 
         internal int ReadLinearBlock(ref H264BitReader bits, int coded, int significant, int last, int level,
-            int continuation, scoped Span<int> coefficients, int bitDepth = 8) =>
+            int continuation, scoped Span<int> coefficients, int bitDepth) =>
             decoder.ReadLinearBlock(ref bits, contexts, coded, significant, last, level, continuation, coefficients, bitDepth + 7);
 
         internal int ReadMappedBlock(ref H264BitReader bits, int significant, int last, int level, int continuation,

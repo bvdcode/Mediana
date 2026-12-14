@@ -110,7 +110,7 @@ namespace Mediana.Codecs.H264
             reader.ReadPreparedBlock(ref bits, qp, coefficients, out symmetry, out dcLevel);
 
         internal static int ReadProgressiveBlock(ref H264BitReader bits, H264CabacReader reader,
-            H264ResidualCategory category, int context, scoped Span<int> coefficients)
+            H264ResidualCategory category, int context, scoped Span<int> coefficients, int bitDepth)
         {
             (int count, int significant, int last, int level, int continuation) = FrameContexts(category, coefficients.Length);
             if (count != coefficients.Length || count is not (4 or 15 or 16) || (uint)context > 3)
@@ -118,7 +118,7 @@ namespace Mediana.Codecs.H264
                 throw new ArgumentException("The coefficient count or context does not match the progressive CABAC block category.");
             }
             return reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
-                significant, last, level, continuation, coefficients);
+                significant, last, level, continuation, coefficients, bitDepth);
         }
 
         private static (int Count, int Significant, int Last, int Level, int ContinuationLimit) FrameContexts(

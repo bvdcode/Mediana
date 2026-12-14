@@ -87,14 +87,14 @@ namespace Mediana.Codecs.H264
             int x, int y, int mode, int pattern, int qp)
             where TReader : IH264ResidualReader
         {
-            if (mode == 0 && pattern == 2 && target.HasPackedResiduals)
+            if (mode == 0 && pattern == 2 && target.SupportsPackedByteChroma)
             {
                 H264IntraChromaAcReconstruction.Read(ref bits, reader, target, picture, x, y, qp);
                 return;
             }
             bool localCavlc = typeof(TReader) == typeof(H264CavlcResidualReader) &&
                 H264CavlcResidualReader.SupportsRaster420(target);
-            if (mode == 0 && pattern <= 1 && (target.HasPackedResiduals || localCavlc))
+            if (mode == 0 && pattern <= 1 && (target.SupportsPackedByteChroma || localCavlc))
             {
                 Span<int> dc = pattern == 0 ? [] : stackalloc int[8];
                 if (pattern == 1)

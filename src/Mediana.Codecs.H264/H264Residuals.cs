@@ -103,7 +103,7 @@ namespace Mediana.Codecs.H264
             H264InverseTransform.ValidateQp(qp, target.Sequence.LumaBitDepth);
             bool localCavlc = typeof(TReader) == typeof(H264CavlcResidualReader) &&
                 H264CavlcResidualReader.SupportsRaster420(target);
-            if (pattern == 1 && (target.HasPackedResiduals || localCavlc))
+            if (pattern == 1 && (target.SupportsPackedByteChroma || localCavlc))
             {
                 Span<int> dcPair = stackalloc int[8];
                 ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra, dcPair);
