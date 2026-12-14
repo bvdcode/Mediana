@@ -18,6 +18,9 @@ namespace Mediana.Codecs.H264
         private readonly int columns;
         private readonly int firstMacroblock;
         private readonly H264Picture picture;
+        private int mappedAddress = -1;
+        private int mappedLeft;
+        private int mappedTop;
         internal H264CabacBlockFlagWindow? BlockFlags { get; }
 
         public H264CabacMacroblockState(H264Picture picture, MediaBufferAllocator allocator, int firstMacroblock = 0,
@@ -50,13 +53,39 @@ namespace Mediana.Codecs.H264
         public Span<byte> ChromaModes => storage.Span.Slice(count * 2, count);
         public Span<byte> DcFlags => storage.Span.Slice(count * 3, count);
 
-        public int Left(int address) => picture.Layout.MacroblockAdaptiveFrameField
-            ? picture.Grid.Neighbour(address, -1, 0, 16, 16, firstMacroblock)?.Address ?? -1
-            : address % columns == 0 || address - 1 < firstMacroblock ? -1 : address - 1;
+        public int Left(int address)
+        {
+            if (!picture.Layout.MacroblockAdaptiveFrameField)
+            {
+                return address % columns == 0 || address - 1 < firstMacroblock ? -1 : address - 1;
+            }
+            EnsureMapped(address);
+            return mappedLeft;
+        }
 
-        public int Top(int address) => picture.Layout.MacroblockAdaptiveFrameField
-            ? picture.Grid.Neighbour(address, 0, -1, 16, 16, firstMacroblock)?.Address ?? -1
-            : address - columns < firstMacroblock ? -1 : address - columns;
+        public int Top(int address)
+        {
+            if (!picture.Layout.MacroblockAdaptiveFrameField)
+            {
+                return address - columns < firstMacroblock ? -1 : address - columns;
+            }
+            EnsureMapped(address);
+            return mappedTop;
+        }
+
+        private void EnsureMapped(int address)
+        {
+            if (mappedAddress == address && address >= 0)
+            {
+                return;
+            }
+            // Only a decoded pair mode is stable. SkipContext can also query a provisional mode.
+            bool field = picture.Grid.IsField(address);
+            int left = picture.Grid.Neighbour(address, -1, 0, 16, 16, firstMacroblock, field)?.Address ?? -1;
+            mappedTop = picture.Grid.Neighbour(address, 0, -1, 16, 16, firstMacroblock, field)?.Address ?? -1;
+            mappedLeft = left;
+            mappedAddress = address;
+        }
 
         public int FieldPairContext(int address)
         {
@@ -79,6 +108,7 @@ namespace Mediana.Codecs.H264
             int top = picture.Grid.Neighbour(address, 0, -1, 16, 16, firstMacroblock, currentPairField)?.Address ?? -1;
             return SkipCondition(left) + SkipCondition(top);
         }
+
         public int BidirectionalTypeCondition(int neighbour) => neighbour >= 0 && Types[neighbour] is not (Skipped or Direct) ? 1 : 0;
         public bool IsIntra(int address) => Types[address] <= 25;
 
@@ -88,7 +118,14 @@ namespace Mediana.Codecs.H264
         public (int Left, int Top) PatternNeighbours(int address)
         {
             Span<byte> bytes = storage.Span;
-            return (PatternNeighbour(bytes, Left(address)), PatternNeighbour(bytes, Top(address)));
+            int left = Left(address);
+            int side = PatternNeighbour(bytes, left);
+            if (picture.Layout.MacroblockAdaptiveFrameField && left >= 0 &&
+                picture.Grid.IsField(address) != picture.Grid.IsField(left))
+            {
+                side = MixedLeftPattern(bytes, address, side);
+            }
+            return (side, PatternNeighbour(bytes, Top(address)));
         }
 
         private int PatternNeighbour(ReadOnlySpan<byte> bytes, int neighbour)
@@ -100,18 +137,18 @@ namespace Mediana.Codecs.H264
             return bytes[neighbour] == 25 ? PcmPattern : bytes[count + neighbour];
         }
 
-        public int MappedLumaPatternCondition(int address, int block, bool left, int currentPattern)
+        private int MixedLeftPattern(ReadOnlySpan<byte> bytes, int address, int pattern)
         {
-            int x = block % 2 * 8 - (left ? 1 : 0);
-            int y = block / 2 * 8 - (left ? 0 : 1);
-            if (picture.Grid.Neighbour(address, x, y, 16, 16, firstMacroblock) is not H264NeighbourLocation neighbour ||
-                Types[neighbour.Address] == 25)
+            // Normalize the two touching 8x8 blocks to bits 1 and 3. Chroma uses the upper neighbour.
+            const int upperRight = 1 << 1;
+            const int lowerRight = 1 << 3;
+            if (picture.Grid.IsField(address))
             {
-                return 0;
+                int bottom = picture.Grid.Neighbour(address, -1, 8, 16, 16, firstMacroblock)?.Address ?? -1;
+                return (pattern & ~lowerRight) | ((PatternNeighbour(bytes, bottom) & upperRight) << 2);
             }
-            int pattern = neighbour.Address == address ? currentPattern : Patterns[neighbour.Address];
-            int index = neighbour.Y / 8 * 2 + neighbour.X / 8;
-            return (pattern & (1 << index)) == 0 ? 1 : 0;
+            int bit = (address & 1) == 0 ? upperRight : lowerRight;
+            return (pattern & bit) == 0 ? pattern & ~(upperRight | lowerRight) : pattern | upperRight | lowerRight;
         }
 
         public int DcCondition(int neighbour, int plane, bool currentIsIntra)
