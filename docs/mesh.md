@@ -68,6 +68,12 @@ Internal reader results transfer their final arrays without another complete
 vertex/index/normal copy. Its memory views are read-only by contract. A mesh can
 be reused by concurrent renders with independent camera and material options.
 
+For a turntable, set `Framing = MeshFraming.BoundingSphere` and vary
+`ModelRotation`. The center of the indexed model's bounding box stays at
+the center of the image. The distance to the farthest referenced vertex
+sets a constant scale for the view and shadow map across all orientations.
+The default `MeshFraming.ProjectedBounds` fits each pose individually.
+
 3MF selection is explicit:
 
 ```csharp

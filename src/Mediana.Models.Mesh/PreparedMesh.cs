@@ -13,6 +13,7 @@ namespace Mediana.Models.Mesh
         internal Span<Vector3> Positions => _positions.Span;
         internal Span<Vector3> Normals => _normals!.Span;
         internal int[] Indices { get; }
+        internal float? FramingRadius { get; }
 
         internal PreparedMesh(TriangleMesh source, MeshRenderOptions options, MediaBufferAllocator allocator, CancellationToken token)
         {
@@ -22,7 +23,7 @@ namespace Mediana.Models.Mesh
             try
             {
                 Quaternion rotation = Quaternion.Normalize(options.ModelRotation);
-                NormalizePositions(source, rotation, token);
+                FramingRadius = NormalizePositions(source, rotation, options.Framing, token);
                 using MeshBuffer<Vector3> faceNormals = new(source.TriangleCount, allocator);
                 using MeshBuffer<Vector3> faceAreas = new(source.TriangleCount, allocator);
                 CalculateFaces(faceNormals.Span, faceAreas.Span, token);
@@ -48,13 +49,14 @@ namespace Mediana.Models.Mesh
             }
         }
 
-        private void NormalizePositions(TriangleMesh source, Quaternion rotation, CancellationToken token)
+        private float? NormalizePositions(TriangleMesh source, Quaternion rotation, MeshFraming framing, CancellationToken token)
         {
             Vector3 minimum = new(float.PositiveInfinity);
             Vector3 maximum = new(float.NegativeInfinity);
-            foreach (int index in source.IndexData)
+            for (int corner = 0; corner < Indices.Length; corner++)
             {
-                if ((index & 4095) == 0) { token.ThrowIfCancellationRequested(); }
+                if ((corner & 4095) == 0) { token.ThrowIfCancellationRequested(); }
+                int index = Indices[corner];
                 minimum = Vector3.Min(minimum, source.VertexData[index]);
                 maximum = Vector3.Max(maximum, source.VertexData[index]);
             }
@@ -73,6 +75,21 @@ namespace Mediana.Models.Mesh
                     (float)(((vertex.Y - centerY) * 2) / extent), (float)(((vertex.Z - centerZ) * 2) / extent));
                 positions[index] = Vector3.Transform(normalized, rotation);
             }
+
+            if (framing == MeshFraming.ProjectedBounds) { return null; }
+
+            // Measure in model space so rotation rounding and unused vertices cannot change the fit.
+            double squaredRadius = 0;
+            for (int corner = 0; corner < Indices.Length; corner++)
+            {
+                if ((corner & 4095) == 0) { token.ThrowIfCancellationRequested(); }
+                Vector3 vertex = source.VertexData[Indices[corner]];
+                double x = vertex.X - centerX;
+                double y = vertex.Y - centerY;
+                double z = vertex.Z - centerZ;
+                squaredRadius = Math.Max(squaredRadius, (x * x) + (y * y) + (z * z));
+            }
+            return (float)(2 * Math.Sqrt(squaredRadius) / extent);
         }
 
         private void CalculateFaces(Span<Vector3> faceNormals, Span<Vector3> faceAreas, CancellationToken token)

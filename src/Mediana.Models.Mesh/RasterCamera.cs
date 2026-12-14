@@ -27,6 +27,12 @@ namespace Mediana.Models.Mesh
             _towardCamera = Vector3.Normalize(direction);
             _right = Vector3.Normalize(Vector3.Cross(up, _towardCamera));
             _up = Vector3.Cross(_towardCamera, _right);
+            if (mesh.FramingRadius is float radius)
+            {
+                Scale = Math.Min(width, height) * (1 - (2 * padding)) / (2 * radius);
+                return;
+            }
+
             Vector2 minimum = new(float.PositiveInfinity);
             Vector2 maximum = new(float.NegativeInfinity);
             ReadOnlySpan<Vector3> positions = mesh.Positions;
