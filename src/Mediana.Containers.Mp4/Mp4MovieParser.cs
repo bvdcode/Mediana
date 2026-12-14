@@ -121,7 +121,14 @@ namespace Mediana.Containers.Mp4
             }
             Mp4MetadataParser metadataParser = new(metadata, options, budget);
             Mp4Movie result = new(timeBase, duration, movieDates, movieMatrix, tracks.ToArray(), tables.ToArray(), metadataParser.Parse(movie, "moov"), fragmentDefaults is not null);
-            Mp4FragmentIndexParser.Apply(result, fragmentDefaults, fragments, dataRanges, options, budget, cancellationToken);
+            if (fragmentDefaults is Mp4Box defaults)
+            {
+                Mp4FragmentIndexParser.Apply(result, defaults, fragments, dataRanges, options, budget, cancellationToken);
+            }
+            else if (fragments.Count != 0)
+            {
+                throw new InvalidDataException("MP4 movie fragments require a movie extends box.");
+            }
             return result;
         }
 
