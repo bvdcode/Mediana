@@ -14,8 +14,7 @@ namespace Mediana.Containers.Matroska
 
         public async ValueTask InitializePresentationAsync(CancellationToken token)
         {
-            audioTiming = await MatroskaAudioTimingIndex.CreateAsync(source, allocator, index, tracks,
-                configurations, token).ConfigureAwait(false);
+            audioTiming = index.AudioTiming;
             InitializeAudioTimeline(token);
             presentation = await MatroskaPresentationIndex.CreateAsync(source, allocator, index, this,
                 configurations, token).ConfigureAwait(false);
@@ -43,7 +42,7 @@ namespace Mediana.Containers.Matroska
             MatroskaPacketAddress address = index.Locate(stream, packet);
             if (configurations[stream].Stream.Kind == MediaKind.Audio && configurations[stream].FrameDuration is not null)
             {
-                return GetTiming(address).PresentationTime;
+                return GetTiming(address, packet).PresentationTime;
             }
             return presentation?.GetDecodeTime(stream, packet);
         }
@@ -76,7 +75,7 @@ namespace Mediana.Containers.Matroska
                     return new(audio.PresentedSamples, new(1, audio.SampleRate));
                 }
             }
-            return configurations[stream].Stream.Kind == MediaKind.Video ? presentation!.GetDuration(stream, packet) : GetTiming(address).Duration;
+            return configurations[stream].Stream.Kind == MediaKind.Video ? presentation!.GetDuration(stream, packet) : GetTiming(address, packet).Duration;
         }
 
         internal MediaDuration? GetDefaultFrameDuration(int stream) => framePeriods[stream];

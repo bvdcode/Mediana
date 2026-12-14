@@ -15,10 +15,12 @@ namespace Mediana.Containers.Matroska
         private readonly WritableMediaBuffer storage;
         private readonly int maximumIdWidth;
         private readonly int maximumSizeWidth;
+        private long windowOffset;
+        private int windowSize;
         private bool disposed;
 
         public EbmlElementReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            int maximumIdWidth = 4, int maximumSizeWidth = 8)
+            int maximumIdWidth = 4, int maximumSizeWidth = 8, int minimumReadBytes = 0)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -33,7 +35,7 @@ namespace Mediana.Containers.Matroska
             this.source = source;
             this.maximumIdWidth = maximumIdWidth;
             this.maximumSizeWidth = maximumSizeWidth;
-            storage = allocator.Allocate(HeaderBytes);
+            storage = allocator.Allocate(Math.Max(HeaderBytes, minimumReadBytes));
         }
 
         public async ValueTask<EbmlElement?> ReadAsync(long offset, long? parentEnd,
@@ -54,12 +56,13 @@ namespace Mediana.Containers.Matroska
                     return null;
                 }
             }
-            int available = (int)Math.Min(HeaderBytes, (limit ?? long.MaxValue) - offset);
+            int available = (int)Math.Min(storage.Memory.Length, (limit ?? long.MaxValue) - offset);
             if (available == 0)
             {
                 throw new InvalidDataException("The EBML header exceeds the addressable input.");
             }
             Memory<byte> header = storage.Memory[..available];
+            windowSize = 0;
             int read = 0;
             while (read < header.Length)
             {
@@ -84,7 +87,21 @@ namespace Mediana.Containers.Matroska
                 }
                 return null;
             }
+            windowOffset = offset;
+            windowSize = read;
             return EbmlElement.ReadHeader(header.Span[..read], offset, limit, maximumIdWidth, maximumSizeWidth);
+        }
+
+        /// <summary>Returns the buffered start of an element payload until the next header read.</summary>
+        public ReadOnlyMemory<byte> GetDataPrefix(EbmlElement element)
+        {
+            long start = element.DataOffset - windowOffset;
+            if (start < 0 || start >= windowSize)
+            {
+                return default;
+            }
+            int length = (int)Math.Min(windowSize - start, element.DataSize ?? long.MaxValue);
+            return storage.Memory.Slice((int)start, length);
         }
 
         public void Dispose()

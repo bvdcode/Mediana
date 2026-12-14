@@ -62,8 +62,8 @@ namespace Mediana.Containers.Matroska
         public static bool HasNativeSampleCounts(EncodedStreamFormat format) =>
             format is PcmSampleBlockFormat || format == StreamFormats.Opus || format == StreamFormats.Vorbis || format == StreamFormats.FlacFrame;
 
-        public static bool SupportsEndTrimming(EncodedStreamFormat format) =>
-            format == StreamFormats.Opus || format == StreamFormats.Vorbis || format == StreamFormats.Mp3;
+        public static bool SupportsPadding(EncodedStreamFormat format, long nanoseconds) =>
+            format == StreamFormats.Mp3 || (nanoseconds > 0 && (format == StreamFormats.Opus || format == StreamFormats.Vorbis));
 
         public int Read(ReadOnlySpan<byte> prefix, int frameBytes)
         {

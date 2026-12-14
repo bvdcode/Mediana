@@ -159,10 +159,8 @@ they do not count the audio twice. The decoder assembles each synchronized frame
 set using retained original payload leases and writes directly into the final
 rendered channel layout.
 
-Opening reads eight syntax bytes per AC-3/E-AC-3 frame and up to four additional
-bytes per member of the opening E-AC-3 frame set. This is additional to the block
-reader's bounded 256-byte header lookahead, which can include initial payload
-bytes. It does not require reading complete compressed frames. The opening frame
+The index parses eight header bytes per AC-3/E-AC-3 frame and up to four
+additional bytes per member of the opening E-AC-3 frame set. The opening frame
 set establishes exact rendered channel order, including dependent replacement
 and extension up to 16 channels; container-provided stream metadata is available
 without instantiating a decoder. Subsequent indexed timing, metadata and seek
@@ -273,8 +271,9 @@ frames. Xiph lengths retain their terminating zero when a size is divisible by
 inconsistent fixed lengths, truncated headers and frames extending outside the
 block are rejected. Frame bytes and header bytes have independent supplied limits.
 
-One reusable 3,328-byte allocation holds a 256-byte input cache and frame ranges.
-No complete encoded frame is allocated during framing. The current ranges remain
+The block reader uses 3,328 bytes for a 256-byte input cache and frame ranges,
+plus up to 20 bytes for a split audio prefix. It allocates no complete encoded
+frame during framing. The current ranges remain
 available until the next read; failure or cancellation makes an incomplete layout
 unavailable. Operations, range access and disposal are sequential, and the source
 remains borrowed.
@@ -312,8 +311,9 @@ configuration snapshots when constructing the public reader.
 CRCs on metadata masters being read are verified in 4 KiB chunks using IEEE
 CRC-32 and little-endian stored values. A present parent CRC reads all covered
 bytes, including deferred payloads. CRC must be the first child and contain four
-bytes. One metadata reader owns 4,108 media bytes: a 4 KiB scratch buffer and a
-12-byte element-header buffer. Longer text uses a temporary quota-backed buffer.
+bytes. The metadata reader uses a 4 KiB scratch buffer and a 12-byte header
+window, extended to at most 28 bytes during audio indexing. Longer text uses
+a temporary quota-backed buffer.
 Track count, recognized text bytes and traversed metadata elements have supplied
 limits accumulated across that reader's lifetime. Returned strings and metadata
 objects are separate from the media-byte quota.
@@ -325,8 +325,15 @@ lookup. Native track numbers map to metadata declaration order; they need not be
 contiguous or begin at one. Per-track packet counts and encoded payload byte
 totals exclude lace headers.
 
+The block pass also builds exact audio sample counts. The element header
+window supplies block framing and the beginning of the first packet. Longer
+headers and subsequent laced packets require only the missing bytes of the
+codec prefix. The reader derives the first MP3 configuration, Vorbis overlap
+and E-AC-3 programme layout during this pass. After all Cluster timestamps
+are known, audio clock normalization uses only the in-memory index.
+
 Each indexed block records its payload start and end. Single frames and fixed
-laces need no per-frame storage. Xiph and EBML laces share a paged table of
+laces need no per-frame byte ranges. Xiph and EBML laces share a paged table of
 64-bit offsets, one for each internal boundary. A lace of N frames adds N−1
 entries, including repeated offsets for empty frames. The table shares
 `MaxIndexBytes` and the media allocator with the other index pages.
@@ -360,7 +367,8 @@ numbers and lacing forbidden by the track reject explicitly.
 
 Allocator-backed pages share an index byte limit. Pages grow to a bounded size
 without copying earlier entries, and BlockGroup extensions use a separate sparse
-table. Index construction additionally uses 7,448 reusable media bytes. Block
+table. Audio timing entries share this budget. Index construction additionally
+uses 7,448 to 7,484 reusable media bytes depending on the codec prefixes. Block
 count, per-track packet count, header size, frame size and traversed element count
 have supplied limits. Failed or canceled construction releases all index pages;
 a completed index retains its pages until disposal and borrows the input source.
@@ -399,7 +407,7 @@ nanosecond DefaultDuration and DiscardPadding fields.
 ## Bounds and ownership
 
 The element reader borrows a random-access source and leaves its sequential
-cursor untouched. Its reusable 12-byte header buffer is charged to the common
+cursor untouched. Its reusable header window is charged to the common
 media allocator and released on disposal. It reads within the supplied parent
 boundary and known input length, validates fragmented read counts and checks
 header and payload extents before constructing an element. A large declared

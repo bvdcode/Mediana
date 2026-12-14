@@ -14,21 +14,15 @@ namespace Mediana.Containers.Matroska
 {
     internal static class MatroskaCodecReader
     {
-        public static async ValueTask<IReadOnlyList<MatroskaCodecConfiguration>> ReadAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, IReadOnlyList<MatroskaTrack> tracks, MatroskaPacketIndex index,
-            int maximumConfigurationBytes, int maximumTotalConfigurationBytes,
-            CancellationToken token = default)
+        public static async ValueTask<MatroskaCodecConfiguration[]> ReadDeclaredAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, IReadOnlyList<MatroskaTrack> tracks, int maximumConfigurationBytes,
+            int maximumTotalConfigurationBytes, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
             ArgumentNullException.ThrowIfNull(tracks);
-            ArgumentNullException.ThrowIfNull(index);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumConfigurationBytes);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumTotalConfigurationBytes);
-            if (tracks.Count != index.TrackCount)
-            {
-                throw new ArgumentException("The Matroska tracks and packet index must have the same declaration order.", nameof(tracks));
-            }
             MatroskaCodecConfiguration[] configurations = new MatroskaCodecConfiguration[tracks.Count];
             int totalBytes = 0;
             for (int streamIndex = 0; streamIndex < tracks.Count; streamIndex++)
@@ -48,21 +42,14 @@ namespace Mediana.Containers.Matroska
                 {
                     throw new NotSupportedException("Matroska codec configurations exceed the configured byte limits.");
                 }
-                if (configurationBytes == 0)
+                totalBytes += configurationBytes;
+                if (configurationBytes == 0 || mpegHeader)
                 {
                     configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, []), null);
                     continue;
                 }
                 using WritableMediaBuffer bytes = allocator.Allocate(configurationBytes);
-                Mp3FrameHeader? mp3 = null;
-                if (mpegHeader)
-                {
-                    mp3 = await ReadMpegHeaderAsync(source, streamIndex, index, bytes.Memory, token).ConfigureAwait(false);
-                }
-                else
-                {
-                    await source.ReadExactlyAtAsync(track.CodecPrivate!.Value.DataOffset, bytes.Memory, token).ConfigureAwait(false);
-                }
+                await source.ReadExactlyAtAsync(track.CodecPrivate!.Value.DataOffset, bytes.Memory, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 MediaDuration? duration = null;
                 ReadOnlySpan<byte> normalized = bytes.Memory.Span;
@@ -109,18 +96,14 @@ namespace Mediana.Containers.Matroska
                         case FlacConfiguration.CodecId:
                             normalized = MatroskaFlacConfiguration.ReadStreamInfo(normalized);
                             break;
-                        case Mp3FrameHeader.CodecId:
-                            duration = new(mp3!.SamplesPerFrame, new TimeBase(1, mp3.SampleRate));
-                            break;
                         default:
                             throw new InvalidOperationException("The Matroska codec mapping is inconsistent.");
                     }
                 }
-                configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, normalized, fourCc), duration, mp3);
-                totalBytes += configurationBytes;
+                configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, normalized, fourCc), duration);
             }
             token.ThrowIfCancellationRequested();
-            return Array.AsReadOnly(configurations);
+            return configurations;
         }
 
         private static EncodedStreamInfo CreateStream(int streamIndex, MediaKind kind, string codecId,
@@ -232,26 +215,21 @@ namespace Mediana.Containers.Matroska
             return (int)(end - value.DataOffset);
         }
 
-        private static async ValueTask<Mp3FrameHeader> ReadMpegHeaderAsync(IRandomAccessByteSource source,
-            int streamIndex, MatroskaPacketIndex index, Memory<byte> destination, CancellationToken token)
+        internal static MatroskaCodecConfiguration ResolveMpegHeader(EncodedStreamInfo declaration,
+            ReadOnlySpan<byte> prefix, int frameBytes)
         {
-            if (index.GetPacketCount(streamIndex) == 0)
-            {
-                throw new NotSupportedException("Matroska MP3 configuration requires a first frame.");
-            }
-            MatroskaPacketAddress address = index.Locate(streamIndex, 0);
-            MatroskaFrameRange frame = index.GetFrame(address);
-            if (frame.Length < Mp3FrameHeader.HeaderBytes)
+            if (prefix.Length < Mp3FrameHeader.HeaderBytes)
             {
                 throw new InvalidDataException("The first Matroska MP3 frame header is truncated.");
             }
-            await source.ReadExactlyAtAsync(frame.Offset, destination, token).ConfigureAwait(false);
-            Mp3FrameHeader header = Mp3FrameHeader.Read(destination.Span);
-            if (header.FrameBytes != frame.Length)
+            Mp3FrameHeader header = Mp3FrameHeader.Read(prefix);
+            if (header.FrameBytes != frameBytes)
             {
                 throw new InvalidDataException("A Matroska MP3 frame must contain exactly one complete Layer III frame.");
             }
-            return header;
+            EncodedStreamInfo stream = new(declaration.StreamIndex, declaration.Kind, declaration.CodecId,
+                declaration.Format, declaration.TimeBase, prefix);
+            return new(stream, new(header.SamplesPerFrame, new(1, header.SampleRate)), header);
         }
     }
 }

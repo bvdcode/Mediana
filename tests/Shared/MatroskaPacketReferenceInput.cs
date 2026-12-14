@@ -59,9 +59,10 @@ namespace Mediana.Tests
             await using EbmlElementTestSource source = new(bytes) { MaximumRead = 7 };
             (MatroskaHeader header, EbmlElement segment, MatroskaSegmentInfo info, IReadOnlyList<MatroskaTrack> tracks) =
                 await ReadMetadataAsync(source, allocator);
-            using (MatroskaPacketIndex index = await MatroskaPacketIndexBuilder.ReadAsync(source, allocator, segment, tracks, Options, Limits, header.MaximumSizeWidth))
+            MatroskaCodecConfiguration[] configurations = await ReadCodecsAsync(source, allocator, tracks);
+            using (MatroskaPacketIndex index = await MatroskaPacketIndexBuilder.ReadAsync(source, allocator, segment, tracks,
+                Options, Limits, header.MaximumSizeWidth, configurations: configurations))
             {
-                IReadOnlyList<MatroskaCodecConfiguration> configurations = await ReadCodecsAsync(source, allocator, tracks, index);
                 using MatroskaPacketSource packets = new(source, allocator, index, tracks, configurations, info.TimestampScale, Options);
                 int audioStream = configurations.Single(configuration => configuration.Stream.Kind == MediaKind.Audio).Stream.StreamIndex;
                 EncodedStreamInfo audio = configurations[audioStream].Stream;

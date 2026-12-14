@@ -94,6 +94,7 @@ namespace Mediana.Tests
             byte[][] blocks = frames.Select((bytes, index) => Block(timestamp: checked((short)Math.Round(
                 index * first.SamplesPerFrame * 1000.0 / first.SampleRate)), payload: bytes)).ToArray();
             byte[] data = File(first, Cluster(Unsigned(0xE7, 0), blocks.SelectMany(value => value).ToArray()));
+            await MatroskaAudioIndexReadTests.VerifyUnlacedReadsAsync(data);
             MediaBufferAllocator allocator = new(1024 * 1024);
             await using EbmlElementTestSource source = new(data) { MaximumRead = 3 };
             await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator))
@@ -242,7 +243,7 @@ namespace Mediana.Tests
             byte[] data = File(Ac3FrameHeader.Read(frame), Cluster(Unsigned(0xE7, 0), Block(payload: frame)));
             MediaBufferAllocator allocator = new(1024 * 1024);
             await using EbmlElementTestSource gated = new(data)
-            { ReadGate = new TaskCompletionSource().Task, ReadGateOffset = data.Length - frame.Length };
+            { MaximumRead = 1, ReadGate = new TaskCompletionSource().Task, ReadGateOffset = data.Length - frame.Length };
             using CancellationTokenSource cancellation = new();
             Task<MatroskaReader> pending = MatroskaReader.OpenAsync(gated, allocator, cancellationToken: cancellation.Token).AsTask();
             Assert.False(pending.IsCompleted); await cancellation.CancelAsync();

@@ -3,5 +3,6 @@
 
 namespace Mediana.Containers.Matroska
 {
-    internal readonly record struct MatroskaBlockGroup(EbmlElement Block, bool HasReferences, MatroskaBlockExtensions Extensions);
+    internal readonly record struct MatroskaBlockGroup(EbmlElement Block, MatroskaBlockHeader Header,
+        bool HasReferences, MatroskaBlockExtensions Extensions);
 }

@@ -28,11 +28,12 @@ namespace Mediana.Containers.Matroska
             bool success = false;
             try
             {
-                index = await MatroskaPacketIndexBuilder.ReadAsync(source, allocator, segment, tracks,
-                    options.IndexOptions, options.MetadataLimits, header.MaximumSizeWidth, cancellationToken, documentEndVerified: true).ConfigureAwait(false);
-                IReadOnlyList<MatroskaCodecConfiguration> configurations = await MatroskaCodecReader.ReadAsync(
-                    source, allocator, tracks, index, options.MaxCodecConfigurationBytes,
+                MatroskaCodecConfiguration[] configurations = await MatroskaCodecReader.ReadDeclaredAsync(
+                    source, allocator, tracks, options.MaxCodecConfigurationBytes,
                     options.MaxTotalCodecConfigurationBytes, cancellationToken).ConfigureAwait(false);
+                index = await MatroskaPacketIndexBuilder.ReadAsync(source, allocator, segment, tracks,
+                    options.IndexOptions, options.MetadataLimits, header.MaximumSizeWidth, cancellationToken,
+                    documentEndVerified: true, configurations: configurations).ConfigureAwait(false);
                 IReadOnlyList<MatroskaTrackInfo> descriptions = Array.AsReadOnly(tracks.Select((track, stream) =>
                     new MatroskaTrackInfo(track, configurations[stream].Stream)).ToArray());
                 ContainerInfo commonInfo = CreateInfo(metadata, descriptions, index, header.DocumentType);

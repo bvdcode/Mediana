@@ -8,7 +8,7 @@ using Mediana.Core.Memory;
 
 namespace Mediana.Containers.Matroska
 {
-    /// <summary>Append-only native index storage. Pages share one cumulative index budget.
+    /// <summary>Paged native index storage. Pages share one cumulative index budget.
     /// Operations and disposal are sequential; values contain no managed references.</summary>
     internal class MatroskaIndexTable<T>(MatroskaIndexBudget budget) : IDisposable where T : unmanaged
     {
@@ -58,7 +58,11 @@ namespace Mediana.Containers.Matroska
             Count++;
         }
 
-        public T Get(int index)
+        public T Get(int index) => Entry(index);
+
+        public void Set(int index, T value) => Entry(index) = value;
+
+        private ref T Entry(int index)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -77,7 +81,7 @@ namespace Mediana.Containers.Matroska
                 page = GrowthPages + tail / MaximumPageEntries;
                 offset = tail % MaximumPageEntries;
             }
-            return MemoryMarshal.Cast<byte, T>(pages[page].Memory.Span)[offset];
+            return ref MemoryMarshal.Cast<byte, T>(pages[page].Memory.Span)[offset];
         }
 
         public void Dispose()

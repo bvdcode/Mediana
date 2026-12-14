@@ -28,7 +28,7 @@ namespace Mediana.Containers.Matroska
                 {
                     token.ThrowIfCancellationRequested();
                     MatroskaPacketAddress address = index.Locate(stream, packet);
-                    MatroskaPacketTiming timing = GetTiming(address);
+                    MatroskaPacketTiming timing = GetTiming(address, packet);
                     MatroskaAudioFrameTiming audio = audioTiming.Get(stream, packet)!.Value;
                     MediaTimestamp timestamp = timing.PresentationTime!.Value;
                     MediaTimestamp? expected = audio.IsDependent ? independent : next;

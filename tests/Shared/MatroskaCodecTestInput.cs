@@ -22,16 +22,11 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(131072);
             await using EbmlElementTestSource source = new(data) { MaximumRead = 1 };
             MatroskaTrack track = AudioTrack(asc);
-            using (MatroskaPacketIndex index = await BuildAsync(source, allocator, [track]))
-            {
-                long retained = allocator.AllocatedBytes;
-                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(source, allocator, [track], index);
-                Require(result.Count == 1 && result[0].Stream.Configuration.Span.SequenceEqual(asc));
-                Require(result[0].Stream.Format == StreamFormats.Aac && result[0].FrameDuration == AacStream().FrameDuration);
-                Require(allocator.AllocatedBytes == retained);
-                data.AsSpan((int)track.CodecPrivate!.Value.DataOffset, asc.Length).Clear();
-                Require(result[0].Stream.Configuration.Span.SequenceEqual(asc));
-            }
+            MatroskaCodecConfiguration[] aac = await ReadCodecsAsync(source, allocator, [track]);
+            Require(aac.Length == 1 && aac[0].Stream.Configuration.Span.SequenceEqual(asc));
+            Require(aac[0].Stream.Format == StreamFormats.Aac && aac[0].FrameDuration == AacStream().FrameDuration);
+            data.AsSpan((int)track.CodecPrivate!.Value.DataOffset, asc.Length).Clear();
+            Require(aac[0].Stream.Configuration.Span.SequenceEqual(asc));
             Require(allocator.AllocatedBytes == 0 && !source.IsDisposed);
 
             foreach (MatroskaTrack native in new[]
@@ -44,8 +39,7 @@ namespace Mediana.Tests
             })
             {
                 await using EbmlElementTestSource nativeSource = new(Data(asc));
-                using MatroskaPacketIndex nativeIndex = await BuildAsync(nativeSource, allocator, [native]);
-                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(nativeSource, allocator, [native], nativeIndex);
+                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(nativeSource, allocator, [native]);
                 Require(result[0].Stream.CodecId == native.CodecId);
                 Require(result[0].Stream.Format == MatroskaStreamFormats.StoredFrames);
                 Require(result[0].Stream.Configuration.Span.SequenceEqual(asc) && result[0].FrameDuration is null);
@@ -54,8 +48,7 @@ namespace Mediana.Tests
             await using (EbmlElementTestSource emptySource = new(Data([])))
             {
                 MatroskaTrack empty = AudioTrack([]) with { CodecId = "A_MPEG/L2", CodecPrivate = null };
-                using MatroskaPacketIndex emptyIndex = await BuildAsync(emptySource, allocator, [empty]);
-                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(emptySource, allocator, [empty], emptyIndex);
+                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(emptySource, allocator, [empty]);
                 Require(result[0].Stream.Configuration.IsEmpty && result[0].Stream.Format == MatroskaStreamFormats.StoredFrames);
             }
             Require(allocator.AllocatedBytes == 0);
@@ -64,8 +57,7 @@ namespace Mediana.Tests
             await using (EbmlElementTestSource opusSource = new(Data(opusHeader)))
             {
                 MatroskaTrack opus = AudioTrack(opusHeader) with { CodecId = "A_OPUS" };
-                using MatroskaPacketIndex opusIndex = await BuildAsync(opusSource, allocator, [opus]);
-                IReadOnlyList<MatroskaCodecConfiguration> mapped = await ReadCodecsAsync(opusSource, allocator, [opus], opusIndex);
+                IReadOnlyList<MatroskaCodecConfiguration> mapped = await ReadCodecsAsync(opusSource, allocator, [opus]);
                 Require(mapped[0].Stream.CodecId == OpusConfiguration.CodecId && mapped[0].Stream.Format == StreamFormats.Opus);
                 Require(mapped[0].Stream.Configuration.Span.SequenceEqual(opusHeader));
             }
@@ -80,10 +72,9 @@ namespace Mediana.Tests
                 await using EbmlElementTestSource independent = new(Data([]));
                 MatroskaTrack trackWithoutConfiguration = AudioTrack([]) with
                 { CodecId = nativeId, CodecPrivate = new(0x63A2, -1, long.MaxValue) };
-                using MatroskaPacketIndex emptyIndex = await BuildAsync(independent, allocator, [trackWithoutConfiguration]);
                 long readCalls = independent.ReadCalls;
                 IReadOnlyList<MatroskaCodecConfiguration> mapped = await ReadCodecsAsync(independent, allocator,
-                    [trackWithoutConfiguration], emptyIndex, 1, 1);
+                    [trackWithoutConfiguration], 1, 1);
                 Require(mapped[0].Stream.CodecId == codecId && mapped[0].Stream.Format == format);
                 Require(mapped[0].Stream.Configuration.IsEmpty && mapped[0].FrameDuration is null);
                 Require(independent.ReadCalls == readCalls);
@@ -95,14 +86,16 @@ namespace Mediana.Tests
             data = Data([], Cluster(Unsigned(0xE7, 0), Block(payload: frame)));
             await using EbmlElementTestSource mpegSource = new(data) { MaximumRead = 2 };
             MatroskaTrack mpeg = AudioTrack([]) with { CodecId = "A_MPEG/L3", CodecPrivate = new(0x63A2, -1, long.MaxValue) };
-            using (MatroskaPacketIndex index = await BuildAsync(mpegSource, allocator, [mpeg]))
+            MatroskaCodecConfiguration[] mpegStreams = await ReadCodecsAsync(mpegSource, allocator, [mpeg], 4, 4);
+            using (MatroskaPacketIndex index = await MatroskaPacketIndexBuilder.ReadAsync(mpegSource, allocator,
+                new(0x18538067, 0, data.Length), [mpeg], Options, Limits, configurations: mpegStreams))
             {
-                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(mpegSource, allocator, [mpeg], index, 4, 4);
-                Require(result[0].Stream.Format == StreamFormats.Mp3 && result[0].Stream.Configuration.Span.SequenceEqual(frame.AsSpan(0, 4)));
-                result[0].ValidatePacket(frame);
+                Require(index.GetPacketCount(0) == 1);
+                Require(mpegStreams[0].Stream.Format == StreamFormats.Mp3 && mpegStreams[0].Stream.Configuration.Span.SequenceEqual(frame.AsSpan(0, 4)));
+                mpegStreams[0].ValidatePacket(frame);
                 byte[] changed = new byte[417];
                 new byte[] { 0xFF, 0xFB, 0x90, 0xC0 }.CopyTo(changed, 0);
-                await RejectAsync<NotSupportedException>(() => { result[0].ValidatePacket(changed); return Task.CompletedTask; });
+                await RejectAsync<NotSupportedException>(() => { mpegStreams[0].ValidatePacket(changed); return Task.CompletedTask; });
             }
             Require(allocator.AllocatedBytes == 0);
             await VerifyFfv1BitmapMappingAsync(allocator);
@@ -120,9 +113,8 @@ namespace Mediana.Tests
             };
             await using (EbmlElementTestSource source = new(Data(privateData)) { MaximumRead = 1 })
             {
-                using MatroskaPacketIndex index = await BuildAsync(source, allocator, [track]);
                 long retained = allocator.AllocatedBytes;
-                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(source, allocator, [track], index);
+                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(source, allocator, [track]);
                 EncodedStreamInfo stream = result[0].Stream;
                 Require(stream.CodecId == Ffv1StreamConfiguration.CodecId && stream.Format == StreamFormats.Ffv1);
                 Require(stream.CodecFourCc == 0x31564646);
@@ -138,8 +130,7 @@ namespace Mediana.Tests
             "XVID"u8.CopyTo(otherCodec.AsSpan(16));
             await using (EbmlElementTestSource source = new(Data(otherCodec)))
             {
-                using MatroskaPacketIndex index = await BuildAsync(source, allocator, [track]);
-                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(source, allocator, [track], index);
+                IReadOnlyList<MatroskaCodecConfiguration> result = await ReadCodecsAsync(source, allocator, [track]);
                 Require(result[0].Stream.Format == MatroskaStreamFormats.StoredFrames &&
                     result[0].Stream.Configuration.Span.SequenceEqual(otherCodec));
             }
@@ -178,21 +169,18 @@ namespace Mediana.Tests
         {
             MediaBufferAllocator allocator = new(131072);
             await using EbmlElementTestSource source = new(data) { MaximumRead = 1 };
-            using (MatroskaPacketIndex index = await BuildAsync(source, allocator, tracks))
+            bool failed = false;
+            try
             {
-                long before = allocator.AllocatedBytes;
-                bool failed = false;
-                try
-                {
-                    await ReadCodecsAsync(source, allocator, tracks, index, maximumBytes, maximumTotalBytes);
-                }
-                catch (Exception exception) when (exception is InvalidDataException or NotSupportedException)
-                {
-                    failed = true;
-                }
-                Require(failed && allocator.AllocatedBytes == before && !source.IsDisposed);
+                MatroskaCodecConfiguration[] streams = await ReadCodecsAsync(source, allocator, tracks, maximumBytes, maximumTotalBytes);
+                using MatroskaPacketIndex index = await MatroskaPacketIndexBuilder.ReadAsync(source, allocator,
+                    new(0x18538067, 0, data.Length), tracks, Options, Limits, configurations: streams);
             }
-            Require(allocator.AllocatedBytes == 0);
+            catch (Exception exception) when (exception is InvalidDataException or NotSupportedException)
+            {
+                failed = true;
+            }
+            Require(failed && allocator.AllocatedBytes == 0 && !source.IsDisposed);
         }
 
         public static async Task VerifyResourcesAsync()
@@ -202,22 +190,18 @@ namespace Mediana.Tests
             TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             await using EbmlElementTestSource source = new(data) { ReadGate = gate.Task, ReadGateOffset = 0 };
             MediaBufferAllocator allocator = new(16384);
-            using (MatroskaPacketIndex index = new(allocator, [AudioTrack(asc)], Options))
-            {
-                index.Complete();
-                using CancellationTokenSource cancellation = new();
-                Task<IReadOnlyList<MatroskaCodecConfiguration>> pending = ReadCodecsAsync(source, allocator, [AudioTrack(asc)], index,
-                    token: cancellation.Token).AsTask();
-                Require(!pending.IsCompleted && allocator.AllocatedBytes == 2);
-                await cancellation.CancelAsync();
-                await RejectAsync<OperationCanceledException>(async () => { await pending; });
-                Require(allocator.AllocatedBytes == 0 && !source.IsDisposed);
-                gate.SetResult();
-                Require((await ReadCodecsAsync(source, allocator, [AudioTrack(asc)], index)).Count == 1);
-                MediaBufferAllocator tiny = new(1);
-                await RejectAsync<MediaMemoryLimitException>(async () => { await ReadCodecsAsync(source, tiny, [AudioTrack(asc)], index); });
-                Require(tiny.AllocatedBytes == 0);
-            }
+            using CancellationTokenSource cancellation = new();
+            Task<MatroskaCodecConfiguration[]> pending = ReadCodecsAsync(source, allocator, [AudioTrack(asc)],
+                token: cancellation.Token).AsTask();
+            Require(!pending.IsCompleted && allocator.AllocatedBytes == 2);
+            await cancellation.CancelAsync();
+            await RejectAsync<OperationCanceledException>(async () => { await pending; });
+            Require(allocator.AllocatedBytes == 0 && !source.IsDisposed);
+            gate.SetResult();
+            Require((await ReadCodecsAsync(source, allocator, [AudioTrack(asc)])).Length == 1);
+            MediaBufferAllocator tiny = new(1);
+            await RejectAsync<MediaMemoryLimitException>(async () => { await ReadCodecsAsync(source, tiny, [AudioTrack(asc)]); });
+            Require(tiny.AllocatedBytes == 0);
         }
     }
 }

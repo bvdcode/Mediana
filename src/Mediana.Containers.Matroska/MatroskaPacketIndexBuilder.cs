@@ -11,7 +11,7 @@ namespace Mediana.Containers.Matroska
         public static async ValueTask<MatroskaPacketIndex> ReadAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, EbmlElement segment, IReadOnlyList<MatroskaTrack> tracks,
             MatroskaIndexOptions options, MatroskaMetadataLimits metadataLimits, int maximumSizeWidth = 8,
-            CancellationToken token = default, bool documentEndVerified = false)
+            CancellationToken token = default, bool documentEndVerified = false, MatroskaCodecConfiguration[]? configurations = null)
         {
             options.Validate();
             if (segment.Id != 0x18538067)
@@ -21,18 +21,28 @@ namespace Mediana.Containers.Matroska
             token.ThrowIfCancellationRequested();
             MatroskaElementBudget elementBudget = new(metadataLimits.MaximumElements);
             using MatroskaSegmentReader segments = new(source, allocator, maximumSizeWidth, elementBudget);
-            using MatroskaMetadataReader metadata = new(source, allocator, metadataLimits, maximumSizeWidth, elementBudget);
-            using MatroskaBlockReader blocks = new(source, allocator, options);
             MatroskaPacketIndex index = new(allocator, tracks, options);
             bool success = false;
             try
             {
+                MatroskaAudioTimingBuilder?[]? audio = configurations is null ? null : index.CreateAudioBuilders(configurations, token);
+                int prefixBytes = 0;
+                if (audio is not null)
+                {
+                    foreach (MatroskaAudioTimingBuilder? builder in audio)
+                    {
+                        prefixBytes = Math.Max(prefixBytes, builder?.PrefixBytes ?? 0);
+                    }
+                }
+                using MatroskaBlockReader blocks = new(source, allocator, options, prefixBytes);
+                using MatroskaMetadataReader metadata = new(source, allocator, metadataLimits, maximumSizeWidth,
+                    elementBudget, blocks.HeaderWindowBytes);
                 long offset = segment.DataOffset;
                 while (await segments.ReadChildAsync(segment, offset, token).ConfigureAwait(false) is EbmlElement child)
                 {
                     if (child.Id == 0x1F43B675)
                     {
-                        await ReadClusterAsync(metadata, blocks, index, child, options.VerifyClusterChecksums, token).ConfigureAwait(false);
+                        await ReadClusterAsync(metadata, blocks, index, audio, child, options.VerifyClusterChecksums, token).ConfigureAwait(false);
                     }
                     offset = child.EndOffset!.Value;
                 }
@@ -41,6 +51,17 @@ namespace Mediana.Containers.Matroska
                     await segments.VerifyDocumentEndAsync(segment, token).ConfigureAwait(false);
                 }
                 token.ThrowIfCancellationRequested();
+                if (audio is not null)
+                {
+                    for (int stream = 0; stream < audio.Length; stream++)
+                    {
+                        if (audio[stream] is MatroskaAudioTimingBuilder builder)
+                        {
+                            index.AudioTiming!.SetMetadata(stream, builder.Complete());
+                            configurations![stream] = builder.Configuration;
+                        }
+                    }
+                }
                 index.Complete();
                 success = true;
                 return index;
@@ -55,7 +76,8 @@ namespace Mediana.Containers.Matroska
         }
 
         private static async ValueTask ReadClusterAsync(MatroskaMetadataReader metadata, MatroskaBlockReader blocks,
-            MatroskaPacketIndex index, EbmlElement cluster, bool verifyChecksum, CancellationToken token)
+            MatroskaPacketIndex index, MatroskaAudioTimingBuilder?[]? audio, EbmlElement cluster,
+            bool verifyChecksum, CancellationToken token)
         {
             ulong? timestamp = null;
             long offset = cluster.DataOffset;
@@ -71,13 +93,12 @@ namespace Mediana.Containers.Matroska
                         timestamp = await metadata.ReadUnsignedAsync(child, 0, token).ConfigureAwait(false);
                         break;
                     case 0xA3:
-                        MatroskaBlockHeader simple = await blocks.ReadAsync(child, token).ConfigureAwait(false);
-                        index.AddBlock(child, simple, blocks, false, default);
+                        MatroskaBlockHeader header = await blocks.ReadAsync(child, token, metadata.GetDataPrefix(child)).ConfigureAwait(false);
+                        await AddBlockAsync(new(child, header, false, default)).ConfigureAwait(false);
                         break;
                     case 0xA0:
-                        MatroskaBlockGroup group = await MatroskaBlockGroupReader.ReadAsync(metadata, child, token).ConfigureAwait(false);
-                        MatroskaBlockHeader header = await blocks.ReadAsync(group.Block, token).ConfigureAwait(false);
-                        index.AddBlock(group.Block, header, blocks, group.HasReferences, group.Extensions);
+                        MatroskaBlockGroup group = await MatroskaBlockGroupReader.ReadAsync(metadata, blocks, child, token).ConfigureAwait(false);
+                        await AddBlockAsync(group).ConfigureAwait(false);
                         break;
                 }
                 offset = child.EndOffset!.Value;
@@ -87,6 +108,14 @@ namespace Mediana.Containers.Matroska
                 throw new InvalidDataException("A Matroska Cluster requires a Timestamp.");
             }
             index.AddCluster(required);
+
+            ValueTask AddBlockAsync(MatroskaBlockGroup group)
+            {
+                int stream = index.AddBlock(group.Block, group.Header, blocks, group.HasReferences, group.Extensions);
+                return audio?[stream] is MatroskaAudioTimingBuilder builder
+                    ? builder.AddBlockAsync(blocks, group.Header.FrameCount, group.Extensions.DiscardPaddingNanoseconds, token)
+                    : ValueTask.CompletedTask;
+            }
         }
     }
 }
