@@ -243,15 +243,22 @@ namespace Mediana.Codecs.H264
         {
             if (Layout.MacroblockAdaptiveFrameField)
             {
-                return MappedPredictedMode(x, y, constrained);
+                (int left, int top) = MappedBlockIndices(0, x, y);
+                return left < 0 || top < 0 ? 2 : PredictedModeFromBlocks(left, top, constrained);
             }
             if (!IsInCurrentSlice(x - 1, y) || !IsInCurrentSlice(x, y - 1))
             {
                 return 2;
             }
             int index = BlockIndex(0, x, y);
-            int left = Modes[index - 1] & 127;
-            int top = Modes[index - Width / 4] & 127;
+            return PredictedModeFromBlocks(index - 1, index - Width / 4, constrained);
+        }
+
+        private int PredictedModeFromBlocks(int leftIndex, int topIndex, bool constrained)
+        {
+            Span<byte> modes = Modes;
+            int left = modes[leftIndex] & 127;
+            int top = modes[topIndex] & 127;
             if (left == 127 || top == 127 || (constrained && (left == InterMode || top == InterMode)))
             {
                 return 2;

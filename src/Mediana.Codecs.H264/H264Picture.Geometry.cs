@@ -34,47 +34,48 @@ namespace Mediana.Codecs.H264
             return Grid.Neighbour(address, (x & (width - 1)) + offsetX, (y & (height - 1)) + offsetY, width, height, FirstMacroblock, owners: SliceOwners);
         }
 
-        private int NeighbourBlockIndex(int plane, H264NeighbourLocation neighbour)
+        private (int Left, int Top) MappedBlockIndices(int plane, int x, int y)
         {
-            (int x, int y) = Grid.Position(neighbour.Address);
-            return BlockIndex(plane, x / HorizontalScale(plane) + neighbour.X, y / VerticalScale(plane) + neighbour.Y);
+            // Block metadata uses logical macroblock rows for both frame and field coding.
+            // Only a crossing into another macroblock can change the row mapping or slice.
+            int left = (x * HorizontalScale(plane) & 15) != 0
+                ? BlockIndex(plane, x - 1, y)
+                : ExternalBlockIndex(plane, x, y, -1, 0);
+            int top = (y * VerticalScale(plane) & 15) != 0
+                ? BlockIndex(plane, x, y - 1)
+                : ExternalBlockIndex(plane, x, y, 0, -1);
+            return (left, top);
+        }
+
+        private int ExternalBlockIndex(int plane, int x, int y, int dx, int dy)
+        {
+            if (Neighbour(plane, x, y, dx, dy) is not H264NeighbourLocation neighbour)
+            {
+                return -1;
+            }
+            (int originX, int originY) = Grid.Position(neighbour.Address);
+            return BlockIndex(plane, originX / HorizontalScale(plane) + neighbour.X,
+                originY / VerticalScale(plane) + neighbour.Y);
         }
 
         private int MappedNeighbourCount(int plane, int x, int y)
         {
-            H264NeighbourLocation? left = Neighbour(plane, x, y, -1, 0);
-            H264NeighbourLocation? top = Neighbour(plane, x, y, 0, -1);
+            (int left, int top) = MappedBlockIndices(plane, x, y);
             Span<byte> counts = Counts(plane);
-            int leftCount = left is H264NeighbourLocation l ? counts[NeighbourBlockIndex(plane, l)] : 0;
-            int topCount = top is H264NeighbourLocation t ? counts[NeighbourBlockIndex(plane, t)] : 0;
-            return left is null ? topCount : top is null ? leftCount : (leftCount + topCount + 1) >> 1;
+            if (left < 0)
+            {
+                return top < 0 ? 0 : counts[top];
+            }
+            return top < 0 ? counts[left] : (counts[left] + counts[top] + 1) >> 1;
         }
 
         public int MappedCodedBlockContext(int plane, int x, int y, bool intra)
         {
-            int unavailable = intra ? 1 : 0;
-            H264NeighbourLocation? left = Neighbour(plane, x, y, -1, 0);
-            H264NeighbourLocation? top = Neighbour(plane, x, y, 0, -1);
+            (int left, int top) = MappedBlockIndices(plane, x, y);
             Span<byte> counts = Counts(plane);
-            int leftFlag = left is H264NeighbourLocation l ? (counts[NeighbourBlockIndex(plane, l)] != 0 ? 1 : 0) : unavailable;
-            int topFlag = top is H264NeighbourLocation t ? (counts[NeighbourBlockIndex(plane, t)] != 0 ? 1 : 0) : unavailable;
-            return leftFlag + 2 * topFlag;
-        }
-
-        private int MappedPredictedMode(int x, int y, bool constrained)
-        {
-            if (Neighbour(0, x, y, -1, 0) is not H264NeighbourLocation left ||
-                Neighbour(0, x, y, 0, -1) is not H264NeighbourLocation top)
-            {
-                return 2;
-            }
-            int leftMode = Modes[NeighbourBlockIndex(0, left)] & 127;
-            int topMode = Modes[NeighbourBlockIndex(0, top)] & 127;
-            if (leftMode == 127 || topMode == 127 || (constrained && (leftMode == InterMode || topMode == InterMode)))
-            {
-                return 2;
-            }
-            return Math.Min(leftMode == InterMode ? 2 : leftMode, topMode == InterMode ? 2 : topMode);
+            bool leftCoded = left < 0 ? intra : counts[left] != 0;
+            bool topCoded = top < 0 ? intra : counts[top] != 0;
+            return (leftCoded ? 1 : 0) | (topCoded ? 2 : 0);
         }
 
         private (bool HasTop, bool HasLeft, TSample? Corner) ReadMappedNeighbours<TSample>(int plane, int x, int y,
