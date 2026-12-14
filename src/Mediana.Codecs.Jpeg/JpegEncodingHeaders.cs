@@ -4,6 +4,8 @@
 using Mediana.Core.Video;
 using Mediana.Formats.Color;
 
+using Mediana.Formats.Jpeg;
+
 namespace Mediana.Codecs.Jpeg
 {
     internal static class JpegEncodingHeaders
@@ -53,12 +55,12 @@ namespace Mediana.Codecs.Jpeg
                 }
                 return;
             }
-            WriteHuffman(output, 0, JpegEncodingTables.LumaDcCounts, JpegEncodingTables.DcSymbols);
-            WriteHuffman(output, 16, JpegEncodingTables.LumaAcCounts, JpegEncodingTables.LumaAcSymbols);
+            WriteHuffman(output, 0, JpegStandardTables.LumaDcCounts, JpegStandardTables.DcSymbols);
+            WriteHuffman(output, 16, JpegStandardTables.LumaAcCounts, JpegStandardTables.LumaAcSymbols);
             if (!monochrome)
             {
-                WriteHuffman(output, 1, JpegEncodingTables.ChromaDcCounts, JpegEncodingTables.DcSymbols);
-                WriteHuffman(output, 17, JpegEncodingTables.ChromaAcCounts, JpegEncodingTables.ChromaAcSymbols);
+                WriteHuffman(output, 1, JpegStandardTables.ChromaDcCounts, JpegStandardTables.DcSymbols);
+                WriteHuffman(output, 17, JpegStandardTables.ChromaAcCounts, JpegStandardTables.ChromaAcSymbols);
             }
         }
 
