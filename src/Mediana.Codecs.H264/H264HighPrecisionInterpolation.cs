@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.Intrinsics.X86;
+
 namespace Mediana.Codecs.H264
 {
-    internal static class H264HighPrecisionInterpolation
+    internal static partial class H264HighPrecisionInterpolation
     {
         private const int LumaBlockSize = 16;
         private const int ChromaBlockSize = 8;
@@ -26,11 +28,43 @@ namespace Mediana.Codecs.H264
         private static void LumaTile(ReadOnlySpan<ushort> samples, int stride, int columns, int rows, long x, long y,
             int dx, int dy, int width, int height, int outputStride, Span<ushort> output, int maximum)
         {
+            if (x >= 2 && x <= columns - width - 3 && y >= 2 && y <= rows - height - 3)
+            {
+                PredictLuma(samples[(((int)y - 2) * stride + (int)x - 2)..], stride, dx, dy,
+                    width, height, outputStride, output, maximum);
+                return;
+            }
+            LumaBorder(samples, stride, columns, rows, x, y, dx, dy, width, height, outputStride, output, maximum);
+        }
+
+        private static void LumaBorder(ReadOnlySpan<ushort> samples, int stride, int columns, int rows, long x, long y,
+            int dx, int dy, int width, int height, int outputStride, Span<ushort> output, int maximum)
+        {
             int patchStride = width + FilterPadding;
             Span<ushort> patch = stackalloc ushort[(LumaBlockSize + FilterPadding) * (LumaBlockSize + FilterPadding)];
             H264BorderExtension.Copy(samples, stride, columns, rows, x - 2, y - 2, patchStride, height + FilterPadding, patch);
-            Span<int> horizontal = stackalloc int[LumaBlockSize * (LumaBlockSize + FilterPadding)];
+            PredictLuma(patch, patchStride, dx, dy, width, height, outputStride, output, maximum);
+        }
+
+        private static void PredictLuma(ReadOnlySpan<ushort> patch, int stride, int dx, int dy,
+            int width, int height, int outputStride, Span<ushort> output, int maximum)
+        {
+            if (Avx2.IsSupported && width is 8 or 16)
+            {
+                for (int left = 0; left < width; left += 8)
+                {
+                    LumaEight(patch[left..], stride, dx, dy, height, outputStride, output[left..], maximum);
+                }
+                return;
+            }
+            LumaScalar(patch, stride, dx, dy, width, height, outputStride, output, maximum);
+        }
+
+        private static void LumaScalar(ReadOnlySpan<ushort> patch, int patchStride, int dx, int dy,
+            int width, int height, int outputStride, Span<ushort> output, int maximum)
+        {
             bool diagonal = dx != 0 && dy != 0 && (dx == 2 || dy == 2);
+            Span<int> horizontal = diagonal ? stackalloc int[width * (height + FilterPadding)] : [];
             if (diagonal)
             {
                 for (int row = 0; row < height + 5; row++)
@@ -110,9 +144,31 @@ namespace Mediana.Codecs.H264
         private static void ChromaTile(ReadOnlySpan<ushort> samples, int stride, int columns, int rows, long x, long y,
             int dx, int dy, int width, int height, int outputStride, Span<ushort> output)
         {
+            if (x >= 0 && x < columns - width && y >= 0 && y < rows - height)
+            {
+                PredictChroma(samples[((int)y * stride + (int)x)..], stride, dx, dy, width, height, outputStride, output);
+                return;
+            }
+            ChromaBorder(samples, stride, columns, rows, x, y, dx, dy, width, height, outputStride, output);
+        }
+
+        private static void ChromaBorder(ReadOnlySpan<ushort> samples, int stride, int columns, int rows, long x, long y,
+            int dx, int dy, int width, int height, int outputStride, Span<ushort> output)
+        {
             int patchStride = width + 1;
             Span<ushort> patch = stackalloc ushort[(ChromaBlockSize + 1) * (ChromaBlockSize + 1)];
             H264BorderExtension.Copy(samples, stride, columns, rows, x, y, patchStride, height + 1, patch);
+            PredictChroma(patch, patchStride, dx, dy, width, height, outputStride, output);
+        }
+
+        private static void PredictChroma(ReadOnlySpan<ushort> patch, int patchStride, int dx, int dy,
+            int width, int height, int outputStride, Span<ushort> output)
+        {
+            if (Avx2.IsSupported && width == 8)
+            {
+                ChromaEight(patch, patchStride, dx, dy, height, outputStride, output);
+                return;
+            }
             int a = (8 - dx) * (8 - dy);
             int b = dx * (8 - dy);
             int c = (8 - dx) * dy;
