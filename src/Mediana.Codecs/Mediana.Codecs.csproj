@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Mediana.Codecs.Aac" />
     <InternalsVisibleTo Include="Mediana.Codecs.Mp2" />
     <InternalsVisibleTo Include="Mediana.Codecs.G722" />
     <InternalsVisibleTo Include="Mediana.Codecs.G726" />

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.CompilerServices;
+using Mediana.Codecs.Entropy;
 
 namespace Mediana.Codecs.Aac
 {
@@ -9,8 +10,8 @@ namespace Mediana.Codecs.Aac
     {
         public static int ReadScaleFactor(ref AacBitReader bits)
         {
-            int entry = AacHuffmanLookup.Lookup(AacHuffmanLookup.Get(0), bits.PeekWord());
-            bits.Skip(entry & 31);
+            int entry = HuffmanPrefixTable.Lookup(AacHuffmanLookup.Get(0), bits.PeekWord());
+            bits.Skip(entry & HuffmanPrefixTable.LengthMask);
             return (entry >> 5) - 60;
         }
 
@@ -26,12 +27,9 @@ namespace Mediana.Codecs.Aac
                 }
                 for (int index = 0; index < values.Length; index += 4)
                 {
-                    int entry = AacHuffmanLookup.Lookup(table, bits.PeekWord());
-                    bits.Skip(entry & 31);
-                    values[index] = entry << 12 >> 28;
-                    values[index + 1] = entry << 8 >> 28;
-                    values[index + 2] = entry << 4 >> 28;
-                    values[index + 3] = entry >> 28;
+                    int entry = HuffmanPrefixTable.Lookup(table, bits.PeekWord());
+                    bits.Skip(entry & HuffmanPrefixTable.LengthMask);
+                    HuffmanPrefixTable.UnpackQuad(entry, values[index..]);
                 }
                 return;
             }
@@ -41,11 +39,10 @@ namespace Mediana.Codecs.Aac
             }
             for (int index = 0; index < values.Length; index += 2)
             {
-                int entry = AacHuffmanLookup.Lookup(table, bits.PeekWord());
-                bits.Skip(entry & 31);
-                int first = entry << 8 >> 24;
-                int second = entry >> 24;
-                if ((entry & AacHuffmanLookup.Escape) != 0)
+                int entry = HuffmanPrefixTable.Lookup(table, bits.PeekWord());
+                bits.Skip(entry & HuffmanPrefixTable.LengthMask);
+                (int first, int second) = HuffmanPrefixTable.UnpackPair(entry);
+                if ((entry & HuffmanPrefixTable.Escape) != 0)
                 {
                     first = ReadEscape(ref bits, first);
                     second = ReadEscape(ref bits, second);

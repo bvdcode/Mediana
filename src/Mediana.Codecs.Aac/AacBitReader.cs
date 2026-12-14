@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using Mediana.Codecs.Entropy;
 
 namespace Mediana.Codecs.Aac
 {
@@ -33,24 +33,7 @@ namespace Mediana.Codecs.Aac
         public readonly int Position => position;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly uint PeekWord()
-        {
-            int index = position >> 3;
-            uint word = index <= data.Length - 4
-                ? BinaryPrimitives.ReadUInt32BigEndian(data[index..])
-                : ReadTail(data[index..]);
-            return word << (position & 7);
-        }
-
-        private static uint ReadTail(ReadOnlySpan<byte> tail)
-        {
-            uint word = 0;
-            for (int i = 0; i < tail.Length; i++)
-            {
-                word |= (uint)tail[i] << (24 - i * 8);
-            }
-            return word;
-        }
+        public readonly uint PeekWord() => MsbLookahead.PeekWord(data, position);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Read(int count)
