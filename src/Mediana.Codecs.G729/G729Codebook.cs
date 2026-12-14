@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using static Mediana.Codecs.G729.G729FixedPoint;
 
 namespace Mediana.Codecs.G729
@@ -22,6 +25,9 @@ namespace Mediana.Codecs.G729
             -165, -79, 34, 91, 70, 0
         ];
 
+        private static readonly short[] orderedTaps = CreateOrderedTaps();
+        private static readonly int[] sampleBounds = CreateSampleBounds();
+
         public static void PredictAdaptive(Span<short> history, int offset, int pitch, int fraction)
         {
             int phase = -fraction;
@@ -32,8 +38,14 @@ namespace Mediana.Codecs.G729
                 sample--;
             }
 
+            int i = 0;
+            if (Sse2.IsSupported)
+            {
+                i = PredictAdaptiveBounded(history, offset, sample, phase);
+            }
+
             ReadOnlySpan<short> weights = FractionalPitchWeights;
-            for (int i = 0; i < SubframeSamples; i++)
+            for (; i < SubframeSamples; i++)
             {
                 int center = sample + i;
                 int sum = 0;
@@ -44,6 +56,78 @@ namespace Mediana.Codecs.G729
                 }
                 history[offset + i] = RoundToHighWord(sum);
             }
+        }
+
+        private static int PredictAdaptiveBounded(Span<short> history, int offset, int center, int phase)
+        {
+            const int FilterSize = 2 * InterpolationTaps;
+            Span<short> samples = history.Slice(center - InterpolationTaps + 1, SubframeSamples + FilterSize - 1);
+            int bound = sampleBounds[phase];
+            foreach (short sample in samples)
+            {
+                if (Math.Abs((int)sample) > bound)
+                {
+                    return 0;
+                }
+            }
+
+            int start = phase * FilterSize;
+            ref short tap = ref orderedTaps[start];
+            Vector128<short> first = Vector128.LoadUnsafe(ref tap);
+            Vector128<short> second = Vector128.LoadUnsafe(ref tap, 8);
+            int tail0 = orderedTaps[start + 16];
+            int tail1 = orderedTaps[start + 17];
+            int tail2 = orderedTaps[start + 18];
+            int tail3 = orderedTaps[start + 19];
+            ref short head = ref MemoryMarshal.GetReference(samples);
+            for (int i = 0; i < SubframeSamples; i++)
+            {
+                Vector128<short> a = Vector128.LoadUnsafe(ref head, (nuint)i);
+                Vector128<short> b = Vector128.LoadUnsafe(ref head, (nuint)(i + 8));
+                int dot = Vector128.Sum(Sse2.MultiplyAddAdjacent(a, first) + Sse2.MultiplyAddAdjacent(b, second));
+                dot += samples[i + 16] * tail0 + samples[i + 17] * tail1 +
+                    samples[i + 18] * tail2 + samples[i + 19] * tail3;
+                short value = RoundToHighWord(2 * dot);
+                history[offset + i] = value;
+                if (Math.Abs((int)value) > bound)
+                {
+                    return i + 1;
+                }
+            }
+            return SubframeSamples;
+        }
+
+        private static short[] CreateOrderedTaps()
+        {
+            const int FilterSize = 2 * InterpolationTaps;
+            ReadOnlySpan<short> weights = FractionalPitchWeights;
+            short[] taps = new short[3 * FilterSize];
+            for (int phase = 0; phase < 3; phase++)
+            {
+                Span<short> row = taps.AsSpan(phase * FilterSize, FilterSize);
+                for (int i = 0; i < InterpolationTaps; i++)
+                {
+                    row[InterpolationTaps - i - 1] = weights[3 * i + phase];
+                    row[InterpolationTaps + i] = weights[3 * i + 3 - phase];
+                }
+            }
+            return taps;
+        }
+
+        private static int[] CreateSampleBounds()
+        {
+            const int FilterSize = 2 * InterpolationTaps;
+            int[] bounds = new int[3];
+            for (int phase = 0; phase < bounds.Length; phase++)
+            {
+                int sum = 0;
+                foreach (short tap in orderedTaps.AsSpan(phase * FilterSize, FilterSize))
+                {
+                    sum += Math.Abs((int)tap);
+                }
+                bounds[phase] = int.MaxValue / (2 * sum);
+            }
+            return bounds;
         }
 
         public static void WriteInnovation(int positions, int signs, int pitch, int sharpening, Span<short> innovation)
