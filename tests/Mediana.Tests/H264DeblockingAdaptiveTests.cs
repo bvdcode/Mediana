@@ -104,6 +104,53 @@ namespace Mediana.Tests
             }
         }
 
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void StationaryBlocksPreserveEveryExternalStrength(bool field, bool stationaryNeighbour)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, MbAdaptiveFrameField = true };
+            MediaBufferAllocator allocator = new(256 * 1024);
+            using H264Picture picture = new(sequence, allocator, H264SliceKind.P);
+            using H264Picture past = new(sequence, allocator, H264SliceKind.I);
+            using H264Picture other = new(sequence, allocator, H264SliceKind.I);
+            H264ReferencePicture first = new(past, 0, new(0, 1));
+            H264ReferencePicture second = new(other, 1, new(2, 3));
+            picture.CaptureReferences(0, [second, first], []);
+            picture.CaptureReferences(6, [first, second], []);
+            for (int pair = 0; pair < 8; pair += 2)
+            {
+                picture.Grid.SetFieldPair(pair, field);
+            }
+            for (int address = 0; address < 8; address++)
+            {
+                (int x, int y) = picture.Grid.Position(address);
+                if (stationaryNeighbour || address >= 6)
+                {
+                    picture.MarkStationarySkip(x, y, 1, 0, -1);
+                    continue;
+                }
+                picture.SetMotion(H264ReferenceList.L0, x, y, 16, 16, field ? 2 : 1, 0, 0);
+                for (int row = 0; row < 16; row += 4)
+                {
+                    picture.Modes.Slice(picture.BlockIndex(0, x, y + row), 4).Fill(H264Picture.InterMode);
+                }
+                picture.Modes[picture.BlockIndex(0, x + 12, y)] = 2;
+                picture.Modes[picture.BlockIndex(0, x, y + 12)] = 2;
+                picture.Counts(0)[picture.BlockIndex(0, x + 12, y + 4)] = 1;
+                picture.Counts(0)[picture.BlockIndex(0, x + 4, y + 12)] = 1;
+                picture.MotionX(H264ReferenceList.L0)[picture.BlockIndex(0, x + 12, y + 12)] = 5;
+            }
+
+            H264DeblockingContext context = new(picture, null, null);
+            VerifyDirection(picture, ref context, 6, 4, field, true);
+            VerifyDirection(picture, ref context, 7, 5, field, true);
+            VerifyDirection(picture, ref context, 6, field ? 2 : 3, field, false);
+            VerifyDirection(picture, ref context, 7, field ? 3 : 6, field, false);
+        }
+
         private static void VerifyDirection(H264Picture picture, ref H264DeblockingContext context, int current, int previous, bool field, bool vertical)
         {
             (int x, int y) = picture.Grid.Position(current);
