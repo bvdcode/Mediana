@@ -15,19 +15,18 @@ namespace Mediana
         private readonly long audioWindowTicks;
 
         public LivePlaybackTrack(ContainerInfo info, EncodedStreamInfo stream, IMediaCodec<MediaPacket, T> decoder,
-            IRandomAccessInspector? inspector, LivePlaybackOptions options)
+            LiveVideoRecovery? recovery, LivePlaybackOptions options)
         {
             Stream = stream;
             audioWindowTicks = options.AudioBufferDuration.Ticks;
-            Input = new(info, stream, decoder is IIntraFrameVideoDecoder, inspector, decoder.Reset, options);
+            Input = new(info, stream, decoder is IIntraFrameVideoDecoder, recovery, options);
             pipeline = new(Input, decoder, stream.StreamIndex);
         }
 
         public EncodedStreamInfo Stream { get; }
         public LivePacketReader Input { get; }
-        public LiveFrameQueue<T> Output { get; } = new();
 
-        public async Task DecodeAsync(MediaReadBudget budget, CancellationToken token)
+        public async Task DecodeAsync(LiveFrameQueue<T> output, MediaReadBudget budget, CancellationToken token)
         {
             while (true)
             {
@@ -39,18 +38,18 @@ namespace Mediana
                 {
                     int rate = audio.Format.SampleRate;
                     Int128 capacity = (Int128)rate * audioWindowTicks / TimeSpan.TicksPerSecond;
-                    Output.Publish(frame, audio.SamplesPerChannel, rate, capacity);
+                    output.Publish(frame, audio.SamplesPerChannel, rate, capacity);
                 }
                 else
                 {
-                    Output.Publish(frame, 1, 1, 1);
+                    output.Publish(frame, 1, 1, 1);
                 }
             }
         }
 
         public void Dispose()
         {
-            MediaResourceCleanup.DisposeAll([pipeline, Input, Output]);
+            MediaResourceCleanup.DisposeAll([pipeline, Input]);
             GC.SuppressFinalize(this);
         }
     }

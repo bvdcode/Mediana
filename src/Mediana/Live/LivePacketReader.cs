@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Threading.Channels;
-using Mediana.Codecs;
 using Mediana.Containers;
 using Mediana.Core;
 
@@ -12,23 +11,23 @@ namespace Mediana
     internal class LivePacketReader : IContainerReader, IDisposable
     {
         private readonly Channel<(MediaPacket Packet, long Received)> channel;
-        private readonly IRandomAccessInspector? inspector;
-        private readonly Action reset;
+        private readonly LiveVideoRecovery? recovery;
         private readonly TimeProvider clock;
-        private readonly TimeSpan maxLag;
+        private readonly TimeSpan? maxLag;
+        private bool awaitingStart;
         private long received;
         private long skipped;
         private long restarts;
 
         public LivePacketReader(ContainerInfo info, EncodedStreamInfo stream, bool independent,
-            IRandomAccessInspector? inspector, Action reset, LivePlaybackOptions options)
+            LiveVideoRecovery? recovery, LivePlaybackOptions options)
         {
             Info = info;
             Streams = [stream];
-            this.inspector = inspector;
-            this.reset = reset;
+            this.recovery = recovery;
             clock = options.TimeProvider;
-            maxLag = options.MaxVideoLag.GetValueOrDefault();
+            maxLag = options.MaxVideoLag;
+            awaitingStart = recovery?.AwaitStart == true;
             channel = Channel.CreateBounded<(MediaPacket Packet, long Received)>(new BoundedChannelOptions(1)
             {
                 SingleReader = true,
@@ -47,7 +46,7 @@ namespace Mediana
         public ValueTask WriteAsync(MediaPacket packet, CancellationToken token)
         {
             Interlocked.Increment(ref received);
-            long arrival = inspector is null ? 0 : clock.GetTimestamp();
+            long arrival = recovery is null || maxLag is null ? 0 : clock.GetTimestamp();
             return channel.Writer.WriteAsync((packet, arrival), token);
         }
 
@@ -64,19 +63,21 @@ namespace Mediana
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (inspector is not null && (restarting || clock.GetElapsedTime(entry.Received) >= maxLag))
+                    if (recovery is not null && (awaitingStart || restarting ||
+                        maxLag is TimeSpan delay && clock.GetElapsedTime(entry.Received) >= delay))
                     {
-                        if (!restarting)
+                        if (!awaitingStart && !restarting)
                         {
-                            reset();
+                            recovery.Reset();
                             restarting = true;
                         }
-                        if (!inspector.IsRandomAccess(packet, cancellationToken))
+                        if (!recovery.Prepare(packet, cancellationToken))
                         {
                             Interlocked.Increment(ref skipped);
                             continue;
                         }
-                        Interlocked.Increment(ref restarts);
+                        awaitingStart = false;
+                        if (restarting) { Interlocked.Increment(ref restarts); }
                     }
                     transferred = true;
                     return packet;

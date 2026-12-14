@@ -3,6 +3,7 @@
 
 using Mediana.Core;
 using Mediana.Core.Audio;
+using Mediana.Core.Memory;
 using Mediana.Core.Video;
 using Mediana.Execution;
 
@@ -12,123 +13,196 @@ namespace Mediana
     /// including after the session ends. Disposing the session stops input and releases all untaken output.</summary>
     public class LivePlaybackSession : IAsyncDisposable
     {
-        private readonly ContainerSession owner;
-        private readonly LivePlaybackTrack<VideoFrame>? video;
-        private readonly LivePlaybackTrack<AudioFrame>? audio;
+        private readonly MediaBufferAllocator allocator;
+        private readonly LivePlaybackRun? ownedRun;
         private readonly CancellationTokenSource lifetime = new();
-        private readonly MediaReadBudget budget;
+        private readonly Lock gate = new();
+        private LivePlaybackRun? current;
+        private LiveConnectionState state;
+        private Exception? lastError;
+        private long videoPackets;
+        private long audioPackets;
+        private long skipped;
+        private long restarts;
+        private long connections;
+        private long startCount;
         private int disposed;
 
-        internal LivePlaybackSession(ContainerSession owner, LivePlaybackTrack<VideoFrame>? video, LivePlaybackTrack<AudioFrame>? audio)
+        internal LivePlaybackSession(MediaBufferAllocator allocator, MediaReadBudget budget, LivePlaybackRun run)
         {
-            this.owner = owner;
-            this.video = video;
-            this.audio = audio;
-            budget = new(maximumFrames: owner.Options.MaxFrameReads);
-            Completion = Task.Run(RunAsync);
+            this.allocator = allocator;
+            ownedRun = run;
+            Select(run);
+            Completion = Task.Run(() => ReceiveAsync(() => run.RunAsync(this, budget, lifetime.Token)));
         }
 
-        public EncodedStreamInfo? VideoStream => video?.Stream;
-        public EncodedStreamInfo? AudioStream => audio?.Stream;
-        public long AllocatedBufferBytes => owner.AllocatedBufferBytes;
+        internal LivePlaybackSession(MediaBufferAllocator allocator, MediaReadBudget budget, LiveConnection connection,
+            LivePlaybackOptions options)
+        {
+            this.allocator = allocator;
+            Pictures.SetAvailable(options.EnableVideo);
+            Sound.SetAvailable(options.EnableAudio);
+            Completion = Task.Run(() => ReceiveAsync(() => connection.ReceiveAsync(this, budget, lifetime.Token)));
+        }
 
-        /// <summary>Completes after input and decoder drain. Reports read and decoding errors even when using polling.</summary>
+        internal LiveFrameQueue<VideoFrame> Pictures { get; } = new();
+        internal LiveFrameQueue<AudioFrame> Sound { get; } = new();
+        internal long Decoded => Pictures.Decoded + Sound.Decoded;
+        public EncodedStreamInfo? VideoStream { get { lock (gate) { return current?.VideoStream; } } }
+        public EncodedStreamInfo? AudioStream { get { lock (gate) { return current?.AudioStream; } } }
+        public long AllocatedBufferBytes => allocator.AllocatedBytes;
+
+        /// <summary>Number of successfully opened replacement readers.</summary>
+        public long Reconnects { get { lock (gate) { return Math.Max(0, connections - 1); } } }
+
+        /// <summary>Last connection or playback error. Retained across successful reconnection.</summary>
+        public Exception? LastError { get { lock (gate) { return lastError; } } }
+
+        public LiveConnectionState State
+        {
+            get
+            {
+                lock (gate)
+                {
+                    if (disposed != 0) { return LiveConnectionState.Stopped; }
+                    if (state == LiveConnectionState.Connecting && current is not null && Decoded > startCount)
+                    {
+                        return LiveConnectionState.Playing;
+                    }
+                    return state;
+                }
+            }
+        }
+
+        /// <summary>Completes after input and decoder drain. Reports terminal errors even when using polling.</summary>
         public Task Completion { get; }
 
-        public LivePlaybackStatistics Statistics => new(
-            video?.Input.Received ?? 0, video?.Input.Skipped ?? 0, video?.Input.Restarts ?? 0,
-            video?.Output.Decoded ?? 0, video?.Output.Dropped ?? 0, video?.Output.Taken ?? 0,
-            audio?.Input.Received ?? 0, audio?.Output.Decoded ?? 0, audio?.Output.Dropped ?? 0, audio?.Output.Taken ?? 0);
+        public LivePlaybackStatistics Statistics
+        {
+            get
+            {
+                lock (gate)
+                {
+                    LivePacketReader? video = current?.VideoInput;
+                    return new(videoPackets + (video?.Received ?? 0), skipped + (video?.Skipped ?? 0),
+                        restarts + (video?.Restarts ?? 0), Pictures.Decoded, Pictures.Dropped, Pictures.Taken,
+                        audioPackets + (current?.AudioInput?.Received ?? 0), Sound.Decoded, Sound.Dropped, Sound.Taken);
+                }
+            }
+        }
 
         /// <summary>Takes the newest pending picture, or null if none is waiting.</summary>
         public VideoFrame? TakeLatest()
         {
             CheckActive();
-            return video?.Output.Take();
+            return Pictures.Take();
         }
 
         /// <summary>Takes the oldest pending PCM block, or null if none is waiting.</summary>
         public AudioFrame? TakeAudio()
         {
             CheckActive();
-            return audio?.Output.Take();
+            return Sound.Take();
         }
 
         /// <summary>Waits for a picture, returns null at EOF or for a disabled track. Cancellation only stops this wait.</summary>
         public ValueTask<VideoFrame?> ReadLatestAsync(CancellationToken cancellationToken = default)
         {
             CheckActive();
-            return video?.Output.ReadAsync(Completion, cancellationToken) ?? default;
+            return Pictures.ReadAsync(Completion, cancellationToken);
         }
 
         /// <summary>Waits for PCM, returns null at EOF or for a disabled track. Cancellation only stops this wait.</summary>
         public ValueTask<AudioFrame?> ReadAudioAsync(CancellationToken cancellationToken = default)
         {
             CheckActive();
-            return audio?.Output.ReadAsync(Completion, cancellationToken) ?? default;
+            return Sound.ReadAsync(Completion, cancellationToken);
         }
 
         private void CheckActive() => ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
 
-        private async Task RunAsync()
+        private async Task ReceiveAsync(Func<Task> play)
         {
             try
             {
-                Task pictures = video is null ? Task.CompletedTask : GuardAsync(() => video.DecodeAsync(budget, lifetime.Token));
-                Task sound = audio is null ? Task.CompletedTask : GuardAsync(() => audio.DecodeAsync(budget, lifetime.Token));
-                await Task.WhenAll(pictures, sound, GuardAsync(DistributeAsync)).ConfigureAwait(false);
+                await play().ConfigureAwait(false);
+                lock (gate) { state = LiveConnectionState.Ended; }
+            }
+            catch (Exception error)
+            {
+                lock (gate)
+                {
+                    if (!lifetime.IsCancellationRequested)
+                    {
+                        state = LiveConnectionState.Failed;
+                        lastError = error;
+                    }
+                }
+                throw;
             }
             finally
             {
-                video?.Output.Finish();
-                audio?.Output.Finish();
+                Pictures.Finish();
+                Sound.Finish();
             }
         }
 
-        private async Task GuardAsync(Func<Task> run)
+        private void Select(LivePlaybackRun run)
         {
-            try { await run().ConfigureAwait(false); }
-            catch (Exception error)
+            lock (gate)
             {
-                try { await lifetime.CancelAsync().ConfigureAwait(false); }
-                catch (Exception cleanup) { throw new AggregateException(error, cleanup); }
-                throw;
+                connections++;
+                current = run;
+                startCount = Decoded;
+                state = LiveConnectionState.Connecting;
             }
+            Pictures.SetAvailable(run.VideoStream is not null);
+            Sound.SetAvailable(run.AudioStream is not null);
         }
 
-        private async Task DistributeAsync()
+        internal async Task PlayAsync(LivePlaybackRun run, MediaReadBudget budget, CancellationToken token)
         {
-            CancellationToken token = lifetime.Token;
-            while (await owner.ReadPacketAsync(token).ConfigureAwait(false) is MediaPacket packet)
+            Exception? failure = null;
+            try
             {
-                bool transferred = false;
-                try
-                {
-                    LivePacketReader? target = null;
-                    if (packet.StreamIndex == video?.Stream.StreamIndex) { target = video.Input; }
-                    else if (packet.StreamIndex == audio?.Stream.StreamIndex) { target = audio.Input; }
-                    if (target is null) { continue; }
-                    await target.WriteAsync(packet, token).ConfigureAwait(false);
-                    transferred = true;
-                }
-                finally
-                {
-                    if (!transferred) { packet.Dispose(); }
-                }
+                Select(run);
+                await run.RunAsync(this, budget, token).ConfigureAwait(false);
             }
-            video?.Input.Complete();
-            audio?.Input.Complete();
+            catch (Exception error) { failure = error; }
+            await MediaResourceCleanup.DisposeAllAsync([], run, failure).ConfigureAwait(false);
+        }
+
+        internal void Disconnect(Exception failure)
+        {
+            Pictures.DiscardPending();
+            Sound.DiscardPending();
+            lock (gate)
+            {
+                videoPackets += current?.VideoInput?.Received ?? 0;
+                audioPackets += current?.AudioInput?.Received ?? 0;
+                skipped += current?.VideoInput?.Skipped ?? 0;
+                restarts += current?.VideoInput?.Restarts ?? 0;
+                lastError = failure;
+                current = null;
+                state = LiveConnectionState.Reconnecting;
+            }
         }
 
         public async ValueTask DisposeAsync()
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
-            Exception? cancellationError = null;
+            Exception? failure = null;
             try { await lifetime.CancelAsync().ConfigureAwait(false); }
-            catch (Exception error) { cancellationError = error; }
+            catch (Exception error) { failure = error; }
             await Completion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            await MediaResourceCleanup.DisposeAllAsync(new IDisposable?[] { video, audio, lifetime }.OfType<IDisposable>(),
-                owner, cancellationError).ConfigureAwait(false);
+            if (ownedRun is null)
+            {
+                MediaResourceCleanup.DisposeAll([Pictures, Sound, lifetime], failure);
+            }
+            else
+            {
+                await MediaResourceCleanup.DisposeAllAsync([Pictures, Sound, lifetime], ownedRun, failure).ConfigureAwait(false);
+            }
             GC.SuppressFinalize(this);
         }
     }

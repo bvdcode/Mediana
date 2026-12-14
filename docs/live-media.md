@@ -122,7 +122,7 @@ reception and release untaken data. The reader must support cancellation.
   (Motion JPEG, DV, ProRes), newer input can also replace a waiting packet
   before decoding. Predictive streams normally decode all packets in order.
   Set `MaxVideoLag` to discard a late predictive sequence and restart at
-  a verified random-access unit. The decoder factory must supply an inspector
+  a verified random-access unit. The codec must support restart inspection
   and the reader must deliver complete access units. Lag measures time waiting
   for the decoder from packet arrival, excluding network and display time.
 - PCM blocks retain their source timestamps. `AudioBufferDuration` bounds
@@ -133,3 +133,57 @@ reception and release untaken data. The reader must support cancellation.
   evicted before delivery. Packet and frame read budgets include discarded
   input and untaken output respectively. Use ordinary video and audio sessions
   for processing every frame of a recording.
+
+## Reconnecting live sources
+
+Use `ConnectLivePlayback` with a factory that opens a fresh reader on each
+attempt. The engine owns each returned reader. For the RTSP engine above:
+
+```csharp
+await using LivePlaybackSession live = engine.ConnectLivePlayback(
+    async (memory, token) => await RtspReader.OpenAsync(address, memory, cancellationToken: token),
+    allocator,
+    new LivePlaybackOptions { EnableAudio = true },
+    new LiveReconnectOptions
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        ReadTimeout = TimeSpan.FromSeconds(5),
+        MaxRetries = 5
+    });
+```
+
+A Motion JPEG camera can use the same API with `MjpegHttpReader.OpenAsync`
+and a registered MJPEG decoder. Pass the supplied allocator and cancellation
+token through to the reader. Opening runs in the background. Dispose the
+session to interrupt a connection attempt, a pending read or a retry delay.
+
+- `State` changes from `Connecting` to `Playing` on first decoded output.
+  During the retry delay it reports `Reconnecting`. `LastError` retains
+  the latest failure. `Reconnects` counts successful reader replacements.
+  `Completion` reports terminal errors even when using polling.
+- Retry delays start at 500 ms and double up to 10 seconds. Decoding a
+  picture or PCM block resets the delay and retry count. By default there
+  is no retry count limit or connection or packet deadline. Deadlines
+  require cooperative cancellation. Packet deadlines exclude decoder work.
+- By default temporary transport errors, timeouts and clean end of input
+  trigger reconnection. Set `ReconnectOnEnd = false` to drain and finish at
+  clean EOF. Authentication errors and missing resources are terminal.
+  `ShouldRetry` overrides classification of open and read failures, including
+  EOF when reconnection is enabled. Cancellation, track setup, decoder errors
+  and read budget exhaustion bypass the retry policy.
+- Waiting consumers may continue across attempts. Pending frames from the
+  old connection are discarded. Already acquired frames stay valid.
+  Statistics and read budgets span all attempts. Track descriptions and
+  timestamp origins may change between connections. For H.264 access
+  units, playback waits for IDR and retains parameter sets received in
+  earlier packets of the same connection.
+
+### Reusing buffers between threads
+
+When the decoder and display run on different threads, a dedicated
+`System.Buffers.ArrayPool<byte>` can reuse frame storage across handoffs.
+Pass `MediaBufferAllocator.FromArrayPool(bufferBudgetBytes, pool)` for
+the entire session. Choose the largest pooled array and arrays per size
+bucket with `ArrayPool<byte>.Create(maxArrayLength, maxArraysPerBucket)`.
+The allocator counts full outstanding rentals, including frames held by the
+display. Idle arrays retained by the pool are outside that budget.

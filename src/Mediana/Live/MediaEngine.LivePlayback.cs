@@ -7,6 +7,7 @@ using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
+using Mediana.Execution;
 
 namespace Mediana
 {
@@ -31,7 +32,35 @@ namespace Mediana
             return container.Transfer(owner => CreateLivePlayback(owner, options ?? new(), cancellationToken));
         }
 
+        /// <summary>Opens a live source in the background. Reopens a fresh reader on transient input failures.
+        /// Use the supplied allocator and honor cancellation during both open and packet reads.
+        /// Dispose the returned session to cancel reception, including pending connection attempts.</summary>
+        public LivePlaybackSession ConnectLivePlayback(LiveReaderFactory open, MediaBufferAllocator allocator,
+            LivePlaybackOptions? options = null, LiveReconnectOptions? reconnect = null, MediaOpenOptions? inputOptions = null)
+        {
+            ArgumentNullException.ThrowIfNull(open);
+            ArgumentNullException.ThrowIfNull(allocator);
+            options ??= new();
+            options.Validate();
+            reconnect ??= new();
+            reconnect.Validate();
+            inputOptions ??= new();
+            inputOptions.Validate();
+            MediaReadBudget budget = new(inputOptions.MaxPacketReads, inputOptions.MaxFrameReads);
+            MediaOpenOptions perReader = inputOptions with { MaxPacketReads = null };
+            LiveConnection connection = new(open, allocator, reconnect, options.TimeProvider,
+                (reader, token) => CreateLiveRun(AttachReader(reader, allocator, perReader, token), options, token, reconnect));
+            return new(allocator, budget, connection, options);
+        }
+
         private LivePlaybackSession CreateLivePlayback(ContainerSession owner, LivePlaybackOptions options, CancellationToken token)
+        {
+            MediaReadBudget budget = new(maximumFrames: owner.Options.MaxFrameReads);
+            return new(owner.Allocator, budget, CreateLiveRun(owner, options, token, null));
+        }
+
+        private LivePlaybackRun CreateLiveRun(ContainerSession owner, LivePlaybackOptions options, CancellationToken token,
+            LiveReconnectOptions? reconnect)
         {
             options.Validate();
             token.ThrowIfCancellationRequested();
@@ -45,10 +74,10 @@ namespace Mediana
             LivePlaybackTrack<AudioFrame>? sound = null;
             try
             {
-                if (video is not null) { pictures = OpenLiveTrack(owner, video, decoders, options); }
-                if (audio is not null) { sound = OpenLiveTrack(owner, audio, audioDecoders, options); }
+                if (video is not null) { pictures = OpenLiveTrack(owner, video, decoders, options, reconnect is not null); }
+                if (audio is not null) { sound = OpenLiveTrack(owner, audio, audioDecoders, options, false); }
                 token.ThrowIfCancellationRequested();
-                return new(owner, pictures, sound);
+                return new(owner, pictures, sound, reconnect?.ReadTimeout);
             }
             catch (Exception error)
             {
@@ -58,23 +87,15 @@ namespace Mediana
         }
 
         private static LivePlaybackTrack<T> OpenLiveTrack<T>(ContainerSession owner, EncodedStreamInfo stream,
-            IReadOnlyList<IDecoderFactory<T>> factories, LivePlaybackOptions options) where T : class, IDisposable
+            IReadOnlyList<IDecoderFactory<T>> factories, LivePlaybackOptions options, bool waitForRestart) where T : class, IDisposable
         {
             IDecoderFactory<T> factory = SelectDecoder(stream, factories);
             IMediaCodec<MediaPacket, T> decoder = factory.Create(stream, owner.Allocator);
             bool transferred = false;
             try
             {
-                IRandomAccessInspector? inspector = null;
-                if (stream.Kind == MediaKind.Video && options.MaxVideoLag.HasValue && decoder is not IIntraFrameVideoDecoder)
-                {
-                    if (stream.Format.Boundary != EncodedPacketBoundary.AccessUnit || factory is not IRandomAccessDecoderFactory access)
-                    {
-                        throw new NotSupportedException("Dropping late video requires independently verifiable access units.");
-                    }
-                    inspector = access.CreateRandomAccessInspector(stream);
-                }
-                LivePlaybackTrack<T> track = new(owner.Info, stream, decoder, inspector, options);
+                LiveVideoRecovery? recovery = LiveVideoRecovery.Create(stream, factory, decoder, options.MaxVideoLag.HasValue, waitForRestart);
+                LivePlaybackTrack<T> track = new(owner.Info, stream, decoder, recovery, options);
                 transferred = true;
                 return track;
             }

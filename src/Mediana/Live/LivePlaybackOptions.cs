@@ -15,11 +15,11 @@ namespace Mediana
         public TimeSpan AudioBufferDuration { get; init; } = TimeSpan.FromMilliseconds(500);
 
         /// <summary>When a predictive packet has waited this long for the decoder, discard input until a
-        /// codec-verified restart packet. Requires complete access units and a random access inspector.
+        /// codec-verified restart packet. Requires complete access units and codec restart inspection.
         /// By default all predictive packets are decoded. Independently coded pictures always favor freshness.</summary>
         public TimeSpan? MaxVideoLag { get; init; }
 
-        /// <summary>Monotonic clock for measuring packet wait time. Does not change stream timestamps.</summary>
+        /// <summary>Clock for packet wait time and retry delays. Does not change stream timestamps.</summary>
         public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
         internal void Validate()

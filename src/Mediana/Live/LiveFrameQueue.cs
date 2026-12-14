@@ -17,6 +17,7 @@ namespace Mediana
         private long dropped;
         private long taken;
         private bool finished;
+        private bool unavailable;
 
         public long Decoded => Interlocked.Read(ref decoded);
         public long Dropped => Interlocked.Read(ref dropped);
@@ -59,6 +60,7 @@ namespace Mediana
                     token.ThrowIfCancellationRequested();
                     if (TakeCore() is T frame) { return frame; }
                     if (finished) { break; }
+                    if (unavailable) { return null; }
                     ready ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
                     wait = ready.Task;
                 }
@@ -66,6 +68,15 @@ namespace Mediana
             }
             await completion.ConfigureAwait(false);
             return null;
+        }
+
+        public void SetAvailable(bool available)
+        {
+            lock (gate)
+            {
+                unavailable = !available;
+                if (unavailable) { WakeReader(); }
+            }
         }
 
         public void Finish()
@@ -97,16 +108,22 @@ namespace Mediana
             ready = null;
         }
 
-        public void Dispose()
+        public void DiscardPending()
         {
             Queue<(T Frame, int Units)> pending;
             lock (gate)
             {
                 pending = frames;
+                Interlocked.Add(ref dropped, pending.Count);
                 frames = [];
                 units = 0;
             }
             MediaResourceCleanup.DisposeAll(pending.Select(item => item.Frame));
+        }
+
+        public void Dispose()
+        {
+            DiscardPending();
             GC.SuppressFinalize(this);
         }
     }
