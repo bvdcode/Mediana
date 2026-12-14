@@ -32,8 +32,7 @@ namespace Mediana.Processing.Audio
             {
                 throw new NotSupportedException("Encoding preparation requires mono or stereo; select one or two output channels to downmix explicitly.");
             }
-            OutputFormat = mixer?.OutputFormat ?? new(input.SampleRate, AudioSampleFormat.Float32,
-                AudioStorageLayout.Interleaved, input.Channels.ToArray());
+            OutputFormat = mixer?.OutputFormat ?? input.WithStorage(AudioSampleFormat.Float32, AudioStorageLayout.Interleaved);
         }
 
         public AudioFormat OutputFormat { get; }

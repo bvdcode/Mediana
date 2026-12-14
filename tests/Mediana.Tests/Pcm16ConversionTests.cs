@@ -4,7 +4,6 @@
 using System.Runtime.InteropServices;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
-using Mediana.Core.Timing;
 using Mediana.Processing.Audio;
 
 namespace Mediana.Tests
@@ -82,7 +81,7 @@ namespace Mediana.Tests
                 float[] samples = new float[17];
                 samples[position] = value;
                 MediaBufferAllocator allocator = new(4096);
-                using AudioFrame input = Frame(allocator, samples, AudioSampleFormat.Float32, 1);
+                using AudioFrame input = PcmConversionInput.Frame(allocator, samples, AudioSampleFormat.Float32, 1);
                 long baseline = allocator.AllocatedBytes;
                 Assert.Throws<InvalidDataException>(() => AudioSampleConverter.Apply(input, AudioSampleFormat.Signed16,
                     AudioStorageLayout.Interleaved, allocator));
@@ -94,7 +93,7 @@ namespace Mediana.Tests
         public void CancellationAndAllocationFailureDoNotLeakOutput()
         {
             MediaBufferAllocator allocator = new(4096);
-            using AudioFrame input = Frame<float>(allocator, [0.5f, -0.25f], AudioSampleFormat.Float32, 1);
+            using AudioFrame input = PcmConversionInput.Frame<float>(allocator, [0.5f, -0.25f], AudioSampleFormat.Float32, 1);
             long baseline = allocator.AllocatedBytes;
             Assert.Throws<OperationCanceledException>(() => AudioSampleConverter.Apply(input, AudioSampleFormat.Signed16,
                 AudioStorageLayout.Interleaved, allocator, new CancellationToken(true)));
@@ -122,7 +121,7 @@ namespace Mediana.Tests
         private static void AssertSamples<T>(T[] samples, AudioSampleFormat format, short[] expected, int channels) where T : unmanaged
         {
             MediaBufferAllocator allocator = new(4 * 1024 * 1024);
-            using AudioFrame input = Frame(allocator, samples, format, channels);
+            using AudioFrame input = PcmConversionInput.Frame(allocator, samples, format, channels);
             using AudioFrame output = AudioSampleConverter.Apply(input, AudioSampleFormat.Signed16,
                 AudioStorageLayout.Interleaved, allocator);
             Assert.Equal(input.Timestamp, output.Timestamp);
@@ -134,17 +133,6 @@ namespace Mediana.Tests
             Assert.Equal(expected.Length * sizeof(short), allocator.AllocatedBytes);
             output.Dispose();
             Assert.Equal(0, allocator.AllocatedBytes);
-        }
-
-        private static AudioFrame Frame<T>(MediaBufferAllocator allocator, T[] samples, AudioSampleFormat sampleFormat, int channels) where T : unmanaged
-        {
-            string[] channelNames = Enumerable.Range(0, channels).Select(channel => $"channel-{channel}").ToArray();
-            AudioFormat format = new(48000, sampleFormat, AudioStorageLayout.Interleaved, channelNames);
-            ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(samples.AsSpan());
-            using WritableMediaBuffer writable = allocator.Allocate(bytes.Length);
-            bytes.CopyTo(writable.Memory.Span);
-            using MediaBuffer buffer = writable.Publish();
-            return new AudioFrame(format, samples.Length / channels, buffer, new MediaTimestamp(-7, new TimeBase(1, 48000)));
         }
     }
 }

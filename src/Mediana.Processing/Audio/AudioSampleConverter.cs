@@ -57,12 +57,17 @@ namespace Mediana.Processing.Audio
             ArgumentNullException.ThrowIfNull(input);
             ArgumentNullException.ThrowIfNull(allocator);
             cancellationToken.ThrowIfCancellationRequested();
-            AudioFormat format = new(input.Format.SampleRate, sampleFormat, layout, input.Format.Channels.ToArray());
+            AudioFormat format = input.Format.WithStorage(sampleFormat, layout);
             using WritableMediaBuffer writable = allocator.Allocate(format.GetBufferSize(input.SamplesPerChannel));
             if (input.Format.SampleFormat == sampleFormat && input.Format.Layout == layout &&
                 sampleFormat is AudioSampleFormat.Unsigned8 or AudioSampleFormat.Signed16 or AudioSampleFormat.Signed32)
             {
                 CopyStorage(input, writable.Memory.Span, cancellationToken);
+            }
+            else if (input.Format.Layout == AudioStorageLayout.Interleaved && sampleFormat == AudioSampleFormat.Float32)
+            {
+                PcmFloatConverter.Convert(input.GetPlane(0).Span, input.Format,
+                    MemoryMarshal.Cast<byte, float>(writable.Span), format.PlaneCount, cancellationToken);
             }
             else if (input.Format.Layout == AudioStorageLayout.Interleaved && layout == AudioStorageLayout.Interleaved &&
                 sampleFormat == AudioSampleFormat.Signed16 && input.Format.SampleFormat is AudioSampleFormat.Float32 or AudioSampleFormat.Signed32)

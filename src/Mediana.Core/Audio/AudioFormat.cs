@@ -8,14 +8,13 @@ namespace Mediana.Core.Audio
     {
         public AudioFormat(int sampleRate, AudioSampleFormat sampleFormat, AudioStorageLayout layout,
             params string[] channels)
+            : this(sampleRate, sampleFormat, layout, CopyChannels(channels))
+        {
+        }
+
+        private AudioFormat(int sampleRate, AudioSampleFormat sampleFormat, AudioStorageLayout layout, IReadOnlyList<string> channels)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-            ArgumentNullException.ThrowIfNull(channels);
-            if (channels.Length == 0 || channels.Any(string.IsNullOrWhiteSpace) ||
-                channels.Distinct(StringComparer.Ordinal).Count() != channels.Length)
-            {
-                throw new ArgumentException("A nonempty, unique channel order is required.", nameof(channels));
-            }
             SampleRate = sampleRate;
             SampleFormat = sampleFormat;
             Layout = layout;
@@ -31,10 +30,10 @@ namespace Mediana.Core.Audio
             PlaneCount = layout switch
             {
                 AudioStorageLayout.Interleaved => 1,
-                AudioStorageLayout.Planar => channels.Length,
+                AudioStorageLayout.Planar => channels.Count,
                 _ => throw new ArgumentOutOfRangeException(nameof(layout))
             };
-            Channels = Array.AsReadOnly((string[])channels.Clone());
+            Channels = channels;
         }
 
         public int SampleRate { get; }
@@ -43,6 +42,20 @@ namespace Mediana.Core.Audio
         public IReadOnlyList<string> Channels { get; }
         public int BytesPerSample { get; }
         public int PlaneCount { get; }
+
+        internal AudioFormat WithStorage(AudioSampleFormat sampleFormat, AudioStorageLayout layout) =>
+            SampleFormat == sampleFormat && Layout == layout ? this : new(SampleRate, sampleFormat, layout, Channels);
+
+        private static IReadOnlyList<string> CopyChannels(string[] channels)
+        {
+            ArgumentNullException.ThrowIfNull(channels);
+            if (channels.Length == 0 || channels.Any(string.IsNullOrWhiteSpace) ||
+                channels.Distinct(StringComparer.Ordinal).Count() != channels.Length)
+            {
+                throw new ArgumentException("A nonempty, unique channel order is required.", nameof(channels));
+            }
+            return Array.AsReadOnly((string[])channels.Clone());
+        }
 
         public int GetBufferSize(int samplesPerChannel)
         {
