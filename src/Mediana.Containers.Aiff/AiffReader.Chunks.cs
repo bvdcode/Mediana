@@ -36,6 +36,15 @@ namespace Mediana.Containers.Aiff
 
         private void ReadFormat(ReadOnlySpan<byte> common)
         {
+            if (G711Configuration.ReadAiff(common) is G711Configuration g711)
+            {
+                blockAlignment = g711.ChannelCount;
+                samplesPerBlock = 1;
+                SamplesPerChannel = BinaryPrimitives.ReadUInt32BigEndian(common[6..]);
+                TimeBase clock = new(1, g711.SampleRate);
+                Streams = Array.AsReadOnly(new[] { g711.CreateStreamInfo(clock, duration: new(SamplesPerChannel, clock)) });
+                return;
+            }
             AiffIma4Configuration? ima4 = AiffIma4Configuration.Read(common);
             string codec;
             EncodedStreamFormat format;

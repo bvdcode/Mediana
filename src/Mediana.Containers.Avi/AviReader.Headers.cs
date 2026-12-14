@@ -355,22 +355,7 @@ namespace Mediana.Containers.Avi
                     return new(streamIndex, MediaKind.Video, NativeId(compression), NativeFormat, clock, format, codedDuration: duration,
                         aspectRatioDescription: aspectRatio);
                 case 0x73647561:
-                    if (format.Length < 16) { throw new InvalidDataException("An AVI audio stream requires a complete WAVE format."); }
-                    if (BinaryPrimitives.ReadUInt16LittleEndian(format) == 0x55)
-                    {
-                        return new(streamIndex, MediaKind.Audio, Mp3FrameHeader.CodecId, StreamFormats.Mp3, clock, format, codedDuration: duration);
-                    }
-                    PcmConfiguration? pcm = PcmConfiguration.ReadWaveFormat(format, out _);
-                    if (pcm is not null)
-                    {
-                        if (clock != new TimeBase(1, pcm.Format.SampleRate) || sampleSize != pcm.BlockAlignment)
-                        {
-                            throw new NotSupportedException("AVI PCM requires its declared sample clock and block alignment to agree.");
-                        }
-                        return new(streamIndex, MediaKind.Audio, PcmConfiguration.CodecId, StreamFormats.WavePcm, clock, format, codedDuration: duration);
-                    }
-                    return new(streamIndex, MediaKind.Audio, $"avi.wave-{BinaryPrimitives.ReadUInt16LittleEndian(format):x4}", NativeFormat,
-                        clock, format, codedDuration: duration);
+                    return CreateAudioStream(streamIndex, sampleSize, clock, duration, format);
                 default:
                     return new(streamIndex, MediaKind.Data, NativeId(type), NativeFormat, clock, format, codedDuration: duration);
             }

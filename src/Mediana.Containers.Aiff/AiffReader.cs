@@ -12,7 +12,7 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Containers.Aiff
 {
-    /// <summary>Sequential mono/stereo PCM and Apple IMA4 reader for AIFF and AIFF-C. Borrows its source.
+    /// <summary>Sequential PCM, G.711 and Apple IMA4 reader for AIFF and AIFF-C. Borrows its source.
     /// COMM and the AIFF-C FVER chunk must precede SSND. Trailing chunks are validated on drain.</summary>
     public partial class AiffReader : IContainerReader, IContainerProbeInfoProvider
     {
