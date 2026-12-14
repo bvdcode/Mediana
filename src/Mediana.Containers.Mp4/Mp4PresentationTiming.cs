@@ -16,6 +16,17 @@ namespace Mediana.Containers.Mp4
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (table is Mp4SampleTable { Timing.Count: 1, Composition: { } composition } samples &&
+                Mp4CompositionOrder.PreservesDurations(composition, samples.SignedComposition, samples.Timing.UInt32(0, 4), cancellationToken))
+            {
+                return new(null);
+            }
+            return CreateCorrections(table, allocator, cancellationToken);
+        }
+
+        private static Mp4PresentationTiming CreateCorrections(IMp4SampleIndex table, MediaBufferAllocator allocator,
+            CancellationToken cancellationToken)
+        {
             int count = table.SampleCount;
             using WritableMediaBuffer scratch = allocator.Allocate(checked(count * (sizeof(long) + sizeof(int))));
             using WritableMediaBuffer output = allocator.Allocate(checked(count * sizeof(long)));
