@@ -109,11 +109,15 @@ namespace Mediana.Streaming.Rtsp
                             break;
                     }
                 }
+                RtspTrack? track = address is null && tracks.Count == 1 ? tracks[0] :
+                    tracks.Find(candidate => candidate.Address == address);
                 if (timestamp is uint first)
                 {
-                    RtspTrack? track = address is null && tracks.Count == 1 ? tracks[0] :
-                        tracks.Find(candidate => candidate.Address == address);
                     track?.Receiver.SetOrigin(first, sequence);
+                }
+                else if (sequence is ushort firstSequence)
+                {
+                    track?.Receiver.SetInitialSequence(firstSequence);
                 }
             }
         }

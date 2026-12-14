@@ -34,14 +34,19 @@ namespace Mediana.Streaming.Rtp
             (sender is not uint source || source == packet.SynchronizationSource);
 
         /// <summary>Sets the initial clock and first sequence announced by the transport before any packet arrives.</summary>
-        public void SetOrigin(uint timestamp, ushort? sequence = null)
+        public void SetOrigin(uint timestamp, ushort? sequence = null) => SetOriginCore(timestamp, sequence);
+
+        /// <summary>Sets the first expected sequence independently of the clock origin.</summary>
+        public void SetInitialSequence(ushort sequence) => SetOriginCore(null, sequence);
+
+        private void SetOriginCore(uint? timestamp, ushort? sequence)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (sender is not null || completed)
             {
                 throw new InvalidOperationException("RTP media has already started.");
             }
-            lastTimestamp = timestamp;
+            lastTimestamp = timestamp ?? lastTimestamp;
             if (sequence is ushort firstSequence)
             {
                 lastSequence = unchecked((ushort)(firstSequence - 1));

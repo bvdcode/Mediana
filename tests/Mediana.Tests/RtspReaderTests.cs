@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using Mediana.Codecs.G726;
+using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -15,6 +16,31 @@ namespace Mediana.Tests
 {
     public class RtspReaderTests
     {
+        [Fact]
+        public async Task SequenceOnlyOriginReordersTheFirstDatagramsAndStartsTheClockOnDelivery()
+        {
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+            using TcpListener listener = new(IPAddress.Loopback, 0);
+            listener.Start();
+            byte[][] datagrams = [RtspTestPeer.Packet(1, 210, false, [22]), RtspTestPeer.Packet(0, 50, false, [11])];
+            Task server = RtspTestPeer.ServeAsync(listener, RtspTransport.UnicastUdp, "audio",
+                "m=audio 0 RTP/AVP 96\r\na=rtpmap:96 PCMU/8000", datagrams, timeout.Token, announceTimestamp: false);
+            Uri address = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/example");
+            MediaBufferAllocator allocator = new(512 * 1024);
+            RtspReaderOptions options = new() { Transport = RtspTransport.UnicastUdp, UdpReorderDelay = TimeSpan.FromSeconds(2) };
+            await using (RtspReader reader = await RtspReader.OpenAsync(address, allocator, options, timeout.Token))
+            {
+                using MediaPacket first = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync(timeout.Token));
+                Assert.Equal(11, first.Data.Span[0]);
+                Assert.Equal(0, first.PresentationTime?.Value);
+                using MediaPacket second = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync(timeout.Token));
+                Assert.Equal(22, second.Data.Span[0]);
+                Assert.Equal(160, second.PresentationTime?.Value);
+            }
+            await server;
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(RtspTransport.InterleavedTcp, G726Packing.LeastSignificantFirst, 16000)]
         [InlineData(RtspTransport.InterleavedTcp, G726Packing.MostSignificantFirst, 24000)]

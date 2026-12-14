@@ -40,7 +40,8 @@ namespace Mediana.Tests
         }
 
         public static async Task ServeAsync(TcpListener listener, RtspTransport transport, string trackName,
-            string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken, bool sendGoodbye = false)
+            string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken, bool sendGoodbye = false,
+            bool announceTimestamp = true)
         {
             using TcpClient client = await listener.AcceptTcpClientAsync(cancellationToken);
             await using NetworkStream stream = client.GetStream();
@@ -94,8 +95,8 @@ namespace Mediana.Tests
                     Assert.Equal("PLAY", request[0]);
                     Assert.Equal(address, request[1]);
                     Assert.Equal("media", headers["Session"]);
-                    await WriteResponseAsync(stream, sequence,
-                        FormattableString.Invariant($"Session: media\r\nRTP-Info: url={track};seq=65534;rtptime={uint.MaxValue - 79}\r\n"),
+                    string clock = announceTimestamp ? FormattableString.Invariant($";rtptime={uint.MaxValue - 79}") : "";
+                    await WriteResponseAsync(stream, sequence, $"Session: media\r\nRTP-Info: url={track};seq=65534{clock}\r\n",
                         "", cancellationToken);
                 }
             }
