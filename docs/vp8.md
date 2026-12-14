@@ -16,7 +16,8 @@ rejected.
 
 The shared Matroska reader accepts both `matroska` and `webm` document types
 and maps `V_VP8` without requiring CodecPrivate. IVF also supplies complete
-VP8 coded-frame packets. The CLI registers the same decoder as library clients.
+VP8 coded-frame packets. For [VP8 over RTP and RTSP](live-media.md#vp8-over-rtp-and-rtsp),
+the RTP receiver reassembles the same packet format. The CLI registers the same decoder as library clients.
 
 WebM with `AlphaMode=1` uses `StreamFormats.Vp8WithAlpha`. The decoder reads
 the coded alpha plane from `EncodedAlphaPlane.Kind` and maintains separate

@@ -13,8 +13,34 @@ namespace Mediana.Tests
 {
     internal static class RtspTestPeer
     {
-        public static async Task ServeAsync(TcpListener listener, RtspTransport transport, G726Configuration configuration,
+        public static Task ServeAsync(TcpListener listener, RtspTransport transport, G726Configuration configuration,
             byte[] coded, CancellationToken cancellationToken)
+        {
+            string encoding = configuration.Packing == G726Packing.LeastSignificantFirst ? "G726" : "AAL2-G726";
+            string media = FormattableString.Invariant($"m=audio 0 RTP/AVP 96\r\na=fmtp:96 ptime=20\r\na=rtpmap:96 {encoding}-{configuration.BitRate / 1000}/8000");
+            int bytes = configuration.GetPayloadSize(160);
+            List<byte[]> packets = [];
+            for (int i = 0; i < coded.Length / bytes; i++)
+            {
+                packets.Add(Packet(i, (uint)i * 160, false, coded.AsSpan(i * bytes, bytes)));
+            }
+            return ServeAsync(listener, transport, "audio", media, packets, cancellationToken);
+        }
+
+        public static byte[] Packet(int index, uint offset, bool marker, ReadOnlySpan<byte> payload)
+        {
+            byte[] packet = new byte[12 + payload.Length];
+            packet[0] = 0x80;
+            packet[1] = (byte)(96 | (marker ? 0x80 : 0));
+            BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), unchecked((ushort)(65534 + index)));
+            BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(4), unchecked(uint.MaxValue - 79u + offset));
+            BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(8), 42);
+            payload.CopyTo(packet.AsSpan(12));
+            return packet;
+        }
+
+        public static async Task ServeAsync(TcpListener listener, RtspTransport transport, string trackName,
+            string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken)
         {
             using TcpClient client = await listener.AcceptTcpClientAsync(cancellationToken);
             await using NetworkStream stream = client.GetStream();
@@ -39,9 +65,8 @@ namespace Mediana.Tests
                 if (request[0] == "DESCRIBE")
                 {
                     address = request[1] + "/";
-                    track = address + "track/audio";
-                    string encoding = configuration.Packing == G726Packing.LeastSignificantFirst ? "G726" : "AAL2-G726";
-                    string sdp = FormattableString.Invariant($"v=0\r\ns=Audio\r\na=control:*\r\nm=audio 0 RTP/AVP 96\r\na=fmtp:96 ptime=20\r\na=rtpmap:96 {encoding}-{configuration.BitRate / 1000}/8000\r\na=control:track/audio\r\n");
+                    track = address + "track/" + trackName;
+                    string sdp = $"v=0\r\ns=Media\r\na=control:*\r\n{description}\r\na=control:track/{trackName}\r\n";
                     await WriteResponseAsync(stream, sequence,
                         $"Content-Base: {address}\r\nContent-Type: application/sdp\r\n", sdp, cancellationToken);
                 }
@@ -62,31 +87,23 @@ namespace Mediana.Tests
                         int rtcp = ((IPEndPoint)control.Client.LocalEndPoint!).Port;
                         reply = FormattableString.Invariant($"RTP/AVP;unicast;client_port={ports};server_port={rtp}-{rtcp}");
                     }
-                    await WriteResponseAsync(stream, sequence, $"Session: audio;timeout=30\r\nTransport: {reply}\r\n", "", cancellationToken);
+                    await WriteResponseAsync(stream, sequence, $"Session: media;timeout=30\r\nTransport: {reply}\r\n", "", cancellationToken);
                 }
                 else
                 {
                     Assert.Equal("PLAY", request[0]);
                     Assert.Equal(address, request[1]);
-                    Assert.Equal("audio", headers["Session"]);
+                    Assert.Equal("media", headers["Session"]);
                     await WriteResponseAsync(stream, sequence,
-                        FormattableString.Invariant($"Session: audio\r\nRTP-Info: url={track};seq=65534;rtptime={uint.MaxValue - 79}\r\n"),
+                        FormattableString.Invariant($"Session: media\r\nRTP-Info: url={track};seq=65534;rtptime={uint.MaxValue - 79}\r\n"),
                         "", cancellationToken);
                 }
             }
 
-            int bytes = configuration.GetPayloadSize(160);
-            int packets = coded.Length / bytes;
-            for (int order = 0; order < packets; order++)
+            for (int order = 0; order < packets.Count; order++)
             {
-                int i = transport == RtspTransport.UnicastUdp && order is 1 or 2 ? 3 - order : order;
-                byte[] packet = new byte[12 + bytes];
-                packet[0] = 0x80;
-                packet[1] = 96;
-                BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), unchecked((ushort)(65534 + i)));
-                BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(4), unchecked(uint.MaxValue - 79u + (uint)i * 160));
-                BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(8), 42);
-                coded.AsSpan(i * bytes, bytes).CopyTo(packet.AsSpan(12));
+                int i = transport == RtspTransport.UnicastUdp && packets.Count >= 3 && order is 1 or 2 ? 3 - order : order;
+                byte[] packet = packets[i];
                 if (transport == RtspTransport.InterleavedTcp)
                 {
                     byte[] framing = [(byte)'$', 12, (byte)(packet.Length >> 8), (byte)packet.Length];

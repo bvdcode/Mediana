@@ -58,6 +58,38 @@ of asynchronous reads for timeouts to interrupt stalled input.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
 
+## VP8 over RTP and RTSP
+
+`RtspReader` accepts SDP tracks declared as `VP8/90000` on interleaved TCP
+and unicast UDP. Register `Vp8DecoderFactory` from `Mediana.Codecs.Vp8` with
+the engine to decode the track. For an ordered RTP source, pass a
+depacketizer from `RtpVp8DepacketizerFactory` to `RtpTrackReceiver`.
+Read the receiver after every push and dispose each returned packet.
+A complete packet has format `StreamFormats.Vp8` and the frame's 90 kHz timestamp.
+
+The receiver waits for a keyframe at startup and after loss that could affect
+reference pictures. A gap inside a known non-reference frame discards that
+frame while preserving the previous references. The RTP marker ends a frame.
+`RtpVp8PayloadDescriptor.TryParse` exposes partition starts, picture IDs and
+temporal-layer information independently of reassembly.
+
+To send an encoded frame, supply a reusable payload buffer sized for the
+transport after accounting for RTP and network headers.
+
+```csharp
+RtpVp8Packetizer sender = new(codedFrame, pictureId);
+while (sender.TryWritePayload(payloadBuffer, out int written, out bool marker))
+{
+    SendRtpPayload(payloadBuffer[..written], timestamp, marker);
+}
+```
+
+The sender borrows the frame, writes one RFC 7741 payload per call and
+uses partition ID zero throughout. Keep the timestamp fixed for the frame
+and advance the RTP sequence number per packet. Consume or copy the
+payload before reusing the buffer. The application supplies the RTP header
+and transport.
+
 ## Live playback
 
 Use `OpenLivePlayback` for a display that needs the newest available picture.
