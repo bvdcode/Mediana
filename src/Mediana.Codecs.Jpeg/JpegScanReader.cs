@@ -24,7 +24,7 @@ namespace Mediana.Codecs.Jpeg
             else { scan.Validate(image.Progressive, count); }
             Span<int> indices = stackalloc int[4];
             Span<int> dcTables = stackalloc int[4];
-            Span<int> acTables = stackalloc int[4];
+            Span<JpegScanComponent> selected = [default, default, default, default];
             int blocks = 0;
             for (int i = 0; i < count; i++)
             {
@@ -50,16 +50,14 @@ namespace Mediana.Codecs.Jpeg
                     throw new InvalidDataException("JPEG scan Huffman table selectors are invalid.");
                 }
                 dcTables[i] = dc;
-                acTables[i] = ac + 4;
-                if (!image.Progressive || (scan.First == 0 && scan.High == 0))
+                JpegHuffmanTable? dcTable = !image.Progressive || (scan.First == 0 && scan.High == 0)
+                    ? image.GetHuffman(dc) : null;
+                if (!image.Lossless)
                 {
-                    image.GetHuffman(dc);
+                    JpegHuffmanTable? acTable = !image.Progressive || scan.First != 0 ? image.GetHuffman(ac + 4) : null;
+                    selected[i] = new(component, dcTable, acTable, image.GetQuantization(component),
+                        count > 1 ? component.Horizontal : 1, count > 1 ? component.Vertical : 1, 8 / component.Reduction);
                 }
-                if (!image.Lossless && (!image.Progressive || scan.First != 0))
-                {
-                    image.GetHuffman(ac + 4);
-                }
-                if (!image.Lossless) { image.GetQuantization(component); }
                 if (image.Progressive)
                 {
                     component.Progression!.Validate(scan);
@@ -77,7 +75,7 @@ namespace Mediana.Codecs.Jpeg
             }
             else if (allocator is not null)
             {
-                Decode(reader, image, indices[..count], dcTables, acTables, scan, restartInterval, token);
+                Decode(reader, image, selected[..count], scan, restartInterval, token);
             }
             else
             {
@@ -94,11 +92,11 @@ namespace Mediana.Codecs.Jpeg
             }
         }
 
-        private static void Decode(JpegMarkerReader reader, JpegDocument image, ReadOnlySpan<int> indices,
-            ReadOnlySpan<int> dcTables, ReadOnlySpan<int> acTables, JpegScanParameters scan, int interval, CancellationToken token)
+        private static void Decode(JpegMarkerReader reader, JpegDocument image, ReadOnlySpan<JpegScanComponent> selected,
+            JpegScanParameters scan, int interval, CancellationToken token)
         {
-            bool interleaved = indices.Length > 1;
-            JpegComponent first = image.Components[indices[0]];
+            bool interleaved = selected.Length > 1;
+            JpegComponent first = selected[0].Component;
             int columns;
             int rows;
             if (interleaved)
@@ -133,33 +131,22 @@ namespace Mediana.Codecs.Jpeg
                     predictors.Clear();
                     bits = new(reader.Encoded.Span, reader.Position);
                 }
-                for (int i = 0; i < indices.Length; i++)
+                int row = Math.DivRem(mcu, columns, out int column);
+                for (int i = 0; i < selected.Length; i++)
                 {
-                    JpegComponent component = image.Components[indices[i]];
-                    int horizontal = 1;
-                    int vertical = 1;
-                    if (interleaved)
-                    {
-                        horizontal = component.Horizontal;
-                        vertical = component.Vertical;
-                    }
-                    int[] quantization = image.GetQuantization(component);
-                    JpegHuffmanTable? dc = null;
-                    JpegHuffmanTable? ac = null;
-                    if (!image.Progressive || (scan.First == 0 && scan.High == 0))
-                    {
-                        dc = image.GetHuffman(dcTables[i]);
-                    }
-                    if (!image.Progressive || scan.First != 0)
-                    {
-                        ac = image.GetHuffman(acTables[i]);
-                    }
+                    ref readonly JpegScanComponent data = ref selected[i];
+                    JpegComponent component = data.Component;
+                    int horizontal = data.Horizontal;
+                    int vertical = data.Vertical;
+                    int[] quantization = data.Quantization;
+                    JpegHuffmanTable? dc = data.Dc;
+                    JpegHuffmanTable? ac = data.Ac;
                     for (int y = 0; y < vertical; y++)
                     {
                         for (int x = 0; x < horizontal; x++)
                         {
-                            int blockX = (mcu % columns) * horizontal + x;
-                            int blockY = (mcu / columns) * vertical + y;
+                            int blockX = column * horizontal + x;
+                            int blockY = row * vertical + y;
                             if (image.Progressive)
                             {
                                 int remaining = total - mcu;
@@ -173,7 +160,7 @@ namespace Mediana.Codecs.Jpeg
                             else
                             {
                                 bool hasAc = JpegSequentialBlock.Decode(ref bits, dc!, ac!, ref predictors[i], coefficients);
-                                int size = 8 / component.Reduction;
+                                int size = data.BlockSize;
                                 Span<byte> output = component.Samples.Span[(blockY * size * component.SampleStride + blockX * size)..];
                                 if (hasAc)
                                 {
