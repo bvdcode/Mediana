@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Net;
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Streaming.Rtp;
 
@@ -76,11 +77,25 @@ namespace Mediana.Streaming.Rtsp
 
         public bool TryReleasePacket() => !Ended && reorder?.TryRelease() == true;
 
+        public MediaPacket? Read() => Ended && reorder is not null ? reorder.ReadRemaining() : Receiver.Read();
+
         public void ReadControl(ReadOnlySpan<byte> data)
         {
             if (Receiver.SynchronizationSource is uint source && RtcpPackets.ContainsGoodbye(data, source))
             {
+                EndInput();
+            }
+        }
+
+        public void EndInput()
+        {
+            if (!Ended)
+            {
                 Ended = true;
+                if (reorder is null)
+                {
+                    Receiver.CompleteInput();
+                }
             }
         }
 

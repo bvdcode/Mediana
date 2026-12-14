@@ -24,6 +24,7 @@ namespace Mediana.Streaming.Rtsp
         private RtspTrack? pending;
         private int disposed;
         private int endedTracks;
+        private int drainTrack;
         private int nextUdpInput;
 
         private RtspReader(RtspConnection connection, List<RtspTrack> tracks, Uri playAddress, RtspSessionIdentity session)
@@ -164,14 +165,14 @@ namespace Mediana.Streaming.Rtsp
                 token.ThrowIfCancellationRequested();
                 while (true)
                 {
-                    if (pending?.Receiver.Read() is MediaPacket ready)
+                    if (pending?.Read() is MediaPacket ready)
                     {
                         return ready;
                     }
                     pending = null;
                     if (endedTracks == tracks.Length)
                     {
-                        return null;
+                        return ReadCompletedTrack();
                     }
 
                     bool received = udpInputs.Length == 0
@@ -179,7 +180,11 @@ namespace Mediana.Streaming.Rtsp
                         : await ReadUdpAsync(token).ConfigureAwait(false);
                     if (!received)
                     {
-                        return null;
+                        foreach (RtspTrack track in tracks)
+                        {
+                            track.EndInput();
+                        }
+                        endedTracks = tracks.Length;
                     }
                 }
             }
@@ -187,6 +192,19 @@ namespace Mediana.Streaming.Rtsp
             {
                 readGate.Release();
             }
+        }
+
+        private MediaPacket? ReadCompletedTrack()
+        {
+            while (drainTrack < tracks.Length)
+            {
+                if (tracks[drainTrack].Read() is MediaPacket packet)
+                {
+                    return packet;
+                }
+                drainTrack++;
+            }
+            return null;
         }
 
         private async ValueTask<bool> ReadInterleavedAsync(CancellationToken cancellationToken)
@@ -273,6 +291,7 @@ namespace Mediana.Streaming.Rtsp
                 if (!wasEnded && track.Ended)
                 {
                     endedTracks++;
+                    pending = track;
                 }
             }
             else if (track.Push(payload))

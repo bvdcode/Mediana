@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Diagnostics;
+using Mediana.Core;
 using Mediana.Core.Memory;
 
 namespace Mediana.Streaming.Rtp
@@ -14,6 +15,7 @@ namespace Mediana.Streaming.Rtp
         private readonly TimeSpan delay;
         private readonly MediaBufferAllocator allocator;
         private long? gapStarted;
+        private bool draining;
         private bool disposed;
 
         /// <summary>Borrows the receiver and charges queued payloads to the supplied allocator.</summary>
@@ -30,6 +32,10 @@ namespace Mediana.Streaming.Rtp
         public bool Push(RtpPacket packet)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            if (draining)
+            {
+                throw new InvalidOperationException("RTP input is complete.");
+            }
             if (!receiver.Accepts(packet))
             {
                 return false;
@@ -48,14 +54,20 @@ namespace Mediana.Streaming.Rtp
                 return false;
             }
 
-            using WritableMediaBuffer rent = allocator.Allocate(Math.Max(1, packet.Payload.Length));
+            int length = checked(packet.Payload.Length + packet.HeaderExtension.Length);
+            using WritableMediaBuffer rent = allocator.Allocate(Math.Max(1, length));
             packet.Payload.Span.CopyTo(rent.Span);
+            packet.HeaderExtension.Span.CopyTo(rent.Span[packet.Payload.Length..]);
             using MediaBuffer data = rent.Publish();
-            MediaBuffer saved = data.Slice(0, packet.Payload.Length);
+            MediaBuffer saved = data.Slice(0, length);
             bool added = false;
             try
             {
-                queued.Add(packet.Sequence, new(packet with { Payload = saved.Memory }, saved));
+                queued.Add(packet.Sequence, new(packet with
+                {
+                    Payload = saved.Memory[..packet.Payload.Length],
+                    HeaderExtension = saved.Memory[packet.Payload.Length..]
+                }, saved));
                 added = true;
                 gapStarted ??= Stopwatch.GetTimestamp();
                 return false;
@@ -76,12 +88,29 @@ namespace Mediana.Streaming.Rtp
             {
                 return null;
             }
-            if (queued.ContainsKey(expected))
+            if (draining || queued.ContainsKey(expected))
             {
                 return TimeSpan.Zero;
             }
             TimeSpan remaining = delay - Stopwatch.GetElapsedTime(gapStarted!.Value);
             return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+        }
+
+        /// <summary>Ends input and drains buffered datagrams and access units in order without waiting for missing packets.</summary>
+        public MediaPacket? ReadRemaining()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            draining = true;
+            while (queued.Count != 0)
+            {
+                if (receiver.Read() is MediaPacket ready)
+                {
+                    return ready;
+                }
+                TryRelease();
+            }
+            receiver.CompleteInput();
+            return receiver.Read();
         }
 
         public bool TryRelease()

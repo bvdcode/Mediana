@@ -9,10 +9,10 @@ namespace Mediana.Formats.Audio
     public class AacConfiguration
     {
         public const string CodecId = "aac";
-        private readonly byte[]? serialized;
+        private byte[]? serialized;
 
         private AacConfiguration(int frequencyIndex, int channelConfiguration, bool? sbr = null,
-            int? extensionSampleRate = null, bool? parametricStereo = null, byte[]? serialized = null)
+            int? extensionSampleRate = null, bool? parametricStereo = null)
         {
             FrequencyIndex = frequencyIndex;
             ChannelConfiguration = channelConfiguration;
@@ -20,7 +20,6 @@ namespace Mediana.Formats.Audio
             SpectralBandReplication = sbr;
             ExtensionSampleRate = extensionSampleRate;
             ParametricStereo = parametricStereo;
-            this.serialized = serialized;
         }
 
         internal static ReadOnlySpan<int> SampleRates =>
@@ -37,7 +36,7 @@ namespace Mediana.Formats.Audio
         /// <summary>Null means no out-of-band declaration; PS may still be present in SBR extension data.</summary>
         public bool? ParametricStereo { get; }
         /// <summary>The configuration includes redundant zero padding accepted in compatible mode.</summary>
-        public bool RecoveredZeroPadding { get; private init; }
+        public bool RecoveredZeroPadding { get; private set; }
         public int OutputSampleRate => ExtensionSampleRate ?? SampleRate;
         public int OutputSamplesPerFrame => checked(SamplesPerFrame * (OutputSampleRate / SampleRate));
 
@@ -69,6 +68,56 @@ namespace Mediana.Formats.Audio
         {
             bool allowZeroPadding = validationMode.AllowsRecovery();
             int position = 0;
+            AacConfiguration? config = ReadCore(data, ref position, embedded: false, allowZeroPadding, out unsupportedReason);
+            if (config is null)
+            {
+                return null;
+            }
+            bool recoveredPadding = false;
+            if (Remaining(data, position) > 7)
+            {
+                if (!allowZeroPadding || !IsZeroTail(data, position))
+                {
+                    unsupportedReason = "The AAC configuration contains additional unsupported data.";
+                    return null;
+                }
+                recoveredPadding = true;
+            }
+            else
+            {
+                while (Remaining(data, position) > 0)
+                {
+                    if (Read(data, ref position, 1) != 0)
+                    {
+                        throw new InvalidDataException("The AAC configuration padding is not zero.");
+                    }
+                }
+            }
+            config.serialized = data.ToArray();
+            config.RecoveredZeroPadding = recoveredPadding;
+            return config;
+        }
+
+        internal static byte[]? ReadEmbeddedAudioSpecificConfig(ReadOnlySpan<byte> data, ref int position, out string? unsupportedReason)
+        {
+            int start = position;
+            if (ReadCore(data, ref position, embedded: true, allowZeroPadding: false, out unsupportedReason) is null)
+            {
+                return null;
+            }
+            int length = position - start;
+            byte[] result = new byte[(length + 7) / 8];
+            for (int i = 0; i < result.Length; i++)
+            {
+                int count = Math.Min(8, length - i * 8);
+                result[i] = (byte)(Read(data, ref start, count) << (8 - count));
+            }
+            return result;
+        }
+
+        private static AacConfiguration? ReadCore(ReadOnlySpan<byte> data, ref int position, bool embedded, bool allowZeroPadding,
+            out string? unsupportedReason)
+        {
             int objectType = ReadObjectType(data, ref position);
             if (objectType is not (2 or 5 or 29))
             {
@@ -123,7 +172,7 @@ namespace Mediana.Formats.Audio
                 return null;
             }
             if (objectType == 2 && Remaining(data, position) >= 16 &&
-                !(allowZeroPadding && IsZeroTail(data, position)))
+                (embedded ? HasSyncWord(data, position, 0x2b7) : !(allowZeroPadding && IsZeroTail(data, position))))
             {
                 if (Read(data, ref position, 11) != 0x2b7 || ReadObjectType(data, ref position) != 5)
                 {
@@ -140,7 +189,8 @@ namespace Mediana.Formats.Audio
                         return null;
                     }
                     extensionRate = SampleRates[extensionFrequency];
-                    if (Remaining(data, position) >= 12 && !(allowZeroPadding && IsZeroTail(data, position)))
+                    if (Remaining(data, position) >= 12 &&
+                        (embedded ? HasSyncWord(data, position, 0x548) : !(allowZeroPadding && IsZeroTail(data, position))))
                     {
                         if (Read(data, ref position, 11) != 0x548)
                         {
@@ -156,26 +206,11 @@ namespace Mediana.Formats.Audio
                 unsupportedReason = "The SBR output frequency must equal the core frequency or twice that frequency.";
                 return null;
             }
-            if (Remaining(data, position) > 7)
-            {
-                if (allowZeroPadding && IsZeroTail(data, position))
-                {
-                    unsupportedReason = null;
-                    return new(frequency, channels, sbr, extensionRate, ps, data.ToArray()) { RecoveredZeroPadding = true };
-                }
-                unsupportedReason = "The AAC configuration contains additional unsupported data.";
-                return null;
-            }
-            while (Remaining(data, position) > 0)
-            {
-                if (Read(data, ref position, 1) != 0)
-                {
-                    throw new InvalidDataException("The AAC configuration padding is not zero.");
-                }
-            }
             unsupportedReason = null;
-            return new(frequency, channels, sbr, extensionRate, ps, data.ToArray());
+            return new(frequency, channels, sbr, extensionRate, ps);
         }
+
+        private static bool HasSyncWord(ReadOnlySpan<byte> data, int position, int word) => Read(data, ref position, 11) == word;
 
         private static bool IsZeroTail(ReadOnlySpan<byte> data, int position)
         {

@@ -9,6 +9,12 @@ namespace Mediana.Streaming.Rtsp
 {
     internal static class RtspPresentation
     {
+        private static readonly IRtpDepacketizerFactory[] builtInDepacketizers =
+            [
+                new RtpAudioDepacketizerFactory(), new RtpAacDepacketizerFactory(),
+                new RtpH264DepacketizerFactory()
+            ];
+
         public static void ValidateAddress(Uri address)
         {
             if (!address.IsAbsoluteUri || !address.Scheme.Equals("rtsp", StringComparison.OrdinalIgnoreCase) ||
@@ -33,8 +39,6 @@ namespace Mediana.Streaming.Rtsp
         public static void AddTracks(List<RtspTrack> tracks, RtspSdp description, Uri basis, Uri server, RtspReaderOptions options,
             MediaBufferAllocator allocator)
         {
-            RtpAudioDepacketizerFactory audio = new();
-            RtpH264DepacketizerFactory h264 = new();
             foreach (RtspSdpMedia track in description.Media)
             {
                 if (options.TrackIndex is int selected && selected != track.Index)
@@ -44,8 +48,7 @@ namespace Mediana.Streaming.Rtsp
                 foreach (RtpPayloadDescription payload in track.GetMappings())
                 {
                     IRtpDepacketizer? depacketizer = CreateDepacketizer(options.Depacketizers, payload, track.Index, allocator)
-                        ?? audio.Create(payload, track.Index, allocator)
-                        ?? h264.Create(payload, track.Index, allocator);
+                        ?? CreateDepacketizer(builtInDepacketizers, payload, track.Index, allocator);
                     if (depacketizer is null)
                     {
                         continue;

@@ -22,12 +22,13 @@ namespace Mediana.Streaming.Rtp
                 return null;
             }
 
-            string? mode = ReadParameter(payload.FormatParameters, "packetization-mode");
+            RtpFormatParameters parameters = new(payload.FormatParameters);
+            string? mode = parameters.Get("packetization-mode");
             if (mode is not (null or "0" or "1"))
             {
                 return null;
             }
-            byte[] configuration = ReadConfiguration(ReadParameter(payload.FormatParameters, "sprop-parameter-sets"));
+            byte[] configuration = ReadConfiguration(parameters.Get("sprop-parameter-sets"));
             EncodedStreamInfo stream = new(streamIndex, MediaKind.Video, "h264", StreamFormats.AvcAnnexBAccessUnit,
                 new TimeBase(1, payload.ClockRate), configuration);
             return new RtpH264Depacketizer(stream, mode == "1", allocator);
@@ -62,23 +63,6 @@ namespace Mediana.Streaming.Rtp
                 }
             }
             return H264ConfigurationRecord.Write(4, sequences, pictures);
-        }
-
-        private static string? ReadParameter(string? parameters, string name)
-        {
-            if (parameters is null)
-            {
-                return null;
-            }
-            foreach (string parameter in parameters.Split(';', StringSplitOptions.TrimEntries))
-            {
-                int equals = parameter.IndexOf('=');
-                if (equals > 0 && parameter.AsSpan(0, equals).Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return parameter[(equals + 1)..].Trim();
-                }
-            }
-            return null;
         }
     }
 }

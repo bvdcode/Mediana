@@ -13,10 +13,9 @@ namespace Mediana.Streaming.Rtp
         : IRtpDepacketizer
     {
         private static ReadOnlySpan<byte> StartCode => [0, 0, 0, 1];
-        private WritableMediaBuffer? assembly;
+        private readonly RtpPayloadAssembly assembly = new(allocator);
         private MediaPacket? pending;
         private MediaTimestamp? unitTime;
-        private int length;
         private int fragmentHeader;
         private bool hasVcl;
         private bool isIdr;
@@ -35,7 +34,7 @@ namespace Mediana.Streaming.Rtp
             bool newUnit = unitTime != timestamp;
             if (newUnit)
             {
-                if (unitTime is not null && length != 0)
+                if (unitTime is not null && assembly.Length != 0)
                 {
                     needsIdr = true;
                 }
@@ -136,7 +135,7 @@ namespace Mediana.Streaming.Rtp
                 damaged = true;
                 return;
             }
-            Append(data[2..]);
+            assembly.Append(data[2..]);
             if (end)
             {
                 fragmentHeader = 0;
@@ -145,36 +144,10 @@ namespace Mediana.Streaming.Rtp
 
         private void AppendNal(ReadOnlySpan<byte> data, int type)
         {
-            Append(StartCode);
-            Append(data);
+            assembly.Append(StartCode);
+            assembly.Append(data);
             hasVcl |= type is >= 1 and <= 5;
             isIdr |= type == 5;
-        }
-
-        private void Append(ReadOnlySpan<byte> data)
-        {
-            int required = checked(length + data.Length);
-            int capacity = assembly?.Memory.Length ?? 0;
-            if (required > capacity)
-            {
-                int target = (int)Math.Min(Array.MaxLength, Math.Max(required, Math.Max(1024, (long)capacity * 2)));
-                if (target < required)
-                {
-                    throw new InvalidDataException("The H.264 RTP access unit exceeds the contiguous buffer size.");
-                }
-                WritableMediaBuffer next = allocator.Allocate(target);
-                if (assembly is not null)
-                {
-                    assembly.Span[..length].CopyTo(next.Span);
-                    assembly.Dispose();
-                }
-                assembly = next;
-            }
-            if (!data.IsEmpty)
-            {
-                data.CopyTo(assembly!.Span[length..]);
-            }
-            length = required;
         }
 
         private void FinishUnit(MediaTimestamp timestamp)
@@ -183,11 +156,9 @@ namespace Mediana.Streaming.Rtp
             {
                 needsIdr = true;
             }
-            else if (assembly is not null && length != 0 && (!needsIdr || isIdr || !hasVcl))
+            else if (assembly.Length != 0 && (!needsIdr || isIdr || !hasVcl))
             {
-                using MediaBuffer entire = assembly.Publish();
-                assembly = null;
-                using MediaBuffer payload = entire.Slice(0, length);
+                using MediaBuffer payload = assembly.Publish();
                 pending = new(stream.StreamIndex, payload, timestamp, isKeyFrame: isIdr);
                 if (isIdr)
                 {
@@ -201,15 +172,15 @@ namespace Mediana.Streaming.Rtp
         private void ResetUnit()
         {
             damaged = hasVcl = isIdr = false;
-            fragmentHeader = length = 0;
+            fragmentHeader = 0;
+            assembly.Clear();
         }
 
         public void Dispose()
         {
             pending?.Dispose();
-            assembly?.Dispose();
+            assembly.Dispose();
             pending = null;
-            assembly = null;
             GC.SuppressFinalize(this);
         }
     }

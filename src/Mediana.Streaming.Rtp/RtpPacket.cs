@@ -12,6 +12,9 @@ namespace Mediana.Streaming.Rtp
     {
         private const int FixedHeaderBytes = 12;
 
+        public ushort? HeaderExtensionProfile { get; init; }
+        public ReadOnlyMemory<byte> HeaderExtension { get; init; }
+
         public static bool TryParse(ReadOnlyMemory<byte> datagram, out RtpPacket packet)
         {
             packet = default;
@@ -23,6 +26,8 @@ namespace Mediana.Streaming.Rtp
 
             int start = FixedHeaderBytes + (data[0] & 15) * sizeof(uint);
             int end = data.Length;
+            ushort? extensionProfile = null;
+            ReadOnlyMemory<byte> extension = default;
             if (start > end)
             {
                 return false;
@@ -38,6 +43,8 @@ namespace Mediana.Streaming.Rtp
                 {
                     return false;
                 }
+                extensionProfile = BinaryPrimitives.ReadUInt16BigEndian(data[start..]);
+                extension = datagram.Slice(start + sizeof(uint), extensionLength - sizeof(uint));
                 start += extensionLength;
             }
             if ((data[0] & 0x20) != 0)
@@ -52,7 +59,11 @@ namespace Mediana.Streaming.Rtp
 
             packet = new((byte)(data[1] & 127), (data[1] & 128) != 0,
                 BinaryPrimitives.ReadUInt16BigEndian(data[2..]), BinaryPrimitives.ReadUInt32BigEndian(data[4..]),
-                BinaryPrimitives.ReadUInt32BigEndian(data[8..]), datagram[start..end]);
+                BinaryPrimitives.ReadUInt32BigEndian(data[8..]), datagram[start..end])
+            {
+                HeaderExtensionProfile = extensionProfile,
+                HeaderExtension = extension
+            };
             return true;
         }
     }

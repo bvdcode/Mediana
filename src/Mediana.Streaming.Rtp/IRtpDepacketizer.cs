@@ -16,5 +16,8 @@ namespace Mediana.Streaming.Rtp
 
         /// <summary>Transfers ownership of an assembled media packet, or returns null when more input is needed.</summary>
         MediaPacket? Read();
+
+        /// <summary>Signals end of input so complete delayed units can be read.</summary>
+        void CompleteInput() { }
     }
 }

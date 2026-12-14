@@ -15,6 +15,7 @@ namespace Mediana.Streaming.Rtp
         private uint? lastTimestamp;
         private ushort? lastSequence;
         private long position;
+        private bool completed;
         private bool disposed;
 
         public RtpTrackReceiver(byte payloadType, IRtpDepacketizer depacketizer)
@@ -36,7 +37,7 @@ namespace Mediana.Streaming.Rtp
         public void SetOrigin(uint timestamp, ushort? sequence = null)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (sender is not null)
+            if (sender is not null || completed)
             {
                 throw new InvalidOperationException("RTP media has already started.");
             }
@@ -51,6 +52,10 @@ namespace Mediana.Streaming.Rtp
         public bool Push(RtpPacket packet)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            if (completed)
+            {
+                throw new InvalidOperationException("RTP input is complete.");
+            }
             if (!Accepts(packet))
             {
                 return false;
@@ -73,6 +78,17 @@ namespace Mediana.Streaming.Rtp
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             return depacketizer.Read();
+        }
+
+        /// <summary>Ends the track. Read until null to drain any complete reordered access units.</summary>
+        public void CompleteInput()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (!completed)
+            {
+                depacketizer.CompleteInput();
+                completed = true;
+            }
         }
 
         public void Dispose()
