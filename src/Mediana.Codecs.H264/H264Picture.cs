@@ -21,6 +21,7 @@ namespace Mediana.Codecs.H264
         private readonly int macroblocks;
         private readonly int referenceLists;
         private readonly bool packedResiduals;
+        private readonly H264MacroblockGrid grid;
         private Memory<byte> metadata;
         private Memory<byte> lumaModes;
         private H264ScalingLists? pictureScaling;
@@ -96,7 +97,7 @@ namespace Mediana.Codecs.H264
                 metadata = storage.Memory;
                 lumaModes = metadata.Slice(modesOffset, lumaBlocks);
                 quantizersOffset = modesOffset + lumaBlocks * (1 + MotionBytesPerBlock * referenceLists);
-                Grid = new(Layout, sequence.WidthInMbs, metadata.Slice(metadataBytes, fieldPairBytes));
+                grid = new(Layout, sequence.WidthInMbs, metadata.Slice(metadataBytes, fieldPairBytes));
                 if (!borrowedLuma.IsEmpty)
                 {
                     lumaPixels = borrowedLuma;
@@ -145,7 +146,7 @@ namespace Mediana.Codecs.H264
 
         public H264PictureStructure Structure { get; }
         public H264PictureLayout Layout { get; }
-        public H264MacroblockGrid Grid { get; }
+        public ref readonly H264MacroblockGrid Grid => ref grid;
         public H264Quantizer LumaQuantizer { get; }
         public H264Quantizer ChromaQuantizer { get; }
         public int Width { get; }
