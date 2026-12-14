@@ -16,19 +16,24 @@ namespace Mediana
 
         internal void Validate()
         {
-            if (!EnableVideo && !EnableAudio)
+            ValidateSelection(EnableVideo, EnableAudio, VideoStreamIndex, AudioStreamIndex);
+            ArgumentOutOfRangeException.ThrowIfLessThan(AudioLead, TimeSpan.Zero);
+        }
+
+        internal static void ValidateSelection(bool video, bool audio, int? videoIndex, int? audioIndex)
+        {
+            if (!video && !audio)
             {
                 throw new ArgumentException("Enable at least one playback track.");
             }
-            if (VideoStreamIndex is < 0 || !EnableVideo && VideoStreamIndex.HasValue)
+            if (videoIndex is < 0 || !video && videoIndex.HasValue)
             {
                 throw new ArgumentOutOfRangeException(nameof(VideoStreamIndex));
             }
-            if (AudioStreamIndex is < 0 || !EnableAudio && AudioStreamIndex.HasValue)
+            if (audioIndex is < 0 || !audio && audioIndex.HasValue)
             {
                 throw new ArgumentOutOfRangeException(nameof(AudioStreamIndex));
             }
-            ArgumentOutOfRangeException.ThrowIfLessThan(AudioLead, TimeSpan.Zero);
         }
     }
 }
