@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 
 namespace Mediana.Containers.MpegTs
@@ -21,16 +20,15 @@ namespace Mediana.Containers.MpegTs
         private bool progressiveSequence;
         private long resumeScan;
 
-        public async ValueTask<IReadOnlyList<MpegPictureAccessUnit>> ScanAsync(MediaBufferAllocator allocator, CancellationToken token)
+        public int Scan(ReadOnlySpan<byte> window, long position, bool final)
         {
-            using WritableMediaBuffer work = allocator.Allocate(32 * 1024);
-            for (long position = 0; position < payload.Length;)
-            {
-                int count = await payload.ReadWindowAsync(position, work.Memory, token).ConfigureAwait(false);
-                int advance = position + count == payload.Length ? count : count - Lookahead;
-                ScanWindow(work.Span[..count], advance, position);
-                position += advance;
-            }
+            int advance = final ? window.Length : window.Length - Lookahead;
+            ScanWindow(window, advance, position);
+            return advance;
+        }
+
+        public IReadOnlyList<MpegPictureAccessUnit> Complete()
+        {
             FinishPicture(payload.Length);
             if (pictures.Count == 0 || pictureStart != payload.Length)
             {

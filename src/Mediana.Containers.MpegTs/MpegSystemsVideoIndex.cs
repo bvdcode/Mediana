@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 
 namespace Mediana.Containers.MpegTs
@@ -13,11 +12,9 @@ namespace Mediana.Containers.MpegTs
         private const int Bidirectional = 3;
         private const int DcOnly = 4;
 
-        public static async ValueTask<MpegSystemsTrackIndex> BuildAsync(MpegPayloadMap payload, MpegSystemsTrack track,
-            bool mpeg2, MediaBufferAllocator allocator, CancellationToken token)
+        public static MpegSystemsTrackIndex Build(MpegPayloadMap payload, MpegSystemsTrack track,
+            IReadOnlyList<MpegPictureAccessUnit> units, CancellationToken token)
         {
-            IReadOnlyList<MpegPictureAccessUnit> units = await new MpegPictureScanner(payload, mpeg2)
-                .ScanAsync(allocator, token).ConfigureAwait(false);
             List<int> display = OrderPictures(units, token);
             TimeBase clock = MpegSystemsTrack.Clock;
             foreach (MpegPictureAccessUnit unit in units)

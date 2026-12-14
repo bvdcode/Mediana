@@ -21,15 +21,20 @@ namespace Mediana.Containers.MpegTs
         private long packetCount;
         private long payloadBytes;
 
-        public MpegSystemsPacket? Add(long position, IReadOnlyList<MpegPayloadRange> ranges,
-            MpegPesHeader header, bool? randomAccess, int skipBytes = 0)
+        public MpegSystemsPacket? AddContiguous(long position, long end, MpegPesHeader header, int skipBytes)
         {
-            int skip = header.HeaderLength + skipBytes;
-            int remaining = header.PayloadLength is int size ? size - skipBytes : int.MaxValue;
-            if (remaining < 0)
-            {
-                throw new InvalidDataException("The MPEG PES private header exceeds its payload.");
-            }
+            long start = checked(position + header.HeaderLength + skipBytes);
+            if (start > end) { throw new InvalidDataException("The MPEG PES private header exceeds its payload."); }
+            if (start == end) { return null; }
+            int length = checked((int)(end - start));
+            return AddPayload(position, header, [new(start, length)], length, null);
+        }
+
+        public MpegSystemsPacket? Add(long position, IReadOnlyList<MpegPayloadRange> ranges,
+            MpegPesHeader header, bool? randomAccess)
+        {
+            int skip = header.HeaderLength;
+            int remaining = header.PayloadLength ?? int.MaxValue;
             List<MpegPayloadRange> payload = new(ranges.Count);
             int length = 0;
             foreach (MpegPayloadRange range in ranges)
@@ -47,6 +52,12 @@ namespace Mediana.Containers.MpegTs
                 throw new InvalidDataException("The MPEG PES payload is truncated.");
             }
             if (length == 0) { return null; }
+            return AddPayload(position, header, payload.ToArray(), length, randomAccess);
+        }
+
+        private MpegSystemsPacket AddPayload(long position, MpegPesHeader header, MpegPayloadRange[] ranges,
+            int length, bool? randomAccess)
+        {
             long? decode = Expand(header.Dts, reference);
             long? presentation = Expand(header.Pts, decode ?? reference);
             reference = decode ?? presentation ?? reference;
@@ -56,12 +67,12 @@ namespace Mediana.Containers.MpegTs
             }
             packetCount++;
             payloadBytes = checked(payloadBytes + length);
-            return new(Stream.StreamIndex, position, payload.ToArray(), length,
+            return new(Stream.StreamIndex, position, ranges, length,
                 presentation is long pts ? new(pts, Clock) : null,
                 decode is long dts ? new(dts, Clock) : null, randomAccess);
         }
 
-        public void ReadOpeningMetadata(ReadOnlySpan<byte> opening)
+        public void ReadPacketMetadata(ReadOnlySpan<byte> opening)
         {
             if (Stream.CodecId == "h264")
             {
@@ -77,7 +88,11 @@ namespace Mediana.Containers.MpegTs
             {
                 ReadSyncframeMetadata(opening);
             }
-            else if (Stream.CodecId == "mpeg-audio")
+        }
+
+        public void ReadFrameMetadata(ReadOnlySpan<byte> opening)
+        {
+            if (Stream.CodecId == "mpeg-audio")
             {
                 ReadMpegAudioOpening(opening);
             }

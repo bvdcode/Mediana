@@ -34,18 +34,10 @@ namespace Mediana.Containers.MpegTs
         public IReadOnlyList<EncodedStreamInfo> Streams { get; }
 
         public static async ValueTask<IContainerReader> CreateAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            string formatId, IReadOnlyCollection<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token,
-            IRandomAccessByteSource? indexSource = null, ContainerStreamSelection? selection = null)
+            string formatId, IReadOnlyCollection<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token)
         {
             MpegSystemsTrack[] ordered = tracks.OrderBy(track => track.Stream.StreamIndex).ToArray();
-            IEnumerable<MpegSystemsTrack> selected = selection is null ? ordered : ordered.Where(track =>
-                track.Stream.Kind == selection.Kind && (selection.StreamIndex is null ||
-                    track.Stream.StreamIndex == selection.StreamIndex)).Take(1);
-            await ReadOpeningAsync(indexSource ?? source, allocator, selected, packets, token).ConfigureAwait(false);
-            if (indexSource is not null)
-            {
-                return await MpegSystemsIndexedReader.CreateIndexedAsync(source, indexSource, allocator, formatId, ordered, packets, token).ConfigureAwait(false);
-            }
+            await ReadOpeningAsync(source, allocator, ordered, packets, token).ConfigureAwait(false);
             return new MpegSystemsReader(source, allocator, ordered, packets,
                 new ContainerInfo(formatId, streamInfo: ordered.Select(track => track.Describe())));
         }
@@ -70,7 +62,8 @@ namespace Mediana.Containers.MpegTs
                     }
                     if (length == limit) { break; }
                 }
-                track.ReadOpeningMetadata(prefix.Span[..length]);
+                track.ReadPacketMetadata(prefix.Span[..length]);
+                track.ReadFrameMetadata(prefix.Span[..length]);
             }
         }
 

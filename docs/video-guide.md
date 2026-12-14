@@ -147,11 +147,16 @@ Register `MpegTsReaderFactory` and `MpegPsReaderFactory` from
 `Mediana.Containers.Asf` with `MediaEngineBuilder.AddContainer`.
 The factories recognize content on known-length random-access sources.
 
-The MPEG readers expose elementary payload bytes in PES order with available
-PTS and DTS. PES boundaries can split encoded pictures or audio frames. The
-ASF reader rejoins split audio/video media objects and reports timestamps
-relative to the declared preroll. Reading packets uses their declared
-framing; codec decoding depends on the registered decoder's input contract.
+MPEG-PS opening indexes complete MPEG-1 and MPEG-2 pictures and MPEG Layer II
+frames, including frames split across PES packets. With declared PES lengths,
+the reader builds the index during a forward scan. Packets with an unspecified
+length may require another read to locate their end. Subsequent seeks reuse
+the index. See [clocked playback](playback.md) for synchronized presentation.
+
+MPEG-TS and other MPEG-PS payloads expose elementary bytes in PES order with
+available PTS and DTS. PES boundaries can split encoded pictures or audio frames.
+The ASF reader rejoins split audio/video media objects and reports timestamps
+relative to the declared preroll. Check the packet framing when choosing a decoder.
 
 ## Decoding H.264
 

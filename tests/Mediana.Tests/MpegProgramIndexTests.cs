@@ -178,20 +178,72 @@ namespace Mediana.Tests
             Assert.Null(await video.ReadFrameAsync());
         }
 
+        [Theory]
+        [InlineData(31)]
+        [InlineData(4093)]
+        [InlineData(65534)]
+        public async Task ProgramIndexReadsEachByteOnlyOnceAcrossWindowAndPacketBoundaries(int fragmentSize)
+        {
+            byte[] pictures = await File.ReadAllBytesAsync(Path.Combine(Data, "Mpeg1Video", "ipb.m1v"));
+            byte[] input = Enumerable.Repeat(pictures, 20).SelectMany(block => block).ToArray();
+            byte[] program = PacketizeWithoutTimestamps(input, fragmentSize);
+            await using TrackingRandomAccessSource source = new(program, maxRead: 1009);
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using IContainerReader reader = await new MpegPsReaderFactory().OpenAsync(source, allocator);
+            IIndexedContainerReader indexed = Assert.IsAssignableFrom<IIndexedContainerReader>(reader);
+            Assert.Equal(600, indexed.GetPacketCount(0));
+            long cursor = 0;
+            foreach ((long offset, int length) in source.Reads)
+            {
+                Assert.Equal(cursor, offset);
+                cursor += length;
+            }
+            Assert.Equal(program.Length, cursor);
+            Assert.Equal(0, allocator.AllocatedBytes);
+            using MemoryStream payload = new();
+            for (int i = 0; i < 600; i++)
+            {
+                using MediaPacket packet = await indexed.ReadPacketAtAsync(0, i);
+                payload.Write(packet.Data.Span);
+            }
+            Assert.Equal(input, payload.ToArray());
+        }
+
+        [Fact]
+        public async Task MaximumLayerTwoFramesCanStraddlePesPacketsAndAnIncompleteTailFailsCleanly()
+        {
+            byte[] frame = new byte[Mp2FrameHeader.MaximumIndexedFrameBytes];
+            new byte[] { 0xff, 0xfd, 0xea, 0xc0 }.CopyTo(frame, 0);
+            Assert.Equal(frame.Length, Mp2FrameHeader.Read(frame).FrameBytes);
+            byte[] bytes = Enumerable.Repeat(frame, 41).SelectMany(data => data).ToArray();
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using TrackingRandomAccessSource source = new(PacketizeWithoutTimestamps(bytes, 337, 0xc0));
+            await using IContainerReader reader = await new MpegPsReaderFactory().OpenAsync(source, allocator);
+            IIndexedContainerReader indexed = Assert.IsAssignableFrom<IIndexedContainerReader>(reader);
+            Assert.Equal(41, indexed.GetPacketCount(0));
+            using (MediaPacket tail = await indexed.ReadPacketAtAsync(0, 40))
+            {
+                Assert.Equal(frame, tail.Data.ToArray());
+            }
+            await using TrackingRandomAccessSource broken = new(PacketizeWithoutTimestamps(bytes.AsSpan(0, bytes.Length - 1), 337, 0xc0));
+            await Assert.ThrowsAsync<InvalidDataException>(() => new MpegPsReaderFactory().OpenAsync(broken, allocator).AsTask());
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         private static MediaTimestamp AsTimestamp(MediaDuration? duration)
         {
             MediaDuration value = Assert.IsType<MediaDuration>(duration);
             return new(value.Value, value.TimeBase);
         }
 
-        private static byte[] PacketizeWithoutTimestamps(ReadOnlySpan<byte> input)
+        private static byte[] PacketizeWithoutTimestamps(ReadOnlySpan<byte> input, int fragmentSize = 31, byte streamId = 0xe0)
         {
             using MemoryStream program = new();
             program.Write([0, 0, 1, 0xba, 0x21, 0, 1, 0, 1, 0x80, 0x0d, 0xd3]);
-            Span<byte> header = stackalloc byte[] { 0, 0, 1, 0xe0, 0, 0, 0x0f };
+            Span<byte> header = stackalloc byte[] { 0, 0, 1, streamId, 0, 0, 0x0f };
             while (!input.IsEmpty)
             {
-                int take = Math.Min(input.Length, 31);
+                int take = Math.Min(input.Length, fragmentSize);
                 BinaryPrimitives.WriteUInt16BigEndian(header[4..6], (ushort)(take + 1));
                 program.Write(header);
                 program.Write(input[..take]);

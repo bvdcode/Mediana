@@ -4,7 +4,6 @@
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
-using Mediana.Formats;
 using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
@@ -14,36 +13,23 @@ namespace Mediana.Containers.MpegTs
         : MpegSystemsReader(source, allocator, tracks, packets, info), IIndexedPrerollReader,
             IIndexedVideoPresentationReader, IContainerPresentationReader
     {
-        public static async ValueTask<IContainerReader> CreateIndexedAsync(IRandomAccessByteSource source, IRandomAccessByteSource indexSource,
-            MediaBufferAllocator allocator, string formatId, MpegSystemsTrack[] tracks, List<MpegSystemsPacket> transport, CancellationToken token)
+        public static IContainerReader CreateProgram(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            IReadOnlyCollection<MpegProgramTrack> program, CancellationToken token)
         {
+            MpegSystemsTrack[] tracks = new MpegSystemsTrack[program.Count];
             MpegSystemsTrackIndex[] indices = new MpegSystemsTrackIndex[tracks.Length];
             ContainerStreamInfo[] descriptions = new ContainerStreamInfo[tracks.Length];
-            ILookup<int, MpegSystemsPacket> streams = transport.ToLookup(packet => packet.StreamIndex);
             List<MpegSystemsPacket> packets = [];
             MediaTimestamp? earliest = null;
             MediaTimestamp? latest = null;
             bool complete = true;
-            for (int i = 0; i < tracks.Length; i++)
+            foreach (MpegProgramTrack builder in program)
             {
                 token.ThrowIfCancellationRequested();
-                MpegSystemsTrack track = tracks[i];
-                MpegSystemsPacket[] fragments = streams[i].ToArray();
-                MpegSystemsTrackIndex index;
-                EncodedStreamFormat format = track.Stream.Format;
-                if (format == StreamFormats.Mpeg1Video || format == StreamFormats.Mpeg2Video)
-                {
-                    index = await MpegSystemsVideoIndex.BuildAsync(new(indexSource, fragments),
-                        track, format == StreamFormats.Mpeg2Video, allocator, token).ConfigureAwait(false);
-                }
-                else if (format == StreamFormats.Mp2ByteStream)
-                {
-                    index = await MpegSystemsMp2Index.BuildAsync(new(source, fragments), track, allocator, token).ConfigureAwait(false);
-                }
-                else
-                {
-                    index = new(fragments);
-                }
+                MpegSystemsTrack track = builder.Description;
+                int i = track.Stream.StreamIndex;
+                tracks[i] = track;
+                MpegSystemsTrackIndex index = builder.Complete(token);
                 indices[i] = index;
                 descriptions[i] = track.ApplyIndex(index);
                 packets.AddRange(index.Packets);
@@ -56,7 +42,7 @@ namespace Mediana.Containers.MpegTs
             }
             MediaDuration? duration = complete && earliest is MediaTimestamp first && latest is MediaTimestamp last
                 ? new MediaTimeRange(first, last).Duration : null;
-            ContainerInfo info = new(formatId, null, null, descriptions, null, null, duration);
+            ContainerInfo info = new("mpegps", null, null, descriptions, null, null, duration);
             return new MpegSystemsIndexedReader(source, allocator, tracks, packets, info, indices);
         }
 
