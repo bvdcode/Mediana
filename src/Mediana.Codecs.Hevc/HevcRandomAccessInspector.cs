@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
-using Mediana.Formats;
 
 namespace Mediana.Codecs.Hevc
 {
@@ -17,9 +16,9 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Kind != MediaKind.Video || stream.CodecId != "hevc") { throw new NotSupportedException("HEVC random access inspection requires HEVC video."); }
-            StreamFormats.Hevc.Require(stream.Format);
             this.options = options ?? new(); this.options.Validate();
-            configuration = HevcConfiguration.Read(stream.Configuration, this.options); streamIndex = stream.StreamIndex;
+            configuration = HevcConfiguration.ReadAccessUnits(stream, this.options);
+            streamIndex = stream.StreamIndex;
         }
 
         public bool IsRandomAccess(MediaPacket packet, CancellationToken cancellationToken = default)

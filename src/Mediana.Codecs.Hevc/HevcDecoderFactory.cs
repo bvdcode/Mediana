@@ -10,7 +10,7 @@ using Mediana.Formats.Video;
 namespace Mediana.Codecs.Hevc
 {
     /// <summary>Decodes progressive HEVC Main, Main 10 and supported Range Extensions pictures from length-prefixed
-    /// access units or Annex B fragments. Output preserves native eight- through sixteen-bit samples, conformance cropping,
+    /// access units, Annex B access units or Annex B fragments. Output preserves native eight- through sixteen-bit samples, conformance cropping,
     /// color labels, SAR and packet timing.</summary>
     public class HevcDecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
@@ -28,12 +28,12 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Kind != MediaKind.Video || stream.CodecId != CodecId) { return "The stream is not HEVC video."; }
-            if (stream.Format == StreamFormats.HevcAnnexB)
+            if (stream.Format != StreamFormats.HevcAnnexB && stream.Format != StreamFormats.HevcAnnexBAccessUnit &&
+                StreamFormats.Hevc.GetUnsupportedReason(stream.Format) is string reason)
             {
-                return HevcConfiguration.ReadAnnexB(stream.Configuration, options).GetUnsupportedReason(requirePictureParameters: false);
+                return reason;
             }
-            return StreamFormats.Hevc.GetUnsupportedReason(stream.Format) ??
-                HevcConfiguration.Read(stream.Configuration, options).GetUnsupportedReason();
+            return ReadConfiguration(stream).GetUnsupportedReason(requirePictureParameters: stream.Format == StreamFormats.Hevc);
         }
 
         /// <summary>Returns independently owned frames in display order. Calls must not overlap.
@@ -42,20 +42,21 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(stream); ArgumentNullException.ThrowIfNull(allocator);
             if (stream.Kind != MediaKind.Video || stream.CodecId != CodecId) { throw new NotSupportedException("The stream is not HEVC video."); }
-            bool annexB = stream.Format == StreamFormats.HevcAnnexB;
-            if (!annexB)
-            {
-                StreamFormats.Hevc.Require(stream.Format);
-            }
-            HevcConfiguration configuration = annexB ? HevcConfiguration.ReadAnnexB(stream.Configuration, options) :
-                HevcConfiguration.Read(stream.Configuration, options);
-            string? reason = configuration.GetUnsupportedReason(requirePictureParameters: !annexB);
+            HevcConfiguration configuration = ReadConfiguration(stream);
+            string? reason = configuration.GetUnsupportedReason(requirePictureParameters: stream.Format == StreamFormats.Hevc);
             if (reason is not null) { throw new NotSupportedException(reason); }
             HevcDecoder decoder = new(stream.StreamIndex, configuration, options, allocator, stream.ColorDescription, stream.AspectRatioDescription);
-            return annexB ? new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Classify), decoder) : decoder;
+            return stream.Format == StreamFormats.HevcAnnexB
+                ? new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Classify), decoder)
+                : decoder;
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream) => new HevcRandomAccessInspector(stream, options);
+
+        private HevcConfiguration ReadConfiguration(EncodedStreamInfo stream) =>
+            stream.Format == StreamFormats.HevcAnnexB
+                ? HevcConfiguration.ReadAnnexB(stream.Configuration, options)
+                : HevcConfiguration.ReadAccessUnits(stream, options);
 
         private static StartCodeUnitKind Classify(ReadOnlySpan<byte> unit)
         {

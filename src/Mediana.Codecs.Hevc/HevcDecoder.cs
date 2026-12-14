@@ -31,7 +31,7 @@ namespace Mediana.Codecs.Hevc
                 if (input.StreamIndex != streamIndex) { throw new ArgumentException("The packet belongs to another stream.", nameof(input)); }
                 if (frames.HasReady) { completed = true; return CodecInputStatus.OutputRequired; }
                 HevcAccessUnit unit = HevcAccessUnitReader.Read(input.Data, configuration, options, cancellationToken);
-                string? reason = unit.Configuration.GetUnsupportedReason();
+                string? reason = unit.Configuration.GetUnsupportedReason(requirePictureParameters: unit.Slices.Count != 0);
                 if (reason is not null) { throw new NotSupportedException(reason); }
                 if (unit.ContainsOtherLayerPicture) { ReportNotices(HevcCompatibilityNotice.AdditionalCodedLayers); }
                 if (unit.Slices.Count != 0) { DecodePicture(unit.Slices, input, cancellationToken); }
