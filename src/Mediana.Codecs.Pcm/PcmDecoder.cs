@@ -2,7 +2,9 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
@@ -48,63 +50,114 @@ namespace Mediana.Codecs.Pcm
         {
             int sourceBytes = configuration.SourceBitsPerSample / 8;
             int targetBytes = configuration.Format.BytesPerSample;
-            int padding = configuration.SourceBitsPerSample - configuration.ValidBitsPerSample;
-            ulong paddingMask = (1UL << padding) - 1;
-            for (int offset = 0, output = 0; offset < source.Length; offset += sourceBytes, output += targetBytes)
+            const int blockSamples = 4096;
+            int padding = targetBytes * 8 - configuration.ValidBitsPerSample;
+            bool swap = configuration.IsBigEndian == BitConverter.IsLittleEndian;
+            while (!source.IsEmpty)
             {
-                if ((offset & 1023) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = Math.Min(blockSamples, source.Length / sourceBytes);
+                ReadOnlySpan<byte> input = source[..(count * sourceBytes)];
+                Span<byte> output = destination[..(count * targetBytes)];
+                if (sourceBytes == 3)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    Expand24(input, MemoryMarshal.Cast<byte, uint>(output), configuration.IsBigEndian);
                 }
-                ReadOnlySpan<byte> input = source.Slice(offset, sourceBytes);
-                Span<byte> sample = destination.Slice(output, targetBytes);
-                switch (configuration.Format.SampleFormat)
+                else if (configuration.IsSigned8Bit)
                 {
-                    case AudioSampleFormat.Unsigned8:
-                        ValidatePadding(input[0], paddingMask);
-                        sample[0] = (byte)(input[0] ^ (configuration.IsSigned8Bit ? 0x80 : 0));
-                        break;
-                    case AudioSampleFormat.Signed16:
-                        ushort word = configuration.IsBigEndian
-                            ? BinaryPrimitives.ReadUInt16BigEndian(input) : BinaryPrimitives.ReadUInt16LittleEndian(input);
-                        ValidatePadding(word, paddingMask);
-                        MemoryMarshal.Write(sample, in word);
-                        break;
-                    case AudioSampleFormat.Signed32:
-                        uint integer = sourceBytes switch
-                        {
-                            3 => configuration.IsBigEndian
-                                ? (uint)(input[2] | input[1] << 8 | input[0] << 16) : (uint)(input[0] | input[1] << 8 | input[2] << 16),
-                            4 => configuration.IsBigEndian
-                                ? BinaryPrimitives.ReadUInt32BigEndian(input) : BinaryPrimitives.ReadUInt32LittleEndian(input),
-                            _ => throw new InvalidOperationException("The PCM integer storage size is invalid.")
-                        };
-                        ValidatePadding(integer, paddingMask);
-                        integer <<= (4 - sourceBytes) * 8;
-                        MemoryMarshal.Write(sample, in integer);
-                        break;
-                    case AudioSampleFormat.Float32:
-                        uint single = configuration.IsBigEndian
-                            ? BinaryPrimitives.ReadUInt32BigEndian(input) : BinaryPrimitives.ReadUInt32LittleEndian(input);
-                        MemoryMarshal.Write(sample, in single);
-                        break;
-                    case AudioSampleFormat.Float64:
-                        ulong number = configuration.IsBigEndian
-                            ? BinaryPrimitives.ReadUInt64BigEndian(input) : BinaryPrimitives.ReadUInt64LittleEndian(input);
-                        MemoryMarshal.Write(sample, in number);
-                        break;
-                    default:
-                        throw new InvalidOperationException("The PCM sample format is invalid.");
+                    for (int i = 0; i < input.Length; i++)
+                    {
+                        output[i] = (byte)(input[i] ^ 0x80);
+                    }
                 }
+                else if (swap && sourceBytes > 1)
+                {
+                    Reverse(input, output, sourceBytes);
+                }
+                else
+                {
+                    input.CopyTo(output);
+                }
+                if (configuration.ValidBitsPerSample != configuration.SourceBitsPerSample)
+                {
+                    ValidatePadding(output, targetBytes, padding);
+                }
+                source = source[input.Length..];
+                destination = destination[output.Length..];
             }
             cancellationToken.ThrowIfCancellationRequested();
         }
 
-        private static void ValidatePadding(ulong sample, ulong mask)
+        private static void Reverse(ReadOnlySpan<byte> source, Span<byte> target, int width)
         {
-            if ((sample & mask) != 0)
+            switch (width)
             {
-                throw new InvalidDataException("Unused PCM precision bits must be zero.");
+                case 2:
+                    BinaryPrimitives.ReverseEndianness(MemoryMarshal.Cast<byte, ushort>(source), MemoryMarshal.Cast<byte, ushort>(target));
+                    break;
+                case 4:
+                    BinaryPrimitives.ReverseEndianness(MemoryMarshal.Cast<byte, uint>(source), MemoryMarshal.Cast<byte, uint>(target));
+                    break;
+                case 8:
+                    BinaryPrimitives.ReverseEndianness(MemoryMarshal.Cast<byte, ulong>(source), MemoryMarshal.Cast<byte, ulong>(target));
+                    break;
+                default:
+                    throw new InvalidOperationException("The PCM storage size is invalid.");
+            }
+        }
+
+        private static void Expand24(ReadOnlySpan<byte> input, Span<uint> output, bool bigEndian)
+        {
+            int index = 0;
+            if (BitConverter.IsLittleEndian && Vector128.IsHardwareAccelerated)
+            {
+                // Insert a zero low byte to left-align each of four packed samples.
+                Vector128<byte> order = bigEndian
+                    ? Vector128.Create((byte)255, 2, 1, 0, 255, 5, 4, 3, 255, 8, 7, 6, 255, 11, 10, 9)
+                    : Vector128.Create((byte)255, 0, 1, 2, 255, 3, 4, 5, 255, 6, 7, 8, 255, 9, 10, 11);
+                for (; index * 3 <= input.Length - Vector128<byte>.Count; index += Vector128<uint>.Count)
+                {
+                    Vector128<byte> packed = Vector128.Create(input[(index * 3)..]);
+                    Vector128.Shuffle(packed, order).AsUInt32().CopyTo(output[index..]);
+                }
+            }
+            for (; index < output.Length; index++)
+            {
+                int start = index * 3;
+                uint word = bigEndian
+                    ? (uint)(input[start] << 16 | input[start + 1] << 8 | input[start + 2])
+                    : (uint)(input[start] | input[start + 1] << 8 | input[start + 2] << 16);
+                output[index] = word << 8;
+            }
+        }
+
+        private static void ValidatePadding(ReadOnlySpan<byte> output, int width, int padding)
+        {
+            uint mask = (1u << padding) - 1;
+            switch (width)
+            {
+                case 1:
+                    RequireZeroBits(output, (byte)mask);
+                    break;
+                case 2:
+                    RequireZeroBits(MemoryMarshal.Cast<byte, ushort>(output), (ushort)mask);
+                    break;
+                case 4:
+                    RequireZeroBits(MemoryMarshal.Cast<byte, uint>(output), mask);
+                    break;
+                default:
+                    throw new InvalidOperationException("Only integer PCM supports unused precision bits.");
+            }
+        }
+
+        private static void RequireZeroBits<T>(ReadOnlySpan<T> samples, T mask) where T : unmanaged, IBinaryInteger<T>
+        {
+            foreach (T sample in samples)
+            {
+                if ((sample & mask) != T.Zero)
+                {
+                    throw new InvalidDataException("Unused PCM precision bits must be zero.");
+                }
             }
         }
     }

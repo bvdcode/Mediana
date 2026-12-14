@@ -78,6 +78,35 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Packed24PreservesOrderAndSignAcrossVectorAndBlockBoundaries(bool bigEndian)
+        {
+            int[] samples = new int[4103];
+            byte[] bytes = new byte[samples.Length * 3];
+            Random random = new(718);
+            random.NextBytes(bytes);
+            for (int i = 0; i < samples.Length; i++)
+            {
+                int offset = i * 3;
+                int high = bytes[offset + (bigEndian ? 0 : 2)];
+                int low = bytes[offset + (bigEndian ? 2 : 0)];
+                samples[i] = (high << 24) | (bytes[offset + 1] << 16) | (low << 8);
+            }
+            PcmSampleBlockFormat format = new(48000, 1, 24, false, bigEndian);
+            EncodedStreamInfo stream = new(0, MediaKind.Audio, PcmConfiguration.CodecId, format, new TimeBase(1, 48000), ReadOnlySpan<byte>.Empty);
+            MediaBufferAllocator allocator = new(65536);
+            using (IMediaCodec<MediaPacket, AudioFrame> decoder = new PcmDecoderFactory().Create(stream, allocator))
+            using (MediaPacket packet = Packet(allocator, bytes))
+            {
+                Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+                using AudioFrame output = decoder.Receive().Value;
+                Assert.Equal(samples.AsSpan(), MemoryMarshal.Cast<byte, int>(output.GetPlane(0).Span));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Fact]
         public void ValidPrecisionPaddingAndMissingSpeakerAssignmentsAreExplicit()
         {
