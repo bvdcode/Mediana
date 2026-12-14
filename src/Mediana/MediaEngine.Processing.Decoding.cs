@@ -4,6 +4,7 @@
 using Mediana.Codecs;
 using Mediana.Containers;
 using Mediana.Core;
+using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
@@ -49,16 +50,22 @@ namespace Mediana
         }
 
         private static MediaDecodePipeline<TFrame> CreateProcessingDecoder<TFrame>(EncodedStreamInfo stream,
-            IReadOnlyList<IDecoderFactory<TFrame>> factories, MediaTrackInput input) where TFrame : class, IDisposable
+            IReadOnlyList<IDecoderFactory<TFrame>> factories, MediaTrackInput input) where TFrame : class, IDisposable =>
+            CreateTrackDecoder(stream, factories, input.Reader, input.InputAllocator, input.Budget, input.IndexedReadGate);
+
+        private static MediaDecodePipeline<TFrame> CreateTrackDecoder<TFrame>(EncodedStreamInfo stream,
+            IReadOnlyList<IDecoderFactory<TFrame>> factories, IContainerReader reader, MediaBufferAllocator allocator,
+            MediaReadBudget budget, SemaphoreSlim? indexedReadGate = null) where TFrame : class, IDisposable
         {
             IDecoderFactory<TFrame> factory = SelectDecoder(stream, factories);
-            IMediaCodec<MediaPacket, TFrame> decoder = factory.Create(stream, input.InputAllocator);
+            IMediaCodec<MediaPacket, TFrame> decoder = factory.Create(stream, allocator);
             bool owned = false;
             try
             {
-                IRandomAccessInspector? inspector = (factory as IRandomAccessDecoderFactory)?.CreateRandomAccessInspector(stream);
-                MediaDecodePipeline<TFrame> pipeline = new(input.Reader, decoder, stream.StreamIndex, null,
-                    inspector, input.Budget, input.IndexedReadGate);
+                IRandomAccessInspector? inspector = reader is IIndexedContainerReader
+                    ? (factory as IRandomAccessDecoderFactory)?.CreateRandomAccessInspector(stream) : null;
+                MediaDecodePipeline<TFrame> pipeline = new(reader, decoder, stream.StreamIndex, null,
+                    inspector, budget, indexedReadGate);
                 owned = true;
                 return pipeline;
             }
