@@ -1,13 +1,36 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs;
+using Mediana.Codecs.H264;
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Execution;
 
 namespace Mediana.Containers.Avi.Tests
 {
     public class AviPacketRangeTests
     {
+        [Theory]
+        [InlineData("h264-avcc.avi")]
+        [InlineData("h264-annexb.avi")]
+        [InlineData("h264-5472x3648.avi")]
+        public async Task RangedInspectionMatchesFullAccessUnits(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using AviTestSource source = new(bytes);
+            await using AviReader reader = await AviReader.OpenAsync(source, allocator);
+            H264RandomAccessInspector inspector = new(reader.Streams[0]);
+            for (long packet = 0; packet < reader.GetPacketCount(0); packet++)
+            {
+                using MediaPacket unit = await reader.ReadPacketAtAsync(0, packet);
+                RandomAccessInspection actual = await IndexedRandomAccessInspection.InspectAsync(reader, 0, packet, inspector, allocator);
+                Assert.NotEqual(RandomAccessInspection.Inconclusive, actual);
+                Assert.Equal(inspector.IsIdr(unit), actual == RandomAccessInspection.Independent);
+            }
+        }
+
         [Fact]
         public async Task LargeAvcPictureUsesOnlyItsOpeningHeader()
         {
