@@ -12,7 +12,7 @@ namespace Mediana.Streaming.Rtsp
         private static readonly IRtpDepacketizerFactory[] builtInDepacketizers =
             [
                 new RtpAudioDepacketizerFactory(), new RtpAacDepacketizerFactory(),
-                new RtpH264DepacketizerFactory()
+                new RtpH264DepacketizerFactory(), new RtpJpegDepacketizerFactory()
             ];
 
         public static void ValidateAddress(Uri address)

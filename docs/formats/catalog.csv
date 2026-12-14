@@ -411,7 +411,7 @@ hls-encryption,Streaming presentations and transport protocols,HLS,Declared encr
 dash-static,Streaming presentations and transport protocols,MPEG-DASH,Static MPD and segment addressing,streaming,.mpd,B,dash,
 dash-dynamic,Streaming presentations and transport protocols,MPEG-DASH,Dynamic presentations and updates,streaming,.mpd,B,dash,
 cmaf,Streaming presentations and transport protocols,CMAF,Fragmented media constraints and switching,streaming,.cmfv .cmfa .m4s,B,iso-bmff;dash;hls,"CMAF is a constrained media format, not another video codec."
-rtp-rtcp,Streaming presentations and transport protocols,RTP / RTCP,Packet transport and media clocks,streaming,,B,rtp,"RTP header parsing, sequence reordering and timestamp rollover, RTCP BYE, H.264 single NAL/STAP-A/FU-A and G.711/G.722/G.726/G.729 speech/Opus audio payloads."
+rtp-rtcp,Streaming presentations and transport protocols,RTP / RTCP,Packet transport and media clocks,streaming,,B,rtp,"RTP header parsing, sequence reordering and timestamp rollover, RTCP BYE, H.264 single NAL/STAP-A/FU-A, JPEG types 0/1/64/65, AAC MPEG-4 Generic and single-layer LATM with SDP configuration, G.711/G.722/G.726/G.729 speech and Opus."
 rtsp,Streaming presentations and transport protocols,RTSP,Session control and media setup,streaming,,B,rtp,"RTSP 1.0 input with SDP track selection, interleaved TCP and unicast UDP, Basic authentication, and packet or decoder access."
 rtmp,Streaming presentations and transport protocols,RTMP,Chunked media transport,streaming,,C,flv;discovery,
 srt-transport,Streaming presentations and transport protocols,SRT transport,Reliable low-latency transport,streaming,,C,discovery,SRT transport is unrelated to SubRip .srt subtitle files.

@@ -29,6 +29,24 @@ namespace Mediana.Core.Memory
         public long AllocatedBytes => Interlocked.Read(ref allocatedBytes);
         internal bool HasExplicitLimit => LimitBytes != long.MaxValue || parent?.HasExplicitLimit == true;
 
+        internal bool CanPreallocate(int length)
+        {
+            if (pool is not null && !ReferenceEquals(pool, MemoryPool<byte>.Shared))
+            {
+                return false;
+            }
+            // Leave room for the current rental and the next doubling during a resize.
+            long capacity = pool is null ? length : System.Numerics.BitOperations.RoundUpToPowerOf2((uint)length);
+            for (MediaBufferAllocator? scope = this; scope is not null; scope = scope.parent)
+            {
+                if (scope.LimitBytes - scope.AllocatedBytes < 3 * capacity)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private MediaBufferAllocator(long limitBytes, MediaBufferAllocator parent) : this(limitBytes)
         {
             this.parent = parent;

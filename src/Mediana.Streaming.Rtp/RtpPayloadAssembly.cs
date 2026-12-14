@@ -19,7 +19,7 @@ namespace Mediana.Streaming.Rtp
             }
         }
 
-        private Span<byte> Reserve(int bytes)
+        public Span<byte> Reserve(int bytes, int sizeHint = 0)
         {
             int required = checked(Length + bytes);
             int capacity = storage?.Memory.Length ?? 0;
@@ -29,6 +29,10 @@ namespace Mediana.Streaming.Rtp
                 if (nextSize < required)
                 {
                     throw new InvalidDataException("The RTP media unit exceeds contiguous buffer capacity.");
+                }
+                if (sizeHint > nextSize && allocator.CanPreallocate(sizeHint))
+                {
+                    nextSize = sizeHint;
                 }
                 WritableMediaBuffer next = allocator.Allocate(nextSize);
                 if (storage is not null)

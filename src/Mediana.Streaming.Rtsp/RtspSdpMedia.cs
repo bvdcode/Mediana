@@ -11,6 +11,8 @@ namespace Mediana.Streaming.Rtsp
     {
         private readonly Dictionary<byte, RtpPayloadDescription> mappings = [];
         private readonly Dictionary<byte, string> parameters = [];
+        private readonly Dictionary<byte, (int Width, int Height)> frameSizes = [];
+        private (int Width, int Height)? dimensions;
 
         public int Index { get; } = index;
         public string? Control { get; set; }
@@ -54,6 +56,15 @@ namespace Mediana.Streaming.Rtsp
                 (byte pt, string value) = SplitAttribute(line[5..]);
                 parameters[pt] = value;
             }
+            else if (mediaKind == MediaKind.Video && line.StartsWith("framesize:", StringComparison.Ordinal))
+            {
+                (byte pt, string value) = SplitAttribute(line[10..]);
+                frameSizes[pt] = ReadDimensions(value, '-');
+            }
+            else if (mediaKind == MediaKind.Video && line.StartsWith("x-dimensions:", StringComparison.Ordinal))
+            {
+                dimensions = ReadDimensions(line.AsSpan(13), ',');
+            }
             else if (line.StartsWith("rtpmap:", StringComparison.Ordinal))
             {
                 (byte pt, string value) = SplitAttribute(line[7..]);
@@ -87,9 +98,22 @@ namespace Mediana.Streaming.Rtsp
                 }
                 if (map is not null)
                 {
-                    yield return map with { FormatParameters = parameters.GetValueOrDefault(pt) };
+                    (int Width, int Height)? size = frameSizes.TryGetValue(pt, out (int, int) specific) ? specific : dimensions;
+                    yield return map with { FormatParameters = parameters.GetValueOrDefault(pt), Width = size?.Width, Height = size?.Height };
                 }
             }
+        }
+
+        private static (int Width, int Height) ReadDimensions(ReadOnlySpan<char> value, char separator)
+        {
+            int split = value.IndexOf(separator);
+            if (split <= 0 || !int.TryParse(value[..split].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int width) ||
+                !int.TryParse(value[(split + 1)..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int height) ||
+                width == 0 || height == 0)
+            {
+                throw new InvalidDataException("The SDP picture size is invalid.");
+            }
+            return (width, height);
         }
 
         private static (byte PayloadType, string Value) SplitAttribute(string value)
@@ -109,6 +133,7 @@ namespace Mediana.Streaming.Rtsp
             (MediaKind.Audio, 8) => new(payloadType, mediaKind, "PCMA", 8000, 1),
             (MediaKind.Audio, 9) => new(payloadType, mediaKind, "G722", 8000, 1),
             (MediaKind.Audio, 18) => new(payloadType, mediaKind, "G729", 8000, 1),
+            (MediaKind.Video, 26) => new(payloadType, mediaKind, "JPEG", 90000, 1),
             _ => null
         };
     }

@@ -888,7 +888,7 @@ dash-dynamic,read,planned,planned,planned,planned,planned,planned,
 dash-dynamic,write,planned,planned,planned,planned,planned,planned,
 cmaf,read,planned,planned,planned,planned,planned,planned,
 cmaf,write,planned,planned,planned,planned,planned,planned,
-rtp-rtcp,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtpDepacketizerTests.cs
+rtp-rtcp,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtpDepacketizerTests.cs;../../tests/Mediana.Tests/RtpAacTests.cs;../../tests/Mediana.Tests/RtpJpegTests.cs
 rtp-rtcp,write,planned,planned,planned,planned,planned,planned,
 rtsp,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtspReaderTests.cs
 rtsp,write,planned,planned,planned,planned,planned,planned,
