@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using static Mediana.Codecs.G729.G729FixedPoint;
 
 namespace Mediana.Codecs.G729
@@ -11,6 +14,11 @@ namespace Mediana.Codecs.G729
 
         public static bool Synthesize(ReadOnlySpan<short> coefficients, ReadOnlySpan<short> excitation, Span<short> signal)
         {
+            if (Sse2.IsSupported && HasBoundedSum(coefficients))
+            {
+                return SynthesizeBoundedSse2(coefficients, excitation, signal);
+            }
+
             bool clipped = false;
             for (int i = 0; i < excitation.Length; i++)
             {
@@ -27,6 +35,37 @@ namespace Mediana.Codecs.G729
                 int clippedScaled = Clip32(scaled);
                 clipped |= scaled != clippedScaled || clippedScaled > int.MaxValue - 32768;
                 signal[current] = RoundToHighWord(clippedScaled);
+            }
+            return clipped;
+        }
+
+        private static bool HasBoundedSum(ReadOnlySpan<short> coefficients)
+        {
+            int absoluteSum = 0;
+            foreach (short coefficient in coefficients)
+            {
+                absoluteSum += Math.Abs((int)coefficient);
+            }
+            return absoluteSum <= short.MaxValue;
+        }
+
+        private static bool SynthesizeBoundedSse2(ReadOnlySpan<short> coefficients, ReadOnlySpan<short> excitation, Span<short> signal)
+        {
+            Vector128<short> taps = Vector128.Create(coefficients[10], coefficients[9], coefficients[8], coefficients[7],
+                coefficients[6], coefficients[5], coefficients[4], coefficients[3]);
+            int leading = coefficients[0];
+            int previous = coefficients[1];
+            int previous2 = coefficients[2];
+            ref short signalStart = ref MemoryMarshal.GetReference(signal);
+            bool clipped = false;
+            for (int i = 0; i < excitation.Length; i++)
+            {
+                Vector128<short> history = Vector128.LoadUnsafe(ref signalStart, (nuint)i);
+                int prediction = Vector128.Sum(Sse2.MultiplyAddAdjacent(taps, history));
+                prediction += signal[i + 9] * previous + signal[i + 8] * previous2;
+                int linear = excitation[i] * leading - prediction;
+                clipped |= linear is < -(1 << 27) or >= (1 << 27) - (1 << 11);
+                signal[i + Order] = Clip16((linear + 2048) >> 12);
             }
             return clipped;
         }

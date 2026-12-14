@@ -30,12 +30,15 @@ namespace Mediana.Codecs.G729
             G729LinearPrediction.Expand(coefficients, 22938, denominator);
             Span<short> currentResidual = residual.AsSpan(HistoryLength);
             G729LinearPrediction.Residual(numerator, signal, currentResidual);
+            int absoluteSum = 0;
             for (int i = 0; i < Subframe; i++)
             {
-                normalizedResidual[HistoryLength + i] = (short)(currentResidual[i] >> 2);
+                int scaled = currentResidual[i] >> 2;
+                normalizedResidual[HistoryLength + i] = (short)scaled;
+                absoluteSum += Math.Abs(scaled);
             }
 
-            ApplyHarmonicFilter(pitch, output);
+            ApplyHarmonicFilter(pitch, absoluteSum, output);
             ApplyTiltFilter(numerator, denominator, output);
             G729LinearPrediction.Synthesize(denominator, output, synthesis);
             Span<short> filtered = synthesis.AsSpan(LpcOrder);
@@ -56,15 +59,18 @@ namespace Mediana.Codecs.G729
             previousGain = 4096;
         }
 
-        private void ApplyHarmonicFilter(int pitch, Span<short> output)
+        private void ApplyHarmonicFilter(int pitch, int absoluteSum, Span<short> output)
         {
             int firstLag = Math.Min(pitch, HistoryLength - 3) - 3;
             ReadOnlySpan<short> current = normalizedResidual.AsSpan(HistoryLength);
             int maximum = int.MinValue;
             int lag = firstLag;
+            const int MaxDelayedMagnitude = 8192;
+            bool bounded = absoluteSum <= int.MaxValue / (2 * MaxDelayedMagnitude);
             for (int candidate = firstLag; candidate <= firstLag + 6; candidate++)
             {
-                int correlation = Correlate(current, normalizedResidual.AsSpan(HistoryLength - candidate, Subframe), 0);
+                ReadOnlySpan<short> lagged = normalizedResidual.AsSpan(HistoryLength - candidate, Subframe);
+                int correlation = bounded ? 2 * G729Correlation.Dot(current, lagged) : G729Correlation.DotSaturating(current, lagged);
                 if (correlation > maximum)
                 {
                     maximum = correlation;
@@ -72,8 +78,8 @@ namespace Mediana.Codecs.G729
                 }
             }
             ReadOnlySpan<short> candidateSamples = normalizedResidual.AsSpan(HistoryLength - lag, Subframe);
-            int delayedEnergy = Correlate(candidateSamples, candidateSamples, 1);
-            int currentEnergy = Correlate(current, current, 1);
+            int delayedEnergy = G729Correlation.Energy(candidateSamples, 1);
+            int currentEnergy = G729Correlation.Energy(current, 1);
             maximum = Math.Max(0, maximum);
             int shift = NormalizePositive(Math.Max(maximum, Math.Max(delayedEnergy, currentEnergy)));
             int peak = RoundToHighWord(maximum << shift);
@@ -111,8 +117,8 @@ namespace Mediana.Codecs.G729
             response[..LpcOrder].Clear();
             G729LinearPrediction.Synthesize(denominator, impulse, response);
             ReadOnlySpan<short> h = response[LpcOrder..];
-            int correlation = Correlate(h[..^1], h[1..], 0) >> 16;
-            int energy = Correlate(h, h, 0) >> 16;
+            int correlation = G729Correlation.DotSaturating(h[..^1], h[1..]) >> 16;
+            int energy = G729Correlation.Energy(h) >> 16;
             int coefficient = correlation > 0 ? RatioQ15(MultiplyQ15(correlation, 26214), energy) : 0;
             int previous = tiltMemory;
             for (int i = 0; i < signal.Length; i++)
@@ -169,16 +175,6 @@ namespace Mediana.Codecs.G729
                 output2 = output1;
                 output1 = filtered;
             }
-        }
-
-        private static int Correlate(ReadOnlySpan<short> left, ReadOnlySpan<short> right, int initial)
-        {
-            int sum = initial;
-            for (int i = 0; i < left.Length; i++)
-            {
-                sum = AddProduct(sum, left[i], right[i]);
-            }
-            return sum;
         }
 
         private static int ScaledEnergy(ReadOnlySpan<short> signal)
