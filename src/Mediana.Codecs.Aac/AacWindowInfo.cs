@@ -5,11 +5,13 @@ namespace Mediana.Codecs.Aac
 {
     internal class AacWindowInfo(int frequencyIndex, int sequence, int shape, int maxBands, int[] groups)
     {
+        private static readonly int[] singleWindow = [1];
+
         public int FrequencyIndex { get; } = frequencyIndex;
         public int Sequence { get; } = sequence;
         public int Shape { get; } = shape;
         public int MaxBands { get; } = maxBands;
-        public int[] Groups { get; } = groups;
+        public ReadOnlySpan<int> Groups => groups;
         public bool ShortWindow => Sequence == 2;
         public int WindowSize => ShortWindow ? 128 : 1024;
         public ReadOnlySpan<int> Bands => AacBandTables.Get(FrequencyIndex, ShortWindow);
@@ -27,19 +29,21 @@ namespace Mediana.Codecs.Aac
             if (sequence == 2)
             {
                 maxBands = bits.Read(4);
-                List<int> lengths = [1];
+                Span<int> lengths = stackalloc int[8];
+                int group = 0;
+                lengths[group] = 1;
                 for (int index = 0; index < 7; index++)
                 {
                     if (bits.Read(1) != 0)
                     {
-                        lengths[^1]++;
+                        lengths[group]++;
                     }
                     else
                     {
-                        lengths.Add(1);
+                        lengths[++group] = 1;
                     }
                 }
-                groups = lengths.ToArray();
+                groups = lengths[..(group + 1)].ToArray();
             }
             else
             {
@@ -48,7 +52,7 @@ namespace Mediana.Codecs.Aac
                 {
                     throw new InvalidDataException("Prediction data is not permitted in an AAC-LC ICS.");
                 }
-                groups = [1];
+                groups = singleWindow;
             }
             AacWindowInfo result = new(frequencyIndex, sequence, shape, maxBands, groups);
             if (maxBands >= result.Bands.Length)

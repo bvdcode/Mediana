@@ -40,6 +40,7 @@ namespace Mediana.Codecs.Aac
             Span<double> spectrum = channel.Spectrum;
             ReadOnlySpan<byte> books = channel.Books;
             ReadOnlySpan<int> scales = channel.Scales;
+            ReadOnlySpan<int> bands = info.Bands;
             int firstWindow = 0;
             for (int group = 0; group < info.Groups.Length; group++)
             {
@@ -53,12 +54,12 @@ namespace Mediana.Codecs.Aac
                     double gain = AacQuantizer.Gain(scales[index]);
                     for (int window = 0; window < info.Groups[group]; window++)
                     {
-                        int start = (firstWindow + window) * info.WindowSize + info.Bands[band];
-                        int end = (firstWindow + window) * info.WindowSize + info.Bands[band + 1];
+                        int start = (firstWindow + window) * info.WindowSize + bands[band];
+                        int end = (firstWindow + window) * info.WindowSize + bands[band + 1];
                         for (int bin = start; bin < end; bin++)
                         {
                             int value = quantized[bin];
-                            spectrum[bin] = Math.Sign(value) * AacQuantizer.Magnitude(Math.Abs(value)) * gain;
+                            spectrum[bin] = AacQuantizer.PowerFourThirds(value) * gain;
                         }
                     }
                 }
@@ -69,6 +70,7 @@ namespace Mediana.Codecs.Aac
         private static void ApplyIndependentNoise(AacChannelState channel, ref uint noiseState)
         {
             AacWindowInfo info = channel.Info;
+            ReadOnlySpan<int> bands = info.Bands;
             int firstWindow = 0;
             for (int group = 0; group < info.Groups.Length; group++)
             {
@@ -79,10 +81,10 @@ namespace Mediana.Codecs.Aac
                     {
                         continue;
                     }
-                    int width = info.Bands[band + 1] - info.Bands[band];
+                    int width = bands[band + 1] - bands[band];
                     for (int window = 0; window < info.Groups[group]; window++)
                     {
-                        int start = (firstWindow + window) * info.WindowSize + info.Bands[band];
+                        int start = (firstWindow + window) * info.WindowSize + bands[band];
                         Noise(channel.Spectrum.Slice(start, width), channel.Scales[index], ref noiseState);
                     }
                 }
@@ -94,6 +96,11 @@ namespace Mediana.Codecs.Aac
             ReadOnlySpan<byte> mask, ref uint noiseState, CancellationToken cancellationToken)
         {
             AacWindowInfo info = left.Info;
+            ReadOnlySpan<byte> leftBooks = left.Books;
+            ReadOnlySpan<byte> rightBooks = right.Books;
+            Span<double> leftSpectrum = left.Spectrum;
+            Span<double> rightSpectrum = right.Spectrum;
+            ReadOnlySpan<int> bands = info.Bands;
             int firstWindow = 0;
             for (int group = 0; group < info.Groups.Length; group++)
             {
@@ -108,18 +115,22 @@ namespace Mediana.Codecs.Aac
                         2 => true,
                         _ => throw new InvalidDataException("The AAC stereo mask mode is reserved.")
                     };
-                    int leftBook = left.Books[index];
-                    int rightBook = right.Books[index];
+                    int leftBook = leftBooks[index];
+                    int rightBook = rightBooks[index];
                     if (maskMode == 2 && rightBook is 14 or 15)
                     {
                         throw new InvalidDataException("AAC intensity stereo cannot use the all-ones M/S mask.");
                     }
-                    int width = info.Bands[band + 1] - info.Bands[band];
+                    if (!midSide && leftBook != 13 && rightBook < 13)
+                    {
+                        continue;
+                    }
+                    int width = bands[band + 1] - bands[band];
                     for (int window = 0; window < info.Groups[group]; window++)
                     {
-                        int start = (firstWindow + window) * info.WindowSize + info.Bands[band];
-                        Span<double> leftBand = left.Spectrum.Slice(start, width);
-                        Span<double> rightBand = right.Spectrum.Slice(start, width);
+                        int start = (firstWindow + window) * info.WindowSize + bands[band];
+                        Span<double> leftBand = leftSpectrum.Slice(start, width);
+                        Span<double> rightBand = rightSpectrum.Slice(start, width);
                         uint correlatedState = noiseState;
                         if (leftBook == 13)
                         {

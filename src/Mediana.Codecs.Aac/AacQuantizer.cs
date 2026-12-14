@@ -10,14 +10,14 @@ namespace Mediana.Codecs.Aac
     {
         public const int MaximumMagnitude = 8191;
         public const int MaximumScale = 255;
-        private static readonly double[] Magnitudes = CreateMagnitudes();
+        private static readonly double[] SignedValues = CreateSignedValues();
         private static readonly double[] Midpoints = CreateMidpoints();
         private static readonly double[] InverseGains = CreateGains(0.25);
         private static readonly double[] ForwardGains = CreateGains(-3.0 / 16);
 
-        public static double Magnitude(int value) => Magnitudes[value];
+        public static double PowerFourThirds(int value) => SignedValues[MaximumMagnitude + value];
         public static double Gain(int scale) => InverseGains[scale];
-        public static double Reconstruct(int magnitude, int scale) => Magnitude(magnitude) * Gain(scale);
+        public static double Reconstruct(int magnitude, int scale) => PowerFourThirds(magnitude) * Gain(scale);
 
         public static int CoarsestNonzeroScale(double maximum)
         {
@@ -66,7 +66,7 @@ namespace Mediana.Codecs.Aac
                     magnitude++;
                 }
                 output[bin] = spectrum[bin] < 0 ? -magnitude : magnitude;
-                double difference = value - Magnitudes[magnitude] * inverse;
+                double difference = value - PowerFourThirds(magnitude) * inverse;
                 error += difference * difference;
             }
             return error;
@@ -100,7 +100,7 @@ namespace Mediana.Codecs.Aac
                 output[bin] = samples.GetElement(0) < 0 ? -first : first;
                 output[bin + 1] = samples.GetElement(1) < 0 ? -second : second;
 
-                Vector128<double> reconstructed = Vector128.Create(Magnitudes[first], Magnitudes[second]) * inverseFactor;
+                Vector128<double> reconstructed = Vector128.Create(PowerFourThirds(first), PowerFourThirds(second)) * inverseFactor;
                 Vector128<double> difference = values - reconstructed;
                 Vector128<double> squared = difference * difference;
                 error += squared.GetElement(0);
@@ -114,18 +114,20 @@ namespace Mediana.Codecs.Aac
             double[] values = new double[MaximumMagnitude + 1];
             for (int index = 0; index < MaximumMagnitude; index++)
             {
-                values[index] = (Magnitudes[index] + Magnitudes[index + 1]) * 0.5;
+                values[index] = (PowerFourThirds(index) + PowerFourThirds(index + 1)) * 0.5;
             }
             values[MaximumMagnitude] = double.PositiveInfinity;
             return values;
         }
 
-        private static double[] CreateMagnitudes()
+        private static double[] CreateSignedValues()
         {
-            double[] values = new double[MaximumMagnitude + 1];
-            for (int index = 0; index < values.Length; index++)
+            double[] values = new double[2 * MaximumMagnitude + 1];
+            for (int index = 1; index <= MaximumMagnitude; index++)
             {
-                values[index] = Math.Pow(index, 4.0 / 3);
+                double magnitude = Math.Pow(index, 4.0 / 3);
+                values[MaximumMagnitude + index] = magnitude;
+                values[MaximumMagnitude - index] = -magnitude;
             }
             return values;
         }

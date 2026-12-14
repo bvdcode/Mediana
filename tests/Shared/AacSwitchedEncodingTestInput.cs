@@ -142,7 +142,7 @@ namespace Mediana.Tests
                 _ = bits.Read(8);
             }
             AacWindowInfo window = AacWindowInfo.Read(ref bits, 3);
-            if (window.Sequence != Sequences[index] || window.Shape != index % 2 || !window.Groups.AsSpan().SequenceEqual(Groups(index)) ||
+            if (window.Sequence != Sequences[index] || window.Shape != index % 2 || !window.Groups.SequenceEqual(Groups(index)) ||
                 (channels == 2 && bits.Read(2) != 0))
             {
                 throw new InvalidDataException("Switched AAC changed its window sequence, shape or grouping.");
