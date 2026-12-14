@@ -24,15 +24,20 @@ namespace Mediana.Codecs.Jpeg
                     WriteConstant(coefficients[0] * quantization[0], output, stride, 8);
                     return;
                 }
-                if (Avx2.IsSupported)
+                if (Avx2.IsSupported && Vector<double>.Count == 4)
                 {
                     WriteRepeatedRow(coefficients, quantization, output, stride);
                     return;
                 }
             }
-            if (Avx2.IsSupported)
+            if (Avx2.IsSupported && Vector<double>.Count == 4)
             {
                 WriteWide(coefficients, quantization, output, stride);
+                return;
+            }
+            if (Sse2.IsSupported && Vector<double>.Count == 2)
+            {
+                WritePairs(coefficients, quantization, output, stride);
                 return;
             }
             if (Vector.IsHardwareAccelerated)
