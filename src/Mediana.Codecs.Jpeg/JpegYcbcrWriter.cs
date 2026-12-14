@@ -208,10 +208,39 @@ namespace Mediana.Codecs.Jpeg
         private static void WriteEight(Vector128<ushort> y, Vector128<ushort> cb, Vector128<ushort> cr, Span<byte> pixels)
         {
             ref byte start = ref MemoryMarshal.GetReference(pixels);
+            if (Sse2.IsSupported)
+            {
+                WriteEightSse2(y.AsInt16(), cb.AsInt16(), cr.AsInt16(), ref start);
+                return;
+            }
             ConvertFour(Vector128.WidenLower(y).AsInt32(), Vector128.WidenLower(cb).AsInt32(), Vector128.WidenLower(cr).AsInt32())
                 .StoreUnsafe(ref start);
             ConvertFour(Vector128.WidenUpper(y).AsInt32(), Vector128.WidenUpper(cb).AsInt32(), Vector128.WidenUpper(cr).AsInt32())
                 .StoreUnsafe(ref start, 16);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void WriteEightSse2(Vector128<short> y, Vector128<short> cb, Vector128<short> cr, ref byte start)
+        {
+            const int unity = 1 << 16;
+            cb -= Vector128.Create((short)128);
+            cr -= Vector128.Create((short)128);
+            // Doubling the input retains the rounding bit in the high half of the Q16 product.
+            Vector128<short> r = Sse2.MultiplyHigh(cr << 1, Vector128.Create((short)(RedFromCr - unity)));
+            Vector128<short> b = Sse2.MultiplyHigh(cb << 1, Vector128.Create((short)(BlueFromCb - 2 * unity)));
+            Vector128<short> red = y + cr + ((r + Vector128<short>.One) >> 1);
+            Vector128<short> blue = y + (cb << 1) + ((b + Vector128<short>.One) >> 1);
+            Vector128<short> weights = Vector128.Create(GreenFromCb | (GreenFromCr << 16)).AsInt16();
+            Vector128<int> low = Sse2.MultiplyAddAdjacent(Sse2.UnpackLow(cb, cr), weights);
+            Vector128<int> high = Sse2.MultiplyAddAdjacent(Sse2.UnpackHigh(cb, cr), weights);
+            Vector128<int> round = Vector128.Create(ColorRound);
+            Vector128<short> green = y - cr - Sse2.PackSignedSaturate((low + round) >> 16, (high + round) >> 16);
+            Vector128<byte> rb = Sse2.PackUnsignedSaturate(red, blue);
+            Vector128<byte> ga = Sse2.PackUnsignedSaturate(green, Vector128.Create((short)255));
+            Vector128<ushort> rg = Sse2.UnpackLow(rb, ga).AsUInt16();
+            Vector128<ushort> ba = Sse2.UnpackHigh(rb, ga).AsUInt16();
+            Sse2.UnpackLow(rg, ba).AsByte().StoreUnsafe(ref start);
+            Sse2.UnpackHigh(rg, ba).AsByte().StoreUnsafe(ref start, 16);
         }
 
         private static Vector128<byte> ConvertFour(Vector128<int> y, Vector128<int> cb, Vector128<int> cr)
