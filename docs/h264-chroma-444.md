@@ -1,14 +1,14 @@
 # H.264 4:4:4 decoding
 
-`H264DecoderFactory` decodes 8-, 9-, 10- and 14-bit 4:4:4 I/P/B pictures through the
+`H264DecoderFactory` decodes 4:4:4 I/P/B pictures at 8 through 14 bits per sample through the
 same video-session API as 4:2:0 and 4:2:2. CABAC, CAVLC, intra 4×4/8×8/16×16,
 inter 4×4/8×8 transforms, cropped dimensions, multiple slices and MBAFF use the
 shared reconstruction pipeline with SPS/PPS scaling lists.
 
-Y/Cb/Cr output uses `VideoPixelFormat.Yuv444P8`, `Yuv444P9`, `Yuv444P10` or `Yuv444P14`.
-Matrix coefficient zero selects RGB sample interpretation and G/B/R plane
-order (`GbrP8`, `GbrP9`, `GbrP10` or `GbrP14`). Samples above eight bits occupy the low
-bits of native-endian 16-bit words.
+Y/Cb/Cr output uses full-resolution planar YUV, for example
+`VideoPixelFormat.Yuv444P12` at 12 bits. Matrix coefficient zero selects RGB
+sample interpretation and G/B/R plane order, such as `GbrP12`. Samples above
+eight bits occupy the low bits of native-endian unsigned 16-bit words.
 Each plane has the full coded dimensions. Published frames retain the decoded
 picture allocation without a second image-sized copy.
 

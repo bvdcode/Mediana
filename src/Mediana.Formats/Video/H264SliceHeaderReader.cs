@@ -219,11 +219,11 @@ namespace Mediana.Formats.Video
             {
                 return "H.264 luma and chroma depths must match.";
             }
-            return (sequence.ChromaFormat, sequence.LumaBitDepth) switch
+            if (sequence.ChromaFormat is < 0 or > 3)
             {
-                (0, >= 8 and <= 14) or (1 or 2 or 3, 8 or 9 or 10) or (3, 14) => null,
-                _ => "H.264 decoding supports 8- to 14-bit monochrome, 8-, 9- and 10-bit 4:2:0, 4:2:2 and 4:4:4, and 14-bit 4:4:4."
-            };
+                return "The H.264 chroma format is invalid.";
+            }
+            return sequence.LumaBitDepth is >= 8 and <= 14 ? null : "H.264 sample precision must be between 8 and 14 bits.";
         }
     }
 }

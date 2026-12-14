@@ -27,23 +27,13 @@ namespace Mediana.Codecs.Hevc
 
         internal static VideoPixelFormat? ResolvePixelFormat(SequenceParameters sequence)
         {
-            if (sequence.ChromaFormat == 0) { return VideoPixelFormat.GetGray(sequence.LumaBitDepth); }
-
-            bool uniform = sequence.LumaBitDepth == sequence.ChromaBitDepth;
-            int matrix = sequence.Video.MatrixCoefficients;
-            if (uniform)
+            if (sequence.ChromaFormat == 0 || sequence.LumaBitDepth == sequence.ChromaBitDepth)
             {
-                VideoPixelFormat? standard = ResolveStandardColorFormat(sequence.ChromaFormat, sequence.LumaBitDepth, matrix);
-                if (standard is not null) { return standard; }
+                return H26xPixelFormats.Uniform(sequence.ChromaFormat, sequence.LumaBitDepth, sequence.Video.MatrixCoefficients);
             }
-            if (matrix == 0)
+            if (sequence.Video.MatrixCoefficients == 0)
             {
-                if (!uniform) { return null; }
-                if (sequence.ChromaFormat == 3)
-                {
-                    return new PlanarVideoPixelFormat(FormattableString.Invariant($"gbrp{sequence.LumaBitDepth}"),
-                        PlanarColorModel.Gbr, sequence.LumaBitDepth);
-                }
+                return null;
             }
 
             string subsampling = sequence.ChromaFormat switch
@@ -53,41 +43,10 @@ namespace Mediana.Codecs.Hevc
                 3 => "444",
                 _ => throw new InvalidDataException("Invalid HEVC chroma format.")
             };
-            string precision = uniform ? FormattableString.Invariant($"{sequence.LumaBitDepth}")
-                : FormattableString.Invariant($"{sequence.LumaBitDepth}c{sequence.ChromaBitDepth}");
+            string precision = FormattableString.Invariant($"{sequence.LumaBitDepth}c{sequence.ChromaBitDepth}");
             return new PlanarVideoPixelFormat($"yuv{subsampling}p{precision}", PlanarColorModel.Yuv, sequence.LumaBitDepth,
                 sequence.SubWidthC, sequence.SubHeightC, 0, sequence.ChromaBitDepth);
         }
-
-        private static VideoPixelFormat? ResolveStandardColorFormat(int chromaFormat, int bitDepth, int matrix) =>
-            (chromaFormat, bitDepth, matrix) switch
-            {
-                (1, 8, _) => VideoPixelFormat.Yuv420P8,
-                (1, 9, _) => VideoPixelFormat.Yuv420P9,
-                (1, 10, _) => VideoPixelFormat.Yuv420P10,
-                (1, 12, _) => VideoPixelFormat.Yuv420P12,
-                (1, 14, _) => VideoPixelFormat.Yuv420P14,
-                (1, 16, _) => VideoPixelFormat.Yuv420P16,
-                (2, 8, _) => VideoPixelFormat.Yuv422P8,
-                (2, 9, _) => VideoPixelFormat.Yuv422P9,
-                (2, 10, _) => VideoPixelFormat.Yuv422P10,
-                (2, 12, _) => VideoPixelFormat.Yuv422P12,
-                (2, 14, _) => VideoPixelFormat.Yuv422P14,
-                (2, 16, _) => VideoPixelFormat.Yuv422P16,
-                (3, 8, 0) => VideoPixelFormat.GbrP8,
-                (3, 9, 0) => VideoPixelFormat.GbrP9,
-                (3, 10, 0) => VideoPixelFormat.GbrP10,
-                (3, 12, 0) => VideoPixelFormat.GbrP12,
-                (3, 14, 0) => VideoPixelFormat.GbrP14,
-                (3, 16, 0) => VideoPixelFormat.GbrP16,
-                (3, 8, _) => VideoPixelFormat.Yuv444P8,
-                (3, 9, _) => VideoPixelFormat.Yuv444P9,
-                (3, 10, _) => VideoPixelFormat.Yuv444P10,
-                (3, 12, _) => VideoPixelFormat.Yuv444P12,
-                (3, 14, _) => VideoPixelFormat.Yuv444P14,
-                (3, 16, _) => VideoPixelFormat.Yuv444P16,
-                _ => null
-            };
 
         internal static VideoColorInfo ReadColor(SequenceParameters sequence)
         {
