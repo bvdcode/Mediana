@@ -3,7 +3,7 @@ mp4-classic,read,partial,partial,partial,planned,planned,partial,../architecture
 mp4-classic,write,partial,partial,partial,planned,planned,partial,../cli.md;../../tests/Mediana.Tests/Mp4FastStartTests.cs;../../tests/Mediana.Tests/Mp4MovieConversionTests.cs;../performance/results/2026-12-10-av1-quantized-encode/README.md;../performance/results/2026-12-10-alac-encode/README.md
 mp4-fragmented,read,partial,partial,partial,planned,partial,partial,../mp4-fragmented-input.md;../../tests/Mediana.Tests/Data/Mp4/fragment-input.md
 mp4-fragmented,write,partial,partial,partial,planned,planned,planned,../media-processing.md;../../tests/Mediana.Codecs.Av1.Tests/Av1QuantizedEncoderTests.cs
-mov,read,partial,partial,partial,planned,planned,planned,../architecture.md;../../tests/Mediana.Tests/Data/Mp4/README.md
+mov,read,partial,partial,partial,planned,planned,partial,../architecture.md;../../tests/Mediana.Tests/Data/Mp4/README.md;../../tests/Shared/Vc3TestInput.cs
 mov,write,partial,partial,partial,partial,partial,partial,../prores.md;../../tests/Mediana.Codecs.ProRes.Tests/ProResEncoderTests.cs;../performance/results/2026-12-10-prores-encode/README.md
 3gp,read,planned,planned,planned,planned,planned,planned,
 3gp,write,planned,planned,planned,planned,planned,planned,
@@ -113,6 +113,8 @@ mpeg2-elementary,read,partial,partial,partial,planned,planned,partial,../../test
 mpeg2-elementary,write,planned,planned,planned,planned,planned,planned,
 ivf,read,partial,partial,partial,planned,partial,partial,../../src/Mediana.Containers.Ivf/README.md;../performance/results/2026-12-10-ivf-fate/README.md
 ivf,write,planned,planned,planned,planned,planned,planned,
+vc3-elementary,read,partial,partial,partial,planned,planned,partial,../vc3.md;../../tests/Shared/Vc3TestInput.cs
+vc3-elementary,write,planned,planned,planned,planned,planned,planned,
 aac-adts,read,partial,partial,partial,planned,planned,planned,../adts-reading.md;../../tests/Mediana.Containers.Adts.Tests/AdtsReaderTests.cs;../../tests/Mediana.Containers.Adts.Tests/AdtsDecodeTests.cs
 aac-adts,write,partial,partial,partial,planned,planned,planned,../architecture.md
 aac-adif,read,planned,planned,planned,planned,planned,planned,
@@ -497,9 +499,9 @@ prores-422,decode,partial,partial,partial,partial,partial,partial,../prores.md;.
 prores-422,encode,partial,partial,partial,partial,partial,partial,../prores.md;../../tests/Mediana.Codecs.ProRes.Tests/ProResEncoderTests.cs;../performance/results/2026-12-10-prores-encode/README.md
 prores-4444,decode,partial,partial,partial,partial,partial,partial,../prores.md;../../tests/Mediana.Codecs.ProRes.Tests/Data/README.md
 prores-4444,encode,planned,planned,planned,planned,planned,planned,
-dnxhd,decode,planned,planned,planned,planned,planned,planned,
+dnxhd,decode,partial,partial,partial,partial,partial,partial,../vc3.md;../../tests/Shared/Vc3TestInput.cs;../performance/results/2026-12-14-vc3/README.md
 dnxhd,encode,planned,planned,planned,planned,planned,planned,
-dnxhr,decode,planned,planned,planned,planned,planned,planned,
+dnxhr,decode,partial,partial,partial,partial,partial,partial,../vc3.md;../../tests/Shared/Vc3TestInput.cs;../performance/results/2026-12-14-vc3/README.md
 dnxhr,encode,planned,planned,planned,planned,planned,planned,
 dv,decode,partial,partial,partial,partial,partial,partial,../dv.md;../../tests/Mediana.Containers.Avi.Tests/Data/Dv/README.md;../performance/results/2026-12-06-video-formats/README.md
 dv,encode,planned,planned,planned,planned,planned,planned,

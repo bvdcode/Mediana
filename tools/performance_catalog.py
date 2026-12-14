@@ -32,6 +32,8 @@ PERFORMANCE_PAGES = {
 
 VIDEO_DECODE_PAGES = {
     "AV1": "video-av1.md",
+    "DNxHD": "video-intra.md",
+    "DNxHR": "video-intra.md",
     "DV": "video-intra.md",
     "FFV1": "video-intra.md",
     "H.264 / AVC": "video-avc.md",
