@@ -10,7 +10,7 @@ namespace Mediana.Codecs.Jpeg
 {
     internal class JpegDocument(ReadOnlyMemory<byte> encoded, JpegDecodeOptions options, JpegColorSpace? sourceColorSpace,
         SampleAspectRatio? sampleAspectRatio, CancellationToken token, int reduction = 1, bool fixedMotionHuffmanTables = false,
-        int? maximumPixels = null, int? maximumMarkers = null) : IDisposable
+        int? maximumPixels = null, int? maximumMarkers = null, JpegHuffmanTable?[]? reusableTables = null) : IDisposable
     {
         private readonly JpegMarkerReader reader = new(encoded, maximumMarkers ?? options.MaximumMarkers, token);
         private readonly int[][] quantization = new int[4][];
@@ -394,7 +394,19 @@ namespace Mediana.Codecs.Jpeg
                     throw new InvalidDataException("JPEG Huffman table symbols exceed the segment.");
                 }
                 int index = (segment[0] >> 4) * 4 + (segment[0] & 15);
-                huffman[index] = new(segment.Slice(1, 16), segment.Slice(17, count));
+                ReadOnlySpan<byte> lengths = segment.Slice(1, 16);
+                ReadOnlySpan<byte> values = segment.Slice(17, count);
+                if (reusableTables?[index] is JpegHuffmanTable table)
+                {
+                    table.Define(lengths, values);
+                }
+                else
+                {
+                    table = new(lengths, values);
+                    if (reusableTables is not null) { reusableTables[index] = table; }
+                }
+                // Only DHT markers in this picture make tables available to its scans.
+                huffman[index] = table;
                 segment = segment[(17 + count)..];
             }
         }

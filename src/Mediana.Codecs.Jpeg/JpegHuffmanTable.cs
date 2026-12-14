@@ -16,17 +16,28 @@ namespace Mediana.Codecs.Jpeg
         private const int WidthMask = 15;
         private readonly int[] prefixes = new int[1 << PrefixBits];
         private readonly int[] first = new int[17];
-        private readonly int[] counts = new int[17];
+        private readonly byte[] counts = new byte[17];
         private readonly int[] offsets = new int[17];
-        private readonly byte[] symbols;
+        private byte[] symbols = [];
+        private int symbolCount;
 
         internal JpegHuffmanTable(ReadOnlySpan<byte> lengths, ReadOnlySpan<byte> values)
         {
+            Define(lengths, values);
+        }
+
+        internal void Define(ReadOnlySpan<byte> lengths, ReadOnlySpan<byte> values)
+        {
+            if (symbolCount > 0 && counts.AsSpan(1).SequenceEqual(lengths) && symbols.AsSpan(0, symbolCount).SequenceEqual(values))
+            {
+                return;
+            }
+            symbolCount = 0;
             int code = 0;
             int offset = 0;
             for (int length = 1; length <= 16; length++)
             {
-                int count = lengths[length - 1];
+                byte count = lengths[length - 1];
                 if (code + count >= (1 << length))
                 {
                     throw new InvalidDataException("JPEG Huffman table is oversubscribed or uses a reserved all-one code.");
@@ -41,8 +52,14 @@ namespace Mediana.Codecs.Jpeg
             {
                 throw new InvalidDataException("JPEG Huffman symbol count is invalid.");
             }
-            symbols = values.ToArray();
+            if (symbols.Length < offset)
+            {
+                symbols = new byte[offset];
+            }
+            values.CopyTo(symbols);
+            Array.Clear(prefixes);
             BuildPrefixes();
+            symbolCount = offset;
         }
 
         private void BuildPrefixes()

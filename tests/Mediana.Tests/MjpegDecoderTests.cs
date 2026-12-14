@@ -53,6 +53,36 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void TablesAreDefinedByEachPictureEvenAfterChangingCodeLengthsOrReset()
+        {
+            byte[] normal = JpegTestData.Image();
+            int dht = JpegTestData.Find(normal, 196);
+            int scan = JpegTestData.Find(normal, 218);
+            byte[] missing = [.. normal.AsSpan(0, dht), .. normal.AsSpan(scan)];
+            byte[] longer = normal.ToArray();
+            longer[dht + 5] = 0;
+            longer[dht + 6] = 1;
+            longer[^3] = 0b00011111;
+            byte[] undefined = longer.ToArray();
+            undefined[^3] = 0b01011111;
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new MjpegDecoderFactory().Create(Stream(), allocator);
+            foreach (byte[] input in new[] { normal, longer, longer, normal })
+            {
+                using MediaPacket packet = Packet(input);
+                Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+                using VideoFrame frame = decoder.Receive().Value;
+                Assert.Equal(new byte[] { 128, 128, 128, 255 }, frame.Data.ToArray());
+            }
+            using MediaPacket invalid = Packet(undefined);
+            Assert.Contains("undefined Huffman code", Assert.Throws<InvalidDataException>(() => decoder.TrySend(invalid)).Message);
+            decoder.Reset();
+            using MediaPacket absent = Packet(missing);
+            Assert.Contains("undefined Huffman table", Assert.Throws<InvalidDataException>(() => decoder.TrySend(absent)).Message);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public void FailureResetCancellationAndHeaderInspectionKeepStorageAndStateConsistent()
         {
             MediaBufferAllocator allocator = new(1024 * 1024);
