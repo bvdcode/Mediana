@@ -8,6 +8,23 @@ namespace Mediana.Containers.Avi.Tests
 {
     public class AviPacketRangeTests
     {
+        [Fact]
+        public async Task LargeAvcPictureUsesOnlyItsOpeningHeader()
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "h264-5472x3648.avi"));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using AviTestSource source = new(bytes);
+            await using AviReader reader = await AviReader.OpenAsync(source, allocator);
+            Assert.True(source.ReadBytes < bytes.Length / 4);
+            long before = source.ReadBytes;
+            byte[] suffix = new byte[5];
+            int size = Assert.IsType<int>(await reader.GetPacketSizeAsync(0, 0));
+            Assert.Equal(5, await reader.ReadPacketRangeAtAsync(0, 0, size - 5, suffix));
+            Assert.Equal(before + 5, source.ReadBytes);
+            using MediaPacket picture = await reader.ReadPacketAtAsync(0, 0);
+            Assert.True(picture.Data.Span[^5..].SequenceEqual(suffix));
+        }
+
         [Theory]
         [InlineData("h264-avcc.avi")]
         [InlineData("h264-annexb.avi")]

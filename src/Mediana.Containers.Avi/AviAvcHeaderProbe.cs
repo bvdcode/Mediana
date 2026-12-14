@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Core.Memory;
 using Mediana.Formats.Video;
 using Mediana.IO;
@@ -9,11 +10,12 @@ namespace Mediana.Containers.Avi
 {
     internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator) : IDisposable
     {
-        private const int HeaderBytes = 4096;
-        private const int ReadAheadBytes = 128 * 1024;
+        private const int HeaderBytes = 64;
+        private const int ChunkHeaderBytes = 8;
+        private const int ReadAheadBytes = 4096;
         private const int FramingPrefixBytes = 5;
         private const int StartCodeBytes = 3;
-        private readonly WritableMediaBuffer buffer = allocator.Allocate(ReadAheadBytes);
+        private WritableMediaBuffer buffer = allocator.Allocate(ReadAheadBytes);
         private long end;
         private long window = -1;
         private int available;
@@ -23,10 +25,17 @@ namespace Mediana.Containers.Avi
         {
             AviPacketEntry entry = packets[packetIndex];
             end = checked(entry.Offset + entry.Length);
-            int prefixLength = Math.Min(entry.Length, HeaderBytes);
-            if (!Contains(entry.Offset, prefixLength))
+            long start = entry.Offset - ChunkHeaderBytes;
+            int prefixLength = ChunkHeaderBytes + Math.Min(entry.Length, HeaderBytes);
+            if (!Contains(start, prefixLength))
             {
-                await ReadPacketWindowAsync(packets, packetIndex, entry.Offset, prefixLength, token).ConfigureAwait(false);
+                await ReadPacketWindowAsync(packets, packetIndex, start, prefixLength, token).ConfigureAwait(false);
+            }
+            ReadOnlySpan<byte> chunk = buffer.Span[(int)(start - window)..];
+            if (BinaryPrimitives.ReadUInt32LittleEndian(chunk) != entry.ChunkId ||
+                BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]) != entry.Length)
+            {
+                throw new InvalidDataException("The AVI AVC index disagrees with its data chunk.");
             }
             if (packetIndex == 0)
             {
@@ -59,7 +68,7 @@ namespace Mediana.Containers.Avi
                     nalLength = (int)length;
                 }
 
-                ReadOnlyMemory<byte> header = await PeekAsync(nalStart, Math.Min(nalLength, HeaderBytes), token).ConfigureAwait(false);
+                ReadOnlyMemory<byte> header = await PeekAsync(nalStart, Math.Min(nalLength, HeaderBytes), token, reusePartial: true).ConfigureAwait(false);
                 int type = H264Nal.Type(header.Span);
                 if (type is 1 or 5)
                 {
@@ -134,11 +143,11 @@ namespace Mediana.Containers.Avi
                 return start + length;
             }
 
-            ReadOnlyMemory<byte> bytes = await PeekAsync(start, limit + StartCodeBytes, token, reusePartial: true).ConfigureAwait(false);
+            ReadOnlyMemory<byte> bytes = await PeekAsync(start, HeaderBytes, token, reusePartial: true).ConfigureAwait(false);
             int prefix = bytes.Span.IndexOf(H264NalReader.StartCode);
-            if (prefix < 0 && start + bytes.Length != end)
+            while (prefix < 0 && start + bytes.Length != end && bytes.Length < limit + StartCodeBytes)
             {
-                bytes = await PeekAsync(start, limit + StartCodeBytes, token).ConfigureAwait(false);
+                bytes = await PeekAsync(start, Math.Min(2 * bytes.Length, limit + StartCodeBytes), token).ConfigureAwait(false);
                 prefix = bytes.Span.IndexOf(H264NalReader.StartCode);
             }
             int count = prefix >= 0 ? prefix : bytes.Length;
@@ -155,7 +164,7 @@ namespace Mediana.Containers.Avi
         {
             while (position < end)
             {
-                ReadOnlyMemory<byte> bytes = await PeekAsync(position, HeaderBytes, token, reusePartial: true).ConfigureAwait(false);
+                ReadOnlyMemory<byte> bytes = await PeekAsync(position, ReadAheadBytes, token, reusePartial: true).ConfigureAwait(false);
                 int prefix = bytes.Span.IndexOf(H264NalReader.StartCode);
                 if (prefix >= 0)
                 {
@@ -194,6 +203,7 @@ namespace Mediana.Containers.Avi
                 {
                     break;
                 }
+                // Coalesce nearby headers only while the entire span fits a single small read.
                 length = distance + prefix;
             }
             await ReadWindowAsync(start, (int)length, token).ConfigureAwait(false);
@@ -218,6 +228,13 @@ namespace Mediana.Containers.Avi
 
         private async ValueTask ReadWindowAsync(long position, int length, CancellationToken token)
         {
+            if (length > buffer.Memory.Length)
+            {
+                WritableMediaBuffer larger = allocator.Allocate(length);
+                buffer.Dispose();
+                buffer = larger;
+                available = 0;
+            }
             await source.ReadExactlyAtAsync(position, buffer.Memory[..length], token).ConfigureAwait(false);
             window = position;
             available = length;

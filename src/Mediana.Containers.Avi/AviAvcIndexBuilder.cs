@@ -62,6 +62,7 @@ namespace Mediana.Containers.Avi
                 while (pending.Count > reorderFrames) { PublishNext(packets); }
             }
             while (pending.Count > 0) { PublishNext(packets); }
+            track.ChunkHeadersVerified = true;
         }
 
         private void PublishNext(AviPacketIndex packets)

@@ -186,7 +186,7 @@ namespace Mediana.Containers.Avi
         private async ValueTask<MediaPacket> ReadPacketCoreAsync(AviTrack track, long packetIndex, CancellationToken cancellationToken)
         {
             AviPacketEntry entry = track.Packets[packetIndex];
-            if (entry.SourceChunkIndex < 0)
+            if (!track.ChunkHeadersVerified && entry.SourceChunkIndex < 0)
             {
                 await ValidatePacketExtentAsync(entry, cancellationToken).ConfigureAwait(false);
             }

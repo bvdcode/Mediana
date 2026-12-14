@@ -39,7 +39,7 @@ namespace Mediana.Containers.Avi
                 int size = Math.Min(destination.Length, entry.Length - offset);
                 if (size != 0)
                 {
-                    if (entry.SourceChunkIndex < 0)
+                    if (!track.ChunkHeadersVerified && entry.SourceChunkIndex < 0)
                     {
                         await ValidatePacketExtentAsync(entry, cancellationToken).ConfigureAwait(false);
                     }
