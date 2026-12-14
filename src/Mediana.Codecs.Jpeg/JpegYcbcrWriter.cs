@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Jpeg
 {
@@ -95,10 +96,16 @@ namespace Mediana.Codecs.Jpeg
             Vector128<byte> y = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(luma));
             Upsample(cb, column, out Vector128<ushort> cbFirst, out Vector128<ushort> cbSecond);
             Upsample(cr, column, out Vector128<ushort> crFirst, out Vector128<ushort> crSecond);
+            if (Avx2.IsSupported)
+            {
+                WriteSixteen(y, Vector256.Create(cbFirst, cbSecond), Vector256.Create(crFirst, crSecond), pixels);
+                return;
+            }
             WriteEight(Vector128.WidenLower(y), cbFirst, crFirst, pixels[..32]);
             WriteEight(Vector128.WidenUpper(y), cbSecond, crSecond, pixels[32..]);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Upsample(JpegChromaRow row, int column, out Vector128<ushort> first, out Vector128<ushort> second)
         {
             Vector128<ushort> center = 3 * row.WeightedSamples(column) + Vector128.Create((ushort)ChromaRound);
@@ -106,6 +113,39 @@ namespace Mediana.Codecs.Jpeg
             Vector128<ushort> odd = (center + row.WeightedSamples(column + 1)) >> 4;
             first = (Vector128.WidenLower(even) | (Vector128.WidenLower(odd) << 16)).AsUInt16();
             second = (Vector128.WidenUpper(even) | (Vector128.WidenUpper(odd) << 16)).AsUInt16();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void WriteSixteen(Vector128<byte> luma, Vector256<ushort> cbSamples, Vector256<ushort> crSamples,
+            Span<byte> pixels)
+        {
+            // Split off integer chroma terms to fit signed Q15. For 8-bit samples the
+            // rounded products match the Q16 equations for every input pair.
+            const int unity = 1 << 16;
+            Vector256<short> y = Avx2.ConvertToVector256Int16(luma);
+            Vector256<short> cb = cbSamples.AsInt16() - Vector256.Create((short)128);
+            Vector256<short> cr = crSamples.AsInt16() - Vector256.Create((short)128);
+            Vector256<short> red = y + cr + Avx2.MultiplyHighRoundScale(cr, Vector256.Create((short)((RedFromCr - unity) / 2)));
+            Vector256<short> blue = y + (cb << 1) + Avx2.MultiplyHighRoundScale(cb, Vector256.Create((short)((BlueFromCb - 2 * unity) / 2)));
+            Vector256<short> green = y - cr - Avx2.PackSignedSaturate(
+                GreenAdjustment(Avx2.UnpackLow(cb, cr)), GreenAdjustment(Avx2.UnpackHigh(cb, cr)));
+
+            Vector256<byte> rb = Avx2.PackUnsignedSaturate(red, blue);
+            Vector256<byte> ga = Avx2.PackUnsignedSaturate(green, Vector256.Create((short)255));
+            Vector256<ushort> rg = Avx2.UnpackLow(rb, ga).AsUInt16();
+            Vector256<ushort> ba = Avx2.UnpackHigh(rb, ga).AsUInt16();
+            Vector256<byte> low = Avx2.UnpackLow(rg, ba).AsByte();
+            Vector256<byte> high = Avx2.UnpackHigh(rg, ba).AsByte();
+            ref byte start = ref MemoryMarshal.GetReference(pixels);
+            Avx2.Permute2x128(low, high, 0x20).StoreUnsafe(ref start);
+            Avx2.Permute2x128(low, high, 0x31).StoreUnsafe(ref start, 32);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector256<int> GreenAdjustment(Vector256<short> pairs)
+        {
+            Vector256<short> weights = Vector256.Create(GreenFromCb | (GreenFromCr << 16)).AsInt16();
+            return (Avx2.MultiplyAddAdjacent(pairs, weights) + Vector256.Create(ColorRound)) >> 16;
         }
 
         private static void WriteEight(Vector128<ushort> y, Vector128<ushort> cb, Vector128<ushort> cr, Span<byte> pixels)
