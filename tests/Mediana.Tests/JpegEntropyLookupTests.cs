@@ -39,6 +39,25 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void CombinedSequentialLookupMatchesSeparateCodeAndAmplitudeReads()
+        {
+            JpegHuffmanTable table = new([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0],
+                [3, 2, 1, 0, 4, 5, 6, 7, 8, 9, 10, 11]);
+            for (int prefix = 0; prefix < 512; prefix++)
+            {
+                byte[] data = [(byte)(prefix >> 1), (byte)((prefix & 1) << 7), 0x6d, 0x53, 0x89];
+                if (data[0] == 255) { data = [255, 0, .. data[1..]]; }
+                JpegEntropyReader separate = new(data, 0);
+                JpegEntropyReader combined = new(data, 0);
+                int category = table.Decode(ref separate);
+                int expected = separate.Receive(category);
+                Assert.Equal(category, table.DecodeSequential(ref combined, out int value));
+                Assert.Equal(expected, value);
+                Assert.Equal(separate.ReadBits(8), combined.ReadBits(8));
+            }
+        }
+
+        [Fact]
         public void IncompleteLongCodeCannotUseBitsFromMarkerOrFollowingScan()
         {
             byte[] counts = new byte[16];
@@ -84,6 +103,7 @@ namespace Mediana.Tests
             Assert.Throws<InvalidDataException>(() =>
             {
                 JpegEntropyReader reader = new([127, 1, 2, 3], 0);
+                _ = reader.PeekPrefix(16);
                 reader.ReadBits(1);
                 reader.Align();
             });

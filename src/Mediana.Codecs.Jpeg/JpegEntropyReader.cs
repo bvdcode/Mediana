@@ -23,15 +23,17 @@ namespace Mediana.Codecs.Jpeg
 
         private void Refill(int count)
         {
-            if (bytes.Length - Position >= 4)
+            // Requests are at most 16 bits. Six more bytes fit even with 15 pending bits.
+            // A byte equal to FF needs individual handling for stuffing and scan markers.
+            if (bytes.Length - Position >= 8)
             {
-                uint word = BinaryPrimitives.ReadUInt32BigEndian(bytes[Position..]);
-                uint inverted = ~word;
-                if (((unchecked(inverted - 0x01010101u)) & word & 0x80808080u) == 0)
+                ulong word = BinaryPrimitives.ReadUInt64BigEndian(bytes[Position..]) >> 16;
+                ulong inverted = ~word;
+                if ((unchecked(inverted - 0x0101010101010101UL) & word & 0x8080808080808080UL) == 0)
                 {
-                    buffer |= (ulong)word << (32 - remaining);
-                    Position += 4;
-                    remaining += 32;
+                    buffer |= word << (16 - remaining);
+                    Position += 6;
+                    remaining += 48;
                     return;
                 }
             }

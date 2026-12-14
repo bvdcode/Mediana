@@ -8,7 +8,13 @@ namespace Mediana.Codecs.Jpeg
     internal class JpegHuffmanTable
     {
         private const int PrefixBits = 9;
-        private readonly ushort[] prefixes = new ushort[1 << PrefixBits];
+        // Low byte: symbol. Two nibbles: code width and optional code + amplitude width.
+        // High half: signed amplitude for sequential DCT scans.
+        private const int CodeShift = 8;
+        private const int CombinedShift = 12;
+        private const int AmplitudeShift = 16;
+        private const int WidthMask = 15;
+        private readonly int[] prefixes = new int[1 << PrefixBits];
         private readonly int[] first = new int[17];
         private readonly int[] counts = new int[17];
         private readonly int[] offsets = new int[17];
@@ -36,13 +42,31 @@ namespace Mediana.Codecs.Jpeg
                 throw new InvalidDataException("JPEG Huffman symbol count is invalid.");
             }
             symbols = values.ToArray();
+            BuildPrefixes();
+        }
+
+        private void BuildPrefixes()
+        {
             for (int length = 1; length <= PrefixBits; length++)
             {
                 int width = 1 << (PrefixBits - length);
                 for (int i = 0; i < counts[length]; i++)
                 {
-                    ushort entry = (ushort)((length << 8) | symbols[offsets[length] + i]);
-                    prefixes.AsSpan((first[length] + i) * width, width).Fill(entry);
+                    int symbol = symbols[offsets[length] + i];
+                    int entry = (length << CodeShift) | symbol;
+                    Span<int> entries = prefixes.AsSpan((first[length] + i) * width, width);
+                    int size = symbol & 15;
+                    if (length + size > PrefixBits)
+                    {
+                        entries.Fill(entry);
+                        continue;
+                    }
+                    for (int j = 0; j < width; j++)
+                    {
+                        int value = j >> (PrefixBits - length - size);
+                        if (size > 0 && value < (1 << (size - 1))) { value -= (1 << size) - 1; }
+                        entries[j] = entry | ((length + size) << CombinedShift) | (value << AmplitudeShift);
+                    }
                 }
             }
         }
@@ -50,10 +74,36 @@ namespace Mediana.Codecs.Jpeg
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal int Decode(ref JpegEntropyReader bits)
         {
-            int entry = prefixes[bits.PeekPrefix(PrefixBits)];
+            return DecodePrefix(ref bits, prefixes[bits.PeekPrefix(PrefixBits)]);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int DecodePrefix(ref JpegEntropyReader bits, int entry)
+        {
             if (entry == 0) { return DecodeLong(ref bits); }
-            bits.Consume(entry >> 8);
+            bits.Consume((entry >> CodeShift) & WidthMask);
             return entry & 255;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal int DecodeSequential(ref JpegEntropyReader bits, out int value)
+        {
+            int entry = prefixes[bits.PeekPrefix(PrefixBits)];
+            int total = (entry >> CombinedShift) & WidthMask;
+            if (total != 0)
+            {
+                bits.Consume(total);
+                value = entry >> AmplitudeShift;
+                return entry & 255;
+            }
+            return DecodeSeparate(ref bits, entry, out value);
+        }
+
+        private int DecodeSeparate(ref JpegEntropyReader bits, int entry, out int value)
+        {
+            int symbol = DecodePrefix(ref bits, entry);
+            value = bits.Receive(symbol & 15);
+            return symbol;
         }
 
         private int DecodeLong(ref JpegEntropyReader bits)
