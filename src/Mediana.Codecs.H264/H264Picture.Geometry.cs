@@ -85,27 +85,22 @@ namespace Mediana.Codecs.H264
             where TSample : unmanaged
         {
             ReadOnlySpan<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(plane));
-            bool hasTop = true;
-            bool hasLeft = true;
-            for (int index = 0; index < width; index++)
-            {
-                hasTop &= ReadNeighbour(pixels, plane, x, y, index, -1, constrained, out top[index]);
-            }
+            bool hasTop = ReadMappedEdge(pixels, plane, x, y, 0, -1, constrained, top[..width]);
             if (hasTop)
             {
-                for (int index = width; index < topLength; index++)
+                int group = 4 / HorizontalScale(plane);
+                for (int index = width; index < topLength; index += group)
                 {
-                    if (!ReadNeighbour(pixels, plane, x, y, index, -1, constrained, out top[index]))
+                    Span<TSample> extension = top.Slice(index, group);
+                    if (!ReadMappedEdge(pixels, plane, x, y, index, -1, constrained, extension))
                     {
-                        top[index] = top[width - 1];
+                        extension.Fill(top[width - 1]);
                     }
                 }
             }
-            for (int index = 0; index < height; index++)
-            {
-                hasLeft &= ReadNeighbour(pixels, plane, x, y, -1, index, constrained, out left[index]);
-            }
-            TSample? corner = ReadNeighbour(pixels, plane, x, y, -1, -1, constrained, out TSample sample) ? sample : null;
+            bool hasLeft = ReadMappedEdge(pixels, plane, x, y, -1, 0, constrained, left[..height]);
+            Span<TSample> sample = stackalloc TSample[1];
+            TSample? corner = ReadMappedEdge(pixels, plane, x, y, -1, -1, constrained, sample) ? sample[0] : null;
             return (hasTop, hasLeft, corner);
         }
 
@@ -117,55 +112,69 @@ namespace Mediana.Codecs.H264
             ReadOnlySpan<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(plane));
             Span<TSample> above = stackalloc TSample[ChromaWidth];
             Span<TSample> left = stackalloc TSample[BlockSize];
-            ReadOnlySpan<TSample> topLeft = ReadMappedDcEdge(pixels, plane, x, y, 0, -1, constrained, above[..BlockSize])
+            ReadOnlySpan<TSample> topLeft = ReadMappedEdge(pixels, plane, x, y, 0, -1, constrained, above[..BlockSize])
                 ? above[..BlockSize] : [];
-            ReadOnlySpan<TSample> topRight = ReadMappedDcEdge(pixels, plane, x, y, BlockSize, -1, constrained, above[BlockSize..])
+            ReadOnlySpan<TSample> topRight = ReadMappedEdge(pixels, plane, x, y, BlockSize, -1, constrained, above[BlockSize..])
                 ? above[BlockSize..] : [];
             for (int row = 0; row < height; row += BlockSize)
             {
-                ReadOnlySpan<TSample> beside = ReadMappedDcEdge(pixels, plane, x, y, -1, row, constrained, left) ? left : [];
+                ReadOnlySpan<TSample> beside = ReadMappedEdge(pixels, plane, x, y, -1, row, constrained, left) ? left : [];
                 (int first, int second) = H264IntraPrediction<TSample>.ChromaDcBand(topLeft, topRight, beside, row == 0, MaximumSample);
                 Span<TSample> band = output.Slice(row * ChromaWidth, BlockSize * ChromaWidth);
                 H264IntraPrediction<TSample>.WriteChromaDcBand(band, first, second);
             }
         }
 
-        private bool ReadMappedDcEdge<TSample>(ReadOnlySpan<TSample> pixels, int plane, int x, int y,
+        private bool ReadMappedEdge<TSample>(ReadOnlySpan<TSample> pixels, int plane, int x, int y,
             int offsetX, int offsetY, bool constrained, Span<TSample> edge) where TSample : unmanaged
         {
             bool vertical = offsetX == -1;
-            for (int index = 0; index < edge.Length; index++)
+            int horizontalScale = HorizontalScale(plane);
+            int verticalScale = VerticalScale(plane);
+            int width = 16 / horizontalScale;
+            int height = 16 / verticalScale;
+            int address = Grid.Address(x * horizontalScale, y * verticalScale);
+            int localX = x % width + offsetX;
+            int localY = y % height + offsetY;
+            int stride = Stride(plane);
+            int group = 4 / (vertical ? verticalScale : horizontalScale);
+            int rowStep = vertical && Grid.IsField(address) ? 2 : 1;
+            for (int index = 0; index < edge.Length;)
             {
-                int neighbourX = vertical ? offsetX : offsetX + index;
-                int neighbourY = vertical ? offsetY + index : offsetY;
-                if (!ReadNeighbour(pixels, plane, x, y, neighbourX, neighbourY, constrained, out edge[index]))
+                int nx = vertical ? localX : localX + index;
+                int ny = vertical ? localY + index : localY;
+                if (Grid.Neighbour(address, nx, ny, width, height, FirstMacroblock, owners: SliceOwners)
+                    is not H264NeighbourLocation neighbour)
                 {
                     return false;
                 }
-            }
-            return true;
-        }
 
-        private bool ReadNeighbour<TSample>(ReadOnlySpan<TSample> pixels, int plane, int x, int y,
-            int offsetX, int offsetY, bool constrained, out TSample sample) where TSample : unmanaged
-        {
-            sample = default;
-            if (Neighbour(plane, x, y, offsetX, offsetY) is not H264NeighbourLocation neighbour)
-            {
-                return false;
+                H264NeighbourLocation luma = neighbour with { X = neighbour.X * horizontalScale, Y = neighbour.Y * verticalScale };
+                byte mode = Modes[NeighbourBlockIndex(0, luma)];
+                if (mode >= 128 || (constrained && (mode == InterMode ||
+                    (HasSwitchingIntra && IsSwitchingIntra(neighbour.Address) && !IsSwitchingIntra(address)))))
+                {
+                    return false;
+                }
+
+                (int originX, int originY, int step) = Grid.PixelOrigin(neighbour.Address, width, height);
+                int position = (originY + neighbour.Y * step) * stride + originX + neighbour.X;
+                // Availability follows 4x4 luma blocks. A mixed vertical edge can alternate fields on each row.
+                int within = (vertical ? neighbour.Y : neighbour.X) % group;
+                int count = vertical && step != rowStep ? 1 : Math.Min(group - within, edge.Length - index);
+                if (vertical)
+                {
+                    for (int row = 0; row < count; row++)
+                    {
+                        edge[index + row] = pixels[position + row * step * stride];
+                    }
+                }
+                else
+                {
+                    pixels.Slice(position, count).CopyTo(edge[index..]);
+                }
+                index += count;
             }
-            int horizontalScale = HorizontalScale(plane);
-            int verticalScale = VerticalScale(plane);
-            H264NeighbourLocation luma = neighbour with { X = neighbour.X * horizontalScale, Y = neighbour.Y * verticalScale };
-            byte mode = Modes[NeighbourBlockIndex(0, luma)];
-            if (mode >= 128 || (constrained && (mode == InterMode ||
-                (HasSwitchingIntra && IsSwitchingIntra(neighbour.Address) &&
-                    !IsSwitchingIntra(Grid.Address(x * horizontalScale, y * verticalScale))))))
-            {
-                return false;
-            }
-            (int originX, int originY, int step) = Grid.PixelOrigin(neighbour.Address, 16 / horizontalScale, 16 / verticalScale);
-            sample = pixels[(originY + neighbour.Y * step) * Stride(plane) + originX + neighbour.X];
             return true;
         }
     }
