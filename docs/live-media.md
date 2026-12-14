@@ -57,3 +57,79 @@ of asynchronous reads for timeouts to interrupt stalled input.
   skipped non-JPEG parts and missing terminal delimiters to `WarningHandler`.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
+
+## Live playback
+
+Use `OpenLivePlayback` for a display that needs the newest available picture.
+The session reads one sequential input in the background and feeds the selected
+video and audio decoders. It works with an open reader and its allocator, or
+with an unused `ContainerSession`. Ownership transfers on successful opening.
+A borrowed byte source stays with the caller. Keep the input open until the
+session has been disposed.
+
+For example, an RTSP camera carrying H.264 Annex B and G.711 μ-law can feed
+a display and a PCM output through the same connection.
+
+```csharp
+using Mediana;
+using Mediana.Codecs.H264;
+using Mediana.Codecs.Pcm;
+using Mediana.Core.Audio;
+using Mediana.Core.Memory;
+using Mediana.Core.Video;
+using Mediana.Formats.Audio;
+using Mediana.Streaming.Rtsp;
+
+MediaEngine engine = new MediaEngineBuilder()
+    .AddVideoDecoder(new H264AnnexBDecoderFactory())
+    .AddAudioDecoder(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.MuLaw))
+    .Build();
+MediaBufferAllocator allocator = new(bufferBudgetBytes);
+await using RtspReader reader = await RtspReader.OpenAsync(address, allocator, cancellationToken: cancellationToken);
+await using LivePlaybackSession live = engine.OpenLivePlayback(reader, allocator, new() { EnableAudio = true });
+
+async Task DisplayAsync()
+{
+    while (await live.ReadLatestAsync(cancellationToken) is VideoFrame frame)
+    {
+        using (frame) { await displayAsync(frame, cancellationToken); }
+    }
+}
+
+async Task PlayAsync()
+{
+    while (await live.ReadAudioAsync(cancellationToken) is AudioFrame block)
+    {
+        using (block) { await playPcmAsync(block, cancellationToken); }
+    }
+}
+
+await Task.WhenAll(DisplayAsync(), PlayAsync());
+```
+
+For a render loop, poll `TakeLatest()` and `TakeAudio()` and observe
+`Completion` for errors and end of input. Both polling methods immediately
+return null when no frame is pending. Each track supports one consumer.
+The caller owns each returned frame and can keep it past session disposal.
+Async reads wait for new data, return null for an absent track or after
+drain, and propagate input and decoder failures after pending data.
+Cancelling a wait leaves reception running. Dispose the session to stop
+reception and release untaken data. The reader must support cancellation.
+
+- Video defaults to the first video track. Enable audio explicitly. Set
+  `VideoStreamIndex` or `AudioStreamIndex` to select a particular track.
+- Only the newest decoded picture is retained. For independent pictures
+  (Motion JPEG, DV, ProRes), newer input can also replace a waiting packet
+  before decoding. Predictive streams normally decode all packets in order.
+  Set `MaxVideoLag` to discard a late predictive sequence and restart at
+  a verified random-access unit. The decoder factory must supply an inspector
+  and the reader must deliver complete access units. Lag measures time waiting
+  for the decoder from packet arrival, excluding network and display time.
+- PCM blocks retain their source timestamps. `AudioBufferDuration` bounds
+  queued audio by sample count (500 ms by default). The newest block always
+  fits. A sample rate change clears the old queue. The application controls
+  audio and video presentation timing.
+- `Statistics` separates skipped input from decoded frames or audio blocks
+  evicted before delivery. Packet and frame read budgets include discarded
+  input and untaken output respectively. Use ordinary video and audio sessions
+  for processing every frame of a recording.
