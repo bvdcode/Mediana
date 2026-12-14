@@ -8,7 +8,7 @@ using Mediana.Core.Video;
 namespace Mediana.Codecs.Jpeg
 {
     internal class MjpegDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator,
-        JpegDecodeOptions options, Action<string>? warningHandler) : IMediaCodec<MediaPacket, VideoFrame>
+        JpegDecodeOptions options, Action<string>? warningHandler) : IIntraFrameVideoDecoder
     {
         private VideoFrame? output;
         private bool completed;

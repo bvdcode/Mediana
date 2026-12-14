@@ -8,7 +8,7 @@ using Mediana.Core.Video;
 namespace Mediana.Codecs.ProRes
 {
     internal class ProResDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator,
-        ProResDecoderOptions options, Action<string>? warningHandler) : IMediaCodec<MediaPacket, VideoFrame>
+        ProResDecoderOptions options, Action<string>? warningHandler) : IIntraFrameVideoDecoder
     {
         private VideoFrame? output;
         private bool completed;
