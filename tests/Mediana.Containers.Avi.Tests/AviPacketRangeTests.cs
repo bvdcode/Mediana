@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Core;
+using Mediana.Core.Memory;
+
+namespace Mediana.Containers.Avi.Tests
+{
+    public class AviPacketRangeTests
+    {
+        [Theory]
+        [InlineData("h264-avcc.avi")]
+        [InlineData("h264-annexb.avi")]
+        [InlineData("mjpeg-pcm.avi")]
+        [InlineData("Mpeg4Visual/xvid.avi")]
+        public async Task RangesMatchPacketsWithoutAdvancingTheReader(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            await using AviTestSource source = new(bytes, 37);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                IIndexedPacketRangeReader ranges = reader;
+                byte[] buffer = new byte[23];
+                foreach (EncodedStreamInfo stream in reader.Streams)
+                {
+                    int track = stream.StreamIndex;
+                    for (long i = reader.GetPacketCount(track) - 1; i >= 0; i--)
+                    {
+                        using MediaPacket packet = await reader.ReadPacketAtAsync(track, i);
+                        int length = packet.Data.Length;
+                        long before = source.ReadBytes;
+                        Assert.Equal(length, await ranges.GetPacketSizeAsync(track, i));
+                        Assert.Equal(0, await ranges.ReadPacketRangeAtAsync(track, i, length, buffer));
+                        Assert.Equal(0, await ranges.ReadPacketRangeAtAsync(track, i, 0, Memory<byte>.Empty));
+                        Assert.Equal(before, source.ReadBytes);
+                        int offset = Math.Max(0, length - 19);
+                        int count = await ranges.ReadPacketRangeAtAsync(track, i, offset, buffer);
+                        Assert.Equal(length - offset, count);
+                        Assert.True(packet.Data.Span[offset..].SequenceEqual(buffer.AsSpan(0, count)));
+                    }
+                }
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
+                    await ranges.ReadPacketRangeAtAsync(0, 0, -1, buffer));
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
+                    await ranges.ReadPacketRangeAtAsync(0, 0, int.MaxValue, buffer));
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                    await ranges.GetPacketSizeAsync(0, 0, new CancellationToken(true)));
+                using MediaPacket first = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                using MediaPacket indexed = await reader.ReadPacketAtAsync(first.StreamIndex, 0);
+                Assert.True(first.Data.Span.SequenceEqual(indexed.Data.Span));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+    }
+}

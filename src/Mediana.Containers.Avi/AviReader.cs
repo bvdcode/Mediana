@@ -11,7 +11,7 @@ namespace Mediana.Containers.Avi
 {
     /// <summary>Indexed RIFF/AVI and OpenDML reader. Borrows the source and allocator.
     /// Packet access validates the addressed chunk before publishing its payload.</summary>
-    public partial class AviReader : IIndexedPacketTimingReader, IIndexedPresentationTimingReader, IIndexedPacketPrefixReader
+    public partial class AviReader : IIndexedPacketTimingReader, IIndexedPresentationTimingReader, IIndexedPacketRangeReader
     {
         private const uint Riff = 0x46464952;
         private const uint List = 0x5453494c;
@@ -191,22 +191,22 @@ namespace Mediana.Containers.Avi
                 await ValidatePacketExtentAsync(entry, cancellationToken).ConfigureAwait(false);
             }
             using WritableMediaBuffer storage = allocator.Allocate(entry.Length);
-            await ReadPacketBytesAsync(track, entry, storage.Memory, cancellationToken).ConfigureAwait(false);
+            await ReadPacketBytesAsync(track, entry, 0, storage.Memory, cancellationToken).ConfigureAwait(false);
             using MediaBuffer buffer = storage.Publish();
             ContainerPacketTiming timing = GetPacketTiming(track.Stream.StreamIndex, packetIndex, cancellationToken);
             return new(track.Stream.StreamIndex, buffer, timing.PresentationTime, timing.DecodeTime, timing.Duration, entry.KeyFrame);
         }
 
-        private async ValueTask ReadPacketBytesAsync(AviTrack track, AviPacketEntry entry, Memory<byte> target,
+        private async ValueTask ReadPacketBytesAsync(AviTrack track, AviPacketEntry entry, int offset, Memory<byte> target,
             CancellationToken cancellationToken)
         {
             if (entry.SourceChunkIndex >= 0)
             {
                 await ReadAudioBytesAsync(track.AudioChunks ?? throw new InvalidOperationException("The AVI audio chunk index is missing."),
-                    entry.SourceChunkIndex, checked((int)(entry.Offset - entry.ChunkDataOffset)), target, cancellationToken).ConfigureAwait(false);
+                    entry.SourceChunkIndex, checked((int)(entry.Offset - entry.ChunkDataOffset) + offset), target, cancellationToken).ConfigureAwait(false);
                 return;
             }
-            await source.ReadExactlyAtAsync(entry.Offset, target, cancellationToken).ConfigureAwait(false);
+            await source.ReadExactlyAtAsync(checked(entry.Offset + offset), target, cancellationToken).ConfigureAwait(false);
         }
 
         private async ValueTask ValidatePacketExtentAsync(AviPacketEntry entry, CancellationToken cancellationToken)

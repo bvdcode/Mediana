@@ -88,6 +88,12 @@ namespace Mediana.Containers.Avi
                 token.ThrowIfCancellationRequested();
                 if (chunkIndex >= chunks.Count) { throw new InvalidDataException("The AVI audio access unit is truncated."); }
                 AviPacketEntry entry = chunks[chunkIndex];
+                if (offset >= entry.Length)
+                {
+                    offset -= entry.Length;
+                    chunkIndex++;
+                    continue;
+                }
                 AviChunk chunk = await ReadChunkAsync(entry.ChunkDataOffset - 8, sourceLength, token).ConfigureAwait(false);
                 if (chunk.Id != entry.ChunkId || chunk.Length != entry.ChunkLength)
                 { throw new InvalidDataException("The AVI audio index disagrees with its data chunk."); }
