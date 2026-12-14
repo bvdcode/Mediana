@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Mp3
 {
     internal static class Mp3HybridSynthesis
@@ -70,18 +73,37 @@ namespace Mediana.Codecs.Mp3
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Transform(ReadOnlySpan<double> input, ReadOnlySpan<double> matrix, Span<double> output)
         {
             int count = input.Length;
             for (int index = 0; index < count / 2; index++)
             {
-                double first = Mp3TransformMath.Dot(input, matrix.Slice(index * count, count));
-                double second = Mp3TransformMath.Dot(input, matrix.Slice((index + count / 2) * count, count));
+                double first = Project(input, matrix.Slice(index * count, count));
+                double second = Project(input, matrix.Slice((index + count / 2) * count, count));
                 output[index] = first;
                 output[count - 1 - index] = -first;
                 output[count + index] = second;
                 output[2 * count - 1 - index] = second;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static double Project(ReadOnlySpan<double> input, ReadOnlySpan<double> row)
+        {
+            if (Vector<double>.Count != 4)
+            {
+                return Mp3TransformMath.Dot(input, row);
+            }
+            // The six- and eighteen-coefficient transforms both end in two scalar products.
+            Vector<double> sum = new Vector<double>(input) * new Vector<double>(row);
+            if (input.Length == 18)
+            {
+                sum += new Vector<double>(input[4..]) * new Vector<double>(row[4..]);
+                sum += new Vector<double>(input[8..]) * new Vector<double>(row[8..]);
+                sum += new Vector<double>(input[12..]) * new Vector<double>(row[12..]);
+            }
+            return Vector.Sum(sum) + input[^2] * row[^2] + input[^1] * row[^1];
         }
 
         private static double[] CreateMatrix(int count)
