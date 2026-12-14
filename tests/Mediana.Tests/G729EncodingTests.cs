@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Mediana.Codecs;
 using Mediana.Codecs.G729;
+using Mediana.Containers.G729;
+using Mediana.Containers.Wave;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats.Audio;
+using Mediana.IO;
 
 namespace Mediana.Tests
 {
@@ -83,6 +87,59 @@ namespace Mediana.Tests
                 }
                 return result.Status;
             }
+        }
+
+        [Fact]
+        public async Task GenericTranscodeResamplesStereoWaveAndWritesG729Bit()
+        {
+            const int SourceSamples = 2407;
+            byte[] pcm = new byte[SourceSamples * 2 * sizeof(short)];
+            short[] input = CreateSignal(SourceSamples);
+            for (int i = 0; i < SourceSamples; i++)
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4), input[i]);
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4 + 2), (short)(input[i] / 2));
+            }
+            byte[] wave = WaveTestInput.File(("fmt ", WaveTestInput.Format(rate: 16000)), ("data", pcm));
+
+            G729DecoderFactory codec = new();
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new WaveReaderFactory())
+                .AddContainer(new G729BitReaderFactory())
+                .AddAudioDecoder(new Mediana.Codecs.Pcm.PcmDecoderFactory())
+                .AddAudioDecoder(codec)
+                .AddStreamMetadataReader(codec)
+                .AddAudioEncoder(new G729EncoderFactory())
+                .AddContainerWriter(new G729BitWriterFactory()).Build();
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using RandomAccessStreamByteSource source = new(new MemoryStream(wave));
+            using MemoryStream encoded = new();
+            AudioTranscodeResult result = await engine.TranscodeAudioAsync(source, encoded, G729Speech.CodecId, "g729-bit", allocator,
+                new AudioTranscodeOptions { Channels = 1, SampleRate = G729Speech.SampleRate });
+            Assert.Equal(1204, result.SamplesPerChannel);
+            Assert.Equal(40, result.PrimingSamples);
+            Assert.Equal(36, result.PaddingSamples);
+            Assert.Equal(16L * G729Serial.BytesPerFrame, encoded.Length);
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            encoded.Position = 0;
+            await using RandomAccessStreamByteSource decodeSource = new(encoded, leaveOpen: true);
+            await using AudioSession session = await engine.OpenAudioAsync(decodeSource, 0);
+            int count = 0;
+            bool nonzero = false;
+            while (await session.ReadFrameAsync() is AudioFrame frame)
+            {
+                using (frame)
+                {
+                    Assert.Equal(G729Speech.SampleRate, frame.Format.SampleRate);
+                    Assert.Single(frame.Format.Channels);
+                    Assert.Equal(new MediaTimestamp(count, G729Speech.SampleClock), frame.Timestamp);
+                    nonzero |= frame.GetPlane(0).Span.ContainsAnyExcept((byte)0);
+                    count += frame.SamplesPerChannel;
+                }
+            }
+            Assert.Equal(1280, count);
+            Assert.True(nonzero);
         }
 
         private static short[] CreateSignal(int count)

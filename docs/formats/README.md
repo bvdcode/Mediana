@@ -4,7 +4,7 @@ Mediana's target formats and independently tracked operations.
 
 **498 variants · 1125 operations · 28 groups.**
 
-**Existing implementations: 222 variants · 291 operations.** These counts include implemented subsets.
+**Existing implementations: 222 variants · 292 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -39,7 +39,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="mpeg-audio"></a>[MPEG audio](coverage-mpeg-audio.md) | 5 | 16 | 6 | 32 |
 | <a id="lossless-and-direct-stream-audio"></a>[Lossless and direct-stream audio](coverage-lossless-and-direct-stream-audio.md) | 2 | 13 | 4 | 26 |
 | <a id="perceptual-and-multichannel-audio"></a>[Perceptual and multichannel audio](coverage-perceptual-and-multichannel-audio.md) | 8 | 11 | 8 | 22 |
-| <a id="speech-codecs-and-sequenced-audio"></a>[Speech codecs and sequenced audio](coverage-speech-codecs-and-sequenced-audio.md) | 1 | 9 | 1 | 20 |
+| <a id="speech-codecs-and-sequenced-audio"></a>[Speech codecs and sequenced audio](coverage-speech-codecs-and-sequenced-audio.md) | 1 | 9 | 2 | 20 |
 | <a id="vector-graphics-and-2d-animation"></a>[Vector graphics and 2D animation](coverage-vector-graphics-and-2d-animation.md) | 4 | 11 | 8 | 33 |
 | <a id="documents-spreadsheets-and-presentations"></a>[Documents, spreadsheets and presentations](coverage-documents-spreadsheets-and-presentations.md) | 16 | 40 | 27 | 118 |
 | <a id="fonts-and-text-presentation-resources"></a>[Fonts and text presentation resources](coverage-fonts-and-text-presentation-resources.md) | 6 | 14 | 7 | 27 |

@@ -6,6 +6,7 @@ namespace Mediana.Cli
     internal enum AudioCodecMode
     {
         Aac,
-        Mp3
+        Mp3,
+        G729
     }
 }

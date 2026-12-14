@@ -54,5 +54,26 @@ namespace Mediana.Formats.Audio
             }
             return true;
         }
+
+        /// <summary>Writes a complete 8 kbps speech frame in little-endian word-serial format.</summary>
+        public static void WriteFrame(ReadOnlySpan<byte> payload, Span<byte> destination)
+        {
+            if (payload.Length != G729Speech.BytesPerFrame || destination.Length < BytesPerFrame)
+            {
+                throw new ArgumentException("G.729 serial output requires one complete input frame and one serial record.");
+            }
+            BinaryPrimitives.WriteUInt16LittleEndian(destination, GoodFrame);
+            BinaryPrimitives.WriteUInt16LittleEndian(destination[2..], SpeechBits);
+            int offset = HeaderBytes;
+            foreach (byte octet in payload)
+            {
+                for (int bit = 7; bit >= 0; bit--)
+                {
+                    ushort value = (octet & (1 << bit)) == 0 ? ZeroBit : OneBit;
+                    BinaryPrimitives.WriteUInt16LittleEndian(destination[offset..], value);
+                    offset += sizeof(ushort);
+                }
+            }
+        }
     }
 }

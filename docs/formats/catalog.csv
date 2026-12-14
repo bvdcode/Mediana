@@ -316,7 +316,7 @@ amr-nb,Speech codecs and sequenced audio,AMR,Narrowband,audio-codec,.amr,B,etsi-
 amr-wb,Speech codecs and sequenced audio,AMR-WB,Wideband,audio-codec,.awb,B,etsi-audio,
 gsm,Speech codecs and sequenced audio,GSM Full Rate,Speech frames,audio-codec,.gsm,C,discovery,
 ilbc,Speech codecs and sequenced audio,iLBC,Internet low-bit-rate speech,audio-codec,,C,discovery,
-g729,Speech codecs and sequenced audio,G.729,8 kbps CS-ACELP speech,audio-codec,.bit,B,itu-audio,"Packed G.729/Annex A and G.192 BIT decoding with speech frame erasure concealment."
+g729,Speech codecs and sequenced audio,G.729,8 kbps CS-ACELP speech,audio-codec,.bit,B,itu-audio,"Packed G.729 speech encoding and decoding, G.192 BIT reading and writing, and speech frame erasure concealment."
 wma,Perceptual and multichannel audio,Windows Media Audio,Standard coding revisions,audio-codec,,C,discovery,
 wma-pro,Perceptual and multichannel audio,Windows Media Audio,Professional coding,audio-codec,,C,discovery,
 wma-lossless,Lossless and direct-stream audio,Windows Media Audio,Lossless coding,audio-codec,,C,discovery,

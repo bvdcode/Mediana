@@ -85,15 +85,27 @@ decodes to 320 samples. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc
 
 Register `G729BitReaderFactory` and `G729DecoderFactory` to open G.192 BIT
 recordings with the common audio API. The decoder returns mono PCM16 at 8 kHz.
-The CLI can probe a BIT recording or convert it to PCM WAV.
+Register `G729EncoderFactory` and `G729BitWriterFactory` to write 8 kbps G.729 BIT
+through `TranscodeAudioAsync`. Set `AudioTranscodeOptions.SampleRate` to 8000
+and `Channels` to 1 to prepare the input. The CLI selects these settings for
+BIT output.
+
+```sh
+mediana -i recording.wav speech.bit
+mediana -i speech.bit decoded.wav
+```
 
 For packetized speech, pass whole 10-byte G.729 or G.729 Annex A frames to
 `G729PayloadDecoder.Decode`, or register the same decoder with a stream described
 by `G729Speech.CreateStreamInfo`. Each frame covers 80 samples or 10 ms. Preserve
 the decoder instance across packets and use `Conceal` when the transport reports
-missing frames. The current decoder covers 8 kbps speech frames and word-serial
-erasures. Annex B comfort-noise frames and other G.729 bitrates need separate
-codec support. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc/rfc3551#section-4.5.6)
+missing frames. `G729PayloadEncoder` accepts consecutive 80-sample PCM16 blocks
+and writes ten bytes per block. The audio encoder factory handles arbitrary input
+block sizes and flushes the 40-sample analysis lookahead on completion. It reports
+priming and final padding through `IAudioEncoderTiming`. BIT stores complete
+coded frames, so both counts are outside the file's metadata. The codec covers
+8 kbps speech and word-serial erasures. Annex B comfort-noise frames and other
+G.729 bitrates remain separate codec modes. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc/rfc3551#section-4.5.6)
 
 ## Reading AIFF audio
 
