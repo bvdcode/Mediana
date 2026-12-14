@@ -60,12 +60,12 @@ namespace Mediana.Containers.Matroska
         }
 
         public async ValueTask<EbmlElement?> ReadChildAsync(EbmlElement parent, long offset, CancellationToken token,
-            bool verifyChecksum = true)
+            bool verifyChecksum = true, bool stopAtSegmentChild = false)
         {
             ValidateExtent(parent);
             ArgumentOutOfRangeException.ThrowIfLessThan(offset, parent.DataOffset);
             EbmlElement? next = await elements.ReadAsync(offset, parent.EndOffset, token).ConfigureAwait(false);
-            if (next is not EbmlElement child)
+            if (next is not EbmlElement child || (stopAtSegmentChild && MatroskaSegmentReader.IsBoundary(child.Id)))
             {
                 return null;
             }

@@ -50,7 +50,7 @@ namespace Mediana.Containers.Matroska
         }
 
         public async ValueTask<EbmlElement?> ReadChildAsync(EbmlElement segment, long offset,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, bool resolveClusterEnd = true)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(offset, segment.DataOffset);
             long limit = segment.EndOffset ?? inputEnd;
@@ -74,6 +74,10 @@ namespace Mediana.Containers.Matroska
             if (child.Id != ClusterId)
             {
                 throw new InvalidDataException("Only Matroska Segment and Cluster may have unknown lengths.");
+            }
+            if (!resolveClusterEnd)
+            {
+                return child;
             }
             long end = await FindClusterEndAsync(child.DataOffset, limit, cancellationToken).ConfigureAwait(false);
             return child with { EndOffset = end };
@@ -161,7 +165,7 @@ namespace Mediana.Containers.Matroska
             return element;
         }
 
-        private static bool IsBoundary(uint id) => id switch
+        internal static bool IsBoundary(uint id) => id switch
         {
             SegmentId or EbmlId or ClusterId or 0x114D9B74 or 0x1549A966 or 0x1654AE6B or
                 0x1C53BB6B or 0x1941A469 or 0x1043A770 or 0x1254C367 => true,

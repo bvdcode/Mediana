@@ -223,6 +223,14 @@ namespace Mediana.Containers.Matroska
             return extensions.Get(block.ExtensionsIndex);
         }
 
+        internal void MarkHidden(int stream, int frameCount, int frameIndex)
+        {
+            MatroskaTrackIndex track = tracks[stream];
+            track.HiddenPackets.Add(track.PacketCount - frameCount + frameIndex);
+        }
+
+        public MatroskaIndexTable<long> GetHiddenPackets(int stream) => GetTrack(stream).HiddenPackets;
+
         public long GetPacketCount(int streamIndex) => GetTrack(streamIndex).PacketCount;
         public long GetPayloadBytes(int streamIndex) => GetTrack(streamIndex).PayloadBytes;
         public ulong GetBlockAdditionLimit(int streamIndex) => GetTrack(streamIndex).BlockAdditionLimit;
@@ -307,6 +315,7 @@ namespace Mediana.Containers.Matroska
             foreach (MatroskaTrackIndex track in tracks)
             {
                 track.Blocks.Dispose();
+                track.HiddenPackets.Dispose();
             }
             GC.SuppressFinalize(this);
         }

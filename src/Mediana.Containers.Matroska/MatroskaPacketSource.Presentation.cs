@@ -12,12 +12,11 @@ namespace Mediana.Containers.Matroska
         private MatroskaPresentationIndex? presentation;
         private MatroskaAudioTimingIndex? audioTiming;
 
-        public async ValueTask InitializePresentationAsync(CancellationToken token)
+        public void InitializePresentation(CancellationToken token)
         {
             audioTiming = index.AudioTiming;
             InitializeAudioTimeline(token);
-            presentation = await MatroskaPresentationIndex.CreateAsync(source, allocator, index, this,
-                configurations, token).ConfigureAwait(false);
+            presentation = MatroskaPresentationIndex.Create(index, this, configurations, token);
         }
 
         public AudioStreamMetadata? GetStreamMetadata(int stream)

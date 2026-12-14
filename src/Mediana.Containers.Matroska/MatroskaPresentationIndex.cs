@@ -7,7 +7,6 @@ using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats;
-using Mediana.IO;
 
 namespace Mediana.Containers.Matroska
 {
@@ -28,15 +27,13 @@ namespace Mediana.Containers.Matroska
             recoveredCadence = new bool[tracks];
         }
 
-        public static async ValueTask<MatroskaPresentationIndex> CreateAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, MatroskaPacketIndex index, MatroskaPacketSource packets,
+        public static MatroskaPresentationIndex Create(MatroskaPacketIndex index, MatroskaPacketSource packets,
             IReadOnlyList<MatroskaCodecConfiguration> configurations, CancellationToken token)
         {
             MatroskaPresentationIndex result = new(configurations.Count);
             bool success = false;
             try
             {
-                using MatroskaVideoVisibility visibility = new(source, allocator);
                 for (int stream = 0; stream < configurations.Count; stream++)
                 {
                     EncodedStreamInfo configuration = configurations[stream].Stream;
@@ -47,18 +44,16 @@ namespace Mediana.Containers.Matroska
                     if (packetCount > int.MaxValue / entryBytes)
                     { throw new NotSupportedException("The Matroska presentation index exceeds the maximum managed workspace size."); }
                     result.storage[stream] = index.AllocatePacketMetadataStorage(checked((int)packetCount * entryBytes));
+                    MatroskaIndexTable<long> hidden = index.GetHiddenPackets(stream);
+                    int hiddenCursor = 0;
                     for (long packet = 0; packet < packetCount; packet++)
                     {
                         token.ThrowIfCancellationRequested();
-                        MatroskaPacketAddress address = index.Locate(stream, packet);
-                        MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
-                        bool shown = true;
-                        if (configuration.CodecId is "vp8" or "vp9" || (block.Flags & 8) != 0)
+                        if (hiddenCursor < hidden.Count && hidden.Get(hiddenCursor) == packet)
                         {
-                            shown = await visibility.IsVisibleAsync(index.GetFrame(block, address.FrameIndex), configuration.CodecId,
-                                (block.Flags & 8) != 0, token).ConfigureAwait(false);
+                            hiddenCursor++;
+                            continue;
                         }
-                        if (!shown) { continue; }
                         ContainerPacketTiming timing = packets.GetPacketTiming(stream, packet, token);
                         result.Units(stream)[result.counts[stream]++] = new(packet, 0, timing.PresentationTime, timing.Duration);
                     }
