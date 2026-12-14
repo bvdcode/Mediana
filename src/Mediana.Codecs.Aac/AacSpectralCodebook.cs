@@ -11,7 +11,6 @@ namespace Mediana.Codecs.Aac
         private static readonly AacSpectralCodebook SmallPairs = new(2, 8, 0, false);
         private static readonly AacSpectralCodebook LargePairs = new(2, 13, 0, false);
         private static readonly AacSpectralCodebook EscapePairs = new(2, 17, 0, false);
-        private readonly uint[] tuples;
         private readonly int radix;
         private readonly int offset;
 
@@ -21,23 +20,6 @@ namespace Mediana.Codecs.Aac
             this.radix = radix;
             this.offset = offset;
             Signed = signed;
-            int count = 1;
-            for (int index = 0; index < dimensions; index++)
-            {
-                count *= radix;
-            }
-            tuples = new uint[count];
-            for (int symbol = 0; symbol < count; symbol++)
-            {
-                int value = symbol;
-                uint packed = 0;
-                for (int index = dimensions - 1; index >= 0; index--)
-                {
-                    packed |= (uint)unchecked((byte)(value % radix - offset)) << (index * 8);
-                    value /= radix;
-                }
-                tuples[symbol] = packed;
-            }
         }
 
         public int Dimensions { get; }
@@ -64,13 +46,20 @@ namespace Mediana.Codecs.Aac
             return symbol;
         }
 
-        public void Read(int symbol, Span<int> values)
+        public int Unpack(int symbol, Span<int> tuple)
         {
-            uint packed = tuples[symbol];
-            for (int index = 0; index < Dimensions; index++)
+            int signs = 0;
+            for (int i = Dimensions - 1; i >= 0; i--)
             {
-                values[index] = unchecked((sbyte)(packed >> (index * 8)));
+                int value = symbol % radix - offset;
+                tuple[i] = value;
+                symbol /= radix;
+                if (!Signed && value != 0)
+                {
+                    signs++;
+                }
             }
+            return signs;
         }
 
         public static AacSpectralCodebook Get(int codebook) => codebook switch

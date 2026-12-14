@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Aac
 {
     internal ref struct AacBitReader
@@ -29,50 +32,56 @@ namespace Mediana.Codecs.Aac
         public readonly int Remaining => end - position;
         public readonly int Position => position;
 
-        public readonly int PeekByte()
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly uint PeekWord()
         {
-            if (Remaining == 0)
-            {
-                throw new InvalidDataException("The AAC access unit is truncated.");
-            }
             int index = position >> 3;
-            int value = data[index] << 8;
-            if (index + 1 < data.Length)
-            {
-                value |= data[index + 1];
-            }
-            return (value >> (8 - (position & 7))) & 255;
+            uint word = index <= data.Length - 4
+                ? BinaryPrimitives.ReadUInt32BigEndian(data[index..])
+                : ReadTail(data[index..]);
+            return word << (position & 7);
         }
 
+        private static uint ReadTail(ReadOnlySpan<byte> tail)
+        {
+            uint word = 0;
+            for (int i = 0; i < tail.Length; i++)
+            {
+                word |= (uint)tail[i] << (24 - i * 8);
+            }
+            return word;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Read(int count)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(count);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 24);
             if (count > Remaining)
             {
-                throw new InvalidDataException("The AAC access unit is truncated.");
+                ThrowTruncated();
             }
-            int result = 0;
-            while (count > 0)
+            if (count == 0)
             {
-                int take = Math.Min(count, 8 - (position & 7));
-                int shift = 8 - (position & 7) - take;
-                result = result << take | (data[position >> 3] >> shift & ((1 << take) - 1));
-                count -= take;
-                position += take;
+                return 0;
             }
+            int result = (int)(PeekWord() >> (32 - count));
+            position += count;
             return result;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Skip(int count)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(count);
             if (count > Remaining)
             {
-                throw new InvalidDataException("The AAC access unit is truncated.");
+                ThrowTruncated();
             }
             position += count;
         }
+
+        private static void ThrowTruncated() => throw new InvalidDataException("The AAC access unit is truncated.");
 
         public void Align() => Skip((8 - (position & 7)) & 7);
 
@@ -81,7 +90,7 @@ namespace Mediana.Codecs.Aac
             ArgumentOutOfRangeException.ThrowIfNegative(count);
             if (count > Remaining)
             {
-                throw new InvalidDataException("The AAC access unit is truncated.");
+                ThrowTruncated();
             }
             AacBitReader result = new(data, position, position + count);
             position += count;

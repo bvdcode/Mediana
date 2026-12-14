@@ -23,7 +23,7 @@ namespace Mediana.Tests
                 int signs = book.Signed ? 1 : 1 << book.Dimensions;
                 for (int symbol = 0; symbol < symbols; symbol++)
                 {
-                    book.Read(symbol, tuple);
+                    book.Unpack(symbol, tuple);
                     for (int mask = 0; mask < signs; mask++)
                     {
                         for (int index = 0; index < values.Length; index++)
@@ -97,11 +97,7 @@ namespace Mediana.Tests
             AacHuffmanEncoder.Write(ref writer, book, values);
             Require(writer.Position == bits);
             AacBitReader reader = new(encoded);
-            int dimensions = AacSpectralCodebook.Get(book).Dimensions;
-            for (int start = 0; start < values.Length; start += dimensions)
-            {
-                Require(AacHuffman.ReadSpectrum(ref reader, book, decoded.Slice(start, dimensions)) == dimensions);
-            }
+            AacHuffman.ReadSpectrum(ref reader, book, decoded[..values.Length]);
             Require(reader.Position == bits && values.SequenceEqual(decoded[..values.Length]));
             return matchingBooks > 1;
         }
