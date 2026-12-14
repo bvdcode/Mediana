@@ -8,6 +8,47 @@ namespace Mediana.Tests
 {
     public class H264SliceNeighbourTests
     {
+        [Theory]
+        [InlineData(4, true)]
+        [InlineData(4, false)]
+        [InlineData(8, true)]
+        [InlineData(8, false)]
+        public void IntraModeGroupsRespectSliceAndInterNeighbours(int blockSize, bool constrained)
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using H264Picture expected = new(Sequence(), allocator, H264SliceKind.I);
+            using H264Picture actual = new(Sequence(), allocator, H264SliceKind.I);
+            Span<H264IntraModeCode> syntax = stackalloc H264IntraModeCode[256 / (blockSize * blockSize)];
+            Random random = new(18734);
+            for (int first = 0; first <= 4; first++)
+            {
+                actual.FirstMacroblock = expected.FirstMacroblock = first;
+                for (int trial = 0; trial < 32; trial++)
+                {
+                    for (int index = 0; index < expected.Modes.Length; index++)
+                    {
+                        expected.Modes[index] = (byte)random.Next(H264Picture.InterMode + 1);
+                    }
+                    expected.Modes.CopyTo(actual.Modes);
+                    for (int index = 0; index < syntax.Length; index++)
+                    {
+                        syntax[index] = random.Next(2) == 0 ? H264IntraModeCode.UsePrediction : new((byte)random.Next(8));
+                        (int dx, int dy) = H264Picture.LumaBlockPosition(blockSize == 8 ? index * 4 : index);
+                        int mode = syntax[index].Resolve(expected.PredictedMode(16 + dx, 16 + dy, constrained));
+                        for (int y = 0; y < blockSize; y += 4)
+                        {
+                            for (int x = 0; x < blockSize; x += 4)
+                            {
+                                expected.SetLumaMode(16 + dx + x, 16 + dy + y, mode);
+                            }
+                        }
+                    }
+                    actual.SetIntraModes(16, 16, syntax, constrained);
+                    Assert.Equal<byte>(expected.Modes, actual.Modes);
+                }
+            }
+        }
+
         [Fact]
         public void RowSlicesBorrowOneSyntaxBufferWithoutSharingPredictionContexts()
         {

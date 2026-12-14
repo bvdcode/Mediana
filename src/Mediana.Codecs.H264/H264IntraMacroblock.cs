@@ -54,29 +54,18 @@ namespace Mediana.Codecs.H264
             bool intra16 = type != 0;
             bool transform8x8 = !intra16 && header.Picture.Transform8x8 && bits.ReadFlag();
             target.Set8x8Transform(address, transform8x8);
-            int blockCount = transform8x8 ? 4 : 16;
-            for (int index = 0; index < blockCount; index++)
+            if (intra16)
             {
-                (int blockX, int blockY) = transform8x8 ? (index % 2 * 8, index / 2 * 8) : H264Picture.LumaBlockPosition(index);
-                int mode = 2;
-                if (!intra16)
+                target.SetIntra16Modes(x, y);
+            }
+            else
+            {
+                Span<H264IntraModeCode> modes = stackalloc H264IntraModeCode[transform8x8 ? 4 : 16];
+                for (int index = 0; index < modes.Length; index++)
                 {
-                    int predicted = target.PredictedMode(x + blockX, y + blockY, header.Picture.ConstrainedIntraPrediction);
-                    mode = predicted;
-                    if (!bits.ReadFlag())
-                    {
-                        int remaining = (int)bits.ReadBits(3);
-                        mode = remaining < predicted ? remaining : remaining + 1;
-                    }
+                    modes[index] = bits.ReadFlag() ? H264IntraModeCode.UsePrediction : new((byte)bits.ReadBits(3));
                 }
-                if (transform8x8)
-                {
-                    target.SetLuma8x8Mode(x + blockX, y + blockY, mode);
-                }
-                else
-                {
-                    target.SetLumaMode(x + blockX, y + blockY, mode);
-                }
+                target.SetIntraModes(x, y, modes, header.Picture.ConstrainedIntraPrediction);
             }
             int chromaMode = target.HasSubsampledChroma ? bits.ReadUe(3) : 0;
             int pattern = intra16 ? Intra16Pattern(target, type) : ReadPattern(ref bits, target);

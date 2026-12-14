@@ -251,19 +251,18 @@ namespace Mediana.Codecs.H264
             if (Layout.MacroblockAdaptiveFrameField)
             {
                 (int left, int top) = MappedBlockIndices(0, x, y);
-                return left < 0 || top < 0 ? 2 : PredictedModeFromBlocks(left, top, constrained);
+                return left < 0 || top < 0 ? 2 : PredictedModeFromBlocks(Modes, left, top, constrained);
             }
             if (!IsInCurrentSlice(x - 1, y) || !IsInCurrentSlice(x, y - 1))
             {
                 return 2;
             }
             int index = BlockIndex(0, x, y);
-            return PredictedModeFromBlocks(index - 1, index - Width / 4, constrained);
+            return PredictedModeFromBlocks(Modes, index - 1, index - Width / 4, constrained);
         }
 
-        private int PredictedModeFromBlocks(int leftIndex, int topIndex, bool constrained)
+        private static int PredictedModeFromBlocks(ReadOnlySpan<byte> modes, int leftIndex, int topIndex, bool constrained)
         {
-            Span<byte> modes = Modes;
             int left = modes[leftIndex] & 127;
             int top = modes[topIndex] & 127;
             if (left == 127 || top == 127 || (constrained && (left == InterMode || top == InterMode)))
@@ -274,15 +273,6 @@ namespace Mediana.Codecs.H264
         }
 
         public void SetLumaMode(int x, int y, int mode) => Modes[BlockIndex(0, x, y)] = (byte)(mode | 128);
-
-        public void SetLuma8x8Mode(int x, int y, int mode)
-        {
-            int first = BlockIndex(0, x, y);
-            Span<byte> modes = Modes;
-            byte pending = (byte)(mode | 128);
-            modes.Slice(first, 2).Fill(pending);
-            modes.Slice(first + Width / 4, 2).Fill(pending);
-        }
 
         public void WriteBlock(int plane, int x, int y, ReadOnlySpan<byte> prediction, ReadOnlySpan<int> residual) =>
             WriteBlock(plane, x, y, prediction, 4, residual, 4);
