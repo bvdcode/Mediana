@@ -11,7 +11,7 @@ using Mediana.Formats.Audio;
 namespace Mediana.Codecs.Pcm
 {
     internal class WaveCompressedAudioDecoder(int streamIndex, WaveCompressedAudioConfiguration configuration,
-        MediaBufferAllocator allocator, int maxSamplesPerFrame) : PcmPacketDecoder(streamIndex, maxSamplesPerFrame)
+        MediaBufferAllocator allocator, int maxSamplesPerFrame) : AudioPacketDecoder(streamIndex, maxSamplesPerFrame)
     {
         private static readonly short[] aLawSamples = CreateALawTable();
         private static readonly short[] muLawSamples = CreateMuLawTable();

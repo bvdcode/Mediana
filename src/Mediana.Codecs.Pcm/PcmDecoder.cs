@@ -12,7 +12,7 @@ using Mediana.Formats.Audio;
 namespace Mediana.Codecs.Pcm
 {
     internal class PcmDecoder(int streamIndex, PcmConfiguration configuration, MediaBufferAllocator allocator,
-        int maxSamplesPerFrame) : PcmPacketDecoder(streamIndex, maxSamplesPerFrame)
+        int maxSamplesPerFrame) : AudioPacketDecoder(streamIndex, maxSamplesPerFrame)
     {
         protected override AudioFrame Decode(MediaPacket packet, int maxSamples, CancellationToken cancellationToken)
         {

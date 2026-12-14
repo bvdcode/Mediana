@@ -4,9 +4,9 @@
 using Mediana.Core;
 using Mediana.Core.Audio;
 
-namespace Mediana.Codecs.Pcm
+namespace Mediana.Codecs
 {
-    internal abstract class PcmPacketDecoder(int streamIndex, int maxSamplesPerFrame) : IMediaCodec<MediaPacket, AudioFrame>
+    internal abstract class AudioPacketDecoder(int streamIndex, int maxSamplesPerFrame) : IMediaCodec<MediaPacket, AudioFrame>
     {
         private AudioFrame? pending;
         private bool completed;
