@@ -62,6 +62,64 @@ namespace Mediana.Tests
             Assert.All(samples, value => Assert.Equal(801, value));
         }
 
+        [Theory]
+        [InlineData(9, false)]
+        [InlineData(10, true)]
+        [InlineData(11, false)]
+        [InlineData(12, true)]
+        [InlineData(13, false)]
+        [InlineData(14, true)]
+        public void FourByFourMatchesWideArithmeticWithSeparateAndCombinedDc(int depth, bool inPlace)
+        {
+            const int stride = 11;
+            int pitch = inPlace ? stride : 7;
+            int maximum = (1 << depth) - 1;
+            Random random = new(619 + depth);
+            int[] levels = new int[16];
+            int[] residual = new int[16];
+            ushort[] prediction = new ushort[3 * pitch + 4];
+            ushort[] actual = new ushort[3 * stride + 6];
+            for (int qp = 0; qp <= new H264Quantizer(depth).Maximum; qp++)
+            {
+                FillPrediction(random, prediction, maximum);
+                for (int index = 0; index < levels.Length; index++)
+                {
+                    levels[index] = random.Next(-255, 256);
+                }
+                foreach (int? dc in new int?[] { null, -134217728, 0, 389, 134217728 })
+                {
+                    actual.AsSpan().Fill(ushort.MaxValue);
+                    if (inPlace)
+                    {
+                        prediction.CopyTo(actual, 1);
+                    }
+                    ReadOnlySpan<int> input = dc.HasValue ? levels.AsSpan(1) : levels;
+                    H264InverseTransform.Residual4x4(input, qp, residual, dc, depth);
+                    ushort[] expected = Reference(actual, prediction, pitch, residual, stride, 4, maximum);
+                    ReadOnlySpan<ushort> predicted = inPlace ? actual.AsSpan(1) : prediction;
+                    Assert.True(H264InverseTransform.TryReconstructFrame4x4(input, qp, dc, MemoryMarshal.AsBytes(predicted),
+                        pitch, MemoryMarshal.AsBytes(actual.AsSpan(1)), stride, maximum: maximum));
+                    Assert.Equal(expected, actual);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(63, 4097)]
+        [InlineData(75, -1025)]
+        [InlineData(87, 257)]
+        [InlineData(87, int.MinValue)]
+        public void FourByFourBoundsAccountForTheQuantizerBeforeWriting(int qp, int level)
+        {
+            int[] coefficients = new int[16];
+            coefficients[15] = level;
+            ushort[] samples = Enumerable.Repeat((ushort)801, 16).ToArray();
+            Span<byte> bytes = MemoryMarshal.AsBytes(samples.AsSpan());
+            Assert.False(H264InverseTransform.TryReconstructFrame4x4(coefficients, qp, null, bytes, 4, bytes, 4,
+                maximum: 16383));
+            Assert.All(samples, value => Assert.Equal(801, value));
+        }
+
         private static void FillPrediction(Random random, Span<ushort> prediction, int maximum)
         {
             for (int i = 0; i < prediction.Length; i++)

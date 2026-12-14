@@ -276,11 +276,11 @@ namespace Mediana.Codecs.H264
         public void Reconstruct4x4(int plane, int x, int y, ReadOnlySpan<byte> prediction, int predictionStride,
             ReadOnlySpan<int> levels, int qp, int? scaledDc = null, bool field = false, ReadOnlySpan<byte> scaling = default)
         {
-            if (scaling.IsEmpty && Vector128.IsHardwareAccelerated && SampleBytes == 1 && !field)
+            if (scaling.IsEmpty && Vector128.IsHardwareAccelerated && !field)
             {
                 (int offset, int stride) = SampleLocation(plane, x, y);
                 if (H264InverseTransform.TryReconstructFrame4x4(levels, qp, scaledDc, prediction, predictionStride,
-                    Plane(plane)[offset..], stride))
+                    Plane(plane)[(offset * SampleBytes)..], stride, maximum: MaximumSample))
                 {
                     if (plane == 0 || FullResolutionChroma)
                     {

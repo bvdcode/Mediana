@@ -75,8 +75,9 @@ namespace Mediana.Codecs.H264
                     continue;
                 }
                 Span<byte> block = pixels[((blockY * stride + blockX) * sampleBytes)..];
-                if (scaling.IsEmpty && sampleBytes == 1 && Vector128.IsHardwareAccelerated && !field &&
-                    H264InverseTransform.TryReconstructFrame4x4(levels, qp, scaledDc, block, stride, block, stride))
+                if (scaling.IsEmpty && Vector128.IsHardwareAccelerated && !field &&
+                    H264InverseTransform.TryReconstructFrame4x4(levels, qp, scaledDc, block, stride, block, stride,
+                        maximum: target.MaximumSample))
                 {
                     continue;
                 }
