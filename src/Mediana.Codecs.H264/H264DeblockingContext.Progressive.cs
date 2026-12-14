@@ -69,6 +69,14 @@ namespace Mediana.Codecs.H264
         private readonly uint FillBoundaryMasks(int neighbour, int previousFirst, uint inter, uint residual,
             bool vertical, int firstEdge, int edgeStep, bool fieldBorder, scoped Span<byte> strengths)
         {
+            if (inter == 0)
+            {
+                const uint Interior = 0x03030303;
+                uint border = firstEdge != 0 ? 0u : fieldBorder ? Interior : 0x04040404;
+                uint shortEdge = edgeStep == 8 ? 0u : Interior;
+                Vector128.Create(border, shortEdge, Interior, shortEdge).AsByte().CopyTo(strengths);
+                return 0;
+            }
             uint available = edgeStep == 8 ? EightByEightEdges : AllEdges;
             uint neighbourInter = 0;
             uint neighbourResidual = 0;
