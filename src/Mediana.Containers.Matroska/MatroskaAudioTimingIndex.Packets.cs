@@ -44,28 +44,30 @@ namespace Mediana.Containers.Matroska
                     index.GetExtensions(block)?.DiscardPaddingNanoseconds is > 0 and long padding)
                 {
                     long paddingSamples = MatroskaAudioPacketSamples.ToSamples(padding, rate);
-                    TrimBlockEnd(Entries(stream), packet - address.FrameIndex, packet, preceding, paddingSamples);
+                    TrimBlock(Entries(stream), packet - address.FrameIndex, packet, preceding, paddingSamples);
                 }
             }
         }
 
-        private static void TrimBlockEnd(Span<MatroskaAudioFrameTiming> entries, int first, int last,
+        private static void TrimBlock(Span<MatroskaAudioFrameTiming> entries, int first, int last,
             int blockSamples, long padSamples)
         {
-            if (padSamples > blockSamples)
+            if (padSamples < -blockSamples || padSamples > blockSamples)
             {
                 throw new InvalidDataException("Matroska audio discard padding exceeds its block duration.");
             }
-            int valid = blockSamples - (int)padSamples;
-            for (int packet = last; packet >= first; packet--)
+            int start = Math.Max(0, -(int)padSamples);
+            int end = blockSamples - Math.Max(0, (int)padSamples);
+            for (int packet = first; packet <= last; packet++)
             {
                 MatroskaAudioFrameTiming timing = entries[packet];
-                int samples = Math.Clamp(valid - timing.PrecedingSamples, 0, timing.Samples);
-                if (samples == timing.Samples)
+                int firstSample = Math.Clamp(start - timing.PrecedingSamples, 0, timing.Samples);
+                int lastSample = Math.Clamp(end - timing.PrecedingSamples, 0, timing.Samples);
+                if (lastSample - firstSample != timing.Samples)
                 {
-                    break;
+                    int discarded = firstSample == 0 ? timing.Samples - lastSample : -firstSample;
+                    entries[packet] = timing with { DiscardedSamples = discarded };
                 }
-                entries[packet] = timing with { PresentedSamples = samples };
             }
         }
     }

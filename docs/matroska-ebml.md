@@ -125,6 +125,13 @@ configuration extents and independent per-track and cumulative configuration byt
 limits are checked. Configuration snapshots survive source and workspace lifetimes.
 Container code depends on Formats and Core contracts, without decoder references.
 
+For Layer III, signed [DiscardPadding](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.3.5.7)
+is converted to samples across the block's frames. Affected packets carry
+`AudioPacketPadding` side data. Positive counts trim the end and negative
+counts trim the beginning. The packet keeps its coded duration.
+`GetPresentationDuration` reports the retained interval. The decoder processes
+the complete frame for reservoir continuity and publishes only the retained PCM.
+
 Opus uses the stored OpusHead and a 48 kHz sample clock. The packet index reads
 up to two TOC bytes per packet for exact sample counts and laced timestamps.
 CodecDelay sets the coded timeline origin, and the decoder applies OpusHead

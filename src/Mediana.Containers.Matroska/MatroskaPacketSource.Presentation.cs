@@ -65,8 +65,17 @@ namespace Mediana.Containers.Matroska
         {
             token.ThrowIfCancellationRequested();
             MatroskaPacketAddress address = index.Locate(stream, packet);
-            if (audioTiming?.Get(stream, packet) is MatroskaAudioFrameTiming { IsDependent: true } dependent)
-            { return new(0, new(1, dependent.SampleRate)); }
+            if (audioTiming?.Get(stream, packet) is MatroskaAudioFrameTiming audio)
+            {
+                if (audio.IsDependent)
+                {
+                    return new(0, new(1, audio.SampleRate));
+                }
+                if (audio.DiscardedSamples != 0)
+                {
+                    return new(audio.PresentedSamples, new(1, audio.SampleRate));
+                }
+            }
             return configurations[stream].Stream.Kind == MediaKind.Video ? presentation!.GetDuration(stream, packet) : GetTiming(address).Duration;
         }
 

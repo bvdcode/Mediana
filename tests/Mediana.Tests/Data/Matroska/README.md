@@ -125,6 +125,14 @@ comparisons run in both managed and Native AOT builds.
 
 ## Complete packet decoding
 
+`mp3-padding.mka` contains six 48 kHz Layer III frames. The last BlockGroup
+discards 20,979,167 ns (1,007 samples). FFmpeg decodes 5,905 mono samples.
+
+```sh
+ffmpeg -v error -f lavfi -i 'sine=frequency=103:sample_rate=48000:duration=0.1' \
+  -c:a libmp3lame -write_crc32 0 mp3-padding.mka
+```
+
 `mp3-low-rate.mka` stream-copies the authored MPEG-2.5 mono track from
 `../Mp3/mono-low-rate.mp3`, preserving all 82 Layer III frames:
 

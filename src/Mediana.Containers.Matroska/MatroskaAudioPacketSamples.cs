@@ -63,7 +63,7 @@ namespace Mediana.Containers.Matroska
             format is PcmSampleBlockFormat || format == StreamFormats.Opus || format == StreamFormats.Vorbis || format == StreamFormats.FlacFrame;
 
         public static bool SupportsEndTrimming(EncodedStreamFormat format) =>
-            format == StreamFormats.Opus || format == StreamFormats.Vorbis;
+            format == StreamFormats.Opus || format == StreamFormats.Vorbis || format == StreamFormats.Mp3;
 
         public int Read(ReadOnlySpan<byte> prefix, int frameBytes)
         {

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
-
+using Mediana.Core.Timing;
 using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Mp3
@@ -75,8 +75,7 @@ namespace Mediana.Codecs.Mp3
                 Span<float> output = MemoryMarshal.Cast<byte, float>(writable.Memory.Span);
                 Mp3FrameDecoder.Decode(input.Data.Span, header, frameInfo, workspace, output, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                using MediaBuffer buffer = writable.Publish();
-                pending = new AudioFrame(format, header.SamplesPerFrame, buffer, input.PresentationTime);
+                pending = CreateFrame(input, writable, header);
                 succeeded = true;
                 return CodecInputStatus.Accepted;
             }
@@ -87,6 +86,36 @@ namespace Mediana.Codecs.Mp3
                     Fault();
                 }
             }
+        }
+
+        private AudioFrame? CreateFrame(MediaPacket input, WritableMediaBuffer writable, Mp3FrameHeader header)
+        {
+            int padding = input.TryGetSideData(AudioPacketPadding.Kind, out MediaPacketSideDataView sideData)
+                ? AudioPacketPadding.Read(sideData).Samples : 0;
+            if (padding < -header.SamplesPerFrame || padding > header.SamplesPerFrame)
+            {
+                throw new InvalidDataException("MP3 packet padding exceeds its decoded sample count.");
+            }
+            int count = header.SamplesPerFrame - Math.Abs(padding);
+            if (count == 0)
+            {
+                return null;
+            }
+            using MediaBuffer buffer = writable.Publish();
+            if (padding == 0)
+            {
+                return new AudioFrame(format, count, buffer, input.PresentationTime);
+            }
+            int start = Math.Max(0, -padding);
+            MediaTimestamp? timestamp = input.PresentationTime;
+            if (start != 0 && timestamp is MediaTimestamp known)
+            {
+                MediaTimestamp origin = known.AlignToTickRate(header.SampleRate);
+                int ticksPerSample = origin.TimeBase.Denominator / header.SampleRate;
+                timestamp = new(checked(origin.Value + (long)start * ticksPerSample), origin.TimeBase);
+            }
+            using MediaBuffer selected = buffer.Slice(start * format.Channels.Count * sizeof(float), format.GetBufferSize(count));
+            return new AudioFrame(format, count, selected, timestamp);
         }
 
         public CodecOutput<AudioFrame> Receive(CancellationToken cancellationToken = default)

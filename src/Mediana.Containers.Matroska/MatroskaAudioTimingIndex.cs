@@ -46,7 +46,7 @@ namespace Mediana.Containers.Matroska
                     if (!RequiresTiming(configuration)) { continue; }
                     if (configuration.FrameDuration is MediaDuration period)
                     {
-                        result.IndexFixedStream(stream, index, period, token);
+                        result.IndexFixedStream(stream, index, period, configuration.Stream.Format == StreamFormats.Mp3, token);
                         continue;
                     }
                     if (codec == DtsFrameHeader.CodecId)
@@ -142,7 +142,7 @@ namespace Mediana.Containers.Matroska
             configuration.Stream.Format == StreamFormats.Dts || MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format) ||
             (configuration.Stream.Kind == MediaKind.Audio && configuration.FrameDuration is not null);
 
-        private void IndexFixedStream(int stream, MatroskaPacketIndex index, MediaDuration period, CancellationToken token)
+        private void IndexFixedStream(int stream, MatroskaPacketIndex index, MediaDuration period, bool trimPadding, CancellationToken token)
         {
             long count = index.GetPacketCount(stream);
             if (count == 0)
@@ -156,8 +156,14 @@ namespace Mediana.Containers.Matroska
             {
                 token.ThrowIfCancellationRequested();
                 MatroskaPacketAddress address = index.Locate(stream, packet);
-                bool lastInBlock = address.FrameIndex == index.GetBlock(address.BlockIndex).FrameCount - 1;
+                MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
+                bool lastInBlock = address.FrameIndex == block.FrameCount - 1;
                 entries[packet] = new(period.TimeBase.Denominator, samples, checked(samples * address.FrameIndex), 0, 0, lastInBlock);
+                if (trimPadding && lastInBlock && index.GetExtensions(block)?.DiscardPaddingNanoseconds is long padding && padding != 0)
+                {
+                    long padSamples = MatroskaAudioPacketSamples.ToSamples(padding, period.TimeBase.Denominator);
+                    TrimBlock(entries, packet - address.FrameIndex, packet, checked(block.FrameCount * samples), padSamples);
+                }
             }
         }
 
