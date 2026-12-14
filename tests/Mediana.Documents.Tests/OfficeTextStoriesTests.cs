@@ -4,6 +4,7 @@
 using Mediana.Documents.Presentation;
 using Mediana.Documents.Word;
 using Mediana.Tests;
+using System.IO.Compression;
 using System.Xml;
 using Xunit;
 
@@ -21,7 +22,9 @@ namespace Mediana.Documents.Tests
         {
             byte[] input = DocumentPackageTestData.WordStories(strict: strict);
             DocumentTextOptions options = new() { IncludeHeaders = true, IncludeFooters = true, StartPartIndex = 1, PartCount = 1 };
-            DocumentTextBlock[] actual = WordTextReader.Read(input, options).ToArray();
+            using CountingSourceStream source = new(new MemoryStream(input));
+            DocumentTextBlock[] actual = WordTextReader.Read(source, options).ToArray();
+            Assert.False(source.Disposed);
             Assert.Equal(new[] { "Body 2", "Заголовок 😀 é\t終\nline", "First", "Even", "Footer" }, actual.Select(block => block.Text));
             Assert.All(actual, block => { Assert.Equal(1, block.PartIndex); Assert.Equal(new(DocumentTextNodeKind.Section, 1), block.Path[0]); });
             DocumentTextBlock[] parsed = WordReader.Read(input).ReadText(options).ToArray();
@@ -55,6 +58,45 @@ namespace Mediana.Documents.Tests
             Assert.Equal(new[] { "Body 1", "Footer" }, WordTextReader.Read(input, new() { IncludeFooters = true, PartCount = 1 }).Select(block => block.Text));
             Assert.Equal("Body 1", WordTextReader.Read(input, new() { IncludeHeaders = true }).First().Text);
             Assert.Throws<XmlException>(() => WordTextReader.Read(input, new() { IncludeHeaders = true }).ToArray());
+        }
+
+        [Fact]
+        public void WordStreamReadsOnDemandAndLeavesInputOpenAfterEarlyStopAndFailure()
+        {
+            byte[] document = DocumentPackageTestData.WordStories("<broken");
+            using MemoryStream input = new();
+            input.Write(document);
+            using (ZipArchive archive = new(input, ZipArchiveMode.Update, leaveOpen: true))
+            using (Stream unused = archive.CreateEntry("word/media/unused.bin", CompressionLevel.NoCompression).Open())
+            {
+                unused.Write(new byte[2 * 1024 * 1024]);
+            }
+
+            using CountingSourceStream source = new(input);
+            IEnumerable<DocumentTextBlock> blocks = WordTextReader.Read(source, new() { IncludeHeaders = true });
+            Assert.Equal(0, source.BytesRead);
+            Assert.Equal("Body 1", blocks.First().Text);
+            Assert.InRange(source.BytesRead, 1, 16 * 1024);
+            Assert.False(source.Disposed);
+            Assert.Throws<XmlException>(() => blocks.ToArray());
+            Assert.False(source.Disposed);
+        }
+
+        [Fact]
+        public void WordStreamHonorsPackageLimitsAndLeavesInputOpenAfterCancellation()
+        {
+            using CountingSourceStream source = new(new MemoryStream(DocumentPackageTestData.WordStories()));
+            Assert.Throws<InvalidDataException>(() => WordTextReader.Read(source, packageOptions: new() { MaximumInputBytes = source.Length - 1 }).First());
+            Assert.Equal(0, source.BytesRead);
+            Assert.False(source.Disposed);
+
+            using CancellationTokenSource cancellation = new();
+            using IEnumerator<DocumentTextBlock> blocks = WordTextReader.Read(source, new() { IncludeHeaders = true },
+                cancellationToken: cancellation.Token).GetEnumerator();
+            Assert.True(blocks.MoveNext());
+            cancellation.Cancel();
+            Assert.Throws<OperationCanceledException>(() => blocks.MoveNext());
+            Assert.False(source.Disposed);
         }
 
         [Fact]
