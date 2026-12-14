@@ -15,6 +15,19 @@ namespace Mediana.Codecs.Mpeg2
             _ => StartCodeUnitKind.Other
         };
 
+        public static bool IsBidirectionalPicture(ReadOnlySpan<byte> data)
+        {
+            Mpeg2StartCodes units = new(data);
+            while (units.TryRead(out byte code, out ReadOnlySpan<byte> payload))
+            {
+                if (code == 0)
+                {
+                    return payload.Length >= 2 && (payload[1] >> 3 & 7) == (int)Mpeg2PictureKind.Bidirectional;
+                }
+            }
+            return false;
+        }
+
         public bool TryRead(out byte code, out ReadOnlySpan<byte> payload)
         {
             code = 0;

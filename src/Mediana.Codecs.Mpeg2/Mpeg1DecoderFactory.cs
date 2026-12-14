@@ -9,7 +9,7 @@ using Mediana.Formats;
 namespace Mediana.Codecs.Mpeg2
 {
     /// <summary>Decodes MPEG-1 Video I, P and B pictures from elementary stream fragments or complete pictures.</summary>
-    public class Mpeg1DecoderFactory : IVideoDecoderFactory
+    public class Mpeg1DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
         public string ImplementationId => "mediana.mpeg1video";
         public string CodecId => "mpeg1video";
@@ -31,8 +31,15 @@ namespace Mediana.Codecs.Mpeg2
             {
                 throw new NotSupportedException(reason);
             }
-            return new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Mpeg2StartCodes.Classify),
-                new Mpeg2VideoDecoder(stream, allocator, mpeg1: true));
+            Mpeg2VideoDecoder decoder = new(stream, allocator, mpeg1: true);
+            return stream.Format.Boundary == EncodedPacketBoundary.AccessUnit ? decoder
+                : new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Mpeg2StartCodes.Classify), decoder);
+        }
+
+        public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
+        {
+            if (GetUnsupportedReason(stream) is string reason) { throw new NotSupportedException(reason); }
+            return new MpegVideoRestartInspector(stream.StreamIndex, mpeg1: true);
         }
     }
 }

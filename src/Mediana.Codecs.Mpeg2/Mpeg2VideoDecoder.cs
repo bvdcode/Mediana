@@ -18,14 +18,46 @@ namespace Mediana.Codecs.Mpeg2
         private Mpeg2PendingField? pendingField;
         private MediaTimestamp? nextTime = stream.PresentationOrigin;
         private bool complete;
+        private bool restarting;
+        private bool disposed;
+        private bool faulted;
 
         public CodecInputStatus TrySend(MediaPacket input, CancellationToken cancellationToken = default)
         {
+            ArgumentNullException.ThrowIfNull(input);
+            RequireActive();
+            cancellationToken.ThrowIfCancellationRequested();
+            if (complete) { throw new InvalidOperationException("MPEG video input is complete."); }
+            if (input.StreamIndex != stream.StreamIndex)
+            {
+                throw new InvalidDataException("The MPEG video picture belongs to another stream.");
+            }
             if (output is not null)
             {
                 return CodecInputStatus.OutputRequired;
             }
-            VideoFrame? frame = DecodePicture(input, cancellationToken, out Mpeg2PictureKind kind);
+            if (restarting && past is null && future?.Timestamp is MediaTimestamp reference &&
+                input.PresentationTime is MediaTimestamp time && time.CompareTo(reference) < 0 &&
+                Mpeg2StartCodes.IsBidirectionalPicture(input.Data.Span))
+            {
+                return CodecInputStatus.Accepted;
+            }
+            bool succeeded = false;
+            VideoFrame? frame;
+            Mpeg2PictureKind kind;
+            try
+            {
+                frame = DecodePicture(input, cancellationToken, out kind);
+                succeeded = true;
+            }
+            finally
+            {
+                if (!succeeded)
+                {
+                    faulted = true;
+                    ReleasePictures();
+                }
+            }
             if (frame is null) { return CodecInputStatus.Accepted; }
             if (kind == Mpeg2PictureKind.Bidirectional)
             {
@@ -42,6 +74,7 @@ namespace Mediana.Codecs.Mpeg2
                 if (past is not null)
                 {
                     Emit(past);
+                    restarting = false;
                 }
             }
             return CodecInputStatus.Accepted;
@@ -49,7 +82,22 @@ namespace Mediana.Codecs.Mpeg2
 
         public CodecOutput<VideoFrame> Receive(CancellationToken cancellationToken = default)
         {
+            RequireActive();
             cancellationToken.ThrowIfCancellationRequested();
+            if (output is null && complete)
+            {
+                if (pendingField is not null)
+                {
+                    faulted = true;
+                    ReleasePictures();
+                    throw new InvalidDataException("The MPEG-2 stream ends before the complementary field.");
+                }
+                if (future is VideoFrame final)
+                {
+                    future = null;
+                    using (final) { Emit(final); }
+                }
+            }
             if (output is VideoFrame frame)
             {
                 output = null;
@@ -60,28 +108,34 @@ namespace Mediana.Codecs.Mpeg2
 
         public void CompleteInput()
         {
-            if (pendingField is not null)
-            {
-                pendingField.Surface.Dispose();
-                pendingField = null;
-                throw new InvalidDataException("The MPEG-2 stream ends before the complementary field.");
-            }
-            if (!complete && future is not null)
-            {
-                Emit(future);
-            }
+            RequireActive();
             complete = true;
         }
 
         public void Reset()
         {
-            Dispose();
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ReleasePictures();
             sequence = null;
             nextTime = stream.PresentationOrigin;
-            complete = false;
+            complete = faulted = false;
+            restarting = true;
         }
 
         public void Dispose()
+        {
+            ReleasePictures();
+            disposed = true;
+            GC.SuppressFinalize(this);
+        }
+
+        private void RequireActive()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (faulted) { throw new InvalidOperationException("Reset is required after an MPEG video decoding error."); }
+        }
+
+        private void ReleasePictures()
         {
             output?.Dispose();
             past?.Dispose();
