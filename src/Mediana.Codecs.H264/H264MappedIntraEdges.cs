@@ -52,52 +52,80 @@ namespace Mediana.Codecs.H264
         {
             bool vertical = offsetX == -1;
             int start = position + offsetY * pitch + offsetX;
-            int group = (vertical ? height : width) / 4;
-            for (int index = 0; index < edge.Length;)
+            int nx = localX + offsetX;
+            int ny = localY + offsetY;
+            if (!TryLocate(nx, ny, out int block, out bool mixed))
             {
-                int nx = localX + offsetX + (vertical ? 0 : index);
-                int ny = localY + offsetY + (vertical ? index : 0);
-                int origin = modeOrigin;
-                bool mixed = false;
-                if ((uint)nx >= (uint)width || (uint)ny >= (uint)height)
+                return false;
+            }
+
+            // Each aligned prediction edge fits one macroblock. A mixed left edge can alternate fields on every row.
+            if (vertical && mixed)
+            {
+                for (int row = 1; row < edge.Length; row++)
                 {
-                    if (picture.Grid.Neighbour(address, nx, ny, width, height, picture.FirstMacroblock, field, picture.SliceOwners)
-                        is not H264NeighbourLocation neighbour || (excludeSwitching && picture.IsSwitchingIntra(neighbour.Address)))
+                    if (!TryLocate(nx, ny + row, out _, out _))
                     {
                         return false;
                     }
-                    (int x, int y) = picture.Grid.Position(neighbour.Address);
-                    origin = picture.BlockIndex(0, x, y);
-                    nx = neighbour.X;
-                    ny = neighbour.Y;
-                    mixed = vertical && picture.Grid.IsField(neighbour.Address) != field;
                 }
-                int blockX = width == 16 ? nx >> 2 : nx >> 1;
-                int blockY = height == 16 ? ny >> 2 : ny >> 1;
-                int block = origin + blockY * modeStride + blockX;
-                byte mode = modes[block];
-                if (mode >= 128 || (constrained && mode == H264Picture.InterMode))
+            }
+            else
+            {
+                int group = (vertical ? height : width) >> 2;
+                int step = vertical ? modeStride : 1;
+                for (int index = group; index < edge.Length; index += group)
                 {
-                    return false;
-                }
-
-                // Availability follows 4x4 luma blocks. Mixed vertical edges can alternate fields on each row.
-                int within = (vertical ? ny : nx) & (group - 1);
-                int count = mixed ? 1 : Math.Min(group - within, edge.Length - index);
-                if (vertical)
-                {
-                    for (int row = index; row < index + count; row++)
+                    block += step;
+                    if (!Available(block))
                     {
-                        edge[row] = pixels[start + row * pitch];
+                        return false;
                     }
                 }
-                else
+            }
+
+            if (vertical)
+            {
+                for (int row = 0; row < edge.Length; row++)
                 {
-                    pixels.Slice(start + index, count).CopyTo(edge[index..]);
+                    edge[row] = pixels[start + row * pitch];
                 }
-                index += count;
+            }
+            else
+            {
+                pixels.Slice(start, edge.Length).CopyTo(edge);
             }
             return true;
+        }
+
+        private bool TryLocate(int nx, int ny, out int block, out bool mixed)
+        {
+            int origin = modeOrigin;
+            mixed = false;
+            if ((uint)nx >= (uint)width || (uint)ny >= (uint)height)
+            {
+                if (picture.Grid.Neighbour(address, nx, ny, width, height, picture.FirstMacroblock, field, picture.SliceOwners)
+                    is not H264NeighbourLocation neighbour || (excludeSwitching && picture.IsSwitchingIntra(neighbour.Address)))
+                {
+                    block = 0;
+                    return false;
+                }
+                (int x, int y) = picture.Grid.Position(neighbour.Address);
+                origin = picture.BlockIndex(0, x, y);
+                mixed = nx < 0 && picture.Grid.IsField(neighbour.Address) != field;
+                nx = neighbour.X;
+                ny = neighbour.Y;
+            }
+            int blockX = width == 16 ? nx >> 2 : nx >> 1;
+            int blockY = height == 16 ? ny >> 2 : ny >> 1;
+            block = origin + blockY * modeStride + blockX;
+            return Available(block);
+        }
+
+        private bool Available(int block)
+        {
+            byte mode = modes[block];
+            return mode < 128 && (!constrained || mode != H264Picture.InterMode);
         }
     }
 }

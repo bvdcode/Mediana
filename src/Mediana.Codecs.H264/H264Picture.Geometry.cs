@@ -78,11 +78,11 @@ namespace Mediana.Codecs.H264
         }
 
         private (bool HasTop, bool HasLeft, TSample? Corner) ReadMappedNeighbours<TSample>(int plane, int x, int y,
-            int width, int height, int topLength, Span<TSample> top, Span<TSample> left, bool constrained)
+            int width, int height, int topLength, Span<TSample> top, Span<TSample> left, bool constrained, bool needCorner)
             where TSample : unmanaged
         {
             H264MappedIntraEdges<TSample> edges = new(this, plane, x, y, constrained);
-            bool hasTop = edges.Read(0, -1, top[..width]);
+            bool hasTop = !top.IsEmpty && edges.Read(0, -1, top[..width]);
             if (hasTop)
             {
                 int group = 4 / HorizontalScale(plane);
@@ -95,9 +95,9 @@ namespace Mediana.Codecs.H264
                     }
                 }
             }
-            bool hasLeft = edges.Read(-1, 0, left[..height]);
+            bool hasLeft = !left.IsEmpty && edges.Read(-1, 0, left[..height]);
             Span<TSample> sample = stackalloc TSample[1];
-            TSample? corner = edges.Read(-1, -1, sample) ? sample[0] : null;
+            TSample? corner = needCorner && edges.Read(-1, -1, sample) ? sample[0] : null;
             return (hasTop, hasLeft, corner);
         }
 

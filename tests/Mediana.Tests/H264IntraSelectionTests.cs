@@ -74,6 +74,38 @@ namespace Mediana.Tests
             Assert.True(picture.ReadLumaNeighbours(16, parity * 16, 8, top, left, false).HasLeft);
         }
 
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(false, 1)]
+        [InlineData(true, 0)]
+        [InlineData(true, 1)]
+        public void AlignedEdgesCheckEveryContributingBlock(bool field, int parity)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, MbAdaptiveFrameField = true };
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(65536), H264SliceKind.P);
+            for (int pair = 0; pair < 8; pair += 2)
+            {
+                picture.Grid.SetFieldPair(pair, field);
+            }
+            picture.Modes.Clear();
+            int y = 32 + parity * 16;
+            H264MappedIntraEdges<byte> edges = new(picture, 0, 16, y, true);
+            Span<byte> samples = stackalloc byte[16];
+            Assert.True(edges.Read(0, -1, samples));
+            Assert.True(edges.Read(-1, 0, samples));
+            for (int index = 0; index < 16; index += 4)
+            {
+                int above = picture.BlockIndex(0, 16 + index, field ? y - 17 : y - 1);
+                picture.Modes[above] = H264Picture.InterMode;
+                Assert.False(edges.Read(0, -1, samples));
+                picture.Modes[above] = 0;
+                int beside = picture.BlockIndex(0, 15, y + index);
+                picture.Modes[beside] = byte.MaxValue;
+                Assert.False(edges.Read(-1, 0, samples));
+                picture.Modes[beside] = 0;
+            }
+        }
+
         [Fact]
         public void PredictedFirstTraversalPreservesScalarMinimumAndEveryTie()
         {
