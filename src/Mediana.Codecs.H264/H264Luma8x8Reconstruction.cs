@@ -15,6 +15,7 @@ namespace Mediana.Codecs.H264
             bool usePrepared = scaling.IsEmpty && plane == 0 && H264VectorInverse8x8.SupportsPrepared(qp, target.Sequence.LumaBitDepth);
             Span<int> coefficients = stackalloc int[64];
             Span<byte> prediction = intra ? stackalloc byte[64 * target.SampleBytes] : [];
+            H264Intra8x8 edges = intra ? new(target, plane, x, y, constrained) : default;
             for (int index = 0; index < 4; index++)
             {
                 int blockX = x + index % 2 * 8;
@@ -38,10 +39,11 @@ namespace Mediana.Codecs.H264
                     if (mode <= 2 && (!coded || dcLevel != 0))
                     {
                         int correction = coded ? H264InverseTransform8x8.DcResidual(dcLevel, qp, scaling) : 0;
-                        target.ReconstructSimpleIntra8x8(plane, blockX, blockY, mode, constrained, correction, !coded);
+                        edges.Predict(index, mode, [], correction);
+                        target.CompleteIntra8x8(plane, blockX, blockY, !coded);
                         continue;
                     }
-                    target.PredictLuma8x8(blockX, blockY, mode, prediction, constrained, plane);
+                    edges.Predict(index, mode, prediction);
                     predicted = prediction;
                     predictionStride = 8;
                 }

@@ -89,7 +89,7 @@ namespace Mediana.Tests
             }
             picture.Modes.Clear();
             int y = 32 + parity * 16;
-            H264MappedIntraEdges<byte> edges = new(picture, 0, 16, y, true);
+            H264MappedIntraEdges edges = new(picture, 0, 16, y, true);
             Span<byte> samples = stackalloc byte[16];
             Assert.True(edges.Read(0, -1, samples));
             Assert.True(edges.Read(-1, 0, samples));

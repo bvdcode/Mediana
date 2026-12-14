@@ -83,7 +83,7 @@ namespace Mediana.Codecs.H264
             int width, int height, int topLength, Span<TSample> top, Span<TSample> left, bool constrained, bool needCorner)
             where TSample : unmanaged
         {
-            H264MappedIntraEdges<TSample> edges = new(this, plane, x, y, constrained);
+            H264MappedIntraEdges edges = new(this, plane, x, y, constrained);
             bool hasTop = !top.IsEmpty && edges.Read(0, -1, top[..width]);
             if (hasTop)
             {
@@ -108,7 +108,7 @@ namespace Mediana.Codecs.H264
         {
             const int BlockSize = 4;
             const int ChromaWidth = 8;
-            H264MappedIntraEdges<TSample> edges = new(this, firstPlane, x, y, constrained);
+            H264MappedIntraEdges edges = new(this, firstPlane, x, y, constrained);
             bool hasTopLeft = edges.CanRead(0, -1, BlockSize);
             bool hasTopRight = edges.CanRead(BlockSize, -1, BlockSize);
             Span<bool> hasLeft = stackalloc bool[height / BlockSize];
