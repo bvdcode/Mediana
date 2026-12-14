@@ -6,9 +6,10 @@ using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class MpegProgramWindow(IRandomAccessByteSource source, MediaBufferAllocator allocator) : IDisposable
+    internal class MpegProgramWindow(IRandomAccessByteSource source, MediaBufferAllocator allocator, int capacity = 64 * 1024, bool retainPrevious = false) : IDisposable
     {
-        private readonly WritableMediaBuffer buffer = allocator.Allocate(64 * 1024);
+        public int Capacity => capacity;
+        private readonly WritableMediaBuffer buffer = allocator.Allocate(retainPrevious ? 2 * capacity : capacity);
         private long start;
         private int length;
 
@@ -23,15 +24,36 @@ namespace Mediana.Containers.MpegTs
             {
                 return buffer.Memory.Slice((int)relative, length - (int)relative);
             }
-            int remaining = relative >= 0 && relative < length ? length - (int)relative : 0;
-            if (remaining > 0)
+            if (minimum < 1 || minimum > capacity || offset < 0 || offset > Length - minimum)
             {
-                buffer.Span.Slice((int)relative, remaining).CopyTo(buffer.Span);
+                throw new EndOfStreamException("The MPEG read exceeds the available input.");
             }
-            length = (int)Math.Min(buffer.Memory.Length, Length - offset);
-            start = offset;
-            await source.ReadExactlyAtAsync(offset + remaining, buffer.Memory[remaining..length], token).ConfigureAwait(false);
-            return buffer.Memory[..length];
+            // A PES ending in the next window may still reference the preceding transport packets.
+            int history = retainPrevious && relative >= 0 && relative <= length ? (int)Math.Min(relative, capacity) : 0;
+            int remaining = relative >= 0 && relative < length ? length - (int)relative : 0;
+            int saved = history + remaining;
+            if (saved != 0)
+            {
+                buffer.Span.Slice((int)relative - history, saved).CopyTo(buffer.Span);
+            }
+            int available = (int)Math.Min(capacity, Length - offset);
+            start = offset - history;
+            length = saved;
+            await source.ReadExactlyAtAsync(offset + remaining, buffer.Memory.Slice(saved, available - remaining), token).ConfigureAwait(false);
+            length = history + available;
+            return buffer.Memory.Slice(history, available);
+        }
+
+        public async ValueTask CopyAsync(long offset, Memory<byte> destination, CancellationToken token)
+        {
+            while (!destination.IsEmpty)
+            {
+                ReadOnlyMemory<byte> data = await ReadAsync(offset, 1, token).ConfigureAwait(false);
+                int count = Math.Min(destination.Length, data.Length);
+                data[..count].CopyTo(destination);
+                destination = destination[count..];
+                offset += count;
+            }
         }
 
         public void Dispose()

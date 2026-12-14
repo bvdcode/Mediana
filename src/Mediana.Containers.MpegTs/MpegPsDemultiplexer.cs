@@ -8,21 +8,31 @@ using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class MpegPsDemultiplexer(MpegProgramWindow source, ContainerStreamSelection? selection)
+    internal class MpegPsDemultiplexer(MpegProgramWindow source, ContainerStreamSelection? selection,
+        MediaBufferAllocator allocator, MpegSystemsReadMode mode) : IMpegSystemsCursor
     {
         private readonly long length = source.Length;
         private readonly Dictionary<int, MpegProgramTrack> tracks = [];
         private readonly Dictionary<int, int> streamTypes = [];
         private bool selected;
+        private long offset;
+
+        public long Position => offset;
+        public IEnumerable<MpegSystemsTrack> Tracks => tracks.Values.Select(track => track.Description);
 
         public static async ValueTask<IContainerReader> OpenAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, ContainerStreamSelection? selection, CancellationToken token)
+            MediaBufferAllocator allocator, MpegSystemsReadMode mode, ContainerStreamSelection? selection, CancellationToken token)
         {
+            if (mode == MpegSystemsReadMode.Progressive)
+            {
+                return await MpegSystemsReader.OpenProgressiveAsync(source, allocator, "mpegps",
+                    input => new MpegPsDemultiplexer(input, selection, allocator, mode), selection, token).ConfigureAwait(false);
+            }
             using MpegProgramWindow window = new(source, allocator);
-            MpegPsDemultiplexer demultiplexer = new(window, selection);
+            MpegPsDemultiplexer demultiplexer = new(window, selection, allocator, mode);
             try
             {
-                await demultiplexer.ScanAsync(allocator, token).ConfigureAwait(false);
+                await demultiplexer.ScanAsync(window.Length, null, token).ConfigureAwait(false);
                 if (demultiplexer.tracks.Count == 0)
                 {
                     throw new InvalidDataException("No recognized media packets were found in the MPEG program stream.");
@@ -35,10 +45,16 @@ namespace Mediana.Containers.MpegTs
             }
         }
 
-        private async ValueTask ScanAsync(MediaBufferAllocator allocator, CancellationToken token)
+        public async ValueTask<bool> ReadBatchAsync(List<MpegSystemsPacket> destination, CancellationToken token)
         {
-            long offset = 0;
-            while (offset < length)
+            long end = offset + Math.Min(length - offset, source.Capacity);
+            await ScanAsync(end, destination, token).ConfigureAwait(false);
+            return offset < length;
+        }
+
+        private async ValueTask ScanAsync(long until, List<MpegSystemsPacket>? destination, CancellationToken token)
+        {
+            while (offset < until)
             {
                 int count = (int)Math.Min(MpegPesHeader.MaximumHeaderLength + 4, length - offset);
                 if (count < 4) { throw new InvalidDataException("The MPEG program stream ends inside a start code."); }
@@ -85,7 +101,8 @@ namespace Mediana.Containers.MpegTs
                         MpegSystemsPacket? packet = track.Description.AddContiguous(offset, end, pes, skip);
                         if (packet is not null)
                         {
-                            if (pes.PayloadLength is null) { track.Append(packet); }
+                            if (destination is not null) { destination.Add(packet); }
+                            else if (pes.PayloadLength is null) { track.Append(packet); }
                             else { await track.ReadAsync(packet, source, allocator, token).ConfigureAwait(false); }
                         }
                     }
@@ -144,7 +161,7 @@ namespace Mediana.Containers.MpegTs
                 bool include = selection is null || !selected && kind == selection.Kind &&
                     (selection.StreamIndex is null || index == selection.StreamIndex);
                 selected |= include;
-                track = new(new(index, kind, codec, framing), include);
+                track = new(new(index, kind, codec, framing), include && mode == MpegSystemsReadMode.Complete);
                 tracks.Add(key, track);
             }
             return track;

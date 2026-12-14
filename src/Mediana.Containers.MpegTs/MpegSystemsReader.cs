@@ -8,7 +8,7 @@ using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class MpegSystemsReader : IContainerReader, IContainerStreamMetadataProvider
+    internal partial class MpegSystemsReader : IContainerReader, IContainerStreamMetadataProvider
     {
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
@@ -43,7 +43,7 @@ namespace Mediana.Containers.MpegTs
         }
 
         private static async Task ReadOpeningAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            IEnumerable<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token)
+            IEnumerable<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token, MpegProgramWindow? window = null)
         {
             using WritableMediaBuffer prefix = allocator.Allocate(16 * 1024);
             foreach (MpegSystemsTrack track in tracks)
@@ -56,7 +56,7 @@ namespace Mediana.Containers.MpegTs
                     foreach (MpegPayloadRange range in packet.Ranges)
                     {
                         int count = Math.Min(range.Length, limit - length);
-                        await source.ReadExactlyAtAsync(range.Offset, prefix.Memory.Slice(length, count), token).ConfigureAwait(false);
+                        await CopyRangeAsync(source, window, range.Offset, prefix.Memory.Slice(length, count), token).ConfigureAwait(false);
                         length += count;
                         if (length == limit) { break; }
                     }
@@ -82,7 +82,11 @@ namespace Mediana.Containers.MpegTs
             {
                 RequireActive();
                 cancellationToken.ThrowIfCancellationRequested();
-                if (position == packets.Count) { return null; }
+                if (faulted) { throw new InvalidOperationException("The MPEG systems cursor failed during a read."); }
+                if (position == packets.Count && !await RefillAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    return null;
+                }
 
                 MediaPacket packet = await ReadEntryAsync(packets[position], cancellationToken).ConfigureAwait(false);
                 position++;
@@ -98,9 +102,10 @@ namespace Mediana.Containers.MpegTs
             int offset = 0;
             foreach (MpegPayloadRange range in entry.Ranges)
             {
-                await source.ReadExactlyAtAsync(range.Offset, destination.Memory.Slice(offset, range.Length), token).ConfigureAwait(false);
+                await CopyRangeAsync(source, window, range.Offset, destination.Memory.Slice(offset, range.Length), token).ConfigureAwait(false);
                 offset += range.Length;
             }
+            token.ThrowIfCancellationRequested();
             using MediaBuffer payload = destination.Publish();
             return new(entry.StreamIndex, payload, entry.PresentationTime, entry.DecodeTime, entry.Duration, entry.RandomAccess);
         }
@@ -112,6 +117,9 @@ namespace Mediana.Containers.MpegTs
             {
                 disposed = true;
                 packets.Clear();
+                window?.Dispose();
+                window = null;
+                cursor = null;
                 ReleaseIndex();
                 return ValueTask.CompletedTask;
             }

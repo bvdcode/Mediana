@@ -9,7 +9,7 @@ using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class MpegTsDemultiplexer
+    internal class MpegTsDemultiplexer(MpegProgramWindow window, int stride, int syncOffset) : IMpegSystemsCursor
     {
         private readonly Dictionary<int, MpegTsSectionBuffer> tables = new() { [0] = new() };
         private readonly Dictionary<int, MpegSystemsTrack> tracks = [];
@@ -17,35 +17,59 @@ namespace Mediana.Containers.MpegTs
         private readonly Dictionary<int, int> continuity = [];
         private readonly List<MpegSystemsPacket> packets = [];
 
+        private long nextOffset;
+
+        public long Position => nextOffset;
+        public IEnumerable<MpegSystemsTrack> Tracks => tracks.Values;
+
         public static async ValueTask<IContainerReader> OpenAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, int stride, int syncOffset, CancellationToken token)
         {
-            MpegTsDemultiplexer demultiplexer = new();
-            long length = source.Length!.Value;
-            if (length % stride != 0)
+            using MpegProgramWindow window = new(source, allocator, stride * 512);
+            MpegTsDemultiplexer demultiplexer = new(window, stride, syncOffset);
+            while (demultiplexer.nextOffset < window.Length)
             {
-                throw new InvalidDataException("MPEG-TS ends with a partial transport packet.");
-            }
-            using WritableMediaBuffer block = allocator.Allocate(stride * 512);
-            for (long position = 0; position < length;)
-            {
-                int count = (int)Math.Min(block.Memory.Length, length - position);
-                await source.ReadExactlyAtAsync(position, block.Memory[..count], token).ConfigureAwait(false);
-                for (int offset = 0; offset < count; offset += stride)
-                {
-                    demultiplexer.Accept(block.Span.Slice(offset + syncOffset, 188), position + offset + syncOffset);
-                }
-                position += count;
-            }
-            foreach (int pid in demultiplexer.pending.Keys.ToArray())
-            {
-                demultiplexer.Finish(pid);
+                await demultiplexer.ScanWindowAsync(token).ConfigureAwait(false);
             }
             if (demultiplexer.tracks.Count == 0)
             {
                 throw new InvalidDataException("No MPEG-TS program map describes media streams.");
             }
             return await MpegSystemsReader.CreateAsync(source, allocator, "mpegts", demultiplexer.tracks.Values, demultiplexer.packets, token).ConfigureAwait(false);
+        }
+
+        public async ValueTask<bool> ReadBatchAsync(List<MpegSystemsPacket> destination, CancellationToken token)
+        {
+            await ScanWindowAsync(token).ConfigureAwait(false);
+            // Interleaved PES packets can finish in a different order from their start positions.
+            long frontier = nextOffset;
+            foreach (MpegPesAssembly assembly in pending.Values)
+            {
+                frontier = Math.Min(frontier, assembly.Position);
+            }
+            packets.Sort(static (left, right) => left.Position.CompareTo(right.Position));
+            int ready = 0;
+            while (ready < packets.Count && packets[ready].Position < frontier)
+            {
+                destination.Add(packets[ready++]);
+            }
+            packets.RemoveRange(0, ready);
+            return nextOffset < window.Length;
+        }
+
+        private async ValueTask ScanWindowAsync(CancellationToken token)
+        {
+            ReadOnlyMemory<byte> data = await window.ReadAsync(nextOffset, stride, token).ConfigureAwait(false);
+            int count = data.Length - data.Length % stride;
+            for (int offset = 0; offset < count; offset += stride)
+            {
+                Accept(data.Span.Slice(offset + syncOffset, 188), nextOffset + offset + syncOffset);
+            }
+            nextOffset += count;
+            if (nextOffset == window.Length)
+            {
+                foreach (int pid in pending.Keys.ToArray()) { Finish(pid); }
+            }
         }
 
         private void Accept(ReadOnlySpan<byte> packet, long position)
@@ -107,6 +131,7 @@ namespace Mediana.Containers.MpegTs
             if (pending.TryGetValue(pid, out MpegPesAssembly? pes))
             {
                 pes.Add(position + offset, payload);
+                if (pes.IsComplete) { Finish(pid); }
             }
         }
 
