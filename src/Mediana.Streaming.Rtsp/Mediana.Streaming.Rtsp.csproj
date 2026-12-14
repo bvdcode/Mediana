@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Mediana.Containers/Mediana.Containers.csproj" />
+    <ProjectReference Include="../Mediana.Streaming.Rtp/Mediana.Streaming.Rtp.csproj" />
+  </ItemGroup>
+</Project>

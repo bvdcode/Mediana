@@ -147,11 +147,15 @@ Register `MpegTsReaderFactory` and `MpegPsReaderFactory` from
 `Mediana.Containers.Asf` with `MediaEngineBuilder.AddContainer`.
 The factories recognize content on known-length random-access sources.
 
-The MPEG readers expose elementary payload bytes in PES order with available
-PTS and DTS. PES boundaries can split encoded pictures or audio frames. The
-ASF reader rejoins split audio/video media objects and reports timestamps
-relative to the declared preroll. Reading packets uses their declared
-framing; codec decoding depends on the registered decoder's input contract.
+MPEG-PS opening indexes complete MPEG-1 and MPEG-2 pictures and MPEG Layer II
+frames, including frames split across PES packets. The reader builds the index
+during a forward scan even when a video PES packet omits its length. Subsequent
+seeks reuse the index. See [clocked playback](playback.md) for synchronized presentation.
+
+MPEG-TS and other MPEG-PS payloads expose elementary bytes in PES order with
+available PTS and DTS. PES boundaries can split encoded pictures or audio frames.
+The ASF reader rejoins split audio/video media objects and reports timestamps
+relative to the declared preroll. Check the packet framing when choosing a decoder.
 
 ## Decoding H.264
 
@@ -221,6 +225,23 @@ complete picture reconstruction and uses each slice's filter settings.
 
 [Complete HD verification and CPU/memory measurements](real-hd.md) cover a
 full original 720p movie, every decoded picture, MPEG-TS copying and VOD HLS.
+
+Use `PackedRgbWriter.Write` from Mediana.Processing to fill a display buffer
+with a positive byte stride. The writer accepts straight RGBA32 or eight-bit
+planar YCbCr without alpha. It preserves the transfer function and primaries.
+For YCbCr it replicates each chroma sample across its sampling block in the
+same field and applies the resolved matrix and range. Supported matrices are
+BT.601, BT.709, FCC, SMPTE 240M and BT.2020 non-constant luminance.
+An explicit `sourceColor` overrides the matrix and range.
+
+```csharp
+PackedRgbWriter.Write(frame, destination, stride, PackedRgbLayout.Bgra32);
+```
+
+RGB24 and BGR24 discard alpha. RGBA, BGRA, ARGB and ABGR write straight
+alpha, with 255 for opaque video. Use RGBX, BGRX, XRGB or XBGR to preserve
+the fourth component already in the destination. Row padding is untouched.
+For color-managed output, convert to sRGB first and pack the resulting RGBA frame.
 
 `SrgbConverter.Apply` from Mediana.Processing converts supported planar YUV, GBR and
 packed RGBA to straight sRGB RGBA32. The YUV path supports full and limited range,

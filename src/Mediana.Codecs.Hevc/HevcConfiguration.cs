@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Collections.ObjectModel;
+using Mediana.Core;
+using Mediana.Formats;
 using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Hevc
@@ -43,26 +45,70 @@ namespace Mediana.Codecs.Hevc
             return new(0, new() { [sequence.Id] = sequence }, [], new() { [sequence.Id] = openingSequence.Length }, options);
         }
 
+        public static HevcConfiguration ReadAccessUnits(EncodedStreamInfo stream, HevcDecoderOptions options)
+        {
+            if (stream.Format != StreamFormats.HevcAnnexBAccessUnit)
+            {
+                StreamFormats.Hevc.Require(stream.Format);
+                return Read(stream.Configuration, options);
+            }
+            if (stream.Configuration.Length > options.MaxConfigurationBytes)
+            {
+                throw new NotSupportedException("HEVC configuration exceeds its configured byte limit.");
+            }
+
+            List<ReadOnlyMemory<byte>> sequences = [];
+            List<ReadOnlyMemory<byte>> pictures = [];
+            HevcNalUnitReader reader = new(stream.Configuration, 0);
+            while (reader.TryRead(out HevcNalHeader header, out ReadOnlyMemory<byte> unit))
+            {
+                if (header.Type is not (32 or 33 or 34 or 39 or 40))
+                {
+                    throw new InvalidDataException("Unexpected NAL unit in HEVC Annex B configuration.");
+                }
+                if (!header.IsBaseLayer)
+                {
+                    continue;
+                }
+                if (header.Type == 33)
+                {
+                    sequences.Add(unit);
+                }
+                if (header.Type == 34)
+                {
+                    pictures.Add(unit);
+                }
+            }
+            return ReadParameterSets(0, sequences, pictures, options);
+        }
+
         public static HevcConfiguration Read(ReadOnlyMemory<byte> data, HevcDecoderOptions options)
         {
             options.Validate();
             if (data.Length > options.MaxConfigurationBytes) { throw new NotSupportedException("HEVC configuration exceeds its configured byte limit."); }
             HevcDecoderConfiguration configuration = HevcDecoderConfiguration.Read(data);
+            return ReadParameterSets(configuration.LengthSize, configuration.EnumerateLayerUnits(type: 33, layer: 0),
+                configuration.EnumerateLayerUnits(type: 34, layer: 0), options);
+        }
+
+        private static HevcConfiguration ReadParameterSets(int lengthSize, IEnumerable<ReadOnlyMemory<byte>> sequenceUnits,
+            IEnumerable<ReadOnlyMemory<byte>> pictureUnits, HevcDecoderOptions options)
+        {
             Dictionary<int, SequenceParameters> sequences = [];
             Dictionary<int, int> sequenceLengths = [];
             Dictionary<int, ReadOnlyMemory<byte>> rawPictures = [];
-            foreach (ReadOnlyMemory<byte> bytes in configuration.EnumerateLayerUnits(type: 33, layer: 0))
+            foreach (ReadOnlyMemory<byte> bytes in sequenceUnits)
             {
                 SequenceParameters sequence = SequenceParameters.Read(new(bytes), options.MaxPicturePixels, options.ValidationMode);
                 if (!sequences.TryAdd(sequence.Id, sequence)) { throw new InvalidDataException("Duplicate HEVC SPS identifier."); }
                 sequenceLengths.Add(sequence.Id, bytes.Length);
             }
-            foreach (ReadOnlyMemory<byte> bytes in configuration.EnumerateLayerUnits(type: 34, layer: 0))
+            foreach (ReadOnlyMemory<byte> bytes in pictureUnits)
             {
                 PictureParameters picture = PictureParameters.Read(new(bytes), sequences, options.ValidationMode);
                 if (!rawPictures.TryAdd(picture.Id, bytes.ToArray())) { throw new InvalidDataException("Duplicate HEVC PPS identifier."); }
             }
-            return new(configuration.LengthSize, sequences, rawPictures, sequenceLengths, options);
+            return new(lengthSize, sequences, rawPictures, sequenceLengths, options);
         }
 
         public HevcConfiguration WithParameter(NalPayload nal, HevcDecoderOptions options)
@@ -85,7 +131,7 @@ namespace Mediana.Codecs.Hevc
 
         public string? GetUnsupportedReason(bool requirePictureParameters = true)
         {
-            if (Sequences.Count == 0 || (requirePictureParameters && Pictures.Count == 0))
+            if (requirePictureParameters && (Sequences.Count == 0 || Pictures.Count == 0))
             {
                 return "HEVC video requires sequence and picture parameter sets.";
             }

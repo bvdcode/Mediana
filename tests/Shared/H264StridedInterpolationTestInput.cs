@@ -47,8 +47,8 @@ namespace Mediana.Tests
                         {
                             H264BorderExtension.Copy(packed, columns, columns, rows, x, y, width, height, e);
                             H264BorderExtension.Copy(strided, stride, columns, rows, x, y, width, height, a);
-                            H264HighPrecisionInterpolation.Copy(packed10, columns, columns, rows, x, y, width, height, e10);
-                            H264HighPrecisionInterpolation.Copy(strided10, stride, columns, rows, x, y, width, height, a10);
+                            H264BorderExtension.Copy(packed10, columns, columns, rows, x, y, width, height, e10);
+                            H264BorderExtension.Copy(strided10, stride, columns, rows, x, y, width, height, a10);
                             Require(a, e, a10, e10);
                             for (int dy = 0; dy < 8; dy++)
                             {

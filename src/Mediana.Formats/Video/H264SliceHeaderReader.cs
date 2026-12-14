@@ -49,6 +49,11 @@ namespace Mediana.Formats.Video
             {
                 throw new InvalidDataException("H.264 SP and SI slices require Extended profile with CAVLC.");
             }
+            int colourPlaneId = sequence.SeparateColourPlane ? (int)bits.ReadBits(2) : 0;
+            if (colourPlaneId > 2)
+            {
+                throw new InvalidDataException("The H.264 colour_plane_id is outside the range 0 to 2.");
+            }
             int frameNumber = (int)bits.ReadBits(sequence.FrameNumberBits);
             H264PictureStructure structure = H264PictureStructure.Frame;
             if (!sequence.FrameMbsOnly && bits.ReadFlag())
@@ -92,7 +97,7 @@ namespace Mediana.Formats.Video
                 if ((kind is H264SliceKind.P or H264SliceKind.Sp && picture.WeightedPrediction)
                     || (kind == H264SliceKind.B && picture.WeightedBiPrediction == 1))
                 {
-                    (weights, weightsL1) = H264WeightTable.Read(ref bits, activeReferencesL0, activeReferencesL1, sequence.ChromaFormat != 0);
+                    (weights, weightsL1) = H264WeightTable.Read(ref bits, activeReferencesL0, activeReferencesL1, sequence.ChromaArrayType != 0);
                 }
             }
             bool noPriorOutput = false;
@@ -145,6 +150,7 @@ namespace Mediana.Formats.Video
                 AllSlicesSameKind = sliceType >= 5,
                 IsIdr = idr,
                 ReferenceIndicator = referenceIndicator,
+                ColourPlaneId = colourPlaneId,
                 FirstMacroblock = firstMacroblock,
                 SliceGroupChangeCycle = sliceGroupChangeCycle,
                 FrameNumber = frameNumber,
@@ -211,19 +217,19 @@ namespace Mediana.Formats.Video
 
         public static string? GetUnsupportedReason(H264SequenceParameterSet sequence)
         {
-            if (sequence.SeparateColourPlane)
+            if (sequence.SeparateColourPlane && sequence.ChromaFormat != 3)
             {
-                return "H.264 separate colour planes are not supported.";
+                return "H.264 separate colour planes require 4:4:4 sampling.";
             }
-            if (sequence.ChromaFormat != 0 && sequence.LumaBitDepth != sequence.ChromaBitDepth)
+            if (sequence.ChromaArrayType != 0 && sequence.LumaBitDepth != sequence.ChromaBitDepth)
             {
                 return "H.264 luma and chroma depths must match.";
             }
-            return (sequence.ChromaFormat, sequence.LumaBitDepth) switch
+            if (sequence.ChromaFormat is < 0 or > 3)
             {
-                (0, >= 8 and <= 14) or (1 or 2 or 3, 8 or 9 or 10) or (3, 14) => null,
-                _ => "H.264 decoding supports 8- to 14-bit monochrome, 8-, 9- and 10-bit 4:2:0, 4:2:2 and 4:4:4, and 14-bit 4:4:4."
-            };
+                return "The H.264 chroma format is invalid.";
+            }
+            return sequence.LumaBitDepth is >= 8 and <= 14 ? null : "H.264 sample precision must be between 8 and 14 bits.";
         }
     }
 }

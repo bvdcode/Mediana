@@ -36,7 +36,7 @@ namespace Mediana.Codecs.H264
         {
             Span<TSample> top = stackalloc TSample[16];
             Span<TSample> left = stackalloc TSample[8];
-            (bool hasTop, bool hasLeft, TSample? corner) = ReadLumaNeighbours(x, y, size, top, left, constrained, plane);
+            (bool hasTop, bool hasLeft, TSample? corner) = ReadLumaNeighbours(x, y, size, top, left, constrained, plane, mode);
             if (size == 8)
             {
                 H264IntraPrediction<TSample>.Luma8x8(mode, hasTop ? top : [], hasLeft ? left : [], corner, output, MaximumSample);
@@ -113,7 +113,7 @@ namespace Mediana.Codecs.H264
         {
             Span<TSample> top = stackalloc TSample[16];
             Span<TSample> left = stackalloc TSample[8];
-            (bool hasTop, bool hasLeft, TSample? corner) = ReadLumaNeighbours(x, y, 8, top, left, constrained, plane);
+            (bool hasTop, bool hasLeft, TSample? corner) = ReadLumaNeighbours(x, y, 8, top, left, constrained, plane, mode);
             H264IntraPrediction<TSample>.WriteSimple8x8(mode, hasTop ? top : [], hasLeft ? left : [], corner,
                 pixels, stride, MaximumSample, delta);
         }
@@ -123,12 +123,15 @@ namespace Mediana.Codecs.H264
             ReadLumaNeighbours<byte>(x, y, size, top, left, constrained);
 
         private (bool HasTop, bool HasLeft, TSample? Corner) ReadLumaNeighbours<TSample>(int x, int y, int size,
-            Span<TSample> top, Span<TSample> left, bool constrained, int plane = 0)
+            Span<TSample> top, Span<TSample> left, bool constrained, int plane = 0, int? mode = null)
             where TSample : unmanaged
         {
             if (Layout.MacroblockAdaptiveFrameField)
             {
-                return ReadMappedNeighbours(plane, x, y, size, size, size * 2, top, left, constrained);
+                bool needCorner = size == 8 || mode is null or 4 or 5 or 6;
+                int length = size == 8 || mode is null or 3 or 7 ? size * 2 : size;
+                return ReadMappedNeighbours(plane, x, y, size, size, length, mode is 1 or 8 ? [] : top,
+                    mode is 0 or 3 or 7 ? [] : left, constrained, needCorner);
             }
             Span<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(plane));
             bool allowSwitchingIntra = constrained && HasSwitchingIntra && IsSwitchingIntra(Grid.Address(x, y));
@@ -180,6 +183,18 @@ namespace Mediana.Codecs.H264
         public void PredictChromaMacroblock(int x, int y, int mode, Span<byte> output, bool constrained = false)
         {
             int planeBytes = ChromaMacroblockBytes;
+            if (Layout.MacroblockAdaptiveFrameField && HasSubsampledChroma && mode == 0)
+            {
+                if (SampleBytes == 1)
+                {
+                    PredictMappedChromaDc(1, 2, x, y, output, ChromaMacroblockHeight, constrained);
+                }
+                else
+                {
+                    PredictMappedChromaDc(1, 2, x, y, MemoryMarshal.Cast<byte, ushort>(output), ChromaMacroblockHeight, constrained);
+                }
+                return;
+            }
             if (Layout.MacroblockAdaptiveFrameField || FullResolutionChroma)
             {
                 PredictMacroblock(1, x, y, mode, output[..planeBytes], constrained);
@@ -281,12 +296,12 @@ namespace Mediana.Codecs.H264
             int height = 16 / VerticalScale(plane);
             if (plane != 0 && !FullResolutionChroma && Layout.MacroblockAdaptiveFrameField && mode == 0)
             {
-                PredictMappedChromaDc(plane, x, y, output, height, constrained);
+                PredictMappedChromaDc(plane, 1, x, y, output, height, constrained);
                 return;
             }
             Span<TSample> top = stackalloc TSample[16];
             Span<TSample> left = stackalloc TSample[16];
-            (bool hasTop, bool hasLeft, TSample? corner) = ReadMacroblockNeighbours(plane, x, y, size, height, top, left, constrained);
+            (bool hasTop, bool hasLeft, TSample? corner) = ReadMacroblockNeighbours(plane, x, y, size, height, top, left, constrained, mode);
             if (plane == 0 || FullResolutionChroma)
             {
                 H264IntraPrediction<TSample>.Luma16x16(mode, hasTop ? top : [], hasLeft ? left : [], corner, output, MaximumSample, lumaStride);
@@ -298,11 +313,13 @@ namespace Mediana.Codecs.H264
         }
 
         private (bool HasTop, bool HasLeft, TSample? Corner) ReadMacroblockNeighbours<TSample>(int plane, int x, int y,
-            int size, int height, Span<TSample> top, Span<TSample> left, bool constrained) where TSample : unmanaged
+            int size, int height, Span<TSample> top, Span<TSample> left, bool constrained, int? mode = null) where TSample : unmanaged
         {
             if (Layout.MacroblockAdaptiveFrameField)
             {
-                return ReadMappedNeighbours(plane, x, y, size, height, size, top, left, constrained);
+                bool luma = plane == 0 || FullResolutionChroma;
+                return ReadMappedNeighbours(plane, x, y, size, height, size, mode == 1 ? [] : top,
+                    mode == (luma ? 0 : 2) ? [] : left, constrained, mode is null or 3);
             }
             int stride = Stride(plane);
             Span<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(plane));

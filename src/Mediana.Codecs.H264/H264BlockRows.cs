@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -8,6 +9,13 @@ namespace Mediana.Codecs.H264
 {
     internal static class H264BlockRows
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static Vector128<byte> Read4x4(ReadOnlySpan<byte> source, int stride) => Vector128.Create(
+            MemoryMarshal.Read<uint>(source),
+            MemoryMarshal.Read<uint>(source[stride..]),
+            MemoryMarshal.Read<uint>(source[(stride * 2)..]),
+            MemoryMarshal.Read<uint>(source[(stride * 3)..])).AsByte();
+
         public static void Copy(ReadOnlySpan<byte> source, int sourceStride, Span<byte> destination, int destinationStride,
             int rowBytes, int rows)
         {

@@ -61,6 +61,62 @@ namespace Mediana.Tests
             Assert.Equal(0xA5A5A5A5u, BinaryPrimitives.ReadUInt32LittleEndian(destination[20..]));
         }
 
+        [Theory]
+        [InlineData(8, 0)]
+        [InlineData(16, 0)]
+        [InlineData(8, 1)]
+        [InlineData(16, 1)]
+        [InlineData(8, 2)]
+        [InlineData(16, 2)]
+        [InlineData(8, 3)]
+        [InlineData(16, 3)]
+        public void WholePlanePredictionMatchesIndependentBlocksAndPreservesPadding(int size, int version)
+        {
+            const int stride = 37;
+            const int height = 29;
+            const int outputStride = 21;
+            byte[] reference = new byte[stride * height];
+            Random random = new(6386);
+            random.NextBytes(reference);
+            for (int index = 0; index < reference.Length / 2; index++)
+            {
+                reference[index] = index % 6 is 1 or 4 ? (byte)0 : (byte)255;
+            }
+
+            Span<byte> expected = stackalloc byte[outputStride * size + 2];
+            Span<byte> actual = stackalloc byte[expected.Length];
+            Span<byte> tile = stackalloc byte[16];
+            expected.Fill(0xA5);
+            (int X, int Y)[] positions = [(-6, -3), (-1, 6), (0, 0), (6, 3), (9, 9),
+                (stride - size, height - size), (stride - 1, height + 3)];
+            foreach ((int x, int y) in positions)
+            {
+                for (int phase = 0; phase < 64; phase++)
+                {
+                    int fx = phase % 8;
+                    int fy = phase / 8;
+                    Vp8MotionVector motion = new((x - 8) * 8 + fx, (y - 8) * 8 + fy);
+                    actual.Fill(0xA5);
+                    Vp8InterPrediction.Predict(reference, stride, height, 8, 8, motion, version, actual[1..], size, outputStride);
+                    for (int by = 0; by < size; by += 4)
+                    {
+                        for (int bx = 0; bx < size; bx += 4)
+                        {
+                            ReferencePredict(reference, stride, height, x + bx, y + by, fx, fy, version, tile);
+                            for (int line = 0; line < 4; line++)
+                            {
+                                tile.Slice(line * 4, 4).CopyTo(expected.Slice(1 + (by + line) * outputStride + bx, 4));
+                            }
+                        }
+                    }
+                    if (!actual.SequenceEqual(expected))
+                    {
+                        Assert.Fail($"Origin ({x}, {y}), phase ({fx}, {fy}).");
+                    }
+                }
+            }
+        }
+
         private static void ReferencePredict(ReadOnlySpan<byte> reference, int stride, int height,
             int x, int y, int fx, int fy, int version, Span<byte> prediction)
         {

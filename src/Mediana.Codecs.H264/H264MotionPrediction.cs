@@ -16,8 +16,15 @@ namespace Mediana.Codecs.H264
 
         public static H264DirectMotion SpatialDirect(H264Picture picture, int x, int y)
         {
-            H264PartitionMotion past = SpatialDirect(picture, H264ReferenceList.L0, x, y);
-            H264PartitionMotion future = SpatialDirect(picture, H264ReferenceList.L1, x, y);
+            (H264MotionSample a0, H264MotionSample a1) = picture.NeighbourMotionPair(x, y, x - 1, y);
+            (H264MotionSample b0, H264MotionSample b1) = picture.NeighbourMotionPair(x, y, x, y - 1);
+            (H264MotionSample c0, H264MotionSample c1) = picture.NeighbourMotionPair(x, y, x + 16, y - 1);
+            if (!c0.Available)
+            {
+                (c0, c1) = picture.NeighbourMotionPair(x, y, x - 1, y - 1);
+            }
+            H264PartitionMotion past = SpatialDirect(a0, b0, c0);
+            H264PartitionMotion future = SpatialDirect(a1, b1, c1);
             if (past.ReferenceIndex < 0 && future.ReferenceIndex < 0)
             {
                 past = future = new(0, 0, 0);
@@ -25,11 +32,8 @@ namespace Mediana.Codecs.H264
             return new(past, future);
         }
 
-        private static H264PartitionMotion SpatialDirect(H264Picture picture, H264ReferenceList list, int x, int y)
+        private static H264PartitionMotion SpatialDirect(H264MotionSample a, H264MotionSample b, H264MotionSample c)
         {
-            H264MotionSample a = picture.NeighbourMotionAt(list, x, y, x - 1, y);
-            H264MotionSample b = picture.NeighbourMotionAt(list, x, y, x, y - 1);
-            H264MotionSample c = TopRight(picture, list, x, y, 16);
             int reference = MinimumReference(a.ReferenceIndex, MinimumReference(b.ReferenceIndex, c.ReferenceIndex));
             if (reference < 0)
             {
@@ -113,7 +117,7 @@ namespace Mediana.Codecs.H264
             {
                 return (0, 0);
             }
-            return Predict(picture, H264ReferenceList.L0, x, y, 16, 16, 0, 0);
+            return Predict(a, b, TopRight(picture, H264ReferenceList.L0, x, y, 16), 16, 16, 0, 0);
         }
 
         private static int Median(int a, int b, int c) => Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));

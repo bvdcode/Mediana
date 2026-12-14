@@ -76,6 +76,8 @@ namespace Mediana.Tests
                     (int x, int y, int step) = grid.PixelOrigin(address, width, height);
                     for (int row = 0; row < height; row++)
                     {
+                        int logicalRow = logicalY / 16 * height + row;
+                        Assert.Equal((y + row * step, step), grid.PixelRow(address, logicalRow, height));
                         for (int column = 0; column < width; column++)
                         {
                             visits[(y + row * step) * width * 3 + x + column]++;
@@ -86,6 +88,60 @@ namespace Mediana.Tests
                 }
                 Assert.All(visits, value => Assert.Equal(1, value));
             }
+        }
+
+        [Theory]
+        [InlineData(16, 16)]
+        [InlineData(8, 8)]
+        [InlineData(8, 16)]
+        public void RelativeNeighboursMatchPhysicalCoordinatesAcrossMixedPairs(int width, int height)
+        {
+            int[] owners = [0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0];
+            for (int mask = 0; mask < 64; mask++)
+            {
+                H264MacroblockGrid grid = Create();
+                for (int pair = 0; pair < 6; pair++)
+                {
+                    grid.SetFieldPair(pair * 2, (mask & (1 << pair)) != 0);
+                }
+
+                for (int current = 0; current < 12; current++)
+                {
+                    (int x, int y, int step) = grid.PixelOrigin(current, width, height);
+                    for (int dy = -1; dy < height; dy++)
+                    {
+                        int end = dy == -1 ? 2 * width : width;
+                        for (int dx = -1; dx < end; dx++)
+                        {
+                            H264NeighbourLocation? expected = grid.SampleLocation(x + dx, y + dy * step, width, height);
+                            if (expected is H264NeighbourLocation location && location.Address > current)
+                            {
+                                expected = null;
+                            }
+                            Assert.Equal(expected, grid.Neighbour(current, dx, dy, width, height, 0));
+                            if (expected is H264NeighbourLocation mapped && owners[mapped.Address] != owners[current])
+                            {
+                                expected = null;
+                            }
+                            Assert.Equal(expected, grid.Neighbour(current, dx, dy, width, height, 0, owners: owners));
+                        }
+                    }
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void PredictedPairModeWorksBeforeThePairIsDecoded(bool field)
+        {
+            H264MacroblockGrid grid = Create();
+            grid.SetFieldPair(2, true);
+            grid.SetFieldPair(6, false);
+            Assert.Equal(new H264NeighbourLocation(field ? 3 : 8, 0, 15), grid.Neighbour(9, 0, -1, 16, 16, 0, field));
+            Assert.Equal(new H264NeighbourLocation(field ? 6 : 7, 15, field ? 1 : 0), grid.Neighbour(9, -1, 0, 16, 16, 0, field));
+            Assert.Null(grid.Neighbour(9, 16, 0, 16, 16, 0, field));
+            Assert.Throws<InvalidDataException>(() => grid.IsField(8));
         }
 
         [Fact]

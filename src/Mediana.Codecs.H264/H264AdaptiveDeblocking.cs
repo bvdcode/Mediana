@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
@@ -9,143 +8,119 @@ namespace Mediana.Codecs.H264
     internal static class H264AdaptiveDeblocking
     {
         public static void Apply(H264Picture picture, H264SliceHeader header, int endMacroblock,
-            ref H264DeblockingContext context, CancellationToken cancellationToken)
+            ref H264DeblockingContext context, scoped H264DeblockingTable table, CancellationToken cancellationToken)
         {
             for (int address = header.FirstMacroblock; address < endMacroblock; address++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                ApplyMacroblock(picture, header, address, ref context);
+                ApplyMacroblock(picture, header, address, ref context, table);
             }
         }
 
-        internal static void ApplyMacroblock(H264Picture picture, H264SliceHeader header, int address, ref H264DeblockingContext context)
+        internal static void ApplyMacroblock(H264Picture picture, H264SliceHeader header, int address,
+            ref H264DeblockingContext context, scoped H264DeblockingTable table)
         {
-            for (int plane = 0; plane < picture.PlaneCount; plane++)
-            {
-                if (picture.SampleBytes == 1)
-                {
-                    ApplyMacroblock(picture, header, address, plane, picture.Plane(plane), ref context);
-                }
-                else
-                {
-                    ApplyMacroblock(picture, header, address, plane, MemoryMarshal.Cast<byte, ushort>(picture.Plane(plane)), ref context);
-                }
-            }
+            (int x, int y, int rowStep) = picture.Grid.PixelOrigin(address, 16, 16);
+            int edgeStep = !picture.Uses8x8Transform(address) || picture.Sequence.ChromaFormat == 2 ? 4 : 8;
+            ApplyDirection(picture, header, address, x, y, rowStep, true, edgeStep, ref context, table);
+            ApplyDirection(picture, header, address, x, y, rowStep, false, edgeStep, ref context, table);
         }
 
-        private static void ApplyMacroblock<TSample>(H264Picture picture, H264SliceHeader header, int address, int plane,
-            Span<TSample> pixels, ref H264DeblockingContext context) where TSample : unmanaged, IBinaryInteger<TSample>
+        private static void ApplyDirection(H264Picture picture, H264SliceHeader header, int address,
+            int x, int y, int rowStep, bool vertical, int edgeStep, ref H264DeblockingContext context, scoped H264DeblockingTable table)
         {
-            int width = 16 / picture.HorizontalScale(plane);
-            int height = 16 / picture.VerticalScale(plane);
-            (int x, int y, int rowStep) = picture.Grid.PixelOrigin(address, width, height);
-            int edgeStep = (plane == 0 || picture.FullResolutionChroma) && picture.Uses8x8Transform(address) ? 8 : 4;
-            for (int edge = 0; edge < width; edge += edgeStep)
-            {
-                FilterEdge(picture, header, address, plane, pixels, x + edge, y, rowStep, true, ref context);
-            }
-            bool doubleTop = (address & 1) == 0 && rowStep == 1 && address >= 2 * picture.Sequence.WidthInMbs &&
-                picture.Grid.IsField(address - 2 * picture.Sequence.WidthInMbs);
-            if (doubleTop)
-            {
-                FilterEdge(picture, header, address, plane, pixels, x, y, 2, false, ref context);
-                FilterEdge(picture, header, address, plane, pixels, x, y + 1, 2, false, ref context);
-            }
-            for (int edge = doubleTop ? edgeStep : 0; edge < height; edge += edgeStep)
-            {
-                FilterEdge(picture, header, address, plane, pixels, x, y + edge * rowStep, rowStep, false, ref context);
-            }
-        }
+            H264NeighbourLocation? previous = picture.Grid.SampleLocation(x - (vertical ? 1 : 0),
+                y - (vertical ? 0 : rowStep), 16, 16);
+            bool mixed = previous is H264NeighbourLocation p && picture.Grid.IsField(p.Address) != (rowStep == 2);
+            bool external = !mixed && previous is H264NeighbourLocation neighbour &&
+                (header.DeblockingIdc != 2 || picture.SharesSlice(address, neighbour.Address, header.FirstMacroblock));
+            int previousAddress = previous?.Address ?? address;
+            Span<byte> strengths = stackalloc byte[16];
+            context.FillAdaptiveStrengths(address, previousAddress, rowStep == 2, vertical,
+                external ? 0 : edgeStep, edgeStep, strengths);
 
-        private static void FilterEdge<TSample>(H264Picture picture, H264SliceHeader header, int address, int plane,
-            Span<TSample> pixels, int x, int y, int rowStep, bool vertical, ref H264DeblockingContext context)
-            where TSample : unmanaged, IBinaryInteger<TSample>
-        {
-            int horizontalScale = picture.HorizontalScale(plane);
-            int verticalScale = picture.VerticalScale(plane);
-            int width = 16 / horizontalScale;
-            int height = 16 / verticalScale;
-            int length = vertical ? height : width;
-            int stride = picture.Stride(plane);
-            int step = vertical ? 1 : stride * rowStep;
-            H264NeighbourLocation? first = picture.Grid.SampleLocation(x - (vertical ? 1 : 0),
-                y - (vertical ? 0 : rowStep), width, height);
-            if (first is not H264NeighbourLocation firstNeighbour ||
-                (header.DeblockingIdc == 2 && !picture.SharesSlice(address, firstNeighbour.Address, header.FirstMacroblock)))
+            if (mixed)
             {
-                return;
-            }
-            if (picture.Grid.IsField(firstNeighbour.Address) == picture.Grid.IsField(address))
-            {
-                FilterRegularEdge(picture, header, address, plane, pixels, x, y, rowStep, vertical, firstNeighbour.Address, ref context);
-                return;
-            }
-            for (int sample = 0; sample < length; sample++)
-            {
-                int qx = vertical ? x : x + sample;
-                int qy = vertical ? y + sample * rowStep : y;
-                H264NeighbourLocation? previous = picture.Grid.SampleLocation(qx - (vertical ? 1 : 0),
-                    qy - (vertical ? 0 : rowStep), width, height);
-                if (previous is not H264NeighbourLocation p ||
-                    (header.DeblockingIdc == 2 && !picture.SharesSlice(address, p.Address, header.FirstMacroblock)))
-                {
-                    continue;
-                }
-                H264NeighbourLocation q = picture.Grid.SampleLocation(qx, qy, width, height)
-                    ?? throw new InvalidDataException("An adaptive deblocking edge exceeds the picture.");
-                if (q.Address != address)
-                {
-                    throw new InvalidDataException("An adaptive deblocking edge left its macroblock.");
-                }
-                H264NeighbourLocation lumaP = new(p.Address, p.X * horizontalScale, p.Y * verticalScale);
-                H264NeighbourLocation lumaQ = new(q.Address, q.X * horizontalScale, q.Y * verticalScale);
-                int strength = context.AdaptiveStrength(lumaP, lumaQ, vertical);
-                if (strength == 0)
-                {
-                    continue;
-                }
-                H264DeblockingThresholds thresholds = H264Deblocking.Thresholds(picture, header, plane, p.Address, q.Address);
-                H264DeblockingFilter.Filter(pixels, qy * stride + qx, step, thresholds.Alpha, thresholds.Beta,
-                    thresholds.Clipping(strength), strength == 4, plane != 0 && !picture.FullResolutionChroma, picture.MaximumSample);
-            }
-        }
-
-        private static void FilterRegularEdge<TSample>(H264Picture picture, H264SliceHeader header, int address, int plane,
-            Span<TSample> pixels, int x, int y, int rowStep, bool vertical, int previousAddress, ref H264DeblockingContext context)
-            where TSample : unmanaged, IBinaryInteger<TSample>
-        {
-            int horizontalScale = picture.HorizontalScale(plane);
-            int verticalScale = picture.VerticalScale(plane);
-            int segmentLength = 4 / (vertical ? verticalScale : horizontalScale);
-            Span<byte> strengths = stackalloc byte[4];
-            for (int segment = 0; segment < 4; segment++)
-            {
-                int qx = vertical ? x : x + segment * segmentLength;
-                int qy = vertical ? y + segment * segmentLength * rowStep : y;
-                H264NeighbourLocation p = picture.Grid.SampleLocation(qx - (vertical ? 1 : 0),
-                    qy - (vertical ? 0 : rowStep), 16 / horizontalScale, 16 / verticalScale)
-                    ?? throw new InvalidDataException("An adaptive deblocking edge has no preceding samples.");
-                H264NeighbourLocation q = picture.Grid.SampleLocation(qx, qy, 16 / horizontalScale, 16 / verticalScale)
-                    ?? throw new InvalidDataException("An adaptive deblocking edge exceeds the picture.");
-                H264NeighbourLocation lumaP = new(p.Address, p.X * horizontalScale, p.Y * verticalScale);
-                H264NeighbourLocation lumaQ = new(q.Address, q.X * horizontalScale, q.Y * verticalScale);
-                strengths[segment] = (byte)context.AdaptiveStrength(lumaP, lumaQ, vertical);
+                FilterMixedBoundary(picture, header, address, x, y, rowStep, vertical, ref context, table);
             }
             if (!strengths.ContainsAnyExcept((byte)0))
             {
                 return;
             }
-            H264DeblockingThresholds thresholds = H264Deblocking.Thresholds(picture, header, plane, previousAddress, address);
-            int stride = picture.Stride(plane);
-            if (typeof(TSample) == typeof(byte))
+            for (int plane = 0; plane < picture.PlaneCount; plane++)
             {
-                H264DeblockingFilter.Apply(MemoryMarshal.Cast<TSample, byte>(pixels), y * stride + x,
-                    stride * rowStep, vertical, plane != 0 && !picture.FullResolutionChroma, segmentLength, strengths, thresholds);
+                H264Deblocking.ApplyEdges(picture, table, plane, address,
+                    x / picture.HorizontalScale(plane), PlaneRow(picture, plane, y), vertical,
+                    strengths, previousAddress, rowStep);
+            }
+        }
+
+        // Subsample the pair origin without discarding the field parity.
+        private static int PlaneRow(H264Picture picture, int plane, int y) =>
+            (y & ~1) / picture.VerticalScale(plane) + (y & 1);
+
+        private static void FilterMixedBoundary(H264Picture picture, H264SliceHeader header, int address,
+            int x, int y, int rowStep, bool vertical, ref H264DeblockingContext context, scoped H264DeblockingTable table)
+        {
+            // A vertical edge joins alternating fields or consecutive halves of the frame pair.
+            // A horizontal edge below a field pair has one pass per parity.
+            int passes = vertical || rowStep == 1 ? 2 : 1;
+            int passOffset = vertical && rowStep == 2 ? 16 : 1;
+            Span<byte> strengths = stackalloc byte[4];
+            for (int pass = 0; pass < passes; pass++)
+            {
+                int row = y + pass * passOffset;
+                H264NeighbourLocation? previous = picture.Grid.SampleLocation(x - (vertical ? 1 : 0),
+                    row - (vertical ? 0 : 2), 16, 16);
+                if (previous is not H264NeighbourLocation p ||
+                    (header.DeblockingIdc == 2 && !picture.SharesSlice(address, p.Address, header.FirstMacroblock)))
+                {
+                    continue;
+                }
+
+                H264NeighbourLocation q = picture.Grid.SampleLocation(x, row, 16, 16)
+                    ?? throw new InvalidDataException("An adaptive deblocking edge exceeds the picture.");
+                if (q.Address != address)
+                {
+                    throw new InvalidDataException("An adaptive deblocking edge left its macroblock.");
+                }
+                // Each strength covers four columns or two lines of the selected parity.
+                int dx = vertical ? 0 : 4;
+                int previousRows = vertical ? rowStep * 2 : 0;
+                int currentRows = vertical ? 4 / rowStep : 0;
+                for (int i = 0; i < strengths.Length; i++)
+                {
+                    H264NeighbourLocation a = new(p.Address, p.X + i * dx, p.Y + i * previousRows);
+                    H264NeighbourLocation b = new(q.Address, q.X + i * dx, q.Y + i * currentRows);
+                    strengths[i] = (byte)context.AdaptiveStrength(a, b, vertical);
+                }
+                for (int plane = 0; plane < picture.PlaneCount; plane++)
+                {
+                    FilterMixedPlane(picture, plane, x, row, vertical, strengths, table.Boundary(plane, p.Address, address));
+                }
+            }
+        }
+
+        private static void FilterMixedPlane(H264Picture picture, int plane, int x, int row, bool vertical,
+            ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds)
+        {
+            if (thresholds.Alpha == 0 || thresholds.Beta == 0)
+            {
+                return;
+            }
+            int stride = picture.Stride(plane);
+            int start = PlaneRow(picture, plane, row) * stride + x / picture.HorizontalScale(plane);
+            int length = vertical ? 2 / picture.VerticalScale(plane) : 4 / picture.HorizontalScale(plane);
+            bool chroma = plane != 0 && !picture.FullResolutionChroma;
+            Span<byte> pixels = picture.Plane(plane);
+            if (picture.SampleBytes == 1)
+            {
+                H264DeblockingFilter.Apply(pixels, start, 2 * stride, vertical, chroma, length, strengths, thresholds);
             }
             else
             {
-                H264DeblockingFilter.ApplyScalar(pixels, y * stride + x, stride * rowStep, vertical,
-                    plane != 0 && !picture.FullResolutionChroma, segmentLength, strengths, thresholds, picture.MaximumSample);
+                H264DeblockingFilter.Apply(MemoryMarshal.Cast<byte, ushort>(pixels), start, 2 * stride, vertical,
+                    chroma, length, strengths, thresholds, picture.MaximumSample);
             }
         }
     }

@@ -3,10 +3,11 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
-    internal static class AacFourier
+    internal static partial class AacFourier
     {
         public static void Transform(Span<Complex> values, ReadOnlySpan<Complex> rotations, CancellationToken cancellationToken)
         {
@@ -25,12 +26,23 @@ namespace Mediana.Codecs.Aac
                 values[start + 2] = evenSum - oddSum;
                 values[start + 3] = evenDifference - oddDifference;
             }
+            TransformRemainingStages(values, rotations, cancellationToken);
+        }
+
+        public static void TransformRemainingStages(Span<Complex> values, ReadOnlySpan<Complex> rotations,
+            CancellationToken cancellationToken)
+        {
             int width = 16;
             for (; width <= values.Length; width *= 4)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int quarter = width / 4;
                 ReadOnlySpan<Complex> stage = rotations.Slice(quarter - 1, quarter * 3);
+                if (Avx.IsSupported)
+                {
+                    TransformRadixFourAvx(values, stage, quarter);
+                    continue;
+                }
                 for (int start = 0; start < values.Length; start += width)
                 {
                     for (int offset = 0; offset < quarter; offset++)
@@ -59,6 +71,11 @@ namespace Mediana.Codecs.Aac
                 cancellationToken.ThrowIfCancellationRequested();
                 int half = values.Length / 2;
                 ReadOnlySpan<Complex> stage = rotations.Slice(half - 1, half);
+                if (Avx.IsSupported)
+                {
+                    TransformRadixTwoAvx(values, stage, half);
+                    return;
+                }
                 for (int offset = 0; offset < half; offset++)
                 {
                     Complex original = values[offset];

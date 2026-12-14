@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Entropy;
 using System.Buffers.Binary;
 using Mediana.Core.Audio;
 
@@ -42,7 +43,7 @@ namespace Mediana.Codecs.Mp3
             if (header.HasCrc)
             {
                 ushort expected = BinaryPrimitives.ReadUInt16BigEndian(frame[Mp3FrameHeader.HeaderBytes..]);
-                ushort actual = Mp3Crc.Update(Mp3Crc.Update(ushort.MaxValue, frame.Slice(2, 2)), side);
+                ushort actual = MpegAudioCrc.Update(MpegAudioCrc.Update(ushort.MaxValue, frame.Slice(2, 2)), side);
                 if (actual != expected)
                 {
                     throw new InvalidDataException("The MP3 header and side information CRC is invalid.");

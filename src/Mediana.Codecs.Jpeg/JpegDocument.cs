@@ -10,7 +10,7 @@ namespace Mediana.Codecs.Jpeg
 {
     internal class JpegDocument(ReadOnlyMemory<byte> encoded, JpegDecodeOptions options, JpegColorSpace? sourceColorSpace,
         SampleAspectRatio? sampleAspectRatio, CancellationToken token, int reduction = 1, bool fixedMotionHuffmanTables = false,
-        int? maximumPixels = null, int? maximumMarkers = null) : IDisposable
+        int? maximumPixels = null, int? maximumMarkers = null, JpegHuffmanTable?[]? reusableTables = null) : IDisposable
     {
         private readonly JpegMarkerReader reader = new(encoded, maximumMarkers ?? options.MaximumMarkers, token);
         private readonly int[][] quantization = new int[4][];
@@ -309,12 +309,16 @@ namespace Mediana.Codecs.Jpeg
             int mcuColumns = (Width + MaximumHorizontal * unit - 1) / (MaximumHorizontal * unit);
             int mcuRows = (Height + MaximumVertical * unit - 1) / (MaximumVertical * unit);
             int sampleBytes = 0;
+            bool fullCoverage = true;
             foreach (JpegComponent component in components)
             {
                 component.Width = (Width * component.Horizontal + MaximumHorizontal - 1) / MaximumHorizontal;
                 component.Height = (Height * component.Vertical + MaximumVertical - 1) / MaximumVertical;
                 component.Stride = checked(mcuColumns * component.Horizontal * unit);
                 component.PaddedHeight = checked(mcuRows * component.Vertical * unit);
+                // Separate scans cover only units touching the component. Additional MCU
+                // padding can stay unwritten, so those planes require cleared storage.
+                fullCoverage &= component.Stride - component.Width < unit && component.PaddedHeight - component.Height < unit;
                 component.SampleWidth = (component.Width + reduction - 1) / reduction;
                 component.SampleHeight = (component.Height + reduction - 1) / reduction;
                 component.SampleStride = component.Stride / reduction;
@@ -328,7 +332,7 @@ namespace Mediana.Codecs.Jpeg
             }
             if (allocator is not null)
             {
-                sampleStorage = allocator.Allocate(sampleBytes);
+                sampleStorage = fullCoverage ? allocator.AllocateForOverwrite(sampleBytes) : allocator.Allocate(sampleBytes);
                 foreach (JpegComponent component in components)
                 {
                     component.Samples = sampleStorage.Memory.Slice(component.SampleOffset,
@@ -394,7 +398,19 @@ namespace Mediana.Codecs.Jpeg
                     throw new InvalidDataException("JPEG Huffman table symbols exceed the segment.");
                 }
                 int index = (segment[0] >> 4) * 4 + (segment[0] & 15);
-                huffman[index] = new(segment.Slice(1, 16), segment.Slice(17, count));
+                ReadOnlySpan<byte> lengths = segment.Slice(1, 16);
+                ReadOnlySpan<byte> values = segment.Slice(17, count);
+                if (reusableTables?[index] is JpegHuffmanTable table)
+                {
+                    table.Define(lengths, values);
+                }
+                else
+                {
+                    table = new(lengths, values);
+                    if (reusableTables is not null) { reusableTables[index] = table; }
+                }
+                // Only DHT markers in this picture make tables available to its scans.
+                huffman[index] = table;
                 segment = segment[(17 + count)..];
             }
         }

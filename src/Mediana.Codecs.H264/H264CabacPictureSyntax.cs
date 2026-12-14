@@ -34,37 +34,15 @@ namespace Mediana.Codecs.H264
                 ReadTransform(ref bits, address);
             }
             (int x, int y) = target.Grid.Position(address);
-            bool transform8x8 = target.Uses8x8Transform(address);
-            int blocks = transform8x8 ? 4 : 16;
-            for (int index = 0; index < blocks; index++)
+            if (type == 0)
             {
-                (int blockX, int blockY) = transform8x8 ? (index % 2 * 8, index / 2 * 8) : H264Picture.LumaBlockPosition(index);
-                int mode = 2;
-                if (type == 0)
-                {
-                    int predicted = target.PredictedMode(x + blockX, y + blockY, header.Picture.ConstrainedIntraPrediction);
-                    mode = predicted;
-                    if (!reader.Read(ref bits, 68))
-                    {
-                        int remaining = 0;
-                        for (int bit = 0; bit < 3; bit++)
-                        {
-                            if (reader.Read(ref bits, 69))
-                            {
-                                remaining |= 1 << bit;
-                            }
-                        }
-                        mode = remaining < predicted ? remaining : remaining + 1;
-                    }
-                }
-                if (transform8x8)
-                {
-                    target.SetLuma8x8Mode(x + blockX, y + blockY, mode);
-                }
-                else
-                {
-                    target.SetLumaMode(x + blockX, y + blockY, mode);
-                }
+                Span<H264IntraModeCode> modes = stackalloc H264IntraModeCode[target.Uses8x8Transform(address) ? 4 : 16];
+                reader.ReadIntraModes(ref bits, modes);
+                target.SetIntraModes(x, y, modes, header.Picture.ConstrainedIntraPrediction);
+            }
+            else
+            {
+                target.SetIntra16Modes(x, y);
             }
             if (!target.HasSubsampledChroma)
             {
@@ -109,9 +87,7 @@ namespace Mediana.Codecs.H264
         private int ReadVariablePattern(ref H264BitReader bits, int address)
         {
             (int left, int top) = state.PatternNeighbours(address);
-            int pattern = target.Layout.MacroblockAdaptiveFrameField
-                ? ReadMappedLumaPattern(ref bits, address)
-                : ReadRasterLumaPattern(ref bits, left, top);
+            int pattern = ReadLumaPattern(ref bits, left, top);
             if (target.HasSubsampledChroma && reader.Read(ref bits, H264CabacPatternContexts.ChromaPresent(left, top)))
             {
                 pattern |= reader.Read(ref bits, H264CabacPatternContexts.ChromaAc(left, top)) ? 32 : 16;
@@ -119,27 +95,12 @@ namespace Mediana.Codecs.H264
             return pattern;
         }
 
-        private int ReadRasterLumaPattern(ref H264BitReader bits, int left, int top)
+        private int ReadLumaPattern(ref H264BitReader bits, int left, int top)
         {
             int pattern = reader.Read(ref bits, H264CabacPatternContexts.TopLeftLuma(left, top)) ? 1 : 0;
             pattern |= reader.Read(ref bits, H264CabacPatternContexts.TopRightLuma(top, pattern)) ? 2 : 0;
             pattern |= reader.Read(ref bits, H264CabacPatternContexts.BottomLeftLuma(left, pattern)) ? 4 : 0;
             pattern |= reader.Read(ref bits, H264CabacPatternContexts.BottomRightLuma(pattern)) ? 8 : 0;
-            return pattern;
-        }
-
-        private int ReadMappedLumaPattern(ref H264BitReader bits, int address)
-        {
-            int pattern = 0;
-            for (int block = 0; block < 4; block++)
-            {
-                int context = 73 + state.MappedLumaPatternCondition(address, block, true, pattern) +
-                    2 * state.MappedLumaPatternCondition(address, block, false, pattern);
-                if (reader.Read(ref bits, context))
-                {
-                    pattern |= 1 << block;
-                }
-            }
             return pattern;
         }
 

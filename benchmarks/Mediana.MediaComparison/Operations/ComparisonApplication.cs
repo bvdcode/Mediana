@@ -216,6 +216,14 @@ namespace Mediana.OperationComparison
                     int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture),
                     digest: arguments[0] == "video-corpus-av1-tiles-md5");
             }
+            if (arguments.Length == 3 && arguments[0] == "video-corpus-count")
+            {
+                int streamIndex = int.Parse(arguments[2], System.Globalization.CultureInfo.InvariantCulture);
+                ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
+                return VideoComparison.RunAsync(arguments[1], null, pooled: true, streamIndex: streamIndex,
+                    budget: long.MaxValue, engine: VideoCorpusEngine.Create(), allowUnknownDuration: true,
+                    allowUnknownPresentationTime: true);
+            }
             if (arguments.Length is 4 or 6 && arguments[0] is "video-corpus" or "video-corpus-yuv" or "video-corpus-yuv-words" or "video-corpus-yuv-md5")
             {
                 int streamIndex = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);

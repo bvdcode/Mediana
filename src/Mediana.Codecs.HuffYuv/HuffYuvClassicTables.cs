@@ -34,7 +34,7 @@ namespace Mediana.Codecs.HuffYuv
         {
             Span<byte> lengths = stackalloc byte[HuffYuvCodebook.Symbols];
             int position = 0;
-            HuffYuvCodebook.ReadLengths(Convert.FromHexString(encodedLengths), lengths, ref position);
+            HuffYuvLengths.Read(Convert.FromHexString(encodedLengths), lengths, ref position);
             ReadOnlySpan<byte> codeBytes = Convert.FromHexString(encodedCodes);
             Span<uint> codes = stackalloc uint[HuffYuvCodebook.Symbols];
             for (int i = 0; i < codes.Length; i++)

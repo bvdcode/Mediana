@@ -135,6 +135,10 @@ namespace Mediana.Codecs.H264
 
         private readonly bool HasResidual(int x, int y, int position, int macroblock)
         {
+            if (!packedResiduals.IsEmpty)
+            {
+                return (packedResiduals[macroblock] & (1u << H264CodedBlockFlags.LumaIndex(x, y))) != 0;
+            }
             if (!flags[macroblock].HasFlag(H264MacroblockFlags.Transform8x8))
             {
                 return counts[position] != 0;

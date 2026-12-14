@@ -10,6 +10,8 @@
     <Project Path="src/Mediana.Codecs.Dv/Mediana.Codecs.Dv.csproj" />
     <Project Path="src/Mediana.Codecs.Ffv1/Mediana.Codecs.Ffv1.csproj" />
     <Project Path="src/Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
+    <Project Path="src/Mediana.Codecs.Lagarith/Mediana.Codecs.Lagarith.csproj" />
+    <Project Path="src/Mediana.Codecs.UtVideo/Mediana.Codecs.UtVideo.csproj" />
     <Project Path="src/Mediana.Codecs.Dts/Mediana.Codecs.Dts.csproj" />
     <Project Path="src/Mediana.Codecs.Alac/Mediana.Codecs.Alac.csproj" />
     <Project Path="src/Mediana.Codecs.OpenExr/Mediana.Codecs.OpenExr.csproj" />
@@ -60,6 +62,7 @@
     <Project Path="src/Mediana.Images.Heif/Mediana.Images.Heif.csproj" />
     <Project Path="src/Mediana.Codecs.Jbig2/Mediana.Codecs.Jbig2.csproj" />
     <Project Path="src/Mediana.Codecs.Jpeg2000/Mediana.Codecs.Jpeg2000.csproj" />
+    <Project Path="src/Mediana.Codecs.Mp2/Mediana.Codecs.Mp2.csproj" />
     <Project Path="src/Mediana.Codecs.Mp3/Mediana.Codecs.Mp3.csproj" />
     <Project Path="src/Mediana.Codecs.Flac/Mediana.Codecs.Flac.csproj" />
     <Project Path="src/Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
@@ -73,11 +76,15 @@
     <Project Path="src/Mediana.Codecs.Png/Mediana.Codecs.Png.csproj" />
     <Project Path="src/Mediana.Codecs.Webp/Mediana.Codecs.Webp.csproj" />
     <Project Path="src/Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
+    <Project Path="src/Mediana.Codecs.G722/Mediana.Codecs.G722.csproj" />
+    <Project Path="src/Mediana.Codecs.G726/Mediana.Codecs.G726.csproj" />
+    <Project Path="src/Mediana.Codecs.G729/Mediana.Codecs.G729.csproj" />
     <Project Path="src/Mediana.Codecs/Mediana.Codecs.csproj" />
     <Project Path="src/Mediana.Containers.Mp3/Mediana.Containers.Mp3.csproj" />
     <Project Path="src/Mediana.Containers.Mp4/Mediana.Containers.Mp4.csproj" />
     <Project Path="src/Mediana.Containers.Flac/Mediana.Containers.Flac.csproj" />
     <Project Path="src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
+    <Project Path="src/Mediana.Containers.G729/Mediana.Containers.G729.csproj" />
     <Project Path="src/Mediana.Containers.MpegTs/Mediana.Containers.MpegTs.csproj" />
     <Project Path="src/Mediana.Containers/Mediana.Containers.csproj" />
     <Project Path="src/Mediana.Core/Mediana.Core.csproj" />
@@ -85,6 +92,9 @@
     <Project Path="src/Mediana.IO/Mediana.IO.csproj" />
     <Project Path="src/Mediana.Processing/Mediana.Processing.csproj" />
     <Project Path="src/Mediana.Streaming.Hls/Mediana.Streaming.Hls.csproj" />
+    <Project Path="src/Mediana.Streaming.Http/Mediana.Streaming.Http.csproj" />
+    <Project Path="src/Mediana.Streaming.Rtp/Mediana.Streaming.Rtp.csproj" />
+    <Project Path="src/Mediana.Streaming.Rtsp/Mediana.Streaming.Rtsp.csproj" />
     <Project Path="src/Mediana/Mediana.csproj" />
   </Folder>
   <Folder Name="/tests/">

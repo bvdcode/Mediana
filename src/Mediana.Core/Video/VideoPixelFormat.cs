@@ -112,6 +112,8 @@ namespace Mediana.Core.Video
         public static VideoPixelFormat Yuv444P14 { get; } = new PlanarVideoPixelFormat("yuv444p14", PlanarColorModel.Yuv, 14);
         public static VideoPixelFormat Yuv444P16 { get; } = new PlanarVideoPixelFormat("yuv444p16", PlanarColorModel.Yuv, 16);
         public static VideoPixelFormat GbrP8 { get; } = new PlanarVideoPixelFormat("gbrp8", PlanarColorModel.Gbr, 8);
+        /// <summary>Eight-bit planar G/B/R with a full-resolution straight alpha plane.</summary>
+        public static VideoPixelFormat GbraP8 { get; } = new PlanarVideoPixelFormat("gbrap8", PlanarColorModel.Gbr, 8, 1, 1, 8);
         public static VideoPixelFormat GbrP9 { get; } = new PlanarVideoPixelFormat("gbrp9", PlanarColorModel.Gbr, 9);
         public static VideoPixelFormat GbrP10 { get; } = new PlanarVideoPixelFormat("gbrp10", PlanarColorModel.Gbr, 10);
         public static VideoPixelFormat GbrP12 { get; } = new PlanarVideoPixelFormat("gbrp12", PlanarColorModel.Gbr, 12);

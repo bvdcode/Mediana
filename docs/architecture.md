@@ -470,6 +470,15 @@ player or other synchronizing consumer owns the presentation clock. The source i
 borrowed and must support the selected container reader's access requirements.
 Media allocation budgets bound owned media buffers, not the entire process heap.
 
+Opening a video directly from a byte source with `OpenVideoAsync` and no allocator
+reuses exact-size arrays within that session. A returned frame keeps its storage
+until its last lease ends, even across seeks and session disposal. The session
+tracks live bytes in `AllocatedBufferBytes`. It can also retain up to sixteen idle
+arrays totaling at most the highest observed live allocation. Idle arrays are evicted before
+a new rental would exceed `BufferBudgetBytes`. Closing the session clears the
+idle list. Supplying an allocator or transferring an existing container preserves
+the original allocation policy.
+
 The H.264 decoder allocates picture pixels separately from reconstruction metadata.
 After all slices and deblocking finish, it publishes the pixel buffer as read-only.
 Reference pictures and returned frames hold independent leases on those same pixels;

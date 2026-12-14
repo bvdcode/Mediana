@@ -10,6 +10,17 @@ namespace Mediana.Containers.Mp4
         public static IReadOnlyList<Mp4SampleRecoveryGroup> Parse(Mp4BoxCollection boxes, int sampleCount,
             Mp4ReadOptions options, CancellationToken token, IReadOnlyList<Mp4SampleRecoveryGroup>? trackGroups = null)
         {
+            token.ThrowIfCancellationRequested();
+            if (trackGroups is not { Count: > 0 } && !boxes.Boxes.Any(box => box.Type is "sbgp" or "sgpd"))
+            {
+                return [];
+            }
+            return ReadGroups(boxes, sampleCount, options, token, trackGroups);
+        }
+
+        private static IReadOnlyList<Mp4SampleRecoveryGroup> ReadGroups(Mp4BoxCollection boxes, int sampleCount,
+            Mp4ReadOptions options, CancellationToken token, IReadOnlyList<Mp4SampleRecoveryGroup>? trackGroups)
+        {
             List<Mp4SampleRecoveryGroup> groups = [];
             foreach (string type in new[] { "roll", "prol" })
             {

@@ -17,6 +17,9 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Hevc { get; } = new("hevc.decoder-configuration-record", "hevc.length-prefixed", EncodedPacketBoundary.AccessUnit);
         /// <summary>Annex B byte fragments with an opening SPS NAL without its start code.</summary>
         public static EncodedStreamFormat HevcAnnexB { get; } = new("hevc.sequence-parameter-set", "hevc.annex-b", EncodedPacketBoundary.ArbitraryBytes);
+        /// <summary>Complete HEVC access units with optional opening parameter sets, both in Annex B framing.</summary>
+        public static EncodedStreamFormat HevcAnnexBAccessUnit { get; } =
+            new("hevc.annex-b.parameter-sets", HevcAnnexB.PacketFraming, EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Av1 { get; } = new("av1.codec-configuration-record", "av1.low-overhead.access-unit", EncodedPacketBoundary.AccessUnit);
         /// <summary>AV1 temporal units normalized to sized OBUs, with an opening sequence header payload.</summary>
         public static EncodedStreamFormat Av1Elementary { get; } = new("av1.sequence-header", Av1.PacketFraming, EncodedPacketBoundary.AccessUnit);
@@ -32,6 +35,9 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Dv { get; } = new("none", "dv.dif-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Ffv1 { get; } = new("ffv1.coded-size-and-extradata", "ffv1.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat HuffYuv { get; } = new("huffyuv.bitmap-info-header", "huffyuv.frame", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat FfvHuff { get; } = new("ffvhuff.bitmap-info-header", "ffvhuff.frame", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat UtVideo { get; } = new("utvideo.bitmap-info-header", "utvideo.frame", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Lagarith { get; } = new("lagarith.bitmap-info-header", "lagarith.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Dts { get; } = new("none", "dts.core-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Mjpeg { get; } = new("none", "jpeg.complete-picture", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Aac { get; } = new("aac.audio-specific-config", "aac.raw-data-block", EncodedPacketBoundary.AccessUnit);
@@ -41,11 +47,15 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Eac3 { get; } = new("none", "eac3.syncframes", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Ac3Mp4 { get; } = new("ac3.dac3", "ac3.syncframe", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Eac3Mp4 { get; } = new("eac3.dec3", "eac3.syncframes", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Mp2 { get; } = new("mpeg-audio.frame-header", "mpeg-audio.layer-ii-frame", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Mp2ByteStream { get; } = new("mpeg-audio.frame-header", "mpeg-audio.layer-ii-frame", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat Mp3 { get; } = new("mpeg-audio.frame-header", "mpeg-audio.layer-iii-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Alac { get; } = new("alac.specific-config", "alac.access-unit", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Flac { get; } = new("flac.stream-info", "flac.frames", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat FlacFrame { get; } = new("flac.stream-info", "flac.frames", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Opus { get; } = new("opus.identification-header", "opus.packet", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Mpeg1Video { get; } = new("none", "mpeg1.video", EncodedPacketBoundary.ArbitraryBytes);
+        public static EncodedStreamFormat Mpeg1Picture { get; } = new("none", "mpeg1.video", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Mpeg2Video { get; } = new("none", "mpeg2.video", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat Mpeg2Picture { get; } = new("none", "mpeg2.video", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Mpeg4Visual { get; } = new("mpeg4.visual.headers", "mpeg4.visual.vop", EncodedPacketBoundary.AccessUnit);
@@ -60,6 +70,12 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Wmv2 { get; } = new("wmv2.picture-description", "wmv2.picture", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Theora { get; } = new("theora.xiph-laced-headers", "theora.packet", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Vorbis { get; } = new("vorbis.xiph-laced-headers", "vorbis.packet", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat G722 { get; } = new("g722.payload-configuration", "g722.payload", EncodedPacketBoundary.SampleBlock);
+        public static EncodedStreamFormat G726 { get; } = new("g726.payload-configuration", "g726.payload", EncodedPacketBoundary.SampleBlock);
+        public static EncodedStreamFormat G729Speech { get; } = new("none", "g729.speech-frames", EncodedPacketBoundary.SampleBlock);
+        public static EncodedStreamFormat G729Serial { get; } = new("none", "g729.g192-words", EncodedPacketBoundary.SampleBlock);
+        public static EncodedStreamFormat WaveG722 { get; } = new("wave.format", "g722.payload", EncodedPacketBoundary.SampleBlock);
+        public static EncodedStreamFormat WaveG726 { get; } = new("wave.format", "g726.payload", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat WavePcm { get; } = new("wave.format", "pcm.samples", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat WaveALaw { get; } = new("wave.format", "g711.alaw.samples", EncodedPacketBoundary.SampleBlock);
         public static EncodedStreamFormat WaveMuLaw { get; } = new("wave.format", "g711.mulaw.samples", EncodedPacketBoundary.SampleBlock);

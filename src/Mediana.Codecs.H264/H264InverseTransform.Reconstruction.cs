@@ -13,12 +13,17 @@ namespace Mediana.Codecs.H264
         // Two inverse butterflies amplify a coefficient by at most (7/2)^2 before rounding.
         private const int MaximumVectorInput = 1 << 27;
         private const int MaximumVectorLevel = 16384;
-        private static readonly (Vector128<int> Even, Vector128<int> Odd)[] FrameScales = CreateFrameScales();
+        private static readonly (Vector128<int> Even, Vector128<int> Odd)[] BlockScales = CreateBlockScales();
 
-        internal static bool TryReconstructFrame4x4(ReadOnlySpan<int> scanned, int qp, int? scaledDc,
-            ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> pixels, int stride, bool hasAc = false)
+        internal static bool TryReconstruct4x4(ReadOnlySpan<int> scanned, int qp, int? scaledDc,
+            ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> pixels, int stride, bool hasAc = false,
+            int maximum = byte.MaxValue, bool field = false)
         {
-            if (!TryReconstructVector(scanned, qp, scaledDc, prediction, predictionStride, hasAc, out Vector128<byte> result))
+            if (maximum != byte.MaxValue)
+            {
+                return TryReconstructWide(scanned, qp, scaledDc, prediction, predictionStride, pixels, stride, maximum, field);
+            }
+            if (!TryReconstructVector(scanned, qp, scaledDc, prediction, predictionStride, hasAc, field, out Vector128<byte> result))
             {
                 return false;
             }
@@ -34,7 +39,7 @@ namespace Mediana.Codecs.H264
             {
                 result = LoadRows(prediction, stride);
             }
-            else if (!TryReconstructVector(scanned, qp, scaledDc, prediction, stride, false, out result))
+            else if (!TryReconstructVector(scanned, qp, scaledDc, prediction, stride, false, false, out result))
             {
                 error = 0;
                 return false;
@@ -45,10 +50,10 @@ namespace Mediana.Codecs.H264
         }
 
         private static bool TryReconstructVector(ReadOnlySpan<int> scanned, int qp, int? scaledDc,
-            ReadOnlySpan<byte> prediction, int predictionStride, bool hasAc, out Vector128<byte> result)
+            ReadOnlySpan<byte> prediction, int predictionStride, bool hasAc, bool field, out Vector128<byte> result)
         {
             ReadOnlySpan<int> ac = scaledDc.HasValue ? scanned : scanned[1..];
-            ref readonly (Vector128<int> Even, Vector128<int> Odd) scale = ref FrameScales[qp];
+            ref readonly (Vector128<int> Even, Vector128<int> Odd) scale = ref BlockScales[qp];
             if (!hasAc && !ac.ContainsAnyExcept(0))
             {
                 long dc = scaledDc ?? (long)scanned[0] * scale.Even.GetElement(0);
@@ -59,48 +64,12 @@ namespace Mediana.Codecs.H264
             }
             else
             {
-                if (scaledDc is < -MaximumVectorInput or > MaximumVectorInput)
+                if (!TryTransform4x4(scanned, scaledDc, in scale, MaximumVectorLevel, field,
+                    out Vector128<short> top, out Vector128<short> bottom))
                 {
                     result = default;
                     return false;
                 }
-                Vector128<int> a, b, c, d;
-                if (Sse41.IsSupported && scanned.Length == (scaledDc.HasValue ? 15 : 16))
-                {
-                    if (!TryDeinterleaveBoundedScan(scanned, scaledDc.HasValue, out a, out b, out c, out d))
-                    {
-                        result = default;
-                        return false;
-                    }
-                }
-                else
-                {
-                    long dc = scaledDc ?? (long)scanned[0] * scale.Even.GetElement(0);
-                    if (dc is < -MaximumVectorInput or > MaximumVectorInput ||
-                        ac.ContainsAnyExceptInRange(-MaximumVectorLevel, MaximumVectorLevel))
-                    {
-                        result = default;
-                        return false;
-                    }
-                    a = Vector128.Create(scaledDc.HasValue ? 0 : scanned[0], ac[1], ac[2], ac[8]);
-                    b = Vector128.Create(ac[0], ac[3], ac[7], ac[9]);
-                    c = Vector128.Create(ac[4], ac[6], ac[10], ac[13]);
-                    d = Vector128.Create(ac[5], ac[11], ac[12], ac[14]);
-                }
-                a *= scale.Even;
-                b *= scale.Odd;
-                c *= scale.Even;
-                d *= scale.Odd;
-                if (scaledDc.HasValue)
-                {
-                    a = a.WithElement(0, scaledDc.Value);
-                }
-                InverseButterfly(ref a, ref b, ref c, ref d);
-                H264TransformMatrix.Transpose(ref a, ref b, ref c, ref d);
-                InverseButterfly(ref a, ref b, ref c, ref d);
-                Vector128<int> rounding = Vector128.Create(32);
-                Vector128<short> top = Vector128.NarrowWithSaturation((a + rounding) >> 6, (b + rounding) >> 6);
-                Vector128<short> bottom = Vector128.NarrowWithSaturation((c + rounding) >> 6, (d + rounding) >> 6);
                 Vector128<byte> predicted = LoadRows(prediction, predictionStride);
                 top = Vector128.AddSaturate(top, Vector128.WidenLower(predicted).AsInt16());
                 bottom = Vector128.AddSaturate(bottom, Vector128.WidenUpper(predicted).AsInt16());
@@ -112,8 +81,109 @@ namespace Mediana.Codecs.H264
             return true;
         }
 
+        private static bool TryReconstructWide(ReadOnlySpan<int> scanned, int qp, int? scaledDc,
+            ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> pixels, int stride, int maximum, bool field)
+        {
+            // Each QP step of six beyond the 8-bit range doubles the dequantization scale.
+            int levelLimit = MaximumVectorLevel >> Math.Max(0, qp / 6 - 8);
+            if (!TryTransform4x4(scanned, scaledDc, in BlockScales[qp], levelLimit, field,
+                out Vector128<short> top, out Vector128<short> bottom))
+            {
+                return false;
+            }
+            int inputRowBytes = predictionStride * sizeof(ushort);
+            int outputRowBytes = stride * sizeof(ushort);
+            WriteWidePair(top, prediction, inputRowBytes, pixels, outputRowBytes, maximum);
+            WriteWidePair(bottom, prediction[(2 * inputRowBytes)..], inputRowBytes,
+                pixels[(2 * outputRowBytes)..], outputRowBytes, maximum);
+            return true;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool TryDeinterleaveBoundedScan(ReadOnlySpan<int> scanned, bool separateDc,
+        private static void WriteWidePair(Vector128<short> residual, ReadOnlySpan<byte> prediction,
+            int inputRowBytes, Span<byte> pixels, int outputRowBytes, int maximum)
+        {
+            Vector128<short> values = Vector128.Create(MemoryMarshal.Read<Vector64<short>>(prediction),
+                MemoryMarshal.Read<Vector64<short>>(prediction[inputRowBytes..]));
+            Vector128<short> output = H264HighPrecisionReconstruction.AddClipped(values, residual, maximum);
+            output.GetLower().AsByte().CopyTo(pixels);
+            output.GetUpper().AsByte().CopyTo(pixels[outputRowBytes..]);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool TryTransform4x4(ReadOnlySpan<int> scanned, int? scaledDc,
+            in (Vector128<int> Even, Vector128<int> Odd) scale, int levelLimit, bool field,
+            out Vector128<short> top, out Vector128<short> bottom)
+        {
+            if (!TryReadBlock(scanned, scaledDc, levelLimit, field,
+                out Vector128<int> a, out Vector128<int> b, out Vector128<int> c, out Vector128<int> d))
+            {
+                top = bottom = default;
+                return false;
+            }
+            a *= scale.Even;
+            b *= scale.Odd;
+            c *= scale.Even;
+            d *= scale.Odd;
+            Inverse4x4(ref a, ref b, ref c, ref d, scaledDc);
+            Vector128<int> rounding = Vector128.Create(32);
+            top = Vector128.NarrowWithSaturation((a + rounding) >> 6, (b + rounding) >> 6);
+            bottom = Vector128.NarrowWithSaturation((c + rounding) >> 6, (d + rounding) >> 6);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool TryReadBlock(ReadOnlySpan<int> scanned, int? scaledDc, int levelLimit, bool field,
+            out Vector128<int> a, out Vector128<int> b, out Vector128<int> c, out Vector128<int> d)
+        {
+            if (scaledDc is < -MaximumVectorInput or > MaximumVectorInput)
+            {
+                a = b = c = d = default;
+                return false;
+            }
+            if (!field && Sse41.IsSupported && scanned.Length == (scaledDc.HasValue ? 15 : 16))
+            {
+                return TryDeinterleaveBoundedScan(scanned, scaledDc.HasValue, levelLimit, out a, out b, out c, out d);
+            }
+            if (scanned.ContainsAnyExceptInRange(-levelLimit, levelLimit))
+            {
+                a = b = c = d = default;
+                return false;
+            }
+            ReadOnlySpan<int> ac = scaledDc.HasValue ? scanned : scanned[1..];
+            int dc = scaledDc.HasValue ? 0 : scanned[0];
+            if (field)
+            {
+                a = Vector128.Create(dc, ac[0], ac[2], ac[3]);
+                b = Vector128.Create(ac[1], ac[4], ac[5], ac[6]);
+                c = Vector128.Create(ac[7..]);
+                d = Vector128.Create(ac[11..]);
+            }
+            else
+            {
+                a = Vector128.Create(dc, ac[1], ac[2], ac[8]);
+                b = Vector128.Create(ac[0], ac[3], ac[7], ac[9]);
+                c = Vector128.Create(ac[4], ac[6], ac[10], ac[13]);
+                d = Vector128.Create(ac[5], ac[11], ac[12], ac[14]);
+            }
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void Inverse4x4(ref Vector128<int> a, ref Vector128<int> b, ref Vector128<int> c,
+            ref Vector128<int> d, int? scaledDc)
+        {
+            if (scaledDc.HasValue)
+            {
+                a = a.WithElement(0, scaledDc.Value);
+            }
+            InverseButterfly(ref a, ref b, ref c, ref d);
+            H264TransformMatrix.Transpose(ref a, ref b, ref c, ref d);
+            InverseButterfly(ref a, ref b, ref c, ref d);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool TryDeinterleaveBoundedScan(ReadOnlySpan<int> scanned, bool separateDc, int levelLimit,
             out Vector128<int> a, out Vector128<int> b, out Vector128<int> c, out Vector128<int> d)
         {
             ref int input = ref MemoryMarshal.GetReference(scanned);
@@ -128,7 +198,7 @@ namespace Mediana.Codecs.H264
             Vector128<int> scan3 = Vector128.LoadUnsafe(ref input, start + 8);
             Vector128<uint> largest = Sse41.Max(Sse41.Max(Ssse3.Abs(scan0), Ssse3.Abs(scan1)),
                 Sse41.Max(Ssse3.Abs(scan2), Ssse3.Abs(scan3)));
-            if (largest != Sse41.Min(largest, Vector128.Create((uint)MaximumVectorLevel)))
+            if (largest != Sse41.Min(largest, Vector128.Create((uint)levelLimit)))
             {
                 a = b = c = d = default;
                 return false;
@@ -137,9 +207,9 @@ namespace Mediana.Codecs.H264
             return true;
         }
 
-        private static (Vector128<int> Even, Vector128<int> Odd)[] CreateFrameScales()
+        private static (Vector128<int> Even, Vector128<int> Odd)[] CreateBlockScales()
         {
-            int count = new H264Quantizer(8).Maximum + 1;
+            int count = new H264Quantizer(14).Maximum + 1;
             (Vector128<int> Even, Vector128<int> Odd)[] factors = new (Vector128<int>, Vector128<int>)[count];
             for (int qp = 0; qp < factors.Length; qp++)
             {

@@ -4,6 +4,7 @@
 using System.Buffers.Binary;
 using Mediana.Core.Metadata;
 using Mediana.Core.Video;
+using Mediana.Formats.Video;
 
 namespace Mediana.Containers.MpegTs
 {
@@ -18,6 +19,19 @@ namespace Mediana.Containers.MpegTs
                 !FindSequenceExtension(data[(position + SequenceStartCode.Length)..]).IsEmpty;
         }
 
+        public static bool HasMpeg1ElementarySequence(ReadOnlySpan<byte> data)
+        {
+            int position = data.IndexOf(SequenceStartCode);
+            if (position < 0 || data[..position].IndexOfAnyExcept((byte)0) >= 0)
+            {
+                return false;
+            }
+            ReadOnlySpan<byte> suffix = AfterSequenceHeader(data[(position + SequenceStartCode.Length)..]);
+            int prefixEnd = suffix.IndexOf((byte)1);
+            return prefixEnd >= 2 && prefixEnd < suffix.Length - 1 &&
+                suffix[..prefixEnd].IndexOfAnyExcept((byte)0) < 0 && suffix[prefixEnd + 1] is 0x00 or 0xb2 or 0xb8;
+        }
+
         public static MpegVideoSequence? Read(ReadOnlySpan<byte> data)
         {
             int position = data.IndexOf(SequenceStartCode);
@@ -27,19 +41,8 @@ namespace Mediana.Containers.MpegTs
             int height = (header[1] & 15) << 8 | header[2];
             int aspect = header[3] >> 4;
             int rateCode = header[3] & 15;
-            (int numerator, int denominator) = rateCode switch
-            {
-                1 => (24000, 1001),
-                2 => (24, 1),
-                3 => (25, 1),
-                4 => (30000, 1001),
-                5 => (30, 1),
-                6 => (50, 1),
-                7 => (60000, 1001),
-                8 => (60, 1),
-                _ => (0, 1)
-            };
-            if (width == 0 || height == 0 || numerator == 0)
+            (int numerator, int denominator) = ReadRate(rateCode);
+            if (width == 0 || height == 0)
             {
                 throw new InvalidDataException("Invalid MPEG video sequence dimensions or frame rate.");
             }
@@ -95,15 +98,16 @@ namespace Mediana.Containers.MpegTs
                 numerator *= 1 + ((extension[5] >> 5) & 3);
                 denominator *= 1 + (extension[5] & 31);
             }
-            SampleAspectRatio? sar = aspect switch
+            SampleAspectRatio? sar = !mpeg2 ? SampleAspectRatioCode.GetMpeg1(aspect) : aspect switch
             {
                 1 => SampleAspectRatio.Square,
-                2 when mpeg2 => new(4 * height, 3 * width),
-                3 when mpeg2 => new(16 * height, 9 * width),
-                4 when mpeg2 => new(221 * height, 100 * width),
+                2 => new(4 * height, 3 * width),
+                3 => new(16 * height, 9 * width),
+                4 => new(221 * height, 100 * width),
                 _ => null
             };
-            VideoStreamConfiguration description = new(width, height, chroma, 8, 8, progressive, sar)
+            VideoColorInfo? color = mpeg2 ? null : new(Range: ColorRange.Limited, ChromaLocation: ChromaLocation.Center);
+            VideoStreamConfiguration description = new(width, height, chroma, 8, 8, progressive, sar, color)
             {
                 CodecProfile = profile,
                 PixelFormat = chroma switch
@@ -117,17 +121,23 @@ namespace Mediana.Containers.MpegTs
             return new(mpeg2, new(numerator, denominator), new([description]));
         }
 
+        public static (int Numerator, int Denominator) ReadRate(int code) => code switch
+        {
+            1 => (24000, 1001),
+            2 => (24, 1),
+            3 => (25, 1),
+            4 => (30000, 1001),
+            5 => (30, 1),
+            6 => (50, 1),
+            7 => (60000, 1001),
+            8 => (60, 1),
+            _ => throw new InvalidDataException("Invalid MPEG video sequence dimensions or frame rate.")
+        };
+
         private static ReadOnlySpan<byte> FindSequenceExtension(ReadOnlySpan<byte> data)
         {
-            const int HeaderLength = 8, MatrixLength = 64, ExtensionLength = 6;
-            if (data.Length < HeaderLength) { return []; }
-            int headerEnd = HeaderLength;
-            if ((data[HeaderLength - 1] & 2) != 0) { headerEnd += MatrixLength; }
-            if (headerEnd > data.Length) { return []; }
-            if ((data[headerEnd - 1] & 1) != 0) { headerEnd += MatrixLength; }
-            if (headerEnd > data.Length) { return []; }
-
-            ReadOnlySpan<byte> suffix = data[headerEnd..];
+            const int ExtensionLength = 6;
+            ReadOnlySpan<byte> suffix = AfterSequenceHeader(data);
             int offset = suffix.IndexOf((byte)1);
             if (offset < 2 || offset > suffix.Length - 2 - ExtensionLength ||
                 suffix[..offset].IndexOfAnyExcept((byte)0) >= 0 ||
@@ -136,6 +146,17 @@ namespace Mediana.Containers.MpegTs
                 return [];
             }
             return suffix.Slice(offset + 2, ExtensionLength);
+        }
+
+        private static ReadOnlySpan<byte> AfterSequenceHeader(ReadOnlySpan<byte> data)
+        {
+            const int HeaderLength = 8, MatrixLength = 64;
+            if (data.Length < HeaderLength) { return []; }
+            int headerEnd = HeaderLength;
+            if ((data[HeaderLength - 1] & 2) != 0) { headerEnd += MatrixLength; }
+            if (headerEnd > data.Length) { return []; }
+            if ((data[headerEnd - 1] & 1) != 0) { headerEnd += MatrixLength; }
+            return headerEnd <= data.Length ? data[headerEnd..] : [];
         }
     }
 }

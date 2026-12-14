@@ -22,7 +22,7 @@ namespace Mediana.Codecs.H264
                 Span<ushort> destination = MemoryMarshal.Cast<byte, ushort>(output);
                 if ((dx | dy) == 0)
                 {
-                    H264HighPrecisionInterpolation.Copy(pixels, reference.Width, reference.Width, reference.Height, sourceX, sourceY, width, height, destination);
+                    H264BorderExtension.Copy(pixels, reference.Width, reference.Width, reference.Height, sourceX, sourceY, width, height, destination);
                 }
                 else
                 {
@@ -60,7 +60,7 @@ namespace Mediana.Codecs.H264
                 long sourceX = (long)x + (motionX >> 3);
                 if (((motionX & 7) | dy) == 0)
                 {
-                    H264HighPrecisionInterpolation.Copy(pixels, stride, stride, rows, sourceX, sourceY, width, height, destination);
+                    H264BorderExtension.Copy(pixels, stride, stride, rows, sourceX, sourceY, width, height, destination);
                 }
                 else
                 {

@@ -5,6 +5,8 @@ using Mediana.Codecs.Av1;
 using Mediana.Codecs.Dv;
 using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.HuffYuv;
+using Mediana.Codecs.Lagarith;
+using Mediana.Codecs.UtVideo;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Hevc;
 using Mediana.Codecs.Jpeg;
@@ -40,6 +42,7 @@ namespace Mediana.OperationComparison
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())
+            .AddContainer(new Mpeg1ElementaryReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new H264ElementaryReaderFactory())
             .AddContainer(new HevcElementaryReaderFactory())
@@ -61,6 +64,7 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new Av1DecoderFactory(av1 ?? new()))
             .AddVideoDecoder(new Vp8DecoderFactory())
             .AddVideoDecoder(new Vp9DecoderFactory())
+            .AddVideoDecoder(new Mpeg1DecoderFactory())
             .AddVideoDecoder(new Mpeg2DecoderFactory())
             .AddVideoDecoder(new Mpeg4DecoderFactory(Console.Error.WriteLine))
             .AddVideoDecoder(new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Version3CodecId))
@@ -68,6 +72,9 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new DvDecoderFactory())
             .AddVideoDecoder(new Ffv1DecoderFactory())
             .AddVideoDecoder(new HuffYuvDecoderFactory())
+            .AddVideoDecoder(new FfvHuffDecoderFactory())
+            .AddVideoDecoder(new LagarithDecoderFactory())
+            .AddVideoDecoder(new UtVideoDecoderFactory())
             .AddVideoDecoder(new ProResDecoderFactory())
             .AddVideoDecoder(new TheoraDecoderFactory())
             .AddVideoDecoder(new MjpegDecoderFactory())

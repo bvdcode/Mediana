@@ -132,9 +132,9 @@ namespace Mediana.Tests
             using AudioFrame second = Assert.IsType<AudioFrame>(await session.ReadFrameAsync());
             Assert.Equal(new MediaTimestamp(0, sampleClock), first.Timestamp);
             Assert.Equal(new MediaTimestamp(9, sampleClock), second.Timestamp);
-            Assert.Equal(new short[] { 1000, -1000, 1000, -999, 1000, -998, 1000, -997, 1000, -996,
-                1000, -995, 1000, -994, 1000, -993, 1000, -992 }, Samples(first));
-            Assert.Equal(new short[] { -300, 300, -289, 289, -259, 259 }, Samples(second));
+            Assert.Equal(new short[] { 1000, -1000, 1000, -998, 1000, -996, 1000, -994, 1000, -992,
+                1000, -990, 1000, -988, 1000, -986, 1000, -984 }, Samples(first));
+            Assert.Equal(new short[] { -300, 300, -287, 287, -257, 257 }, Samples(second));
             Assert.Null(await session.ReadFrameAsync());
         }
 
@@ -153,8 +153,8 @@ namespace Mediana.Tests
             Assert.Equal(66, actual.Length);
             for (int sample = 0; sample < 33; sample++)
             {
-                Assert.Equal((short)(100 + sample * 4), actual[sample * 2]);
-                Assert.Equal((short)(-500 - sample * 4), actual[sample * 2 + 1]);
+                Assert.Equal((short)(100 + sample * 5), actual[sample * 2]);
+                Assert.Equal((short)(-500 - sample * 5), actual[sample * 2 + 1]);
             }
             Assert.Null(await session.ReadFrameAsync());
         }

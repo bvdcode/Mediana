@@ -5,7 +5,7 @@ using System.Buffers;
 
 namespace Mediana.Tests
 {
-    internal class CountingMemoryPool : MemoryPool<byte>
+    internal class CountingMemoryPool(byte? fill = null) : MemoryPool<byte>
     {
         public int Rentals { get; private set; }
         public int Returns { get; private set; }
@@ -16,6 +16,7 @@ namespace Mediana.Tests
         {
             ObjectDisposedException.ThrowIf(Disposed, this);
             IMemoryOwner<byte> owner = MemoryPool<byte>.Shared.Rent(minBufferSize);
+            if (fill is byte value) { owner.Memory.Span.Fill(value); }
             Rentals++;
             return new TestMemoryOwner(owner.Memory, () => { owner.Dispose(); Returns++; });
         }

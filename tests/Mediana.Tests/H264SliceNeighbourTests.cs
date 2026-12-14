@@ -8,6 +8,77 @@ namespace Mediana.Tests
 {
     public class H264SliceNeighbourTests
     {
+        [Theory]
+        [InlineData(4, true)]
+        [InlineData(4, false)]
+        [InlineData(8, true)]
+        [InlineData(8, false)]
+        public void IntraModeGroupsRespectSliceAndInterNeighbours(int blockSize, bool constrained)
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using H264Picture expected = new(Sequence(), allocator, H264SliceKind.I);
+            using H264Picture actual = new(Sequence(), allocator, H264SliceKind.I);
+            Span<H264IntraModeCode> syntax = stackalloc H264IntraModeCode[256 / (blockSize * blockSize)];
+            Random random = new(18734);
+            for (int first = 0; first <= 4; first++)
+            {
+                actual.FirstMacroblock = expected.FirstMacroblock = first;
+                for (int trial = 0; trial < 32; trial++)
+                {
+                    for (int index = 0; index < expected.Modes.Length; index++)
+                    {
+                        expected.Modes[index] = (byte)random.Next(H264Picture.InterMode + 1);
+                    }
+                    expected.Modes.CopyTo(actual.Modes);
+                    for (int index = 0; index < syntax.Length; index++)
+                    {
+                        syntax[index] = random.Next(2) == 0 ? H264IntraModeCode.UsePrediction : new((byte)random.Next(8));
+                        (int dx, int dy) = H264Picture.LumaBlockPosition(blockSize == 8 ? index * 4 : index);
+                        int mode = syntax[index].Resolve(expected.PredictedMode(16 + dx, 16 + dy, constrained));
+                        for (int y = 0; y < blockSize; y += 4)
+                        {
+                            for (int x = 0; x < blockSize; x += 4)
+                            {
+                                expected.SetLumaMode(16 + dx + x, 16 + dy + y, mode);
+                            }
+                        }
+                    }
+                    actual.SetIntraModes(16, 16, syntax, constrained);
+                    Assert.Equal<byte>(expected.Modes, actual.Modes);
+                }
+            }
+        }
+
+        [Fact]
+        public void RowSlicesBorrowOneSyntaxBufferWithoutSharingPredictionContexts()
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using (H264Picture picture = new(Sequence(), allocator, H264SliceKind.B))
+            using (WritableMediaBuffer syntax = H264CabacMacroblockState.Allocate(picture, allocator))
+            {
+                long allocated = allocator.AllocatedBytes;
+                using H264CabacMacroblockState second = new(picture, allocator, 3, syntax.Memory);
+                using (H264CabacMacroblockState first = new(picture, allocator, 0, syntax.Memory))
+                {
+                    Assert.Equal(allocated, allocator.AllocatedBytes);
+                    first.Types[0] = H264CabacMacroblockState.Inter;
+                    first.Patterns[0] = 7;
+                    first.DcFlags[0] = 1;
+                    Assert.Equal(-1, second.Top(3));
+                    Assert.Equal(0, second.SkipContext(3));
+                    second.Types[3] = H264CabacMacroblockState.Direct;
+                    second.Patterns[3] = 9;
+                    Assert.Equal(7, first.Patterns[0]);
+                }
+                Assert.Equal(allocated, allocator.AllocatedBytes);
+                Assert.Equal(H264CabacMacroblockState.Direct, syntax.Span[3]);
+                Assert.Equal(3, second.Top(6));
+                Assert.Equal(9, second.PatternNeighbours(6).Top);
+                Assert.Equal(0, second.DcCondition(3, 0, false));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Fact]
         public void SliceStartingInsideARowCannotUseEarlierReconstructedSamples()
         {

@@ -24,7 +24,7 @@ namespace Mediana.Codecs.H264
             this.references = references;
             this.order = order;
             columns = target.Sequence.WidthInMbs;
-            if (header.Kind != H264SliceKind.B || !header.DirectSpatialMotionPrediction || target.SampleBytes != 1 ||
+            if (header.Kind != H264SliceKind.B || !header.DirectSpatialMotionPrediction ||
                 target.Structure != H264PictureStructure.Frame || target.Layout.MacroblockAdaptiveFrameField ||
                 header.Picture.WeightedBiPrediction is not (0 or 2) || references.L1.Count == 0 ||
                 references.L1[0] is not H264ReferencePicture colocated)

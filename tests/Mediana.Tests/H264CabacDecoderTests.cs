@@ -7,6 +7,63 @@ namespace Mediana.Tests
 {
     public class H264CabacDecoderTests
     {
+        [Theory]
+        [InlineData(4)]
+        [InlineData(16)]
+        public void IntraModeGroupsPreserveDecisionOrderAndArithmeticState(int count)
+        {
+            byte[] input = new byte[8192];
+            new Random(1988).NextBytes(input);
+            input[0] = 0x55;
+            H264BitReader bits = new(input);
+            H264BitReader referenceBits = new(input);
+            H264CabacDecoder decoder = new(ref bits);
+            H264CabacDecoder reference = new(ref referenceBits);
+            H264CabacContext predicted = new(7, true);
+            H264CabacContext remaining = new(0, false);
+            H264CabacContext referencePredicted = predicted;
+            H264CabacContext referenceRemaining = remaining;
+            Span<H264IntraModeCode> modes = stackalloc H264IntraModeCode[count];
+            int predictions = 0;
+            int literals = 0;
+            for (int group = 0; group < 128; group++)
+            {
+                decoder.ReadIntraModes(ref bits, ref predicted, ref remaining, modes);
+                foreach (H264IntraModeCode code in modes)
+                {
+                    bool usePrediction = reference.ReadBin(ref referenceBits, ref referencePredicted);
+                    int remainder = 0;
+                    if (usePrediction)
+                    {
+                        predictions++;
+                    }
+                    else
+                    {
+                        literals++;
+                        for (int bit = 0; bit < 3; bit++)
+                        {
+                            if (reference.ReadBin(ref referenceBits, ref referenceRemaining))
+                            {
+                                remainder |= 1 << bit;
+                            }
+                        }
+                    }
+                    for (int candidate = 0; candidate <= 8; candidate++)
+                    {
+                        int literal = remainder + (remainder >= candidate ? 1 : 0);
+                        Assert.Equal(usePrediction ? candidate : literal, code.Resolve(candidate));
+                    }
+                }
+                Assert.Equal(reference.Range, decoder.Range);
+                Assert.Equal(reference.Offset, decoder.Offset);
+                Assert.Equal(reference.GetBitPosition(ref referenceBits), decoder.GetBitPosition(ref bits));
+                Assert.Equal(referencePredicted.Packed, predicted.Packed);
+                Assert.Equal(referenceRemaining.Packed, remaining.Packed);
+            }
+            Assert.True(predictions > 0);
+            Assert.True(literals > 0);
+        }
+
         [Fact]
         public void MixedBinsMatchTheExactIntervalWriter() => H264CabacTestInput.VerifyMixedBins();
 

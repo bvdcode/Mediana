@@ -26,8 +26,8 @@ namespace Mediana.Codecs.H264
             try
             {
                 DecodeSlice(ref bits, header, references, order, result, result.Quantizers.Length, allocator, cancellationToken);
-                H264Deblocking.Apply(result, header, cancellationToken, references.L0, references.L1);
                 result.CaptureReferences(0, references.L0, references.L1);
+                H264Deblocking.Apply(result, header, cancellationToken);
                 complete = true;
                 return result;
             }
@@ -42,7 +42,8 @@ namespace Mediana.Codecs.H264
 
         public static bool DecodeSlice(ref H264BitReader bits, H264SliceHeader header,
             H264BidirectionalReferences references, H264PictureOrder order, H264Picture result, int endMacroblock,
-            MediaBufferAllocator allocator, CancellationToken cancellationToken = default, bool allowExtraTrailingData = false)
+            MediaBufferAllocator allocator, CancellationToken cancellationToken = default, bool allowExtraTrailingData = false,
+            Memory<byte> sharedSyntax = default)
         {
             if (header.FirstMacroblock < 0 || endMacroblock <= header.FirstMacroblock || endMacroblock > header.Layout.MacroblockCount)
             {
@@ -52,8 +53,8 @@ namespace Mediana.Codecs.H264
             {
                 throw new InvalidDataException("An MBAFF slice must contain complete macroblock pairs.");
             }
-            result.SetScaling(header.Picture);
-            using H264CabacMacroblockState state = new(result, allocator, header.FirstMacroblock);
+            result.SetScaling(header);
+            using H264CabacMacroblockState state = new(result, allocator, header.FirstMacroblock, sharedSyntax);
             H264CabacReader reader = new(ref bits, header);
             using H264CabacPredictionReader? predictionReader = header.Kind switch
             {

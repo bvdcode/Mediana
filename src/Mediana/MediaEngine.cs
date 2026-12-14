@@ -60,14 +60,38 @@ namespace Mediana
         /// <summary>Opens the explicitly selected stream. Borrows the byte source until the returned session is disposed.
         /// Sequential sources are consumed even on failure. Random access sources open at their origin
         /// without changing the caller's sequential position. No temporary file is used.</summary>
-        public async ValueTask<VideoSession> OpenVideoAsync(IByteSource source, int streamIndex,
+        public ValueTask<VideoSession> OpenVideoAsync(IByteSource source, int streamIndex,
             MediaOpenOptions? options = null, CancellationToken cancellationToken = default) =>
-            new(await OpenCoreAsync(source, streamIndex, MediaKind.Video, decoders, options, cancellationToken).ConfigureAwait(false));
+            OpenVideoCoreAsync(source, streamIndex, options, cancellationToken);
 
         /// <summary>Opens the first video stream in container order. Borrows the source until session disposal.</summary>
-        public async ValueTask<VideoSession> OpenVideoAsync(IByteSource source,
+        public ValueTask<VideoSession> OpenVideoAsync(IByteSource source,
             MediaOpenOptions? options = null, CancellationToken cancellationToken = default) =>
-            new(await OpenCoreAsync(source, null, MediaKind.Video, decoders, options, cancellationToken).ConfigureAwait(false));
+            OpenVideoCoreAsync(source, null, options, cancellationToken);
+
+        private async ValueTask<VideoSession> OpenVideoCoreAsync(IByteSource source, int? streamIndex,
+            MediaOpenOptions? options, CancellationToken cancellationToken)
+        {
+            options ??= new();
+            VideoSessionBufferPool pool = new(options.BufferBudgetBytes);
+            bool transferred = false;
+            try
+            {
+                MediaBufferAllocator allocator = MediaBufferAllocator.FromArrayPool(long.MaxValue, pool);
+                MediaDecodeSession<VideoFrame> session = await OpenCoreAsync(source, streamIndex, MediaKind.Video,
+                    decoders, options, cancellationToken, allocator, pool).ConfigureAwait(false);
+                VideoSession video = new(session);
+                transferred = true;
+                return video;
+            }
+            finally
+            {
+                if (!transferred)
+                {
+                    pool.Dispose();
+                }
+            }
+        }
 
         /// <summary>Opens the selected audio stream. Borrows the source; frames belong to the caller.
         /// Sequential sources are consumed on failure. Random access opening preserves the caller's cursor.</summary>
@@ -82,7 +106,7 @@ namespace Mediana
 
         private async ValueTask<MediaDecodeSession<TFrame>> OpenCoreAsync<TFrame>(IByteSource source, int? streamIndex,
             MediaKind kind, IReadOnlyList<IDecoderFactory<TFrame>> factories, MediaOpenOptions? options, CancellationToken cancellationToken,
-            MediaBufferAllocator? allocator = null)
+            MediaBufferAllocator? allocator = null, IDisposable? ownedStorage = null)
             where TFrame : class, IDisposable
         {
             ContainerSession container = await OpenContainerForStreamAsync(source, allocator, options,
@@ -90,7 +114,8 @@ namespace Mediana
             bool transferred = false;
             try
             {
-                MediaDecodeSession<TFrame> session = CreateDecodeSession(container, streamIndex, kind, factories, cancellationToken);
+                MediaDecodeSession<TFrame> session = CreateDecodeSession(container, streamIndex, kind, factories,
+                    cancellationToken, ownedStorage: ownedStorage);
                 transferred = true;
                 return session;
             }
@@ -102,7 +127,7 @@ namespace Mediana
 
         private static MediaDecodeSession<TFrame> CreateDecodeSession<TFrame>(ContainerSession container, int? streamIndex,
             MediaKind kind, IReadOnlyList<IDecoderFactory<TFrame>> factories, CancellationToken cancellationToken,
-            bool ownsContainer = true)
+            bool ownsContainer = true, IDisposable? ownedStorage = null)
             where TFrame : class, IDisposable
         {
             if (streamIndex is < 0) { throw new ArgumentOutOfRangeException(nameof(streamIndex)); }
@@ -135,7 +160,7 @@ namespace Mediana
                 IRandomAccessInspector? inspector = reader is IIndexedContainerReader && decoderFactory is IRandomAccessDecoderFactory randomAccessFactory
                     ? randomAccessFactory.CreateRandomAccessInspector(stream) : null;
                 pipeline = new MediaDecodePipeline<TFrame>(reader, decoder, stream.StreamIndex, options.MaxPacketReads, inspector);
-                MediaDecodeSession<TFrame> session = new(container, pipeline, options.MaxFrameReads, stream, ownsContainer);
+                MediaDecodeSession<TFrame> session = new(container, pipeline, options.MaxFrameReads, stream, ownsContainer, ownedStorage);
                 cancellationToken.ThrowIfCancellationRequested();
                 transferred = true;
                 return session;

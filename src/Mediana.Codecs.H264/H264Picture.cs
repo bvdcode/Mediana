@@ -21,9 +21,11 @@ namespace Mediana.Codecs.H264
         private readonly int macroblocks;
         private readonly int referenceLists;
         private readonly bool packedResiduals;
+        private readonly H264MacroblockGrid grid;
         private Memory<byte> metadata;
         private Memory<byte> lumaModes;
         private H264ScalingLists? pictureScaling;
+        private int scalingPlane;
 
         public H264Picture(H264SequenceParameterSet sequence, MediaBufferAllocator allocator, H264SliceKind kind,
             H264PictureStructure structure = H264PictureStructure.Frame)
@@ -56,7 +58,7 @@ namespace Mediana.Codecs.H264
             Layout = new H264PictureLayout(sequence, structure);
             motionComponentBytes = compactMotion && !Layout.MacroblockAdaptiveFrameField ? sizeof(short) : sizeof(int);
             LumaQuantizer = new H264Quantizer(sequence.LumaBitDepth);
-            ChromaQuantizer = new H264Quantizer(sequence.ChromaBitDepth);
+            ChromaQuantizer = new H264Quantizer(sequence.DecodedChromaBitDepth);
             SampleBytes = sequence.LumaBitDepth <= 8 ? 1 : 2;
             MaximumSample = (1 << sequence.LumaBitDepth) - 1;
             AlphaBitDepth = alphaBitDepth;
@@ -71,7 +73,7 @@ namespace Mediana.Codecs.H264
                 _ => throw new NotSupportedException("The H.264 picture has an unsupported chroma layout.")
             };
             ChromaHorizontalScale = HasSubsampledChroma ? 2 : 1;
-            ChromaMacroblockHeight = HasChroma ? 16 / ChromaVerticalScale : 0;
+            ChromaMacroblockHeight = sequence.ChromaArrayType != 0 ? 16 / ChromaVerticalScale : 0;
             ChromaMacroblockSamples = 16 / ChromaHorizontalScale * ChromaMacroblockHeight;
             MacroblockSamples = 256 + 2 * ChromaMacroblockSamples;
             LumaMacroblockBytes = 256 * SampleBytes;
@@ -95,20 +97,21 @@ namespace Mediana.Codecs.H264
                 metadata = storage.Memory;
                 lumaModes = metadata.Slice(modesOffset, lumaBlocks);
                 quantizersOffset = modesOffset + lumaBlocks * (1 + MotionBytesPerBlock * referenceLists);
-                Grid = new(Layout, sequence.WidthInMbs, metadata.Slice(metadataBytes, fieldPairBytes));
+                grid = new(Layout, sequence.WidthInMbs, metadata.Slice(metadataBytes, fieldPairBytes));
                 if (!borrowedLuma.IsEmpty)
                 {
                     lumaPixels = borrowedLuma;
                 }
                 else if (allocatePixels)
                 {
-                    int colorBytes = checked(lumaBytes + chromaBytes * 2);
+                    int storedChromaBytes = sequence.SeparateColourPlane ? lumaBytes : chromaBytes;
+                    int colorBytes = checked(lumaBytes + storedChromaBytes * 2);
                     int alphaBytes = checked(lumaSamples * ((alphaBitDepth + 7) / 8));
                     writablePixels = allocator.Allocate(checked(colorBytes + alphaBytes));
                     Memory<byte> pixels = writablePixels.Memory;
                     lumaPixels = pixels[..lumaBytes];
-                    firstChromaPixels = pixels.Slice(lumaBytes, chromaBytes);
-                    secondChromaPixels = pixels.Slice(lumaBytes + chromaBytes, chromaBytes);
+                    firstChromaPixels = pixels.Slice(lumaBytes, storedChromaBytes);
+                    secondChromaPixels = pixels.Slice(lumaBytes + storedChromaBytes, storedChromaBytes);
                     alphaPixels = pixels[colorBytes..];
                 }
                 complete = true;
@@ -129,27 +132,31 @@ namespace Mediana.Codecs.H264
         }
 
         public H264SequenceParameterSet Sequence { get; }
-        internal void SetScaling(H264PictureParameterSet parameters) => pictureScaling = parameters.ScalingLists;
+        internal void SetScaling(H264SliceHeader header)
+        {
+            pictureScaling = header.Picture.ScalingLists;
+            scalingPlane = header.ColourPlaneId;
+        }
 
         internal ReadOnlySpan<byte> Scaling4x4(int plane, bool intra) =>
-            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 0 : 3) + plane);
+            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 0 : 3) + plane + scalingPlane);
 
         internal ReadOnlySpan<byte> Scaling8x8(int plane, bool intra) =>
-            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 6 : 7) + 2 * plane);
+            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 6 : 7) + 2 * (plane + scalingPlane));
 
         public H264PictureStructure Structure { get; }
         public H264PictureLayout Layout { get; }
-        public H264MacroblockGrid Grid { get; }
+        public ref readonly H264MacroblockGrid Grid => ref grid;
         public H264Quantizer LumaQuantizer { get; }
         public H264Quantizer ChromaQuantizer { get; }
         public int Width { get; }
         public int Height { get; }
         public int ChromaVerticalScale { get; }
         public int ChromaHorizontalScale { get; }
-        public bool HasChroma => Sequence.ChromaFormat != 0;
+        public bool HasChroma => ChromaMacroblockHeight != 0;
         internal int AlphaBitDepth { get; }
         public bool HasSubsampledChroma => Sequence.ChromaFormat is 1 or 2;
-        public bool FullResolutionChroma => Sequence.ChromaFormat == 3;
+        public bool FullResolutionChroma => Sequence.ChromaArrayType == 3;
         public int PlaneCount => HasChroma ? 3 : 1;
         public int HorizontalScale(int plane) => plane == 0 ? 1 : ChromaHorizontalScale;
         public int SampleBytes { get; }
@@ -183,7 +190,7 @@ namespace Mediana.Codecs.H264
             MacroblockFlags[address] |= H264MacroblockFlags.SwitchingIntra;
         }
 
-        private bool IsSwitchingIntra(int address) =>
+        internal bool IsSwitchingIntra(int address) =>
             (MacroblockFlags[address] & H264MacroblockFlags.SwitchingIntra) != 0;
 
         private Span<byte> Metadata
@@ -243,15 +250,21 @@ namespace Mediana.Codecs.H264
         {
             if (Layout.MacroblockAdaptiveFrameField)
             {
-                return MappedPredictedMode(x, y, constrained);
+                (int left, int top) = MappedBlockIndices(0, x, y);
+                return left < 0 || top < 0 ? 2 : PredictedModeFromBlocks(Modes, left, top, constrained);
             }
             if (!IsInCurrentSlice(x - 1, y) || !IsInCurrentSlice(x, y - 1))
             {
                 return 2;
             }
             int index = BlockIndex(0, x, y);
-            int left = Modes[index - 1] & 127;
-            int top = Modes[index - Width / 4] & 127;
+            return PredictedModeFromBlocks(Modes, index - 1, index - Width / 4, constrained);
+        }
+
+        private static int PredictedModeFromBlocks(ReadOnlySpan<byte> modes, int leftIndex, int topIndex, bool constrained)
+        {
+            int left = modes[leftIndex] & 127;
+            int top = modes[topIndex] & 127;
             if (left == 127 || top == 127 || (constrained && (left == InterMode || top == InterMode)))
             {
                 return 2;
@@ -261,26 +274,17 @@ namespace Mediana.Codecs.H264
 
         public void SetLumaMode(int x, int y, int mode) => Modes[BlockIndex(0, x, y)] = (byte)(mode | 128);
 
-        public void SetLuma8x8Mode(int x, int y, int mode)
-        {
-            int first = BlockIndex(0, x, y);
-            Span<byte> modes = Modes;
-            byte pending = (byte)(mode | 128);
-            modes.Slice(first, 2).Fill(pending);
-            modes.Slice(first + Width / 4, 2).Fill(pending);
-        }
-
         public void WriteBlock(int plane, int x, int y, ReadOnlySpan<byte> prediction, ReadOnlySpan<int> residual) =>
             WriteBlock(plane, x, y, prediction, 4, residual, 4);
 
         public void Reconstruct4x4(int plane, int x, int y, ReadOnlySpan<byte> prediction, int predictionStride,
             ReadOnlySpan<int> levels, int qp, int? scaledDc = null, bool field = false, ReadOnlySpan<byte> scaling = default)
         {
-            if (scaling.IsEmpty && Vector128.IsHardwareAccelerated && SampleBytes == 1 && !field)
+            if (scaling.IsEmpty && Vector128.IsHardwareAccelerated)
             {
                 (int offset, int stride) = SampleLocation(plane, x, y);
-                if (H264InverseTransform.TryReconstructFrame4x4(levels, qp, scaledDc, prediction, predictionStride,
-                    Plane(plane)[offset..], stride))
+                if (H264InverseTransform.TryReconstruct4x4(levels, qp, scaledDc, prediction, predictionStride,
+                    Plane(plane)[(offset * SampleBytes)..], stride, maximum: MaximumSample, field: field))
                 {
                     if (plane == 0 || FullResolutionChroma)
                     {
@@ -298,7 +302,7 @@ namespace Mediana.Codecs.H264
         internal void ReconstructLuma8x8(int plane, int x, int y, ReadOnlySpan<byte> prediction,
             int predictionStride, ReadOnlySpan<int> coefficients, int qp, bool field, ReadOnlySpan<byte> scaling)
         {
-            if (scaling.IsEmpty && !field && TryWriteInverse8x8(plane, x, y, prediction, predictionStride, coefficients, qp))
+            if (scaling.IsEmpty && TryWriteInverse8x8(plane, x, y, prediction, predictionStride, coefficients, qp, field))
             {
                 return;
             }
@@ -313,19 +317,21 @@ namespace Mediana.Codecs.H264
             int predictionStride, Span<int> coefficients, H264ResidualSymmetry symmetry)
         {
             (int offset, int stride) = SampleLocation(0, x, y);
-            H264VectorInverse8x8.WritePrepared(coefficients, symmetry, prediction, predictionStride, Plane(0)[offset..], stride);
+            H264VectorInverse8x8.WritePrepared(coefficients, symmetry, prediction, predictionStride,
+                Plane(0)[(offset * SampleBytes)..], stride, MaximumSample);
             MarkReconstructed(BlockIndex(0, x, y), Stride(0) / 4, 2);
         }
 
         private bool TryWriteInverse8x8(int plane, int x, int y, ReadOnlySpan<byte> prediction,
-            int predictionStride, ReadOnlySpan<int> coefficients, int qp)
+            int predictionStride, ReadOnlySpan<int> coefficients, int qp, bool field)
         {
-            if (SampleBytes != 1 || Layout.MacroblockAdaptiveFrameField || !H264VectorInverse8x8.IsSupported)
+            if (!H264VectorInverse8x8.IsSupported)
             {
                 return false;
             }
             (int offset, int stride) = SampleLocation(plane, x, y);
-            if (!H264VectorInverse8x8.TryWrite(coefficients, qp, prediction, predictionStride, Plane(plane)[offset..], stride))
+            if (!H264VectorInverse8x8.TryWrite(coefficients, qp, prediction, predictionStride,
+                Plane(plane)[(offset * SampleBytes)..], stride, MaximumSample, field))
             {
                 return false;
             }

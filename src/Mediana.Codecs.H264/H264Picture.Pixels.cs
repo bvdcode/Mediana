@@ -17,6 +17,15 @@ namespace Mediana.Codecs.H264
 
         internal int AlphaOffset => lumaPixels.Length + firstChromaPixels.Length + secondChromaPixels.Length;
 
+        internal Memory<byte> BorrowColourDestination(int plane)
+        {
+            if (writablePixels is null || !Sequence.SeparateColourPlane || plane is not (1 or 2))
+            {
+                throw new InvalidOperationException("The H.264 picture has no such writable separate plane.");
+            }
+            return GetPlane(plane);
+        }
+
         internal Memory<byte> BorrowAlphaDestination() => writablePixels is not null && !alphaPixels.IsEmpty
             ? alphaPixels : throw new InvalidOperationException("The H.264 picture has no writable alpha plane.");
 

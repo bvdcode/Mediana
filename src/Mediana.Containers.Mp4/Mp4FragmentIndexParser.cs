@@ -5,19 +5,11 @@ namespace Mediana.Containers.Mp4
 {
     internal static class Mp4FragmentIndexParser
     {
-        public static void Apply(Mp4Movie movie, Mp4Box? extends, IReadOnlyList<Mp4MovieFragment> fragments,
+        public static void Apply(Mp4Movie movie, Mp4Box extends, IReadOnlyList<Mp4MovieFragment> fragments,
             IReadOnlyList<Mp4DataRange> ranges, Mp4ReadOptions options, Mp4ParseBudget budget, CancellationToken token)
         {
-            if (extends is null)
-            {
-                if (fragments.Count != 0)
-                {
-                    throw new InvalidDataException("MP4 movie fragments require a movie extends box.");
-                }
-                return;
-            }
             Dictionary<uint, int> trackIndices = movie.Tracks.ToDictionary(track => track.TrackId, track => track.Stream.StreamIndex);
-            Dictionary<uint, Mp4FragmentDefaults> defaults = ReadDefaults(extends.Value.Payload, trackIndices, budget);
+            Dictionary<uint, Mp4FragmentDefaults> defaults = ReadDefaults(extends.Payload, trackIndices, budget);
             Mp4FragmentSampleIndex[] indices = movie.Tables.Select(table => new Mp4FragmentSampleIndex(table)).ToArray();
             Mp4FragmentRecoveryIndex[] recovery = movie.Tracks.Select(track => new Mp4FragmentRecoveryIndex(track.SampleCount, track.RecoveryGroups)).ToArray();
             uint? previousSequence = null;

@@ -1,0 +1,90 @@
+[
+  {
+    "phase": "baseline",
+    "output_sha256": "4c4461572b37060e4afa2ace62e73e80cb5c0cd9cacc4fbf805516a5a0c21c06",
+    "workload": "aerial-baseline",
+    "samples": 1280,
+    "functions": {
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlaneDecoder__DecodeResiduals": 961,
+      "Outside executable mapping": 184,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlanePredictor__AddLeft": 127,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 2,
+      "S_P_CoreLib_System_Threading_Lock__Exit_0": 1,
+      "Mediana_Mediana_MediaDecodeSession_1<System___Canon>__<AsyncCallable>Mediana_Mediana_MediaDecodeSession_1__ReadCoreAsync": 1,
+      "_ZN3WKS7gc_heap17find_first_objectEPhS1_": 1,
+      "S_P_CoreLib_Interop_Sys__PRead": 1,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoHuffman__Build": 1,
+      "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanTable__Build": 1
+    }
+  },
+  {
+    "phase": "baseline",
+    "output_sha256": "8b3427770548a5305bd8eab884094ebb41497126fa046a41a5d9386ed672f0ef",
+    "workload": "dancers-baseline",
+    "samples": 1981,
+    "functions": {
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlanePredictor__AddMedian": 1317,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlaneDecoder__DecodeResiduals": 544,
+      "Outside executable mapping": 111,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+      "S_P_CoreLib_System_Runtime_CompilerServices_GenericCache_2<S_P_CoreLib_System_Runtime_CachedInterfaceDispatch_Key__IntPtr>__CreateCacheTable": 1,
+      "S_P_CoreLib_System_Array_1<Mediana_Codecs_Hevc_Mediana_Codecs_Hevc_HevcReferenceEntry>__get_Count": 1,
+      "S_P_CoreLib_System_Runtime_CompilerServices_PoolingAsyncValueTaskMethodBuilder_1_StateMachineBox_1<Int32__S_P_CoreLib_System_IO_Strategies_BufferedFileStreamStrategy__ReadAsyncSlowPath_d__37>__MoveNext": 1,
+      "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanTable__Build": 1,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoHuffman__Build": 1,
+      "RhpInterfaceDispatch": 1,
+      "RhpPInvokeReturn": 1,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlanePredictor__AddLeft": 1
+    }
+  },
+  {
+    "phase": "branchless",
+    "output_sha256": "4c4461572b37060e4afa2ace62e73e80cb5c0cd9cacc4fbf805516a5a0c21c06",
+    "workload": "aerial-branchless",
+    "samples": 1102,
+    "functions": {
+      "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanPairs__Decode": 775,
+      "Outside executable mapping": 161,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlanePredictor__AddLeft": 146,
+      "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanPairs__Build": 4,
+      "Mediana_Containers_Avi_Mediana_Containers_Avi_AviReader__<AsyncCallable>Mediana_Containers_Avi_Mediana_Containers_Avi_AviReader__ReadPacketCoreAsync": 2,
+      "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanTable__Build": 2,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+      "Mediana_IO_Mediana_IO_RandomAccessStreamByteSource__Validate": 1,
+      "_ZN3WKS7gc_heap19mark_object_simple1EPhS1_": 1,
+      "Mediana_Core_Mediana_Core_Video_VideoFrame__ValidateLayout": 1,
+      "_Z24IsRuntimeProviderEnabledhm": 1,
+      "S_P_CoreLib_System_SpanHelpers__Fill_0<Char>": 1,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlaneDecoder__DecodeResiduals": 1,
+      "Internal_CompilerGenerated__Module___<Resume>Mediana_Containers_Avi_Mediana_Containers_Avi_AviReader__<AsyncCallable>Mediana_Containers_Avi_Mediana_Containers_Avi_AviReader__ValidatePacketExtentAsync": 1,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoHuffman__Build": 1,
+      "S_P_CoreLib_System_Runtime_CompilerServices_AsyncHelpers_RuntimeAsyncTask_1<S_P_CoreLib_System_Threading_Tasks_VoidTaskResult>__DispatchContinuations": 1,
+      "S_P_CoreLib_System_Runtime_RuntimeExports__RhNewObject": 1,
+      "S_P_CoreLib_System_HexConverter__ToString": 1
+    }
+  },
+  {
+    "phase": "branchless",
+    "output_sha256": "8b3427770548a5305bd8eab884094ebb41497126fa046a41a5d9386ed672f0ef",
+    "workload": "dancers-branchless",
+    "samples": 1006,
+    "functions": {
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlanePredictor__AddMedian": 506,
+      "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanPairs__Decode": 381,
+      "Outside executable mapping": 104,
+      "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanPairs__Build": 2,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlanePredictor__AddLeft": 2,
+      "RhpAssignRefESI": 1,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPictureDecoder__Decode": 1,
+      "Mediana_Containers_Avi_Mediana_Containers_Avi_AviReader__GetPresentationDuration": 1,
+      "S_P_CoreLib_Microsoft_Win32_SafeHandles_SafeFileHandle_ThreadPoolValueTaskSource__ExecuteInternal": 1,
+      "Mediana_Mediana_MediaDecodeSession_1<System___Canon>__<AsyncCallable>Mediana_Mediana_MediaDecodeSession_1__ReadFrameAsync": 1,
+      "_ZN3WKS7gc_heap19allocate_more_spaceEP13alloc_contextmji": 1,
+      "S_P_CoreLib_System_SpanHelpers__NonPackedContainsValueType<Int16>": 1,
+      "Mediana_IO_Mediana_IO_RandomAccessStreamByteSource__<AsyncCallable>Mediana_IO_Mediana_IO_RandomAccessStreamByteSource__ReadAtAsync": 1,
+      "Mediana_Codecs_UtVideo_Mediana_Codecs_UtVideo_UtVideoPlaneDecoder__DecodeResiduals": 1,
+      "Mediana_Execution_Mediana_Execution_MediaDecodePipeline_1<System___Canon>__<AsyncCallable>Mediana_Execution_Mediana_Execution_MediaDecodePipeline_1__ReadAsync": 1,
+      "RhpPInvoke": 1
+    }
+  }
+]

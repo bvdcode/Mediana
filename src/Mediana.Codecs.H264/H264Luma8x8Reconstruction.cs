@@ -12,7 +12,7 @@ namespace Mediana.Codecs.H264
             H264InverseTransform.ValidateQp(qp, target.Sequence.LumaBitDepth);
             bool field = target.IsFieldMacroblock(x, y);
             ReadOnlySpan<byte> scaling = target.Scaling8x8(plane, intra);
-            bool usePrepared = scaling.IsEmpty && !field && plane == 0 && H264VectorInverse8x8.SupportsPrepared(qp);
+            bool usePrepared = scaling.IsEmpty && plane == 0 && H264VectorInverse8x8.SupportsPrepared(qp, target.Sequence.LumaBitDepth);
             Span<int> coefficients = stackalloc int[64];
             Span<byte> prediction = intra ? stackalloc byte[64 * target.SampleBytes] : [];
             for (int index = 0; index < 4; index++)

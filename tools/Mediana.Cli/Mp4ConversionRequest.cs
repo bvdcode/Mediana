@@ -20,7 +20,7 @@ namespace Mediana.Cli
                 if (video.IsSpecified || audio.IsSpecified) { throw new ArgumentException("Encoding options require --video-codec H264."); }
                 return new(null, video, audio);
             }
-            if (audio.Codec is AudioCodecMode.Mp3 || (video.VideoOnly && audio.IsSpecified))
+            if (audio.Codec is not (null or AudioCodecMode.Aac) || (video.VideoOnly && audio.IsSpecified))
             { throw new ArgumentException("MP4 video encoding supports AAC audio or --video-only."); }
             if (audio.Channels is not (null or 1 or 2)) { throw new ArgumentOutOfRangeException(nameof(audio), "Select one or two output channels."); }
             if (video.Quality.HasValue && (video.Quantizer.HasValue || video.BitRate.HasValue))

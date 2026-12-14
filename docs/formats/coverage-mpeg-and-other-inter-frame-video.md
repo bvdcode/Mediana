@@ -6,7 +6,7 @@
 
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
-| <a id="mpeg1-video"></a>`mpeg1-video` | MPEG-1 Video — ISO/IEC 11172-2 | .m1v .mpg | D □ · E □ | B | [mpeg-video](sources.md#mpeg-video) | — |
+| <a id="mpeg1-video"></a>`mpeg1-video` | MPEG-1 Video — ISO/IEC 11172-2 | .m1v .mpg .ts | D ◐ · E □ | B | Managed 4:2:0 I/P/B decoding with presentation reordering and time-based frame selection. [mpeg-video](sources.md#mpeg-video) | — |
 | <a id="mpeg2-main"></a>`mpeg2-main` | MPEG-2 Video — Simple/Main profiles | .m2v .mpg | D ◐ · E □ | B | Managed 4:2:0 frame-picture and field-picture decoding with interlaced display cadence. [mpeg-video](sources.md#mpeg-video) | [MPEG-1, MPEG-2 and MPEG-4 Visual decoding performance (7)](../performance/video-mpeg.md#mpeg2-decode-video), [mpeg2-encode-video](../performance/video-encoding.md#mpeg2-encode-video) |
 | <a id="mpeg2-422"></a>`mpeg2-422` | MPEG-2 Video — 4:2:2 profile | .m2v .ts | D ◐ · E □ | C | Managed 4:2:2 frame-picture and field-picture decoding with interlaced display cadence. [mpeg-video](sources.md#mpeg-video) | [MPEG-1, MPEG-2 and MPEG-4 Visual decoding performance (2)](../performance/video-mpeg.md#mpeg2-decode-fate-422), [mpeg2-encode-422](../performance/video-encoding.md#mpeg2-encode-422) |
 | <a id="mpeg2-high"></a>`mpeg2-high` | MPEG-2 Video — High / scalable profiles | .m2v | D □ · E □ | C | [mpeg-video](sources.md#mpeg-video) | — |

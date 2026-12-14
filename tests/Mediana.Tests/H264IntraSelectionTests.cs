@@ -42,6 +42,70 @@ namespace Mediana.Tests
             }
         }
 
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(false, 1)]
+        [InlineData(true, 0)]
+        [InlineData(true, 1)]
+        public void MixedLeftEdgesFollowPhysicalRowsAndConstrainedModes(bool field, int parity)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 1, MbAdaptiveFrameField = true };
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(65536), H264SliceKind.P);
+            picture.Grid.SetFieldPair(0, !field);
+            picture.Grid.SetFieldPair(2, field);
+            picture.Modes.Clear();
+            for (int row = 0; row < 32; row++)
+            {
+                picture.Plane(0)[row * picture.Width + 15] = (byte)(row + 1);
+            }
+
+            Span<byte> top = stackalloc byte[16];
+            Span<byte> left = stackalloc byte[8];
+            Assert.True(picture.ReadLumaNeighbours(16, parity * 16, 8, top, left, true).HasLeft);
+            for (int row = 0; row < left.Length; row++)
+            {
+                int source = field ? 2 * row + parity : 16 * parity + row;
+                Assert.Equal(source + 1, left[row]);
+            }
+
+            int unavailable = field ? 12 : 16 + parity * 8;
+            picture.Modes[picture.BlockIndex(0, 15, unavailable)] = H264Picture.InterMode;
+            Assert.False(picture.ReadLumaNeighbours(16, parity * 16, 8, top, left, true).HasLeft);
+            Assert.True(picture.ReadLumaNeighbours(16, parity * 16, 8, top, left, false).HasLeft);
+        }
+
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(false, 1)]
+        [InlineData(true, 0)]
+        [InlineData(true, 1)]
+        public void AlignedEdgesCheckEveryContributingBlock(bool field, int parity)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, MbAdaptiveFrameField = true };
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(65536), H264SliceKind.P);
+            for (int pair = 0; pair < 8; pair += 2)
+            {
+                picture.Grid.SetFieldPair(pair, field);
+            }
+            picture.Modes.Clear();
+            int y = 32 + parity * 16;
+            H264MappedIntraEdges<byte> edges = new(picture, 0, 16, y, true);
+            Span<byte> samples = stackalloc byte[16];
+            Assert.True(edges.Read(0, -1, samples));
+            Assert.True(edges.Read(-1, 0, samples));
+            for (int index = 0; index < 16; index += 4)
+            {
+                int above = picture.BlockIndex(0, 16 + index, field ? y - 17 : y - 1);
+                picture.Modes[above] = H264Picture.InterMode;
+                Assert.False(edges.Read(0, -1, samples));
+                picture.Modes[above] = 0;
+                int beside = picture.BlockIndex(0, 15, y + index);
+                picture.Modes[beside] = byte.MaxValue;
+                Assert.False(edges.Read(-1, 0, samples));
+                picture.Modes[beside] = 0;
+            }
+        }
+
         [Fact]
         public void PredictedFirstTraversalPreservesScalarMinimumAndEveryTie()
         {

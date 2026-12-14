@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Core;
 using Mediana.Core.Memory;
-using Mediana.Core.Timing;
-using Mediana.Core.Video;
-using Mediana.Formats;
 using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
@@ -18,27 +14,8 @@ namespace Mediana.Containers.MpegTs
 
         public bool CanRead(ReadOnlySpan<byte> prefix) => MpegVideoSequence.HasElementarySequence(prefix);
 
-        public async ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
-            CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(source);
-            ArgumentNullException.ThrowIfNull(allocator);
-            cancellationToken.ThrowIfCancellationRequested();
-            using WritableMediaBuffer header = allocator.Allocate(ProbeLength);
-            int read = await ElementaryVideoReader.ReadOpeningAsync(source, header.Memory, CanRead, cancellationToken).ConfigureAwait(false);
-            ReadOnlySpan<byte> prefix = header.Span[..read];
-            if (!CanRead(prefix) || MpegVideoSequence.Read(prefix) is not { Mpeg2: true } sequence)
-            {
-                throw new InvalidDataException("The MPEG-2 elementary stream requires an opening sequence header and extension.");
-            }
-            using MediaBuffer ownedHeader = header.Publish();
-            using MediaBuffer opening = ownedHeader.Slice(0, read);
-            TimeBase clock = new(checked((int)sequence.Rate.Denominator), checked((int)sequence.Rate.Numerator));
-            EncodedStreamInfo stream = new(0, MediaKind.Video, "mpeg2video", StreamFormats.Mpeg2Video, clock,
-                displayMatrix: VideoDisplayMatrix.Identity)
-            { PresentationOrigin = new(0, clock) };
-            ContainerInfo info = new("mpeg2video", streamInfo: [new(0, null, null, null, null, null, null, sequence.Rate)]);
-            return new ElementaryVideoReader(source, allocator, stream, info, opening, sequence.Metadata);
-        }
+        public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
+            CancellationToken cancellationToken = default) =>
+            MpegVideoElementaryReader.OpenAsync(source, allocator, ProbeLength, CanRead, mpeg2: true, cancellationToken);
     }
 }

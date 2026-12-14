@@ -64,7 +64,7 @@ namespace Mediana.Tests
             using AacChannelState channel = new(allocator);
             AacBitReader bits = new(writer.ToArray());
             AacChannelParser.Read(ref bits, channel, 4, null, false, CancellationToken.None);
-            Assert.Equal(groups, channel.Info.Groups);
+            Assert.Equal(groups, channel.Info.Groups.ToArray());
             Assert.Equal(expected, channel.Quantized.ToArray());
         }
 

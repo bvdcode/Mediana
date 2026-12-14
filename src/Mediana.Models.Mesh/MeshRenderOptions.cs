@@ -25,8 +25,11 @@ namespace Mediana.Models.Mesh
         /// <summary>Gets the camera's preferred upward direction.</summary>
         public Vector3 CameraUp { get; init; } = Vector3.UnitZ;
 
-        /// <summary>Gets the model rotation about its bounding-box center, applied before automatic camera framing.</summary>
+        /// <summary>Gets the model rotation about its bounding-box center.</summary>
         public Quaternion ModelRotation { get; init; } = Quaternion.Identity;
+
+        /// <summary>Gets the framing used for the main view and shadow map.</summary>
+        public MeshFraming Framing { get; init; } = MeshFraming.ProjectedBounds;
 
         /// <summary>Gets whether authored per-corner normals take precedence over generated normals.</summary>
         public bool UseSourceNormals { get; init; } = true;
@@ -92,6 +95,10 @@ namespace Mediana.Models.Mesh
 
             ValidateDirection(CameraDirection, nameof(CameraDirection));
             ValidateDirection(CameraUp, nameof(CameraUp));
+            if (Framing is not (MeshFraming.ProjectedBounds or MeshFraming.BoundingSphere))
+            {
+                throw new ArgumentOutOfRangeException(nameof(Framing));
+            }
             float rotationLength = ModelRotation.LengthSquared();
             if (!float.IsFinite(rotationLength) || rotationLength < 1e-8f)
             {

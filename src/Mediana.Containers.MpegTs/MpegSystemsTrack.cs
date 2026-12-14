@@ -21,15 +21,20 @@ namespace Mediana.Containers.MpegTs
         private long packetCount;
         private long payloadBytes;
 
-        public MpegSystemsPacket? Add(long position, IReadOnlyList<MpegPayloadRange> ranges,
-            MpegPesHeader header, bool? randomAccess, int skipBytes = 0)
+        public MpegSystemsPacket? AddContiguous(long position, long end, MpegPesHeader header, int skipBytes)
         {
-            int skip = header.HeaderLength + skipBytes;
-            int remaining = header.PayloadLength is int size ? size - skipBytes : int.MaxValue;
-            if (remaining < 0)
-            {
-                throw new InvalidDataException("The MPEG PES private header exceeds its payload.");
-            }
+            long start = checked(position + header.HeaderLength + skipBytes);
+            if (start > end) { throw new InvalidDataException("The MPEG PES private header exceeds its payload."); }
+            if (start == end) { return null; }
+            int length = checked((int)(end - start));
+            return AddPayload(position, header, [new(start, length)], length, null);
+        }
+
+        public MpegSystemsPacket? Add(long position, IReadOnlyList<MpegPayloadRange> ranges,
+            MpegPesHeader header, bool? randomAccess)
+        {
+            int skip = header.HeaderLength;
+            int remaining = header.PayloadLength ?? int.MaxValue;
             List<MpegPayloadRange> payload = new(ranges.Count);
             int length = 0;
             foreach (MpegPayloadRange range in ranges)
@@ -47,6 +52,12 @@ namespace Mediana.Containers.MpegTs
                 throw new InvalidDataException("The MPEG PES payload is truncated.");
             }
             if (length == 0) { return null; }
+            return AddPayload(position, header, payload.ToArray(), length, randomAccess);
+        }
+
+        private MpegSystemsPacket AddPayload(long position, MpegPesHeader header, MpegPayloadRange[] ranges,
+            int length, bool? randomAccess)
+        {
             long? decode = Expand(header.Dts, reference);
             long? presentation = Expand(header.Pts, decode ?? reference);
             reference = decode ?? presentation ?? reference;
@@ -56,12 +67,12 @@ namespace Mediana.Containers.MpegTs
             }
             packetCount++;
             payloadBytes = checked(payloadBytes + length);
-            return new(Stream.StreamIndex, position, payload.ToArray(), length,
+            return new(Stream.StreamIndex, position, ranges, length,
                 presentation is long pts ? new(pts, Clock) : null,
                 decode is long dts ? new(dts, Clock) : null, randomAccess);
         }
 
-        public void ReadOpeningMetadata(ReadOnlySpan<byte> opening)
+        public void ReadPacketMetadata(ReadOnlySpan<byte> opening)
         {
             if (Stream.CodecId == "h264")
             {
@@ -77,19 +88,38 @@ namespace Mediana.Containers.MpegTs
             {
                 ReadSyncframeMetadata(opening);
             }
-            else if (Stream.CodecId == "mpeg-audio")
+        }
+
+        public void ReadFrameMetadata(ReadOnlySpan<byte> opening)
+        {
+            if (Stream.CodecId == "mpeg-audio")
             {
-                Metadata = ReadMpegAudioMetadata(opening);
+                ReadMpegAudioOpening(opening);
             }
             else if (Stream.CodecId is "mpeg1video" or "mpeg2video" or "mpeg-video" &&
                 MpegVideoSequence.Read(opening) is MpegVideoSequence video)
             {
                 string id = video.Mpeg2 ? "mpeg2video" : "mpeg1video";
-                EncodedStreamFormat format = video.Mpeg2 ? StreamFormats.Mpeg2Video : Stream.Format;
+                EncodedStreamFormat format = video.Mpeg2 ? StreamFormats.Mpeg2Video : StreamFormats.Mpeg1Video;
                 SetVideoRepresentation(id, format, []);
                 Metadata = video.Metadata;
                 nominalFrameRate = video.Rate;
             }
+        }
+
+        private void ReadMpegAudioOpening(ReadOnlySpan<byte> opening)
+        {
+            if (!Mp2FrameHeader.TryRead(opening, out Mp2FrameHeader header))
+            {
+                Metadata = ReadMpegAudioMetadata(opening);
+                return;
+            }
+            Stream = new(Stream.StreamIndex, MediaKind.Audio, Mp2FrameHeader.CodecId, StreamFormats.Mp2ByteStream,
+                Clock, opening[..Mp2FrameHeader.HeaderBytes])
+            {
+                PresentationOrigin = firstPresentation is long time ? new(time, Clock) : null
+            };
+            Metadata = Mp2Track.CreateMetadata(header);
         }
 
         private void SetVideoRepresentation(string codecId, EncodedStreamFormat format, ReadOnlySpan<byte> configuration)
@@ -187,6 +217,27 @@ namespace Mediana.Containers.MpegTs
 
         public ContainerStreamInfo Describe() => new(Stream.StreamIndex, null, null, new(packetCount, payloadBytes),
             language, null, null, nominalFrameRate);
+
+        public ContainerStreamInfo ApplyIndex(MpegSystemsTrackIndex index)
+        {
+            if (index.Framed)
+            {
+                EncodedStreamFormat format = Stream.CodecId switch
+                {
+                    "mpeg1video" => StreamFormats.Mpeg1Picture,
+                    "mpeg2video" => StreamFormats.Mpeg2Picture,
+                    Mp2FrameHeader.CodecId => StreamFormats.Mp2,
+                    _ => throw new InvalidOperationException("The MPEG systems stream has no framed representation.")
+                };
+                Stream = new(Stream.StreamIndex, Stream.Kind, Stream.CodecId, format, Stream.TimeBase,
+                    Stream.Configuration.Span, Stream.DisplayMatrix, index.Presentation?.Duration)
+                {
+                    PresentationOrigin = index.Presentation?.Start
+                };
+            }
+            return new(Stream.StreamIndex, null, null, new(index.Packets.Count, payloadBytes, index.Presentation?.Duration),
+                language, null, null, nominalFrameRate);
+        }
 
         private static long? Expand(long? raw, long? previous)
         {

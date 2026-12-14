@@ -37,6 +37,21 @@ namespace Mediana.Codecs.Hevc
                 Report(sequence.CompatibilityNotices);
                 return new VideoStreamMetadata([Describe(sequence, sequence.Level)]);
             }
+            if (stream.Format == StreamFormats.HevcAnnexBAccessUnit)
+            {
+                HevcConfiguration opening = HevcConfiguration.ReadAccessUnits(stream, new() { ValidationMode = validationMode });
+                if (opening.Sequences.Count == 0)
+                {
+                    return null;
+                }
+                List<VideoStreamConfiguration> descriptions = [];
+                foreach (SequenceParameters sequence in opening.Sequences.Values)
+                {
+                    Report(sequence.CompatibilityNotices);
+                    descriptions.Add(Describe(sequence, sequence.Level));
+                }
+                return new VideoStreamMetadata(descriptions);
+            }
             if (stream.Format != StreamFormats.Hevc) { return null; }
             HevcDecoderConfiguration record = HevcDecoderConfiguration.Read(stream.Configuration);
             if (record.ProfileSpace != 0 || !HevcSyntax.IsSupportedProfile(record.Profile, validationMode)) { return null; }

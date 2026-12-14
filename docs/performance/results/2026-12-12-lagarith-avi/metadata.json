@@ -1,0 +1,40 @@
+{
+  "builds": {
+    "baseline": {
+      "source_revision": "876aa12fe707e51171c45515cdb67514ebbde40a",
+      "executable_sha256": "d774135cab769d85e8cc9cd9380f1bc40f49243662396d7f28fc0f03d8d0888e"
+    },
+    "optimized": {
+      "source_revision": "8ab6b6f1781c079d9a9eead6422af47623a750a5",
+      "executable_sha256": "7a2686510bb2f431d799191015d2b1f26b0075b55ff9c45cd797e11f5fef9ada"
+    }
+  },
+  "target": "Linux x64 Release Native AOT",
+  "sdk": "11.0.100",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpus": [
+    4
+  ],
+  "input_storage": "tmpfs",
+  "output_storage": "tmpfs",
+  "reference": "FFmpeg 6.1.1 Lagarith",
+  "reference_threads": 1,
+  "process_repetitions": 3,
+  "run_orders": [
+    [
+      "alternative",
+      "baseline",
+      "mediana"
+    ],
+    [
+      "baseline",
+      "mediana",
+      "alternative"
+    ],
+    [
+      "mediana",
+      "alternative",
+      "baseline"
+    ]
+  ]
+}

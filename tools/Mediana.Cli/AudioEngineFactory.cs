@@ -3,6 +3,7 @@
 
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.Ac3;
+using Mediana.Codecs.Mp2;
 using Mediana.Codecs.Mp3;
 using Mediana.Codecs.Opus;
 using Mediana.Codecs.Vorbis;
@@ -10,6 +11,9 @@ using Mediana.Codecs.Flac;
 using Mediana.Codecs.Alac;
 using Mediana.Codecs.Dts;
 using Mediana.Codecs.Pcm;
+using Mediana.Codecs.G722;
+using Mediana.Codecs.G726;
+using Mediana.Codecs.G729;
 using Mediana.Containers.Mp4;
 using Mediana.Core;
 using Mediana.Formats.Audio;
@@ -42,9 +46,13 @@ namespace Mediana.Cli
             .AddAudioDecoder(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.MuLaw))
             .AddAudioDecoder(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.ImaAdpcm))
             .AddAudioDecoder(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.MicrosoftAdpcm))
+            .AddAudioDecoder(new G722DecoderFactory())
+            .AddAudioDecoder(new G726DecoderFactory())
+            .AddAudioDecoder(new G729DecoderFactory())
             .AddAudioDecoder(new AacDecoderFactory(MediaValidationMode.Compatible, ContainerEngineFactory.LogContainerWarning))
             .AddAudioDecoder(new Ac3DecoderFactory())
             .AddAudioDecoder(new Eac3DecoderFactory())
+            .AddAudioDecoder(new Mp2DecoderFactory())
             .AddAudioDecoder(new Mp3DecoderFactory())
             .AddAudioDecoder(new OpusDecoderFactory())
             .AddAudioDecoder(new VorbisDecoderFactory());

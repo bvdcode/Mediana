@@ -71,6 +71,53 @@ namespace Mediana.Execution
             }
         }
 
+        public async ValueTask<bool> ConfirmsOpeningOrderAsync(MediaTimestamp start, int depth, CancellationToken token)
+        {
+            if (source is not IIndexedPacketTimingReader timing || Count - position < depth)
+            {
+                return false;
+            }
+            if (gate is not null)
+            {
+                await gate.WaitAsync(token).ConfigureAwait(false);
+            }
+            try
+            {
+                IIndexedVideoPresentationReader? pictures = source as IIndexedVideoPresentationReader;
+                if (pictures is not null && (pictures.GetPresentationUnitCount(streamIndex) != Count ||
+                    !MatchesPicture(pictures, position - 1, start, token)))
+                {
+                    return false;
+                }
+                // A second sync picture could discard pending output before normal reordering releases it.
+                for (int offset = 0; offset < depth; offset++)
+                {
+                    long index = position + offset;
+                    ContainerPacketTiming next = timing.GetPacketTiming(streamIndex, index, token);
+                    if (next.IsKeyFrame is not false || next.PresentationTime is not MediaTimestamp timestamp ||
+                        timestamp.CompareTo(start) <= 0 || next.Duration is not { Value: > 0 })
+                    {
+                        return false;
+                    }
+                    if (pictures is not null && !MatchesPicture(pictures, index, timestamp, token))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            finally
+            {
+                gate?.Release();
+            }
+        }
+
+        private bool MatchesPicture(IIndexedVideoPresentationReader pictures, long index, MediaTimestamp timestamp, CancellationToken token)
+        {
+            ContainerVideoPresentationUnit unit = pictures.GetPresentationUnit(streamIndex, index, token);
+            return unit.PacketIndex == index && unit.OutputOrdinal == 0 && unit.PresentationTime == timestamp;
+        }
+
         public void Reposition(long nextPacketIndex)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(nextPacketIndex);

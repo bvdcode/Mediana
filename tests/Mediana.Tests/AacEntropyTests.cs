@@ -43,9 +43,9 @@ namespace Mediana.Tests
         public void SpectralTuplesReadSignsBeforeEscapeMagnitudes(int codebook, string codeword, int[] expected)
         {
             AacBitReader bits = new(Bytes(codeword + "10101"));
-            Span<int> tuple = stackalloc int[4];
-            int count = AacHuffman.ReadSpectrum(ref bits, codebook, tuple);
-            Assert.Equal(expected, tuple[..count].ToArray());
+            Span<int> tuple = stackalloc int[expected.Length];
+            AacHuffman.ReadSpectrum(ref bits, codebook, tuple);
+            Assert.Equal(expected, tuple.ToArray());
             Assert.Equal(21, bits.Read(5));
         }
 
@@ -81,23 +81,25 @@ namespace Mediana.Tests
                     VerifyCodewords(tree, codebook, child, codeword);
                     continue;
                 }
+                if (codebook != 0)
+                {
+                    VerifySpectralTuple(codebook, -child - 1, codeword);
+                    continue;
+                }
+                int expected = -child - 1 - 60;
                 for (int alignment = 0; alignment < 8; alignment++)
                 {
                     AacBitReader bits = new(Bytes(new string('1', alignment) + codeword + "10101"));
                     bits.Skip(alignment);
-                    Assert.Equal(-child - 1, AacHuffman.ReadSymbol(ref bits, codebook));
+                    Assert.Equal(expected, AacHuffman.ReadScaleFactor(ref bits));
                     Assert.Equal(alignment + codeword.Length, bits.Position);
                     Assert.Equal(21, bits.Read(5));
                 }
                 int padding = (8 - codeword.Length % 8) % 8;
                 AacBitReader tail = new(Bytes(new string('1', padding) + codeword));
                 tail.Skip(padding);
-                Assert.Equal(-child - 1, AacHuffman.ReadSymbol(ref tail, codebook));
+                Assert.Equal(expected, AacHuffman.ReadScaleFactor(ref tail));
                 Assert.Equal(0, tail.Remaining);
-                if (codebook != 0)
-                {
-                    VerifySpectralTuple(codebook, -child - 1, codeword);
-                }
             }
         }
 
@@ -150,10 +152,56 @@ namespace Mediana.Tests
             {
                 AacBitReader bits = new(Bytes(new string('1', alignment) + codeword + suffix + "10101"));
                 bits.Skip(alignment);
-                int count = AacHuffman.ReadSpectrum(ref bits, codebook, tuple);
-                Assert.Equal(expected, tuple[..count].ToArray());
+                AacHuffman.ReadSpectrum(ref bits, codebook, tuple[..dimensions]);
+                Assert.Equal(expected, tuple[..dimensions].ToArray());
                 Assert.Equal(21, bits.Read(5));
             }
+            int padding = (8 - (codeword.Length + suffix.Length) % 8) % 8;
+            AacBitReader tail = new(Bytes(new string('1', padding) + codeword + suffix));
+            tail.Skip(padding);
+            AacHuffman.ReadSpectrum(ref tail, codebook, tuple[..dimensions]);
+            Assert.Equal(expected, tuple[..dimensions].ToArray());
+            Assert.Equal(0, tail.Remaining);
+        }
+
+        [Theory]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(7)]
+        [InlineData(8)]
+        [InlineData(9)]
+        [InlineData(10)]
+        [InlineData(11)]
+        public void SignedTuplesRemainAlignedAcrossTheEntireBand(int codebook)
+        {
+            AacSpectralCodebook book = AacSpectralCodebook.Get(codebook);
+            int[] expected = new int[book.Dimensions << book.Dimensions];
+            for (int mask = 0; mask < (1 << book.Dimensions); mask++)
+            {
+                for (int i = 0; i < book.Dimensions; i++)
+                {
+                    int magnitude = book.MaximumSymbolMagnitude;
+                    expected[mask * book.Dimensions + i] = (mask & (1 << i)) == 0 ? magnitude : -magnitude;
+                }
+            }
+            byte[] encoded = new byte[128];
+            AacBitWriter writer = new(encoded);
+            AacHuffmanEncoder.Write(ref writer, codebook, expected);
+            AacBitReader reader = new(encoded);
+            AacBitReader band = reader.ReadSubstream(writer.Position);
+            int[] decoded = new int[expected.Length];
+            AacHuffman.ReadSpectrum(ref band, codebook, decoded);
+            Assert.Equal(0, band.Remaining);
+            Assert.Equal(expected, decoded);
+            int truncatedBits = writer.Position - 1;
+            Assert.Throws<InvalidDataException>(() => ReadTruncatedBand(encoded, codebook, expected.Length, truncatedBits));
+        }
+
+        private static void ReadTruncatedBand(byte[] encoded, int codebook, int length, int bitCount)
+        {
+            AacBitReader reader = new(encoded);
+            AacBitReader band = reader.ReadSubstream(bitCount);
+            AacHuffman.ReadSpectrum(ref band, codebook, new int[length]);
         }
 
         [Fact]
@@ -191,7 +239,7 @@ namespace Mediana.Tests
         private static void ReadEscape(string codeword)
         {
             AacBitReader bits = new(Bytes(codeword));
-            AacHuffman.ReadSpectrum(ref bits, 11, stackalloc int[4]);
+            AacHuffman.ReadSpectrum(ref bits, 11, stackalloc int[2]);
         }
 
         private static byte[] Bytes(string codeword)

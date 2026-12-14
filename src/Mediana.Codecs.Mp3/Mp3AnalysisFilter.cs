@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Transforms;
+
 namespace Mediana.Codecs.Mp3
 {
     internal static class Mp3AnalysisFilter
@@ -13,7 +15,7 @@ namespace Mediana.Codecs.Mp3
         {
             Span<double> subbands = stackalloc double[576];
             Span<double> summed = stackalloc double[64];
-            ReadOnlySpan<int> window = Mp3SynthesisWindow.Coefficients;
+            ReadOnlySpan<int> window = MpegAudioSynthesisWindow.Coefficients;
             for (int time = 0; time < 18; time++)
             {
                 history[..480].CopyTo(history[32..]);

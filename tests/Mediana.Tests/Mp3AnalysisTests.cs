@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.Mp3;
+using Mediana.Codecs.Transforms;
 
 namespace Mediana.Tests
 {
@@ -30,7 +31,7 @@ namespace Mediana.Tests
             {
                 Mp3AnalysisFilter.Process(input.AsSpan(block, 576), 1, 0, history, previous, spectrum);
                 Mp3HybridSynthesis.Process(spectrum, info, 48000, overlap, subbands);
-                Mp3PolyphaseSynthesis.Process(subbands, synthesis, ref position, output.AsSpan(block, 576), 1, 0);
+                MpegAudioSynthesis.Process(subbands, synthesis, ref position, output.AsSpan(block, 576), 1, 0);
             }
             double error = 0;
             double energy = 0;

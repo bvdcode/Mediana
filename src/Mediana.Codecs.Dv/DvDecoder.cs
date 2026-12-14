@@ -7,7 +7,7 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Dv
 {
-    internal class DvDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator) : IMediaCodec<MediaPacket, VideoFrame>
+    internal class DvDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator) : IIntraFrameVideoDecoder
     {
         private VideoFrame? output;
         private bool completed;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Aac
 {
     internal static class AacChannelParser
@@ -95,6 +97,7 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void ReadScales(ref AacBitReader bits, scoped AacChannelSyntax channel, int gain)
         {
             int scale = gain;
@@ -140,40 +143,45 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void ReadSpectrum(ref AacBitReader bits, scoped AacChannelSyntax channel, CancellationToken cancellationToken)
         {
             AacWindowInfo info = channel.Info;
             Span<int> quantized = channel.Quantized;
             ReadOnlySpan<byte> books = channel.Books;
-            Span<int> tuple = stackalloc int[4];
-            int firstWindow = 0;
+            ReadOnlySpan<int> bands = info.Bands;
+            int windowSize = info.WindowSize;
+            int offset = 0;
             for (int group = 0; group < info.Groups.Length; group++)
             {
-                for (int band = 0; band < info.MaxBands; band++)
+                int windows = info.Groups[group];
+                ReadOnlySpan<byte> groupBooks = books.Slice(group * 64, info.MaxBands);
+                for (int band = 0; band < groupBooks.Length; band++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    int codebook = books[group * 64 + band];
+                    int codebook = groupBooks[band];
                     if (codebook is 0 or 13 or 14 or 15)
                     {
                         continue;
                     }
-                    for (int window = 0; window < info.Groups[group]; window++)
+                    int start = offset + bands[band];
+                    if (windows == 1)
                     {
-                        int start = (firstWindow + window) * info.WindowSize + info.Bands[band];
-                        int end = (firstWindow + window) * info.WindowSize + info.Bands[band + 1];
-                        while (start < end)
+                        // Grouped short windows interleave bands. A single window has consecutive tuples.
+                        while (band + 1 < groupBooks.Length && groupBooks[band + 1] == codebook)
                         {
-                            int count = AacHuffman.ReadSpectrum(ref bits, codebook, tuple);
-                            if (count > end - start)
-                            {
-                                throw new InvalidDataException("The AAC spectral tuple crosses a band boundary.");
-                            }
-                            tuple[..count].CopyTo(quantized[start..]);
-                            start += count;
+                            band++;
                         }
                     }
+                    int end = offset + bands[band + 1];
+                    for (int window = 0; window < windows; window++)
+                    {
+                        AacHuffman.ReadSpectrum(ref bits, codebook, quantized[start..end]);
+                        start += windowSize;
+                        end += windowSize;
+                    }
                 }
-                firstWindow += info.Groups[group];
+                offset += windows * windowSize;
             }
         }
 

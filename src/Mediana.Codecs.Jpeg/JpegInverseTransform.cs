@@ -2,24 +2,42 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.Intrinsics.X86;
 using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.Jpeg
 {
-    internal static class JpegInverseTransform
+    internal readonly ref partial struct JpegInverseTransform(Span<double> scratch)
     {
+        internal const int WorkspaceSize = 64;
+        private readonly Span<double> workspace = scratch[..WorkspaceSize];
+
         private static readonly double[] BasisByFrequency = TransposeBasis();
 
-        internal static void Write(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
+        internal void Write(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
             Span<byte> output, int stride)
         {
-            if (!coefficients[1..64].ContainsAnyExcept(0))
+            if (!coefficients[8..64].ContainsAnyExcept(0))
             {
-                byte sample = Clamp((int)Math.Floor(coefficients[0] * (double)quantization[0] / 8 + 128.5));
-                for (int y = 0; y < 8; y++)
+                if (!coefficients[1..8].ContainsAnyExcept(0))
                 {
-                    output.Slice(y * stride, 8).Fill(sample);
+                    WriteConstant(coefficients[0] * quantization[0], output, stride, 8);
+                    return;
                 }
+                if (Avx2.IsSupported && Vector<double>.Count == 4)
+                {
+                    WriteRepeatedRow(coefficients, quantization, output, stride);
+                    return;
+                }
+            }
+            if (Avx2.IsSupported && Vector<double>.Count == 4)
+            {
+                WriteWide(coefficients, quantization, output, stride);
+                return;
+            }
+            if (Sse2.IsSupported && Vector<double>.Count == 2)
+            {
+                WritePairs(coefficients, quantization, output, stride);
                 return;
             }
             if (Vector.IsHardwareAccelerated)
@@ -30,11 +48,11 @@ namespace Mediana.Codecs.Jpeg
             WriteScalar(coefficients, quantization, output, stride);
         }
 
-        private static void WriteVector(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
+        private void WriteVector(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
             Span<byte> output, int stride)
         {
             int vectorsPerRow = 8 / Vector<double>.Count;
-            Span<Vector<double>> intermediate = stackalloc Vector<double>[8 * vectorsPerRow];
+            Span<Vector<double>> intermediate = MemoryMarshal.Cast<double, Vector<double>>(workspace);
             ReadOnlySpan<Vector<double>> basis = MemoryMarshal.Cast<double, Vector<double>>(BasisByFrequency);
             int activeRows = 0;
             for (int v = 0; v < 8; v++)
@@ -80,10 +98,10 @@ namespace Mediana.Codecs.Jpeg
             }
         }
 
-        private static void WriteScalar(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
+        private void WriteScalar(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
             Span<byte> output, int stride)
         {
-            Span<double> intermediate = stackalloc double[64];
+            Span<double> intermediate = workspace;
             for (int v = 0; v < 8; v++)
             {
                 for (int x = 0; x < 8; x++)

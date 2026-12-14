@@ -11,12 +11,13 @@ namespace Mediana.Codecs.H264
     internal class H264Decoder(int streamIndex, H264Configuration initialConfiguration,
         MediaBufferAllocator allocator, H264DecoderOptions options, VideoColorDescription? colorDescription = null,
         VideoAspectRatioDescription? aspectRatioDescription = null, Action<string>? warningHandler = null)
-        : IMediaCodec<MediaPacket, VideoFrame>, IVideoPresentationPrerollDecoder
+        : IMediaCodec<MediaPacket, VideoFrame>, IVideoPresentationPrerollDecoder, IIndexedVideoOpeningDecoder, ILiveVideoRestart
     {
         private readonly H264Configuration startupConfiguration = initialConfiguration;
         private H264Configuration configuration = initialConfiguration;
         private H264ReferenceBuffer references = new();
         private H264AuxiliaryDecoder? auxiliary;
+        private H264ColourPlaneDecoder? colourDecoder;
         private H264FrameQueue frames = new(allocator);
         private H264PictureOrderState order = new();
         private MediaTimestamp? presentationStart;
@@ -31,6 +32,10 @@ namespace Mediana.Codecs.H264
         private bool faulted;
         private bool disposed;
         private int busy;
+
+        int IIndexedVideoOpeningDecoder.OpeningLookaheadPackets => frames.HasReady ? 0 : frames.OpeningLookaheadPackets;
+
+        void IIndexedVideoOpeningDecoder.ReleaseOpeningFrame() => frames.ReleaseOpeningFrame();
 
         public void SetPresentationStart(MediaTimestamp start)
         {
@@ -83,7 +88,7 @@ namespace Mediana.Codecs.H264
                     frames.Drain();
                     references.Dispose();
                     references = new H264ReferenceBuffer();
-                    ReleaseAuxiliary();
+                    ReleaseAdditionalPlanes();
                     order = new H264PictureOrderState();
                 }
                 cancellationToken.ThrowIfCancellationRequested();
@@ -127,7 +132,7 @@ namespace Mediana.Codecs.H264
                 EnsureAvailable();
                 frames.Drain();
                 references.Dispose();
-                ReleaseAuxiliary();
+                ReleaseAdditionalPlanes();
                 inputCompleted = true;
                 succeeded = true;
             }
@@ -137,7 +142,28 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        public void Reset()
+        public bool PrepareRestart(MediaPacket packet, CancellationToken cancellationToken)
+        {
+            Enter();
+            try
+            {
+                EnsureAvailable();
+                if (packet.StreamIndex != streamIndex)
+                {
+                    throw new ArgumentException("The packet belongs to another stream.", nameof(packet));
+                }
+                H264AccessUnit unit = H264AccessUnitReader.Read(packet.Data, configuration, options, cancellationToken);
+                if (unit.Slices.Count != 0 && H264Nal.Type(unit.Slices[0].Span) == 5) { return true; }
+                configuration = unit.Configuration;
+                return false;
+            }
+            finally { Volatile.Write(ref busy, 0); }
+        }
+
+        public void Reset() => Reset(true);
+        public void ResetPictures() => Reset(false);
+
+        private void Reset(bool resetConfiguration)
         {
             Enter();
             try
@@ -145,11 +171,11 @@ namespace Mediana.Codecs.H264
                 ObjectDisposedException.ThrowIf(disposed, this);
                 frames.Dispose();
                 references.Dispose();
-                ReleaseAuxiliary();
+                ReleaseAdditionalPlanes();
                 frames = new H264FrameQueue(allocator);
                 references = new H264ReferenceBuffer();
                 order = new H264PictureOrderState();
-                configuration = startupConfiguration;
+                if (resetConfiguration) { configuration = startupConfiguration; }
                 presentationStart = null;
                 inputCompleted = false;
                 endStream = false;
@@ -171,7 +197,7 @@ namespace Mediana.Codecs.H264
                     disposed = true;
                     frames.Dispose();
                     references.Dispose();
-                    ReleaseAuxiliary();
+                    ReleaseAdditionalPlanes();
                 }
             }
             finally
@@ -182,7 +208,8 @@ namespace Mediana.Codecs.H264
 
         private void DecodePicture(H264AccessUnit unit, MediaPacket packet, CancellationToken cancellationToken)
         {
-            IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, cancellationToken);
+            IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, cancellationToken,
+                out H264ColourPlaneSlices? colourPlanes);
             H264SliceHeader header = slices[0].Header;
             H264SequenceExtension? extension = H264AuxiliaryDecoder.GetExtension(unit, header);
             string? reason = H264Support.GetUnsupportedReason(unit.Configuration, options.ValidationMode);
@@ -218,7 +245,7 @@ namespace Mediana.Codecs.H264
                 warningHandler?.Invoke("Ignored an inconsistent H.264 picture-timing display hint; presentation follows the coded picture structure and field order.");
                 reportedPictureTiming = true;
             }
-            if (extension is null && IsDiscardablePreroll(header, packet, presentation))
+            if (extension is null && colourPlanes is null && IsDiscardablePreroll(header, packet, presentation))
             {
                 foreach (H264SliceRegion slice in slices)
                 {
@@ -237,15 +264,8 @@ namespace Mediana.Codecs.H264
             bool queued = false;
             try
             {
-                if (extension is not null)
-                {
-                    auxiliary ??= new H264AuxiliaryDecoder(allocator, options);
-                    recoveredPadding |= auxiliary.Decode(unit, header, extension, picture, cancellationToken);
-                }
-                else if (auxiliary is not null)
-                {
-                    ReleaseAuxiliary();
-                }
+                recoveredPadding |= DecodeAdditionalPlanes(unit, picture, header, colourPlanes, extension, nextOrder.Current,
+                    gap, cancellationToken);
                 if (recoveredPadding && !reportedCabacPadding)
                 {
                     warningHandler?.Invoke("Ignored data after the H.264 CABAC slice terminator that does not form complete zero words.");
@@ -273,10 +293,45 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private void ReleaseAuxiliary()
+        private bool DecodeAdditionalPlanes(H264AccessUnit unit, H264Picture picture, H264SliceHeader header,
+            H264ColourPlaneSlices? colourPlanes, H264SequenceExtension? extension, H264PictureOrder pictureOrder,
+            H264FrameNumberGap gap, CancellationToken cancellationToken)
+        {
+            bool recovered = false;
+            if (colourPlanes is not null)
+            {
+                colourDecoder ??= new H264ColourPlaneDecoder(allocator, options);
+                recovered = colourDecoder.Decode(picture, colourPlanes, pictureOrder, gap, cancellationToken);
+            }
+            else if (colourDecoder is not null)
+            {
+                colourDecoder.Dispose();
+                colourDecoder = null;
+            }
+            if (extension is not null)
+            {
+                auxiliary ??= new H264AuxiliaryDecoder(allocator, options);
+                recovered |= auxiliary.Decode(unit, header, extension, picture, cancellationToken);
+            }
+            else if (auxiliary is not null)
+            {
+                auxiliary.Dispose();
+                auxiliary = null;
+            }
+            // The shared allocation can be published only once the optional alpha plane has been written.
+            if (colourPlanes is not null && colourDecoder is not null)
+            {
+                colourDecoder.Store(picture, colourPlanes, pictureOrder);
+            }
+            return recovered;
+        }
+
+        private void ReleaseAdditionalPlanes()
         {
             auxiliary?.Dispose();
             auxiliary = null;
+            colourDecoder?.Dispose();
+            colourDecoder = null;
         }
 
         private void ReportUnderstatedBufferLevel(H264SequenceParameterSet sequence)
@@ -328,6 +383,7 @@ namespace Mediana.Codecs.H264
                     faulted = true;
                     frames.Dispose();
                     references.Dispose();
+                    ReleaseAdditionalPlanes();
                 }
             }
             finally

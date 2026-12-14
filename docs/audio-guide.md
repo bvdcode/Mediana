@@ -5,6 +5,8 @@
 Open audio sessions, decode compressed audio and transform PCM through the public API. See [audio codec packages](packages.md#audio-codecs).
 
 - [Reading WAVE audio](#reading-wave-audio)
+- [G.722 payloads and WAVE](#g722-payloads-and-wave)
+- [G.729 speech and BIT](#g729-speech-and-bit)
 - [Reading AIFF audio](#reading-aiff-audio)
 - [Decoding AAC-LC](#decoding-aac-lc)
 - [Reading MP3 metadata, frames and pictures](#reading-mp3-metadata-frames-and-pictures)
@@ -61,6 +63,76 @@ It does not write a WAVE header. The output directory must exist; replacement of
 an existing file requires confirmation or explicit `--overwrite` / `-y`. See the [WAVE fixtures](../tests/Mediana.Tests/Data/Wave/README.md)
 for independent references and format definitions.
 
+## G.711 payloads and indexed audio
+
+`G711.ALaw` and `G711.MuLaw` encode signed PCM16 and decode codes to PCM16
+or normalized floats. Block operations take disjoint source and destination
+spans, preserve interleaving and write one output element per input element.
+
+```csharp
+G711 law = G711.MuLaw;
+byte[] codes = new byte[pcm16.Length];
+law.Encode(pcm16, codes);
+law.Decode(codes, pcm16);
+```
+
+`G711EncoderFactory(law, samplesPerPacket)` groups frames on the sample clock.
+Packet length counts samples per channel. Complete the input and drain the
+encoder to emit a short final packet. Register a `WaveCompressedAudioCodec`
+for the selected law to decode WAVE, AVI, AIFF-C, QuickTime and RTP audio.
+Dynamic PCMA and PCMU mappings use the negotiated rate and channel count.
+
+Use `PcmDecoderFactory` and `PcmStreamMetadataReader` for QuickTime sample
+blocks and MP4 `ipcm` and `fpcm`. The reader interprets the declared byte order,
+groups adjacent unit-duration samples on indexed tracks and retains the sample
+clock for seeks. Compatible mode can identify packed 24-bit `ipcm` mislabeled
+as 32-bit when fixed sample sizes and unit durations agree. The MP4 warning
+handler reports the correction. Strict mode rejects the conflict.
+
+## G.722 payloads and WAVE
+
+Register `G722DecoderFactory` alongside `WaveReaderFactory` to open 64 kbps
+G.722 RIFF/WAVE through the normal audio API. The decoder returns mono PCM16
+at 16 kHz. Register the same factory as a stream metadata reader to probe
+the decoded sample rate and channel layout.
+
+For packetized audio, `G722Configuration` selects 48, 56 or 64 kbps and the
+payload packing. Use `G722EncoderFactory` and `G722DecoderFactory` with
+the audio codec contracts, or `G722PayloadEncoder` and `G722PayloadDecoder`
+with caller-owned spans. Keep each codec instance for the consecutive packets
+of one stream. Supply the sample count or packet duration to trim a padded
+final code or packed byte.
+
+Standard G.722 RTP uses the default 64 kbps octet-aligned payload, with an
+8 kHz RTP clock for 16 kHz PCM. A 20 ms payload contains 160 bytes and
+decodes to 320 samples. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc/rfc3551#section-4.5.2)
+
+## G.729 speech and BIT
+
+Register `G729BitReaderFactory` and `G729DecoderFactory` to open G.192 BIT
+recordings with the common audio API. The decoder returns mono PCM16 at 8 kHz.
+Register `G729EncoderFactory` and `G729BitWriterFactory` to write 8 kbps G.729 BIT
+through `TranscodeAudioAsync`. Set `AudioTranscodeOptions.SampleRate` to 8000
+and `Channels` to 1 to prepare the input. The CLI selects these settings for
+BIT output.
+
+```sh
+mediana -i recording.wav speech.bit
+mediana -i speech.bit decoded.wav
+```
+
+For packetized speech, pass whole 10-byte G.729 or G.729 Annex A frames to
+`G729PayloadDecoder.Decode`, or register the same decoder with a stream described
+by `G729Speech.CreateStreamInfo`. Each frame covers 80 samples or 10 ms. Preserve
+the decoder instance across packets and use `Conceal` when the transport reports
+missing frames. `G729PayloadEncoder` accepts consecutive 80-sample PCM16 blocks
+and writes ten bytes per block. The audio encoder factory handles arbitrary input
+block sizes and flushes the 40-sample analysis lookahead on completion. It reports
+priming and final padding through `IAudioEncoderTiming`. BIT stores complete
+coded frames, so both counts are outside the file's metadata. The codec covers
+8 kbps speech and word-serial erasures. Annex B comfort-noise frames and other
+G.729 bitrates remain separate codec modes. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc/rfc3551#section-4.5.6)
+
 ## Reading AIFF audio
 
 `Mediana.Containers.Aiff` reads one `SSND` chunk from AIFF or AIFF-C, with exact
@@ -74,6 +146,7 @@ AIFF-C `NONE`, 16-bit `sowt`/`twos`, and big-endian `fl32`/`fl64`. Decoded integ
 storage is native-endian and left-aligned; signed 8-bit input becomes unsigned
 8-bit PCM. A positive integral sample rate must fit `AudioFormat`.
 
+AIFF-C `alaw` and `ulaw` use one octet per channel and sample.
 AIFF-C `ima4` uses one 34-byte packet per channel for 64 interleaved PCM16
 sample frames. The reader expands the COMM packet count into decoded samples.
 Register `AiffIma4Codec` as a stream metadata reader to inspect it without decoding.

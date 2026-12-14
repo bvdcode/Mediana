@@ -46,6 +46,34 @@ namespace Mediana.Codecs.H264
             return ReadActiveBin(ref bits, ref range, ref distance, ref context);
         }
 
+        internal void ReadIntraModes(ref H264BitReader bits, ref H264CabacContext predicted, ref H264CabacContext remaining,
+            scoped Span<H264IntraModeCode> modes)
+        {
+            EnsureActive();
+            int currentRange = range;
+            ulong currentDistance = distance;
+            try
+            {
+                for (int index = 0; index < modes.Length; index++)
+                {
+                    H264IntraModeCode value = H264IntraModeCode.UsePrediction;
+                    if (!ReadActiveBin(ref bits, ref currentRange, ref currentDistance, ref predicted))
+                    {
+                        int low = ReadActiveBin(ref bits, ref currentRange, ref currentDistance, ref remaining) ? 1 : 0;
+                        int middle = ReadActiveBin(ref bits, ref currentRange, ref currentDistance, ref remaining) ? 2 : 0;
+                        int high = ReadActiveBin(ref bits, ref currentRange, ref currentDistance, ref remaining) ? 4 : 0;
+                        value = new((byte)(low | middle | high));
+                    }
+                    modes[index] = value;
+                }
+            }
+            finally
+            {
+                range = currentRange;
+                distance = currentDistance;
+            }
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool ReadActiveBin(ref H264BitReader bits, ref int range, ref ulong distance,
             ref H264CabacContext context)

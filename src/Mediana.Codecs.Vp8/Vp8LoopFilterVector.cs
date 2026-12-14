@@ -33,10 +33,15 @@ namespace Mediana.Codecs.Vp8
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool Filter(ref Vp8LoopFilterSamples samples, int limit, int inner, int hev, bool macroblock, bool simple)
         {
             Vector128<short> separation = samples.Q0 - samples.P0;
             Vector128<short> outer = samples.P1 - samples.Q1;
+            if ((separation | outer) == Vector128<short>.Zero)
+            {
+                return false;
+            }
             Vector128<short> boundary = (Vector128.Abs(separation) << 1) + (Vector128.Abs(outer) >> 1);
             Vector128<short> enabled = Vector128.LessThanOrEqual(boundary, Vector128.Create((short)limit));
             if (enabled.ExtractMostSignificantBits() == 0)
@@ -112,6 +117,7 @@ namespace Mediana.Codecs.Vp8
         private static Vector128<short> Clamp(Vector128<short> value) =>
             Vector128.Min(Vector128.Max(value, Vector128.Create((short)-128)), Vector128.Create((short)127));
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vp8LoopFilterSamples ReadVertical(ReadOnlySpan<byte> pixels, int position, int stride)
         {
             ByteTranspose8x8.ReadColumns(pixels, position - 4, stride, out Vector128<byte> first,
@@ -129,6 +135,7 @@ namespace Mediana.Codecs.Vp8
             };
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vp8LoopFilterSamples ReadHorizontal(ReadOnlySpan<byte> pixels, int position, int stride, bool simple)
         {
             return new()
@@ -144,6 +151,7 @@ namespace Mediana.Codecs.Vp8
             };
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WriteHorizontal(Span<byte> pixels, int position, int stride, in Vp8LoopFilterSamples samples,
             bool macroblock, bool simple)
         {

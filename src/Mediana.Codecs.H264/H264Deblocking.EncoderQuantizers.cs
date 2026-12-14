@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
 {
@@ -29,8 +28,7 @@ namespace Mediana.Codecs.H264
             Span<byte> horizontal = strengths[16..];
             Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[52];
             Span<ushort> chromaQps = stackalloc ushort[52];
-            FillProgressiveThresholds(picture, header, thresholds, chromaQps);
-            bool weakKernel = Sse2.IsSupported;
+            FillThresholds(picture, header, thresholds, chromaQps);
             Span<byte> luma = picture.Plane(0);
             Span<byte> blue = picture.Plane(1);
             Span<byte> red = picture.Plane(2);
@@ -55,16 +53,16 @@ namespace Mediana.Codecs.H264
                         {
                             verticalFields.CopyTo(vertical);
                             horizontalFields.CopyTo(horizontal);
-                            ApplyProgressivePlane(luma, stride, y * stride + column * 16, false, 4,
-                                qp, leftQp, topQp, vertical, horizontal, thresholds, weakKernel);
+                            ApplyRasterPlane(luma, stride, y * stride + column * 16, 1, 1, 4,
+                                qp, leftQp, topQp, vertical, horizontal, thresholds, byte.MaxValue);
                             int origin = y / 2 * chromaStride + column * 8;
                             int chroma = chromaQps[qp];
                             int leftChroma = chromaQps[leftQp];
                             int topChroma = chromaQps[topQp];
-                            ApplyProgressivePlane(blue, chromaStride, origin, true, 4, chroma & 255, leftChroma & 255,
-                                topChroma & 255, vertical, horizontal, thresholds, weakKernel);
-                            ApplyProgressivePlane(red, chromaStride, origin, true, 4, chroma >> 8, leftChroma >> 8,
-                                topChroma >> 8, vertical, horizontal, thresholds, weakKernel);
+                            ApplyRasterPlane(blue, chromaStride, origin, 2, 2, 4, chroma & 255, leftChroma & 255,
+                                topChroma & 255, vertical, horizontal, thresholds, byte.MaxValue);
+                            ApplyRasterPlane(red, chromaStride, origin, 2, 2, 4, chroma >> 8, leftChroma >> 8,
+                                topChroma >> 8, vertical, horizontal, thresholds, byte.MaxValue);
                         }
                     }
                     above[column] = left = current;

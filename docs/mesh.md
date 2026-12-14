@@ -68,6 +68,12 @@ Internal reader results transfer their final arrays without another complete
 vertex/index/normal copy. Its memory views are read-only by contract. A mesh can
 be reused by concurrent renders with independent camera and material options.
 
+For a turntable, set `Framing = MeshFraming.BoundingSphere` and vary
+`ModelRotation`. The center of the indexed model's bounding box stays at
+the center of the image. The distance to the farthest referenced vertex
+sets a constant scale for the view and shadow map across all orientations.
+The default `MeshFraming.ProjectedBounds` fits each pose individually.
+
 3MF selection is explicit:
 
 ```csharp
@@ -210,6 +216,8 @@ acceptance remains in the
 
 CPU, memory and exact-output comparisons with the source renderer are recorded in
 [Mesh performance](mesh-performance.md).
+The [Spot turntable benchmark](../benchmarks/Mediana.MeshBenchmarks/README.md)
+measures full-frame throughput and provides a rendered animation.
 
 The [3MF Core specification](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md)
 defines model relationships and content types. The

@@ -24,6 +24,14 @@ namespace Mediana.Core.Memory
             return result;
         }
 
+        /// <summary>Transfers a written prefix and keeps the full capacity charged to the budget.</summary>
+        internal MediaBuffer Publish(int length)
+        {
+            MediaBuffer result = new(GetStorage(), length);
+            storage = null;
+            return result;
+        }
+
         public void Dispose() => Interlocked.Exchange(ref storage, null)?.Release();
 
         private SharedMediaBuffer GetStorage() =>

@@ -5,7 +5,7 @@ namespace Mediana.Containers.Mp4
 {
     internal static class Mp4SoundDescriptionHeader
     {
-        public static (ushort Version, int Length, int Channels, int SampleRate) Read(ReadOnlySpan<byte> data, bool linearPcm = false)
+        public static (ushort Version, int Length, int Channels, int SampleRate) Read(ReadOnlySpan<byte> data, bool sampleBlocks = false)
         {
             Mp4Binary.Range(data, 0, 28);
             ushort version = Mp4Binary.UInt16(data, 8);
@@ -23,21 +23,17 @@ namespace Mediana.Containers.Mp4
                     break;
                 case 1:
                     ushort compressionId = Mp4Binary.UInt16(data, 20);
-                    if (!linearPcm && compressionId != 0xfffe)
+                    if (!sampleBlocks && compressionId != 0xfffe)
                     {
                         throw new NotSupportedException("QuickTime compressed audio requires redefined sample tables (compression ID -2).");
                     }
-                    if (linearPcm && compressionId is not (0 or 0xffff))
+                    if (sampleBlocks && compressionId is not (0 or 0xffff))
                     {
-                        throw new NotSupportedException("QuickTime sowt version 1 requires a constant-rate sound description.");
+                        throw new NotSupportedException("QuickTime version 1 sample blocks require a constant-rate sound description.");
                     }
                     break;
                 case 2:
-                    if (linearPcm)
-                    {
-                        throw new NotSupportedException("QuickTime sowt uses a version 0 or 1 sound description.");
-                    }
-                    return ReadVersion2(data);
+                    return ReadVersion2(data, sampleBlocks);
                 default:
                     throw new NotSupportedException($"QuickTime sound sample description version {version} is not supported.");
             }
@@ -50,7 +46,7 @@ namespace Mediana.Containers.Mp4
             return (version, length, channels, (int)(rate >> 16));
         }
 
-        private static (ushort Version, int Length, int Channels, int SampleRate) ReadVersion2(ReadOnlySpan<byte> data)
+        private static (ushort Version, int Length, int Channels, int SampleRate) ReadVersion2(ReadOnlySpan<byte> data, bool sampleBlocks)
         {
             if (Mp4Binary.UInt16(data, 16) != 3 || Mp4Binary.UInt16(data, 18) != 16 ||
                 Mp4Binary.UInt16(data, 20) != 0xfffe || Mp4Binary.UInt16(data, 22) != 0 ||
@@ -62,7 +58,7 @@ namespace Mediana.Containers.Mp4
             {
                 throw new NotSupportedException("The QuickTime version 2 sound structure size is not supported.");
             }
-            if (Mp4Binary.UInt32(data, 48) != 0 || Mp4Binary.UInt32(data, 52) != 0 || Mp4Binary.UInt32(data, 56) != 0)
+            if (!sampleBlocks && (Mp4Binary.UInt32(data, 48) != 0 || Mp4Binary.UInt32(data, 52) != 0 || Mp4Binary.UInt32(data, 56) != 0))
             {
                 throw new NotSupportedException("QuickTime variable-rate MPEG audio requires zero PCM flags and constant packet-byte count.");
             }

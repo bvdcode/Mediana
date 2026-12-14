@@ -7,7 +7,7 @@
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
 | <a id="mp1"></a>`mp1` | MPEG Audio — MPEG-1/2 Layer I | .mp1 | D □ · E □ | B | [mpeg-audio](sources.md#mpeg-audio) | — |
-| <a id="mp2"></a>`mp2` | MPEG Audio — MPEG-1/2 Layer II | .mp2 | D □ · E □ | B | [mpeg-audio](sources.md#mpeg-audio) | — |
+| <a id="mp2"></a>`mp2` | MPEG Audio — MPEG-1/2 Layer II | .mp2 .mpg .ts | D ◐ · E □ | B | Managed indexed-bitrate decoding with CRC and joint stereo. Raw streams support indexed seeking with synthesis preroll. [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="mp3-mpeg1"></a>`mp3-mpeg1` | MP3 — MPEG-1 Layer III | .mp3 | D ◐ · E □ | A | Decoder covers mono/stereo/joint stereo; managed mono/stereo Layer III encoding and MP3 file output. [mpeg-audio](sources.md#mpeg-audio) | [Audio codec and processing performance (2)](../performance/audio.md#mp3-long) |
 | <a id="mp3-mpeg2"></a>`mp3-mpeg2` | MP3 — MPEG-2 Layer III lower sampling rates | .mp3 | D ◐ · E □ | A | [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="mp3-mpeg25"></a>`mp3-mpeg25` | MP3 — MPEG-2.5 Layer III extension | .mp3 | D ◐ · E □ | B | Widely used non-ISO extension; track it separately from MPEG-2. [mpeg-audio](sources.md#mpeg-audio), [discovery](sources.md#discovery) | — |

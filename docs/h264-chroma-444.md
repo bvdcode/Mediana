@@ -1,14 +1,14 @@
 # H.264 4:4:4 decoding
 
-`H264DecoderFactory` decodes 8-, 9-, 10- and 14-bit 4:4:4 I/P/B pictures through the
+`H264DecoderFactory` decodes 4:4:4 I/P/B pictures at 8 through 14 bits per sample through the
 same video-session API as 4:2:0 and 4:2:2. CABAC, CAVLC, intra 4×4/8×8/16×16,
 inter 4×4/8×8 transforms, cropped dimensions, multiple slices and MBAFF use the
 shared reconstruction pipeline with SPS/PPS scaling lists.
 
-Y/Cb/Cr output uses `VideoPixelFormat.Yuv444P8`, `Yuv444P9`, `Yuv444P10` or `Yuv444P14`.
-Matrix coefficient zero selects RGB sample interpretation and G/B/R plane
-order (`GbrP8`, `GbrP9`, `GbrP10` or `GbrP14`). Samples above eight bits occupy the low
-bits of native-endian 16-bit words.
+Y/Cb/Cr output uses full-resolution planar YUV, for example
+`VideoPixelFormat.Yuv444P12` at 12 bits. Matrix coefficient zero selects RGB
+sample interpretation and G/B/R plane order, such as `GbrP12`. Samples above
+eight bits occupy the low bits of native-endian unsigned 16-bit words.
 Each plane has the full coded dimensions. Published frames retain the decoded
 picture allocation without a second image-sized copy.
 
@@ -18,6 +18,22 @@ DC flags and CABAC states. H.264 tables 9-25 through 9-33 repeat initialization
 pairs from the existing contexts; the initialized states are copied and then
 adapt independently. Filtering reuses the corresponding luma boundary strength
 and applies the full-resolution filter to all three planes.
+
+## Separate colour planes
+
+For `separate_colour_plane_flag = 1`, the decoder groups slices by
+`colour_plane_id` within an access unit. Each plane has its own macroblock
+addresses, motion data, reference pictures and quantization matrices. All
+three use luma sample precision. Reconstruction writes directly into the
+corresponding part of the output buffer. A missing plane, a reserved plane ID
+or an inconsistent picture header invalidates the picture.
+
+Nine [JM reference sequences](https://github.com/bisforboman/ManagedCodecs/tree/e3bdd6297e0865e8afda5e671d3b2cafcbd3e959/samples/jm-ref)
+exercise 8/10-bit decoding, CABAC, CAVLC, MBAFF, PAFF, long-term references,
+per-plane QP and scaling matrices. All 90 visible images and 90 reverse seeks
+match the supplied frame checksums and the MP4 presentation times in JIT
+and Linux x64 Native AOT. Annex B tests also check plane reordering and
+independent prediction from the preceding picture.
 
 ## Independent verification
 
@@ -37,8 +53,7 @@ The fixture construction and reference hashes are recorded in
 [the fixture notes](../tests/Mediana.Tests/Data/Mp4/chroma-444.md).
 The [ITU 14-bit comparison](performance/results/2026-12-06-avc-itu-444-14bit/README.md)
 covers full 1080p RGB streams. Synthetic intra PCM pictures verify 14-bit
-publication of both RGB and YUV samples. Separate colour planes and transform
-bypass remain unsupported.
+publication of both RGB and YUV samples. Transform bypass remains unsupported.
 The [FATE 9-bit comparison](performance/results/2026-12-06-avc-fate-9bit/README.md)
 verifies complete 4:4:4 CAVLC reconstruction.
 

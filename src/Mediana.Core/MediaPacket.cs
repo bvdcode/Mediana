@@ -17,9 +17,7 @@ namespace Mediana.Core
         {
             ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
             ArgumentNullException.ThrowIfNull(buffer);
-            presentationTime?.TimeBase.Validate();
-            decodeTime?.TimeBase.Validate();
-            duration?.TimeBase.Validate();
+            ValidateTiming(presentationTime, decodeTime, duration);
             StreamIndex = streamIndex;
             PresentationTime = presentationTime;
             DecodeTime = decodeTime;
@@ -40,6 +38,28 @@ namespace Mediana.Core
                     payload.Dispose();
                 }
             }
+        }
+
+        /// <summary>Transfers the written prefix directly from an exclusive producer.</summary>
+        internal MediaPacket(int streamIndex, WritableMediaBuffer buffer, int payloadLength,
+            MediaTimestamp presentationTime, bool isKeyFrame, MediaTimestamp? decodeTime = null, MediaDuration? duration = null)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
+            ValidateTiming(presentationTime, decodeTime, duration);
+            StreamIndex = streamIndex;
+            PresentationTime = presentationTime;
+            DecodeTime = decodeTime;
+            Duration = duration;
+            IsKeyFrame = isKeyFrame;
+            this.buffer = buffer.Publish(payloadLength);
+        }
+
+        private static void ValidateTiming(MediaTimestamp? presentationTime,
+            MediaTimestamp? decodeTime, MediaDuration? duration)
+        {
+            presentationTime?.TimeBase.Validate();
+            decodeTime?.TimeBase.Validate();
+            duration?.TimeBase.Validate();
         }
 
         public int StreamIndex { get; }

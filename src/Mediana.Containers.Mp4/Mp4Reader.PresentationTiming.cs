@@ -8,7 +8,8 @@ namespace Mediana.Containers.Mp4
     public partial class Mp4Reader
     {
         /// <summary>Resolves the sample's presentation interval without reading encoded bytes.
-        /// Reordered tracks lazily sort bounded sample metadata; duplicate composition times have unknown intervals.
+        /// Tracks with reordering check for uniform presentation intervals before sorting sample metadata on demand.
+        /// Duplicate composition times have unknown intervals.
         /// The last displayed sample keeps its decode duration. Raw packet/sample durations remain unchanged.</summary>
         public MediaDuration? GetPresentationDuration(int streamIndex, long packetIndex,
             CancellationToken cancellationToken = default)

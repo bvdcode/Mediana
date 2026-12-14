@@ -44,7 +44,9 @@ namespace Mediana.Codecs.H264
 
         internal static VideoPixelFormat? ReadPixelFormat(H264SequenceParameterSet sequence, int alphaBitDepth = 0)
         {
-            VideoPixelFormat? pixels = ReadColorPixelFormat(sequence);
+            VideoPixelFormat? pixels = sequence.LumaBitDepth is >= 8 and <= 14
+                ? H26xPixelFormats.Uniform(sequence.ChromaFormat, sequence.LumaBitDepth, sequence.Vui?.MatrixCoefficients)
+                : null;
             if (alphaBitDepth == 0)
             {
                 return pixels;
@@ -60,27 +62,6 @@ namespace Mediana.Codecs.H264
                     planar.BitDepth, planar.HorizontalSubsampling, planar.VerticalSubsampling, alphaBitDepth, planar.ChromaBitDepth)
             };
         }
-
-        private static VideoPixelFormat? ReadColorPixelFormat(H264SequenceParameterSet sequence) =>
-            (sequence.ChromaFormat, sequence.LumaBitDepth) switch
-            {
-                (0, >= 8 and <= 14) => VideoPixelFormat.GetGray(sequence.LumaBitDepth),
-                (1, 8) => VideoPixelFormat.Yuv420P8,
-                (2, 8) => VideoPixelFormat.Yuv422P8,
-                (1, 9) => VideoPixelFormat.Yuv420P9,
-                (2, 9) => VideoPixelFormat.Yuv422P9,
-                (1, 10) => VideoPixelFormat.Yuv420P10,
-                (2, 10) => VideoPixelFormat.Yuv422P10,
-                (3, 8) when sequence.Vui?.MatrixCoefficients == 0 => VideoPixelFormat.GbrP8,
-                (3, 9) when sequence.Vui?.MatrixCoefficients == 0 => VideoPixelFormat.GbrP9,
-                (3, 10) when sequence.Vui?.MatrixCoefficients == 0 => VideoPixelFormat.GbrP10,
-                (3, 14) when sequence.Vui?.MatrixCoefficients == 0 => VideoPixelFormat.GbrP14,
-                (3, 8) => VideoPixelFormat.Yuv444P8,
-                (3, 9) => VideoPixelFormat.Yuv444P9,
-                (3, 10) => VideoPixelFormat.Yuv444P10,
-                (3, 14) => VideoPixelFormat.Yuv444P14,
-                _ => null
-            };
 
         internal static SampleAspectRatio? ReadSampleAspectRatio(H264VuiParameters? vui) =>
             vui is { AspectRatioWidth: > 0, AspectRatioHeight: > 0 }

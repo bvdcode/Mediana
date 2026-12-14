@@ -8,6 +8,26 @@ namespace Mediana.Codecs.Mpeg2
         private static ReadOnlySpan<byte> Prefix => [0, 0, 1];
         private ReadOnlySpan<byte> remaining = data;
 
+        public static StartCodeUnitKind Classify(ReadOnlySpan<byte> unit) => unit[0] switch
+        {
+            0x00 => StartCodeUnitKind.Picture,
+            0xb3 or 0xb8 => StartCodeUnitKind.NextPicturePrefix,
+            _ => StartCodeUnitKind.Other
+        };
+
+        public static bool IsBidirectionalPicture(ReadOnlySpan<byte> data)
+        {
+            Mpeg2StartCodes units = new(data);
+            while (units.TryRead(out byte code, out ReadOnlySpan<byte> payload))
+            {
+                if (code == 0)
+                {
+                    return payload.Length >= 2 && (payload[1] >> 3 & 7) == (int)Mpeg2PictureKind.Bidirectional;
+                }
+            }
+            return false;
+        }
+
         public bool TryRead(out byte code, out ReadOnlySpan<byte> payload)
         {
             code = 0;

@@ -13,7 +13,8 @@ namespace Mediana.Tests
     internal static class H264MetadataTestInput
     {
         public static byte[] Sequence(int id = 0, int widthMbs = 4, int heightMapUnits = 3, bool frameOnly = true,
-            int profile = 66, int chroma = 1, int depth = 8, string? vui = null, int constraints = 0, int level = 10)
+            int profile = 66, int chroma = 1, int depth = 8, string? vui = null, int constraints = 0, int level = 10,
+            bool separateColourPlane = false)
         {
             string bits = Convert.ToString(profile, 2).PadLeft(8, '0') + " " + Convert.ToString(constraints, 2).PadLeft(8, '0')
                 + " " + Convert.ToString(level, 2).PadLeft(8, '0') + " " + H264TestBits.Ue(id);
@@ -22,7 +23,7 @@ namespace Mediana.Tests
                 bits += H264TestBits.Ue(chroma);
                 if (chroma == 3)
                 {
-                    bits += "0";
+                    bits += separateColourPlane ? "1" : "0";
                 }
                 bits += H264TestBits.Ue(depth - 8) + H264TestBits.Ue(depth - 8) + "00";
             }

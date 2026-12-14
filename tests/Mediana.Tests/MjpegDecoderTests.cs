@@ -53,6 +53,58 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task CompleteRgbaOutputIsIndependentOfPriorRentalContents()
+        {
+            using CountingMemoryPool pool = new(fill: 0xA5);
+            MediaBufferAllocator allocator = new(1024 * 1024, pool);
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new MjpegDecoderFactory().Create(Stream(), allocator);
+            string root = Path.Combine(AppContext.BaseDirectory, "Data", "Jpeg");
+            foreach (string name in new[] { "adobe-rgb", "l-s0-1x1", "progressive-rgb-s0-16x16" })
+            {
+                byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(root, name + ".jpg"));
+                using MediaPacket packet = Packet(bytes);
+                using IMediaCodec<MediaPacket, VideoFrame> reference = new MjpegDecoderFactory().Create(Stream(), new(1024 * 1024));
+                Assert.Equal(CodecInputStatus.Accepted, reference.TrySend(packet));
+                Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+                using VideoFrame expected = reference.Receive().Value;
+                using VideoFrame actual = decoder.Receive().Value;
+                Assert.True(actual.Data.Span.SequenceEqual(expected.Data.Span));
+            }
+            Assert.Equal(pool.Rentals, pool.Returns);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void TablesAreDefinedByEachPictureEvenAfterChangingCodeLengthsOrReset()
+        {
+            byte[] normal = JpegTestData.Image();
+            int dht = JpegTestData.Find(normal, 196);
+            int scan = JpegTestData.Find(normal, 218);
+            byte[] missing = [.. normal.AsSpan(0, dht), .. normal.AsSpan(scan)];
+            byte[] longer = normal.ToArray();
+            longer[dht + 5] = 0;
+            longer[dht + 6] = 1;
+            longer[^3] = 0b00011111;
+            byte[] undefined = longer.ToArray();
+            undefined[^3] = 0b01011111;
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new MjpegDecoderFactory().Create(Stream(), allocator);
+            foreach (byte[] input in new[] { normal, longer, longer, normal })
+            {
+                using MediaPacket packet = Packet(input);
+                Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+                using VideoFrame frame = decoder.Receive().Value;
+                Assert.Equal(new byte[] { 128, 128, 128, 255 }, frame.Data.ToArray());
+            }
+            using MediaPacket invalid = Packet(undefined);
+            Assert.Contains("undefined Huffman code", Assert.Throws<InvalidDataException>(() => decoder.TrySend(invalid)).Message);
+            decoder.Reset();
+            using MediaPacket absent = Packet(missing);
+            Assert.Contains("undefined Huffman table", Assert.Throws<InvalidDataException>(() => decoder.TrySend(absent)).Message);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public void FailureResetCancellationAndHeaderInspectionKeepStorageAndStateConsistent()
         {
             MediaBufferAllocator allocator = new(1024 * 1024);

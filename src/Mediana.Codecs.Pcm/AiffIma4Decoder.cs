@@ -11,7 +11,7 @@ using Mediana.Formats.Audio;
 namespace Mediana.Codecs.Pcm
 {
     internal class AiffIma4Decoder(int streamIndex, AiffIma4Configuration configuration, MediaBufferAllocator allocator,
-        int maxSamplesPerFrame) : PcmPacketDecoder(streamIndex, maxSamplesPerFrame)
+        int maxSamplesPerFrame) : AudioPacketDecoder(streamIndex, maxSamplesPerFrame)
     {
         private readonly ImaAdpcmPredictor[] predictors = new ImaAdpcmPredictor[configuration.Format.Channels.Count];
 
@@ -63,8 +63,8 @@ namespace Mediana.Codecs.Pcm
             }
             foreach (byte codes in source[sizeof(short)..])
             {
-                destination[offset] = predictor.Decode4(codes & 15);
-                destination[offset + stride] = predictor.Decode4(codes >> 4);
+                destination[offset] = predictor.DecodeApple(codes & 15);
+                destination[offset + stride] = predictor.DecodeApple(codes >> 4);
                 offset += 2 * stride;
             }
         }

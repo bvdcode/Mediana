@@ -1,0 +1,355 @@
+# Live camera input
+
+## Motion JPEG over HTTP
+
+Reference `Mediana.Streaming.Http` to read a `multipart/x-mixed-replace` response
+as a single MJPEG track. Each packet contains an independent JPEG picture.
+For decoded RGBA frames, reference `Mediana` and `Mediana.Codecs.Jpeg` as well.
+
+```csharp
+using Mediana;
+using Mediana.Codecs.Jpeg;
+using Mediana.Core.Memory;
+using Mediana.Core.Video;
+using Mediana.Streaming.Http;
+
+MediaEngine engine = new MediaEngineBuilder().AddVideoDecoder(new MjpegDecoderFactory()).Build();
+MediaBufferAllocator allocator = new(bufferBudgetBytes);
+MjpegHttpOptions options = new()
+{
+    Client = httpClient,
+    StallTimeout = TimeSpan.FromSeconds(10),
+    WarningHandler = onWarning
+};
+await using MjpegHttpReader camera = await MjpegHttpReader.OpenAsync(address, allocator, options, cancellationToken);
+await using VideoSession video = engine.OpenVideo(camera, allocator);
+while (await video.ReadFrameAsync(cancellationToken) is VideoFrame frame)
+{
+    using (frame)
+    {
+        await displayAsync(frame, cancellationToken);
+    }
+}
+```
+
+Use the same allocator for input and decoding. An open video session owns its
+reader. The outer disposal also covers failure to open the session. Call
+`camera.ReadPacketAsync` directly instead of opening a video session to keep
+the JPEG bytes. Dispose each packet after use. Only one read may be pending.
+
+The reader owns the HTTP response. A supplied `HttpClient` stays caller-owned
+and can supply credentials and transport settings. For an existing HTTP body
+use `MjpegHttpReader.Open(body, contentType, allocator, options)`. Keep that
+stream open until the reader is disposed. The stream must support cancellation
+of asynchronous reads for timeouts to interrupt stalled input.
+
+- With a part length, the reader returns the picture as soon as the payload
+  arrives. Without a length it waits for the next multipart delimiter.
+- The first picture starts at zero. Subsequent timestamps follow monotonic
+  arrival time at the reader. Set `FrameRate` for a recording with a known
+  constant cadence. This also supplies packet durations.
+- `StallTimeout` applies separately to connection setup through response headers
+  and to each complete picture. The default is infinite. After a timeout,
+  interrupted read or malformed stream, dispose the reader before reconnecting.
+- `MaxHeaderBytes` and `MaxFrameBytes` can bound the header sections and each
+  body. A declared large length alone does not reserve the whole frame.
+- Compatible validation reports recovered boundary declarations, bare LF,
+  skipped non-JPEG parts and missing terminal delimiters to `WarningHandler`.
+  Use `MediaValidationMode.Strict` to reject these deviations. Truncated
+  payloads, conflicting lengths and JPEG decoding errors remain errors.
+
+## Linear PCM over RTP and RTSP
+
+`RtspReader` accepts L16 over interleaved TCP and unicast UDP. Static RTP/AVP
+payloads 10 and 11 carry 44.1 kHz stereo and mono respectively. For a dynamic
+payload the SDP mapping sets the sample rate and channel count, for example
+`a=rtpmap:112 L16/48000/2`. Register the PCM decoder from `Mediana.Codecs.Pcm`.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddAudioDecoder(new PcmDecoderFactory())
+    .Build();
+await using RtspReader source = await RtspReader.OpenAsync(address, allocator,
+    new RtspReaderOptions { Transport = RtspTransport.UnicastUdp }, cancellationToken);
+await using AudioSession audio = engine.OpenAudio(source, allocator, cancellationToken: cancellationToken);
+using AudioFrame? frame = await audio.ReadFrameAsync(cancellationToken);
+```
+
+For direct RTP use `RtpAudioDepacketizerFactory` with `RtpTrackReceiver`.
+`RtpPayloadDescription.GetStaticMapping` resolves static assignments for a
+given media kind. The receiver converts big-endian wire samples to native
+interleaved signed PCM16. A packet and its decoded frame share sample storage.
+Dispose each independently. The channel labels in `frame.Format.Channels`
+follow the RTP order or the negotiated RFC 3190 `channel-order`.
+`RtpL16Format.HasCdPreEmphasis` reports signalled 50/15 µs pre-emphasis.
+The samples retain that emphasis.
+
+To send audio, construct `RtpL16Packetizer` from a live signed PCM16 frame or
+an interleaved `ReadOnlySpan<short>` and channel count in the negotiated order.
+Keep the source alive until the last payload is sent. Pass the space after the
+RTP header to `TryWritePayload`. Each successful call writes whole channel
+groups. Send the returned byte count, increment the sequence number once
+and advance the RTP timestamp by the returned samples per channel, modulo
+2³². The caller supplies the header and transport.
+
+For raw PCM outside RTP, `Mediana.Formats.Audio.Pcm16` converts signed
+samples to and from big-endian or little-endian bytes in caller-owned spans.
+
+## HEVC over RTP and RTSP
+
+`RtspReader` accepts `H265/90000` over interleaved TCP and unicast UDP.
+Register `HevcDecoderFactory` from `Mediana.Codecs.Hevc` to decode pictures.
+Register `HevcStreamMetadataReader` when opening metadata is required.
+A track that supplies its parameter sets only in the media stream can be
+opened before its dimensions are known.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddVideoDecoder(new HevcDecoderFactory())
+    .AddStreamMetadataReader(new HevcStreamMetadataReader())
+    .Build();
+await using RtspReader camera = await RtspReader.OpenAsync(address, allocator,
+    new RtspReaderOptions { Transport = RtspTransport.InterleavedTcp }, cancellationToken);
+await using VideoSession video = engine.OpenVideo(camera, allocator, cancellationToken: cancellationToken);
+using VideoFrame? picture = await video.ReadFrameAsync(cancellationToken);
+```
+
+For ordered RTP datagrams use `RtpHevcDepacketizerFactory` with
+`RtpTrackReceiver`. Read the receiver after each push. Each returned
+`MediaPacket` owns one complete `StreamFormats.HevcAnnexBAccessUnit` with
+a 90 kHz presentation clock. Dispose it when finished. The optional opening
+configuration contains Annex B NAL units from the SDP parameters
+`sprop-vps`, `sprop-sps`, `sprop-pps` and `sprop-sei`. Parameter sets may
+also be transmitted in-band. The decoder needs the referenced SPS and PPS
+before the first slice that uses them.
+
+The receiver implements [RFC 7798](https://www.rfc-editor.org/rfc/rfc7798)
+single-stream transmission in decoding order (`tx-mode=SRST`,
+`sprop-max-don-diff=0`). It handles single NAL units, aggregation packets,
+fragmentation units and PACI encapsulation. The marker ends an access unit.
+Loss within an access unit discards the damaged picture. Pictures resume
+at a base-layer BLA, IDR or CRA picture.
+
+To transmit encoded HEVC, pass one access unit and the width of its NAL
+length fields to `RtpHevcPacketizer`. Use zero for Annex B. For MP4 or
+Matroska, obtain `LengthSize` from `HevcDecoderConfiguration.Read` and
+signal the matching parameter sets in SDP or supply them in-band.
+
+```csharp
+RtpHevcPacketizer sender = new(packet.Data, lengthSize);
+while (sender.TryWritePayload(payloadBuffer, out int written, out bool marker))
+{
+    SendRtpPayload(payloadBuffer.AsSpan(0, written), timestamp, marker);
+}
+```
+
+The sender borrows the packet and writes into the supplied payload buffer.
+It aggregates adjacent NAL units that fit unless `aggregate: false` is
+specified. Larger units are fragmented. Size the buffer for the payload
+after accounting for network and RTP headers. Use the same presentation
+timestamp for all payloads of one access unit, increment the sequence number
+per datagram and finish reading each payload before the next write.
+
+## VP8 over RTP and RTSP
+
+`RtspReader` accepts SDP tracks declared as `VP8/90000` on interleaved TCP
+and unicast UDP. Register `Vp8DecoderFactory` from `Mediana.Codecs.Vp8` with
+the engine to decode the track. For an ordered RTP source, pass a
+depacketizer from `RtpVp8DepacketizerFactory` to `RtpTrackReceiver`.
+Read the receiver after every push and dispose each returned packet.
+A complete packet has format `StreamFormats.Vp8` and the frame's 90 kHz timestamp.
+
+The receiver waits for a keyframe at startup and after loss that could affect
+reference pictures. A gap inside a known non-reference frame discards that
+frame while preserving the previous references. The RTP marker ends a frame.
+`RtpVp8PayloadDescriptor.TryParse` exposes partition starts, picture IDs and
+temporal-layer information independently of reassembly.
+
+For synchronous processing of already ordered packets from one source,
+`RtpVp8FrameAssembler.TryAssemble` takes the number of packets lost since the
+previous call. It returns a borrowed span over a complete single-packet
+frame or reusable fragment storage. Consume the span before releasing the
+input, advancing the assembler or disposing it. Use `RtpTrackReceiver`
+when the output must survive those operations or needs an extended clock.
+
+To send an encoded frame, supply a reusable payload buffer sized for the
+transport after accounting for RTP and network headers.
+
+```csharp
+RtpVp8Packetizer sender = new(codedFrame, pictureId);
+while (sender.TryWritePayload(payloadBuffer, out int written, out bool marker))
+{
+    SendRtpPayload(payloadBuffer[..written], timestamp, marker);
+}
+```
+
+The sender borrows the frame, writes one RFC 7741 payload per call and
+uses partition ID zero throughout. Keep the timestamp fixed for the frame
+and advance the RTP sequence number per packet. Consume or copy the
+payload before reusing the buffer. The application supplies the RTP header
+and transport.
+
+## VP9 over RTP and RTSP
+
+`RtspReader` accepts `VP9/90000` tracks over interleaved TCP or unicast UDP.
+Register `Vp9DecoderFactory` to decode profiles 0 through 3. For an ordered
+RTP source use `RtpVp9DepacketizerFactory` with `RtpTrackReceiver`. Drain the
+receiver after each push and dispose each returned `MediaPacket`.
+
+The receiver produces `StreamFormats.Vp9` packets in a 90 kHz time base.
+It uses the coded frame header to resume on a key frame at startup or after
+packet loss. For scalable streams the receiver exposes the base spatial layer
+with all its temporal layers. The end-of-frame flag can close that layer before
+the final RTP marker. `RtpVp9PayloadDescriptor.TryParse` reads flexible and
+non-flexible descriptors, including picture IDs and layer indices.
+
+To transmit one access unit from WebM or IVF, keep the coded bytes unchanged
+and supply a reusable payload buffer that excludes the RTP header.
+
+```csharp
+RtpVp9Packetizer sender = new(packet.Data.Span, pictureId);
+while (sender.TryWritePayload(payloadBuffer, out int written, out bool marker))
+{
+    SendRtpPayload(payloadBuffer[..written], timestamp, marker);
+}
+pictureId = sender.PictureId;
+```
+
+The sender writes single-spatial-layer payloads using the non-flexible
+format in [RFC 9628](https://www.rfc-editor.org/rfc/rfc9628). It separates
+hidden reference pictures from the final displayed picture in a superframe.
+Each picture has its own marker and optional 15-bit ID. All pictures in the
+access unit share the timestamp. Advance the RTP sequence for each payload
+and consume the bytes before reusing the buffer. The application supplies
+the RTP header and transport.
+
+## Live playback
+
+Use `OpenLivePlayback` for a display that needs the newest available picture.
+The session reads one sequential input in the background and feeds the selected
+video and audio decoders. It works with an open reader and its allocator, or
+with an unused `ContainerSession`. Ownership transfers on successful opening.
+A borrowed byte source stays with the caller. Keep the input open until the
+session has been disposed.
+
+For example, an RTSP camera carrying H.264 Annex B and G.711 μ-law can feed
+a display and a PCM output through the same connection.
+
+```csharp
+using Mediana;
+using Mediana.Codecs.H264;
+using Mediana.Codecs.Pcm;
+using Mediana.Core.Audio;
+using Mediana.Core.Memory;
+using Mediana.Core.Video;
+using Mediana.Formats.Audio;
+using Mediana.Streaming.Rtsp;
+
+MediaEngine engine = new MediaEngineBuilder()
+    .AddVideoDecoder(new H264AnnexBDecoderFactory())
+    .AddAudioDecoder(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.MuLaw))
+    .Build();
+MediaBufferAllocator allocator = new(bufferBudgetBytes);
+await using RtspReader reader = await RtspReader.OpenAsync(address, allocator, cancellationToken: cancellationToken);
+await using LivePlaybackSession live = engine.OpenLivePlayback(reader, allocator, new() { EnableAudio = true });
+
+async Task DisplayAsync()
+{
+    while (await live.ReadLatestAsync(cancellationToken) is VideoFrame frame)
+    {
+        using (frame) { await displayAsync(frame, cancellationToken); }
+    }
+}
+
+async Task PlayAsync()
+{
+    while (await live.ReadAudioAsync(cancellationToken) is AudioFrame block)
+    {
+        using (block) { await playPcmAsync(block, cancellationToken); }
+    }
+}
+
+await Task.WhenAll(DisplayAsync(), PlayAsync());
+```
+
+For a render loop, poll `TakeLatest()` and `TakeAudio()` and observe
+`Completion` for errors and end of input. Both polling methods immediately
+return null when no frame is pending. Each track supports one consumer.
+The caller owns each returned frame and can keep it past session disposal.
+Async reads wait for new data, return null for an absent track or after
+drain, and propagate input and decoder failures after pending data.
+Cancelling a wait leaves reception running. Dispose the session to stop
+reception and release untaken data. The reader must support cancellation.
+
+- Video defaults to the first video track. Enable audio explicitly. Set
+  `VideoStreamIndex` or `AudioStreamIndex` to select a particular track.
+- Only the newest decoded picture is retained. For independent pictures
+  (Motion JPEG, DV, ProRes), newer input can also replace a waiting packet
+  before decoding. Predictive streams normally decode all packets in order.
+  Set `MaxVideoLag` to discard a late predictive sequence and restart at
+  a verified random-access unit. The codec must support restart inspection
+  and the reader must deliver complete access units. Lag measures time waiting
+  for the decoder from packet arrival, excluding network and display time.
+- PCM blocks retain their source timestamps. `AudioBufferDuration` bounds
+  queued audio by sample count (500 ms by default). The newest block always
+  fits. A sample rate change clears the old queue. The application controls
+  audio and video presentation timing.
+- `Statistics` separates skipped input from decoded frames or audio blocks
+  evicted before delivery. Packet and frame read budgets include discarded
+  input and untaken output respectively. Use ordinary video and audio sessions
+  for processing every frame of a recording.
+
+## Reconnecting live sources
+
+Use `ConnectLivePlayback` with a factory that opens a fresh reader on each
+attempt. The engine owns each returned reader. For the RTSP engine above:
+
+```csharp
+await using LivePlaybackSession live = engine.ConnectLivePlayback(
+    async (memory, token) => await RtspReader.OpenAsync(address, memory, cancellationToken: token),
+    allocator,
+    new LivePlaybackOptions { EnableAudio = true },
+    new LiveReconnectOptions
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        ReadTimeout = TimeSpan.FromSeconds(5),
+        MaxRetries = 5
+    });
+```
+
+A Motion JPEG camera can use the same API with `MjpegHttpReader.OpenAsync`
+and a registered MJPEG decoder. Pass the supplied allocator and cancellation
+token through to the reader. Opening runs in the background. Dispose the
+session to interrupt a connection attempt, a pending read or a retry delay.
+
+- `State` changes from `Connecting` to `Playing` on first decoded output.
+  During the retry delay it reports `Reconnecting`. `LastError` retains
+  the latest failure. `Reconnects` counts successful reader replacements.
+  `Completion` reports terminal errors even when using polling.
+- Retry delays start at 500 ms and double up to 10 seconds. Decoding a
+  picture or PCM block resets the delay and retry count. By default there
+  is no retry count limit or connection or packet deadline. Deadlines
+  require cooperative cancellation. Packet deadlines exclude decoder work.
+- By default temporary transport errors, timeouts and clean end of input
+  trigger reconnection. Set `ReconnectOnEnd = false` to drain and finish at
+  clean EOF. Authentication errors and missing resources are terminal.
+  `ShouldRetry` overrides classification of open and read failures, including
+  EOF when reconnection is enabled. Cancellation, track setup, decoder errors
+  and read budget exhaustion bypass the retry policy.
+- Waiting consumers may continue across attempts. Pending frames from the
+  old connection are discarded. Already acquired frames stay valid.
+  Statistics and read budgets span all attempts. Track descriptions and
+  timestamp origins may change between connections. Playback waits for
+  an IDR picture in H.264 or an IRAP picture in HEVC. While waiting at
+  startup or after a lag reset, both decoders retain parameter sets
+  received in earlier access units of the same connection.
+
+### Reusing buffers between threads
+
+When the decoder and display run on different threads, a dedicated
+`System.Buffers.ArrayPool<byte>` can reuse frame storage across handoffs.
+Pass `MediaBufferAllocator.FromArrayPool(bufferBudgetBytes, pool)` for
+the entire session. Choose the largest pooled array and arrays per size
+bucket with `ArrayPool<byte>.Create(maxArrayLength, maxArraysPerBucket)`.
+The allocator counts full outstanding rentals, including frames held by the
+display. Idle arrays retained by the pool are outside that budget.

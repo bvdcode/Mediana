@@ -39,7 +39,7 @@ namespace Mediana.Codecs.Pcm
                         uint codes = BinaryPrimitives.ReadUInt32LittleEndian(block[offset..]);
                         for (int i = 0; i < count; i++, output += channels, codes >>= 4)
                         {
-                            destination[output] = predictor.Decode4((int)(codes & 15));
+                            destination[output] = predictor.DecodeWave4((int)(codes & 15));
                         }
                     }
                     else
@@ -49,7 +49,7 @@ namespace Mediana.Codecs.Pcm
                         codes |= (UInt128)BinaryPrimitives.ReadUInt32LittleEndian(block[(offset + 2 * wordStride)..]) << 64;
                         for (int i = 0; i < count; i++, output += channels, codes >>= 3)
                         {
-                            destination[output] = predictor.Decode3((int)(codes & 7));
+                            destination[output] = predictor.DecodeWave3((int)(codes & 7));
                         }
                     }
                 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
 
@@ -84,6 +85,34 @@ namespace Mediana.Tests
             Assert.Throws<ArgumentException>(() => H264BiPredictionWeights.Average.Apply(left, right, new byte[2]));
         }
 
-        private static H264WeightTable Table(int denominator, int weight) => new(denominator, denominator, [new(weight, 0, weight, 0, weight, 0)]);
+        [Theory]
+        [InlineData(10, 0, 1, 1, 0)]
+        [InlineData(10, 0, 1, 1, -1)]
+        [InlineData(10, 3, 12, -9, 5)]
+        [InlineData(14, 0, -128, 128, -127)]
+        [InlineData(14, 7, 64, 60, 121)]
+        public void WideVectorPredictionMatchesScalarRoundingAndClipping(int depth, int denominator, int w0, int w1, int offset)
+        {
+            int maximum = (1 << depth) - 1;
+            ushort[] left = new ushort[29];
+            ushort[] right = new ushort[left.Length];
+            ushort[] expected = new ushort[left.Length];
+            H264BiPredictionWeights weights = H264BiPredictionWeights.Explicit(Table(denominator, w0, offset),
+                0, Table(denominator, w1), 0, 0);
+            for (int index = 0; index < left.Length; index++)
+            {
+                left[index] = (ushort)(index * 787 % (maximum + 1));
+                right[index] = (ushort)(maximum - index * 139 % (maximum + 1));
+                int numerator = left[index] * w0 + right[index] * w1 + (1 << denominator);
+                int bias = ((offset << (depth - 8)) + 1) >> 1;
+                expected[index] = (ushort)Math.Clamp((numerator >> (denominator + 1)) + bias, 0, maximum);
+            }
+            Span<byte> first = MemoryMarshal.AsBytes(left.AsSpan());
+            weights.Apply(first, MemoryMarshal.AsBytes(right.AsSpan()), first, depth);
+            Assert.Equal(expected, left);
+        }
+
+        private static H264WeightTable Table(int denominator, int weight, int offset = 0) =>
+            new(denominator, denominator, [new(weight, offset, weight, offset, weight, offset)]);
     }
 }

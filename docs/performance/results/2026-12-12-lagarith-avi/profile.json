@@ -1,0 +1,100 @@
+[
+  {
+    "stage": "baseline",
+    "framehash_sha256": "46464bf976e1482e606554ff18c70d76a056697a5cba5b6d9945b2e50b615609",
+    "workload": "lagarith-baseline",
+    "samples": 1035,
+    "functions": {
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlaneEntropy__ReadRows<Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithRangeDecoder>": 525,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlanePrediction__AddMedian": 326,
+      "Outside executable mapping": 74,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithRangeDecoder__Refill": 70,
+      "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 15,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPictureDecoder__AddGreen": 7,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityBits__ReadBit": 3,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityBits__ReadCount": 3,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__InitializeStatics": 1,
+      "Mediana_Containers_Avi_Mediana_Containers_Avi_AviReader__Track": 1,
+      "S_P_CoreLib_System_IO_FileStream__<AsyncCallable>S_P_CoreLib_System_IO_FileStream__ReadAsync_0": 1,
+      "S_P_CoreLib_System_IO_Strategies_BufferedFileStreamStrategy__<AsyncCallable>S_P_CoreLib_System_IO_Strategies_BufferedFileStreamStrategy__ReadAsync_0": 1,
+      "Mediana_Containers_Avi_Mediana_Containers_Avi_AviPacketIndex__get_Item": 1,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityModel__Normalize": 1,
+      "Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__<AsyncCallable>Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__RunAsync": 1,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlaneEntropy__DecodeRange": 1,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityModel__Read": 1,
+      "S_P_CoreLib_System_IO_FileStream__<AsyncCallable>S_P_CoreLib_System_IO_FileStream__WriteAsync_0": 1,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPictureDecoder__DecodePlanes": 1
+    }
+  },
+  {
+    "stage": "baseline",
+    "framehash_sha256": "be374e6d6a91f9a734c88df059191f3dabfbd895e6c3d7c894c76395bc00b1f0",
+    "workload": "lagarith422-baseline",
+    "samples": 3024,
+    "functions": {
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlaneEntropy__ReadRows<Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithRangeDecoder>": 1694,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlanePrediction__AddMedianWrapped": 869,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithRangeDecoder__Refill": 256,
+      "Outside executable mapping": 164,
+      "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 36,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+      "S_P_CoreLib_System_Runtime_CompilerServices_ClassConstructorRunner_Cctor__GetCctor": 1,
+      "Unmapped executable instruction": 1,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityBits__ReadCount": 1,
+      "S_P_CoreLib_System_Threading_ThreadPoolWorkQueue__Dispatch": 1
+    }
+  },
+  {
+    "stage": "zero-first",
+    "framehash_sha256": "46464bf976e1482e606554ff18c70d76a056697a5cba5b6d9945b2e50b615609",
+    "workload": "lagarith-zero-first",
+    "samples": 1230,
+    "functions": {
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlaneEntropy__ReadRows<Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithRangeDecoder>": 722,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlanePrediction__AddMedian": 383,
+      "Outside executable mapping": 73,
+      "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 12,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPictureDecoder__AddGreen": 9,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityBits__ReadCount": 5,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityBits__ReadBit": 4,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityModel__Normalize": 4,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityModel__Read": 3,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+      "_ZN3WKS6GCHeap5AllocEP16gc_alloc_contextmj": 1,
+      "S_P_CoreLib_Internal_TypeSystem_LockFreeReaderHashtable_2<IntPtr__System___Canon>__HashInt1": 1,
+      "Mediana_IO_Mediana_IO_RandomAccessCursorByteSource__<AsyncCallable>Mediana_IO_Mediana_IO_RandomAccessCursorByteSource__ReadAtAsync": 1,
+      "S_P_CoreLib_System_IO_StreamWriter__<AsyncCallable>S_P_CoreLib_System_IO_StreamWriter__WriteLineAsync_1": 1,
+      "S_P_CoreLib_System_IO_Strategies_BufferedFileStreamStrategy__ReadAsyncSlowPath_d__37__MoveNext": 1,
+      "S_P_CoreLib_System_IO_FileStream__Seek": 1,
+      "Mediana_Core_Mediana_Core_Memory_MediaBuffer__get_Memory": 1,
+      "Mediana_Mediana_MediaDecodeSession_1<System___Canon>__<AsyncCallable>Mediana_Mediana_MediaDecodeSession_1__ReadFrameAsync": 1,
+      "RhBulkMoveWithWriteBarrier": 1,
+      "Unmapped executable instruction": 1,
+      "SystemNative_GetLowResolutionTimestamp": 1,
+      "Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__<AsyncCallable>Mediana_OperationComparison_Mediana_OperationComparison_VideoComparison__RunAsync": 1,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlanePrediction__Restore": 1,
+      "S_P_CoreLib_System_Runtime_CompilerServices_AsyncHelpers_RuntimeAsyncTask_1<S_P_CoreLib_System_Threading_Tasks_VoidTaskResult>__DispatchContinuations": 1
+    }
+  },
+  {
+    "stage": "zero-first",
+    "framehash_sha256": "be374e6d6a91f9a734c88df059191f3dabfbd895e6c3d7c894c76395bc00b1f0",
+    "workload": "lagarith422-zero-first",
+    "samples": 3860,
+    "functions": {
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlaneEntropy__ReadRows<Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithRangeDecoder>": 2563,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlanePrediction__AddMedianWrapped": 1039,
+      "Outside executable mapping": 197,
+      "S_P_CoreLib_System_SpanHelpers__ClearWithoutReferences": 49,
+      "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 2,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityBits__ReadBit": 2,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithPlanePrediction__Restore": 2,
+      "Mediana_Codecs_Lagarith_Mediana_Codecs_Lagarith_LagarithProbabilityBits__ReadCount": 2,
+      "System_Linq_System_Linq_Enumerable__ToDictionary_4<System___Canon__System___Canon>": 1,
+      "Mediana_Containers_Avi_Mediana_Containers_Avi_AviPacketIndex__get_Item": 1,
+      "S_P_CoreLib_System_HexConverter__ToString": 1,
+      "Mediana_Execution_Mediana_Execution_MediaDecodePipeline_1<System___Canon>__<AsyncCallable>Mediana_Execution_Mediana_Execution_MediaDecodePipeline_1__SendNextPacketAsync": 1
+    }
+  }
+]

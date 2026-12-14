@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
 {
@@ -30,7 +29,6 @@ namespace Mediana.Codecs.H264
             {
                 return;
             }
-            bool weakKernel = Sse2.IsSupported;
             Span<byte> luma = picture.Plane(0);
             Span<byte> blue = picture.Plane(1);
             Span<byte> red = picture.Plane(2);
@@ -54,10 +52,10 @@ namespace Mediana.Codecs.H264
                     }
                     vertical.CopyTo(local[..16]);
                     horizontal.CopyTo(local[16..]);
-                    ApplyEncoderEdges(luma, stride, y * stride + column * 16, false, local, in lumaFilter, weakKernel);
+                    ApplyEncoderEdges(luma, stride, y * stride + column * 16, false, local, in lumaFilter);
                     int chromaOrigin = y / 2 * chromaStride + column * 8;
-                    ApplyEncoderEdges(blue, chromaStride, chromaOrigin, true, local, in blueFilter, weakKernel);
-                    ApplyEncoderEdges(red, chromaStride, chromaOrigin, true, local, in redFilter, weakKernel);
+                    ApplyEncoderEdges(blue, chromaStride, chromaOrigin, true, local, in blueFilter);
+                    ApplyEncoderEdges(red, chromaStride, chromaOrigin, true, local, in redFilter);
                 }
             }
         }
@@ -65,10 +63,12 @@ namespace Mediana.Codecs.H264
         private static bool CanFilter(in H264DeblockingThresholds filter) => filter.Alpha != 0 && filter.Beta != 0;
 
         private static void ApplyEncoderEdges(Span<byte> plane, int stride, int origin, bool chroma,
-            ReadOnlySpan<byte> edges, in H264DeblockingThresholds filter, bool weakKernel)
+            ReadOnlySpan<byte> edges, in H264DeblockingThresholds filter)
         {
-            ApplyProgressiveDirection(plane, stride, origin, true, chroma, 4, edges[..16], in filter, in filter, weakKernel);
-            ApplyProgressiveDirection(plane, stride, origin, false, chroma, 4, edges[16..], in filter, in filter, weakKernel);
+            int scale = chroma ? 2 : 1;
+            int samples = 4 / scale;
+            ApplyDirection(plane, stride, origin, true, chroma, 4, edges[..16], in filter, in filter, byte.MaxValue, scale, samples);
+            ApplyDirection(plane, stride, origin, false, chroma, 4, edges[16..], in filter, in filter, byte.MaxValue, scale, samples);
         }
     }
 }

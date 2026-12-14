@@ -78,8 +78,12 @@ namespace Mediana.Containers.Mp4
                 {
                     throw new NotSupportedException("The MP4 codec configuration exceeds the configured limit.");
                 }
-                int pcmFrameBytes = description.SampleEntry == "sowt" && description.AudioChannels is int channels
-                    && trackTimeBase.Denominator == description.AudioSampleRate && fragmentDefaults is null ? channels * sizeof(short) : 0;
+                int pcmFrameBytes = 0;
+                if (description.PcmFrameBytes > 0 && trackTimeBase.Denominator == description.AudioSampleRate && fragmentDefaults is null)
+                {
+                    description = descriptions.ResolveSampleWidth(description, sampleBoxes, streamIndex);
+                    pcmFrameBytes = description.PcmFrameBytes;
+                }
                 Mp4SampleTable sampleTable = new(sampleBoxes, options, dataRanges, quickTime, cancellationToken, pcmFrameBytes);
                 IMp4SampleIndex table = sampleTable.PcmFrameBytes == 0
                     ? sampleTable : new Mp4LinearPcmIndex(sampleTable, options.MaxSamplesPerTrack, cancellationToken);
@@ -117,7 +121,14 @@ namespace Mediana.Containers.Mp4
             }
             Mp4MetadataParser metadataParser = new(metadata, options, budget);
             Mp4Movie result = new(timeBase, duration, movieDates, movieMatrix, tracks.ToArray(), tables.ToArray(), metadataParser.Parse(movie, "moov"), fragmentDefaults is not null);
-            Mp4FragmentIndexParser.Apply(result, fragmentDefaults, fragments, dataRanges, options, budget, cancellationToken);
+            if (fragmentDefaults is Mp4Box defaults)
+            {
+                Mp4FragmentIndexParser.Apply(result, defaults, fragments, dataRanges, options, budget, cancellationToken);
+            }
+            else if (fragments.Count != 0)
+            {
+                throw new InvalidDataException("MP4 movie fragments require a movie extends box.");
+            }
             return result;
         }
 

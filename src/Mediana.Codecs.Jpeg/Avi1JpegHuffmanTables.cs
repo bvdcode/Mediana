@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Formats.Jpeg;
+
 namespace Mediana.Codecs.Jpeg
 {
     internal static class Avi1JpegHuffmanTables
     {
-        private static readonly JpegHuffmanTable LumaDc = new(JpegEncodingTables.LumaDcCounts, JpegEncodingTables.DcSymbols);
-        private static readonly JpegHuffmanTable ChromaDc = new(JpegEncodingTables.ChromaDcCounts, JpegEncodingTables.DcSymbols);
-        private static readonly JpegHuffmanTable LumaAc = new(JpegEncodingTables.LumaAcCounts, JpegEncodingTables.LumaAcSymbols);
-        private static readonly JpegHuffmanTable ChromaAc = new(JpegEncodingTables.ChromaAcCounts, JpegEncodingTables.ChromaAcSymbols);
+        private static readonly JpegHuffmanTable LumaDc = new(JpegStandardTables.LumaDcCounts, JpegStandardTables.DcSymbols);
+        private static readonly JpegHuffmanTable ChromaDc = new(JpegStandardTables.ChromaDcCounts, JpegStandardTables.DcSymbols);
+        private static readonly JpegHuffmanTable LumaAc = new(JpegStandardTables.LumaAcCounts, JpegStandardTables.LumaAcSymbols);
+        private static readonly JpegHuffmanTable ChromaAc = new(JpegStandardTables.ChromaAcCounts, JpegStandardTables.ChromaAcSymbols);
 
         internal static JpegHuffmanTable Get(int index) => index switch
         {

@@ -7,14 +7,18 @@ namespace Mediana.Codecs.H264
     {
         public static IReadOnlyList<H264SliceRegion> Read(H264AccessUnit unit, H264DecoderOptions options,
             CancellationToken cancellationToken) =>
-            Read(unit.Slices, unit.Configuration, options, cancellationToken);
+            Read(unit, options, cancellationToken, out _);
+
+        public static IReadOnlyList<H264SliceRegion> Read(H264AccessUnit unit, H264DecoderOptions options,
+            CancellationToken cancellationToken, out H264ColourPlaneSlices? colourPlanes) =>
+            Read(unit.Slices, unit.Configuration, options, cancellationToken, out colourPlanes);
 
         public static IReadOnlyList<H264SliceRegion> ReadAuxiliary(H264AccessUnit unit, H264SliceHeader primary,
             H264SequenceParameterSet sequence, H264DecoderOptions options, CancellationToken cancellationToken)
         {
             IReadOnlyList<ReadOnlyMemory<byte>> source = unit.AuxiliarySlices
                 ?? throw new InvalidDataException("The H.264 access unit is missing its declared auxiliary picture.");
-            IReadOnlyList<H264SliceRegion> slices = Read(source, unit.Configuration, options, cancellationToken, sequence, primary.IsIdr);
+            IReadOnlyList<H264SliceRegion> slices = Read(source, unit.Configuration, options, cancellationToken, out _, sequence, primary.IsIdr);
             H264SliceHeader first = slices[0].Header;
             if (first.Structure != primary.Structure || first.IdrPictureId != primary.IdrPictureId ||
                 (first.ReferenceIndicator == 0) != (primary.ReferenceIndicator == 0) ||
@@ -26,13 +30,12 @@ namespace Mediana.Codecs.H264
         }
 
         private static IReadOnlyList<H264SliceRegion> Read(IReadOnlyList<ReadOnlyMemory<byte>> source, H264Configuration configuration,
-            H264DecoderOptions options, CancellationToken cancellationToken, H264SequenceParameterSet? auxiliarySequence = null, bool auxiliaryIdr = false)
+            H264DecoderOptions options, CancellationToken cancellationToken, out H264ColourPlaneSlices? colourPlanes,
+            H264SequenceParameterSet? auxiliarySequence = null, bool auxiliaryIdr = false)
         {
-            List<H264SliceRegion> slices = [];
+            H264PlaneSliceBuilder primary = new();
+            H264PlaneSliceBuilder[]? extra = null;
             H264SliceHeader? first = null;
-            H264SliceHeader? previous = null;
-            ReadOnlyMemory<byte> previousPayload = default;
-            H264BitReaderCheckpoint previousCheckpoint = default;
             H264SliceKind? requiredKind = null;
             bool mixedKinds = false;
             foreach (ReadOnlyMemory<byte> nal in source)
@@ -46,11 +49,6 @@ namespace Mediana.Codecs.H264
                     headerByte = (byte)((headerByte & 0xe0) | (auxiliaryIdr ? 5 : 1));
                 }
                 H264SliceHeader header = H264SliceHeaderReader.Read(ref bits, configuration, headerByte, options.MaxReferenceOperations, auxiliarySequence);
-                if ((!header.Sequence.AllowsArbitrarySliceOrder || header.Picture.Cabac) &&
-                    (previous is null ? header.FirstMacroblock != 0 : header.FirstMacroblock <= previous.FirstMacroblock))
-                {
-                    throw new InvalidDataException("The H.264 profile requires slices in increasing macroblock order.");
-                }
                 if (first is not null)
                 {
                     ValidatePicture(first, header);
@@ -65,19 +63,26 @@ namespace Mediana.Codecs.H264
                     throw new InvalidDataException("The H.264 picture violates its same-slice-type declaration.");
                 }
                 first ??= header;
-                if (previous is not null)
+                if (header.ColourPlaneId == 0)
                 {
-                    slices.Add(new H264SliceRegion(previous, header.FirstMacroblock, previousPayload, previousCheckpoint));
+                    primary.Append(header, nal[1..], bits.CreateCheckpoint());
                 }
-                previous = header;
-                previousPayload = nal[1..];
-                previousCheckpoint = bits.CreateCheckpoint();
+                else
+                {
+                    extra ??= new H264PlaneSliceBuilder[2];
+                    extra[header.ColourPlaneId - 1].Append(header, nal[1..], bits.CreateCheckpoint());
+                }
             }
-            if (previous is not null)
+            colourPlanes = null;
+            if (first is { Sequence.SeparateColourPlane: true })
             {
-                slices.Add(new H264SliceRegion(previous, previous.Layout.MacroblockCount, previousPayload, previousCheckpoint));
+                if (extra is null)
+                {
+                    throw new InvalidDataException("The H.264 picture lacks separate colour planes.");
+                }
+                colourPlanes = new H264ColourPlaneSlices(extra[0].Complete(), extra[1].Complete());
             }
-            return slices;
+            return primary.Complete();
         }
 
         private static void ValidatePicture(H264SliceHeader first, H264SliceHeader next)

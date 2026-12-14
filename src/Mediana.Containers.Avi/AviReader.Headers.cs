@@ -25,7 +25,8 @@ namespace Mediana.Containers.Avi
             long position = 0;
             while (position < sourceLength)
             {
-                AviChunk riff = await ReadChunkAsync(position, sourceLength, cancellationToken).ConfigureAwait(false);
+                AviChunk? topLevel = await ReadTopLevelChunkAsync(position, cancellationToken).ConfigureAwait(false);
+                if (topLevel is not AviChunk riff) { break; }
                 if (position != 0 && riff.Id == Junk)
                 {
                     position = riff.Next;
@@ -318,9 +319,9 @@ namespace Mediana.Containers.Avi
                             Ffv1StreamConfiguration.Write(width, height, format[BitmapInfoHeader.Size..]), VideoDisplayMatrix.Identity, duration,
                             aspectRatioDescription: aspectRatio);
                     }
-                    if (HuffYuvConfiguration.IsBitmapCompression(compression))
+                    if (CreateIntraBitmapVideoStream(streamIndex, sampleSize, clock, duration, format, aspectRatio, compression) is EncodedStreamInfo intra)
                     {
-                        return CreateHuffYuvStream(streamIndex, sampleSize, clock, duration, format, aspectRatio, compression);
+                        return intra;
                     }
                     if (compression is 0x34504d46 or 0x58564944 or 0x30355844 or 0x44495658 or 0x64697678 or 0x5634504d or 0x7634706d or 0x32564933)
                     {
@@ -354,22 +355,7 @@ namespace Mediana.Containers.Avi
                     return new(streamIndex, MediaKind.Video, NativeId(compression), NativeFormat, clock, format, codedDuration: duration,
                         aspectRatioDescription: aspectRatio);
                 case 0x73647561:
-                    if (format.Length < 16) { throw new InvalidDataException("An AVI audio stream requires a complete WAVE format."); }
-                    if (BinaryPrimitives.ReadUInt16LittleEndian(format) == 0x55)
-                    {
-                        return new(streamIndex, MediaKind.Audio, Mp3FrameHeader.CodecId, StreamFormats.Mp3, clock, format, codedDuration: duration);
-                    }
-                    PcmConfiguration? pcm = PcmConfiguration.ReadWaveFormat(format, out _);
-                    if (pcm is not null)
-                    {
-                        if (clock != new TimeBase(1, pcm.Format.SampleRate) || sampleSize != pcm.BlockAlignment)
-                        {
-                            throw new NotSupportedException("AVI PCM requires its declared sample clock and block alignment to agree.");
-                        }
-                        return new(streamIndex, MediaKind.Audio, PcmConfiguration.CodecId, StreamFormats.WavePcm, clock, format, codedDuration: duration);
-                    }
-                    return new(streamIndex, MediaKind.Audio, $"avi.wave-{BinaryPrimitives.ReadUInt16LittleEndian(format):x4}", NativeFormat,
-                        clock, format, codedDuration: duration);
+                    return CreateAudioStream(streamIndex, sampleSize, clock, duration, format);
                 default:
                     return new(streamIndex, MediaKind.Data, NativeId(type), NativeFormat, clock, format, codedDuration: duration);
             }

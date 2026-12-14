@@ -17,7 +17,6 @@ namespace Mediana.Codecs.Jpeg
             if (allocator is not null)
             {
                 coefficients = allocator.Allocate(checked(samples * sizeof(int)));
-                coefficients.Memory.Span.Clear();
             }
         }
 
@@ -45,6 +44,7 @@ namespace Mediana.Codecs.Jpeg
 
         internal void Reconstruct(JpegComponent component, int[] quantization, CancellationToken token)
         {
+            JpegInverseTransform transform = new(stackalloc double[JpegInverseTransform.WorkspaceSize]);
             for (int y = 0; y < component.PaddedHeight / 8; y++)
             {
                 token.ThrowIfCancellationRequested();
@@ -52,7 +52,7 @@ namespace Mediana.Codecs.Jpeg
                 {
                     int size = 8 / component.Reduction;
                     Span<byte> output = component.Samples.Span[(y * size * component.SampleStride + x * size)..];
-                    JpegReducedTransform.Write(Block(x, y, component.Stride), quantization, output, component.SampleStride, component.Reduction);
+                    transform.Write(Block(x, y, component.Stride), quantization, output, component.SampleStride, component.Reduction);
                 }
             }
             Dispose();

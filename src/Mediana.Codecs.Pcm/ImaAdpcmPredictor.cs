@@ -21,30 +21,49 @@ namespace Mediana.Codecs.Pcm
         public int Sample { get; private set; } = sample;
         public int Index { get; private set; } = index;
 
-        public short Decode4(int code) => Expand(code, 8, IndexDeltas4);
+        private const int IndexBits = 7;
+        private const int IndexMask = (1 << IndexBits) - 1;
+        private static readonly int[] wave4 = CreateTransitions(4, IndexDeltas4, quickTime: false);
+        private static readonly int[] wave3 = CreateTransitions(3, IndexDeltas3, quickTime: false);
+        private static readonly int[] apple = CreateTransitions(4, IndexDeltas4, quickTime: true);
 
-        public short Decode3(int code) => Expand(code, 4, IndexDeltas3);
+        public short DecodeWave4(int code) => Apply(wave4[(Index << 4) | code]);
 
-        private short Expand(int code, int signBit, ReadOnlySpan<sbyte> indexDeltas)
+        public short DecodeWave3(int code) => Apply(wave3[(Index << 3) | code]);
+
+        public short DecodeApple(int code) => Apply(apple[(Index << 4) | code]);
+
+        private short Apply(int transition)
         {
-            int step = Steps[Index];
-            int magnitudeCode = code & (signBit - 1);
-            int difference = step >> (signBit == 8 ? 3 : 2);
-            if ((magnitudeCode & (signBit >> 1)) != 0)
-            {
-                difference += step;
-            }
-            if ((magnitudeCode & (signBit >> 2)) != 0)
-            {
-                difference += step >> 1;
-            }
-            if (signBit == 8 && (magnitudeCode & 1) != 0)
-            {
-                difference += step >> 2;
-            }
-            Sample = Math.Clamp(Sample + ((code & signBit) == 0 ? difference : -difference), short.MinValue, short.MaxValue);
-            Index = Math.Clamp(Index + indexDeltas[magnitudeCode], 0, Steps.Length - 1);
+            Index = transition & IndexMask;
+            Sample = Math.Clamp(Sample + (transition >> IndexBits), short.MinValue, short.MaxValue);
             return (short)Sample;
+        }
+
+        private static int AppleDifference(int magnitude, int step) =>
+            (step >> 3) + ((magnitude & 4) != 0 ? step : 0)
+            + ((magnitude & 2) != 0 ? step >> 1 : 0) + ((magnitude & 1) != 0 ? step >> 2 : 0);
+
+        private static int[] CreateTransitions(int bits, ReadOnlySpan<sbyte> deltas, bool quickTime)
+        {
+            int sign = 1 << (bits - 1);
+            int[] transitions = new int[Steps.Length << bits];
+            for (int index = 0; index < Steps.Length; index++)
+            {
+                int step = Steps[index];
+                for (int magnitude = 0; magnitude < sign; magnitude++)
+                {
+                    // WAVE rounds the complete product. Apple ima4 truncates each contribution separately.
+                    int difference = quickTime
+                        ? AppleDifference(magnitude, step)
+                        : ((2 * magnitude + 1) * step) >> (bits - 1);
+                    int next = Math.Clamp(index + deltas[magnitude], 0, MaximumIndex);
+                    int slot = (index << bits) | magnitude;
+                    transitions[slot] = (difference << IndexBits) | next;
+                    transitions[slot | sign] = (-difference << IndexBits) | next;
+                }
+            }
+            return transitions;
         }
     }
 }

@@ -23,6 +23,29 @@ namespace Mediana.Tests
         [Fact]
         public void CompleteChromaBlocksMatchScalarBilinearSamplingAtEveryPhaseAndBorder() => H264ChromaInterpolationTestInput.Verify();
 
+        [Theory]
+        [InlineData(0, 0)]
+        [InlineData(-1, 0)]
+        [InlineData(2, 1)]
+        [InlineData(long.MinValue, long.MaxValue)]
+        [InlineData(long.MaxValue, long.MinValue)]
+        public void WideSamplesUseVisibleBordersInsteadOfStridePadding(long x, long y)
+        {
+            ushort[] source = [513, 614, 715, ushort.MaxValue, 816, 917, 1018];
+            ushort[] block = new ushort[6];
+            H264BorderExtension.Copy(source, 4, 3, 2, x, y, 3, 2, block.AsSpan());
+            int startX = (int)Math.Clamp(x, -3, 2);
+            int startY = (int)Math.Clamp(y, -2, 1);
+            for (int row = 0; row < 2; row++)
+            {
+                for (int column = 0; column < 3; column++)
+                {
+                    int index = Math.Clamp(startY + row, 0, 1) * 4 + Math.Clamp(startX + column, 0, 2);
+                    Assert.Equal(source[index], block[row * 3 + column]);
+                }
+            }
+        }
+
         [Fact]
         public void AllQuarterPositionsPreserveAnInteriorLinearRamp()
         {

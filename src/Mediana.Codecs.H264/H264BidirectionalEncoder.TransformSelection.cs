@@ -77,7 +77,7 @@ namespace Mediana.Codecs.H264
                 rate += blockRate;
                 (int x, int y) = H264Picture.LumaBlockPosition(block);
                 int offset = y * 16 + x;
-                if (!H264InverseTransform.TryReconstructFrame4x4(levels, qp, null, prediction[offset..], 16, reconstructed[offset..], 16))
+                if (!H264InverseTransform.TryReconstruct4x4(levels, qp, null, prediction[offset..], 16, reconstructed[offset..], 16))
                 {
                     H264InverseTransform.Residual4x4(levels, qp, residual[..16]);
                     ReconstructBlock(prediction[offset..], reconstructed[offset..], residual, 4);

@@ -16,7 +16,7 @@ namespace Mediana.Codecs.H264
                 H264SliceKind.P or H264SliceKind.B => H264CabacPredictiveContexts.Create(qp, header.CabacInitIdc),
                 _ => throw new NotSupportedException("The CABAC reader supports I, P and B slices.")
             };
-            bool fullResolution = header.Sequence.ChromaFormat == 3;
+            bool fullResolution = header.Sequence.ChromaArrayType == 3;
             H264CabacContext[] contexts = new H264CabacContext[fullResolution ? 1024 : 460];
             switch (kind)
             {

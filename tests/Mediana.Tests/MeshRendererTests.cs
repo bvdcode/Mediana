@@ -92,6 +92,40 @@ namespace Mediana.Tests
             Assert.True((covered.Max(index => index / 120)) < (59));
         }
 
+        [Theory]
+        [InlineData(160, 100, 1)]
+        [InlineData(100, 160, 2)]
+        public void SphereFramingKeepsThePivotAndScaleFixedAcrossPoses(int width, int height, int samples)
+        {
+            Vector3[] vertices = [new(-4, 0, -3), new(4, 0, -3), new(0, 3, 3), new(0, -3, 3)];
+            TriangleMesh mesh = new([.. vertices, new Vector3(1000)], [0, 1, 2, 0, 3, 1, 0, 2, 3, 1, 3, 2]);
+            // The referenced vertices have radius 5. With 10% padding the diameter spans 80 pixels.
+            const float pixelsPerUnit = 8;
+            foreach (int degrees in new[] { 0, 30, 90, 150, 180, 270, 330 })
+            {
+                Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
+                using PixelBuffer image = MeshRenderer.Render(mesh, new MeshRenderOptions
+                {
+                    Width = width,
+                    Height = height,
+                    Supersampling = samples,
+                    CameraDirection = Vector3.UnitZ,
+                    CameraUp = Vector3.UnitY,
+                    ModelRotation = rotation,
+                    Framing = MeshFraming.BoundingSphere,
+                    Padding = 0.1f,
+                    Shadows = false,
+                    AmbientOcclusion = false
+                });
+                float[] projectedX = vertices.Select(point => (width / 2) + (Vector3.Transform(point, rotation).X * pixelsPerUnit)).ToArray();
+                int[] covered = Enumerable.Range(0, width * height).Where(i => image[i % width, i / width].A > 0).ToArray();
+                Assert.InRange(MathF.Abs(covered.Min(i => i % width) - projectedX.Min()), 0, 1.5f);
+                Assert.InRange(MathF.Abs(covered.Max(i => i % width) + 1 - projectedX.Max()), 0, 1.5f);
+                Assert.InRange(covered.Min() / width, (height / 2) - 24, (height / 2) - 23);
+                Assert.InRange(covered.Max() / width, (height / 2) + 22, (height / 2) + 23);
+            }
+        }
+
         [Fact]
         public void SupersamplingProducesTransparentEdgesWithoutDarkFringes()
         {
@@ -195,6 +229,7 @@ namespace Mediana.Tests
             Assert.Throws<ArgumentException>(() => MeshRenderer.Render(Cube(), new MeshRenderOptions { CameraDirection = Vector3.UnitZ, CameraUp = Vector3.UnitZ }));
             Assert.Throws<ArgumentOutOfRangeException>(() => MeshRenderer.Render(Cube(), new MeshRenderOptions { Exposure = float.NaN }));
             Assert.Throws<ArgumentOutOfRangeException>(() => MeshRenderer.Render(Cube(), new MeshRenderOptions { Supersampling = 0 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MeshRenderer.Render(Cube(), new MeshRenderOptions { Framing = (MeshFraming)99 }));
         }
 
         [Fact]

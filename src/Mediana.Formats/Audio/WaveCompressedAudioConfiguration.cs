@@ -7,13 +7,15 @@ using Mediana.Core.Audio;
 
 namespace Mediana.Formats.Audio
 {
-    /// <summary>WAVE format and packet geometry for G.711, DVI/IMA ADPCM and Microsoft ADPCM.</summary>
+    /// <summary>WAVE format and packet geometry for supported compressed audio.</summary>
     public class WaveCompressedAudioConfiguration
     {
+        public const int MaximumChannels = 32;
         public const string ALawCodecId = "g711-alaw";
         public const string MuLawCodecId = "g711-mulaw";
         public const string ImaAdpcmCodecId = "adpcm-ima-wave";
         public const string MicrosoftAdpcmCodecId = "adpcm-ms";
+        private const ushort RegisteredG722Tag = 0x0065;
         public const int ImaChannelHeaderBytes = 4;
         public const int MicrosoftAdpcmChannelHeaderBytes = 7;
         private readonly (short First, short Second)[]? microsoftAdpcmCoefficients;
@@ -35,7 +37,9 @@ namespace Mediana.Formats.Audio
         public int SamplesPerBlock { get; }
         public int CodeBits { get; }
         public string CodecId => GetCodecId(Encoding);
-        public bool CanTrimFinalBlock => Encoding is WaveCompressedAudioEncoding.ImaAdpcm or WaveCompressedAudioEncoding.MicrosoftAdpcm;
+        public bool CanTrimFinalBlock => Encoding is WaveCompressedAudioEncoding.ImaAdpcm or WaveCompressedAudioEncoding.MicrosoftAdpcm
+            or WaveCompressedAudioEncoding.G722 or WaveCompressedAudioEncoding.G726;
+        public bool HasIndependentBlocks => Encoding is not (WaveCompressedAudioEncoding.G722 or WaveCompressedAudioEncoding.G726);
 
         public static string GetCodecId(WaveCompressedAudioEncoding encoding) => encoding switch
         {
@@ -43,6 +47,8 @@ namespace Mediana.Formats.Audio
             WaveCompressedAudioEncoding.MuLaw => MuLawCodecId,
             WaveCompressedAudioEncoding.ImaAdpcm => ImaAdpcmCodecId,
             WaveCompressedAudioEncoding.MicrosoftAdpcm => MicrosoftAdpcmCodecId,
+            WaveCompressedAudioEncoding.G722 => G722Configuration.CodecId,
+            WaveCompressedAudioEncoding.G726 => G726Configuration.CodecId,
             _ => throw new ArgumentOutOfRangeException(nameof(encoding))
         };
 
@@ -52,6 +58,8 @@ namespace Mediana.Formats.Audio
             WaveCompressedAudioEncoding.MuLaw => StreamFormats.WaveMuLaw,
             WaveCompressedAudioEncoding.ImaAdpcm => StreamFormats.WaveImaAdpcm,
             WaveCompressedAudioEncoding.MicrosoftAdpcm => StreamFormats.WaveMicrosoftAdpcm,
+            WaveCompressedAudioEncoding.G722 => StreamFormats.WaveG722,
+            WaveCompressedAudioEncoding.G726 => StreamFormats.WaveG726,
             _ => throw new ArgumentOutOfRangeException(nameof(encoding))
         };
 
@@ -63,9 +71,12 @@ namespace Mediana.Formats.Audio
                 throw new InvalidDataException("The WAVE format is truncated.");
             }
 
-            WaveCompressedAudioEncoding encoding = (WaveCompressedAudioEncoding)BinaryPrimitives.ReadUInt16LittleEndian(configuration);
+            ushort tag = BinaryPrimitives.ReadUInt16LittleEndian(configuration);
+            WaveCompressedAudioEncoding encoding = tag == RegisteredG722Tag
+                ? WaveCompressedAudioEncoding.G722 : (WaveCompressedAudioEncoding)tag;
             if (encoding is not (WaveCompressedAudioEncoding.ALaw or WaveCompressedAudioEncoding.MuLaw
-                or WaveCompressedAudioEncoding.ImaAdpcm or WaveCompressedAudioEncoding.MicrosoftAdpcm))
+                or WaveCompressedAudioEncoding.ImaAdpcm or WaveCompressedAudioEncoding.MicrosoftAdpcm
+                or WaveCompressedAudioEncoding.G722 or WaveCompressedAudioEncoding.G726))
             {
                 return null;
             }
@@ -79,7 +90,7 @@ namespace Mediana.Formats.Audio
             uint sampleRate = BinaryPrimitives.ReadUInt32LittleEndian(configuration[4..]);
             int blockAlignment = BinaryPrimitives.ReadUInt16LittleEndian(configuration[12..]);
             int codeBits = BinaryPrimitives.ReadUInt16LittleEndian(configuration[14..]);
-            if (channels is < 1 or > 32 || sampleRate is 0 or > int.MaxValue)
+            if (channels is < 1 or > MaximumChannels || sampleRate is 0 or > int.MaxValue)
             {
                 throw new InvalidDataException("The compressed WAVE channel count or sample rate is invalid.");
             }
@@ -95,6 +106,22 @@ namespace Mediana.Formats.Audio
                         throw new InvalidDataException("G.711 WAVE requires one byte per channel in a sample block.");
                     }
                     samplesPerBlock = 1;
+                    break;
+                case WaveCompressedAudioEncoding.G722:
+                    if (channels != 1 || sampleRate != G722Configuration.WidebandSampleRate || blockAlignment != 1 || codeBits != 4)
+                    {
+                        throw new NotSupportedException("G.722 WAVE requires mono 16 kHz audio stored as one octet per sample pair.");
+                    }
+                    samplesPerBlock = G722Configuration.Wideband64.SamplesPerCode;
+                    break;
+                case WaveCompressedAudioEncoding.G726:
+                    if (channels != 1 || sampleRate != G726Configuration.SampleRate || codeBits is < 2 or > 5 || blockAlignment == 0)
+                    {
+                        throw new NotSupportedException("G.726 WAVE requires mono 8 kHz audio and 2- to 5-bit codes.");
+                    }
+                    G726Configuration g726 = new(codeBits * G726Configuration.SampleRate, G726Packing.MostSignificantFirst);
+                    blockAlignment = g726.BytesPerPackingGroup;
+                    samplesPerBlock = g726.SamplesPerPackingGroup;
                     break;
                 case WaveCompressedAudioEncoding.ImaAdpcm:
                     if (codeBits is not (3 or 4))
@@ -157,6 +184,7 @@ namespace Mediana.Formats.Audio
             {
                 WaveCompressedAudioEncoding.ImaAdpcm => GetImaBlockSamples(tail, channels, CodeBits),
                 WaveCompressedAudioEncoding.MicrosoftAdpcm => Math.Min(SamplesPerBlock, GetMicrosoftAdpcmBlockSamples(tail, channels)),
+                WaveCompressedAudioEncoding.G726 => tail * 8 / CodeBits,
                 WaveCompressedAudioEncoding.ALaw or WaveCompressedAudioEncoding.MuLaw =>
                     throw new InvalidDataException("WAVE G.711 data ends in an incomplete sample block."),
                 _ => throw new InvalidOperationException("The compressed WAVE encoding is invalid.")
@@ -168,10 +196,15 @@ namespace Mediana.Formats.Audio
         public long GetSampleCount(long bytes, long declaredSamples)
         {
             long capacity = GetSampleCapacity(bytes);
-            long minimum = bytes == 0 ? 0 : (bytes - 1) / BlockAlignment * SamplesPerBlock + 1;
+            long minimum = bytes switch
+            {
+                0 => 0,
+                _ when Encoding == WaveCompressedAudioEncoding.G726 => GetSampleCapacity(bytes - 1) + 1,
+                _ => (bytes - 1) / BlockAlignment * SamplesPerBlock + 1
+            };
             if (!CanTrimFinalBlock || declaredSamples < minimum || declaredSamples > capacity)
             {
-                throw new InvalidDataException("The WAVE ADPCM sample count does not match its data blocks.");
+                throw new InvalidDataException("The compressed WAVE sample count does not match its data blocks.");
             }
             return declaredSamples;
         }

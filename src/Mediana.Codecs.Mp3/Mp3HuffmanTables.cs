@@ -266,8 +266,8 @@ namespace Mediana.Codecs.Mp3
             12 => Table12,
             13 => Table13,
             15 => Table15,
-            >= 16 and <= 23 => Table16,
-            >= 24 and <= 31 => Table24,
+            16 => Table16,
+            24 => Table24,
             32 => Table32,
             33 => Table33,
             _ => throw new InvalidDataException("The MP3 Huffman codebook is reserved or invalid.")

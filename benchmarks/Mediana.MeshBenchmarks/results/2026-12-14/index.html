@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot · Mediana mesh benchmark</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font-family: Inter, system-ui, sans-serif;
+    background: #0f161b;
+    color: #e7eef0;
+  }
+  body { max-width: 1120px; margin: auto; }
+  img { display: block; width: 100%; height: auto; }
+  section { margin: 0 4% 2rem; line-height: 1.55; }
+  h1 { margin: 0; font-size: clamp(21px, 3vw, 28px); letter-spacing: -.035em; }
+  p { color: #bdcdd3; margin: .35rem 0 1rem; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { border-top: 1px solid #33434a; padding: .65rem 0; text-align: right; }
+  th { text-align: left; }
+  thead th { color: #bdcdd3; font-size: .9em; }
+  thead th:not(:first-child) { text-align: right; }
+  nav { display: flex; gap: .5rem 1.4rem; flex-wrap: wrap; margin-top: 1rem; }
+  a { color: #a9edcd; }
+  @media (max-width: 540px) {
+    section { margin-top: 1rem; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="screenshot.png">
+    <img src="spot-window.webp" width="1120" height="735" alt="Mediana renders Spot on the CPU. The first JIT run shows the angle and frame time for each pose and the throughput of each ten-frame group.">
+  </picture>
+  <section>
+    <h1>Spot · CPU rendering in .NET 11</h1>
+    <p>5,856 triangles, three lights, filtered shadows and ambient occlusion.
+      Median render throughput across three runs on an Intel Core i5-12450H running Linux x64.</p>
+    <table>
+      <thead>
+        <tr><th scope="col">Canvas</th><th scope="col">Samples/pixel</th><th scope="col">JIT</th><th scope="col">Native AOT</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">384 × 384</th><td>1</td><td>135.4 FPS</td><td>129.8 FPS</td></tr>
+        <tr><th scope="row">512 × 512</th><td>4</td><td>35.6 FPS</td><td>35.4 FPS</td></tr>
+      </tbody>
+    </table>
+    <nav>
+      <a href="frames.tsv">Frame timings</a>
+      <a href="measurements.tsv">All runs</a>
+      <a href="spot-turntable.webp">Turntable</a>
+      <a href="spot-frame.png">Still frame</a>
+      <a href="../../README.md">Method</a>
+      <a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/index.html#spot">Spot by Keenan Crane (CC0)</a>
+    </nav>
+  </section>
+</main>
+</body>
+</html>

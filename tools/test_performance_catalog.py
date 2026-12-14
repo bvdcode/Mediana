@@ -191,10 +191,19 @@ class PerformanceCatalogTests(unittest.TestCase):
                 for row in selected:
                     if "output_sha256" in row:
                         self.assertRegex(row["output_sha256"], r"^[0-9a-f]{64}$")
+                        continue
+                    comparison = next(
+                        item for item in checked if item["repetition"] == row["repetition"]
+                    )
+                    if row.get("timed_output") == "frame-count":
+                        self.assertGreater(row["frames"], 0)
+                        self.assertEqual(row["frames"], comparison["frames"])
+                        self.assertRegex(row["input_sha256"], r"^[0-9a-f]{64}$")
+                        self.assertEqual(row["input_sha256"], comparison["input_sha256"])
+                        self.assertEqual(comparison["different_frame_hashes"], 0)
+                        self.assertEqual(comparison["different_frame_timings"], 0)
+                        self.assertRegex(comparison["separate_output_sha256"][engine], r"^[0-9a-f]{64}$")
                     else:
-                        comparison = next(
-                            item for item in checked if item["repetition"] == row["repetition"]
-                        )
                         self.assertRegex(row["output_md5"], r"^[0-9a-f]{32}$")
                         self.assertEqual(row["output_md5"], comparison["expected_output_md5"])
                 for metric in ("elapsed_seconds", "cpu_seconds", "peak_rss_bytes"):

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
 
@@ -63,6 +64,51 @@ namespace Mediana.Tests
                         Assert.Equal(filtered && plane == 0 ? 101 : 102, picture.Plane(plane)[boundary]);
                     }
                 }
+            }
+        }
+
+        [Theory]
+        [InlineData(10, -12, 42, false, false)]
+        [InlineData(10, -12, 43, true, false)]
+        [InlineData(12, 7, 51, true, false)]
+        [InlineData(14, 8, 51, true, true)]
+        public void HighPrecisionEdgesRoundSignedQuantizersAfterChromaMapping(
+            int depth, int left, int right, bool filterLuma, bool filterBlue)
+        {
+            H264SequenceParameterSet sequence = new()
+            {
+                WidthInMbs = 2,
+                HeightInMapUnits = 1,
+                FrameMbsOnly = true,
+                Width = 32,
+                Height = 16,
+                LumaBitDepth = depth,
+                ChromaBitDepth = depth
+            };
+            H264PictureParameterSet parameters = new(0, 0, false, false, 26, -12, 12, true, false, false, false, 1, 1, false, 0);
+            H264SliceHeader header = new(sequence, parameters);
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(1024 * 1024), header.Kind);
+            picture.Modes.Fill(2);
+            picture.Quantizers[0] = (byte)picture.LumaQuantizer.FromSyntax(left);
+            picture.Quantizers[1] = (byte)picture.LumaQuantizer.FromSyntax(right);
+            for (int plane = 0; plane < picture.PlaneCount; plane++)
+            {
+                int stride = picture.Stride(plane);
+                Span<ushort> pixels = MemoryMarshal.Cast<byte, ushort>(picture.Plane(plane));
+                for (int offset = 0; offset < pixels.Length; offset += stride)
+                {
+                    pixels.Slice(offset, stride / 2).Fill(400);
+                    pixels.Slice(offset + stride / 2, stride / 2).Fill(402);
+                }
+            }
+
+            H264Deblocking.Apply(picture, header, default);
+
+            ReadOnlySpan<bool> expected = [filterLuma, filterBlue, true];
+            for (int plane = 0; plane < picture.PlaneCount; plane++)
+            {
+                ReadOnlySpan<ushort> pixels = MemoryMarshal.Cast<byte, ushort>(picture.Plane(plane));
+                Assert.Equal(expected[plane] ? 401 : 400, pixels[picture.Stride(plane) / 2 - 1]);
             }
         }
 

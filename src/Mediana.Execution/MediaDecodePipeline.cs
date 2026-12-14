@@ -19,6 +19,7 @@ namespace Mediana.Execution
         private readonly long? maxPacketReads;
         private readonly MediaReadBudget? sharedReadBudget;
         private readonly IRandomAccessInspector? randomAccessInspector;
+        private bool openingPacket = true;
         private bool originInspected;
         private RandomAccessRecovery? originRecovery;
         private MediaPacket? pendingPacket;
@@ -157,6 +158,11 @@ namespace Mediana.Execution
                 switch (decoder.TrySend(packet, cancellationToken))
                 {
                     case CodecInputStatus.Accepted:
+                        if (openingPacket)
+                        {
+                            openingPacket = false;
+                            await TryReleaseOpeningFrameAsync(packet, cancellationToken).ConfigureAwait(false);
+                        }
                         return;
                     case CodecInputStatus.OutputRequired:
                         throw new InvalidOperationException("The decoder requires both input and output without making progress.");
@@ -166,11 +172,26 @@ namespace Mediana.Execution
             }
         }
 
+        private async ValueTask TryReleaseOpeningFrameAsync(MediaPacket packet, CancellationToken token)
+        {
+            if (decoder is not IIndexedVideoOpeningDecoder opening || reader is not IndexedPacketReader indexed ||
+                packet.IsKeyFrame is not true || packet.PresentationTime is not MediaTimestamp start || packet.Duration is not { Value: > 0 })
+            {
+                return;
+            }
+            int lookahead = opening.OpeningLookaheadPackets;
+            if (lookahead > 0 && await indexed.ConfirmsOpeningOrderAsync(start, lookahead, token).ConfigureAwait(false))
+            {
+                opening.ReleaseOpeningFrame();
+            }
+        }
+
         private async ValueTask<MediaPacket?> ReadNextPacketAsync(CancellationToken cancellationToken)
         {
             if (pendingPacket is MediaPacket packet)
             {
                 pendingPacket = null;
+                openingPacket = true;
                 return packet;
             }
             CountPacketRead();

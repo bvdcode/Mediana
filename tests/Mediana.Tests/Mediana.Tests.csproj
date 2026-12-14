@@ -28,6 +28,8 @@
     <None Include="../Mediana.Codecs.Vp9.Tests/Data/*.webm" Link="Data/Vp9/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Codecs.Vp9.Tests/Data/*.sha256" Link="Data/Vp9/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data/Mjpeg/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/G722/*.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/G729/*.bit" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/ImageExifOrientationTestInput.cs" Link="ImageExifOrientationTestInput.cs" />
     <Compile Include="../Shared/MediaExportTestInput.cs" Link="MediaExportTestInput.cs" />
     <Compile Include="../Shared/VideoTranscodeTestInput.cs" Link="VideoTranscodeTestInput.cs" />
@@ -139,7 +141,12 @@
     <None Include="Data/Matroska/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data/ReadSupport/*" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/HuffYuvTestInput.cs" Link="HuffYuvTestInput.cs" />
+    <Compile Include="../Shared/FfvHuffTestInput.cs" Link="FfvHuffTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
+    <Compile Include="../Shared/LagarithTestInput.cs" Link="LagarithTestInput.cs" />
+    <ProjectReference Include="../../src/Mediana.Codecs.Lagarith/Mediana.Codecs.Lagarith.csproj" />
+    <Compile Include="../Shared/UtVideoTestInput.cs" Link="UtVideoTestInput.cs" />
+    <ProjectReference Include="../../src/Mediana.Codecs.UtVideo/Mediana.Codecs.UtVideo.csproj" />
     <Compile Include="../Shared/EbmlElementTestSource.cs" Link="EbmlElementTestSource.cs" />
     <Compile Include="../Shared/EbmlElementTestInput.cs" Link="EbmlElementTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Containers.Matroska/Mediana.Containers.Matroska.csproj" />
@@ -254,6 +261,7 @@
     <Compile Include="../Shared/Mp3EncodeTestInput.cs" Link="Mp3EncodeTestInput.cs" />
     <Compile Include="../Shared/Mp3FileTestInput.cs" Link="Mp3FileTestInput.cs" />
     <Compile Include="../Shared/Mp3SyntaxTestInput.cs" Link="Mp3SyntaxTestInput.cs" />
+    <ProjectReference Include="../../src/Mediana.Codecs.Mp2/Mediana.Codecs.Mp2.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Mp3/Mediana.Codecs.Mp3.csproj" />
     <Compile Include="../Shared/Mp3ReferenceTestInput.cs" Link="Mp3ReferenceTestInput.cs" />
     <Compile Include="../Shared/FlacWaveformTestInput.cs" Link="FlacWaveformTestInput.cs" />
@@ -339,6 +347,10 @@
     <Compile Include="../Shared/H264ChromaInterpolationTestInput.cs" Link="H264ChromaInterpolationTestInput.cs" />
     <Compile Include="../Shared/WavePcmTestInput.cs" Link="WavePcmTestInput.cs" />
     <ProjectReference Include="../../src/Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
+    <ProjectReference Include="../../src/Mediana.Codecs.G722/Mediana.Codecs.G722.csproj" />
+    <ProjectReference Include="../../src/Mediana.Codecs.G726/Mediana.Codecs.G726.csproj" />
+    <ProjectReference Include="../../src/Mediana.Codecs.G729/Mediana.Codecs.G729.csproj" />
+    <ProjectReference Include="../../src/Mediana.Containers.G729/Mediana.Containers.G729.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -353,6 +365,9 @@
     <ProjectReference Include="../../src/Mediana.Codecs.Png/Mediana.Codecs.Png.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Webp/Mediana.Codecs.Webp.csproj" />
     <ProjectReference Include="../../src/Mediana.Streaming.Hls/Mediana.Streaming.Hls.csproj" />
+    <ProjectReference Include="../../src/Mediana.Streaming.Http/Mediana.Streaming.Http.csproj" />
+    <ProjectReference Include="../../src/Mediana.Streaming.Rtp/Mediana.Streaming.Rtp.csproj" />
+    <ProjectReference Include="../../src/Mediana.Streaming.Rtsp/Mediana.Streaming.Rtsp.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>

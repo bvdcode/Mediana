@@ -4,6 +4,7 @@
 using Mediana.Core;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
+using Mediana.Formats.Video;
 
 namespace Mediana.Codecs.Mpeg2
 {
@@ -33,7 +34,7 @@ namespace Mediana.Codecs.Mpeg2
         public MediaDuration FrameDuration => new(1, new(rateDenominator, rateNumerator));
         public TimeBase FieldClock => new(rateDenominator, checked(2 * rateNumerator));
 
-        public static Mpeg2Sequence Read(ReadOnlySpan<byte> payload)
+        public static Mpeg2Sequence Read(ReadOnlySpan<byte> payload, bool mpeg1 = false)
         {
             Mpeg2BitReader bits = new(payload);
             Mpeg2Sequence sequence = new()
@@ -58,6 +59,15 @@ namespace Mediana.Codecs.Mpeg2
             bits.ReadMarker();
             bits.Skip(11);
             sequence.Quantization.ReadSequenceMatrices(ref bits);
+            if (mpeg1)
+            {
+                if (sequence.Width == 0 || sequence.Height == 0)
+                {
+                    throw new InvalidDataException("The MPEG-1 sequence dimensions must be positive.");
+                }
+                sequence.Progressive = true;
+                sequence.color = sequence.color with { ChromaLocation = ChromaLocation.Center };
+            }
             return sequence;
         }
 
@@ -109,7 +119,7 @@ namespace Mediana.Codecs.Mpeg2
 
         public VideoFormat Format(EncodedStreamInfo stream, VideoScanMode scanMode)
         {
-            SampleAspectRatio? ratio = aspectCode switch
+            SampleAspectRatio? ratio = !Extended ? SampleAspectRatioCode.GetMpeg1(aspectCode) : aspectCode switch
             {
                 1 => SampleAspectRatio.Square,
                 2 => new(checked(4 * Height), checked(3 * Width)),

@@ -105,7 +105,7 @@ namespace Mediana.Formats.Video
                 ? H264VuiParser.Parse(ref bits, references, out aspectEnd, out signalStart, out signalEnd, out chromaEnd) : null;
             vuiSyntax = new(vuiFlag, aspectEnd, signalStart, signalEnd, chromaEnd, bits.BitPosition);
             recoveredZeroPadding = bits.ReadTrailingBits(allowZeroPadding);
-            int chromaArray = sequence.SeparateColourPlane ? 0 : sequence.ChromaFormat;
+            int chromaArray = sequence.ChromaArrayType;
             int cropUnitX = chromaArray switch
             {
                 0 or 3 => 1,

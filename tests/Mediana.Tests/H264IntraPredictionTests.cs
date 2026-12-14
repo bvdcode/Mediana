@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
@@ -34,34 +35,49 @@ namespace Mediana.Tests
         [Theory]
         [InlineData(4)]
         [InlineData(8)]
-        public void ByteDirectionalPredictionMatchesScalarForEveryAvailableReferenceCombination(int size)
+        public void ByteDirectionalPredictionMatchesScalarForEveryAvailableReferenceCombination(int size) =>
+            VerifyPredictions<byte>(size, byte.MaxValue);
+
+        [Theory]
+        [InlineData(4, 511)]
+        [InlineData(8, 511)]
+        [InlineData(4, 1023)]
+        [InlineData(8, 1023)]
+        [InlineData(4, 4095)]
+        [InlineData(8, 4095)]
+        [InlineData(4, 16383)]
+        [InlineData(8, 16383)]
+        public void WidePredictionsMatchScalarForEveryAvailableReferenceCombination(int size, int maximum) =>
+            VerifyPredictions<ushort>(size, maximum);
+
+        private static void VerifyPredictions<TSample>(int size, int maximum)
+            where TSample : unmanaged, IBinaryInteger<TSample>
         {
-            byte[] top = new byte[size * 2];
-            byte[] left = new byte[size];
-            ushort[] wideTop = new ushort[top.Length];
-            ushort[] wideLeft = new ushort[left.Length];
-            byte[] actual = new byte[size * size];
-            ushort[] expected = new ushort[actual.Length];
+            int[] top = new int[size * 2];
+            int[] left = new int[size];
+            int[] expected = new int[size * size];
+            TSample[] actual = new TSample[expected.Length];
             Random random = new(4281);
-            for (int trial = 0; trial < 32; trial++)
+            for (int trial = 0; trial <= 32; trial++)
             {
-                random.NextBytes(top);
-                random.NextBytes(left);
                 for (int sample = 0; sample < top.Length; sample++)
                 {
-                    wideTop[sample] = top[sample];
+                    top[sample] = trial == 0 ? maximum : random.Next(maximum + 1);
                 }
                 for (int sample = 0; sample < left.Length; sample++)
                 {
-                    wideLeft[sample] = left[sample];
+                    left[sample] = trial == 0 ? maximum : random.Next(maximum + 1);
                 }
-                byte cornerValue = (byte)random.Next(256);
+                TSample[] above = Array.ConvertAll(top, TSample.CreateChecked);
+                TSample[] beside = Array.ConvertAll(left, TSample.CreateChecked);
+                int cornerValue = trial == 0 ? maximum : random.Next(maximum + 1);
                 for (int mask = 0; mask < 8; mask++)
                 {
                     bool hasTop = (mask & 1) != 0;
                     bool hasLeft = (mask & 2) != 0;
-                    byte? corner = (mask & 4) != 0 ? cornerValue : null;
-                    for (int mode = 3; mode <= 8; mode++)
+                    int? corner = (mask & 4) != 0 ? cornerValue : null;
+                    TSample? sampleCorner = corner.HasValue ? TSample.CreateChecked(cornerValue) : null;
+                    for (int mode = 0; mode <= 8; mode++)
                     {
                         if (!H264IntraPrediction.IsLumaModeAvailable(mode, hasTop, hasLeft, corner.HasValue))
                         {
@@ -69,19 +85,17 @@ namespace Mediana.Tests
                         }
                         if (size == 4)
                         {
-                            H264IntraPrediction.Luma4x4(mode, hasTop ? top : [], hasLeft ? left : [], corner, actual);
-                            H264IntraPrediction<ushort>.Luma4x4(mode, hasTop ? wideTop : [], hasLeft ? wideLeft : [], corner,
-                                expected, byte.MaxValue);
+                            H264IntraPrediction<int>.Luma4x4(mode, hasTop ? top : [], hasLeft ? left : [], corner, expected, maximum);
+                            H264IntraPrediction<TSample>.Luma4x4(mode, hasTop ? above : [], hasLeft ? beside : [], sampleCorner, actual, maximum);
                         }
                         else
                         {
-                            H264IntraPrediction.Luma8x8(mode, hasTop ? top : [], hasLeft ? left : [], corner, actual);
-                            H264IntraPrediction<ushort>.Luma8x8(mode, hasTop ? wideTop : [], hasLeft ? wideLeft : [], corner,
-                                expected, byte.MaxValue);
+                            H264IntraPrediction<int>.Luma8x8(mode, hasTop ? top : [], hasLeft ? left : [], corner, expected, maximum);
+                            H264IntraPrediction<TSample>.Luma8x8(mode, hasTop ? above : [], hasLeft ? beside : [], sampleCorner, actual, maximum);
                         }
                         for (int sample = 0; sample < actual.Length; sample++)
                         {
-                            Assert.Equal(expected[sample], (ushort)actual[sample]);
+                            Assert.Equal(expected[sample], int.CreateChecked(actual[sample]));
                         }
                     }
                 }
@@ -132,6 +146,12 @@ namespace Mediana.Tests
             int height = picture.ChromaMacroblockHeight;
             byte[] output = new byte[picture.ChromaMacroblockBytes];
             picture.PredictMacroblock(1, 8, height, 0, output, constrained: true);
+            picture.Plane(2).Clear();
+            byte[] pair = new byte[2 * output.Length];
+            picture.PredictChromaMacroblock(8, height, 0, pair, constrained: true);
+            Assert.Equal<byte>(output, pair.AsSpan(0, output.Length));
+            ReadOnlySpan<byte> red = pair.AsSpan(output.Length);
+            ReadOnlySpan<ushort> redWide = MemoryMarshal.Cast<byte, ushort>(red);
             ReadOnlySpan<ushort> highPrecision = MemoryMarshal.Cast<byte, ushort>(output);
             for (int i = 0; i < 8 * height; i++)
             {
@@ -139,6 +159,7 @@ namespace Mediana.Tests
                 int expected = top == excludeTop ? 1 << (depth - 1) : neighbour;
                 int actual = depth == 8 ? output[i] : highPrecision[i];
                 Assert.Equal(expected, actual);
+                Assert.Equal(top == excludeTop ? 1 << (depth - 1) : 0, depth == 8 ? red[i] : redWide[i]);
             }
         }
 

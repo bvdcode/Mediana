@@ -88,5 +88,33 @@ namespace Mediana.Tests
             Assert.Throws<OperationCanceledException>(() => cancelledDecoder.TrySend(packet, new(true)));
             Assert.Equal(0, cancelled.AllocatedBytes);
         }
+
+        [Fact]
+        public async Task TruncatedProgressiveCabacRowSliceReleasesConcurrentPictureStorage()
+        {
+            MediaBufferAllocator packetAllocator = new(long.MaxValue);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("avc-progressive-row-slices-cabac.mp4"));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, packetAllocator);
+            using MediaPacket opening = await reader.ReadPacketAtAsync(0, 0);
+            H264Configuration configuration = H264Configuration.Parse(reader.Streams[0].Configuration.Span);
+            byte[][] slices = H264AccessUnitReader.Read(opening.Data, configuration, new()).Slices.Select(nal => nal.ToArray()).ToArray();
+            Assert.Equal(4, slices.Length);
+            slices[1] = slices[1][..(slices[1].Length / 2)];
+            using MediaPacket truncated = H264DecoderTests.Packet(packetAllocator, H264AccessUnitTests.Packet(slices));
+
+            MediaBufferAllocator allocator = new(long.MaxValue);
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new H264DecoderFactory().Create(reader.Streams[0], allocator);
+            Assert.Throws<InvalidDataException>(() => decoder.TrySend(truncated));
+            Assert.Equal(0, allocator.AllocatedBytes);
+            decoder.Reset();
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(opening));
+            decoder.CompleteInput();
+            using (VideoFrame frame = decoder.Receive().Value)
+            {
+                Assert.Equal(512, frame.Format.Width);
+            }
+            decoder.Dispose();
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
     }
 }

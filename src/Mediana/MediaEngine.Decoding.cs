@@ -15,13 +15,18 @@ namespace Mediana
         public AudioSession OpenAudio(IContainerReader reader, MediaBufferAllocator allocator, int? streamIndex = null,
             MediaOpenOptions? options = null, CancellationToken cancellationToken = default)
         {
-            ArgumentNullException.ThrowIfNull(reader);
-            ArgumentNullException.ThrowIfNull(allocator);
-            options ??= new();
-            options.Validate();
-            cancellationToken.ThrowIfCancellationRequested();
-            ContainerSession container = new(reader, null, allocator, options);
+            ContainerSession container = AttachReader(reader, allocator, options, cancellationToken);
             return new(CreateDecodeSession(container, streamIndex, MediaKind.Audio, audioDecoders, cancellationToken));
+        }
+
+        /// <summary>Starts video decoding with an already opened reader and its allocation budget.
+        /// Ownership of the reader transfers on success; failure leaves it with the caller.
+        /// The reader must be positioned before packet reading. Its byte source remains borrowed.</summary>
+        public VideoSession OpenVideo(IContainerReader reader, MediaBufferAllocator allocator, int? streamIndex = null,
+            MediaOpenOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            ContainerSession container = AttachReader(reader, allocator, options, cancellationToken);
+            return new(CreateDecodeSession(container, streamIndex, MediaKind.Video, decoders, cancellationToken));
         }
 
         /// <summary>Starts video decoding using an already opened container, without reading its headers or index again.
@@ -42,6 +47,16 @@ namespace Mediana
         {
             ArgumentNullException.ThrowIfNull(container);
             return container.Transfer(owner => new AudioSession(CreateDecodeSession(owner, streamIndex, MediaKind.Audio, audioDecoders, cancellationToken)));
+        }
+        private static ContainerSession AttachReader(IContainerReader reader, MediaBufferAllocator allocator, MediaOpenOptions? options,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(allocator);
+            options ??= new();
+            options.Validate();
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(reader, null, allocator, options);
         }
     }
 }

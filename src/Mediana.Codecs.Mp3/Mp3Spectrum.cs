@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Mp3
 {
     internal static class Mp3Spectrum
     {
         /// <summary>Reads the remaining granule bits after scalefactors into transmission order, then discards stuffing.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public static int Read(ref Mp3BitReader bits, int sampleRate, Mp3GranuleInfo info, scoped Span<int> values)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(values.Length, Mp3ScaleFactorBands.SpectrumLength);
@@ -15,12 +18,15 @@ namespace Mediana.Codecs.Mp3
             }
             (int first, int second) = GetRegions(sampleRate, info);
             int pairEnd = info.BigValues * 2;
-            int position = 0;
-            ReadPairs(ref bits, values, ref position, Math.Min(first, pairEnd), info.Table0);
-            ReadPairs(ref bits, values, ref position, Math.Min(second, pairEnd), info.Table1);
-            ReadPairs(ref bits, values, ref position, pairEnd, info.Table2);
+            first = Math.Min(first, pairEnd);
+            second = Math.Min(second, pairEnd);
+            Mp3Huffman.ReadPairs(ref bits, info.Table0, values[..first]);
+            Mp3Huffman.ReadPairs(ref bits, info.Table1, values[first..second]);
+            Mp3Huffman.ReadPairs(ref bits, info.Table2, values[second..pairEnd]);
+            int position = pairEnd;
+            ReadOnlySpan<int> lookup = Mp3HuffmanLookup.Quads(info.Count1Table);
             while (position <= Mp3ScaleFactorBands.SpectrumLength - 4
-                && Mp3Huffman.TryReadQuad(ref bits, info.Count1Table, values.Slice(position, 4)))
+                && Mp3Huffman.TryReadQuad(ref bits, lookup, values.Slice(position, 4)))
             {
                 position += 4;
             }
@@ -53,16 +59,6 @@ namespace Mediana.Codecs.Mp3
                     return (bands[first], bands[second]);
                 default:
                     throw new InvalidDataException("The MP3 window type is invalid.");
-            }
-        }
-
-        private static void ReadPairs(ref Mp3BitReader bits, scoped Span<int> output, ref int position, int end, int table)
-        {
-            while (position < end)
-            {
-                (int x, int y) = Mp3Huffman.ReadPair(ref bits, table);
-                output[position++] = x;
-                output[position++] = y;
             }
         }
     }

@@ -23,9 +23,27 @@ namespace Mediana.Documents.Word
             options ??= new();
             DocumentTextBudget budget = new(options);
             using OpenXmlPackage package = OpenXmlPackage.Open(input, packageOptions, cancellationToken);
+            foreach (DocumentTextBlock block in ReadPackage(package, options, budget, cancellationToken)) { yield return block; }
+        }
+
+        /// <summary>Enumerates DOCX text from a readable, seekable stream containing the whole package.
+        /// The package opens on first enumeration and the caller retains ownership of the stream.
+        /// Keep the stream open and unchanged, and enumerate it from one consumer at a time.</summary>
+        public static IEnumerable<DocumentTextBlock> Read(Stream input, DocumentTextOptions? options = null,
+            OpenXmlPackageOptions? packageOptions = null, CancellationToken cancellationToken = default)
+        {
+            options ??= new();
+            DocumentTextBudget budget = new(options);
+            using OpenXmlPackage package = OpenXmlPackage.Open(input, packageOptions, leaveOpen: true, cancellationToken);
+            foreach (DocumentTextBlock block in ReadPackage(package, options, budget, cancellationToken)) { yield return block; }
+        }
+
+        private static IEnumerable<DocumentTextBlock> ReadPackage(OpenXmlPackage package, DocumentTextOptions options,
+            DocumentTextBudget budget, CancellationToken cancellationToken)
+        {
             string main = package.MainPart(cancellationToken);
             if (package.ContentType(main) != WordReader.DocumentContentType) { throw new NotSupportedException("The OPC main part is not a DOCX document."); }
-            foreach (DocumentTextBlock block in ReadPart(package, main, "document", 0, null, options, budget, cancellationToken)) { yield return block; }
+            return ReadPart(package, main, "document", 0, null, options, budget, cancellationToken);
         }
 
         private static IEnumerable<DocumentTextBlock> ReadPart(OpenXmlPackage package, string main, string rootName,

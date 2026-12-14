@@ -3,6 +3,8 @@
     <InternalsVisibleTo Include="Mediana.Images.Metadata" />
     <InternalsVisibleTo Include="Mediana.Codecs.Aac" />
     <InternalsVisibleTo Include="Mediana.Codecs.H264" />
+    <InternalsVisibleTo Include="Mediana.Codecs.Jpeg" />
+    <InternalsVisibleTo Include="Mediana.Streaming.Rtp" />
     <InternalsVisibleTo Include="Mediana.Codecs.Hevc" />
     <InternalsVisibleTo Include="Mediana.Codecs.Opus" />
     <InternalsVisibleTo Include="Mediana.Codecs.Ac3" />
@@ -18,6 +20,7 @@
     <InternalsVisibleTo Include="Mediana.Containers.MpegTs" />
     <InternalsVisibleTo Include="Mediana.Containers.Ogg" />
     <InternalsVisibleTo Include="Mediana.Tests" />
+    <InternalsVisibleTo Include="Mediana.Codecs.Raster.Tests" />
     <InternalsVisibleTo Include="Mediana.NativeTests" />
     <ProjectReference Include="../Mediana.Core/Mediana.Core.csproj" />
   </ItemGroup>

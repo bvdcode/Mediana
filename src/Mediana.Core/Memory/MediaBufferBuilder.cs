@@ -63,9 +63,8 @@ namespace Mediana.Core.Memory
         internal MediaBuffer Publish()
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            using MediaBuffer full = (storage ?? throw new InvalidOperationException("The media buffer is empty.")).Publish();
+            MediaBuffer result = (storage ?? throw new InvalidOperationException("The media buffer is empty.")).Publish(Length);
             storage = null;
-            MediaBuffer result = full.Slice(0, Length);
             Length = 0;
             return result;
         }

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Vp8
 {
     internal class Vp8BooleanReader
     {
+        private const int NormalizedLeadingZeros = (sizeof(uint) - sizeof(byte)) * 8;
         private readonly ReadOnlyMemory<byte> encoded;
         private int position = 2, available = 8;
         private uint value, range = 255;
@@ -14,22 +18,41 @@ namespace Mediana.Codecs.Vp8
             this.encoded = encoded; value = (uint)(encoded.Span[0] << 8);
             if (encoded.Length > 1) { value |= encoded.Span[1]; }
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool Read(int probability = 128)
         {
-            uint split = 1 + (((range - 1) * (uint)probability) >> 8);
-            bool bit = value >= (split << 8);
-            if (bit) { value -= split << 8; range -= split; } else { range = split; }
-            while (range < 128)
+            uint interval = range;
+            uint code = value;
+            uint split = 1 + (((interval - 1) * (uint)probability) >> 8);
+            uint threshold = split << 8;
+            bool bit = code >= threshold;
+            interval = bit ? interval - split : split;
+            code = bit ? code - threshold : code;
+
+            int shift = BitOperations.LeadingZeroCount(interval) - NormalizedLeadingZeros;
+            interval <<= shift;
+            code <<= shift;
+            available -= shift;
+            if (available <= 0)
             {
-                range <<= 1; value <<= 1;
-                if (--available == 0)
-                {
-                    if (position >= encoded.Length) { throw new InvalidDataException("Truncated VP8 arithmetic partition."); }
-                    value |= encoded.Span[position++]; available = 8;
-                }
+                code |= ReadByte() << -available;
+                available += 8;
             }
+            range = interval;
+            value = code;
             return bit;
         }
+
+        private uint ReadByte()
+        {
+            if (position >= encoded.Length)
+            {
+                throw new InvalidDataException("Truncated VP8 arithmetic partition.");
+            }
+            return encoded.Span[position++];
+        }
+
         internal int Literal(int bits)
         {
             int value = 0;

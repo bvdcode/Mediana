@@ -3,10 +3,11 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
-    internal static class AacImdct
+    internal static partial class AacImdct
     {
         private static readonly AacImdctPlan Short = new(128);
         private static readonly AacImdctPlan Long = new(1024);
@@ -27,6 +28,13 @@ namespace Mediana.Codecs.Aac
                 _ => throw new InvalidOperationException()
             };
             work = work[..(size / 2)];
+            if (Avx2.IsSupported)
+            {
+                PreRotateAvx(spectrum, work, plan);
+                AacFourier.TransformRemainingStages(work, plan.Rotations, cancellationToken);
+                PostRotateAvx(work, output[..(2 * size)], plan.PostRotation);
+                return;
+            }
             ReadOnlySpan<Complex> pre = plan.PreRotation;
             ReadOnlySpan<int> reversed = plan.Reversed;
             for (int index = 0; index < work.Length; index++)
@@ -63,6 +71,5 @@ namespace Mediana.Codecs.Aac
                 output[coefficient - size / 2] = value;
             }
         }
-
     }
 }

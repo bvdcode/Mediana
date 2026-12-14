@@ -31,7 +31,8 @@ namespace Mediana.Codecs.H264
             VideoFormat format = H264VideoFormat.Create(picture.Sequence, colorDescription, aspectRatioDescription, scanMode, picture.AlphaBitDepth);
             PlaneLayout[] layout = format.CreateTightLayout();
             int offset = 0;
-            for (int plane = 0; plane < picture.PlaneCount; plane++)
+            int colourPlanes = picture.Sequence.SeparateColourPlane ? 3 : picture.PlaneCount;
+            for (int plane = 0; plane < colourPlanes; plane++)
             {
                 int scale = picture.HorizontalScale(plane);
                 int startX = picture.Sequence.CropLeft / scale * picture.SampleBytes;

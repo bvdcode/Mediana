@@ -10,6 +10,8 @@ using Mediana.Codecs.ProRes;
 using Mediana.Codecs.Dv;
 using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.HuffYuv;
+using Mediana.Codecs.Lagarith;
+using Mediana.Codecs.UtVideo;
 using Mediana.Codecs.Vp8;
 using Mediana.Codecs.Vp9;
 using Mediana.Codecs.Theora;
@@ -29,6 +31,7 @@ using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
+using Mediana.Containers.G729;
 using Mediana.Core;
 using Mediana.Formats.Video;
 
@@ -52,9 +55,13 @@ namespace Mediana.Cli
                 .AddVideoDecoder(new DvDecoderFactory())
                 .AddVideoDecoder(new Ffv1DecoderFactory())
                 .AddVideoDecoder(new HuffYuvDecoderFactory())
+                .AddVideoDecoder(new FfvHuffDecoderFactory())
+                .AddVideoDecoder(new LagarithDecoderFactory())
+                .AddVideoDecoder(new UtVideoDecoderFactory())
                 .AddVideoDecoder(new MjpegDecoderFactory(warningHandler: warningHandler))
                 .AddVideoDecoder(new Vp8DecoderFactory())
                 .AddVideoDecoder(new Vp9DecoderFactory())
+                .AddVideoDecoder(new Mpeg1DecoderFactory())
                 .AddVideoDecoder(new Mpeg2DecoderFactory())
                 .AddVideoDecoder(new Mpeg4DecoderFactory(warningHandler))
                 .AddVideoDecoder(new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Version3CodecId))
@@ -66,9 +73,11 @@ namespace Mediana.Cli
         public static MediaEngineBuilder CreateBuilder(Mp4TimestampMode timestampMode = Mp4TimestampMode.Media) => new MediaEngineBuilder()
             .AddContainer(new AdtsReaderFactory())
             .AddContainer(new Ac3ReaderFactory())
+            .AddContainer(new Mp2ElementaryReaderFactory())
             .AddContainer(new Mp3ReaderFactory())
             .AddContainer(new FlacReaderFactory())
             .AddContainer(new WaveReaderFactory())
+            .AddContainer(new G729BitReaderFactory())
             .AddContainer(new AiffReaderFactory())
             .AddContainer(new MatroskaReaderFactory(new()
             {
@@ -81,6 +90,7 @@ namespace Mediana.Cli
             }))
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())
+            .AddContainer(new Mpeg1ElementaryReaderFactory())
             .AddContainer(new Mpeg2ElementaryReaderFactory())
             .AddContainer(new H264ElementaryReaderFactory())
             .AddContainer(new HevcElementaryReaderFactory())

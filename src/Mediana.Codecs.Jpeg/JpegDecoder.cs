@@ -31,13 +31,14 @@ namespace Mediana.Codecs.Jpeg
         }
 
         internal static JpegImage DecodeReducedComponents(ReadOnlyMemory<byte> encoded, MediaBufferAllocator allocator,
-            int reduction, bool embedded, out int encodedLength, JpegDecodeOptions? options, CancellationToken cancellationToken)
+            int reduction, bool embedded, out int encodedLength, JpegDecodeOptions? options, CancellationToken cancellationToken,
+            JpegHuffmanTable?[]? reusableTables = null)
         {
             ArgumentNullException.ThrowIfNull(allocator);
             if (reduction is not (1 or 2 or 4 or 8)) { throw new ArgumentOutOfRangeException(nameof(reduction)); }
             options ??= new();
             options.Validate();
-            using JpegDocument image = new(encoded, options, null, null, cancellationToken, reduction);
+            using JpegDocument image = new(encoded, options, null, null, cancellationToken, reduction, reusableTables: reusableTables);
             image.Read(allocator, componentSamples: true, embedded: embedded);
             encodedLength = image.BytesConsumed;
             cancellationToken.ThrowIfCancellationRequested();

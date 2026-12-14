@@ -13,10 +13,11 @@ namespace Mediana.Codecs.H264
         private const uint BorderEdge = 0x000f;
         private const uint EightByEightEdges = 0x0f0f;
 
-        public void FillProgressiveStrengths(int x, int y, int firstVertical, int firstHorizontal, int edgeStep,
+        public void FillRasterStrengths(int x, int y, int firstVertical, int firstHorizontal, int edgeStep,
             scoped Span<byte> vertical, scoped Span<byte> horizontal)
         {
-            if ((flags[address] & H264MacroblockFlags.StationarySkip) != 0)
+            if (!Vector128.IsHardwareAccelerated || !BitConverter.IsLittleEndian || picture.HasSwitchingSlices ||
+                (flags[address] & H264MacroblockFlags.StationarySkip) != 0)
             {
                 FillStrengths(x, y, true, firstVertical, edgeStep, vertical);
                 FillStrengths(x, y, false, firstHorizontal, edgeStep, horizontal);
@@ -24,45 +25,20 @@ namespace Mediana.Codecs.H264
             }
 
             int first = y / 4 * stride + x / 4;
-            uint inter = Vector128.Equals(ReadFlagGrid(modes, first), Vector128.Create(H264Picture.InterMode))
-                .ExtractMostSignificantBits();
-            uint residual = inter == 0 ? 0 : ReadProgressiveResiduals(address, first);
-            FillProgressiveDirection(first, H264DeblockingGrid.Transpose(inter), H264DeblockingGrid.Transpose(residual),
+            uint inter = ReadInterMask(first);
+            uint residual = inter == 0 ? 0 : ReadResidualMask(address, first);
+            FillRasterDirection(first, H264DeblockingGrid.Transpose(inter), H264DeblockingGrid.Transpose(residual),
                 true, firstVertical, edgeStep, vertical);
-            FillProgressiveDirection(first, inter, residual, false, firstHorizontal, edgeStep, horizontal);
+            FillRasterDirection(first, inter, residual, false, firstHorizontal, edgeStep, horizontal);
         }
 
-        private void FillProgressiveDirection(int first, uint inter, uint residual, bool vertical, int firstEdge,
+        private void FillRasterDirection(int first, uint inter, uint residual, bool vertical, int firstEdge,
             int edgeStep, scoped Span<byte> strengths)
         {
-            uint available = edgeStep == 8 ? EightByEightEdges : AllEdges;
-            uint neighbourInter = 0;
-            uint neighbourResidual = 0;
             int offset = vertical ? 1 : stride;
-            if (firstEdge != 0)
-            {
-                available &= ~BorderEdge;
-            }
-            else if ((inter & BorderEdge) != 0)
-            {
-                neighbourInter = ReadInterBorder(first - offset, vertical ? stride : 1);
-                if ((neighbourInter & inter) != 0)
-                {
-                    int neighbour = address - (vertical ? 1 : columns);
-                    uint previous = ReadProgressiveResiduals(neighbour, first - offset * 4);
-                    neighbourResidual = (vertical ? H264DeblockingGrid.Transpose(previous) : previous) >> 12;
-                }
-            }
-
-            // Each nibble contains four segments of one edge, starting with the macroblock border.
-            uint interEdges = inter & ((inter << 4) | neighbourInter);
-            uint intraEdges = available & ~interEdges;
-            uint codedEdges = available & interEdges & (residual | (residual << 4) | neighbourResidual);
-            Vector128<byte> intraStrengths = Vector128.Create((byte)4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3);
-            ((H264DeblockingGrid.Expand(intraEdges) & intraStrengths) |
-                (H264DeblockingGrid.Expand(codedEdges) & Vector128.Create((byte)2))).CopyTo(strengths);
-
-            uint motionEdges = available & ~(intraEdges | codedEdges);
+            int neighbour = address - (vertical ? 1 : columns);
+            uint motionEdges = FillBoundaryMasks(neighbour, first - offset * 4, inter, residual, vertical,
+                firstEdge, edgeStep, !vertical && picture.Layout.IsField, strengths);
             if (motionEdges == 0)
             {
                 return;
@@ -90,12 +66,56 @@ namespace Mediana.Codecs.H264
             }
         }
 
+        private readonly uint FillBoundaryMasks(int neighbour, int previousFirst, uint inter, uint residual,
+            bool vertical, int firstEdge, int edgeStep, bool fieldBorder, scoped Span<byte> strengths)
+        {
+            if (inter == 0)
+            {
+                const uint Interior = 0x03030303;
+                uint border = firstEdge != 0 ? 0u : fieldBorder ? Interior : 0x04040404;
+                uint shortEdge = edgeStep == 8 ? 0u : Interior;
+                Vector128.Create(border, shortEdge, Interior, shortEdge).AsByte().CopyTo(strengths);
+                return 0;
+            }
+            uint available = edgeStep == 8 ? EightByEightEdges : AllEdges;
+            uint neighbourInter = 0;
+            uint neighbourResidual = 0;
+            int offset = vertical ? 1 : stride;
+            if (firstEdge != 0)
+            {
+                available &= ~BorderEdge;
+            }
+            else if ((inter & BorderEdge) != 0)
+            {
+                neighbourInter = ReadInterBorder(previousFirst + 3 * offset, vertical ? stride : 1);
+                if ((neighbourInter & inter) != 0)
+                {
+                    uint previous = ReadResidualMask(neighbour, previousFirst);
+                    neighbourResidual = (vertical ? H264DeblockingGrid.Transpose(previous) : previous) >> 12;
+                }
+            }
+
+            // Each nibble contains four segments of one edge, starting with the macroblock border.
+            uint interEdges = inter & ((inter << 4) | neighbourInter);
+            uint intraEdges = available & ~interEdges;
+            uint codedEdges = available & interEdges & (residual | (residual << 4) | neighbourResidual);
+            Vector128<byte> intraStrengths = fieldBorder ? Vector128.Create((byte)3)
+                : Vector128.Create((byte)4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3);
+            ((H264DeblockingGrid.Expand(intraEdges) & intraStrengths) |
+                (H264DeblockingGrid.Expand(codedEdges) & Vector128.Create((byte)2))).CopyTo(strengths);
+
+            return available & ~(intraEdges | codedEdges);
+        }
+
         private readonly int EdgePosition(int first, int segment, bool vertical)
         {
             int edge = segment / 4;
             int lane = segment % 4;
             return first + (vertical ? lane * stride + edge : edge * stride + lane);
         }
+
+        private readonly uint ReadInterMask(int first) =>
+            Vector128.Equals(ReadFlagGrid(modes, first), Vector128.Create(H264Picture.InterMode)).ExtractMostSignificantBits();
 
         private readonly uint ReadInterBorder(int first, int step)
         {
@@ -110,7 +130,7 @@ namespace Mediana.Codecs.H264
             return mask;
         }
 
-        private readonly uint ReadProgressiveResiduals(int macroblock, int first)
+        private readonly uint ReadResidualMask(int macroblock, int first)
         {
             if (!packedResiduals.IsEmpty)
             {

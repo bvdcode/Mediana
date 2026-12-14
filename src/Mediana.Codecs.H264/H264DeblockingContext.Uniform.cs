@@ -100,9 +100,11 @@ namespace Mediana.Codecs.H264
         private readonly bool IsUniformPrediction()
         {
             int first = address / columns * 4 * stride + address % columns * 4;
-            return IsUniform(indicesL0, motionL0, first)
-                && (!picture.HasBidirectionalMotion || IsUniform(indicesL1, motionL1, first));
+            return IsUniformPrediction(first);
         }
+
+        private readonly bool IsUniformPrediction(int first) =>
+            IsUniform(indicesL0, motionL0, first) && (!picture.HasBidirectionalMotion || IsUniform(indicesL1, motionL1, first));
 
         private readonly bool IsUniform(ReadOnlySpan<byte> indices, H264StoredMotion motion, int first)
         {

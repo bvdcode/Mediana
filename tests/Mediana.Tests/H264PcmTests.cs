@@ -5,6 +5,7 @@ using System.Text;
 using System.Runtime.InteropServices;
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
+using Mediana.Core.Video;
 
 namespace Mediana.Tests
 {
@@ -15,6 +16,18 @@ namespace Mediana.Tests
         [InlineData(false, 1, 10)]
         [InlineData(false, 2, 8)]
         [InlineData(false, 2, 10)]
+        [InlineData(false, 1, 11)]
+        [InlineData(false, 1, 12)]
+        [InlineData(false, 1, 13)]
+        [InlineData(false, 1, 14)]
+        [InlineData(false, 2, 11)]
+        [InlineData(false, 2, 12)]
+        [InlineData(false, 2, 13)]
+        [InlineData(false, 2, 14)]
+        [InlineData(false, 3, 11)]
+        [InlineData(false, 3, 12)]
+        [InlineData(false, 3, 13)]
+        [InlineData(false, 3, 14)]
         [InlineData(true, 1, 8)]
         [InlineData(true, 1, 10)]
         [InlineData(true, 2, 8)]
@@ -24,7 +37,7 @@ namespace Mediana.Tests
             H264SequenceParameterSet sequence = new()
             {
                 Id = 0,
-                Profile = chromaFormat == 1 ? 66 : 122,
+                Profile = 244,
                 ChromaFormat = chromaFormat,
                 LumaBitDepth = bitDepth,
                 ChromaBitDepth = bitDepth,
@@ -45,12 +58,18 @@ namespace Mediana.Tests
             // IDR I slice, QP 26, deblocking disabled, I_PCM macroblock and seven alignment bits.
             StringBuilder syntax = new("1011100001001010000011010");
             syntax.Append(invalidAlignment ? "1000000" : "0000000");
-            int chromaSamples = 64 * chromaFormat;
+            int chromaSamples = chromaFormat switch
+            {
+                1 => 64,
+                2 => 128,
+                3 => 256,
+                _ => throw new ArgumentOutOfRangeException(nameof(chromaFormat))
+            };
             int sampleBytes = bitDepth > 8 ? 2 : 1;
             byte[] expected = new byte[(256 + 2 * chromaSamples) * sampleBytes];
             for (int index = 0; index < 256 + 2 * chromaSamples; index++)
             {
-                int value = index % 8 < 4 ? 0 : index * 3 % (1 << bitDepth);
+                int value = index % 8 < 4 ? 0 : ((1 << bitDepth) - 1) ^ (index * 37 % (1 << bitDepth));
                 if (sampleBytes == 1)
                 {
                     expected[index] = (byte)value;
@@ -69,6 +88,11 @@ namespace Mediana.Tests
             }
             else
             {
+                PlanarVideoPixelFormat format = Assert.IsType<PlanarVideoPixelFormat>(H264VideoFormat.ReadPixelFormat(sequence));
+                Assert.Equal(bitDepth, format.BitDepth);
+                Assert.Equal(bitDepth, format.ChromaBitDepth);
+                Assert.Equal(PlanarColorModel.Yuv, format.ColorModel);
+                Assert.Equal(chromaSamples, 256 / format.HorizontalSubsampling / format.VerticalSubsampling);
                 using H264Picture actual = H264IntraDecoder.Decode(nal, configuration, allocator);
                 Assert.Equal(expected[..(256 * sampleBytes)], actual.Plane(0).ToArray());
                 Assert.Equal(expected[(256 * sampleBytes)..((256 + chromaSamples) * sampleBytes)], actual.Plane(1).ToArray());

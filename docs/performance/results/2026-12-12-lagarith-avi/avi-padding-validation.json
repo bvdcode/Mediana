@@ -1,0 +1,27 @@
+{
+  "source_name": "lagarith-1.3.27-black-frames-and-off-by-ones.avi",
+  "input_sha256": "b70474491dba6f62bdea52f4b5cd24c96ce7f9ffaadaf565907f788332dc2cb7",
+  "input_bytes": 6144,
+  "frames": 3,
+  "native_bytes": 2073600,
+  "different_frame_hashes": 0,
+  "different_pts": 0,
+  "different_durations": 3,
+  "time_base": "1/25",
+  "pts_ticks": [
+    0,
+    25,
+    50
+  ],
+  "mediana_duration_ticks": [
+    25,
+    25,
+    25
+  ],
+  "ffmpeg_duration_ticks": [
+    1,
+    1,
+    1
+  ],
+  "warning": "Ignored 128 trailing zero bytes after the top-level AVI chunks."
+}

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
 using Mediana.Core.Audio;
-
 using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Mp3
@@ -24,6 +24,18 @@ namespace Mediana.Codecs.Mp3
                 throw new InvalidDataException("MP3 joint stereo channels must use matching window layouts.");
             }
             bool intensity = (header.ModeExtension & 1) != 0;
+            if (!intensity)
+            {
+                DecodeMidSide(left, right);
+                return;
+            }
+            DecodeIntensity(header, rightInfo, bands, positions, limits, left, right);
+        }
+
+        private static void DecodeIntensity(Mp3FrameHeader header, Mp3GranuleInfo rightInfo,
+            ReadOnlySpan<Mp3SpectralBand> bands, ReadOnlySpan<byte> positions, ReadOnlySpan<byte> limits,
+            Span<double> left, Span<double> right)
+        {
             bool midSide = (header.ModeExtension & 2) != 0;
             Span<bool> nonzero = stackalloc bool[4];
             nonzero.Clear();
@@ -35,7 +47,7 @@ namespace Mediana.Codecs.Mp3
                 {
                     nonzero[slot] |= right[offset] != 0;
                 }
-                bool eligible = intensity && !nonzero[slot];
+                bool eligible = !nonzero[slot];
                 if (band.Window < 0)
                 {
                     eligible &= !nonzero[1] && !nonzero[2] && !nonzero[3];
@@ -68,14 +80,27 @@ namespace Mediana.Codecs.Mp3
                 }
                 else if (midSide)
                 {
-                    for (int offset = band.Offset; offset < band.Offset + band.Width; offset++)
-                    {
-                        double middle = left[offset];
-                        double side = right[offset];
-                        left[offset] = (middle + side) * InverseRootTwo;
-                        right[offset] = (middle - side) * InverseRootTwo;
-                    }
+                    DecodeMidSide(left.Slice(band.Offset, band.Width), right.Slice(band.Offset, band.Width));
                 }
+            }
+        }
+
+        private static void DecodeMidSide(Span<double> left, Span<double> right)
+        {
+            int offset = 0;
+            for (; offset <= left.Length - Vector<double>.Count; offset += Vector<double>.Count)
+            {
+                Vector<double> middle = new(left[offset..]);
+                Vector<double> side = new(right[offset..]);
+                ((middle + side) * InverseRootTwo).CopyTo(left[offset..]);
+                ((middle - side) * InverseRootTwo).CopyTo(right[offset..]);
+            }
+            for (; offset < left.Length; offset++)
+            {
+                double middle = left[offset];
+                double side = right[offset];
+                left[offset] = (middle + side) * InverseRootTwo;
+                right[offset] = (middle - side) * InverseRootTwo;
             }
         }
 

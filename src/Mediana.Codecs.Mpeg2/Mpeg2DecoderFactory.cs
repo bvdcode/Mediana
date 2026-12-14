@@ -9,7 +9,7 @@ using Mediana.Formats;
 namespace Mediana.Codecs.Mpeg2
 {
     /// <summary>Decodes MPEG-2 frame pictures and complementary field pictures in Simple, Main and 4:2:2 profiles.</summary>
-    public class Mpeg2DecoderFactory : IVideoDecoderFactory
+    public class Mpeg2DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
         public string ImplementationId => "mediana.mpeg2video";
         public string CodecId => "mpeg2video";
@@ -31,14 +31,15 @@ namespace Mediana.Codecs.Mpeg2
             {
                 throw new NotSupportedException(reason);
             }
-            return new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Classify), new Mpeg2VideoDecoder(stream, allocator));
+            Mpeg2VideoDecoder decoder = new(stream, allocator);
+            return stream.Format.Boundary == EncodedPacketBoundary.AccessUnit ? decoder
+                : new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Mpeg2StartCodes.Classify), decoder);
         }
 
-        private static StartCodeUnitKind Classify(ReadOnlySpan<byte> unit) => unit[0] switch
+        public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
         {
-            0x00 => StartCodeUnitKind.Picture,
-            0xb3 or 0xb8 => StartCodeUnitKind.NextPicturePrefix,
-            _ => StartCodeUnitKind.Other
-        };
+            if (GetUnsupportedReason(stream) is string reason) { throw new NotSupportedException(reason); }
+            return new MpegVideoRestartInspector(stream.StreamIndex, mpeg1: false);
+        }
     }
 }

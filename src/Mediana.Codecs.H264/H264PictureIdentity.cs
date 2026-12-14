@@ -30,6 +30,17 @@ namespace Mediana.Codecs.H264
             _ => throw new ArgumentOutOfRangeException(nameof(structure))
         };
 
+        internal H264PictureIdentity ForAdaptiveField(int macroblock, int index)
+        {
+            H264PictureStructure structure = ((macroblock + index) & 1) switch
+            {
+                0 => H264PictureStructure.TopField,
+                1 => H264PictureStructure.BottomField,
+                _ => throw new InvalidOperationException("Invalid H.264 field parity.")
+            };
+            return ForStructure(structure);
+        }
+
         private H264PictureIdentity Field(ref H264PictureIdentity? slot, H264PictureStructure structure)
         {
             H264PictureIdentity? existing = Volatile.Read(ref slot);

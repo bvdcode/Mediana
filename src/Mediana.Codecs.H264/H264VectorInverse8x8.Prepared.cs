@@ -9,13 +9,14 @@ namespace Mediana.Codecs.H264
 {
     internal static partial class H264VectorInverse8x8
     {
-        private static readonly (ulong X, ulong Y) OddFrequencies = GetOddFrequencyMasks();
+        private static readonly (ulong X, ulong Y) OddFrequencies = GetOddFrequencyMasks(false);
+        private static readonly (ulong X, ulong Y) FieldOddFrequencies = GetOddFrequencyMasks(true);
 
-        private static (ulong X, ulong Y) GetOddFrequencyMasks()
+        private static (ulong X, ulong Y) GetOddFrequencyMasks(bool field)
         {
             ulong x = 0;
             ulong y = 0;
-            ReadOnlySpan<int> scan = H264CoefficientScans.EightByEight(false);
+            ReadOnlySpan<int> scan = H264CoefficientScans.EightByEight(field);
             for (int index = 0; index < scan.Length; index++)
             {
                 if ((scan[index] & 1) != 0)
@@ -30,18 +31,21 @@ namespace Mediana.Codecs.H264
             return (x, y);
         }
 
-        // At QP 41 the largest signed CABAC level scales to 32768 * 58 * 16.
+        // At 8 bits and QP 41 the largest level scales to 32768 * 58 * 16.
+        // Each extra sample bit doubles the bound, offset by one six-step QP interval.
         private const int PreparedQuantizerLimit = 41;
         internal const int PreparedIndexBits = 6;
         internal const int PreparedIndexMask = (1 << PreparedIndexBits) - 1;
 
-        internal static bool SupportsPrepared(int qp) => IsSupported && (uint)qp <= PreparedQuantizerLimit;
+        internal static bool SupportsPrepared(int qp, int bitDepth = 8) =>
+            IsSupported && (uint)qp <= PreparedQuantizerLimit - new H264Quantizer(bitDepth).Offset;
 
-        internal static H264ResidualSymmetry GetSymmetry(ulong positions)
+        internal static H264ResidualSymmetry GetSymmetry(ulong positions, bool field)
         {
-            H264ResidualSymmetry horizontal = (positions & OddFrequencies.X) == 0
+            (ulong x, ulong y) = field ? FieldOddFrequencies : OddFrequencies;
+            H264ResidualSymmetry horizontal = (positions & x) == 0
                 ? H264ResidualSymmetry.Horizontal : H264ResidualSymmetry.None;
-            H264ResidualSymmetry vertical = (positions & OddFrequencies.Y) == 0
+            H264ResidualSymmetry vertical = (positions & y) == 0
                 ? H264ResidualSymmetry.Vertical : H264ResidualSymmetry.None;
             return horizontal | vertical;
         }
@@ -54,13 +58,13 @@ namespace Mediana.Codecs.H264
             _ => throw new ArgumentOutOfRangeException(nameof(symmetry)),
         };
 
-        internal static ReadOnlySpan<int> PreparedLayout(int qp, H264ResidualSymmetry symmetry) =>
-            PreparedLayouts.AsSpan(((int)symmetry * (PreparedQuantizerLimit + 1) + qp) * 64, 64);
+        internal static ReadOnlySpan<ushort> PreparedLayout(int qp, H264ResidualSymmetry symmetry, bool field) =>
+            (field ? FieldPreparedLayouts : PreparedLayouts).AsSpan(((int)symmetry * (PreparedQuantizerLimit + 1) + qp) * 64, 64);
 
-        private static int[] CreatePreparedLayouts()
+        private static ushort[] CreatePreparedLayouts(ReadOnlySpan<byte> scan, ReadOnlySpan<byte> factors)
         {
             const int quantizers = PreparedQuantizerLimit + 1;
-            int[] layouts = new int[4 * quantizers * 64];
+            ushort[] layouts = new ushort[4 * quantizers * 64];
             for (int symmetry = 0; symmetry < 4; symmetry++)
             {
                 int horizontalShift = symmetry & 1;
@@ -71,10 +75,11 @@ namespace Mediana.Codecs.H264
                     int shift = Math.Max(qp / 6 - 2, 0);
                     for (int index = 0; index < 64; index++)
                     {
-                        int frequencyX = Scan[index] >> 3;
-                        int frequencyY = Scan[index] & 7;
+                        int frequencyX = scan[index] >> 3;
+                        int frequencyY = scan[index] & 7;
                         int slot = ((frequencyX >> horizontalShift) << (3 - verticalShift)) + (frequencyY >> verticalShift);
-                        layouts[offset + index] = (Factors[qp % 6 * 64 + index] << (shift + PreparedIndexBits)) | slot;
+                        int scale = factors[qp % 6 * 64 + index] << shift;
+                        layouts[offset + index] = checked((ushort)((scale << PreparedIndexBits) | slot));
                     }
                 }
             }
@@ -82,8 +87,14 @@ namespace Mediana.Codecs.H264
         }
 
         internal static void WritePrepared(Span<int> values, H264ResidualSymmetry symmetry, ReadOnlySpan<byte> prediction,
-            int predictionStride, Span<byte> destination, int stride)
+            int predictionStride, Span<byte> destination, int stride, int maximum = byte.MaxValue)
         {
+            if (maximum != byte.MaxValue)
+            {
+                WriteTransposed(values, MemoryMarshal.Cast<byte, ushort>(prediction), predictionStride,
+                    MemoryMarshal.Cast<byte, ushort>(destination), stride, maximum);
+                return;
+            }
             ref int start = ref MemoryMarshal.GetReference(values);
             switch (symmetry)
             {

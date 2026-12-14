@@ -74,7 +74,8 @@ namespace Mediana.Codecs.H264
             decoderOptions.Validate();
             if (stream.Format == StreamFormats.AvcAnnexBAccessUnit)
             {
-                return H264Configuration.Parse(stream.Configuration.Span, decoderOptions.HeaderLimits).WithLengthSize(0);
+                return stream.Configuration.IsEmpty ? H264Configuration.EmptyAnnexB :
+                    H264Configuration.Parse(stream.Configuration.Span, decoderOptions.HeaderLimits).WithLengthSize(0);
             }
             H264Configuration configuration = H264Configuration.EmptyAnnexB;
             return stream.Configuration.IsEmpty ? configuration

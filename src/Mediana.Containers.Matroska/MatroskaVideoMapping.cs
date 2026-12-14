@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Video;
+using Mediana.Formats;
 using Mediana.Formats.Riff;
 using Mediana.Formats.Video;
 
@@ -18,24 +20,42 @@ namespace Mediana.Containers.Matroska
                 TryGetAspectRatio(video, out aspectRatio, requireYuv420: false);
         }
 
-        internal static bool TryReadFfv1BitmapHeader(MatroskaTrack track, ReadOnlySpan<byte> codecPrivate,
-            out BitmapInfoHeader bitmap, out VideoAspectRatioDescription? aspectRatio)
+        internal static (string CodecId, EncodedStreamFormat Format, uint Compression, int ConfigurationOffset,
+            VideoAspectRatioDescription? AspectRatio)? MapBitmapVideo(MatroskaTrack track, ReadOnlySpan<byte> codecPrivate)
         {
-            bitmap = default;
-            aspectRatio = null;
             if (track.CodecId != MatroskaStreamFormats.VfwCodecId || track.Video is not MatroskaVideoSettings video ||
                 track.ContentEncodings is not null || track.TrackOperation is not null ||
-                !Ffv1StreamConfiguration.IsBitmapCompression(BitmapInfoHeader.ReadCompression(codecPrivate)) ||
-                !TryGetFfv1AspectRatio(video, out aspectRatio))
+                BitmapInfoHeader.ReadCompression(codecPrivate) is not uint compression)
             {
-                return false;
+                return null;
             }
-            if (!BitmapInfoHeader.TryRead(codecPrivate, out bitmap) || bitmap.Planes != 1 ||
+            string codecId;
+            EncodedStreamFormat format;
+            int configurationOffset;
+            if (Ffv1StreamConfiguration.IsBitmapCompression(compression) &&
+                TryGetFfv1AspectRatio(video, out VideoAspectRatioDescription? aspectRatio))
+            {
+                codecId = Ffv1StreamConfiguration.CodecId;
+                format = StreamFormats.Ffv1;
+                configurationOffset = BitmapInfoHeader.Size;
+            }
+            else if (FfvHuffConfiguration.IsBitmapCompression(compression) &&
+                TryGetAspectRatio(video, out aspectRatio, requireYuv420: false, maximumBitDepth: 16))
+            {
+                codecId = FfvHuffConfiguration.CodecId;
+                format = StreamFormats.FfvHuff;
+                configurationOffset = 0;
+            }
+            else
+            {
+                return null;
+            }
+            if (!BitmapInfoHeader.TryRead(codecPrivate, out BitmapInfoHeader bitmap) || bitmap.Planes != 1 ||
                 bitmap.Width <= 0 || bitmap.Height <= 0 || (ulong)bitmap.Width != video.PixelWidth || (ulong)bitmap.Height != video.PixelHeight)
             {
-                throw new InvalidDataException("The Matroska FFV1 bitmap header is invalid or disagrees with the track dimensions.");
+                throw new InvalidDataException($"The Matroska {codecId} bitmap header is invalid or disagrees with the track dimensions.");
             }
-            return true;
+            return (codecId, format, compression, configurationOffset, aspectRatio);
         }
 
         public static bool TryGetAspectRatio(MatroskaVideoSettings video, out VideoAspectRatioDescription? aspectRatio,

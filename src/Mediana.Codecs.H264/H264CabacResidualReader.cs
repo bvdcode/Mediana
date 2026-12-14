@@ -25,8 +25,12 @@ namespace Mediana.Codecs.H264
             top = state.Top(address);
             intra = state.IsIntra(address);
             window = state.BlockFlags;
-            field = window is null && target.Grid.IsField(address);
-            window?.Begin(address, left, top, intra);
+            field = !target.Sequence.FrameMbsOnly && target.Grid.IsField(address);
+            if (window is not null)
+            {
+                bool mixedLeft = target.Layout.MacroblockAdaptiveFrameField && left >= 0 && target.Grid.IsField(left) != field;
+                window.Begin(address, left, top, intra, mixedLeft, field);
+            }
         }
 
         public bool TryReadPreparedLuma8x8(ref H264BitReader bits, int x, int y, int qp, scoped Span<int> coefficients,
@@ -39,7 +43,8 @@ namespace Mediana.Codecs.H264
                 return false;
             }
 
-            H264CabacResidual.ReadPreparedLuma8x8(ref bits, reader, qp, coefficients, out symmetry, out dcLevel);
+            H264CabacResidual.ReadPreparedLuma8x8(ref bits, reader, qp, coefficients, out symmetry, out dcLevel,
+                field, target.Sequence.LumaBitDepth);
             window.Mark8x8(H264CodedBlockFlags.LumaIndex(x, y));
             return true;
         }
@@ -126,7 +131,7 @@ namespace Mediana.Codecs.H264
         {
             if (category == H264ResidualCategory.Luma8x8)
             {
-                int count = H264CabacResidual.Read(ref bits, reader, category, 0, coefficients);
+                int count = H264CabacResidual.Read(ref bits, reader, category, 0, coefficients, target.Sequence.LumaBitDepth, field);
                 if (count != 0)
                 {
                     flags.Mark8x8(H264CodedBlockFlags.LumaIndex(x, y));
@@ -134,9 +139,13 @@ namespace Mediana.Codecs.H264
                 return count;
             }
             bool dc = category is H264ResidualCategory.Intra16LumaDc or H264ResidualCategory.ChromaDc;
-            int block = dc ? 0 : H264CodedBlockFlags.BlockIndex(plane, x, y);
+            int block = dc ? 0 : H264CodedBlockFlags.BlockIndex(plane, x, y, target.ChromaMacroblockHeight);
             int context = dc ? DcContext(plane) : flags.Context(block);
-            int total = H264CabacResidual.ReadProgressiveBlock(ref bits, reader, category, context, coefficients);
+            int bitDepth = plane == 0 ? target.Sequence.LumaBitDepth : target.Sequence.ChromaBitDepth;
+            bool chromaDc422 = category == H264ResidualCategory.ChromaDc && target.Sequence.ChromaArrayType == 2;
+            int total = field || chromaDc422
+                ? H264CabacResidual.Read(ref bits, reader, category, context, coefficients, bitDepth, field)
+                : H264CabacResidual.ReadProgressiveBlock(ref bits, reader, category, context, coefficients, bitDepth);
             if (total != 0)
             {
                 if (dc)

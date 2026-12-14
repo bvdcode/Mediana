@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Runtime.InteropServices;
-
 namespace Mediana.Codecs.H264
 {
     internal static partial class H264Deblocking
@@ -60,33 +58,18 @@ namespace Mediana.Codecs.H264
             {
                 return;
             }
-            int columns = header.Sequence.WidthInMbs;
             H264DeblockingContext context = new(picture, references, referencesL1, singleReference);
+            int entries = picture.LumaQuantizer.Maximum + 1;
+            Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[entries];
+            Span<ushort> chromaQps = stackalloc ushort[entries];
+            FillThresholds(picture, header, thresholds, chromaQps);
             if (picture.Layout.MacroblockAdaptiveFrameField)
             {
-                H264AdaptiveDeblocking.Apply(picture, header, endMacroblock, ref context, cancellationToken);
+                H264DeblockingTable table = new(quantizers, thresholds, chromaQps);
+                H264AdaptiveDeblocking.Apply(picture, header, endMacroblock, ref context, table, cancellationToken);
                 return;
             }
-            H264SequenceParameterSet sequence = header.Sequence;
-            if (!picture.HasSwitchingSlices && sequence.FrameMbsOnly && sequence.ChromaFormat == 1 &&
-                sequence.LumaBitDepth == 8 && sequence.ChromaBitDepth == 8)
-            {
-                ApplyProgressive420(picture, header, endMacroblock, firstFilterable, ref context, cancellationToken);
-                return;
-            }
-            Span<byte> strengths = stackalloc byte[32];
-            for (int address = header.FirstMacroblock; address < endMacroblock; address++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int lumaX = address % columns * 16;
-                if (quantizers[address] < firstFilterable
-                    && (lumaX == 0 || quantizers[address - 1] < firstFilterable)
-                    && (address < columns || quantizers[address - columns] < firstFilterable))
-                {
-                    continue;
-                }
-                ApplyMacroblock(picture, header, address, lumaX, address / columns * 16, ref context, strengths);
-            }
+            ApplyRaster(picture, header, endMacroblock, firstFilterable, ref context, thresholds, chromaQps, cancellationToken);
         }
 
         private static void ApplyMapped(H264Picture picture, IReadOnlyList<H264SliceRegion> slices, ReadOnlySpan<int> owners,
@@ -94,6 +77,11 @@ namespace Mediana.Codecs.H264
         {
             int columns = picture.Sequence.WidthInMbs;
             H264DeblockingContext context = new(picture, null, null);
+            int entries = picture.LumaQuantizer.Maximum + 1;
+            Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[entries];
+            Span<ushort> chromaQps = stackalloc ushort[entries];
+            H264DeblockingTable table = new(picture.Quantizers, thresholds, chromaQps);
+            H264SliceHeader? active = null;
             Span<byte> strengths = stackalloc byte[32];
             for (int address = 0; address < owners.Length; address++)
             {
@@ -103,29 +91,42 @@ namespace Mediana.Codecs.H264
                 {
                     continue;
                 }
+                if (active is null || active.AlphaOffset != header.AlphaOffset || active.BetaOffset != header.BetaOffset ||
+                    active.Picture.ChromaQpOffset != header.Picture.ChromaQpOffset ||
+                    active.Picture.SecondChromaQpOffset != header.Picture.SecondChromaQpOffset)
+                {
+                    FillThresholds(picture, header, thresholds, chromaQps);
+                    active = header;
+                }
                 if (picture.Layout.MacroblockAdaptiveFrameField)
                 {
-                    H264AdaptiveDeblocking.ApplyMacroblock(picture, header, address, ref context);
+                    H264AdaptiveDeblocking.ApplyMacroblock(picture, header, address, ref context, table);
                 }
                 else
                 {
-                    ApplyMacroblock(picture, header, address, address % columns * 16, address / columns * 16, ref context, strengths);
+                    ApplyMacroblock(picture, header, address, address % columns * 16, address / columns * 16, ref context, strengths, table);
                 }
             }
         }
 
         private static void ApplyMacroblock(H264Picture picture, H264SliceHeader header, int address, int x, int y,
-            ref H264DeblockingContext context, scoped Span<byte> strengths)
+            ref H264DeblockingContext context, scoped Span<byte> strengths, scoped H264DeblockingTable table)
         {
             context.BeginMacroblock(address);
-            FillStrengths(picture, header, address, x, y, true, ref context, strengths[..16]);
-            FillStrengths(picture, header, address, x, y, false, ref context, strengths[16..]);
+            int edgeStep = !picture.Uses8x8Transform(address) || picture.Sequence.ChromaFormat == 2 ? 4 : 8;
+            int firstVertical = FirstFilterEdge(picture, header, address, x, 1, edgeStep);
+            int firstHorizontal = FirstFilterEdge(picture, header, address, y, header.Sequence.WidthInMbs, edgeStep);
+            context.FillRasterStrengths(x, y, firstVertical, firstHorizontal, edgeStep, strengths[..16], strengths[16..]);
+            if (!strengths.ContainsAnyExcept((byte)0))
+            {
+                return;
+            }
             for (int plane = 0; plane < picture.PlaneCount; plane++)
             {
                 int planeX = x / picture.HorizontalScale(plane);
                 int planeY = y / picture.VerticalScale(plane);
-                ApplyEdges(picture, header, plane, address, planeX, planeY, true, strengths[..16]);
-                ApplyEdges(picture, header, plane, address, planeX, planeY, false, strengths[16..]);
+                ApplyEdges(picture, table, plane, address, planeX, planeY, true, strengths[..16], address - 1, 1);
+                ApplyEdges(picture, table, plane, address, planeX, planeY, false, strengths[16..], address - header.Sequence.WidthInMbs, 1);
             }
         }
 
@@ -150,63 +151,25 @@ namespace Mediana.Codecs.H264
             return picture.LumaQuantizer.Maximum + 1;
         }
 
-        private static void FillStrengths(H264Picture picture, H264SliceHeader header, int address, int x, int y,
-            bool vertical, ref H264DeblockingContext context,
-            scoped Span<byte> strengths)
-        {
-            int edgeStep = !picture.Uses8x8Transform(address) || picture.Sequence.ChromaFormat == 2 ? 4 : 8;
-            int coordinate = vertical ? x : y;
-            int offset = vertical ? 1 : header.Sequence.WidthInMbs;
-            int firstEdge = coordinate == 0 || (header.DeblockingIdc == 2 && !picture.SharesSlice(address, address - offset, header.FirstMacroblock))
+        private static int FirstFilterEdge(H264Picture picture, H264SliceHeader header, int address,
+            int coordinate, int neighbor, int edgeStep) =>
+            coordinate == 0 || (header.DeblockingIdc == 2 && !picture.SharesSlice(address, address - neighbor, header.FirstMacroblock))
                 ? edgeStep : 0;
-            context.FillStrengths(x, y, vertical, firstEdge, edgeStep, strengths);
-        }
 
-        private static int FirstFilterEdge(H264SliceHeader header, int address, int coordinate, int neighbor, int edgeStep) =>
-            coordinate == 0 || (header.DeblockingIdc == 2 && address - neighbor < header.FirstMacroblock) ? edgeStep : 0;
-
-        private static void ApplyEdges(H264Picture picture, H264SliceHeader header, int plane,
-            int address, int x, int y, bool vertical, ReadOnlySpan<byte> strengths)
+        internal static void ApplyEdges(H264Picture picture, H264DeblockingTable table, int plane,
+            int address, int x, int y, bool vertical, ReadOnlySpan<byte> strengths, int previousAddress, int rowStep)
         {
-            if (!strengths.ContainsAnyExcept((byte)0))
-            {
-                return;
-            }
             int stride = picture.Stride(plane);
-            int step = vertical ? 1 : stride;
-            Span<byte> pixels = picture.Plane(plane);
+            int origin = y * stride + x;
             int horizontalScale = picture.HorizontalScale(plane);
             int verticalScale = picture.VerticalScale(plane);
-            int scale = vertical ? horizontalScale : verticalScale;
-            int size = 16 / scale;
-            int segmentLength = 4 / (vertical ? verticalScale : horizontalScale);
-            int edgeStep = (plane == 0 || picture.FullResolutionChroma) && picture.Uses8x8Transform(address) ? 8 : 4;
-            int currentQp = Qp(picture, header.Picture, plane, address);
-            for (int edge = 0; edge < size; edge += edgeStep)
-            {
-                ReadOnlySpan<byte> edgeStrengths = strengths.Slice(edge * scale, 4);
-                if (!edgeStrengths.ContainsAnyExcept((byte)0))
-                {
-                    continue;
-                }
-                int previousQp = edge == 0
-                    ? Qp(picture, header.Picture, plane, address - (vertical ? 1 : header.Sequence.WidthInMbs)) : currentQp;
-                H264DeblockingThresholds thresholds = Thresholds(previousQp, currentQp, header);
-                if (thresholds.Alpha == 0 || thresholds.Beta == 0)
-                {
-                    continue;
-                }
-                int start = y * stride + x + edge * step;
-                if (picture.SampleBytes == 1)
-                {
-                    H264DeblockingFilter.Apply(pixels, start, stride, vertical, plane != 0 && !picture.FullResolutionChroma, segmentLength, edgeStrengths, thresholds);
-                }
-                else
-                {
-                    H264DeblockingFilter.ApplyScalar<ushort>(MemoryMarshal.Cast<byte, ushort>(pixels), start, stride,
-                        vertical, plane != 0 && !picture.FullResolutionChroma, segmentLength, edgeStrengths, thresholds, picture.MaximumSample);
-                }
-            }
+            bool chroma = plane != 0 && !picture.FullResolutionChroma;
+            int edgeStep = !chroma && picture.Uses8x8Transform(address) ? 8 : 4;
+            int qp = table.Quantizer(plane, address);
+            int previous = strengths[..4].ContainsAnyExcept((byte)0) ? table.Quantizer(plane, previousAddress) : qp;
+            ApplyDirection(picture.Plane(plane), stride * rowStep, origin, vertical, chroma, edgeStep, strengths,
+                in table.Thresholds[(qp + previous + 1) >> 1], in table.Thresholds[qp], picture.MaximumSample,
+                vertical ? horizontalScale : verticalScale, 4 / (vertical ? verticalScale : horizontalScale));
         }
 
         internal static int BoundaryStrength(H264Picture picture, int x, int y, bool vertical,
@@ -217,11 +180,19 @@ namespace Mediana.Codecs.H264
             return context.Strength(x, y, vertical, macroblockEdge);
         }
 
-        internal static H264DeblockingThresholds Thresholds(H264Picture picture, H264SliceHeader header, int plane,
-            int previousAddress, int currentAddress)
+        private static void FillThresholds(H264Picture picture, H264SliceHeader header,
+            Span<H264DeblockingThresholds> thresholds, Span<ushort> chromaQps)
         {
-            return Thresholds(Qp(picture, header.Picture, plane, previousAddress),
-                Qp(picture, header.Picture, plane, currentAddress), header);
+            H264PictureParameterSet parameters = header.Picture;
+            for (int qp = 0; qp < thresholds.Length; qp++)
+            {
+                // Average in the nonnegative QP-prime domain, then apply the depth offset once.
+                int syntaxQp = qp - picture.LumaQuantizer.Offset;
+                thresholds[qp] = Thresholds(syntaxQp, syntaxQp, header);
+                int cb = picture.ChromaQuantizer.ChromaValue(syntaxQp, parameters.ChromaQpOffset);
+                int cr = picture.ChromaQuantizer.ChromaValue(syntaxQp, parameters.SecondChromaQpOffset);
+                chromaQps[qp] = (ushort)(cb | cr << 8);
+            }
         }
 
         private static H264DeblockingThresholds Thresholds(int previousQp, int currentQp, H264SliceHeader header)
@@ -232,14 +203,5 @@ namespace Mediana.Codecs.H264
             int shift = header.Sequence.LumaBitDepth - 8;
             return new(Alpha[indexA] << shift, Beta[indexB] << shift, Tc1[indexA] << shift, Tc2[indexA] << shift, Tc3[indexA] << shift);
         }
-
-        private static int Qp(H264Picture picture, H264PictureParameterSet parameters, int plane, int address) => plane switch
-        {
-            0 => picture.Quantizers[address] - picture.LumaQuantizer.Offset,
-            1 => picture.ChromaQuantizer.ChromaValue(picture.Quantizers[address] - picture.LumaQuantizer.Offset, parameters.ChromaQpOffset) - picture.ChromaQuantizer.Offset,
-            2 => picture.ChromaQuantizer.ChromaValue(picture.Quantizers[address] - picture.LumaQuantizer.Offset, parameters.SecondChromaQpOffset) - picture.ChromaQuantizer.Offset,
-            _ => throw new ArgumentOutOfRangeException(nameof(plane))
-        };
-
     }
 }

@@ -96,10 +96,33 @@ namespace Mediana.Codecs.H264
             {
                 return;
             }
+            if (typeof(TSample) == typeof(ushort) && Vector128.IsHardwareAccelerated)
+            {
+                FilterWideReferences(MemoryMarshal.Cast<TSample, ushort>(source), ushort.CreateTruncating(corner ?? source[0]),
+                    MemoryMarshal.Cast<TSample, ushort>(output));
+                return;
+            }
             for (int index = 0; index < output.Length; index++)
             {
                 int previous = int.CreateTruncating(index == 0 ? corner ?? source[0] : source[index - 1]);
                 output[index] = TSample.CreateTruncating(Quarter(previous, Read(source, index), Read(source, Math.Min(index + 1, source.Length - 1))));
+            }
+        }
+
+        private static void FilterWideReferences(ReadOnlySpan<ushort> source, ushort corner, Span<ushort> output)
+        {
+            for (int index = 0; index < output.Length; index += Vector128<ushort>.Count)
+            {
+                Vector128<ushort> current = Vector128.Create(source[index..]);
+                Vector128<ushort> previous = index == 0
+                    ? Vector128.Shuffle(current, Vector128.Create((ushort)0, 0, 1, 2, 3, 4, 5, 6)).WithElement(0, corner)
+                    : Vector128.Create(source[(index - 1)..]);
+                Vector128<ushort> next = index + Vector128<ushort>.Count < source.Length
+                    ? Vector128.Create(source[(index + 1)..])
+                    : Vector128.Shuffle(current, Vector128.Create((ushort)1, 2, 3, 4, 5, 6, 7, 7));
+                // Four 14-bit samples plus the rounding term fit an unsigned word.
+                Vector128<ushort> filtered = (previous + next + (current << 1) + Vector128.Create((ushort)2)) >> 2;
+                filtered.CopyTo(output[index..]);
             }
         }
 
@@ -128,12 +151,22 @@ namespace Mediana.Codecs.H264
                     output[..(size * size)].Fill(TSample.CreateTruncating(Dc(top[..Math.Min(top.Length, size)], left[..Math.Min(left.Length, size)], maximum)));
                     return;
             }
-            if (H264SampleAverage.SupportsByteShuffle && typeof(TSample) == typeof(byte) &&
+            if (H264SampleAverage.SupportsByteShuffle &&
                 (top.IsEmpty || top.Length == size * 2) && (left.IsEmpty || left.Length == size))
             {
-                H264DirectionalIntraPrediction.Write(mode, size, MemoryMarshal.AsBytes(top), MemoryMarshal.AsBytes(left),
-                    corner.HasValue ? (byte)int.CreateTruncating(corner.Value) : null, MemoryMarshal.AsBytes(output));
-                return;
+                if (typeof(TSample) == typeof(byte))
+                {
+                    H264DirectionalIntraPrediction.Write(mode, size, MemoryMarshal.AsBytes(top), MemoryMarshal.AsBytes(left),
+                        corner.HasValue ? (byte)int.CreateTruncating(corner.Value) : null, MemoryMarshal.AsBytes(output));
+                    return;
+                }
+                if (typeof(TSample) == typeof(ushort))
+                {
+                    H264DirectionalIntraPrediction.Write(mode, size, MemoryMarshal.Cast<TSample, ushort>(top),
+                        MemoryMarshal.Cast<TSample, ushort>(left), ushort.CreateTruncating(corner.GetValueOrDefault()),
+                        MemoryMarshal.Cast<TSample, ushort>(output));
+                    return;
+                }
             }
             for (int y = 0; y < size; y++)
             {

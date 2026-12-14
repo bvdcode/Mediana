@@ -56,7 +56,7 @@ namespace Mediana.Codecs.H264
             bool field = target.IsFieldMacroblock(x, y);
             ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: false);
             if (reader is H264CavlcResidualReader cavlc && plane == 0 && scaling.IsEmpty &&
-                H264CavlcResidualReader.SupportsRaster420(target) &&
+                H264CavlcResidualReader.SupportsRasterByteLuma(target) &&
                 System.Runtime.Intrinsics.Vector128.IsHardwareAccelerated)
             {
                 H264CavlcProgressiveInterLuma.Read(ref bits, target, x, y, pattern, qp, cavlc.LumaMaximumPrefix, macroPrediction);
@@ -103,7 +103,7 @@ namespace Mediana.Codecs.H264
             H264InverseTransform.ValidateQp(qp, target.Sequence.LumaBitDepth);
             bool localCavlc = typeof(TReader) == typeof(H264CavlcResidualReader) &&
                 H264CavlcResidualReader.SupportsRaster420(target);
-            if (pattern == 1 && (target.HasPackedResiduals || localCavlc))
+            if (pattern == 1 && (target.SupportsPackedByteChroma || localCavlc))
             {
                 Span<int> dcPair = stackalloc int[8];
                 ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra, dcPair);

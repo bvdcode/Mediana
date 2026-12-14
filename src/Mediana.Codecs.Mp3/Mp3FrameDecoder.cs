@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Transforms;
 using Mediana.Core.Audio;
-
 using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Mp3
@@ -46,10 +46,10 @@ namespace Mediana.Codecs.Mp3
                         default:
                             throw new InvalidOperationException("The MP3 version is invalid.");
                     }
-                    Mp3Spectrum.Read(ref bits, header.SampleRate, info, quantized);
+                    int decoded = Mp3Spectrum.Read(ref bits, header.SampleRate, info, quantized);
                     Span<Mp3SpectralBand> layout = layouts.Slice(channel * Mp3ScaleFactors.Capacity, Mp3ScaleFactors.Capacity);
                     counts[channel] = Mp3SpectralLayout.Write(header.SampleRate, info, layout);
-                    Mp3Requantization.Apply(quantized, factors, info, layout[..counts[channel]], workspace.Spectrum(channel));
+                    Mp3Requantization.Apply(quantized[..decoded], factors, info, layout[..counts[channel]], workspace.Spectrum(channel));
                     start = bits.Position;
                 }
                 if (header.ChannelCount == 2)
@@ -60,10 +60,15 @@ namespace Mediana.Codecs.Mp3
                 for (int channel = 0; channel < header.ChannelCount; channel++)
                 {
                     Mp3GranuleInfo info = frame.Granules[granule * header.ChannelCount + channel];
-                    Mp3SpectralLayout.Reorder(workspace.Spectrum(channel),
-                        layouts.Slice(channel * Mp3ScaleFactors.Capacity, counts[channel]), reordered);
-                    Mp3HybridSynthesis.Process(reordered, info, header.SampleRate, workspace.Overlap(channel), workspace.Subbands);
-                    Mp3PolyphaseSynthesis.Process(workspace.Subbands, workspace.History(channel),
+                    scoped Span<double> spectrum = workspace.Spectrum(channel);
+                    if (info.BlockType == 2)
+                    {
+                        Mp3SpectralLayout.Reorder(spectrum,
+                            layouts.Slice(channel * Mp3ScaleFactors.Capacity, counts[channel]), reordered);
+                        spectrum = reordered;
+                    }
+                    Mp3HybridSynthesis.Process(spectrum, info, header.SampleRate, workspace.Overlap(channel), workspace.Subbands);
+                    MpegAudioSynthesis.Process(workspace.Subbands, workspace.History(channel),
                         ref workspace.SynthesisPositions[channel], output[(granule * 576 * header.ChannelCount)..], header.ChannelCount, channel);
                 }
             }

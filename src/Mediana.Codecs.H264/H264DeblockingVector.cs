@@ -11,22 +11,6 @@ namespace Mediana.Codecs.H264
 {
     internal static partial class H264DeblockingVector
     {
-        internal static void Chroma8(Span<byte> pixels, int position, int stride, bool vertical, uint groups,
-            in H264DeblockingThresholds thresholds)
-        {
-            Vector128<byte> packedStrengths = Vector128.CreateScalar(groups).AsByte();
-            Vector128<byte> strengths = Sse2.UnpackLow(packedStrengths, packedStrengths);
-
-            uint packedClipping = (uint)thresholds.First << 8 | (uint)thresholds.Second << 16 | (uint)thresholds.Third << 24;
-            Vector128<byte> clipping = Ssse3.Shuffle(Vector128.CreateScalar(packedClipping).AsByte(), strengths);
-            H264DeblockingSamples samples = Read(pixels, position, stride, vertical);
-            if (Filter(ref samples, Vector128.WidenLower(strengths).AsInt16(),
-                Vector128.WidenLower(clipping).AsInt16(), thresholds, chroma: true))
-            {
-                Write(pixels, position, stride, vertical, samples);
-            }
-        }
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Filter(ref H264DeblockingSamples samples, Vector128<short> strengths,
             Vector128<short> clipping, in H264DeblockingThresholds thresholds, bool chroma)
@@ -176,6 +160,40 @@ namespace Mediana.Codecs.H264
             Vector128<byte> third = Sse2.PackUnsignedSaturate(samples.P1, samples.Q2);
             Vector128<byte> fourth = Sse2.PackUnsignedSaturate(samples.P0, samples.Q3);
             ByteTranspose8x8.WriteColumns(pixels, position - 4, stride, first, second, third, fourth);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static H264DeblockingSamples ReadHorizontal(ReadOnlySpan<short> pixels, int position, int stride, bool chroma)
+        {
+            ref short start = ref MemoryMarshal.GetReference(pixels);
+            return new()
+            {
+                P3 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position - 4 * stride)),
+                P2 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position - 3 * stride)),
+                P1 = Vector128.LoadUnsafe(ref start, (nuint)(position - 2 * stride)),
+                P0 = Vector128.LoadUnsafe(ref start, (nuint)(position - stride)),
+                Q0 = Vector128.LoadUnsafe(ref start, (nuint)position),
+                Q1 = Vector128.LoadUnsafe(ref start, (nuint)(position + stride)),
+                Q2 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position + 2 * stride)),
+                Q3 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position + 3 * stride))
+            };
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void WriteHorizontal(Span<short> pixels, int position, int stride, in H264DeblockingSamples samples,
+            int maximum, bool chroma)
+        {
+            ref short start = ref MemoryMarshal.GetReference(pixels);
+            Vector128<short> upper = Vector128.Create((short)maximum);
+            Vector128.Min(Vector128.Max(samples.P0, Vector128<short>.Zero), upper).StoreUnsafe(ref start, (nuint)(position - stride));
+            Vector128.Min(Vector128.Max(samples.Q0, Vector128<short>.Zero), upper).StoreUnsafe(ref start, (nuint)position);
+            if (!chroma)
+            {
+                samples.P2.StoreUnsafe(ref start, (nuint)(position - 3 * stride));
+                samples.P1.StoreUnsafe(ref start, (nuint)(position - 2 * stride));
+                samples.Q1.StoreUnsafe(ref start, (nuint)(position + stride));
+                samples.Q2.StoreUnsafe(ref start, (nuint)(position + 2 * stride));
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

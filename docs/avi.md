@@ -16,6 +16,8 @@ checked before publishing it. Indexless files require a scan of chunk headers;
 encoded payload is skipped. Record lists and odd-byte padding are respected.
 After the initial RIFF, file-level `JUNK` chunks are validated against the
 source extent and skipped without reading the filler.
+Compatible mode also accepts zero-filled bytes after the final top-level
+chunk and reports their count. Strict mode requires a valid chunk structure.
 For single-stream operations, AVI retains the original stream indices and
 indexes only the selected stream. The other tracks expose their declarations
 and opaque codec framing without a packet index.
@@ -69,6 +71,16 @@ rebuilds entropy contexts through the requested picture. See [RFC 9043](https://
 Each variable-size video chunk carries an independently decodable picture.
 The decoder uses the bitmap format block to select the predictor and Huffman
 tables, and seeking uses the AVI packet index.
+
+Classic eight-bit Ut Video tracks use [`UtVideoDecoderFactory`](ut-video.md).
+Their picture bands and Huffman lengths are carried in each variable-size
+chunk. All pictures use the declared AVI stream clock and are independently
+seekable.
+
+`LAGS` video chunks use [`LagarithDecoderFactory`](lagarith.md). Each
+coded picture is independently accessible. Native GBR, alpha and YUV
+output follow the picture declaration and the AVI track clock.
+[Lagarith FATE inputs](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/tests/fate/lossless-video.mak)
 
 DivX/Xvid packed bitstreams are normalized into one VOP per logical packet.
 Opening structurally scans packed reference chunks with bounded scratch storage
@@ -152,6 +164,15 @@ processed, with 1,024 AAC priming samples and 704 padding samples. FFmpeg reads
 the master and both media playlists without errors. Managed and Native AOT
 checks compare every prepared PCM sample and timestamp and verify buffer release.
 
+
+## G.711 and ADPCM audio
+
+For G.711 A-law and μ-law, IMA ADPCM and Microsoft ADPCM, register
+`WaveCompressedAudioCodec` for the desired encoding as both an audio decoder
+and a metadata reader. The AVI stream must declare its sample size in complete
+WAVE blocks and advance by one block per tick. The decoder starts independently
+at each block. [Audio fixtures](../tests/Mediana.Tests/Data/ReadSupport/pcm-containers.md)
+exercise seeking and full PCM comparisons.
 
 ## MP3 audio
 

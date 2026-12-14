@@ -1,0 +1,100 @@
+{
+  "baseline": [
+    {
+      "workload": "count-baseline-aerial-1080p-420-10",
+      "samples": 3854,
+      "functions": {
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffPictureDecoder__DecodePlane<UInt16>": 3551,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffCodebook__DecodeLong": 169,
+        "Outside executable mapping": 123,
+        "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 2,
+        "Unmapped executable instruction": 2,
+        "_ZN3WKS7gc_heap19a_fit_segment_end_pEiPNS_12heap_segmentEmP13alloc_contextjiPi": 1,
+        "RhpNewFast": 1,
+        "S_P_CoreLib_Microsoft_Win32_SafeHandles_SafeFileHandle__get_CanSeek": 1,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvLengths__GetCanonicalStarts": 1,
+        "S_P_CoreLib_System_Collections_ObjectModel_ReadOnlyCollection_1<System___Canon>__get_Count": 1,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvLengths__Read_0": 1,
+        "Mediana_Core_Mediana_Core_Memory_MediaBuffer__Lease": 1
+      }
+    },
+    {
+      "workload": "count-baseline-ducks-720p-422-10",
+      "samples": 2680,
+      "functions": {
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffPictureDecoder__DecodePlane<UInt16>": 1460,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffCodebook__DecodeLong": 1017,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffPictureDecoder__AddLeft<UInt16>": 117,
+        "Outside executable mapping": 80,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffPictureDecoder__Decode": 2,
+        "RhpInterfaceDispatch": 1,
+        "Unmapped executable instruction": 1,
+        "RhpAssignRefESI": 1,
+        "S_P_CoreLib_System_Runtime_TypeCast__IsInstanceOfClass": 1
+      }
+    },
+    {
+      "workload": "count-baseline-foreman-cif-420",
+      "samples": 521,
+      "functions": {
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__AddMedian": 314,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__ReadResiduals": 132,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__Decode": 55,
+        "Outside executable mapping": 8,
+        "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanTable__Build": 6,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__AddPrediction": 2,
+        "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+        "S_P_CoreLib_System_SpanHelpers__Memmove": 1,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Mediana_Codecs_H264_Mediana_Codecs_H264_H264MacroblockFlags>": 1,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Char>": 1
+      }
+    }
+  ],
+  "optimized": [
+    {
+      "workload": "fused-aerial-1080p-420-10",
+      "samples": 2554,
+      "functions": {
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffPictureDecoder__DecodePlane<UInt16>": 2338,
+        "Outside executable mapping": 133,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffCodebook__DecodeLong": 73,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvLengths__Read_0": 3,
+        "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+        "S_P_CoreLib_System_MemoryExtensions__Overlaps_1<UInt8>": 1,
+        "S_P_CoreLib_Internal_NativeFormat_NativeReader__DecodeUnsigned": 1,
+        "SystemNative_GetLowResolutionTimestamp": 1,
+        "Unmapped executable instruction": 1,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Int32>": 1,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffCodebook__Build": 1
+      }
+    },
+    {
+      "workload": "fused-ducks-720p-422-10",
+      "samples": 1673,
+      "functions": {
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffPictureDecoder__DecodePlane<UInt16>": 1300,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_FfvHuffCodebook__DecodeLong": 294,
+        "Outside executable mapping": 74,
+        "S_P_CoreLib_Internal_Runtime_CompilerHelpers_StartupCodeHelpers__RehydrateData": 1,
+        "_Z15HndCreateHandleP11HandleTablejP6Objectm": 1,
+        "Unmapped executable instruction": 1,
+        "S_P_CoreLib_System_Runtime_TypeCast__IsInstanceOfClass": 1,
+        "S_P_CoreLib_System_Runtime_RuntimeExports__RhNewObject": 1
+      }
+    },
+    {
+      "workload": "fused-foreman-cif-420",
+      "samples": 340,
+      "functions": {
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__AddMedian": 146,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__ReadResiduals": 117,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__Decode": 62,
+        "Mediana_Codecs_Mediana_Codecs_Entropy_ByteHuffmanTable__Build": 6,
+        "Outside executable mapping": 6,
+        "Mediana_OperationComparison_Program___Main_": 1,
+        "S_P_CoreLib_System_SpanHelpers__Fill_0<Mediana_Codecs_H264_Mediana_Codecs_H264_H264MacroblockFlags>": 1,
+        "Mediana_Codecs_HuffYuv_Mediana_Codecs_HuffYuv_HuffYuvYuvPicture__AddLeft": 1
+      }
+    }
+  ]
+}

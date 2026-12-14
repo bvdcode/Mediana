@@ -51,6 +51,8 @@ Discovery entries identify targets; they do not establish conformance requiremen
 - **theora** — [Xiph Theora specification](https://www.theora.org/doc/).
 <a id="ffv1"></a>
 - **ffv1** — [FFV1, RFC 9043](https://www.rfc-editor.org/rfc/rfc9043.html).
+<a id="ffvhuff"></a>
+- **ffvhuff** — FFmpeg 6.1.1 [reference decoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/huffyuvdec.c), [encoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/huffyuvenc.c) and [FATE readvitc input](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/tests/fate/filter-video.mak#L689).
 <a id="prores"></a>
 - **prores** — [Apple ProRes overview and family](https://support.apple.com/en-us/102207); discovery, not a normative bitstream specification.
 <a id="mpeg-audio"></a>
@@ -146,7 +148,7 @@ Discovery entries identify targets; they do not establish conformance requiremen
 <a id="dash"></a>
 - **dash** — [MPEG-DASH standards](https://www.mpeg.org/standards/MPEG-DASH/), [DASH-IF interoperability guidance](https://dashif.org/guidelines/).
 <a id="rtp"></a>
-- **rtp** — [RTP/RTCP, RFC 3550](https://www.rfc-editor.org/rfc/rfc3550.html), [RTSP 2, RFC 7826](https://www.rfc-editor.org/rfc/rfc7826.html); each codec payload has a separate mapping.
+- **rtp** — [RTP/RTCP, RFC 3550](https://www.rfc-editor.org/rfc/rfc3550.html), [RTSP 1.0, RFC 2326](https://www.rfc-editor.org/rfc/rfc2326.html), [RTSP 2.0, RFC 7826](https://www.rfc-editor.org/rfc/rfc7826.html), [H.264 over RTP, RFC 6184](https://www.rfc-editor.org/rfc/rfc6184.html), [VP8 over RTP, RFC 7741](https://www.rfc-editor.org/rfc/rfc7741.html), [JPEG over RTP, RFC 2435](https://www.rfc-editor.org/rfc/rfc2435.html), [MPEG-4 Generic, RFC 3640](https://www.rfc-editor.org/rfc/rfc3640.html), [MPEG-4 LATM, RFC 6416](https://www.rfc-editor.org/rfc/rfc6416.html).
 <a id="metadata"></a>
 - **metadata** — [CIPA Exif specifications](https://www.cipa.jp/e/std/std-sec.html), [ICC specifications](https://www.color.org/icc_specs2.xalter), [Adobe XMP](https://developer.adobe.com/xmp/), [ID3 specifications](https://id3.org/Developer%20Information).
 <a id="gltf"></a>

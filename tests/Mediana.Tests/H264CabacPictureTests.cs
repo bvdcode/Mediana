@@ -3,12 +3,70 @@
 
 using System.Runtime.InteropServices;
 using Mediana.Codecs.H264;
+using Mediana.Containers.Mp4;
+using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.IO;
 
 namespace Mediana.Tests
 {
     public class H264CabacPictureTests
     {
+        [Theory]
+        [InlineData("avc-high10-cabac.mp4")]
+        [InlineData("avc-high10-cabac-q1.mp4")]
+        public async Task PackedHighTenFlagsMatchFullContextReconstruction(string file)
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Mp4TestData.PathFor(file)));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator);
+            H264Configuration configuration = H264Configuration.Parse(reader.Streams[0].Configuration.Span);
+            using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+            H264DecoderOptions options = new();
+            H264AccessUnit unit = H264AccessUnitReader.Read(packet.Data, configuration, options);
+            IReadOnlyList<H264SliceRegion> slices = H264SliceHeaders.Read(unit, options, default);
+            H264SliceHeader header = slices[0].Header;
+            Assert.Equal(10, header.Sequence.LumaBitDepth);
+            using H264ReferenceBuffer references = new();
+            using H264Picture packed = H264MultiSliceDecoder.Decode(slices, references, default, allocator, default);
+            Assert.True(packed.HasPackedResiduals);
+            using H264Picture full = H264Picture.CreateForCoding(header.Sequence, allocator, header.Kind, header.Structure);
+            foreach (H264SliceRegion slice in slices)
+            {
+                H264BitReader bits = slice.CreatePayloadReader();
+                full.FirstMacroblock = slice.Header.FirstMacroblock;
+                H264CabacPictureDecoder.DecodeSlice(ref bits, slice.Header, new([], []), default, full, slice.EndMacroblock, allocator);
+            }
+            full.EndSliceReconstruction();
+            H264Deblocking.Apply(full, slices, default);
+            for (int plane = 0; plane < full.PlaneCount; plane++)
+            {
+                Assert.True(full.ReadPlane(plane).SequenceEqual(packed.ReadPlane(plane)));
+            }
+        }
+
+        [Fact]
+        public async Task FieldSliceReleasesSyntaxStorageBeforeTheDecodedPicture()
+        {
+            (H264Configuration configuration, byte[] nal) = await H264TestInput.ReadSliceAsync(
+                Mp4TestData.PathFor("avc-paff-high422-10-cabac.mp4"), 0);
+            H264BitReader input = H264Nal.Payload(nal, H264Nal.Type(nal));
+            H264SliceHeader header = H264SliceHeaderReader.Read(ref input, configuration, nal[0]);
+            Assert.True(header.Layout.IsField);
+            using CountingMemoryPool pool = new();
+            MediaBufferAllocator allocator = new(1024 * 1024, pool);
+            using (H264Picture picture = H264Picture.CreateForCoding(header.Sequence, allocator, header.Kind, header.Structure))
+            {
+                long pictureBytes = allocator.AllocatedBytes;
+                int rented = pool.Rentals;
+                H264CabacPictureDecoder.DecodeSlice(ref input, header, new([], []), default, picture, header.Layout.MacroblockCount, allocator);
+                Assert.Equal(pictureBytes, allocator.AllocatedBytes);
+                Assert.Equal(rented, pool.Rentals - pool.Returns);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Equal(pool.Rentals, pool.Returns);
+        }
+
         [Fact]
         public async Task RealHighProfileIdrMatchesEveryIndependentFilteredYuvSample()
         {

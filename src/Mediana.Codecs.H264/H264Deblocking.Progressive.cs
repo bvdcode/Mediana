@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
-using System.Runtime.Intrinsics;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
@@ -11,28 +11,33 @@ namespace Mediana.Codecs.H264
     {
         private const uint StrongBoundaryMask = 0x04040404u;
 
-        private static void ApplyProgressive420(H264Picture picture, H264SliceHeader header, int endMacroblock,
-            int firstFilterable, ref H264DeblockingContext context, CancellationToken token)
+        private static void ApplyRaster(H264Picture picture, H264SliceHeader header, int endMacroblock,
+            int firstFilterable, ref H264DeblockingContext context, scoped ReadOnlySpan<H264DeblockingThresholds> thresholds,
+            scoped ReadOnlySpan<ushort> chromaQps, CancellationToken token)
         {
             ReadOnlySpan<byte> quantizers = picture.Quantizers;
-            Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[52];
-            Span<ushort> chromaQps = stackalloc ushort[52];
-            FillProgressiveThresholds(picture, header, thresholds, chromaQps);
-
             Span<byte> yPlane = picture.Plane(0);
-            Span<byte> cbPlane = picture.Plane(1);
-            Span<byte> crPlane = picture.Plane(2);
+            bool hasChroma = picture.HasChroma;
+            Span<byte> cbPlane = hasChroma ? picture.Plane(1) : [];
+            Span<byte> crPlane = hasChroma ? picture.Plane(2) : [];
             int lumaStride = picture.Stride(0);
-            int cbStride = picture.Stride(1);
-            int crStride = picture.Stride(2);
+            int chromaStride = picture.Stride(1);
+            int horizontalScale = picture.ChromaHorizontalScale;
+            int verticalScale = picture.ChromaVerticalScale;
+            bool subsampled = picture.HasSubsampledChroma;
+            bool fullHeight422 = subsampled && verticalScale == 1;
+            int chromaColumnStep = 16 / horizontalScale;
+            int chromaRowStep = 16 / verticalScale * chromaStride;
             int columns = header.Sequence.WidthInMbs;
             int first = header.FirstMacroblock;
-            int x = first % columns * 16;
-            int y = first / columns * 16;
+            (int row, int column) = Math.DivRem(first, columns);
+            int x = column * 16;
+            int y = row * 16;
             int width = columns * 16;
+            int chromaRow = row * chromaRowStep;
+            int chromaOrigin = chromaRow + column * chromaColumnStep;
             Span<byte> strengths = stackalloc byte[32];
-            bool vectorStrengths = Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian;
-            bool weakKernel = Sse2.IsSupported;
+            int maximum = picture.MaximumSample;
             for (int address = first; address < endMacroblock; address++)
             {
                 token.ThrowIfCancellationRequested();
@@ -42,70 +47,62 @@ namespace Mediana.Codecs.H264
                 if (qp >= firstFilterable || left >= firstFilterable || top >= firstFilterable)
                 {
                     int lumaStep = picture.Uses8x8Transform(address) ? 8 : 4;
-                    int firstVertical = FirstFilterEdge(header, address, x, 1, lumaStep);
-                    int firstHorizontal = FirstFilterEdge(header, address, y, columns, lumaStep);
+                    int strengthStep = fullHeight422 ? 4 : lumaStep;
+                    int firstVertical = FirstFilterEdge(picture, header, address, x, 1, strengthStep);
+                    int firstHorizontal = FirstFilterEdge(picture, header, address, y, columns, strengthStep);
                     context.BeginMacroblock(address);
                     Span<byte> vertical = strengths[..16];
                     Span<byte> horizontal = strengths[16..];
-                    if (vectorStrengths)
-                    {
-                        context.FillProgressiveStrengths(x, y, firstVertical, firstHorizontal, lumaStep, vertical, horizontal);
-                    }
-                    else
-                    {
-                        context.FillStrengths(x, y, true, firstVertical, lumaStep, vertical);
-                        context.FillStrengths(x, y, false, firstHorizontal, lumaStep, horizontal);
-                    }
+                    context.FillRasterStrengths(x, y, firstVertical, firstHorizontal, strengthStep, vertical, horizontal);
 
-                    ApplyProgressivePlane(yPlane, lumaStride, y * lumaStride + x, false, lumaStep,
-                        qp, left, top, vertical, horizontal, thresholds, weakKernel);
-                    int chroma = chromaQps[qp];
-                    int chromaLeft = chromaQps[left];
-                    int chromaTop = chromaQps[top];
-                    ApplyProgressivePlane(cbPlane, cbStride, (y / 2) * cbStride + x / 2, true, 4,
-                        chroma & 255, chromaLeft & 255, chromaTop & 255, vertical, horizontal, thresholds, weakKernel);
-                    ApplyProgressivePlane(crPlane, crStride, (y / 2) * crStride + x / 2, true, 4,
-                        chroma >> 8, chromaLeft >> 8, chromaTop >> 8, vertical, horizontal, thresholds, weakKernel);
+                    if (strengths.ContainsAnyExcept((byte)0))
+                    {
+                        ApplyRasterPlane(yPlane, lumaStride, y * lumaStride + x, 1, 1, lumaStep,
+                            qp, left, top, vertical, horizontal, thresholds, maximum);
+                        if (hasChroma)
+                        {
+                            int edgeStep = subsampled ? 4 : lumaStep;
+                            int chroma = chromaQps[qp];
+                            int chromaLeft = chromaQps[left];
+                            int chromaTop = chromaQps[top];
+                            ApplyRasterPlane(cbPlane, chromaStride, chromaOrigin, horizontalScale, verticalScale,
+                                edgeStep, chroma & 255, chromaLeft & 255, chromaTop & 255,
+                                vertical, horizontal, thresholds, maximum);
+                            ApplyRasterPlane(crPlane, chromaStride, chromaOrigin, horizontalScale, verticalScale,
+                                edgeStep, chroma >> 8, chromaLeft >> 8, chromaTop >> 8,
+                                vertical, horizontal, thresholds, maximum);
+                        }
+                    }
                 }
                 x += 16;
+                chromaOrigin += chromaColumnStep;
                 if (x == width)
                 {
                     x = 0;
                     y += 16;
+                    chromaRow += chromaRowStep;
+                    chromaOrigin = chromaRow;
                 }
             }
         }
 
-        private static void FillProgressiveThresholds(H264Picture picture, H264SliceHeader header,
-            Span<H264DeblockingThresholds> thresholds, Span<ushort> chromaQps)
+        private static void ApplyRasterPlane(Span<byte> pixels, int stride, int origin, int horizontalScale,
+            int verticalScale, int edgeStep, int qp, int leftQp, int topQp, ReadOnlySpan<byte> vertical,
+            ReadOnlySpan<byte> horizontal, ReadOnlySpan<H264DeblockingThresholds> thresholds, int maximum)
         {
-            H264PictureParameterSet parameters = header.Picture;
-            for (int qp = 0; qp < thresholds.Length; qp++)
-            {
-                thresholds[qp] = Thresholds(qp, qp, header);
-                int cb = picture.ChromaQuantizer.ChromaValue(qp, parameters.ChromaQpOffset);
-                int cr = picture.ChromaQuantizer.ChromaValue(qp, parameters.SecondChromaQpOffset);
-                chromaQps[qp] = (ushort)(cb | cr << 8);
-            }
+            bool subsampled = horizontalScale != 1;
+            ApplyDirection(pixels, stride, origin, true, subsampled, edgeStep, vertical,
+                in thresholds[(qp + leftQp + 1) >> 1], in thresholds[qp], maximum, horizontalScale, 4 / verticalScale);
+            ApplyDirection(pixels, stride, origin, false, subsampled, edgeStep, horizontal,
+                in thresholds[(qp + topQp + 1) >> 1], in thresholds[qp], maximum, verticalScale, 4 / horizontalScale);
         }
 
-        private static void ApplyProgressivePlane(Span<byte> pixels, int stride, int origin, bool chroma, int edgeStep,
-            int qp, int leftQp, int topQp, ReadOnlySpan<byte> vertical, ReadOnlySpan<byte> horizontal,
-            ReadOnlySpan<H264DeblockingThresholds> thresholds, bool weakKernel)
-        {
-            ApplyProgressiveDirection(pixels, stride, origin, true, chroma, edgeStep, vertical,
-                in thresholds[(qp + leftQp + 1) >> 1], in thresholds[qp], weakKernel);
-            ApplyProgressiveDirection(pixels, stride, origin, false, chroma, edgeStep, horizontal,
-                in thresholds[(qp + topQp + 1) >> 1], in thresholds[qp], weakKernel);
-        }
-
-        private static void ApplyProgressiveDirection(Span<byte> pixels, int stride, int origin, bool vertical,
+        private static void ApplyDirection(Span<byte> pixels, int stride, int origin, bool vertical,
             bool chroma, int edgeStep, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds outside,
-            in H264DeblockingThresholds inside, bool weakKernel)
+            in H264DeblockingThresholds inside, int maximum, int scale, int segmentLength)
         {
             int step = vertical ? 1 : stride;
-            int size = chroma ? 8 : 16;
-            int scale = chroma ? 2 : 1;
+            int size = scale == 1 ? 16 : 8;
             for (int edge = 0; edge < size; edge += edgeStep)
             {
                 ReadOnlySpan<byte> strength = strengths.Slice(edge * scale, 4);
@@ -120,17 +117,22 @@ namespace Mediana.Codecs.H264
                     continue;
                 }
                 int position = origin + edge * step;
-                if (weakKernel && !chroma && (groups & StrongBoundaryMask) == 0)
+                if (maximum > byte.MaxValue)
+                {
+                    H264DeblockingFilter.Apply(MemoryMarshal.Cast<byte, ushort>(pixels), position, stride,
+                        vertical, chroma, segmentLength, strength, threshold, maximum);
+                }
+                else if (Sse2.IsSupported && !chroma && (groups & StrongBoundaryMask) == 0)
                 {
                     H264DeblockingVector.WeakLuma16(pixels, position, stride, vertical, groups, threshold);
                 }
-                else if (chroma && Ssse3.IsSupported)
+                else if (chroma && segmentLength == 2 && Ssse3.IsSupported)
                 {
                     H264DeblockingVector.Chroma8(pixels, position, stride, vertical, groups, threshold);
                 }
                 else
                 {
-                    H264DeblockingFilter.Apply(pixels, position, stride, vertical, chroma, strength, threshold);
+                    H264DeblockingFilter.Apply(pixels, position, stride, vertical, chroma, segmentLength, strength, threshold);
                 }
             }
         }

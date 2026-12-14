@@ -14,7 +14,7 @@ namespace Mediana.Formats.Video
         private const uint LowerFourCc = 0x75796668;
 
         private HuffYuvConfiguration(int width, int height, int codedBits, HuffYuvPredictor predictor,
-            bool decorrelate, int fieldStride, ReadOnlyMemory<byte> codeLengths)
+            bool decorrelate, int fieldStride, ReadOnlyMemory<byte> codeLengths, bool pictureTables)
         {
             Width = width;
             Height = height;
@@ -23,6 +23,7 @@ namespace Mediana.Formats.Video
             Decorrelate = decorrelate;
             FieldStride = fieldStride;
             CodeLengths = codeLengths;
+            PictureTables = pictureTables;
         }
 
         public const string CodecId = "huffyuv";
@@ -35,8 +36,11 @@ namespace Mediana.Formats.Video
         public int FieldStride { get; }
         /// <summary>Encoded code lengths for the three Huffman tables. An empty value indicates the classic tables.</summary>
         public ReadOnlyMemory<byte> CodeLengths { get; }
+        /// <summary>Each packet begins with its own Huffman length tables.</summary>
+        public bool PictureTables { get; }
         public VideoPixelFormat PixelFormat => CodedBits switch
         {
+            12 => VideoPixelFormat.Yuv420P8,
             16 => VideoPixelFormat.Yuv422P8,
             24 or 32 => VideoPixelFormat.Rgba32,
             _ => throw new InvalidOperationException("The HuffYUV pixel format is invalid."),
@@ -47,21 +51,28 @@ namespace Mediana.Formats.Video
         public static HuffYuvConfiguration Read(ReadOnlyMemory<byte> configuration)
         {
             ReadOnlySpan<byte> bytes = configuration.Span;
-            if (!BitmapInfoHeader.TryRead(bytes, out BitmapInfoHeader header) || !IsBitmapCompression(header.Compression) ||
+            if (!BitmapInfoHeader.TryRead(bytes, out BitmapInfoHeader header) ||
+                (!IsBitmapCompression(header.Compression) && !FfvHuffConfiguration.IsBitmapCompression(header.Compression)) ||
                 header.Width <= 0 || header.Height <= 0 || header.Planes != 1)
             {
                 throw new InvalidDataException("The HuffYUV bitmap header is invalid.");
             }
             int bitCount = BinaryPrimitives.ReadUInt16LittleEndian(bytes[14..]);
-            int legacyMethod = bitCount & 7;
-            int codedBits = bitCount & ~7;
+            bool ffvHuff = FfvHuffConfiguration.IsBitmapCompression(header.Compression);
+            int legacyMethod = ffvHuff && bitCount == 12 ? 0 : bitCount & 7;
+            int codedBits = ffvHuff && bitCount == 12 ? 12 : bitCount & ~7;
             int fieldStride = header.Height > 288 ? 2 : 1;
             ReadOnlySpan<byte> extra = bytes[BitmapInfoHeader.Size..];
             HuffYuvPredictor predictor;
             bool decorrelate;
+            bool pictureTables = false;
             ReadOnlyMemory<byte> lengths = default;
             if (extra.IsEmpty || legacyMethod != 0)
             {
+                if (ffvHuff)
+                {
+                    throw new InvalidDataException("FFVHUFF requires an explicit Huffman configuration.");
+                }
                 (predictor, decorrelate) = legacyMethod switch
                 {
                     0 or 1 => (HuffYuvPredictor.Left, false),
@@ -77,7 +88,8 @@ namespace Mediana.Formats.Video
                 {
                     throw new InvalidDataException("The HuffYUV code-length tables are missing.");
                 }
-                if (extra[3] != 0 || (extra[2] & 0x40) != 0)
+                pictureTables = (extra[2] & 0x40) != 0;
+                if (extra[3] != 0 || (pictureTables && !ffvHuff))
                 {
                     throw new NotSupportedException("This HuffYUV table configuration is not supported.");
                 }
@@ -101,13 +113,17 @@ namespace Mediana.Formats.Video
             }
             switch (codedBits)
             {
-                case 16 when (header.Width & 1) != 0:
-                case 16 when predictor == HuffYuvPredictor.Median && (header.Width & 3) != 0:
+                case 12 or 16 when (header.Width & 1) != 0:
+                case 12 or 16 when predictor == HuffYuvPredictor.Median && (header.Width & 3) != 0:
                     throw new InvalidDataException("The coded HuffYUV width is invalid for the selected predictor.");
+                case 12 when !ffvHuff:
+                    throw new NotSupportedException("HuffYUV 4:2:0 requires the FFVHUFF variant.");
+                case 12 when (header.Height & 1) != 0 || (predictor == HuffYuvPredictor.Median && header.Height / 2 <= fieldStride):
+                    throw new InvalidDataException("The FFVHUFF 4:2:0 height is invalid for the selected predictor.");
                 case 24 or 32 when predictor == HuffYuvPredictor.Median:
                     throw new NotSupportedException("HuffYUV median prediction requires YUV 4:2:2.");
-                case 16 or 24 or 32:
-                    return new(header.Width, header.Height, codedBits, predictor, decorrelate, fieldStride, lengths);
+                case 12 or 16 or 24 or 32:
+                    return new(header.Width, header.Height, codedBits, predictor, decorrelate, fieldStride, lengths, pictureTables);
                 default:
                     throw new NotSupportedException("This HuffYUV sample layout is not supported.");
             }

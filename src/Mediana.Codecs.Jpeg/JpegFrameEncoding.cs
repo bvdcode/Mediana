@@ -6,6 +6,8 @@ using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
 using Mediana.Core.Video;
 
+using Mediana.Formats.Jpeg;
+
 namespace Mediana.Codecs.Jpeg
 {
     internal class JpegFrameEncoding : IDisposable
@@ -46,7 +48,7 @@ namespace Mediana.Codecs.Jpeg
             workspace = allocator.Allocate(BatchCapacity + QuantizationBytes + ReciprocalBytes);
             quantization = workspace.Memory.Slice(BatchCapacity, QuantizationBytes);
             reciprocals = workspace.Memory[(BatchCapacity + QuantizationBytes)..];
-            JpegEncodingTables.Quantization(options.Quality, quantization.Span);
+            JpegStandardTables.Quantization(options.Quality, quantization.Span);
             Span<float> values = MemoryMarshal.Cast<byte, float>(reciprocals.Span);
             ReadOnlySpan<byte> divisors = quantization.Span;
             for (int index = 0; index < values.Length; index++)

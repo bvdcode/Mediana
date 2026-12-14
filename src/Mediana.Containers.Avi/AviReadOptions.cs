@@ -7,9 +7,9 @@ namespace Mediana.Containers.Avi
 {
     public record AviReadOptions
     {
-        /// <summary>Controls whether AVI may use its timing for constant-clock MPEG-4 Visual I/P streams.</summary>
+        /// <summary>Controls recovery of compatible AVI layout and timing.</summary>
         public MediaValidationMode ValidationMode { get; init; } = MediaValidationMode.Strict;
-        /// <summary>Receives a diagnostic for each recovered stream.</summary>
+        /// <summary>Receives a diagnostic for each recovery.</summary>
         public Action<string>? WarningHandler { get; init; }
     }
 }

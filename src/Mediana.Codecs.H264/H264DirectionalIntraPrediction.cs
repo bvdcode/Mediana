@@ -25,9 +25,8 @@ namespace Mediana.Codecs.H264
                 _ => throw new ArgumentOutOfRangeException(nameof(mode))
             };
             Vector128<byte> cornerValue = Vector128.Create(corner.GetValueOrDefault());
-            ReadOnlySpan<byte> table = size == 4 ? Intra4x4Indices : Intra8x8Indices;
             int count = size * size;
-            ReadOnlySpan<byte> mapping = table.Slice((mode - 3) * 3 * count, 3 * count);
+            ReadOnlySpan<byte> mapping = Mapping(mode, size);
             bool crosses = mode is 4 or 5 or 6;
             for (int element = 0; element < count; element += 16)
             {
@@ -43,12 +42,59 @@ namespace Mediana.Codecs.H264
             }
         }
 
+        internal static void Write(int mode, int size, ReadOnlySpan<ushort> top, ReadOnlySpan<ushort> left,
+            ushort corner, Span<ushort> output)
+        {
+            Vector128<ushort> first = mode == 8 ? ReadLeft(left, size) : Vector128.Create(top);
+            Vector128<ushort> second = mode switch
+            {
+                3 or 7 when size == 8 => Vector128.Create(top[8..]),
+                3 or 7 or 8 => Vector128<ushort>.Zero,
+                4 or 5 or 6 => ReadLeft(left, size),
+                _ => throw new ArgumentOutOfRangeException(nameof(mode))
+            };
+            // Reuse the byte permutations for both halves of each sample, then round at full precision.
+            Vector128<byte> low = Vector128.Narrow(first, second);
+            Vector128<byte> high = Vector128.Narrow(first >> 8, second >> 8);
+            int count = size * size;
+            ReadOnlySpan<byte> mapping = Mapping(mode, size);
+            bool crosses = mode is 4 or 5 or 6;
+            for (int element = 0; element < count; element += 16)
+            {
+                int offset = element * 3;
+                Vector256<ushort> a = SelectWide(low, high, Vector128.Create(mapping[offset..]), corner, crosses);
+                Vector256<ushort> b = SelectWide(low, high, Vector128.Create(mapping[(offset + 16)..]), corner, crosses);
+                Vector256<ushort> c = SelectWide(low, high, Vector128.Create(mapping[(offset + 32)..]), corner, crosses);
+                Vector256<ushort> result = (a + c + (b << 1) + Vector256.Create((ushort)2)) >> 2;
+                result.CopyTo(output[element..]);
+            }
+        }
+
+        private static Vector128<ushort> ReadLeft(ReadOnlySpan<ushort> left, int size) => size == 4
+            ? Vector64.Create(left).ToVector128() : Vector128.Create(left);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector256<ushort> SelectWide(Vector128<byte> low, Vector128<byte> high, Vector128<byte> indices,
+            ushort corner, bool crosses)
+        {
+            Vector128<byte> a = Select(low, indices, Vector128.Create((byte)corner), crosses);
+            Vector128<byte> b = Select(high, indices, Vector128.Create((byte)(corner >> 8)), crosses);
+            return Vector256.Create(Vector128.ZipLower(a, b).AsUInt16(), Vector128.ZipUpper(a, b).AsUInt16());
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vector128<byte> Select(Vector128<byte> references, Vector128<byte> indices,
             Vector128<byte> corner, bool crosses)
         {
             Vector128<byte> values = Vector128.ShuffleNative(references, indices);
             return crosses ? values | (Vector128.Equals(indices, Vector128.Create(CornerIndex)) & corner) : values;
+        }
+
+        private static ReadOnlySpan<byte> Mapping(int mode, int size)
+        {
+            ReadOnlySpan<byte> table = size == 4 ? Intra4x4Indices : Intra8x8Indices;
+            int length = 3 * size * size;
+            return table.Slice((mode - 3) * length, length);
         }
 
         // Three index vectors per 16 output samples, in H.264 mode order.

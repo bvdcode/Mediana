@@ -18,7 +18,7 @@ namespace Mediana.Codecs.H264
         public static void Apply(this H264WeightTable table, int reference, int plane, Span<byte> samples, int bitDepth = 8)
         {
             (int weight, int offset, int denominator) = table.Get(reference, plane);
-            if (bitDepth == 8 && offset == 0 && weight == 1 << denominator)
+            if (offset == 0 && weight == 1 << denominator)
             {
                 return;
             }

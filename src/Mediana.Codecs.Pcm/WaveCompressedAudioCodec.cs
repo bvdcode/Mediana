@@ -10,7 +10,7 @@ using Mediana.Formats.Audio;
 namespace Mediana.Codecs.Pcm
 {
     /// <summary>Decodes a G.711 or ADPCM WAVE encoding to PCM16 and reads its stream metadata from the format chunk.</summary>
-    public class WaveCompressedAudioCodec : IAudioDecoderFactory, IStreamMetadataReader
+    public class WaveCompressedAudioCodec : IAudioDecoderFactory, IStreamMetadataReader, IRandomAccessDecoderFactory
     {
         private readonly WaveCompressedAudioEncoding encoding;
         private readonly EncodedStreamFormat format;
@@ -19,6 +19,10 @@ namespace Mediana.Codecs.Pcm
         public WaveCompressedAudioCodec(WaveCompressedAudioEncoding encoding, int maxSamplesPerFrame = int.MaxValue)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSamplesPerFrame);
+            if (encoding is WaveCompressedAudioEncoding.G722 or WaveCompressedAudioEncoding.G726)
+            {
+                throw new NotSupportedException($"{encoding} requires a decoder that retains state between WAVE packets.");
+            }
             this.encoding = encoding;
             this.maxSamplesPerFrame = maxSamplesPerFrame;
             CodecId = WaveCompressedAudioConfiguration.GetCodecId(encoding);
@@ -40,6 +44,13 @@ namespace Mediana.Codecs.Pcm
             WaveCompressedAudioConfiguration configuration = GetConfiguration(stream, out string? reason)
                 ?? throw new NotSupportedException(reason);
             return new WaveCompressedAudioDecoder(stream.StreamIndex, configuration, allocator, maxSamplesPerFrame);
+        }
+
+        public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
+        {
+            WaveCompressedAudioConfiguration configuration = GetConfiguration(stream, out string? reason)
+                ?? throw new NotSupportedException(reason);
+            return new PcmRandomAccessInspector(stream.StreamIndex, configuration.BlockAlignment);
         }
 
         public StreamMetadata? Read(EncodedStreamInfo stream)

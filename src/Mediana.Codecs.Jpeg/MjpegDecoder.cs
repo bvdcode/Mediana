@@ -8,8 +8,9 @@ using Mediana.Core.Video;
 namespace Mediana.Codecs.Jpeg
 {
     internal class MjpegDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator,
-        JpegDecodeOptions options, Action<string>? warningHandler) : IMediaCodec<MediaPacket, VideoFrame>
+        JpegDecodeOptions options, Action<string>? warningHandler) : IIntraFrameVideoDecoder
     {
+        private readonly JpegHuffmanTable?[] tables = new JpegHuffmanTable[8];
         private VideoFrame? output;
         private bool completed;
         private bool disposed;
@@ -49,7 +50,7 @@ namespace Mediana.Codecs.Jpeg
                 using JpegImage? second = picture.Second is JpegDocument document ? new(document) : null;
                 return CreateFrame(packet, first, second, token);
             }
-            using JpegImage image = JpegDecoder.DecodeComponents(packet.Data, allocator, options, token);
+            using JpegImage image = JpegDecoder.DecodeReducedComponents(packet.Data, allocator, 1, false, out _, options, token, tables);
             return CreateFrame(packet, image, null, token);
         }
 
@@ -85,7 +86,7 @@ namespace Mediana.Codecs.Jpeg
                 color with { Matrix = MatrixCoefficients.Rgb, ChromaLocation = ChromaLocation.Unspecified },
                 stream.AspectRatioDescription?.Resolve(null), null, scan);
             PlaneLayout[] planes = format.CreateTightLayout();
-            using WritableMediaBuffer writable = allocator.Allocate(checked((int)planes[0].EndOffset));
+            using WritableMediaBuffer writable = allocator.AllocateForOverwrite(checked((int)planes[0].EndOffset));
             if (second is null)
             {
                 first.WriteRgbaTo(writable.Span, space, token);

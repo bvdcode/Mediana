@@ -130,6 +130,11 @@ paragraph, table/cell or text-box structure. `WordDocument.ReadText` supports
 the same switches for already parsed documents; `WordTextReader` reads text
 directly without requiring page geometry, fonts or image content.
 
+`WordTextReader.Read(Stream, ...)` accepts a readable, seekable stream containing
+the whole DOCX package. It opens the package when enumeration starts and reads
+the selected text parts on demand. The caller retains ownership of the stream,
+including after early completion or cancellation.
+
 PPTX emits notes after the selected slide's text. `SourceKind` is
 `SpeakerNotes`, `PartName` points to the notes part, and the path retains the
 slide, a `SpeakerNotes` ancestor and shape/table/paragraph positions. Stored

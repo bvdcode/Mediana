@@ -99,14 +99,37 @@ namespace Mediana.Codecs.Vp8
                     currentRow[column + 1] = block;
                     int q = header.Quantizers[segment];
                     Span<byte> above = aboveContexts.Slice(column * 9, 9);
-                    dcValues.Clear(); walsh.Clear();
+                    int filterOffset = macroblockIndex * 2;
+                    filters[filterOffset] = (byte)(inter ? header.InterFilter(segment, block.Reference, block.Mode) : header.Filter(segment, blocks));
+                    if (inter && secondOrder)
+                    {
+                        Vp8InterPrediction.PredictMacroblock(references[block.Reference].Span, yPlane, uPlane, vPlane,
+                            stride, paddedHeight, column, row, block, header.Version);
+                        if (skip)
+                        {
+                            above.Clear();
+                            leftContexts.Clear();
+                            filters[filterOffset + 1] = 0;
+                            continue;
+                        }
+                    }
+
                     bool any = false;
                     if (secondOrder)
                     {
+                        walsh.Clear();
                         bool nonzero = !skip && Vp8CoefficientReader.Read(tokens, header.Probabilities, walsh, 1, above[8] + leftContexts[8],
                             Dc(q + header.Deltas[1]) * 2, Math.Max(8, Ac(q + header.Deltas[2]) * 155 / 100));
-                        above[8] = leftContexts[8] = nonzero ? (byte)1 : (byte)0; any |= nonzero;
-                        Vp8CoefficientReader.Walsh(walsh, dcValues);
+                        above[8] = leftContexts[8] = nonzero ? (byte)1 : (byte)0;
+                        any = nonzero;
+                        if (nonzero)
+                        {
+                            Vp8CoefficientReader.Walsh(walsh, dcValues);
+                        }
+                        else
+                        {
+                            dcValues.Clear();
+                        }
                         if (!inter)
                         {
                             byte corner = Neighbors(yPlane, stride, column * 16, row * 16, 16, top, left);
@@ -118,6 +141,7 @@ namespace Mediana.Codecs.Vp8
                     {
                         Span<byte> pixels = plane switch { 0 => yPlane, 1 => uPlane, 2 => vPlane, _ => throw new InvalidDataException("Invalid VP8 plane.") };
                         int size = plane == 0 ? 16 : 8, planeStride = plane == 0 ? stride : stride / 2, across = size / 4;
+                        int type = plane == 0 ? secondOrder ? 0 : 3 : 2;
                         int contextStart = plane switch { 0 => 0, 1 => 4, 2 => 6, _ => throw new InvalidDataException("Invalid VP8 plane.") };
                         int dc = plane == 0 ? Dc(q + header.Deltas[0]) : Math.Min(132, Dc(q + header.Deltas[3]));
                         int ac = plane == 0 ? Ac(q) : Ac(q + header.Deltas[4]);
@@ -132,14 +156,13 @@ namespace Mediana.Codecs.Vp8
                             for (int bx = 0; bx < across; bx++)
                             {
                                 coefficients.Clear();
-                                int type = plane == 0 ? secondOrder ? 0 : 3 : 2;
                                 int nonzeroEnd = skip ? 0 : Vp8CoefficientReader.ReadNonzeroEnd(tokens, header.Probabilities, coefficients, type,
                                     above[contextStart + bx] + leftContexts[contextStart + by], dc, ac);
                                 above[contextStart + bx] = leftContexts[contextStart + by] = nonzeroEnd != 0 ? (byte)1 : (byte)0;
                                 any |= nonzeroEnd != 0;
                                 if (type == 0) { coefficients[0] = dcValues[by * 4 + bx]; }
                                 int px = column * size + bx * 4, py = row * size + by * 4;
-                                if (inter)
+                                if (inter && !secondOrder)
                                 {
                                     ReadOnlySpan<byte> reference = references[block.Reference].Span;
                                     reference = plane switch
@@ -150,7 +173,7 @@ namespace Mediana.Codecs.Vp8
                                         _ => throw new InvalidDataException("Invalid VP8 reference plane.")
                                     };
                                     Vp8MotionVector motion = plane == 0
-                                        ? block.Mode == 4 ? block.Blocks[by * 4 + bx] : block.Motion
+                                        ? block.Blocks[by * 4 + bx]
                                         : Vp8InterPrediction.Chroma(block, bx, by, header.Version);
                                     Vp8InterPrediction.Predict(reference, planeStride, plane == 0 ? paddedHeight : paddedHeight / 2,
                                         px, py, motion, header.Version, prediction[..16]);
@@ -166,9 +189,24 @@ namespace Mediana.Codecs.Vp8
                                     Vp8IntraPrediction.Predict((Vp8IntraMode)modes[by * 4 + bx], top[..8], left[..4], corner, prediction[..16]);
                                 }
                                 else
-                                { for (int line = 0; line < 4; line++) { pixels.Slice((py + line) * planeStride + px, 4).CopyTo(prediction.Slice(line * 4, 4)); } }
-                                if (nonzeroEnd <= 1) { Vp8Transform.ReconstructDc(coefficients[0], prediction, pixels, py * planeStride + px, planeStride); }
-                                else { Vp8Transform.Reconstruct(coefficients, prediction, pixels, py * planeStride + px, planeStride); }
+                                {
+                                    if (nonzeroEnd <= 1 && ((coefficients[0] + 4) >> 3) == 0)
+                                    {
+                                        continue;
+                                    }
+                                    for (int line = 0; line < 4; line++)
+                                    {
+                                        pixels.Slice((py + line) * planeStride + px, 4).CopyTo(prediction.Slice(line * 4, 4));
+                                    }
+                                }
+                                if (nonzeroEnd <= 1)
+                                {
+                                    Vp8Transform.ReconstructDc(coefficients[0], prediction, pixels, py * planeStride + px, planeStride);
+                                }
+                                else
+                                {
+                                    Vp8Transform.Reconstruct(coefficients, prediction, pixels, py * planeStride + px, planeStride);
+                                }
                             }
                         }
                     }
@@ -176,8 +214,6 @@ namespace Mediana.Codecs.Vp8
                     {
                         any |= ReadChromaContexts(tokens, header.Probabilities, coefficients, above[4..8], leftContexts[4..8], skip);
                     }
-                    int filterOffset = (row * columns + column) * 2;
-                    filters[filterOffset] = (byte)(inter ? header.InterFilter(segment, block.Reference, block.Mode) : header.Filter(segment, blocks));
                     filters[filterOffset + 1] = !secondOrder || any ? (byte)1 : (byte)0;
                 }
             }

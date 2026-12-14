@@ -11,6 +11,7 @@ namespace Mediana.Formats.Video
         public bool AllSlicesSameKind { get; init; }
         public bool IsIdr { get; init; }
         public int ReferenceIndicator { get; init; }
+        public int ColourPlaneId { get; init; }
         public int FirstMacroblock { get; init; }
         public int SliceGroupChangeCycle { get; init; }
         public int FrameNumber { get; init; }

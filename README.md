@@ -65,6 +65,18 @@ low-background pairs on performance cores.
 [Short H.264 setup and output checks](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-12-01-h264/README.md) ·
 [Fast/CABAC vs x264 at measured PSNR](https://github.com/bvdcode/Mediana/blob/main/docs/performance/results/2026-12-01-cabac/README.md)
 
+### CPU 3D rendering
+
+The [Spot turntable benchmark](benchmarks/Mediana.MeshBenchmarks/README.md) renders
+a 5,856-triangle model with filtered shadows and ambient occlusion entirely in
+.NET. It includes the animation, frame timings, CPU and memory results, and the
+command to reproduce the run.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="benchmarks/Mediana.MeshBenchmarks/results/2026-12-14/screenshot.png">
+  <img src="benchmarks/Mediana.MeshBenchmarks/results/2026-12-14/spot-window.webp" alt="Spot rotating in a fixed view with measured frame times and render throughput">
+</picture>
+
 ## Documentation
 
 | I want to… | Start here |
