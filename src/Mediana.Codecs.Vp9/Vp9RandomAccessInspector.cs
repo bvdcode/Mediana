@@ -25,12 +25,8 @@ namespace Mediana.Codecs.Vp9
             Span<Range> ranges = stackalloc Range[8];
             Vp9Superframe.Parse(accessUnit, ranges);
             ReadOnlySpan<byte> first = accessUnit[ranges[0]];
-            Vp9BitReader bits = new(first);
-            if (bits.Read(2) != 2) { throw new InvalidDataException("Invalid VP9 frame marker."); }
-            int profile = bits.Read(1) | bits.Read(1) << 1;
-            if (profile == 3 && bits.Flag()) { throw new InvalidDataException("A VP9 reserved bit must be zero."); }
-            if (bits.Flag() || bits.Flag()) { return false; }
-            return Vp9FrameHeader.Parse(first, new()).KeyFrame;
+            Vp9FramePrefix.Read(first, out bool keyFrame);
+            return keyFrame && Vp9FrameHeader.Parse(first, new()).KeyFrame;
         }
     }
 }
