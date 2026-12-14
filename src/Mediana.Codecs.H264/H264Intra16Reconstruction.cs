@@ -98,7 +98,7 @@ namespace Mediana.Codecs.H264
         {
             if (sampleBytes != 1)
             {
-                AddDcScalar(MemoryMarshal.Cast<byte, ushort>(pixels), stride, maximum, dc);
+                AddHighPrecisionDc(MemoryMarshal.Cast<byte, ushort>(pixels), stride, maximum, dc);
                 return;
             }
             if (!Vector128.IsHardwareAccelerated)
@@ -138,6 +138,40 @@ namespace Mediana.Codecs.H264
                 }
             }
         }
+
+        internal static void AddHighPrecisionDc(Span<ushort> pixels, int stride, int maximum, ReadOnlySpan<int> dc)
+        {
+            if (!Vector128.IsHardwareAccelerated)
+            {
+                AddDcScalar(pixels, stride, maximum, dc);
+                return;
+            }
+
+            for (int row = 0; row < 16; row += 4)
+            {
+                int d0 = RoundDc(dc[row]);
+                int d1 = RoundDc(dc[row + 1]);
+                int d2 = RoundDc(dc[row + 2]);
+                int d3 = RoundDc(dc[row + 3]);
+                if ((d0 | d1 | d2 | d3) == 0)
+                {
+                    continue;
+                }
+
+                Vector128<short> left = Vector128.Create(RepeatHigh(d0), RepeatHigh(d1));
+                Vector128<short> right = Vector128.Create(RepeatHigh(d2), RepeatHigh(d3));
+                for (int line = row; line < row + 4; line++)
+                {
+                    Span<ushort> samples = pixels.Slice(line * stride, 16);
+                    Vector128<short> a = Vector128.Create<ushort>(samples).AsInt16();
+                    Vector128<short> b = Vector128.Create<ushort>(samples[8..]).AsInt16();
+                    H264HighPrecisionReconstruction.AddClipped(a, left, maximum).AsUInt16().CopyTo(samples);
+                    H264HighPrecisionReconstruction.AddClipped(b, right, maximum).AsUInt16().CopyTo(samples[8..]);
+                }
+            }
+        }
+
+        private static Vector64<short> RepeatHigh(int delta) => Vector64.Create(short.CreateSaturating(delta));
 
         private static void AddDcScalar<TSample>(Span<TSample> pixels, int stride, int maximum, ReadOnlySpan<int> dc)
             where TSample : unmanaged, IBinaryInteger<TSample>

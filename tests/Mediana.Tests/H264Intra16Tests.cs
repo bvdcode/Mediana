@@ -7,6 +7,43 @@ namespace Mediana.Tests
 {
     public class H264Intra16Tests
     {
+        [Theory]
+        [InlineData(9, 16)]
+        [InlineData(10, 34)]
+        [InlineData(12, 65)]
+        [InlineData(14, 128)]
+        public void HighDepthIntraDcMatchesWideRoundingAndPreservesOtherRows(int depth, int stride)
+        {
+            int maximum = (1 << depth) - 1;
+            int[] dc = [int.MinValue, -33, -32, -31, 0, 0, 0, 0, 31, 32, 33, int.MaxValue, 64, -64, maximum << 6, -maximum << 6];
+            Random random = new(731);
+            ushort[] samples = new ushort[16 * stride + 2];
+            ushort[] expected = new ushort[samples.Length];
+            for (int iteration = 0; iteration < 64; iteration++)
+            {
+                for (int index = 0; index < samples.Length; index++)
+                {
+                    samples[index] = (ushort)random.Next(maximum + 1);
+                }
+                samples.CopyTo(expected, 0);
+                for (int y = 0; y < 16; y++)
+                {
+                    for (int x = 0; x < 16; x++)
+                    {
+                        int index = 1 + y * stride + x;
+                        long delta = ((long)dc[y / 4 * 4 + x / 4] + 32) >> 6;
+                        expected[index] = (ushort)Math.Clamp(samples[index] + delta, 0, maximum);
+                    }
+                }
+                H264Intra16Reconstruction.AddHighPrecisionDc(samples.AsSpan(1), stride, maximum, dc);
+                Assert.Equal(expected, samples);
+                for (int block = 0; block < dc.Length; block++)
+                {
+                    dc[block] = random.Next(-maximum * 128, maximum * 128);
+                }
+            }
+        }
+
         [Fact]
         public void ForwardDcMatchesDirectHadamardMatrixAcrossEveryQuantizer()
         {
