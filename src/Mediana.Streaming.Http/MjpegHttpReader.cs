@@ -72,7 +72,8 @@ namespace Mediana.Streaming.Http
                 response = null;
                 return reader;
             }
-            catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+            catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested &&
+                (deadline.IsCancellationRequested || error.InnerException is TimeoutException))
             {
                 throw new TimeoutException("Timed out opening the Motion JPEG stream.", error);
             }

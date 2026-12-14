@@ -20,6 +20,34 @@ namespace Mediana.Tests
         private const string MediaType = "multipart/x-mixed-replace";
         private const string ContentType = MediaType + "; boundary=\"frame:1\"";
 
+        [Fact]
+        public async Task ClientTimeoutIsRetryableAndCallerCancellationRemainsCancellation()
+        {
+            using CancellationTokenSource limit = new(TimeSpan.FromSeconds(10));
+            using TcpListener listener = new(IPAddress.Loopback, 0);
+            listener.Start();
+            Uri address = new($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/live");
+            using HttpClient client = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromMilliseconds(500) };
+            MediaBufferAllocator allocator = new(65536);
+            MjpegHttpOptions options = new() { Client = client, StallTimeout = TimeSpan.FromSeconds(5) };
+            using CancellationTokenSource cancelled = new();
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await MjpegHttpReader.OpenAsync(address, allocator, options, cancelled.Token));
+
+            int attempts = 0;
+            MediaEngine engine = new MediaEngineBuilder().AddVideoDecoder(new MjpegDecoderFactory()).Build();
+            await using LivePlaybackSession live = engine.ConnectLivePlayback(async (memory, token) =>
+            {
+                attempts++;
+                return await MjpegHttpReader.OpenAsync(address, memory, options, token);
+            }, allocator, reconnect: new() { InitialDelay = TimeSpan.FromMilliseconds(1), MaxRetries = 1 });
+            await Assert.ThrowsAsync<TimeoutException>(() => live.Completion.WaitAsync(limit.Token));
+            Assert.Equal(2, attempts);
+            Assert.IsType<TimeoutException>(live.LastError);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
