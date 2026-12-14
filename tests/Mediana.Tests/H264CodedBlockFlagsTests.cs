@@ -51,7 +51,10 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(65536);
             H264SequenceParameterSet sequence = new()
             {
-                WidthInMbs = 2, HeightInMapUnits = 2, MbAdaptiveFrameField = true, ChromaFormat = chromaFormat
+                WidthInMbs = 2,
+                HeightInMapUnits = 2,
+                MbAdaptiveFrameField = true,
+                ChromaFormat = chromaFormat
             };
             for (int mask = 0; mask < 8; mask++)
             {
