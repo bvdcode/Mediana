@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Diagnostics;
 using Mediana.Core;
 using Mediana.Core.Memory;
 
@@ -10,23 +9,32 @@ namespace Mediana.Streaming.Rtp
     /// <summary>Holds early datagrams for a caller-selected interval. Ordered packets need no additional copy.</summary>
     public class RtpReorderBuffer : IDisposable
     {
-        private readonly Dictionary<ushort, RtpBufferedPacket> queued = [];
+        private readonly Dictionary<ushort, LinkedListNode<RtpBufferedPacket>> queued = [];
+        private readonly LinkedList<RtpBufferedPacket> arrivals = [];
         private readonly RtpTrackReceiver receiver;
         private readonly TimeSpan delay;
         private readonly MediaBufferAllocator allocator;
-        private long? gapStarted;
+        private readonly TimeProvider clock;
         private bool draining;
         private bool disposed;
 
         /// <summary>Borrows the receiver and charges queued payloads to the supplied allocator.</summary>
         public RtpReorderBuffer(RtpTrackReceiver receiver, TimeSpan delay, MediaBufferAllocator allocator)
+            : this(receiver, delay, allocator, TimeProvider.System)
+        {
+        }
+
+        /// <summary>Measures the maximum wait of queued datagrams using the supplied monotonic clock.</summary>
+        public RtpReorderBuffer(RtpTrackReceiver receiver, TimeSpan delay, MediaBufferAllocator allocator, TimeProvider clock)
         {
             ArgumentNullException.ThrowIfNull(receiver);
             ArgumentNullException.ThrowIfNull(allocator);
+            ArgumentNullException.ThrowIfNull(clock);
             ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero);
             this.receiver = receiver;
             this.delay = delay;
             this.allocator = allocator;
+            this.clock = clock;
         }
 
         public bool Push(RtpPacket packet)
@@ -36,40 +44,37 @@ namespace Mediana.Streaming.Rtp
             {
                 throw new InvalidOperationException("RTP input is complete.");
             }
-            if (!receiver.Accepts(packet))
+            if (!receiver.Accepts(packet) || (queued.Count != 0 && queued.ContainsKey(packet.Sequence)))
             {
                 return false;
             }
             if (receiver.ExpectedSequence is not ushort expected || packet.Sequence == expected || delay == TimeSpan.Zero)
             {
-                bool accepted = receiver.Push(packet);
-                if (accepted && queued.Count != 0)
-                {
-                    gapStarted = Stopwatch.GetTimestamp();
-                }
-                return accepted;
+                return receiver.Push(packet);
             }
-            if (unchecked((short)(packet.Sequence - expected)) < 0 || queued.ContainsKey(packet.Sequence))
+            if (unchecked((short)(packet.Sequence - expected)) < 0)
             {
                 return false;
             }
 
+            long arrival = clock.GetTimestamp();
             int length = checked(packet.Payload.Length + packet.HeaderExtension.Length);
-            using WritableMediaBuffer rent = allocator.Allocate(Math.Max(1, length));
+            using WritableMediaBuffer rent = allocator.AllocateForOverwrite(Math.Max(1, length));
             packet.Payload.Span.CopyTo(rent.Span);
             packet.HeaderExtension.Span.CopyTo(rent.Span[packet.Payload.Length..]);
-            using MediaBuffer data = rent.Publish();
-            MediaBuffer saved = data.Slice(0, length);
+            MediaBuffer saved = rent.Publish(length);
             bool added = false;
             try
             {
-                queued.Add(packet.Sequence, new(packet with
+                RtpPacket copy = packet with
                 {
                     Payload = saved.Memory[..packet.Payload.Length],
                     HeaderExtension = saved.Memory[packet.Payload.Length..]
-                }, saved));
+                };
+                LinkedListNode<RtpBufferedPacket> node = new(new(copy, saved, arrival));
+                queued.Add(packet.Sequence, node);
+                arrivals.AddLast(node);
                 added = true;
-                gapStarted ??= Stopwatch.GetTimestamp();
                 return false;
             }
             finally
@@ -84,7 +89,7 @@ namespace Mediana.Streaming.Rtp
         public TimeSpan? TimeUntilReady()
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (queued.Count == 0 || receiver.ExpectedSequence is not ushort expected)
+            if (arrivals.First is not { } oldest || receiver.ExpectedSequence is not ushort expected)
             {
                 return null;
             }
@@ -92,7 +97,7 @@ namespace Mediana.Streaming.Rtp
             {
                 return TimeSpan.Zero;
             }
-            TimeSpan remaining = delay - Stopwatch.GetElapsedTime(gapStarted!.Value);
+            TimeSpan remaining = delay - clock.GetElapsedTime(oldest.Value.Arrival);
             return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
         }
 
@@ -119,7 +124,7 @@ namespace Mediana.Streaming.Rtp
             {
                 return false;
             }
-            if (!queued.Remove(expected, out RtpBufferedPacket? buffered))
+            if (!queued.Remove(expected, out LinkedListNode<RtpBufferedPacket>? node))
             {
                 int minimum = int.MaxValue;
                 ushort nearest = expected;
@@ -132,12 +137,13 @@ namespace Mediana.Streaming.Rtp
                         nearest = candidate;
                     }
                 }
-                buffered = queued[nearest];
+                node = queued[nearest];
                 queued.Remove(nearest);
             }
+            arrivals.Remove(node);
+            RtpBufferedPacket buffered = node.Value;
             using (buffered.Buffer)
             {
-                gapStarted = queued.Count != 0 ? Stopwatch.GetTimestamp() : null;
                 return receiver.Push(buffered.Packet);
             }
         }
@@ -145,12 +151,12 @@ namespace Mediana.Streaming.Rtp
         public void Dispose()
         {
             disposed = true;
-            foreach (RtpBufferedPacket buffered in queued.Values)
+            foreach (RtpBufferedPacket buffered in arrivals)
             {
                 buffered.Buffer.Dispose();
             }
             queued.Clear();
-            gapStarted = null;
+            arrivals.Clear();
             GC.SuppressFinalize(this);
         }
     }

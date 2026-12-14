@@ -5,5 +5,5 @@ using Mediana.Core.Memory;
 
 namespace Mediana.Streaming.Rtp
 {
-    internal record RtpBufferedPacket(RtpPacket Packet, MediaBuffer Buffer);
+    internal readonly record struct RtpBufferedPacket(RtpPacket Packet, MediaBuffer Buffer, long Arrival);
 }
