@@ -11,8 +11,10 @@ namespace Mediana.Formats.Video
         public int Level { get; init; }
         public int ChromaFormat { get; init; } = 1;
         public bool SeparateColourPlane { get; init; }
+        internal int ChromaArrayType => SeparateColourPlane ? 0 : ChromaFormat;
         public int LumaBitDepth { get; init; } = 8;
         public int ChromaBitDepth { get; init; } = 8;
+        internal int DecodedChromaBitDepth => SeparateColourPlane ? LumaBitDepth : ChromaBitDepth;
         public bool TransformBypass { get; init; }
         public bool ScalingMatrix { get; init; }
         internal H264ScalingLists? ScalingLists { get; init; }

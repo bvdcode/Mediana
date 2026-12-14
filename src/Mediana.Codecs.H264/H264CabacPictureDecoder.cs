@@ -52,7 +52,7 @@ namespace Mediana.Codecs.H264
             {
                 throw new InvalidDataException("An MBAFF slice must contain complete macroblock pairs.");
             }
-            result.SetScaling(header.Picture);
+            result.SetScaling(header);
             using H264CabacMacroblockState state = new(result, allocator, header.FirstMacroblock);
             H264CabacReader reader = new(ref bits, header);
             using H264CabacPredictionReader? predictionReader = header.Kind switch

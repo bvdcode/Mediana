@@ -40,7 +40,8 @@ namespace Mediana.Codecs.H264
                         }
                         H264BitReader sliceBits = H264Nal.Payload(nal.Span, type);
                         int firstMacroblock = sliceBits.ReadUe();
-                        if (firstMacroblock == previousMacroblock)
+                        if (firstMacroblock == previousMacroblock &&
+                            !configuration.Sequences.Values.Any(sequence => sequence.SeparateColourPlane))
                         {
                             throw new InvalidDataException("Two H.264 slices start at the same macroblock.");
                         }

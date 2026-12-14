@@ -8,7 +8,7 @@ namespace Mediana.Codecs.H264
         private static ReadOnlySpan<byte> Prefix => [0, 0, 1];
         private readonly H264Configuration startupConfiguration = opening;
         private H264Configuration configuration = opening;
-        private bool identifyPictures = opening.Sequences.Values.Any(sequence => sequence.AllowsArbitrarySliceOrder);
+        private bool identifyPictures = RequiresPictureHeaders(opening);
         private H264SliceHeader? previous;
 
         public StartCodeUnitKind Classify(ReadOnlySpan<byte> unit)
@@ -27,7 +27,7 @@ namespace Mediana.Codecs.H264
                         end--;
                     }
                     configuration = configuration.WithParameterSet(unit[..end], options.HeaderLimits);
-                    identifyPictures = configuration.Sequences.Values.Any(sequence => sequence.AllowsArbitrarySliceOrder);
+                    identifyPictures = RequiresPictureHeaders(configuration);
                     previous = null;
                     return StartCodeUnitKind.NextPicturePrefix;
                 case 6 or 9:
@@ -47,9 +47,12 @@ namespace Mediana.Codecs.H264
         public void Reset()
         {
             configuration = startupConfiguration;
-            identifyPictures = configuration.Sequences.Values.Any(sequence => sequence.AllowsArbitrarySliceOrder);
+            identifyPictures = RequiresPictureHeaders(configuration);
             previous = null;
         }
+
+        private static bool RequiresPictureHeaders(H264Configuration parameters) =>
+            parameters.Sequences.Values.Any(sequence => sequence.AllowsArbitrarySliceOrder || sequence.SeparateColourPlane);
 
         private StartCodeUnitKind ClassifyPicture(ReadOnlySpan<byte> unit, int type)
         {

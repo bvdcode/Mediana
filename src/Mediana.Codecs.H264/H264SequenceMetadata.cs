@@ -10,7 +10,7 @@ namespace Mediana.Codecs.H264
     {
         internal H264SequenceMetadata(H264SequenceParameterSet sequence, H264SequenceExtension? extension = null)
             : base(sequence.Width, sequence.Height, Sampling(sequence.ChromaFormat), sequence.LumaBitDepth,
-                sequence.ChromaFormat == 0 ? null : sequence.ChromaBitDepth,
+                sequence.ChromaFormat == 0 ? null : sequence.DecodedChromaBitDepth,
                 sequence.FrameMbsOnly ? true : null, H264VideoFormat.ReadSampleAspectRatio(sequence.Vui),
                 H264VideoFormat.ReadColor(sequence.Vui, CommonChromaLocation(sequence)))
         {

@@ -19,6 +19,22 @@ pairs from the existing contexts; the initialized states are copied and then
 adapt independently. Filtering reuses the corresponding luma boundary strength
 and applies the full-resolution filter to all three planes.
 
+## Separate colour planes
+
+For `separate_colour_plane_flag = 1`, the decoder groups slices by
+`colour_plane_id` within an access unit. Each plane has its own macroblock
+addresses, motion data, reference pictures and quantization matrices. All
+three use luma sample precision. Reconstruction writes directly into the
+corresponding part of the output buffer. A missing plane, a reserved plane ID
+or an inconsistent picture header invalidates the picture.
+
+Nine [JM reference sequences](https://github.com/bisforboman/ManagedCodecs/tree/e3bdd6297e0865e8afda5e671d3b2cafcbd3e959/samples/jm-ref)
+exercise 8/10-bit decoding, CABAC, CAVLC, MBAFF, PAFF, long-term references,
+per-plane QP and scaling matrices. All 90 visible images and 90 reverse seeks
+match the supplied frame checksums and the MP4 presentation times in JIT
+and Linux x64 Native AOT. Annex B tests also check plane reordering and
+independent prediction from the preceding picture.
+
 ## Independent verification
 
 Thirteen libx264 MP4 sequences cover 8/10-bit samples, CABAC/CAVLC, I/P/B
@@ -37,8 +53,7 @@ The fixture construction and reference hashes are recorded in
 [the fixture notes](../tests/Mediana.Tests/Data/Mp4/chroma-444.md).
 The [ITU 14-bit comparison](performance/results/2026-12-06-avc-itu-444-14bit/README.md)
 covers full 1080p RGB streams. Synthetic intra PCM pictures verify 14-bit
-publication of both RGB and YUV samples. Separate colour planes and transform
-bypass remain unsupported.
+publication of both RGB and YUV samples. Transform bypass remains unsupported.
 The [FATE 9-bit comparison](performance/results/2026-12-06-avc-fate-9bit/README.md)
 verifies complete 4:4:4 CAVLC reconstruction.
 

@@ -24,6 +24,7 @@ namespace Mediana.Codecs.H264
         private Memory<byte> metadata;
         private Memory<byte> lumaModes;
         private H264ScalingLists? pictureScaling;
+        private int scalingPlane;
 
         public H264Picture(H264SequenceParameterSet sequence, MediaBufferAllocator allocator, H264SliceKind kind,
             H264PictureStructure structure = H264PictureStructure.Frame)
@@ -56,7 +57,7 @@ namespace Mediana.Codecs.H264
             Layout = new H264PictureLayout(sequence, structure);
             motionComponentBytes = compactMotion && !Layout.MacroblockAdaptiveFrameField ? sizeof(short) : sizeof(int);
             LumaQuantizer = new H264Quantizer(sequence.LumaBitDepth);
-            ChromaQuantizer = new H264Quantizer(sequence.ChromaBitDepth);
+            ChromaQuantizer = new H264Quantizer(sequence.DecodedChromaBitDepth);
             SampleBytes = sequence.LumaBitDepth <= 8 ? 1 : 2;
             MaximumSample = (1 << sequence.LumaBitDepth) - 1;
             AlphaBitDepth = alphaBitDepth;
@@ -71,7 +72,7 @@ namespace Mediana.Codecs.H264
                 _ => throw new NotSupportedException("The H.264 picture has an unsupported chroma layout.")
             };
             ChromaHorizontalScale = HasSubsampledChroma ? 2 : 1;
-            ChromaMacroblockHeight = HasChroma ? 16 / ChromaVerticalScale : 0;
+            ChromaMacroblockHeight = sequence.ChromaArrayType != 0 ? 16 / ChromaVerticalScale : 0;
             ChromaMacroblockSamples = 16 / ChromaHorizontalScale * ChromaMacroblockHeight;
             MacroblockSamples = 256 + 2 * ChromaMacroblockSamples;
             LumaMacroblockBytes = 256 * SampleBytes;
@@ -102,13 +103,14 @@ namespace Mediana.Codecs.H264
                 }
                 else if (allocatePixels)
                 {
-                    int colorBytes = checked(lumaBytes + chromaBytes * 2);
+                    int storedChromaBytes = sequence.SeparateColourPlane ? lumaBytes : chromaBytes;
+                    int colorBytes = checked(lumaBytes + storedChromaBytes * 2);
                     int alphaBytes = checked(lumaSamples * ((alphaBitDepth + 7) / 8));
                     writablePixels = allocator.Allocate(checked(colorBytes + alphaBytes));
                     Memory<byte> pixels = writablePixels.Memory;
                     lumaPixels = pixels[..lumaBytes];
-                    firstChromaPixels = pixels.Slice(lumaBytes, chromaBytes);
-                    secondChromaPixels = pixels.Slice(lumaBytes + chromaBytes, chromaBytes);
+                    firstChromaPixels = pixels.Slice(lumaBytes, storedChromaBytes);
+                    secondChromaPixels = pixels.Slice(lumaBytes + storedChromaBytes, storedChromaBytes);
                     alphaPixels = pixels[colorBytes..];
                 }
                 complete = true;
@@ -129,13 +131,17 @@ namespace Mediana.Codecs.H264
         }
 
         public H264SequenceParameterSet Sequence { get; }
-        internal void SetScaling(H264PictureParameterSet parameters) => pictureScaling = parameters.ScalingLists;
+        internal void SetScaling(H264SliceHeader header)
+        {
+            pictureScaling = header.Picture.ScalingLists;
+            scalingPlane = header.ColourPlaneId;
+        }
 
         internal ReadOnlySpan<byte> Scaling4x4(int plane, bool intra) =>
-            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 0 : 3) + plane);
+            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 0 : 3) + plane + scalingPlane);
 
         internal ReadOnlySpan<byte> Scaling8x8(int plane, bool intra) =>
-            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 6 : 7) + 2 * plane);
+            H264ScalingLists.Resolve(Sequence.ScalingLists, pictureScaling, (intra ? 6 : 7) + 2 * (plane + scalingPlane));
 
         public H264PictureStructure Structure { get; }
         public H264PictureLayout Layout { get; }
@@ -146,10 +152,10 @@ namespace Mediana.Codecs.H264
         public int Height { get; }
         public int ChromaVerticalScale { get; }
         public int ChromaHorizontalScale { get; }
-        public bool HasChroma => Sequence.ChromaFormat != 0;
+        public bool HasChroma => ChromaMacroblockHeight != 0;
         internal int AlphaBitDepth { get; }
         public bool HasSubsampledChroma => Sequence.ChromaFormat is 1 or 2;
-        public bool FullResolutionChroma => Sequence.ChromaFormat == 3;
+        public bool FullResolutionChroma => Sequence.ChromaArrayType == 3;
         public int PlaneCount => HasChroma ? 3 : 1;
         public int HorizontalScale(int plane) => plane == 0 ? 1 : ChromaHorizontalScale;
         public int SampleBytes { get; }

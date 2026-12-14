@@ -47,7 +47,7 @@ namespace Mediana.Codecs.H264
             IReadOnlyList<H264ReferencePicture?> references, H264Picture result, int endMacroblock,
             CancellationToken cancellationToken = default, int sliceIndex = 0)
         {
-            result.SetScaling(header.Picture);
+            result.SetScaling(header);
             int qp = header.Qp;
             if (header.Kind is H264SliceKind.Sp or H264SliceKind.Si)
             {
