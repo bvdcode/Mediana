@@ -152,6 +152,40 @@ and advance the RTP sequence number per packet. Consume or copy the
 payload before reusing the buffer. The application supplies the RTP header
 and transport.
 
+## VP9 over RTP and RTSP
+
+`RtspReader` accepts `VP9/90000` tracks over interleaved TCP or unicast UDP.
+Register `Vp9DecoderFactory` to decode profiles 0 through 3. For an ordered
+RTP source use `RtpVp9DepacketizerFactory` with `RtpTrackReceiver`. Drain the
+receiver after each push and dispose each returned `MediaPacket`.
+
+The receiver produces `StreamFormats.Vp9` packets in a 90 kHz time base.
+It uses the coded frame header to resume on a key frame at startup or after
+packet loss. For scalable streams the receiver exposes the base spatial layer
+with all its temporal layers. The end-of-frame flag can close that layer before
+the final RTP marker. `RtpVp9PayloadDescriptor.TryParse` reads flexible and
+non-flexible descriptors, including picture IDs and layer indices.
+
+To transmit one access unit from WebM or IVF, keep the coded bytes unchanged
+and supply a reusable payload buffer that excludes the RTP header.
+
+```csharp
+RtpVp9Packetizer sender = new(packet.Data.Span, pictureId);
+while (sender.TryWritePayload(payloadBuffer, out int written, out bool marker))
+{
+    SendRtpPayload(payloadBuffer[..written], timestamp, marker);
+}
+pictureId = sender.PictureId;
+```
+
+The sender writes single-spatial-layer payloads using the non-flexible
+format in [RFC 9628](https://www.rfc-editor.org/rfc/rfc9628). It separates
+hidden reference pictures from the final displayed picture in a superframe.
+Each picture has its own marker and optional 15-bit ID. All pictures in the
+access unit share the timestamp. Advance the RTP sequence for each payload
+and consume the bytes before reusing the buffer. The application supplies
+the RTP header and transport.
+
 ## Live playback
 
 Use `OpenLivePlayback` for a display that needs the newest available picture.
