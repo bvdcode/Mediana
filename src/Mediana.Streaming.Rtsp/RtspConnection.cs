@@ -97,7 +97,7 @@ namespace Mediana.Streaming.Rtsp
         {
             if (response.Status is < 200 or >= 300)
             {
-                throw new IOException($"RTSP {method} failed with status {response.Status}.");
+                throw new RtspRequestException(method, response.Status);
             }
         }
 
