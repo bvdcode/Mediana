@@ -2,12 +2,13 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
-using Mediana.Codecs.Transforms;
 
-namespace Mediana.Codecs.Mp3
+namespace Mediana.Codecs.Transforms
 {
-    internal static class Mp3PolyphaseSynthesis
+    internal static class MpegAudioSynthesis
     {
+        public const int Subbands = 32;
+        public const int HistoryLength = 1024;
         private static readonly float[] Window = CreateWindow();
 
         public static void Process(ReadOnlySpan<double> subbands, Span<float> history, ref int position,
@@ -15,11 +16,12 @@ namespace Mediana.Codecs.Mp3
         {
             Span<double> samples = stackalloc double[32];
             Span<float> summed = stackalloc float[32];
-            for (int time = 0; time < 18; time++)
+            int slots = subbands.Length / Subbands;
+            for (int time = 0; time < slots; time++)
             {
                 for (int subband = 0; subband < 32; subband++)
                 {
-                    samples[subband] = subbands[subband * 18 + time];
+                    samples[subband] = subbands[subband * slots + time];
                 }
                 position = (position - 64) & 1023;
                 Dct32.Transform(samples);
@@ -53,7 +55,7 @@ namespace Mediana.Codecs.Mp3
                     float pcm = summed[sample];
                     if (!float.IsFinite(pcm))
                     {
-                        throw new InvalidDataException("MP3 synthesis produced a nonfinite PCM sample.");
+                        throw new InvalidDataException("MPEG audio synthesis produced a nonfinite PCM sample.");
                     }
                     output[(time * 32 + sample) * channels + channel] = pcm;
                 }
@@ -62,7 +64,7 @@ namespace Mediana.Codecs.Mp3
 
         private static float[] CreateWindow()
         {
-            ReadOnlySpan<int> coefficients = Mp3SynthesisWindow.Coefficients;
+            ReadOnlySpan<int> coefficients = MpegAudioSynthesisWindow.Coefficients;
             float[] result = new float[coefficients.Length];
             for (int index = 0; index < result.Length; index++)
             {

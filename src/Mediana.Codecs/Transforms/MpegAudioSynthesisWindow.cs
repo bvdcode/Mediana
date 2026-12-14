@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-namespace Mediana.Codecs.Mp3
+namespace Mediana.Codecs.Transforms
 {
-    internal static class Mp3SynthesisWindow
+    internal static class MpegAudioSynthesisWindow
     {
         // ISO/IEC 11172-3, Table B.3, in units of 1/65536.
         public static ReadOnlySpan<int> Coefficients =>

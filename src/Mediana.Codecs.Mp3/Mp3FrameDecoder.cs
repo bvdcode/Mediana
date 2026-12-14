@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Transforms;
 using Mediana.Core.Audio;
 
 using Mediana.Formats.Audio;
@@ -63,7 +64,7 @@ namespace Mediana.Codecs.Mp3
                     Mp3SpectralLayout.Reorder(workspace.Spectrum(channel),
                         layouts.Slice(channel * Mp3ScaleFactors.Capacity, counts[channel]), reordered);
                     Mp3HybridSynthesis.Process(reordered, info, header.SampleRate, workspace.Overlap(channel), workspace.Subbands);
-                    Mp3PolyphaseSynthesis.Process(workspace.Subbands, workspace.History(channel),
+                    MpegAudioSynthesis.Process(workspace.Subbands, workspace.History(channel),
                         ref workspace.SynthesisPositions[channel], output[(granule * 576 * header.ChannelCount)..], header.ChannelCount, channel);
                 }
             }

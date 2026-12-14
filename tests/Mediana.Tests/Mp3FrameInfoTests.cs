@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Entropy;
 using System.Buffers.Binary;
 using Mediana.Codecs.Mp3;
 using Mediana.Core.Audio;
@@ -157,7 +158,7 @@ namespace Mediana.Tests
         {
             byte[] frame = Mp3TestInput.Frame(frameHeader);
             Mp3FrameHeader header = Mp3FrameHeader.Read(frame.AsSpan(0, 4));
-            ushort crc = Mp3Crc.Update(Mp3Crc.Update(ushort.MaxValue, frame.AsSpan(2, 2)), frame.AsSpan(6, header.SideInfoBytes));
+            ushort crc = MpegAudioCrc.Update(MpegAudioCrc.Update(ushort.MaxValue, frame.AsSpan(2, 2)), frame.AsSpan(6, header.SideInfoBytes));
             BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(4), crc);
             Mp3FrameInfo info = new();
             info.Read(frame);
