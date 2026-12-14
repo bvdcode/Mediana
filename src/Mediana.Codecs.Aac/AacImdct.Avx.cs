@@ -11,6 +11,7 @@ namespace Mediana.Codecs.Aac
 {
     internal static partial class AacImdct
     {
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void PreRotateAvx(ReadOnlySpan<double> spectrum, Span<Complex> work, AacImdctPlan plan)
         {
             ref double input = ref MemoryMarshal.GetReference(spectrum);
@@ -76,6 +77,7 @@ namespace Mediana.Codecs.Aac
             right = Avx.Shuffle(a, b, 0b1010) ^ Vector256.Create(-0.0, 0.0, -0.0, 0.0);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public static void SynthesizeLongAvx(ReadOnlySpan<double> spectrum, Span<Complex> work, Span<double> overlap,
             Span<double> output, int previousShape, int shape, CancellationToken cancellationToken)
         {

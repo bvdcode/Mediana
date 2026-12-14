@@ -11,6 +11,7 @@ namespace Mediana.Codecs.Aac
 {
     internal static partial class AacFourier
     {
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void TransformRadixFourAvx(Span<Complex> values, ReadOnlySpan<Complex> stage, int quarter)
         {
             Span<double> samples = MemoryMarshal.Cast<Complex, double>(values);

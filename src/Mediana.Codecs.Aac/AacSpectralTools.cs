@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Aac
 {
     internal static class AacSpectralTools
@@ -33,6 +35,7 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void InverseQuantize(AacChannelState channel)
         {
             AacWindowInfo info = channel.Info;
