@@ -59,15 +59,18 @@ namespace Mediana.Codecs.H264
                         context.FillStrengths(x, y, false, firstHorizontal, lumaStep, horizontal);
                     }
 
-                    ApplyProgressivePlane(yPlane, lumaStride, y * lumaStride + x, false, lumaStep,
-                        qp, left, top, vertical, horizontal, thresholds, maximum);
-                    int chroma = chromaQps[qp];
-                    int chromaLeft = chromaQps[left];
-                    int chromaTop = chromaQps[top];
-                    ApplyProgressivePlane(cbPlane, cbStride, (y / 2) * cbStride + x / 2, true, 4,
-                        chroma & 255, chromaLeft & 255, chromaTop & 255, vertical, horizontal, thresholds, maximum);
-                    ApplyProgressivePlane(crPlane, crStride, (y / 2) * crStride + x / 2, true, 4,
-                        chroma >> 8, chromaLeft >> 8, chromaTop >> 8, vertical, horizontal, thresholds, maximum);
+                    if (strengths.ContainsAnyExcept((byte)0))
+                    {
+                        ApplyProgressivePlane(yPlane, lumaStride, y * lumaStride + x, false, lumaStep,
+                            qp, left, top, vertical, horizontal, thresholds, maximum);
+                        int chroma = chromaQps[qp];
+                        int chromaLeft = chromaQps[left];
+                        int chromaTop = chromaQps[top];
+                        ApplyProgressivePlane(cbPlane, cbStride, (y / 2) * cbStride + x / 2, true, 4,
+                            chroma & 255, chromaLeft & 255, chromaTop & 255, vertical, horizontal, thresholds, maximum);
+                        ApplyProgressivePlane(crPlane, crStride, (y / 2) * crStride + x / 2, true, 4,
+                            chroma >> 8, chromaLeft >> 8, chromaTop >> 8, vertical, horizontal, thresholds, maximum);
+                    }
                 }
                 x += 16;
                 if (x == width)

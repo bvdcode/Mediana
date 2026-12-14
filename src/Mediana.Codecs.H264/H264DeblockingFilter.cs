@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -69,7 +70,35 @@ namespace Mediana.Codecs.H264
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ExpandStrengths(ReadOnlySpan<byte> strengths, int segmentLength, int offset,
+            in H264DeblockingThresholds thresholds, out Vector128<short> boundary, out Vector128<short> clipping)
+        {
+            if (Ssse3.IsSupported)
+            {
+                Vector128<byte> groups = Vector128.CreateScalar(MemoryMarshal.Read<uint>(strengths)).AsByte();
+                Vector128<byte> pairs = Sse2.UnpackLow(groups, groups);
+                if (segmentLength == 4)
+                {
+                    pairs = Sse2.UnpackLow(pairs, pairs);
+                    if (offset != 0)
+                    {
+                        pairs = Sse2.ShiftRightLogical128BitLane(pairs, 8);
+                    }
+                }
+                boundary = Vector128.WidenLower(pairs).AsInt16();
+                // Select both bytes of a signed clipping value for each lane.
+                Vector128<short> table = Vector128.Create((short)0, (short)thresholds.First,
+                    (short)thresholds.Second, (short)thresholds.Third, 0, 0, 0, 0);
+                Vector128<byte> indices = Sse2.UnpackLow(pairs, pairs);
+                indices = indices + indices + Vector128.Create((ushort)0x0100).AsByte();
+                clipping = Ssse3.Shuffle(table.AsByte(), indices).AsInt16();
+                return;
+            }
+            ExpandScalar(strengths, segmentLength, offset, thresholds, out boundary, out clipping);
+        }
+
+        private static void ExpandScalar(ReadOnlySpan<byte> strengths, int segmentLength, int offset,
             in H264DeblockingThresholds thresholds, out Vector128<short> boundary, out Vector128<short> clipping)
         {
             int segment = offset / segmentLength;
