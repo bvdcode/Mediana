@@ -168,9 +168,10 @@ presentation extents across all rendered channels. Verification covers laced and
 separate-block 8/16-channel programmes, bounded opening reads, independent PCM
 references, indexed recovery, clipped tails and resource cleanup.
 
-The packet source borrows its completed index and random-access input. Its own
-3,328-byte workspace is reused across lace frames. Each returned packet owns one
-payload allocation; an empty payload retains a one-byte backing allocation.
+The packet source borrows its completed index and random-access input. The input
+must remain unchanged while the reader is open. The block parser releases its
+workspace when indexing finishes. Each returned packet owns one payload
+allocation. An empty payload retains a one-byte backing allocation.
 Retained packets survive reader and index disposal. Independent per-track reads
 leave the physical-order cursor unchanged, and a failed or canceled read can be
 retried without advancing it. Overlapping operations are rejected.
@@ -314,9 +315,21 @@ objects are separate from the media-byte quota.
 
 The index retains physical block order and provides independent per-track packet
 lookup. Native track numbers map to metadata declaration order; they need not be
-contiguous or begin at one. Laced packets retain their block and frame ordinal,
-so random lookup does not require storing a separate payload range per frame.
-Per-track packet counts and encoded payload byte totals exclude lace headers.
+contiguous or begin at one. Per-track packet counts and encoded payload byte
+totals exclude lace headers.
+
+Each indexed block records its payload start and end. Single frames and fixed
+laces need no per-frame storage. Xiph and EBML laces share a paged table of
+64-bit offsets, one for each internal boundary. A lace of N frames adds N−1
+entries, including repeated offsets for empty frames. The table shares
+`MaxIndexBytes` and the media allocator with the other index pages.
+
+After opening, `GetPacketSizeAsync` performs no I/O and returns null for an
+entry requiring unsupported packet semantics. `ReadPacketRangeAtAsync` and
+`ReadPacketPrefixAtAsync` read only the requested payload bytes up to the end
+of that frame. Empty ranges require no read. Neither operation changes the
+sequential cursor. Packet reads, codec initialization and presentation timing
+use the same indexed ranges without parsing block headers again.
 
 Each Cluster retains its native unsigned timestamp once. Blocks retain signed
 relative timestamps, raw flags and dependency presence. The Timestamp may follow
