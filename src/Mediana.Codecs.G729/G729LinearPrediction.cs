@@ -10,7 +10,7 @@ namespace Mediana.Codecs.G729
 {
     internal static class G729LinearPrediction
     {
-        private const int Order = G729SpectralDecoder.Order;
+        private const int Order = G729SpectralState.Order;
 
         public static bool Synthesize(ReadOnlySpan<short> coefficients, ReadOnlySpan<short> excitation, Span<short> signal)
         {

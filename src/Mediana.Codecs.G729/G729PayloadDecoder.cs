@@ -8,9 +8,9 @@ namespace Mediana.Codecs.G729
     /// <summary>Stateful, allocation-free decoding of G.729 and G.729 Annex A speech frames into mono PCM16.</summary>
     public class G729PayloadDecoder
     {
-        private const int Subframe = G729Excitation.SubframeSamples;
-        private const int Order = G729SpectralDecoder.Order;
-        private readonly G729SpectralDecoder spectral = new();
+        private const int Subframe = G729Codebook.SubframeSamples;
+        private const int Order = G729SpectralState.Order;
+        private readonly G729SpectralState spectral = new();
         private readonly G729Excitation excitation = new();
         private readonly G729PostFilter postFilter = new();
         private readonly short[] synthesis = new short[Order + G729Speech.SamplesPerFrame];

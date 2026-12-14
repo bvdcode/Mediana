@@ -7,9 +7,9 @@ namespace Mediana.Codecs.G729
 {
     internal class G729PostFilter
     {
-        private const int Subframe = G729Excitation.SubframeSamples;
-        private const int HistoryLength = G729Excitation.MaximumPitch;
-        private const int LpcOrder = G729SpectralDecoder.Order;
+        private const int Subframe = G729Codebook.SubframeSamples;
+        private const int HistoryLength = G729Codebook.MaximumPitch;
+        private const int LpcOrder = G729SpectralState.Order;
         private const int ImpulseLength = 22;
 
         private readonly short[] residual = new short[HistoryLength + Subframe];

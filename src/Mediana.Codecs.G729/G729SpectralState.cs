@@ -5,7 +5,7 @@ using static Mediana.Codecs.G729.G729FixedPoint;
 
 namespace Mediana.Codecs.G729
 {
-    internal class G729SpectralDecoder
+    internal class G729SpectralState
     {
         public const int Order = 10;
         private const int HistoryFrames = 4;
@@ -17,7 +17,7 @@ namespace Mediana.Codecs.G729
         private readonly short[] lastPairs = new short[Order];
         private int lastMode;
 
-        public G729SpectralDecoder() => Reset();
+        public G729SpectralState() => Reset();
 
         public void Reset()
         {
@@ -62,6 +62,23 @@ namespace Mediana.Codecs.G729
             current.CopyTo(lastPairs);
         }
 
+        public void GetQuantizationTarget(int mode, ReadOnlySpan<float> frequencies, Span<float> target, Span<float> contribution)
+        {
+            ReadOnlySpan<short> predictor = G729SpectralTables.Predictor.Slice(mode * HistoryFrames * Order, HistoryFrames * Order);
+            ReadOnlySpan<short> weight = G729SpectralTables.InnovationWeight.Slice(mode * Order, Order);
+            for (int i = 0; i < Order; i++)
+            {
+                int sum = 0;
+                for (int frame = 0; frame < HistoryFrames; frame++)
+                {
+                    int index = frame * Order + i;
+                    sum += predictionHistory[index] * predictor[index];
+                }
+                target[i] = (frequencies[i] * (8192f * 32768f) - sum) / weight[i];
+                contribution[i] = weight[i] / 32768f;
+            }
+        }
+
         private static void ReadIndices(G729Frame frame, Span<short> elementary)
         {
             ReadOnlySpan<short> first = G729SpectralTables.FirstStage.Slice(frame.SpectralIndex * Order, Order);
@@ -76,7 +93,7 @@ namespace Mediana.Codecs.G729
             SpacePairs(elementary, 5);
         }
 
-        private static void SpacePairs(Span<short> vector, int gap)
+        internal static void SpacePairs(Span<short> vector, int gap)
         {
             for (int i = 1; i < vector.Length; i++)
             {
