@@ -14,14 +14,16 @@ namespace Mediana.Codecs.H264
         private const int MaximumScaledLevel = (int.MaxValue - 128) / 64;
 
         private static ReadOnlySpan<byte> ScaleClasses => [0, 3, 4, 3, 3, 1, 5, 1, 4, 5, 2, 5, 3, 1, 5, 1];
-        private static readonly byte[] Scan = PrepareScan();
-        private static readonly byte[] Factors = PrepareFactors();
+        private static readonly byte[] Scan = PrepareScan(false);
+        private static readonly byte[] FieldScan = PrepareScan(true);
+        private static readonly byte[] Factors = PrepareFactors(false);
+        private static readonly byte[] FieldFactors = PrepareFactors(true);
         private static readonly int[] PreparedLayouts = CreatePreparedLayouts();
 
         internal static bool IsSupported => Vector128.IsHardwareAccelerated;
 
         internal static bool TryWrite(ReadOnlySpan<int> coefficients, int qp,
-            ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> destination, int stride, int maximum = byte.MaxValue)
+            ReadOnlySpan<byte> prediction, int predictionStride, Span<byte> destination, int stride, int maximum = byte.MaxValue, bool field = false)
         {
             if (!IsSupported)
             {
@@ -34,8 +36,8 @@ namespace Mediana.Codecs.H264
                 return false;
             }
 
-            ReadOnlySpan<byte> factors = Factors.AsSpan((qp % 6) * 64, 64);
-            ReadOnlySpan<byte> scan = Scan;
+            ReadOnlySpan<byte> factors = (field ? FieldFactors : Factors).AsSpan((qp % 6) * 64, 64);
+            ReadOnlySpan<byte> scan = field ? FieldScan : Scan;
             Span<int> values = stackalloc int[64];
             if (shift >= 0)
             {
@@ -266,9 +268,9 @@ namespace Mediana.Codecs.H264
             d7 = f0 - f7;
         }
 
-        private static byte[] PrepareScan()
+        private static byte[] PrepareScan(bool field)
         {
-            ReadOnlySpan<int> scan = H264CoefficientScans.EightByEight(false);
+            ReadOnlySpan<int> scan = H264CoefficientScans.EightByEight(field);
             byte[] result = new byte[64];
             for (int i = 0; i < result.Length; i++)
             {
@@ -278,9 +280,9 @@ namespace Mediana.Codecs.H264
             return result;
         }
 
-        private static byte[] PrepareFactors()
+        private static byte[] PrepareFactors(bool field)
         {
-            ReadOnlySpan<int> scan = H264CoefficientScans.EightByEight(false);
+            ReadOnlySpan<int> scan = H264CoefficientScans.EightByEight(field);
             ReadOnlySpan<byte> scales = H264InverseTransform8x8.Scales;
             ReadOnlySpan<byte> classes = ScaleClasses;
             byte[] factors = new byte[6 * 64];

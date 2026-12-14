@@ -61,7 +61,7 @@ namespace Mediana.Tests
                             expectedError += error * error;
                         }
                     }
-                    Assert.True(H264InverseTransform.TryReconstructFrame4x4(levels, qp, dc, prediction, predictionStride, actual.AsSpan(3), stride));
+                    Assert.True(H264InverseTransform.TryReconstruct4x4(levels, qp, dc, prediction, predictionStride, actual.AsSpan(3), stride));
                     Assert.Equal(expected, actual);
 
                     actual.AsSpan().Fill(117);
@@ -69,6 +69,34 @@ namespace Mediana.Tests
                         actual.AsSpan(3), stride, out int measuredError));
                     Assert.Equal(expectedError, measuredError);
                     Assert.Equal(expected, actual);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FieldScanReconstructsEachFourByFourFrequencyInPlace(bool separateDc)
+        {
+            const int stride = 19;
+            int[] levels = new int[separateDc ? 15 : 16];
+            int[] residual = new int[16];
+            byte[] pixels = new byte[3 * stride + 4];
+            int? dc = separateDc ? -64 : null;
+            for (int qp = 0; qp <= 51; qp++)
+            {
+                for (int index = 0; index < levels.Length; index++)
+                {
+                    levels[index] = index % 2 == 0 ? -31 : 29;
+                    pixels.AsSpan().Fill(127);
+                    H264InverseTransform.Residual4x4(levels, qp, residual, dc, field: true);
+                    Assert.True(H264InverseTransform.TryReconstruct4x4(levels, qp, dc, pixels, stride, pixels, stride, field: true));
+                    for (int sample = 0; sample < residual.Length; sample++)
+                    {
+                        int expected = Math.Clamp(127 + residual[sample], 0, 255);
+                        Assert.Equal(expected, pixels[sample / 4 * stride + sample % 4]);
+                    }
+                    levels[index] = 0;
                 }
             }
         }
@@ -83,7 +111,7 @@ namespace Mediana.Tests
             levels[^1] = level;
             byte[] prediction = new byte[16];
             byte[] output = Enumerable.Repeat((byte)117, 16).ToArray();
-            Assert.False(H264InverseTransform.TryReconstructFrame4x4(levels, 51, separateDc ? 0 : null,
+            Assert.False(H264InverseTransform.TryReconstruct4x4(levels, 51, separateDc ? 0 : null,
                 prediction, 4, output, 4, hasAc: true));
             Assert.All(output, value => Assert.Equal(117, value));
         }
@@ -151,10 +179,13 @@ namespace Mediana.Tests
         }
 
         [Theory]
-        [InlineData(8, 8, false)]
-        [InlineData(13, 19, false)]
-        [InlineData(17, 17, true)]
-        public void EightByEightReconstructionPreservesStridesAndSignedRounding(int predictionStride, int stride, bool inPlace)
+        [InlineData(8, 8, false, false)]
+        [InlineData(13, 19, false, false)]
+        [InlineData(17, 17, true, false)]
+        [InlineData(8, 8, false, true)]
+        [InlineData(13, 19, false, true)]
+        [InlineData(17, 17, true, true)]
+        public void EightByEightReconstructionPreservesStridesAndSignedRounding(int predictionStride, int stride, bool inPlace, bool field)
         {
             if (!H264VectorInverse8x8.IsSupported)
             {
@@ -179,7 +210,7 @@ namespace Mediana.Tests
                     coefficients[i] = random.Next(-128, 129);
                 }
 
-                H264InverseTransform8x8.Residual(coefficients, qp, residual);
+                H264InverseTransform8x8.Residual(coefficients, qp, residual, field: field);
                 byte[] expected = output.ToArray();
                 for (int y = 0; y < 8; y++)
                 {
@@ -191,7 +222,7 @@ namespace Mediana.Tests
                 }
 
                 ReadOnlySpan<byte> input = inPlace ? output.AsSpan(2) : prediction;
-                Assert.True(H264VectorInverse8x8.TryWrite(coefficients, qp, input, predictionStride, output.AsSpan(2), stride));
+                Assert.True(H264VectorInverse8x8.TryWrite(coefficients, qp, input, predictionStride, output.AsSpan(2), stride, field: field));
                 Assert.Equal(expected, output);
             }
         }
@@ -216,7 +247,7 @@ namespace Mediana.Tests
             int[] levels = new int[15];
             levels[6] = level;
             byte[] output = Enumerable.Repeat((byte)57, 16).ToArray();
-            Assert.False(H264InverseTransform.TryReconstructFrame4x4(levels, 51, dc, new byte[16], 4, output, 4));
+            Assert.False(H264InverseTransform.TryReconstruct4x4(levels, 51, dc, new byte[16], 4, output, 4));
             Assert.All(output, sample => Assert.Equal((byte)57, sample));
         }
     }

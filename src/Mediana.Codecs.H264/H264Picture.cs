@@ -276,11 +276,11 @@ namespace Mediana.Codecs.H264
         public void Reconstruct4x4(int plane, int x, int y, ReadOnlySpan<byte> prediction, int predictionStride,
             ReadOnlySpan<int> levels, int qp, int? scaledDc = null, bool field = false, ReadOnlySpan<byte> scaling = default)
         {
-            if (scaling.IsEmpty && Vector128.IsHardwareAccelerated && !field)
+            if (scaling.IsEmpty && Vector128.IsHardwareAccelerated)
             {
                 (int offset, int stride) = SampleLocation(plane, x, y);
-                if (H264InverseTransform.TryReconstructFrame4x4(levels, qp, scaledDc, prediction, predictionStride,
-                    Plane(plane)[(offset * SampleBytes)..], stride, maximum: MaximumSample))
+                if (H264InverseTransform.TryReconstruct4x4(levels, qp, scaledDc, prediction, predictionStride,
+                    Plane(plane)[(offset * SampleBytes)..], stride, maximum: MaximumSample, field: field))
                 {
                     if (plane == 0 || FullResolutionChroma)
                     {
@@ -298,7 +298,7 @@ namespace Mediana.Codecs.H264
         internal void ReconstructLuma8x8(int plane, int x, int y, ReadOnlySpan<byte> prediction,
             int predictionStride, ReadOnlySpan<int> coefficients, int qp, bool field, ReadOnlySpan<byte> scaling)
         {
-            if (scaling.IsEmpty && !field && TryWriteInverse8x8(plane, x, y, prediction, predictionStride, coefficients, qp))
+            if (scaling.IsEmpty && TryWriteInverse8x8(plane, x, y, prediction, predictionStride, coefficients, qp, field))
             {
                 return;
             }
@@ -318,15 +318,15 @@ namespace Mediana.Codecs.H264
         }
 
         private bool TryWriteInverse8x8(int plane, int x, int y, ReadOnlySpan<byte> prediction,
-            int predictionStride, ReadOnlySpan<int> coefficients, int qp)
+            int predictionStride, ReadOnlySpan<int> coefficients, int qp, bool field)
         {
-            if (Layout.MacroblockAdaptiveFrameField || !H264VectorInverse8x8.IsSupported)
+            if (!H264VectorInverse8x8.IsSupported)
             {
                 return false;
             }
             (int offset, int stride) = SampleLocation(plane, x, y);
             if (!H264VectorInverse8x8.TryWrite(coefficients, qp, prediction, predictionStride,
-                Plane(plane)[(offset * SampleBytes)..], stride, MaximumSample))
+                Plane(plane)[(offset * SampleBytes)..], stride, MaximumSample, field))
             {
                 return false;
             }

@@ -9,13 +9,19 @@ namespace Mediana.Tests
     public class H264HighPrecisionReconstructionTests
     {
         [Theory]
-        [InlineData(9, false)]
-        [InlineData(10, true)]
-        [InlineData(11, false)]
-        [InlineData(12, true)]
-        [InlineData(13, false)]
-        [InlineData(14, true)]
-        public void EightByEightMatchesWideArithmeticThroughMaximumQp(int depth, bool inPlace)
+        [InlineData(9, false, false)]
+        [InlineData(10, true, false)]
+        [InlineData(11, false, false)]
+        [InlineData(12, true, false)]
+        [InlineData(13, false, false)]
+        [InlineData(14, true, false)]
+        [InlineData(9, false, true)]
+        [InlineData(10, true, true)]
+        [InlineData(11, false, true)]
+        [InlineData(12, true, true)]
+        [InlineData(13, false, true)]
+        [InlineData(14, true, true)]
+        public void EightByEightMatchesWideArithmeticThroughMaximumQp(int depth, bool inPlace, bool field)
         {
             if (!H264VectorInverse8x8.IsSupported)
             {
@@ -42,11 +48,11 @@ namespace Mediana.Tests
                 {
                     coefficients[i] = random.Next(-128, 129);
                 }
-                H264InverseTransform8x8.Residual(coefficients, qp, residual, depth);
+                H264InverseTransform8x8.Residual(coefficients, qp, residual, depth, field);
                 ushort[] expected = Reference(actual, prediction, pitch, residual, stride, 8, maximum);
                 ReadOnlySpan<ushort> input = inPlace ? actual.AsSpan(1) : prediction;
                 Assert.True(H264VectorInverse8x8.TryWrite(coefficients, qp, MemoryMarshal.AsBytes(input), pitch,
-                    MemoryMarshal.AsBytes(actual.AsSpan(1)), stride, maximum));
+                    MemoryMarshal.AsBytes(actual.AsSpan(1)), stride, maximum, field));
                 Assert.Equal(expected, actual);
             }
         }
@@ -63,13 +69,19 @@ namespace Mediana.Tests
         }
 
         [Theory]
-        [InlineData(9, false)]
-        [InlineData(10, true)]
-        [InlineData(11, false)]
-        [InlineData(12, true)]
-        [InlineData(13, false)]
-        [InlineData(14, true)]
-        public void FourByFourMatchesWideArithmeticWithSeparateAndCombinedDc(int depth, bool inPlace)
+        [InlineData(9, false, false)]
+        [InlineData(10, true, false)]
+        [InlineData(11, false, false)]
+        [InlineData(12, true, false)]
+        [InlineData(13, false, false)]
+        [InlineData(14, true, false)]
+        [InlineData(9, false, true)]
+        [InlineData(10, true, true)]
+        [InlineData(11, false, true)]
+        [InlineData(12, true, true)]
+        [InlineData(13, false, true)]
+        [InlineData(14, true, true)]
+        public void FourByFourMatchesWideArithmeticWithSeparateAndCombinedDc(int depth, bool inPlace, bool field)
         {
             const int stride = 11;
             int pitch = inPlace ? stride : 7;
@@ -94,11 +106,11 @@ namespace Mediana.Tests
                         prediction.CopyTo(actual, 1);
                     }
                     ReadOnlySpan<int> input = dc.HasValue ? levels.AsSpan(1) : levels;
-                    H264InverseTransform.Residual4x4(input, qp, residual, dc, depth);
+                    H264InverseTransform.Residual4x4(input, qp, residual, dc, depth, field);
                     ushort[] expected = Reference(actual, prediction, pitch, residual, stride, 4, maximum);
                     ReadOnlySpan<ushort> predicted = inPlace ? actual.AsSpan(1) : prediction;
-                    Assert.True(H264InverseTransform.TryReconstructFrame4x4(input, qp, dc, MemoryMarshal.AsBytes(predicted),
-                        pitch, MemoryMarshal.AsBytes(actual.AsSpan(1)), stride, maximum: maximum));
+                    Assert.True(H264InverseTransform.TryReconstruct4x4(input, qp, dc, MemoryMarshal.AsBytes(predicted),
+                        pitch, MemoryMarshal.AsBytes(actual.AsSpan(1)), stride, maximum: maximum, field: field));
                     Assert.Equal(expected, actual);
                 }
             }
@@ -115,7 +127,7 @@ namespace Mediana.Tests
             coefficients[15] = level;
             ushort[] samples = Enumerable.Repeat((ushort)801, 16).ToArray();
             Span<byte> bytes = MemoryMarshal.AsBytes(samples.AsSpan());
-            Assert.False(H264InverseTransform.TryReconstructFrame4x4(coefficients, qp, null, bytes, 4, bytes, 4,
+            Assert.False(H264InverseTransform.TryReconstruct4x4(coefficients, qp, null, bytes, 4, bytes, 4,
                 maximum: 16383));
             Assert.All(samples, value => Assert.Equal(801, value));
         }
