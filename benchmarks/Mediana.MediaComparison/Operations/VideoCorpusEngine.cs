@@ -13,6 +13,7 @@ using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.Mpeg2;
 using Mediana.Codecs.Mpeg4Visual;
 using Mediana.Codecs.ProRes;
+using Mediana.Codecs.Vc3;
 using Mediana.Codecs.Theora;
 using Mediana.Codecs.Vp8;
 using Mediana.Codecs.Vp9;
@@ -20,6 +21,7 @@ using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Av1;
 using Mediana.Containers.Ivf;
+using Mediana.Containers.Vc3;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.MpegTs;
@@ -53,6 +55,7 @@ namespace Mediana.OperationComparison
             }))
             .AddContainer(new Av1ObuReaderFactory())
             .AddContainer(new IvfReaderFactory())
+            .AddContainer(new Vc3ReaderFactory(new(25, 1)))
             .AddContainer(new OggReaderFactory())
             .AddVideoDecoder(new H264DecoderFactory())
             .AddVideoDecoder(new H264AnnexBDecoderFactory())
@@ -76,6 +79,7 @@ namespace Mediana.OperationComparison
             .AddVideoDecoder(new LagarithDecoderFactory())
             .AddVideoDecoder(new UtVideoDecoderFactory())
             .AddVideoDecoder(new ProResDecoderFactory())
+            .AddVideoDecoder(new Vc3DecoderFactory())
             .AddVideoDecoder(new TheoraDecoderFactory())
             .AddVideoDecoder(new MjpegDecoderFactory())
             .Build();

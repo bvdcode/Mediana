@@ -4,6 +4,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| DNxHD and DNxHR in FATE, FFmpeg Samples and Xiph | FFmpeg 6.1.1 | [Decode-only CPU and RSS, native sample comparisons and complete frame clocks](results/2026-12-14-vc3/README.md) |
 | FFVHUFF AVI on FATE and Xiph | FFmpeg 6.1.1 and earlier Mediana | [Decode-only runs, frame hashes, clocks and CPU profiles](results/2026-12-12-ffvhuff-avi/README.md) |
 | Lagarith AVI on FATE and FFmpeg Samples | FFmpeg 6.1.1 and earlier Mediana | [Complete frame comparisons, AVI picture holds, CPU profiles and process timings](results/2026-12-12-lagarith-avi/README.md) |
 | Classic Ut Video AVI on FATE and Xiph | FFmpeg 6.1.1 and earlier Mediana | [Full native frame comparisons, CPU profiles, elapsed time and peak RSS](results/2026-12-12-ut-video/README.md) |

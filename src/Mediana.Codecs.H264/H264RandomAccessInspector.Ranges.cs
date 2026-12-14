@@ -21,12 +21,16 @@ namespace Mediana.Codecs.H264
             ArgumentNullException.ThrowIfNull(allocator);
             cancellationToken.ThrowIfCancellationRequested();
             int lengthSize = configuration.LengthSize;
-            if (!hasCompleteAccessUnits || lengthSize == 0 || packetSize == 0)
+            if (!hasCompleteAccessUnits || packetSize == 0)
             {
                 return RandomAccessInspection.Inconclusive;
             }
 
             using WritableMediaBuffer workspace = allocator.Allocate(Math.Min(HeaderWorkspaceBytes, packetSize));
+            if (lengthSize == 0)
+            {
+                return await InspectAnnexBAsync(packetSize, readExactly, workspace, allocator, cancellationToken).ConfigureAwait(false);
+            }
             int position = 0;
             int written = 0;
             int available = 0;
@@ -93,7 +97,7 @@ namespace Mediana.Codecs.H264
                 H264Configuration opening = requiresInBandParameterSets
                     ? H264Configuration.EmptyAnnexB.WithLengthSize(configuration.LengthSize) : configuration;
                 H264AccessUnit unit = H264AccessUnitReader.Read(headers, opening, options, cancellationToken);
-                if (unit.Slices.Count == 0)
+                if (unit.Slices.Count == 0 || H264Nal.Type(unit.Slices[0].Span) != 5)
                 {
                     return RandomAccessInspection.NotIndependent;
                 }

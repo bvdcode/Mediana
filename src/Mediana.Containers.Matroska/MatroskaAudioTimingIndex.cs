@@ -1,179 +1,43 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
-using Mediana.Core;
-using Mediana.Formats;
-using Mediana.Formats.Audio;
-using Mediana.IO;
 using Mediana.Core.Timing;
+using Mediana.Formats.Audio;
 
 namespace Mediana.Containers.Matroska
 {
-    /// <summary>Exact audio clocks from codec configuration or bounded frame prefixes.</summary>
-    internal partial class MatroskaAudioTimingIndex : IDisposable
+    /// <summary>Sample counts, presentation times and opening metadata stored in the packet index budget.</summary>
+    internal class MatroskaAudioTimingIndex(int tracks) : IDisposable
     {
-        private readonly WritableMediaBuffer?[] storage;
-        private readonly AudioStreamMetadata?[] metadata;
+        private readonly MatroskaIndexTable<MatroskaAudioFrameTiming>?[] storage = new MatroskaIndexTable<MatroskaAudioFrameTiming>?[tracks];
+        private readonly AudioStreamMetadata?[] metadata = new AudioStreamMetadata?[tracks];
 
-        private MatroskaAudioTimingIndex(int tracks)
-        { storage = new WritableMediaBuffer?[tracks]; metadata = new AudioStreamMetadata?[tracks]; }
-
-        public static async ValueTask<MatroskaAudioTimingIndex?> CreateAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, MatroskaPacketIndex index, IReadOnlyList<MatroskaTrack> tracks,
-            IReadOnlyList<MatroskaCodecConfiguration> configurations, CancellationToken token)
+        public MatroskaIndexTable<MatroskaAudioFrameTiming> AddStream(int stream, MatroskaIndexBudget budget)
         {
-            bool required = false;
-            foreach (MatroskaCodecConfiguration configuration in configurations)
-            {
-                if (RequiresTiming(configuration))
-                { required = true; break; }
-            }
-            if (!required) { return null; }
-            MatroskaAudioTimingIndex result = new(tracks.Count);
-            bool success = false;
-            try
-            {
-                using WritableMediaBuffer prefix = allocator.Allocate(Math.Max(FlacFrameHeader.MaximumHeaderBytes,
-                    Math.Max(Eac3FrameMetadata.MaximumPrefixBytes, DtsFrameHeader.MaximumHeaderBytes)));
-                for (int stream = 0; stream < tracks.Count; stream++)
-                {
-                    MatroskaCodecConfiguration configuration = configurations[stream];
-                    string codec = configuration.Stream.CodecId;
-                    if (!RequiresTiming(configuration)) { continue; }
-                    if (configuration.FrameDuration is MediaDuration period)
-                    {
-                        result.IndexFixedStream(stream, index, period, token);
-                        continue;
-                    }
-                    if (codec == DtsFrameHeader.CodecId)
-                    {
-                        await result.ReadDtsStreamAsync(stream, source, index, tracks[stream].Audio!.Value, prefix.Memory, token).ConfigureAwait(false);
-                        continue;
-                    }
-                    if (MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format))
-                    {
-                        await result.ReadPacketTimedStreamAsync(stream, source, index, tracks[stream],
-                            configuration.Stream, prefix.Memory, token).ConfigureAwait(false);
-                        continue;
-                    }
-                    long count = index.GetPacketCount(stream);
-                    if (count == 0) { continue; }
-                    result.AllocateEntries(stream, index, count);
-                    MatroskaAc3Programme programme = new(codec, tracks[stream].Audio!.Value);
-                    int preceding = 0, groupOffset = 0, blockRate = 0;
-                    long lastIndependent = -1;
-                    for (long packet = 0; packet < count; packet++)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        MatroskaPacketAddress address = index.Locate(stream, packet);
-                        if (address.FrameIndex == 0)
-                        {
-                            preceding = 0;
-                            groupOffset = 0;
-                            blockRate = 0;
-                            lastIndependent = -1;
-                        }
-                        MatroskaFrameRange frame = index.GetFrame(address);
-                        if (frame.Length < Ac3FrameHeader.HeaderBytes)
-                        { throw new InvalidDataException("The Matroska AC-3 syncframe header is truncated."); }
-                        await source.ReadExactlyAtAsync(frame.Offset, prefix.Memory[..Ac3FrameHeader.HeaderBytes], token).ConfigureAwait(false);
-                        Ac3FrameHeader header = Ac3FrameHeader.Read(prefix.Memory.Span);
-                        if (header.IsEnhanced != (codec == Ac3FrameHeader.EnhancedCodecId) || header.FrameBytes != frame.Length)
-                        { throw new InvalidDataException("A Matroska AC-3 frame must contain one complete syncframe of its declared codec."); }
-                        if (programme.Observe(header))
-                        {
-                            int bytes = Math.Min(frame.Length, Eac3FrameMetadata.MaximumPrefixBytes);
-                            await source.ReadExactlyAtAsync(frame.Offset + Ac3FrameHeader.HeaderBytes,
-                                prefix.Memory.Slice(Ac3FrameHeader.HeaderBytes, bytes - Ac3FrameHeader.HeaderBytes), token).ConfigureAwait(false);
-                            programme.AddOpening(Eac3FrameMetadata.Read(prefix.Memory.Span[..bytes]));
-                        }
-                        if (blockRate != 0 && blockRate != header.SampleRate)
-                        { throw new NotSupportedException("Changes to the Matroska audio sample rate within a lace are not supported."); }
-                        bool dependent = header.IsEnhanced && header.StreamType == 1;
-                        if (!dependent)
-                        {
-                            for (long previous = lastIndependent; previous >= 0 && previous < packet; previous++)
-                            { result.Entries(stream)[(int)previous] = result.Entries(stream)[(int)previous] with { IsFinalFrameSetInBlock = false }; }
-                            groupOffset = preceding; lastIndependent = packet;
-                            preceding = checked(preceding + header.SamplesPerFrame);
-                        }
-                        else
-                        {
-                            if (lastIndependent < 0) { lastIndependent = packet; }
-                            if (preceding == 0) { preceding = header.SamplesPerFrame; }
-                        }
-                        result.Entries(stream)[(int)packet] = new(header.SampleRate, header.SamplesPerFrame,
-                            groupOffset, header.FrameBytes, MatroskaAudioFrameTiming.GetIdentity(header), true);
-                        blockRate = header.SampleRate;
-                    }
-                    programme.Complete(); result.metadata[stream] = programme.Metadata;
-                }
-                success = true;
-                return result;
-            }
-            finally
-            {
-                if (!success) { result.Dispose(); }
-            }
+            MatroskaIndexTable<MatroskaAudioFrameTiming> entries = new(budget);
+            storage[stream] = entries;
+            return entries;
         }
 
-        public MatroskaAudioFrameTiming? Get(int stream, long packet)
-        {
-            if (storage[stream] is null) { return null; }
-            return Entries(stream)[checked((int)packet)];
-        }
+        public MatroskaAudioFrameTiming? Get(int stream, long packet) => storage[stream]?.Get(checked((int)packet));
 
         public AudioStreamMetadata? GetMetadata(int stream) => metadata[stream];
 
-        public bool HasStream(int stream) => storage[stream] is not null;
+        public void SetMetadata(int stream, AudioStreamMetadata? value) => metadata[stream] = value;
+
+        public bool HasStream(int stream) => storage[stream] is { Count: > 0 };
 
         public void SetPresentationTime(int stream, long packet, MediaTimestamp timestamp)
         {
-            ref MatroskaAudioFrameTiming timing = ref Entries(stream)[checked((int)packet)];
-            timing = timing with { PresentationTime = timestamp };
-        }
-
-        private static bool RequiresTiming(MatroskaCodecConfiguration configuration) =>
-            configuration.Stream.Format == StreamFormats.Ac3 || configuration.Stream.Format == StreamFormats.Eac3Syncframe ||
-            configuration.Stream.Format == StreamFormats.Dts || MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format) ||
-            (configuration.Stream.Kind == MediaKind.Audio && configuration.FrameDuration is not null);
-
-        private void IndexFixedStream(int stream, MatroskaPacketIndex index, MediaDuration period, CancellationToken token)
-        {
-            long count = index.GetPacketCount(stream);
-            if (count == 0)
-            {
-                return;
-            }
-            AllocateEntries(stream, index, count);
-            int samples = checked((int)(period.Value * period.TimeBase.Numerator));
-            Span<MatroskaAudioFrameTiming> entries = Entries(stream);
-            for (int packet = 0; packet < entries.Length; packet++)
-            {
-                token.ThrowIfCancellationRequested();
-                MatroskaPacketAddress address = index.Locate(stream, packet);
-                bool lastInBlock = address.FrameIndex == index.GetBlock(address.BlockIndex).FrameCount - 1;
-                entries[packet] = new(period.TimeBase.Denominator, samples, checked(samples * address.FrameIndex), 0, 0, lastInBlock);
-            }
-        }
-
-        private void AllocateEntries(int stream, MatroskaPacketIndex index, long count)
-        {
-            int entryBytes = Unsafe.SizeOf<MatroskaAudioFrameTiming>();
-            if (count > int.MaxValue / entryBytes)
-            {
-                throw new NotSupportedException("The Matroska audio timing index exceeds the maximum managed workspace size.");
-            }
-            storage[stream] = index.AllocatePacketMetadataStorage(checked((int)count * entryBytes));
+            int position = checked((int)packet);
+            MatroskaIndexTable<MatroskaAudioFrameTiming> entries = storage[stream]!;
+            entries.Set(position, entries.Get(position) with { PresentationTime = timestamp });
         }
 
         public void ValidatePacket(int stream, long packet, ReadOnlySpan<byte> data, MatroskaTrack track)
         {
-            MatroskaAudioFrameTiming timing = Entries(stream)[checked((int)packet)];
+            MatroskaAudioFrameTiming timing = storage[stream]!.Get(checked((int)packet));
             switch (track.CodecId)
             {
                 case "A_DTS":
@@ -200,15 +64,27 @@ namespace Mediana.Containers.Matroska
             if (header.IsEnhanced != (track.CodecId == "A_EAC3") || header.FrameBytes != data.Length ||
                 header.FrameBytes != timing.FrameBytes || header.SamplesPerFrame != timing.Samples ||
                 header.SampleRate != timing.SampleRate || MatroskaAudioFrameTiming.GetIdentity(header) != timing.HeaderIdentity)
-            { throw new InvalidDataException("The Matroska AC-3 syncframe no longer matches its index."); }
+            {
+                throw new InvalidDataException("The Matroska AC-3 syncframe no longer matches its index.");
+            }
         }
 
-        private Span<MatroskaAudioFrameTiming> Entries(int stream) =>
-            MemoryMarshal.Cast<byte, MatroskaAudioFrameTiming>(storage[stream]!.Memory.Span);
+        private static void ValidateDtsPacket(ReadOnlySpan<byte> data, MatroskaAudioFrameTiming timing)
+        {
+            DtsFrameHeader header = DtsFrameHeader.Read(data);
+            if (header.FrameBytes > data.Length || data.Length != timing.FrameBytes || header.SampleRate != timing.SampleRate ||
+                header.SamplesPerFrame != timing.Samples || MatroskaAudioFrameTiming.GetIdentity(header) != timing.HeaderIdentity)
+            {
+                throw new InvalidDataException("The Matroska DTS frame no longer matches its timing index.");
+            }
+        }
 
         public void Dispose()
         {
-            foreach (WritableMediaBuffer? buffer in storage) { buffer?.Dispose(); }
+            foreach (MatroskaIndexTable<MatroskaAudioFrameTiming>? table in storage)
+            {
+                table?.Dispose();
+            }
         }
     }
 }

@@ -19,26 +19,20 @@ namespace Mediana.Containers.Matroska
             options ??= new();
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
-            (MatroskaHeader header, EbmlElement segment, MatroskaSegmentMetadata metadata,
+            (MatroskaHeader header, MatroskaPacketIndex index, MatroskaCodecConfiguration[] configurations, MatroskaSegmentMetadata metadata,
                 IReadOnlyList<MatroskaTrack> tracks, IReadOnlyList<MatroskaAttachmentInfo> attachments) =
-                await ReadHeadersAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
+                await ReadSegmentAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
             MatroskaSegmentInfo info = metadata.Info;
-            MatroskaPacketIndex? index = null;
             MatroskaPacketSource? packets = null;
             bool success = false;
             try
             {
-                index = await MatroskaPacketIndexBuilder.ReadAsync(source, allocator, segment, tracks,
-                    options.IndexOptions, options.MetadataLimits, header.MaximumSizeWidth, cancellationToken, documentEndVerified: true).ConfigureAwait(false);
-                IReadOnlyList<MatroskaCodecConfiguration> configurations = await MatroskaCodecReader.ReadAsync(
-                    source, allocator, tracks, index, options.MaxCodecConfigurationBytes,
-                    options.MaxTotalCodecConfigurationBytes, cancellationToken).ConfigureAwait(false);
                 IReadOnlyList<MatroskaTrackInfo> descriptions = Array.AsReadOnly(tracks.Select((track, stream) =>
                     new MatroskaTrackInfo(track, configurations[stream].Stream)).ToArray());
                 ContainerInfo commonInfo = CreateInfo(metadata, descriptions, index, header.DocumentType);
                 packets = new(source, allocator, index, tracks, configurations, info.TimestampScale,
                     options.IndexOptions, options.MetadataLimits, header.MaximumSizeWidth, header.DocumentType);
-                await packets.InitializePresentationAsync(cancellationToken).ConfigureAwait(false);
+                packets.InitializePresentation(cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 MatroskaAttachmentSource attachmentSource = new(source, allocator, attachments, options.MaxAttachmentBytes);
                 MatroskaReader reader = new(index, packets, info, descriptions, commonInfo, attachmentSource);
@@ -50,13 +44,14 @@ namespace Mediana.Containers.Matroska
                 if (!success)
                 {
                     packets?.Dispose();
-                    index?.Dispose();
+                    index.Dispose();
                 }
             }
         }
 
-        private static async ValueTask<(MatroskaHeader Header, EbmlElement Segment, MatroskaSegmentMetadata Metadata,
-            IReadOnlyList<MatroskaTrack> Tracks, IReadOnlyList<MatroskaAttachmentInfo> Attachments)> ReadHeadersAsync(IRandomAccessByteSource source,
+        private static async ValueTask<(MatroskaHeader Header, MatroskaPacketIndex Index,
+            MatroskaCodecConfiguration[] Configurations, MatroskaSegmentMetadata Metadata,
+            IReadOnlyList<MatroskaTrack> Tracks, IReadOnlyList<MatroskaAttachmentInfo> Attachments)> ReadSegmentAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, MatroskaReadOptions options, CancellationToken token)
         {
             MatroskaHeader header = await MatroskaHeaderReader.ReadAsync(source, allocator, options.MaxHeaderBytes, token).ConfigureAwait(false);
@@ -71,73 +66,108 @@ namespace Mediana.Containers.Matroska
             IReadOnlyList<MatroskaAttachmentInfo>? attachments = null;
             List<MediaTag> segmentTags = [];
             MatroskaMetadataByteBudget byteBudget = new(options.MaxMetadataBytes);
-            long offset = segment.DataOffset;
-            while (await segments.ReadChildAsync(segment, offset, token).ConfigureAwait(false) is EbmlElement child)
+            MatroskaElementBudget indexBudget = new(options.MaxElements);
+            MatroskaPacketIndexBuilder? builder = null;
+            MatroskaCodecConfiguration[]? configurations = null;
+            long? earlyCluster = null;
+            try
             {
-                if (child.Id is 0x1549A966 or 0x1654AE6B or 0x1254C367)
+                long offset = segment.DataOffset;
+                while (await segments.ReadChildAsync(segment, offset, token,
+                    resolveClusterEnd: builder is null || options.VerifyMediaChecksums).ConfigureAwait(false) is EbmlElement child)
                 {
-                    byteBudget.Reserve(child.DataSize!.Value);
+                    indexBudget.Reserve();
+                    if (child.Id is 0x1549A966 or 0x1654AE6B or 0x1254C367)
+                    {
+                        byteBudget.Reserve(child.DataSize!.Value);
+                    }
+                    switch (child.Id)
+                    {
+                        case 0x1549A966:
+                            if (infoElement is EbmlElement originalInfo)
+                            {
+                                await RequireIdenticalAsync(source, allocator, originalInfo, child, token).ConfigureAwait(false);
+                            }
+                            else
+                            {
+                                info = await MatroskaInfoReader.ReadMetadataAsync(metadata, child, token).ConfigureAwait(false);
+                                infoElement = child;
+                            }
+                            break;
+                        case 0x1654AE6B:
+                            if (tracksElement is EbmlElement originalTracks)
+                            {
+                                await RequireIdenticalAsync(source, allocator, originalTracks, child, token).ConfigureAwait(false);
+                            }
+                            else
+                            {
+                                tracks = await MatroskaTracksReader.ReadAsync(metadata, child, token).ConfigureAwait(false);
+                                tracksElement = child;
+                                configurations = await MatroskaCodecReader.ReadDeclaredAsync(source, allocator, tracks,
+                                    options.MaxCodecConfigurationBytes, options.MaxTotalCodecConfigurationBytes, token).ConfigureAwait(false);
+                                builder = new(source, allocator, tracks, options.IndexOptions, options.MetadataLimits,
+                                    header.MaximumSizeWidth, indexBudget, configurations, token);
+                                if (earlyCluster is long start)
+                                {
+                                    // The first walk already charged these Segment entries to both element budgets.
+                                    using MatroskaSegmentReader earlier = new(source, allocator, header.MaximumSizeWidth);
+                                    await builder.ReadClustersAsync(earlier, segment with { EndOffset = offset }, start, token).ConfigureAwait(false);
+                                }
+                            }
+                            break;
+                        case 0x1F43B675:
+                            if (builder is null)
+                            {
+                                earlyCluster ??= offset;
+                                break;
+                            }
+                            offset = await builder.ReadClusterAsync(child, segment, token).ConfigureAwait(false);
+                            continue;
+                        case 0xBF:
+                            if (offset != segment.DataOffset || child.DataSize != sizeof(uint))
+                            {
+                                throw new InvalidDataException("A Segment CRC-32 must be first and contain four bytes.");
+                            }
+                            if (options.VerifyMediaChecksums)
+                            {
+                                await metadata.ReadChildAsync(segment with { EndOffset = segment.EndOffset ?? source.Length }, offset, token).ConfigureAwait(false);
+                            }
+                            break;
+                        case 0x1941A469:
+                            if (attachments is not null)
+                            {
+                                throw new InvalidDataException("Matroska Attachments must not be repeated.");
+                            }
+                            attachments = await MatroskaAttachmentsReader.ReadAsync(metadata, child, options.MaxAttachments,
+                                byteBudget, options.VerifyMediaChecksums, token).ConfigureAwait(false);
+                            break;
+                        case 0x1254C367:
+                            await MatroskaTagsReader.ReadSegmentTagsAsync(metadata, child, segmentTags, token).ConfigureAwait(false);
+                            break;
+                    }
+                    offset = child.EndOffset!.Value;
                 }
-                switch (child.Id)
+                long padding = await segments.VerifyDocumentEndAsync(segment, token, options.AllowTrailingZeroPadding).ConfigureAwait(false);
+                if (padding != 0)
                 {
-                    case 0x1549A966:
-                        if (infoElement is EbmlElement originalInfo)
-                        {
-                            await RequireIdenticalAsync(source, allocator, originalInfo, child, token).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            info = await MatroskaInfoReader.ReadMetadataAsync(metadata, child, token).ConfigureAwait(false);
-                            infoElement = child;
-                        }
-                        break;
-                    case 0x1654AE6B:
-                        if (tracksElement is EbmlElement originalTracks)
-                        {
-                            await RequireIdenticalAsync(source, allocator, originalTracks, child, token).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            tracks = await MatroskaTracksReader.ReadAsync(metadata, child, token).ConfigureAwait(false);
-                            tracksElement = child;
-                        }
-                        break;
-                    case 0xBF:
-                        if (offset != segment.DataOffset || child.DataSize != sizeof(uint))
-                        {
-                            throw new InvalidDataException("A Segment CRC-32 must be first and contain four bytes.");
-                        }
-                        if (options.VerifyMediaChecksums)
-                        {
-                            await metadata.ReadChildAsync(segment with { EndOffset = segment.EndOffset ?? source.Length }, offset, token).ConfigureAwait(false);
-                        }
-                        break;
-                    case 0x1941A469:
-                        if (attachments is not null)
-                        {
-                            throw new InvalidDataException("Matroska Attachments must not be repeated.");
-                        }
-                        attachments = await MatroskaAttachmentsReader.ReadAsync(metadata, child, options.MaxAttachments,
-                            byteBudget, options.VerifyMediaChecksums, token).ConfigureAwait(false);
-                        break;
-                    case 0x1254C367:
-                        await MatroskaTagsReader.ReadSegmentTagsAsync(metadata, child, segmentTags, token).ConfigureAwait(false);
-                        break;
+                    options.WarningHandler?.Invoke($"Ignored {padding} trailing zero bytes outside the Matroska Segment.");
                 }
-                offset = child.EndOffset!.Value;
+                MatroskaSegmentMetadata metadataInfo = info ?? throw new InvalidDataException("Matroska Info is missing.");
+                if (segmentTags.Count != 0)
+                {
+                    metadataInfo = metadataInfo with { Tags = metadataInfo.Tags.Concat(segmentTags).ToArray() };
+                }
+                if (tracks is null || builder is null || configurations is null)
+                {
+                    throw new InvalidDataException("Matroska Tracks is missing.");
+                }
+                return (header, builder.Complete(token), configurations, metadataInfo, tracks,
+                    attachments ?? Array.Empty<MatroskaAttachmentInfo>());
             }
-            long padding = await segments.VerifyDocumentEndAsync(segment, token, options.AllowTrailingZeroPadding).ConfigureAwait(false);
-            if (padding != 0)
+            finally
             {
-                options.WarningHandler?.Invoke($"Ignored {padding} trailing zero bytes outside the Matroska Segment.");
+                builder?.Dispose();
             }
-            MatroskaSegmentMetadata metadataInfo = info ?? throw new InvalidDataException("Matroska Info is missing.");
-            if (segmentTags.Count != 0)
-            {
-                metadataInfo = metadataInfo with { Tags = metadataInfo.Tags.Concat(segmentTags).ToArray() };
-            }
-            return (header, segment, metadataInfo,
-                tracks ?? throw new InvalidDataException("Matroska Tracks is missing."), attachments ?? Array.Empty<MatroskaAttachmentInfo>());
         }
 
         private static async ValueTask RequireIdenticalAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,

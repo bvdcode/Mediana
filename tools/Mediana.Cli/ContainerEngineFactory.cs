@@ -7,6 +7,7 @@ using Mediana.Codecs.H264;
 using Mediana.Codecs.Hevc;
 using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.ProRes;
+using Mediana.Codecs.Vc3;
 using Mediana.Codecs.Dv;
 using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.HuffYuv;
@@ -25,6 +26,7 @@ using Mediana.Containers.Asf;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Flac;
 using Mediana.Containers.Ivf;
+using Mediana.Containers.Vc3;
 using Mediana.Containers.Mp3;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.Matroska;
@@ -52,6 +54,7 @@ namespace Mediana.Cli
                     WarningHandler = warningHandler
                 }))
                 .AddVideoDecoder(new ProResDecoderFactory(null, warningHandler))
+                .AddVideoDecoder(new Vc3DecoderFactory())
                 .AddVideoDecoder(new DvDecoderFactory())
                 .AddVideoDecoder(new Ffv1DecoderFactory())
                 .AddVideoDecoder(new HuffYuvDecoderFactory())
@@ -101,6 +104,7 @@ namespace Mediana.Cli
             }))
             .AddContainer(new Av1ObuReaderFactory())
             .AddContainer(new IvfReaderFactory())
+            .AddContainer(new Vc3ReaderFactory())
             .AddContainer(new AsfReaderFactory())
             .AddContainer(new OggReaderFactory(new()
             {

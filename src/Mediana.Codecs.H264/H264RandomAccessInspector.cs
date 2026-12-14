@@ -29,10 +29,17 @@ namespace Mediana.Codecs.H264
             {
                 throw new NotSupportedException("AVC random access inspection requires an H.264 video stream.");
             }
-            StreamFormats.Avc.Require(stream.Format);
             this.options = options ?? new();
             this.options.Validate();
-            configuration = H264Configuration.Parse(stream.Configuration.Span, this.options.HeaderLimits);
+            if (stream.Format == StreamFormats.AvcAnnexBAccessUnit)
+            {
+                configuration = H264AnnexBDecoderFactory.ReadAccessUnitConfiguration(stream, this.options);
+            }
+            else
+            {
+                StreamFormats.Avc.Require(stream.Format);
+                configuration = H264Configuration.Parse(stream.Configuration.Span, this.options.HeaderLimits);
+            }
             streamIndex = stream.StreamIndex;
             requiresInBandParameterSets = stream.CodecFourCc == Avc3;
             hasCompleteAccessUnits = true;

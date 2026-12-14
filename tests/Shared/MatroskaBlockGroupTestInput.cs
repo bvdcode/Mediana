@@ -45,12 +45,13 @@ namespace Mediana.Tests
 
         private static async Task<MatroskaBlockGroup> ReadAsync(byte[] bytes)
         {
-            MediaBufferAllocator allocator = new(4108);
+            MediaBufferAllocator allocator = new(ScratchBytes);
             await using EbmlElementTestSource source = new(bytes) { MaximumRead = 3 };
             try
             {
                 using MatroskaMetadataReader reader = new(source, allocator, Limits);
-                return await MatroskaBlockGroupReader.ReadAsync(reader, new(0xA0, 0, bytes.Length));
+                using MatroskaBlockReader blocks = new(source, allocator, Options);
+                return await MatroskaBlockGroupReader.ReadAsync(reader, blocks, new(0xA0, 0, bytes.Length));
             }
             finally
             {

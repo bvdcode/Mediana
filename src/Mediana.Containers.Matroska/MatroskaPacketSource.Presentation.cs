@@ -12,13 +12,11 @@ namespace Mediana.Containers.Matroska
         private MatroskaPresentationIndex? presentation;
         private MatroskaAudioTimingIndex? audioTiming;
 
-        public async ValueTask InitializePresentationAsync(CancellationToken token)
+        public void InitializePresentation(CancellationToken token)
         {
-            audioTiming = await MatroskaAudioTimingIndex.CreateAsync(source, allocator, index, tracks,
-                configurations, token).ConfigureAwait(false);
+            audioTiming = index.AudioTiming;
             InitializeAudioTimeline(token);
-            presentation = await MatroskaPresentationIndex.CreateAsync(source, allocator, index, this,
-                configurations, token).ConfigureAwait(false);
+            presentation = MatroskaPresentationIndex.Create(index, this, configurations, token);
         }
 
         public AudioStreamMetadata? GetStreamMetadata(int stream)
@@ -43,7 +41,7 @@ namespace Mediana.Containers.Matroska
             MatroskaPacketAddress address = index.Locate(stream, packet);
             if (configurations[stream].Stream.Kind == MediaKind.Audio && configurations[stream].FrameDuration is not null)
             {
-                return GetTiming(address).PresentationTime;
+                return GetTiming(address, packet).PresentationTime;
             }
             return presentation?.GetDecodeTime(stream, packet);
         }
@@ -65,9 +63,18 @@ namespace Mediana.Containers.Matroska
         {
             token.ThrowIfCancellationRequested();
             MatroskaPacketAddress address = index.Locate(stream, packet);
-            if (audioTiming?.Get(stream, packet) is MatroskaAudioFrameTiming { IsDependent: true } dependent)
-            { return new(0, new(1, dependent.SampleRate)); }
-            return configurations[stream].Stream.Kind == MediaKind.Video ? presentation!.GetDuration(stream, packet) : GetTiming(address).Duration;
+            if (audioTiming?.Get(stream, packet) is MatroskaAudioFrameTiming audio)
+            {
+                if (audio.IsDependent)
+                {
+                    return new(0, new(1, audio.SampleRate));
+                }
+                if (audio.DiscardedSamples != 0)
+                {
+                    return new(audio.PresentedSamples, new(1, audio.SampleRate));
+                }
+            }
+            return configurations[stream].Stream.Kind == MediaKind.Video ? presentation!.GetDuration(stream, packet) : GetTiming(address, packet).Duration;
         }
 
         internal MediaDuration? GetDefaultFrameDuration(int stream) => framePeriods[stream];

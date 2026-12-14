@@ -14,7 +14,7 @@ namespace Mediana.Containers.Avi
         private const uint IndexKeyFrame = 0x10;
         private const uint IndexNoTime = 0x100;
 
-        private async ValueTask ReadOldIndexAsync(AviChunk index, AviChunk movie, CancellationToken cancellationToken)
+        private async ValueTask ReadOldIndexAsync(AviChunk index, AviChunk movie, AviChunk? firstChild, CancellationToken cancellationToken)
         {
             if (index.Length % 16 != 0) { throw new InvalidDataException("An AVI idx1 index contains an incomplete entry."); }
             long? origin = null;
@@ -35,8 +35,8 @@ namespace Mediana.Containers.Avi
                     AviTrack track = Track(streamIndex);
                     if (origin is null)
                     {
-                        bool fromMovie = await MatchesOldEntryAsync(movie.Data + relative, id, size, movie, cancellationToken).ConfigureAwait(false);
-                        bool fromFile = await MatchesOldEntryAsync(relative, id, size, movie, cancellationToken).ConfigureAwait(false);
+                        bool fromMovie = await MatchesOldEntryAsync(movie.Data + relative, id, size, movie, firstChild, cancellationToken).ConfigureAwait(false);
+                        bool fromFile = await MatchesOldEntryAsync(relative, id, size, movie, firstChild, cancellationToken).ConfigureAwait(false);
                         if (fromMovie == fromFile) { throw new InvalidDataException("The AVI idx1 origin is invalid or ambiguous."); }
                         origin = fromMovie ? movie.Data : 0;
                     }
@@ -51,12 +51,17 @@ namespace Mediana.Containers.Avi
             }
         }
 
-        private async ValueTask<bool> MatchesOldEntryAsync(long offset, uint id, uint size, AviChunk movie, CancellationToken cancellationToken)
+        private async ValueTask<bool> MatchesOldEntryAsync(long offset, uint id, uint size, AviChunk movie,
+            AviChunk? firstChild, CancellationToken cancellationToken)
         {
             if (!InMovie(offset + 8, size, movie)) { return false; }
+            if (firstChild is AviChunk first && first.Header == offset)
+            {
+                return first.Id == id && first.Length == size;
+            }
             await source.ReadExactlyAtAsync(offset, scratch.Memory[..8], cancellationToken).ConfigureAwait(false);
-            return BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span) == id
-                && BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[4..]) == size;
+            AviChunk candidate = ParseChunkHeader(scratch.Span, offset);
+            return candidate.Id == id && candidate.Length == size;
         }
 
         private async ValueTask ReadOpenDmlIndexAsync(AviTrack track, AviChunk chunk, CancellationToken cancellationToken)

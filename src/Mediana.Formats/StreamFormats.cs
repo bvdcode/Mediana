@@ -32,6 +32,9 @@ namespace Mediana.Formats
         /// <summary>VP8 color frames and independently coded VP8 alpha frames in packet side data.</summary>
         public static EncodedStreamFormat Vp8WithAlpha { get; } = new("none", "vp8.complete-frame-with-alpha", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat ProRes { get; } = new("none", "prores.frame", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Vc3 { get; } = new("none", "vc3.frame", EncodedPacketBoundary.AccessUnit);
+        /// <summary>Avid QuickTime VC-3 with a separately coded matte declared by the visual sample entry.</summary>
+        public static EncodedStreamFormat Vc3WithAvidAlpha { get; } = new("none", "vc3.frame-with-avid-alpha", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Dv { get; } = new("none", "dv.dif-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Ffv1 { get; } = new("ffv1.coded-size-and-extradata", "ffv1.frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat HuffYuv { get; } = new("huffyuv.bitmap-info-header", "huffyuv.frame", EncodedPacketBoundary.AccessUnit);

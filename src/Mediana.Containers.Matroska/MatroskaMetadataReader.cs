@@ -24,7 +24,8 @@ namespace Mediana.Containers.Matroska
         private bool disposed;
 
         public MatroskaMetadataReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            MatroskaMetadataLimits limits, int maximumSizeWidth = 8, MatroskaElementBudget? elementBudget = null)
+            MatroskaMetadataLimits limits, int maximumSizeWidth = 8, MatroskaElementBudget? elementBudget = null,
+            int minimumReadBytes = 0)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -37,7 +38,7 @@ namespace Mediana.Containers.Matroska
             bool created = false;
             try
             {
-                elements = new(source, allocator, maximumSizeWidth: maximumSizeWidth);
+                elements = new(source, allocator, maximumSizeWidth: maximumSizeWidth, minimumReadBytes: minimumReadBytes);
                 created = true;
             }
             finally
@@ -59,12 +60,12 @@ namespace Mediana.Containers.Matroska
         }
 
         public async ValueTask<EbmlElement?> ReadChildAsync(EbmlElement parent, long offset, CancellationToken token,
-            bool verifyChecksum = true)
+            bool verifyChecksum = true, bool stopAtSegmentChild = false)
         {
             ValidateExtent(parent);
             ArgumentOutOfRangeException.ThrowIfLessThan(offset, parent.DataOffset);
             EbmlElement? next = await elements.ReadAsync(offset, parent.EndOffset, token).ConfigureAwait(false);
-            if (next is not EbmlElement child)
+            if (next is not EbmlElement child || (stopAtSegmentChild && MatroskaSegmentReader.IsBoundary(child.Id)))
             {
                 return null;
             }
@@ -83,6 +84,8 @@ namespace Mediana.Containers.Matroska
             }
             return child;
         }
+
+        public ReadOnlyMemory<byte> GetDataPrefix(EbmlElement element) => elements.GetDataPrefix(element);
 
         public void ReserveTrack()
         {

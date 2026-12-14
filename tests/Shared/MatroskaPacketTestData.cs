@@ -28,10 +28,10 @@ namespace Mediana.Tests
             [.. Field(0x1654AE6B, Field(0xAE, [.. TrackFields(), .. Field(0xE1, []), .. Field(0x63A2, configuration)])),
                 .. fields.SelectMany(value => value)];
 
-        public static ValueTask<IReadOnlyList<MatroskaCodecConfiguration>> ReadCodecsAsync(EbmlElementTestSource source,
-            MediaBufferAllocator allocator, IReadOnlyList<MatroskaTrack> tracks, MatroskaPacketIndex index,
+        public static ValueTask<MatroskaCodecConfiguration[]> ReadCodecsAsync(EbmlElementTestSource source,
+            MediaBufferAllocator allocator, IReadOnlyList<MatroskaTrack> tracks,
             int maximumBytes = 65536, int maximumTotalBytes = 1048576, CancellationToken token = default)
-            => MatroskaCodecReader.ReadAsync(source, allocator, tracks, index, maximumBytes, maximumTotalBytes, token);
+            => MatroskaCodecReader.ReadDeclaredAsync(source, allocator, tracks, maximumBytes, maximumTotalBytes, token);
 
         public static async Task<(MatroskaHeader Header, EbmlElement Segment, MatroskaSegmentInfo Info, IReadOnlyList<MatroskaTrack> Tracks)>
             ReadMetadataAsync(EbmlElementTestSource source, MediaBufferAllocator allocator)

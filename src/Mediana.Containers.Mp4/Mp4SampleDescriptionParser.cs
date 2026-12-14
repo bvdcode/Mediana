@@ -37,6 +37,7 @@ namespace Mediana.Containers.Mp4
             return (kind, entry.Type) switch
             {
                 (MediaKind.Video, "avc1" or "avc3" or "hvc1" or "hev1" or "av01" or "mp4v" or "apco" or "apcs" or "apcn" or "apch" or "ap4h" or "ap4x") => ParseVideo(entry, streamIndex),
+                (MediaKind.Video, "AVdn" or "AVdh") => ParseVideo(entry, streamIndex),
                 (MediaKind.Audio, "alac") => ParseAlac(entry, budget),
                 (MediaKind.Audio, "mp4a") => ParseAudio(entry, streamIndex, inspectingContainer),
                 (MediaKind.Audio, "sowt" or "twos" or "raw " or "in24" or "in32" or "fl32" or "fl64"
@@ -65,13 +66,15 @@ namespace Mediana.Containers.Mp4
             }
             Mp4BoxCollection children = new(entry.Payload[78..], budget, allowTerminator: true);
             RejectEncryption(children);
-            (string codecId, EncodedStreamFormat format, ReadOnlyMemory<byte> configuration) = ReadVideoConfiguration(entry.Type, children, streamIndex);
+            int depth = Mp4Binary.UInt16(entry.Payload.Span, 74);
+            (string codecId, EncodedStreamFormat format, ReadOnlyMemory<byte> configuration) =
+                ReadVideoConfiguration(entry.Type, children, streamIndex, depth);
             return new Mp4SampleDescription(entry.Type, codecId, format, configuration, Width: width, Height: height,
                 ColorDescriptions: Mp4ColorDescriptionParser.Read(children), AspectRatioDescription: Mp4AspectRatioParser.Read(children, quickTime));
         }
 
         private (string CodecId, EncodedStreamFormat Format, ReadOnlyMemory<byte> Configuration) ReadVideoConfiguration(
-            string sampleType, Mp4BoxCollection children, int streamIndex)
+            string sampleType, Mp4BoxCollection children, int streamIndex, int depth)
         {
             switch (sampleType)
             {
@@ -82,6 +85,10 @@ namespace Mediana.Containers.Mp4
                 case "ap4h":
                 case "ap4x":
                     return (ProResFrameHeader.CodecId, StreamFormats.ProRes, ReadOnlyMemory<byte>.Empty);
+                case "AVdn":
+                    return (Vc3CodingUnitHeader.CodecId, depth == 32 ? StreamFormats.Vc3WithAvidAlpha : StreamFormats.Vc3, ReadOnlyMemory<byte>.Empty);
+                case "AVdh":
+                    return (Vc3CodingUnitHeader.CodecId, StreamFormats.Vc3, ReadOnlyMemory<byte>.Empty);
                 case "mp4v":
                     Mp4ElementaryStreamDescriptor descriptor = new(options.ValidationMode);
                     ReadOnlyMemory<byte> visual = descriptor.ReadVisualConfiguration(children.Required("esds").Payload);

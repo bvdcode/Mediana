@@ -215,6 +215,8 @@ namespace Mediana.Containers.MpegTs
             return [];
         }
 
+        public ContainerStreamInfo DescribeOpening() => new(Stream.StreamIndex, null, language: language, averageFrameRate: nominalFrameRate);
+
         public ContainerStreamInfo Describe() => new(Stream.StreamIndex, null, null, new(packetCount, payloadBytes),
             language, null, null, nominalFrameRate);
 

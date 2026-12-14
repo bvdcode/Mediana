@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
-using System.Numerics;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.IO;
@@ -14,6 +13,8 @@ namespace Mediana.Containers.Matroska
     internal class MatroskaBlockReader : IDisposable
     {
         private const int CacheBytes = 256;
+        private const int ShortBlockHeaderBytes = 4;
+        private const int SimpleBlockIdAndSizeBytes = 1 + 3;
         private const int FrameEntryBytes = sizeof(long) + sizeof(int);
         private const int MaximumFrames = 256;
         private readonly IRandomAccessByteSource source;
@@ -21,6 +22,7 @@ namespace Mediana.Containers.Matroska
         private readonly int maximumHeaderBytes;
         private readonly int maximumFrameBytes;
         private readonly int groupReservedFlags;
+        private readonly int prefixBytes;
         private long blockStart;
         private long blockEnd;
         private long position;
@@ -30,13 +32,15 @@ namespace Mediana.Containers.Matroska
         private bool ready;
         private bool disposed;
 
-        public MatroskaBlockReader(IRandomAccessByteSource source, MediaBufferAllocator allocator, MatroskaIndexOptions options)
-            : this(source, allocator, options.MaximumBlockHeaderBytes, options.MaximumFrameBytes, options.ValidationMode)
+        public MatroskaBlockReader(IRandomAccessByteSource source, MediaBufferAllocator allocator, MatroskaIndexOptions options,
+            int prefixBytes = 0)
+            : this(source, allocator, options.MaximumBlockHeaderBytes, options.MaximumFrameBytes, options.ValidationMode, prefixBytes)
         {
         }
 
         public MatroskaBlockReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            int maximumHeaderBytes, int maximumFrameBytes, MediaValidationMode validationMode = MediaValidationMode.Strict)
+            int maximumHeaderBytes, int maximumFrameBytes, MediaValidationMode validationMode = MediaValidationMode.Strict,
+            int prefixBytes = 0)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -45,11 +49,17 @@ namespace Mediana.Containers.Matroska
             this.source = source;
             this.maximumHeaderBytes = maximumHeaderBytes;
             this.maximumFrameBytes = maximumFrameBytes;
+            ArgumentOutOfRangeException.ThrowIfNegative(prefixBytes);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(prefixBytes, CacheBytes - ShortBlockHeaderBytes);
+            this.prefixBytes = prefixBytes;
             groupReservedFlags = validationMode.AllowsRecovery() ? 0x70 : 0xF0;
-            storage = allocator.Allocate(CacheBytes + MaximumFrames * FrameEntryBytes);
+            storage = allocator.Allocate(CacheBytes + MaximumFrames * FrameEntryBytes + prefixBytes);
         }
 
-        public async ValueTask<MatroskaBlockHeader> ReadAsync(EbmlElement block, CancellationToken cancellationToken = default)
+        public int HeaderWindowBytes => SimpleBlockIdAndSizeBytes + ShortBlockHeaderBytes + prefixBytes;
+
+        public async ValueTask<MatroskaBlockHeader> ReadAsync(EbmlElement block, CancellationToken cancellationToken = default,
+            ReadOnlyMemory<byte> buffered = default)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ready = false;
@@ -69,13 +79,14 @@ namespace Mediana.Containers.Matroska
             blockEnd = end;
             position = blockStart;
             cacheOffset = 0;
-            cacheCount = 0;
+            cacheCount = Math.Min(buffered.Length, CacheBytes);
+            buffered[..cacheCount].CopyTo(storage.Memory);
             EbmlVint track = await ReadVintAsync(cancellationToken).ConfigureAwait(false);
             if (track.Value == 0)
             {
                 throw new InvalidDataException("A Matroska block track number cannot be zero.");
             }
-            await EnsureAsync(3, cancellationToken).ConfigureAwait(false);
+            await EnsureAsync(3, cancellationToken, 3 + prefixBytes).ConfigureAwait(false);
             short timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span.Slice(cacheOffset, 2));
             byte flags = storage.Memory.Span[cacheOffset + 2];
             Consume(3);
@@ -160,6 +171,25 @@ namespace Mediana.Containers.Matroska
             return new(BinaryPrimitives.ReadInt64BigEndian(entry), BinaryPrimitives.ReadInt32BigEndian(entry[sizeof(long)..]));
         }
 
+        public async ValueTask<ReadOnlyMemory<byte>> ReadFramePrefixAsync(MatroskaFrameRange frame, int requested,
+            CancellationToken token)
+        {
+            int bytes = Math.Min(frame.Length, requested);
+            long offset = frame.Offset - (position - cacheOffset);
+            int available = offset >= 0 && offset < cacheCount ? cacheCount - (int)offset : 0;
+            if (available >= bytes)
+            {
+                return bytes == 0 ? default : storage.Memory.Slice((int)offset, bytes);
+            }
+            Memory<byte> prefix = storage.Memory.Slice(CacheBytes + MaximumFrames * FrameEntryBytes, bytes);
+            if (available != 0)
+            {
+                storage.Memory.Slice((int)offset, available).CopyTo(prefix);
+            }
+            await source.ReadExactlyAtAsync(frame.Offset + available, prefix[available..], token).ConfigureAwait(false);
+            return prefix;
+        }
+
         private int StoreLength(int index, long length)
         {
             if (length < 0)
@@ -177,7 +207,7 @@ namespace Mediana.Containers.Matroska
         private async ValueTask<EbmlVint> ReadVintAsync(CancellationToken cancellationToken)
         {
             await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
-            int width = BitOperations.LeadingZeroCount((uint)storage.Memory.Span[cacheOffset]) - 23;
+            int width = EbmlInteger.GetWidth(storage.Memory.Span[cacheOffset]);
             if (width > 8)
             {
                 throw new InvalidDataException("The Matroska block variable integer is invalid.");
@@ -193,7 +223,7 @@ namespace Mediana.Containers.Matroska
             long length = 0;
             while (true)
             {
-                await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
+                await EnsureAsync(1, cancellationToken, length == 0 ? sizeof(ulong) : CacheBytes).ConfigureAwait(false);
                 int available = cacheCount - cacheOffset;
                 int terminator = storage.Memory.Span.Slice(cacheOffset, available).IndexOfAnyExcept(byte.MaxValue);
                 if (terminator >= 0)
@@ -211,7 +241,7 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private async ValueTask EnsureAsync(int count, CancellationToken cancellationToken)
+        private async ValueTask EnsureAsync(int count, CancellationToken cancellationToken, int readAhead = sizeof(ulong))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (count > blockEnd - position)
@@ -229,7 +259,8 @@ namespace Mediana.Containers.Matroska
                 return;
             }
             storage.Memory.Span.Slice(cacheOffset, available).CopyTo(storage.Memory.Span);
-            int capacity = (int)Math.Min(Math.Min(CacheBytes, blockEnd - position), remainingHeader);
+            int requested = position == blockStart ? Math.Max(count, ShortBlockHeaderBytes + prefixBytes) : readAhead;
+            int capacity = (int)Math.Min(Math.Min(requested, blockEnd - position), remainingHeader + prefixBytes);
             await source.ReadExactlyAtAsync(position + available, storage.Memory.Slice(available, capacity - available), cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             cacheOffset = 0;
@@ -238,6 +269,10 @@ namespace Mediana.Containers.Matroska
 
         private void Consume(int count)
         {
+            if (count > maximumHeaderBytes - (position - blockStart))
+            {
+                throw new NotSupportedException("The Matroska block header exceeds the configured byte limit.");
+            }
             cacheOffset += count;
             position += count;
         }

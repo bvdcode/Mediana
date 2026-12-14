@@ -2,8 +2,10 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Formats;
 using Mediana.IO;
 
 namespace Mediana.Containers.Matroska
@@ -112,7 +114,7 @@ namespace Mediana.Containers.Matroska
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 token.ThrowIfCancellationRequested();
-                return await ReadAsync(index.Locate(streamIndex, packetIndex), token).ConfigureAwait(false);
+                return await ReadAsync(index.Locate(streamIndex, packetIndex), token, packetIndex).ConfigureAwait(false);
             }
             finally
             {
@@ -120,7 +122,7 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private async ValueTask<MediaPacket> ReadAsync(MatroskaPacketAddress address, CancellationToken token)
+        private async ValueTask<MediaPacket> ReadAsync(MatroskaPacketAddress address, CancellationToken token, long? packetIndex = null)
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
             MatroskaCodecConfiguration configuration = configurations[block.StreamIndex];
@@ -130,27 +132,45 @@ namespace Mediana.Containers.Matroska
                 throw new NotSupportedException(reason);
             }
             MatroskaFrameRange frame = index.GetFrame(block, address.FrameIndex);
-            MatroskaPacketTiming timing = GetTiming(address);
+            if (audioTiming?.HasStream(block.StreamIndex) == true)
+            {
+                packetIndex ??= index.GetPacketIndex(address);
+            }
+            MatroskaPacketTiming timing = GetTiming(address, packetIndex);
             using WritableMediaBuffer writable = allocator.Allocate(Math.Max(1, frame.Length));
             await source.ReadExactlyAtAsync(frame.Offset, writable.Memory[..frame.Length], token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             configuration.ValidatePacket(writable.Memory.Span[..frame.Length]);
             if (configuration.FrameDuration is null && audioTiming?.HasStream(block.StreamIndex) == true)
             {
-                audioTiming.ValidatePacket(block.StreamIndex, index.GetPacketIndex(address),
+                audioTiming.ValidatePacket(block.StreamIndex, packetIndex!.Value,
                     writable.Memory.Span[..frame.Length], tracks[block.StreamIndex]);
             }
             using MediaBuffer buffer = writable.Publish();
             using MediaBuffer payload = buffer.Slice(0, frame.Length);
+            using MediaPacketSideData? padding = extra?.DiscardPaddingNanoseconds is not (null or 0)
+                ? CreateAudioPadding(packetIndex, block.StreamIndex) : null;
             if (address.FrameIndex != 0 || extra?.BlockAdditions is not EbmlElement additions)
             {
-                return new(block.StreamIndex, payload, timing.PresentationTime, duration: timing.Duration, isKeyFrame: timing.IsKeyFrame);
+                return new(block.StreamIndex, payload, timing.PresentationTime, duration: timing.Duration,
+                    isKeyFrame: timing.IsKeyFrame, sideData: padding is null ? null : [padding]);
             }
-            return await ReadWithAdditionsAsync(block.StreamIndex, payload, timing, additions, token).ConfigureAwait(false);
+            return await ReadWithAdditionsAsync(block.StreamIndex, payload, timing, additions, padding, token).ConfigureAwait(false);
+        }
+
+        private MediaPacketSideData? CreateAudioPadding(long? packetIndex, int streamIndex)
+        {
+            if (configurations[streamIndex].Stream.Format != StreamFormats.Mp3 ||
+                packetIndex is not long packet || audioTiming?.Get(streamIndex, packet) is not MatroskaAudioFrameTiming audio ||
+                audio.DiscardedSamples == 0)
+            {
+                return null;
+            }
+            return new AudioPacketPadding(audio.DiscardedSamples).CreateSideData(allocator);
         }
 
         private async ValueTask<MediaPacket> ReadWithAdditionsAsync(int streamIndex, MediaBuffer payload,
-            MatroskaPacketTiming timing, EbmlElement additions, CancellationToken token)
+            MatroskaPacketTiming timing, EbmlElement additions, MediaPacketSideData? padding, CancellationToken token)
         {
             additionsReader ??= new(source, allocator, maximumFrameBytes, metadataLimits, maximumSizeWidth);
             List<MediaPacketSideData> sideData = [];
@@ -165,6 +185,10 @@ namespace Mediana.Containers.Matroska
                 {
                     warningHandler($"Accepted WebM ITU-T T.35 BlockAddID 4 on track {track.Number} without a positive MaxBlockAdditionID.");
                     (ituT35Warnings ??= []).Add(streamIndex);
+                }
+                if (padding is not null)
+                {
+                    sideData.Add(padding.Retain());
                 }
                 MediaPacket packet = new(streamIndex, payload, timing.PresentationTime, duration: timing.Duration,
                     isKeyFrame: timing.IsKeyFrame, sideData: sideData);
@@ -193,7 +217,7 @@ namespace Mediana.Containers.Matroska
                 return "Matroska invisible frames and codec state require additional packet semantics.";
             }
             if (extra?.DiscardPaddingNanoseconds is long padding && padding != 0 &&
-                (!MatroskaAudioPacketSamples.SupportsEndTrimming(stream.Format) || padding < 0))
+                !MatroskaAudioPacketSamples.SupportsPadding(stream.Format, padding))
             {
                 return "The Matroska packet uses an unsupported discard padding mode.";
             }
@@ -207,7 +231,7 @@ namespace Mediana.Containers.Matroska
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 token.ThrowIfCancellationRequested();
-                MatroskaPacketTiming timing = GetTiming(index.Locate(streamIndex, packetIndex));
+                MatroskaPacketTiming timing = GetTiming(index.Locate(streamIndex, packetIndex), packetIndex);
                 return new(timing.PresentationTime, null, timing.Duration, timing.IsKeyFrame);
             }
             finally { Volatile.Write(ref busy, 0); }
@@ -246,7 +270,7 @@ namespace Mediana.Containers.Matroska
                         {
                             continue;
                         }
-                        MatroskaPacketTiming timing = GetTiming(new(address.BlockIndex, frame));
+                        MatroskaPacketTiming timing = GetTiming(new(address.BlockIndex, frame), position);
                         if ((timing.IsKeyFrame || position == 0) && timing.PresentationTime is MediaTimestamp pts && (position == 0 || pts.CompareTo(target) <= 0))
                         {
                             return new(streamIndex, position, pts);
@@ -261,13 +285,12 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private MatroskaPacketTiming GetTiming(MatroskaPacketAddress address)
+        private MatroskaPacketTiming GetTiming(MatroskaPacketAddress address, long? packetIndex)
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
             MatroskaBlockExtensions? extra = index.GetExtensions(block);
             MatroskaTrackClock clock = clocks[block.StreamIndex];
-            MatroskaAudioFrameTiming? audio = audioTiming?.HasStream(block.StreamIndex) == true ?
-                audioTiming.Get(block.StreamIndex, index.GetPacketIndex(address)) : null;
+            MatroskaAudioFrameTiming? audio = packetIndex is long packet ? audioTiming?.Get(block.StreamIndex, packet) : null;
             MediaDuration? period = framePeriods[block.StreamIndex];
             MediaTimestamp? pts = null;
             if (address.FrameIndex == 0)
@@ -291,7 +314,7 @@ namespace Mediana.Containers.Matroska
             MediaDuration? duration = block.FrameCount == 1 && extra?.DurationTicks is ulong ticks ? clock.GetTrackDuration(ticks) : period;
             if (presentation is not null && presentation.HasRecoveredCadence(block.StreamIndex))
             {
-                pts = presentation.GetCadenceTime(block.StreamIndex, index.GetPacketIndex(address));
+                pts = presentation.GetCadenceTime(block.StreamIndex, packetIndex ?? index.GetPacketIndex(address));
             }
             if (audio is MatroskaAudioFrameTiming exact)
             {
@@ -299,9 +322,12 @@ namespace Mediana.Containers.Matroska
                 {
                     pts = exact.PresentationTime;
                 }
-                duration = new(exact.PresentedSamples, new(1, exact.SampleRate));
+                bool packetPadding = configurations[block.StreamIndex].Stream.Format == StreamFormats.Mp3 &&
+                    extra?.DiscardPaddingNanoseconds is not (null or 0);
+                duration = new(packetPadding ? exact.Samples : exact.PresentedSamples, new(1, exact.SampleRate));
                 if (extra?.DurationTicks is ulong declared && exact.IsFinalFrameSetInBlock &&
-                    !MatroskaAudioPacketSamples.HasNativeSampleCounts(configurations[block.StreamIndex].Stream.Format))
+                    !MatroskaAudioPacketSamples.HasNativeSampleCounts(configurations[block.StreamIndex].Stream.Format) &&
+                    !packetPadding)
                 {
                     MediaDuration whole = clock.GetTrackDuration(declared);
                     MediaTimestamp start = new(exact.PrecedingSamples, new(1, exact.SampleRate));
@@ -333,7 +359,6 @@ namespace Mediana.Containers.Matroska
                 disposed = true;
                 additionsReader?.Dispose();
                 presentation?.Dispose();
-                audioTiming?.Dispose();
             }
             finally
             {

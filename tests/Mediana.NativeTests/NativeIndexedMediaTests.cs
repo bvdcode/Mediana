@@ -19,6 +19,10 @@ namespace Mediana.NativeTests
                 await FfvHuffTestInput.VerifyAsync(readSupport, variant);
             }
             Console.WriteLine("PASS FFVHUFF AVI and Matroska: exact native planes, complete reads and indexed seeks.");
+            await Vc3TestInput.VerifyMovAsync(readSupport);
+            await Vc3TestInput.VerifyElementaryAsync(readSupport);
+            await Vc3TestInput.VerifyMatteAsync(readSupport);
+            Console.WriteLine("PASS VC-3 MOV and elementary video: exact reconstruction, indexed MOV seeking and separate Avid matte.");
             await UtVideoTestInput.VerifyAsync(readSupport, false);
             await UtVideoTestInput.VerifyAsync(readSupport, true);
             foreach (string variant in new[] { "alpha", "yuy2", "yv12", "yv12-runs" })

@@ -21,6 +21,10 @@
     <Compile Include="../Shared/HuffYuvTestInput.cs" Link="HuffYuvTestInput.cs" />
     <None Include="../Mediana.Tests/Data/ReadSupport/huffyuv-*.avi" Link="Data/ReadSupport/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/FfvHuffTestInput.cs" Link="FfvHuffTestInput.cs" />
+    <Compile Include="../Shared/Vc3TestInput.cs" Link="Vc3TestInput.cs" />
+    <ProjectReference Include="../../src/Mediana.Codecs.Vc3/Mediana.Codecs.Vc3.csproj" />
+    <ProjectReference Include="../../src/Mediana.Containers.Vc3/Mediana.Containers.Vc3.csproj" />
+    <None Include="../Mediana.Tests/Data/ReadSupport/vc3-*.*" Link="Data/ReadSupport/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Mediana.Tests/Data/ReadSupport/ffvhuff-*.*" Link="Data/ReadSupport/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Mediana.Codecs.Lagarith/Mediana.Codecs.Lagarith.csproj" />
     <Compile Include="../Shared/LagarithTestInput.cs" Link="LagarithTestInput.cs" />

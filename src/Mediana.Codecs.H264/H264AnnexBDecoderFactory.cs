@@ -74,13 +74,14 @@ namespace Mediana.Codecs.H264
             decoderOptions.Validate();
             if (stream.Format == StreamFormats.AvcAnnexBAccessUnit)
             {
-                return stream.Configuration.IsEmpty ? H264Configuration.EmptyAnnexB :
-                    H264Configuration.Parse(stream.Configuration.Span, decoderOptions.HeaderLimits).WithLengthSize(0);
+                return ReadAccessUnitConfiguration(stream, decoderOptions);
             }
             H264Configuration configuration = H264Configuration.EmptyAnnexB;
             return stream.Configuration.IsEmpty ? configuration
                 : configuration.WithParameterSet(stream.Configuration.Span, decoderOptions.HeaderLimits);
         }
-
+        internal static H264Configuration ReadAccessUnitConfiguration(EncodedStreamInfo stream, H264DecoderOptions options) =>
+            stream.Configuration.IsEmpty ? H264Configuration.EmptyAnnexB :
+                H264Configuration.Parse(stream.Configuration.Span, options.HeaderLimits).WithLengthSize(0);
     }
 }

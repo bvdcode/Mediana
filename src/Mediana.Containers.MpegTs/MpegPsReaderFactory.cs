@@ -7,9 +7,19 @@ using Mediana.IO;
 namespace Mediana.Containers.MpegTs
 {
     /// <summary>Reads ISO/IEC 11172-1 and 13818-1 MPEG program streams.
-    /// Indexes MPEG-1/2 video pictures and MPEG Layer II audio frames.</summary>
+    /// Complete mode indexes MPEG-1/2 video pictures and MPEG Layer II audio frames.</summary>
     public class MpegPsReaderFactory : IContainerReaderFactory
     {
+        private readonly MpegSystemsReadMode mode;
+
+        public MpegPsReaderFactory() : this(MpegSystemsReadMode.Complete) { }
+
+        public MpegPsReaderFactory(MpegSystemsReadMode mode)
+        {
+            if (!Enum.IsDefined(mode)) { throw new ArgumentOutOfRangeException(nameof(mode)); }
+            this.mode = mode;
+        }
+
         public string ImplementationId => "mpegps.managed";
         public int ProbeLength => 5;
         public bool CanRead(ReadOnlySpan<byte> prefix) =>
@@ -18,13 +28,13 @@ namespace Mediana.Containers.MpegTs
 
         public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default) =>
-            MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, null, cancellationToken);
+            MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, mode, null, cancellationToken);
 
         public ValueTask<IContainerReader> OpenSelectedAsync(IByteSource source, MediaBufferAllocator allocator,
             ContainerStreamSelection selection, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(selection);
-            return MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, selection, cancellationToken);
+            return MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, mode, selection, cancellationToken);
         }
     }
 }

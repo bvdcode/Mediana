@@ -53,6 +53,29 @@ namespace Mediana.Containers.Matroska
         public int ClusterCount { get { EnsureReadable(); return clusters.Count; } }
         public int TrackCount { get { EnsureReadable(); return tracks.Length; } }
 
+        internal MatroskaAudioTimingIndex? AudioTiming { get; private set; }
+
+        internal MatroskaAudioTimingBuilder?[] CreateAudioBuilders(IReadOnlyList<MatroskaCodecConfiguration> configurations,
+            CancellationToken token)
+        {
+            EnsureBuilding();
+            if (configurations.Count != tracks.Length)
+            {
+                throw new ArgumentException("The Matroska codec configurations must match the declared tracks.", nameof(configurations));
+            }
+            MatroskaAudioTimingBuilder?[] builders = new MatroskaAudioTimingBuilder?[tracks.Length];
+            for (int stream = 0; stream < tracks.Length; stream++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (MatroskaAudioTimingBuilder.RequiresTiming(configurations[stream]))
+                {
+                    AudioTiming ??= new(tracks.Length);
+                    builders[stream] = new(configurations[stream], tracks[stream].Track, AudioTiming.AddStream(stream, budget), token);
+                }
+            }
+            return builders;
+        }
+
         internal WritableMediaBuffer AllocatePacketMetadataStorage(int length)
         {
             EnsureReadable();
@@ -65,7 +88,7 @@ namespace Mediana.Containers.Matroska
             clusters.Add(timestamp);
         }
 
-        internal void AddBlock(EbmlElement block, MatroskaBlockHeader header, MatroskaBlockReader frames,
+        internal int AddBlock(EbmlElement block, MatroskaBlockHeader header, MatroskaBlockReader frames,
             bool hasReferences, MatroskaBlockExtensions extra)
         {
             EnsureBuilding();
@@ -132,6 +155,7 @@ namespace Mediana.Containers.Matroska
                 header.RelativeTimestamp, checked((ushort)header.FrameCount), header.Flags, header.IsSimpleBlock, hasReferences));
             track.PacketCount = checked(track.PacketCount + header.FrameCount);
             track.PayloadBytes = checked(track.PayloadBytes + payloadBytes);
+            return streamIndex;
         }
 
         internal void Complete()
@@ -199,6 +223,14 @@ namespace Mediana.Containers.Matroska
             return extensions.Get(block.ExtensionsIndex);
         }
 
+        internal void MarkHidden(int stream, int frameCount, int frameIndex)
+        {
+            MatroskaTrackIndex track = tracks[stream];
+            track.HiddenPackets.Add(track.PacketCount - frameCount + frameIndex);
+        }
+
+        public MatroskaIndexTable<long> GetHiddenPackets(int stream) => GetTrack(stream).HiddenPackets;
+
         public long GetPacketCount(int streamIndex) => GetTrack(streamIndex).PacketCount;
         public long GetPayloadBytes(int streamIndex) => GetTrack(streamIndex).PayloadBytes;
         public ulong GetBlockAdditionLimit(int streamIndex) => GetTrack(streamIndex).BlockAdditionLimit;
@@ -208,6 +240,10 @@ namespace Mediana.Containers.Matroska
             MatroskaTrackIndex track = GetTrack(streamIndex);
             ArgumentOutOfRangeException.ThrowIfNegative(packetIndex);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(packetIndex, track.PacketCount);
+            if (track.PacketCount == track.Blocks.Count)
+            {
+                return new(track.Blocks.Get((int)packetIndex).BlockIndex, 0);
+            }
             int low = 0;
             int high = track.Blocks.Count;
             while (low + 1 < high)
@@ -271,6 +307,7 @@ namespace Mediana.Containers.Matroska
         public void Dispose()
         {
             disposed = true;
+            AudioTiming?.Dispose();
             blocks.Dispose();
             clusters.Dispose();
             laceBoundaries.Dispose();
@@ -278,6 +315,7 @@ namespace Mediana.Containers.Matroska
             foreach (MatroskaTrackIndex track in tracks)
             {
                 track.Blocks.Dispose();
+                track.HiddenPackets.Dispose();
             }
             GC.SuppressFinalize(this);
         }

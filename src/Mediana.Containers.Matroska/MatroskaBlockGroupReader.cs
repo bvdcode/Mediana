@@ -8,10 +8,11 @@ namespace Mediana.Containers.Matroska
         private static ReadOnlySpan<uint> Fields => [0xA1, 0x9B, 0x75A2, 0xA4, 0x75A1, 0xFA];
 
         public static async ValueTask<MatroskaBlockGroup> ReadAsync(MatroskaMetadataReader reader,
-            EbmlElement master, CancellationToken token = default)
+            MatroskaBlockReader blocks, EbmlElement master, CancellationToken token = default)
         {
             reader.ValidateMaster(master, 0xA0);
             EbmlElement? block = null;
+            MatroskaBlockHeader header = default;
             ulong? duration = null;
             long? padding = null;
             EbmlElement? codecState = null;
@@ -41,7 +42,10 @@ namespace Mediana.Containers.Matroska
                 }
                 switch (child.Id)
                 {
-                    case 0xA1: block = child; break;
+                    case 0xA1:
+                        block = child;
+                        header = await blocks.ReadAsync(child, token, reader.GetDataPrefix(child)).ConfigureAwait(false);
+                        break;
                     case 0x9B: duration = await reader.ReadUnsignedAsync(child, 0, token).ConfigureAwait(false); break;
                     case 0x75A2: padding = await reader.ReadSignedAsync(child, 0, token).ConfigureAwait(false); break;
                     case 0xA4: codecState = child; break;
@@ -53,7 +57,7 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("A Matroska BlockGroup requires exactly one Block.");
             }
-            return new(required, references != 0, new(duration, padding, codecState, additions, priority));
+            return new(required, header, references != 0, new(duration, padding, codecState, additions, priority));
         }
     }
 }

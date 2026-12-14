@@ -2,9 +2,9 @@
 
 Mediana's target formats and independently tracked operations.
 
-**498 variants · 1125 operations · 28 groups.**
+**499 variants · 1127 operations · 28 groups.**
 
-**Existing implementations: 225 variants · 299 operations.** These counts include implemented subsets.
+**Existing implementations: 228 variants · 302 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -25,7 +25,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="multimedia-containers"></a>[Multimedia containers](coverage-multimedia-containers.md) | 14 | 24 | 23 | 48 |
 | <a id="audio-containers"></a>[Audio containers](coverage-audio-containers.md) | 7 | 14 | 11 | 28 |
 | <a id="image-and-texture-containers"></a>[Image and texture containers](coverage-image-and-texture-containers.md) | 3 | 9 | 3 | 18 |
-| <a id="elementary-streams-and-packet-representations"></a>[Elementary streams and packet representations](coverage-elementary-streams-and-packet-representations.md) | 12 | 17 | 16 | 34 |
+| <a id="elementary-streams-and-packet-representations"></a>[Elementary streams and packet representations](coverage-elementary-streams-and-packet-representations.md) | 13 | 18 | 17 | 36 |
 | <a id="jpeg-families-and-monochrome-coding"></a>[JPEG families and monochrome coding](coverage-jpeg-families-and-monochrome-coding.md) | 10 | 23 | 11 | 46 |
 | <a id="web-images-and-modern-still-image-coding"></a>[Web images and modern still-image coding](coverage-web-images-and-modern-still-image-coding.md) | 15 | 26 | 20 | 52 |
 | <a id="raster-files-archives-and-camera-images"></a>[Raster files, archives and camera images](coverage-raster-files-archives-and-camera-images.md) | 28 | 36 | 32 | 74 |
@@ -34,7 +34,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="avc-hevc-and-vvc-video"></a>[AVC, HEVC and VVC video](coverage-avc-hevc-and-vvc-video.md) | 29 | 38 | 32 | 75 |
 | <a id="av1-av2-and-vpx-video"></a>[AV1, AV2 and VPx video](coverage-av1-av2-and-vpx-video.md) | 12 | 15 | 13 | 30 |
 | <a id="mpeg-and-other-inter-frame-video"></a>[MPEG and other inter-frame video](coverage-mpeg-and-other-inter-frame-video.md) | 8 | 15 | 8 | 30 |
-| <a id="intra-frame-lossless-and-raw-video"></a>[Intra-frame, lossless and raw video](coverage-intra-frame-lossless-and-raw-video.md) | 10 | 16 | 13 | 32 |
+| <a id="intra-frame-lossless-and-raw-video"></a>[Intra-frame, lossless and raw video](coverage-intra-frame-lossless-and-raw-video.md) | 12 | 16 | 15 | 32 |
 | <a id="pcm-companded-audio-and-adpcm"></a>[PCM, companded audio and ADPCM](coverage-pcm-companded-audio-and-adpcm.md) | 14 | 14 | 23 | 28 |
 | <a id="mpeg-audio"></a>[MPEG audio](coverage-mpeg-audio.md) | 5 | 16 | 6 | 32 |
 | <a id="lossless-and-direct-stream-audio"></a>[Lossless and direct-stream audio](coverage-lossless-and-direct-stream-audio.md) | 2 | 13 | 4 | 26 |

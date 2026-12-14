@@ -53,6 +53,8 @@ Discovery entries identify targets; they do not establish conformance requiremen
 - **ffv1** — [FFV1, RFC 9043](https://www.rfc-editor.org/rfc/rfc9043.html).
 <a id="ffvhuff"></a>
 - **ffvhuff** — FFmpeg 6.1.1 [reference decoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/huffyuvdec.c), [encoder](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/libavcodec/huffyuvenc.c) and [FATE readvitc input](https://github.com/FFmpeg/FFmpeg/blob/n6.1.1/tests/fate/filter-video.mak#L689).
+<a id="vc3"></a>
+- **vc3** — [SMPTE ST 2019-1, VC-3 picture compression and data stream format](https://pub.smpte.org/pub/st2019-1/) and its [2016 edition](https://pub.smpte.org/doc/st2019-1/20160518-pub/).
 <a id="prores"></a>
 - **prores** — [Apple ProRes overview and family](https://support.apple.com/en-us/102207); discovery, not a normative bitstream specification.
 <a id="mpeg-audio"></a>

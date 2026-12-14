@@ -61,12 +61,17 @@ namespace Mediana.Containers.Avi.Tests
                 MediaBufferAllocator allocator = new(8 * 1024 * 1024);
                 await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
                 {
+                    IIndexedPacketRangeReader ranges = reader;
+                    byte[] tail = new byte[17];
                     int offset = 0;
                     long count = reader.GetPacketCount(0);
                     for (long index = 0; index < count; index++)
                     {
                         using MediaPacket packet = await reader.ReadPacketAtAsync(0, index);
                         Assert.True(compressed.AsSpan(offset, packet.Data.Length).SequenceEqual(packet.Data.Span));
+                        int skip = packet.Data.Length - 13;
+                        Assert.Equal(13, await ranges.ReadPacketRangeAtAsync(0, index, skip, tail));
+                        Assert.True(tail.AsSpan(0, 13).SequenceEqual(compressed.AsSpan(offset + skip, 13)));
                         offset += packet.Data.Length;
                     }
                     Assert.Equal(compressed.Length, offset);

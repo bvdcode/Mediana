@@ -200,8 +200,16 @@ class PerformanceCatalogTests(unittest.TestCase):
                         self.assertEqual(row["frames"], comparison["frames"])
                         self.assertRegex(row["input_sha256"], r"^[0-9a-f]{64}$")
                         self.assertEqual(row["input_sha256"], comparison["input_sha256"])
-                        self.assertEqual(comparison["different_frame_hashes"], 0)
                         self.assertEqual(comparison["different_frame_timings"], 0)
+                        if "different_frame_hashes" in comparison:
+                            self.assertEqual(comparison["different_frame_hashes"], 0)
+                        else:
+                            self.assertGreater(comparison["samples"], 0)
+                            self.assertGreaterEqual(comparison["different_samples"], 0)
+                            self.assertLessEqual(comparison["different_samples"], comparison["samples"])
+                            self.assertGreaterEqual(comparison["maximum_error"], 0)
+                            self.assertGreaterEqual(comparison["rmse"], 0)
+                            self.assertLessEqual(comparison["rmse"], comparison["maximum_error"])
                         self.assertRegex(comparison["separate_output_sha256"][engine], r"^[0-9a-f]{64}$")
                     else:
                         self.assertRegex(row["output_md5"], r"^[0-9a-f]{32}$")

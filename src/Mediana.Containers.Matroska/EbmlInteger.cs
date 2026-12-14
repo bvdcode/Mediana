@@ -7,6 +7,8 @@ namespace Mediana.Containers.Matroska
 {
     internal static class EbmlInteger
     {
+        public static int GetWidth(byte firstByte) => BitOperations.LeadingZeroCount((uint)firstByte) - 23;
+
         public static EbmlVint ReadVint(ReadOnlySpan<byte> source, int maximumWidth = 8)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(maximumWidth, 1);
@@ -15,7 +17,7 @@ namespace Mediana.Containers.Matroska
             {
                 throw new EndOfStreamException("The EBML variable integer is truncated.");
             }
-            int width = BitOperations.LeadingZeroCount((uint)source[0]) - 23;
+            int width = GetWidth(source[0]);
             if (width > maximumWidth)
             {
                 throw new InvalidDataException("The EBML variable integer exceeds its permitted width.");

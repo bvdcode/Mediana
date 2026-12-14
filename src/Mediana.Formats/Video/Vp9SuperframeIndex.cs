@@ -9,7 +9,20 @@ namespace Mediana.Formats.Video
         public const int MaximumFrames = 8;
         public const int MaximumIndexBytes = 2 + MaximumFrames * sizeof(uint);
 
-        internal static bool HasIndexMarker(ReadOnlySpan<byte> tail) => !tail.IsEmpty && (tail[^1] & 0xe0) == 0xc0;
+        internal static bool HasIndexMarker(ReadOnlySpan<byte> tail) => !tail.IsEmpty && GetIndexLength(tail[^1]) != 0;
+
+        /// <summary>Number of trailing bytes to inspect for a possible superframe index, or zero for a plain frame.
+        /// The leading marker and member sizes still require validation by Read.</summary>
+        public static int GetIndexLength(byte lastByte)
+        {
+            if ((lastByte & 0xe0) != 0xc0)
+            {
+                return 0;
+            }
+            int members = (lastByte & 7) + 1;
+            int width = ((lastByte >> 3) & 3) + 1;
+            return 2 + members * width;
+        }
 
         internal static int ReadMemberSize(ReadOnlySpan<byte> index, int member)
         {
@@ -32,9 +45,9 @@ namespace Mediana.Formats.Video
             if (packetLength <= 0 || tail.IsEmpty) { throw new InvalidDataException("A VP9 packet must contain a coded frame."); }
             if (frames.Length < MaximumFrames) { throw new ArgumentException("VP9 superframe indexing requires eight range slots.", nameof(frames)); }
             byte marker = tail[^1];
-            if (!HasIndexMarker(tail)) { frames[0] = 0..packetLength; return 1; }
-            int count = (marker & 7) + 1, bytes = ((marker >> 3) & 3) + 1, indexLength = 2 + count * bytes;
-            if (indexLength > packetLength) { frames[0] = 0..packetLength; return 1; }
+            int indexLength = GetIndexLength(marker);
+            int count = (marker & 7) + 1;
+            if (indexLength == 0 || indexLength > packetLength) { frames[0] = 0..packetLength; return 1; }
             if (tail.Length < indexLength) { throw new ArgumentException("The VP9 packet tail does not contain its complete superframe index.", nameof(tail)); }
             ReadOnlySpan<byte> index = tail[^indexLength..];
             if (index[0] != marker) { frames[0] = 0..packetLength; return 1; }

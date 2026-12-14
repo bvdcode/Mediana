@@ -7,6 +7,7 @@ namespace Mediana.Containers.Matroska
     {
         public MatroskaTrack Track { get; } = track;
         public MatroskaIndexTable<MatroskaTrackBlock> Blocks { get; } = new(budget);
+        public MatroskaIndexTable<long> HiddenPackets { get; } = new(budget);
         public long PacketCount { get; set; }
         public long PayloadBytes { get; set; }
         public ulong BlockAdditionLimit { get; set; } = track.MaximumBlockAdditionId;

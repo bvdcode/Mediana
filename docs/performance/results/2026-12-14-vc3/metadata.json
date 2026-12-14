@@ -1,0 +1,29 @@
+{
+  "source_revision": "f66f2994cb5e446660c4ec0c788fa16b04fe7001",
+  "executable_sha256": "4dd5c7f5737150366ac1177aeb4e0784473307c2953b50dd760cec3d90926b68",
+  "target": "Linux x64 Release Native AOT",
+  "sdk": "11.0.100",
+  "cpu_model": "Intel Core i5-12450H",
+  "logical_cpus": [
+    4
+  ],
+  "input_storage": "tmpfs",
+  "reference": "FFmpeg 6.1.1 DNxHD/DNxHR",
+  "reference_decode_threads": 1,
+  "reference_output_threads": 1,
+  "process_repetitions": 3,
+  "run_orders": [
+    [
+      "alternative",
+      "mediana"
+    ],
+    [
+      "mediana",
+      "alternative"
+    ],
+    [
+      "alternative",
+      "mediana"
+    ]
+  ]
+}

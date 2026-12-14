@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Managed elementary VC-3 stream reader for DNxHD and DNxHR.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mediana.Containers/Mediana.Containers.csproj" />
+    <ProjectReference Include="../Mediana.Formats/Mediana.Formats.csproj" />
+  </ItemGroup>
+</Project>

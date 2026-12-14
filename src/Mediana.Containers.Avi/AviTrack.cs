@@ -34,6 +34,7 @@ namespace Mediana.Containers.Avi
         public long Time { get; private set; } = start;
         public long PayloadBytes { get; private set; }
         public long Cursor { get; set; }
+        public bool ChunkHeadersVerified { get; set; }
         public bool IndexPackets { get; private set; } = true;
         public AviPacketIndex Packets { get; private set; } = packets;
         public AviChunk? Index { get; set; }

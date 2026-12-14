@@ -1,7 +1,7 @@
 id,section,name,variant,kind,extensions,tier,specs,notes
 mp4-classic,Multimedia containers,MP4 / ISO BMFF,Non-fragmented files,container,.mp4 .m4a .m4v,A,iso-bmff,"Indexed input and faststart output for AVC, HEVC, AV1, AAC and ALAC. Additional input includes integer and float PCM."
 mp4-fragmented,Multimedia containers,MP4 / ISO BMFF,Fragmented files,container,.mp4 .m4s,A,iso-bmff,"Indexed fragment input and encoded AVC, HEVC, AV1 and AAC fragment output. [API](../mp4-fragmented-input.md)."
-mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Indexed PCM and G.711 reading plus ProRes 422 Standard movie writing.
+mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Indexed PCM and G.711 reading and DNxHD/DNxHR decoding. ProRes 422 Standard movie writing. [VC-3 API](../vc3.md).
 3gp,Multimedia containers,3GPP,3GP / 3G2 files,container,.3gp .3g2,B,iso-bmff;discovery,Validate their brands and track mappings independently of MP4.
 matroska-indexed,Multimedia containers,Matroska,Indexed file presentation,container,.mkv .mka .mks,A,matroska,Indexed coded packets with native BlockAdditional side data and track mappings. FFV1 input in native and Video for Windows mappings. Indexed output for one FFV1 v3 track. [API](../matroska-ebml.md).
 matroska-live,Multimedia containers,Matroska,Live / unknown-size stream,container,.mkv,B,matroska,
@@ -56,6 +56,7 @@ av1-annexb,Elementary streams and packet representations,AV1,Annex B framing,fra
 mpeg1-elementary,Elementary streams and packet representations,MPEG-1 Video,ISO/IEC 11172-2 elementary byte stream,framing,.m1v,B,mpeg-video,Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps.
 mpeg2-elementary,Elementary streams and packet representations,MPEG-2 Video,H.262 elementary byte stream,framing,.m2v,B,mpeg-video,Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps.
 ivf,Elementary streams and packet representations,IVF,Framed VP8/VP9/AV1 video,framing,.ivf,B,ivf,Forward-only version-zero input with native presentation timestamps and in-band AV1 sequence configuration. [API](../../src/Mediana.Containers.Ivf/README.md).
+vc3-elementary,Elementary streams and packet representations,VC-3,DNxHD and DNxHR coding units,framing,.vc3 .dnxhd .dnxhr,C,vc3,Forward-only pictures with profile-defined or explicit size and optional caller-provided frame rate. [API](../vc3.md).
 aac-adts,Elementary streams and packet representations,AAC,ADTS framing,framing,.aac .adts,A,mpeg-audio,Standalone single-block streaming reader; CRC verification and multiple-block separation remain open.
 aac-adif,Elementary streams and packet representations,AAC,ADIF framing,framing,.aac,C,mpeg-audio,
 aac-latm,Elementary streams and packet representations,AAC,LATM / LOAS framing,framing,.latm .loas,B,mpeg-audio,
@@ -247,8 +248,8 @@ vp7,"AV1, AV2 and VPx video",VP7,Legacy video,video-codec,,C,discovery,
 avs-family,MPEG and other inter-frame video,AVS,AVS1 / AVS2 / AVS3 families,video-codec,,C,discovery,These are separate standards; split them before implementation.
 prores-422,"Intra-frame, lossless and raw video",ProRes,422 Proxy/LT/standard/HQ,video-codec,,B,prores,Managed 10-bit progressive and field-interleaved decoding and progressive Standard encoding. [API](../prores.md).
 prores-4444,"Intra-frame, lossless and raw video",ProRes,4444 / 4444 XQ with alpha,video-codec,,B,prores,
-dnxhd,"Intra-frame, lossless and raw video",DNxHD,HD editing profiles,video-codec,,C,mxf;discovery,
-dnxhr,"Intra-frame, lossless and raw video",DNxHR,Resolution-independent profiles,video-codec,,C,mxf;discovery,
+dnxhd,"Intra-frame, lossless and raw video",DNxHD,HD editing profiles,video-codec,,C,vc3;mxf,Managed VC-3 decoding in MOV and elementary streams. Indexed MOV seeks and adaptive macroblocks. [API](../vc3.md).
+dnxhr,"Intra-frame, lossless and raw video",DNxHR,Resolution-independent profiles,video-codec,,C,vc3;mxf,Managed 8-bit to 12-bit VC-3 decoding in MOV and elementary streams with native planar output. [API](../vc3.md).
 dv,"Intra-frame, lossless and raw video",DV,DV25 / DV50 / DV100,video-codec,.avi,C,discovery,Managed 625/50 and 525/60 DV25 Type-2 AVI decoding and indexed seeking. [API](../dv.md).
 ffv1-v1,"Intra-frame, lossless and raw video",FFV1,Version 1 archival coding,video-codec,,B,ffv1,
 ffv1-v3,"Intra-frame, lossless and raw video",FFV1,"Version 3, slices and integrity checks",video-codec,,B,ffv1,Managed 8-bit planar YUV decoding and progressive intra-only encoding with checksummed slices. [API](../matroska-ebml.md#ffv1-video).

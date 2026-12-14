@@ -147,7 +147,27 @@ Register `MpegTsReaderFactory` and `MpegPsReaderFactory` from
 `Mediana.Containers.Asf` with `MediaEngineBuilder.AddContainer`.
 The factories recognize content on known-length random-access sources.
 
-MPEG-PS opening indexes complete MPEG-1 and MPEG-2 pictures and MPEG Layer II
+For a metadata probe or an early preview, select progressive opening when
+registering the MPEG readers.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new MpegTsReaderFactory(MpegSystemsReadMode.Progressive))
+    .AddContainer(new MpegPsReaderFactory(MpegSystemsReadMode.Progressive))
+    .AddVideoDecoder(new H264AnnexBDecoderFactory())
+    .AddVideoDecoder(new Mpeg2DecoderFactory())
+    .Build();
+```
+
+Progressive opening discovers tracks from the opening data and reads PES
+payloads on demand. A video selection can start before the first audio packet.
+For a TS probe, `StreamDiscoveryBytes` controls how far to look for additional
+announced tracks after finding media. A PS probe discovers streams in the
+opening batch. Later additions, whole-file duration, packet totals and indexed
+seeking require complete opening. A damaged tail may surface during subsequent
+reads. The default constructors select `MpegSystemsReadMode.Complete`.
+
+Complete MPEG-PS opening indexes MPEG-1 and MPEG-2 pictures and MPEG Layer II
 frames, including frames split across PES packets. The reader builds the index
 during a forward scan even when a video PES packet omits its length. Subsequent
 seeks reuse the index. See [clocked playback](playback.md) for synchronized presentation.
