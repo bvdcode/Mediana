@@ -272,7 +272,7 @@ inconsistent fixed lengths, truncated headers and frames extending outside the
 block are rejected. Frame bytes and header bytes have independent supplied limits.
 
 The block reader uses 3,328 bytes for a 256-byte input cache and frame ranges,
-plus up to 20 bytes for a split audio prefix. It allocates no complete encoded
+plus up to 20 bytes for a split codec prefix. It allocates no complete encoded
 frame during framing. The current ranges remain
 available until the next read; failure or cancellation makes an incomplete layout
 unavailable. Operations, range access and disposal are sequential, and the source
@@ -311,8 +311,9 @@ configuration snapshots when constructing the public reader.
 CRCs on metadata masters being read are verified in 4 KiB chunks using IEEE
 CRC-32 and little-endian stored values. A present parent CRC reads all covered
 bytes, including deferred payloads. CRC must be the first child and contain four
-bytes. The metadata reader uses a 4 KiB scratch buffer and a 12-byte header
-window, extended to at most 28 bytes during audio indexing. Longer text uses
+bytes. The metadata reader uses a 4 KiB scratch buffer and space for a
+12-byte EBML header. Cluster reads initially request the common block framing
+and the necessary codec prefix, extending the read for wide EBML sizes. Longer text uses
 a temporary quota-backed buffer.
 Track count, recognized text bytes and traversed metadata elements have supplied
 limits accumulated across that reader's lifetime. Returned strings and metadata
@@ -324,6 +325,18 @@ The index retains physical block order and provides independent per-track packet
 lookup. Native track numbers map to metadata declaration order; they need not be
 contiguous or begin at one. Per-track packet counts and encoded payload byte
 totals exclude lace headers.
+
+When Tracks precedes the first Cluster, opening indexes blocks during
+Segment traversal. Unknown-sized Clusters end at the next schema boundary.
+Explicit checksum verification may require additional reads of the covered
+data. With late Tracks, the reader revisits only the earlier Cluster region
+once the declarations are available.
+
+The reader extracts VP8 and VP9 visibility from each frame while its block
+prefix is available. For VP9 it checks the trailing marker and reads the
+candidate superframe index and member flags when present. Only hidden packet
+numbers occupy extra index entries, charged to `MaxIndexBytes`. Building the
+display timeline makes no further source reads.
 
 The block pass also builds exact audio sample counts. The element header
 window supplies block framing and the beginning of the first packet. Longer

@@ -5,9 +5,9 @@ OpenDML `AVIX` continuations. `AviReaderFactory` identifies content by its RIFF
 signature; filenames do not select the reader. Register the factory with
 `MediaEngineBuilder.AddContainer`.
 
-The reader implements `IIndexedPacketTimingReader` and
-`IIndexedPresentationTimingReader` and `IIndexedPacketPrefixReader`. Opening reads stream headers and indexes,
-with allocator-backed packet tables. MJPEG, PCM, Microsoft MPEG-4 v3 and WMV2
+The reader implements `IIndexedPacketTimingReader`,
+`IIndexedPresentationTimingReader` and `IIndexedPacketRangeReader`.
+Opening reads stream headers and indexes into allocator-backed packet tables. MJPEG, PCM, Microsoft MPEG-4 v3 and WMV2
 payload is read only when a packet is requested. MPEG-4 Visual reads bounded picture-header prefixes
 to build its presentation clock. Supported index representations are `idx1`
 with movie-relative or file-relative addresses, OpenDML standard chunk indexes,
@@ -31,6 +31,14 @@ Empty video chunks advance time and extend the previous picture's presentation
 interval without allocating a synthetic picture. Per-track indexed access does
 not alter sequential cursors. Sequential packets retain source interleaving.
 Timing and seek queries read no compressed payload.
+
+`GetPacketSizeAsync` obtains the stored packet size without accessing the
+source. `ReadPacketRangeAtAsync` accepts a byte offset within the logical
+packet, including an MP3 frame split across chunks. It stops at the packet
+end and preserves the sequential cursor. The reader verifies chunk headers
+on access for entries that still require RIFF validation. H.264 opening
+verifies them with the slice prefixes, so subsequent ranges read only
+the requested bytes.
 
 `MJPG` maps to the shared complete-picture `mjpeg` decoder representation. PCM
 uses the existing WAVE configuration and sample decoder. Other compression
@@ -142,6 +150,10 @@ order assigns those intervals to individual pictures. AVI packet clocks remain
 available in decode order. Keyframe selection uses IDR pictures validated
 against opening SPS/PPS and parameter sets carried by the restart packet.
 The indexed source supports elapsed previews and on-demand HLS transcoding.
+For a selected random access candidate, length prefixes let the inspector skip
+slice bodies. Annex B requires scanning the candidate for all start codes.
+The inspector uses bounded windows and reports an inconclusive result when
+the headers cannot be verified.
 
 The [AVC fixtures](../tests/Mediana.Containers.Avi.Tests/Data/h264-fixture.md)
 cover B pictures in four closed GOPs. The first and middle HLS segments are
