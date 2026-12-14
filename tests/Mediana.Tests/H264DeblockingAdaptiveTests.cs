@@ -54,10 +54,10 @@ namespace Mediana.Tests
                     }
                 }
 
-                VerifyDirection(ref context, 8, 6, field, true);
-                VerifyDirection(ref context, 9, 7, field, true);
-                VerifyDirection(ref context, 8, field ? 2 : 3, field, false);
-                VerifyDirection(ref context, 9, field ? 3 : 8, field, false);
+                VerifyDirection(picture, ref context, 8, 6, field, true);
+                VerifyDirection(picture, ref context, 9, 7, field, true);
+                VerifyDirection(picture, ref context, 8, field ? 2 : 3, field, false);
+                VerifyDirection(picture, ref context, 9, field ? 3 : 8, field, false);
             }
         }
 
@@ -88,24 +88,27 @@ namespace Mediana.Tests
             picture.MotionY(H264ReferenceList.L0).Clear();
             H264DeblockingContext context = new(picture, null, null);
             Span<byte> strengths = stackalloc byte[16];
-            context.FillAdaptiveStrengths(2 + parity, parity, field, true, 0, 4, strengths);
+            Span<byte> horizontal = stackalloc byte[16];
+            context.FillAdaptiveStrengths(2 + parity, parity, -1, 16, parity * 16, field, 4, strengths, horizontal);
             Assert.False(strengths[..4].ContainsAnyExcept((byte)1));
             Assert.False(strengths[4..].ContainsAnyExcept((byte)0));
 
-            context.FillAdaptiveStrengths(4 + parity, 2 + parity, field, true, 0, 4, strengths);
+            context.FillAdaptiveStrengths(4 + parity, 2 + parity, -1, 32, parity * 16, field, 4, strengths, horizontal);
             Assert.False(strengths.ContainsAnyExcept((byte)0));
             if (field)
             {
                 picture.ReferenceIndices(H264ReferenceList.L0)[picture.BlockIndex(0, 32, parity * 16)] = 1;
-                context.FillAdaptiveStrengths(4 + parity, 2 + parity, field, true, 0, 4, strengths);
+                context.FillAdaptiveStrengths(4 + parity, 2 + parity, -1, 32, parity * 16, field, 4, strengths, horizontal);
                 Assert.Equal(1, strengths[0]);
                 Assert.Equal(0, strengths[1]);
             }
         }
 
-        private static void VerifyDirection(ref H264DeblockingContext context, int current, int previous, bool field, bool vertical)
+        private static void VerifyDirection(H264Picture picture, ref H264DeblockingContext context, int current, int previous, bool field, bool vertical)
         {
+            (int x, int y) = picture.Grid.Position(current);
             Span<byte> actual = stackalloc byte[16];
+            Span<byte> other = stackalloc byte[16];
             Span<byte> expected = stackalloc byte[16];
             foreach (int step in new[] { 4, 8 })
             {
@@ -113,7 +116,15 @@ namespace Mediana.Tests
                 {
                     actual.Fill(255);
                     expected.Clear();
-                    context.FillAdaptiveStrengths(current, previous, field, vertical, first, step, actual);
+                    int neighbour = first == 0 ? previous : -1;
+                    if (vertical)
+                    {
+                        context.FillAdaptiveStrengths(current, neighbour, -1, x, y, field, step, actual, other);
+                    }
+                    else
+                    {
+                        context.FillAdaptiveStrengths(current, -1, neighbour, x, y, field, step, other, actual);
+                    }
                     for (int edge = first; edge < 16; edge += step)
                     {
                         int prior = edge == 0 ? previous : current;

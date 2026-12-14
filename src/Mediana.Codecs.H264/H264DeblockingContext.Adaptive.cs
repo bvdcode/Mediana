@@ -8,17 +8,32 @@ namespace Mediana.Codecs.H264
 {
     internal ref partial struct H264DeblockingContext
     {
-        public readonly void FillAdaptiveStrengths(int current, int previous, bool field, bool vertical,
-            int firstEdge, int edgeStep, scoped Span<byte> strengths)
+        public readonly void FillAdaptiveStrengths(int current, int left, int top, int x, int y,
+            bool field, int edgeStep, scoped Span<byte> vertical, scoped Span<byte> horizontal)
         {
-            (int x, int y) = picture.Grid.Position(current);
-            (int left, int top) = firstEdge == 0 ? picture.Grid.Position(previous) : (x, y);
-            if (Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian && !picture.HasSwitchingSlices)
+            if (!Vector128.IsHardwareAccelerated || !BitConverter.IsLittleEndian || picture.HasSwitchingSlices)
             {
-                FillAdaptiveMasks(current, previous, picture.BlockIndex(0, x, y), picture.BlockIndex(0, left, top),
-                    field, vertical, firstEdge, edgeStep, strengths);
+                FillScalarDirection(current, left, field, true, edgeStep, vertical);
+                FillScalarDirection(current, top, field, false, edgeStep, horizontal);
                 return;
             }
+
+            int first = y / 4 * stride + x / 4;
+            uint inter = ReadInterMask(first);
+            uint residual = inter == 0 ? 0 : ReadResidualMask(current, first);
+            // The mode grid stores the two fields in consecutive logical macroblock rows.
+            FillAdaptiveMasks(current, left, first, first - 4, field, true, edgeStep,
+                H264DeblockingGrid.Transpose(inter), H264DeblockingGrid.Transpose(residual), vertical);
+            FillAdaptiveMasks(current, top, first, first - (field ? 8 : 4) * stride, field, false,
+                edgeStep, inter, residual, horizontal);
+        }
+
+        private readonly void FillScalarDirection(int current, int previous, bool field, bool vertical,
+            int edgeStep, scoped Span<byte> strengths)
+        {
+            (int x, int y) = picture.Grid.Position(current);
+            int firstEdge = previous < 0 ? edgeStep : 0;
+            (int left, int top) = firstEdge == 0 ? picture.Grid.Position(previous) : (x, y);
             strengths.Clear();
             for (int edge = firstEdge; edge < 16; edge += edgeStep)
             {
@@ -38,15 +53,9 @@ namespace Mediana.Codecs.H264
         }
 
         private readonly void FillAdaptiveMasks(int current, int previous, int first, int previousFirst, bool field,
-            bool vertical, int firstEdge, int edgeStep, scoped Span<byte> strengths)
+            bool vertical, int edgeStep, uint inter, uint residual, scoped Span<byte> strengths)
         {
-            uint inter = ReadInterMask(first);
-            uint residual = inter == 0 ? 0 : ReadResidualMask(current, first);
-            if (vertical)
-            {
-                inter = H264DeblockingGrid.Transpose(inter);
-                residual = H264DeblockingGrid.Transpose(residual);
-            }
+            int firstEdge = previous < 0 ? edgeStep : 0;
             uint motionEdges = FillBoundaryMasks(previous, previousFirst, inter, residual, vertical,
                 firstEdge, edgeStep, field && !vertical, strengths);
             if (motionEdges == 0)
