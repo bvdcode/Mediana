@@ -320,12 +320,13 @@ namespace Mediana.Codecs.H264
         private bool TryWriteInverse8x8(int plane, int x, int y, ReadOnlySpan<byte> prediction,
             int predictionStride, ReadOnlySpan<int> coefficients, int qp)
         {
-            if (SampleBytes != 1 || Layout.MacroblockAdaptiveFrameField || !H264VectorInverse8x8.IsSupported)
+            if (Layout.MacroblockAdaptiveFrameField || !H264VectorInverse8x8.IsSupported)
             {
                 return false;
             }
             (int offset, int stride) = SampleLocation(plane, x, y);
-            if (!H264VectorInverse8x8.TryWrite(coefficients, qp, prediction, predictionStride, Plane(plane)[offset..], stride))
+            if (!H264VectorInverse8x8.TryWrite(coefficients, qp, prediction, predictionStride,
+                Plane(plane)[(offset * SampleBytes)..], stride, MaximumSample))
             {
                 return false;
             }
