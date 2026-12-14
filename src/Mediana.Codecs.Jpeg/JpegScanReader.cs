@@ -113,6 +113,7 @@ namespace Mediana.Codecs.Jpeg
             Span<int> predictors = stackalloc int[4];
             predictors.Clear();
             Span<int> coefficients = stackalloc int[64];
+            JpegInverseTransform transform = new(stackalloc double[JpegInverseTransform.WorkspaceSize]);
             int restart = 0;
             int endOfBands = 0;
             int total = checked(columns * rows);
@@ -164,11 +165,11 @@ namespace Mediana.Codecs.Jpeg
                                 Span<byte> output = component.Samples.Span[(blockY * size * component.SampleStride + blockX * size)..];
                                 if (hasAc)
                                 {
-                                    JpegReducedTransform.Write(coefficients, quantization, output, component.SampleStride, component.Reduction);
+                                    transform.Write(coefficients, quantization, output, component.SampleStride, component.Reduction);
                                 }
                                 else
                                 {
-                                    JpegReducedTransform.WriteConstant(predictors[i] * quantization[0], output, component.SampleStride, size);
+                                    JpegInverseTransform.WriteConstant(predictors[i] * quantization[0], output, component.SampleStride, size);
                                 }
                             }
                         }

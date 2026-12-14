@@ -11,6 +11,7 @@ namespace Mediana.Tests
         public void SparseAndDenseBlocksMatchFullPrecisionDefinitionIncludingWideTables()
         {
             const int stride = 11;
+            JpegInverseTransform transform = new(stackalloc double[JpegInverseTransform.WorkspaceSize]);
             int[] values = new int[64];
             int[] quantization = new int[64];
             byte[] result = new byte[stride * 8];
@@ -26,7 +27,7 @@ namespace Mediana.Tests
                 }
                 values[0] = random.Next(-2048, 2048);
                 Reference(values, quantization, expected, stride);
-                JpegInverseTransform.Write(values, quantization, result, stride);
+                transform.Write(values, quantization, result, stride);
                 Assert.Equal(expected, result);
             }
         }
@@ -34,6 +35,7 @@ namespace Mediana.Tests
         [Fact]
         public void SymmetricFrequenciesAtHalfPixelBoundariesRoundLikeTheFullTransform()
         {
+            JpegInverseTransform transform = new(stackalloc double[JpegInverseTransform.WorkspaceSize]);
             int[] values = new int[64];
             int[] quantization = Enumerable.Repeat(1, 64).ToArray();
             byte[] result = new byte[64];
@@ -45,10 +47,61 @@ namespace Mediana.Tests
                     values[0] = dc;
                     values[frequency] = 4;
                     Reference(values, quantization, expected, 8);
-                    JpegInverseTransform.Write(values, quantization, result, 8);
+                    transform.Write(values, quantization, result, 8);
                     Assert.Equal(expected, result);
                 }
                 values[frequency] = 0;
+            }
+        }
+
+        [Fact]
+        public void EveryFrequencyMatchesTheDefinitionAfterReusingTheSameWorkspace()
+        {
+            const int stride = 13;
+            Span<double> scratch = stackalloc double[JpegInverseTransform.WorkspaceSize];
+            JpegInverseTransform transform = new(scratch);
+            int[] quantization = Enumerable.Repeat(1, 64).ToArray();
+            int[] values = new int[64];
+            byte[] result = Enumerable.Repeat((byte)211, stride * 7 + 8).ToArray();
+            byte[] expected = (byte[])result.Clone();
+            foreach (int amplitude in new[] { 1, -4, 17, -127, 1023, -1023 })
+            {
+                for (int frequency = 63; frequency > 0; frequency--)
+                {
+                    scratch.Fill(double.NaN);
+                    values[frequency] = amplitude;
+                    Reference(values, quantization, expected, stride);
+                    transform.Write(values, quantization, result, stride);
+                    Assert.Equal(expected, result);
+                    values[frequency] = 0;
+                }
+            }
+        }
+
+        [Fact]
+        public void DenseBlocksWithMaximumQuantizationSaturateWithoutWrapping()
+        {
+            JpegInverseTransform transform = new(stackalloc double[JpegInverseTransform.WorkspaceSize]);
+            int[] quantization = Enumerable.Repeat(65535, 64).ToArray();
+            int[] values = new int[64];
+            byte[] result = new byte[64];
+            byte[] expected = new byte[64];
+            for (int pixel = 0; pixel < 64; pixel++)
+            {
+                for (int k = 0; k < 64; k++)
+                {
+                    double x = JpegTransform.Basis[(pixel % 8) * 8 + k % 8];
+                    double y = JpegTransform.Basis[(pixel / 8) * 8 + k / 8];
+                    values[k] = Math.Sign(x * y) * 1023;
+                }
+                values[0] = 2047;
+                for (int sign = 0; sign < 2; sign++)
+                {
+                    Reference(values, quantization, expected, 8);
+                    transform.Write(values, quantization, result, 8);
+                    Assert.Equal(expected, result);
+                    for (int k = 0; k < 64; k++) { values[k] = -values[k]; }
+                }
             }
         }
 

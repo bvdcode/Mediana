@@ -5,23 +5,21 @@ using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.Jpeg
 {
-    internal static class JpegReducedTransform
+    internal readonly ref partial struct JpegInverseTransform
     {
         private static readonly double[] Half = Basis(2);
         private static readonly double[] Quarter = Basis(4);
 
-        internal static void Write(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
+        internal void Write(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
             Span<byte> output, int stride, int reduction)
         {
             if (reduction == 1)
             {
-                JpegInverseTransform.Write(coefficients, quantization, output, stride);
+                Write(coefficients, quantization, output, stride);
                 return;
             }
             int size = 8 / reduction;
-            bool dcOnly = true;
-            for (int i = 1; i < 64; i++) { dcOnly &= coefficients[i] == 0; }
-            if (reduction == 8 || dcOnly)
+            if (reduction == 8 || !coefficients[1..64].ContainsAnyExcept(0))
             {
                 WriteConstant(coefficients[0] * quantization[0], output, stride, size);
                 return;
@@ -32,7 +30,7 @@ namespace Mediana.Codecs.Jpeg
                 4 => Quarter,
                 _ => throw new ArgumentOutOfRangeException(nameof(reduction))
             };
-            Span<double> intermediate = stackalloc double[32];
+            Span<double> intermediate = workspace;
             for (int v = 0; v < 8; v++)
             {
                 for (int x = 0; x < size; x++)
