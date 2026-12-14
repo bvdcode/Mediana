@@ -69,7 +69,7 @@ namespace Mediana.Codecs.H264
             }
             H264SequenceParameterSet sequence = header.Sequence;
             if (!picture.HasSwitchingSlices && sequence.FrameMbsOnly && sequence.ChromaFormat == 1 &&
-                sequence.LumaBitDepth == 8 && sequence.ChromaBitDepth == 8)
+                sequence.LumaBitDepth == sequence.ChromaBitDepth)
             {
                 ApplyProgressive420(picture, header, endMacroblock, firstFilterable, ref context, cancellationToken);
                 return;
