@@ -10,7 +10,7 @@ namespace Mediana.Codecs.H264
     internal partial class H264CabacDecoder
     {
         internal int ReadLinearBlock(ref H264BitReader bits, Span<H264CabacContext> contexts, int coded,
-            int significant, int last, int level, int continuationLimit, scoped Span<int> coefficients)
+            int significant, int last, int level, int continuationLimit, scoped Span<int> coefficients, int coefficientBits)
         {
             EnsureActive();
             int currentRange = range;
@@ -54,7 +54,7 @@ namespace Mediana.Codecs.H264
                     index = 31 - BitOperations.TrailingZeroCount(positions);
                     positions &= positions - 1;
                     coefficients[index] = ReadPreparedLevel(ref bits, ref currentRange, ref currentDistance,
-                        levels, ref first, ref continuation, continuationLimit + 5);
+                        levels, ref first, ref continuation, continuationLimit + 5, coefficientBits);
                 }
                 while (positions != 0);
                 return total;

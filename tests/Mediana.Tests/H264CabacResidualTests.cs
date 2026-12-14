@@ -8,24 +8,50 @@ namespace Mediana.Tests
     public class H264CabacResidualTests
     {
         [Theory]
-        [InlineData(-131072)]
-        [InlineData(131071)]
-        public async Task TenBitCoefficientsUseTheExtendedMagnitudeRange(int value)
+        [InlineData(8)]
+        [InlineData(9)]
+        [InlineData(10)]
+        [InlineData(12)]
+        [InlineData(14)]
+        public async Task LinearAndMappedBlocksEnforceSignedCoefficientPrecision(int bitDepth)
         {
             (H264Configuration configuration, byte[] nal) = await H264TestInput.ReadSliceAsync(Mp4TestData.PathFor("avc-aac.mp4"), 0);
             H264BitReader headerBits = H264Nal.Payload(nal, H264Nal.Type(nal));
             H264SliceHeader header = H264SliceHeaderReader.Read(ref headerBits, configuration, nal[0]);
-            byte[] states = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "H264", "cabac-intra-contexts.bin"));
-            H264CabacResidualWriter writer = new(header.Qp, states);
-            int[] coefficients = new int[16];
-            coefficients[7] = value;
-            writer.Write(2, 0, coefficients);
-            H264BitReader bits = new(writer.Finish());
-            H264CabacReader reader = new(ref bits, header);
-            int[] actual = new int[16];
-            Assert.Equal(1, H264CabacResidual.Read(ref bits, reader, H264ResidualCategory.Luma4x4, 0, actual, 10));
-            Assert.Equal(coefficients, actual);
-            Assert.True(reader.Termination(ref bits));
+            string root = Path.Combine(AppContext.BaseDirectory, "Data", "H264");
+            byte[] states = await File.ReadAllBytesAsync(Path.Combine(root, "cabac-intra-contexts.bin"));
+            byte[] largeStates = await File.ReadAllBytesAsync(Path.Combine(root, "cabac-8x8-contexts.bin"));
+            byte[] mapping = await File.ReadAllBytesAsync(Path.Combine(root, "cabac-8x8-mapping.bin"));
+            int bound = 1 << (bitDepth + 7);
+            foreach ((H264ResidualCategory category, int size) in new[]
+            {
+                (H264ResidualCategory.Luma4x4, 16),
+                (H264ResidualCategory.Luma8x8, 64)
+            })
+            {
+                int[] coefficients = new int[size];
+                coefficients[0] = -bound;
+                coefficients[7] = -1;
+                coefficients[^1] = bound - 1;
+                Assert.Equal(coefficients, DecodeBlock(coefficients, category));
+                coefficients[0] = -bound - 1;
+                Assert.Throws<InvalidDataException>(() => DecodeBlock(coefficients, category));
+                coefficients[0] = bound;
+                Assert.Throws<InvalidDataException>(() => DecodeBlock(coefficients, category));
+            }
+
+            int[] DecodeBlock(int[] coefficients, H264ResidualCategory category)
+            {
+                H264CabacResidualWriter writer = new(header.Qp, states);
+                writer.Initialize8x8(largeStates);
+                writer.Write((int)category, 0, coefficients, mapping);
+                H264BitReader bits = new(writer.Finish());
+                H264CabacReader reader = new(ref bits, header);
+                int[] actual = new int[coefficients.Length];
+                Assert.Equal(3, H264CabacResidual.Read(ref bits, reader, category, 0, actual, bitDepth));
+                Assert.True(reader.Termination(ref bits));
+                return actual;
+            }
         }
 
         [Theory]
