@@ -178,33 +178,38 @@ namespace Mediana.Codecs.H264
             ByteTranspose8x8.WriteColumns(pixels, position - 4, stride, first, second, third, fourth);
         }
 
-        public static H264DeblockingSamples ReadHorizontal(ReadOnlySpan<short> pixels, int position, int stride)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static H264DeblockingSamples ReadHorizontal(ReadOnlySpan<short> pixels, int position, int stride, bool chroma)
         {
             ref short start = ref MemoryMarshal.GetReference(pixels);
             return new()
             {
-                P3 = Vector128.LoadUnsafe(ref start, (nuint)(position - 4 * stride)),
-                P2 = Vector128.LoadUnsafe(ref start, (nuint)(position - 3 * stride)),
+                P3 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position - 4 * stride)),
+                P2 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position - 3 * stride)),
                 P1 = Vector128.LoadUnsafe(ref start, (nuint)(position - 2 * stride)),
                 P0 = Vector128.LoadUnsafe(ref start, (nuint)(position - stride)),
                 Q0 = Vector128.LoadUnsafe(ref start, (nuint)position),
                 Q1 = Vector128.LoadUnsafe(ref start, (nuint)(position + stride)),
-                Q2 = Vector128.LoadUnsafe(ref start, (nuint)(position + 2 * stride)),
-                Q3 = Vector128.LoadUnsafe(ref start, (nuint)(position + 3 * stride))
+                Q2 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position + 2 * stride)),
+                Q3 = chroma ? default : Vector128.LoadUnsafe(ref start, (nuint)(position + 3 * stride))
             };
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void WriteHorizontal(Span<short> pixels, int position, int stride, in H264DeblockingSamples samples,
-            int maximum)
+            int maximum, bool chroma)
         {
             ref short start = ref MemoryMarshal.GetReference(pixels);
             Vector128<short> upper = Vector128.Create((short)maximum);
-            samples.P2.StoreUnsafe(ref start, (nuint)(position - 3 * stride));
-            samples.P1.StoreUnsafe(ref start, (nuint)(position - 2 * stride));
             Vector128.Min(Vector128.Max(samples.P0, Vector128<short>.Zero), upper).StoreUnsafe(ref start, (nuint)(position - stride));
             Vector128.Min(Vector128.Max(samples.Q0, Vector128<short>.Zero), upper).StoreUnsafe(ref start, (nuint)position);
-            samples.Q1.StoreUnsafe(ref start, (nuint)(position + stride));
-            samples.Q2.StoreUnsafe(ref start, (nuint)(position + 2 * stride));
+            if (!chroma)
+            {
+                samples.P2.StoreUnsafe(ref start, (nuint)(position - 3 * stride));
+                samples.P1.StoreUnsafe(ref start, (nuint)(position - 2 * stride));
+                samples.Q1.StoreUnsafe(ref start, (nuint)(position + stride));
+                samples.Q2.StoreUnsafe(ref start, (nuint)(position + 2 * stride));
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

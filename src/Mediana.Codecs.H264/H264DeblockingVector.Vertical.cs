@@ -10,14 +10,16 @@ namespace Mediana.Codecs.H264
 {
     internal static partial class H264DeblockingVector
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static H264DeblockingSamples ReadVertical(ReadOnlySpan<short> pixels, int position, int stride)
         {
             int left = position - 4;
             ReadOnlySpan<short> block = pixels.Slice(left, checked(7 * stride + 8));
-            H264DeblockingSamples rows = ReadHorizontal(block, 4 * stride, stride);
+            H264DeblockingSamples rows = ReadHorizontal(block, 4 * stride, stride, chroma: false);
             return Transpose(rows);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void WriteVertical(Span<short> pixels, int position, int stride, H264DeblockingSamples samples, int maximum)
         {
             Vector128<short> upper = Vector128.Create((short)maximum);

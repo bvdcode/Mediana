@@ -47,6 +47,21 @@ namespace Mediana.Codecs.H264
                 return;
             }
             Span<short> surface = MemoryMarshal.Cast<ushort, short>(pixels);
+            // Specialize the whole edge loop. Chroma uses four taps and updates only P0 and Q0.
+            if (chroma)
+            {
+                ApplyWide(surface, start, stride, vertical, true, segmentLength, strengths, thresholds, maximum);
+            }
+            else
+            {
+                ApplyWide(surface, start, stride, vertical, false, segmentLength, strengths, thresholds, maximum);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ApplyWide(Span<short> surface, int start, int stride, bool vertical, bool chroma,
+            int segmentLength, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds, int maximum)
+        {
             int size = 4 * segmentLength;
             for (int offset = 0; offset < size; offset += 8)
             {
@@ -55,7 +70,7 @@ namespace Mediana.Codecs.H264
                 int position = start + offset * (vertical ? stride : 1);
                 H264DeblockingSamples samples = vertical
                     ? H264DeblockingVector.ReadVertical(surface, position, stride)
-                    : H264DeblockingVector.ReadHorizontal(surface, position, stride);
+                    : H264DeblockingVector.ReadHorizontal(surface, position, stride, chroma);
                 if (H264DeblockingVector.Filter(ref samples, boundary, clipping, thresholds, chroma))
                 {
                     if (vertical)
@@ -64,7 +79,7 @@ namespace Mediana.Codecs.H264
                     }
                     else
                     {
-                        H264DeblockingVector.WriteHorizontal(surface, position, stride, samples, maximum);
+                        H264DeblockingVector.WriteHorizontal(surface, position, stride, samples, maximum, chroma);
                     }
                 }
             }
