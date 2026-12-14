@@ -82,6 +82,28 @@ namespace Mediana.Codecs.Hevc.Tests
                 Assert.Equal(CodecOutputStatus.EndOfStream, decoder.Receive().Status);
                 decoder.Reset();
             }
+            if (inBand)
+            {
+                using MediaBuffer slices = buffer.Slice((int)parameters.Length, (int)(picture.Length - parameters.Length));
+                using MediaPacket irap = new(stream.StreamIndex, slices, timestamp, isKeyFrame: false);
+                VerifyPictureReset(Assert.IsType<HevcDecoder>(decoder), packet, irap, expected);
+            }
+        }
+
+        private static void VerifyPictureReset(HevcDecoder decoder, MediaPacket configured, MediaPacket irap, VideoFrame expected)
+        {
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(configured));
+            decoder.ResetPictures();
+            Assert.Equal(CodecOutputStatus.InputRequired, decoder.Receive().Status);
+            Assert.True(decoder.PrepareRestart(irap, default));
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(irap));
+            decoder.CompleteInput();
+            using VideoFrame restarted = decoder.Receive().Value;
+            Assert.True(expected.Data.Span.SequenceEqual(restarted.Data.Span));
+            Assert.Equal(CodecOutputStatus.EndOfStream, decoder.Receive().Status);
+
+            decoder.Reset();
+            Assert.Throws<InvalidDataException>(() => decoder.TrySend(irap));
         }
 
         [Fact]

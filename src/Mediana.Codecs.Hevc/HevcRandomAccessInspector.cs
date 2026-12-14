@@ -25,9 +25,7 @@ namespace Mediana.Codecs.Hevc
         {
             ArgumentNullException.ThrowIfNull(packet);
             if (packet.StreamIndex != streamIndex) { throw new ArgumentException("The packet belongs to another HEVC stream.", nameof(packet)); }
-            HevcAccessUnit unit = HevcAccessUnitReader.Read(packet.Data, configuration, options, cancellationToken);
-            if (unit.Slices.Count == 0 || unit.Slices[0].NalType is < 16 or > 21) { return false; }
-            HevcSliceHeaders.Partition(unit.Slices); return true;
+            return HevcAccessUnitReader.Read(packet.Data, configuration, options, cancellationToken).IsRandomAccess();
         }
     }
 }

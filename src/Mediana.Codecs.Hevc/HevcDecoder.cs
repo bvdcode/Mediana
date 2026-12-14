@@ -8,7 +8,8 @@ using Mediana.Core.Video;
 namespace Mediana.Codecs.Hevc
 {
     internal class HevcDecoder(int streamIndex, HevcConfiguration initialConfiguration, HevcDecoderOptions options,
-        MediaBufferAllocator allocator, VideoColorDescription? color, VideoAspectRatioDescription? aspect) : IMediaCodec<MediaPacket, VideoFrame>
+        MediaBufferAllocator allocator, VideoColorDescription? color, VideoAspectRatioDescription? aspect)
+        : IMediaCodec<MediaPacket, VideoFrame>, ILiveVideoRestart
     {
         private readonly HevcConfiguration originalConfiguration = initialConfiguration;
         private HevcConfiguration configuration = initialConfiguration;
@@ -147,13 +148,35 @@ namespace Mediana.Codecs.Hevc
             finally { Finish(completed); }
         }
 
-        public void Reset()
+        public bool PrepareRestart(MediaPacket packet, CancellationToken cancellationToken)
+        {
+            Enter();
+            try
+            {
+                EnsureAvailable();
+                if (packet.StreamIndex != streamIndex)
+                {
+                    throw new ArgumentException("The packet belongs to another stream.", nameof(packet));
+                }
+                HevcAccessUnit unit = HevcAccessUnitReader.Read(packet.Data, configuration, options, cancellationToken);
+                if (unit.IsRandomAccess()) { return true; }
+                configuration = unit.Configuration;
+                return false;
+            }
+            finally { Volatile.Write(ref busy, 0); }
+        }
+
+        public void Reset() => Reset(resetConfiguration: true);
+        public void ResetPictures() => Reset(resetConfiguration: false);
+
+        private void Reset(bool resetConfiguration)
         {
             Enter();
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                ReleaseState(); references = new(); frames = new(); configuration = originalConfiguration;
+                ReleaseState(); references = new(); frames = new();
+                if (resetConfiguration) { configuration = originalConfiguration; }
                 orderCounter = null; firstPicture = true; noRaslOutput = false;
                 inputCompleted = false; endStream = false; faulted = false;
             }

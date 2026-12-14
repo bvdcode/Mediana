@@ -73,7 +73,37 @@ namespace Mediana.Codecs.Hevc.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
-        private static async Task<string> PacketizeAsync(string path, bool inBand, List<byte[]> packets, List<MediaTimestamp> times)
+        [Fact]
+        public async Task LiveStartUsesSeparateParameterPacketsBeforeTheFirstIrap()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "main8");
+            List<byte[]> packets = [];
+            List<MediaTimestamp> times = [];
+            string sdp = await PacketizeAsync(path, true, packets, times, separateParameters: true);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
+            using TcpListener listener = new(IPAddress.Loopback, 0);
+            listener.Start();
+            Task server = RtspTestPeer.ServeAsync(listener, RtspTransport.InterleavedTcp, "video", sdp, packets,
+                timeout.Token, sendGoodbye: true);
+            Uri uri = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/camera");
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            MediaEngine engine = new MediaEngineBuilder().AddVideoDecoder(new HevcDecoderFactory()).Build();
+            await using (LivePlaybackSession live = engine.ConnectLivePlayback(
+                async (memory, token) => await RtspReader.OpenAsync(uri, memory, cancellationToken: token),
+                allocator, reconnect: new() { MaxRetries = 0, ReconnectOnEnd = false }))
+            {
+                await live.Completion.WaitAsync(timeout.Token);
+                Assert.True(live.Statistics.SkippedVideoPackets > 0);
+                Assert.Equal(times.Count, live.Statistics.DecodedFrames);
+                using VideoFrame frame = Assert.IsType<VideoFrame>(live.TakeLatest());
+                Assert.Equal(times.Max(), frame.Timestamp);
+            }
+            await server;
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static async Task<string> PacketizeAsync(string path, bool inBand, List<byte[]> packets, List<MediaTimestamp> times,
+            bool separateParameters = false)
         {
             MediaBufferAllocator allocator = new(4 * 1024 * 1024);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(path + ".mp4"));
@@ -100,12 +130,18 @@ namespace Mediana.Codecs.Hevc.Tests
                     {
                         foreach (ReadOnlyMemory<byte> nal in array.Units)
                         {
+                            if (separateParameters)
+                            {
+                                packets.Add(RtspTestPeer.Packet(packets.Count, 0, true, nal.Span));
+                                continue;
+                            }
                             opening.Write([0, 0, 0, 1]);
                             opening.Write(nal.Span);
                         }
                     }
                     foreach (NalPayload nal in NalPayload.ReadLengthPrefixed(packet.Data, config.LengthSize))
                     {
+                        if (separateParameters && nal.Type is 32 or 33 or 34) { continue; }
                         opening.Write([0, 0, 1]);
                         opening.Write(nal.Encoded.Span);
                     }

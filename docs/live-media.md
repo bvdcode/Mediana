@@ -302,9 +302,10 @@ session to interrupt a connection attempt, a pending read or a retry delay.
 - Waiting consumers may continue across attempts. Pending frames from the
   old connection are discarded. Already acquired frames stay valid.
   Statistics and read budgets span all attempts. Track descriptions and
-  timestamp origins may change between connections. For H.264 access
-  units, playback waits for IDR and retains parameter sets received in
-  earlier packets of the same connection.
+  timestamp origins may change between connections. Playback waits for
+  an IDR picture in H.264 or an IRAP picture in HEVC. While waiting at
+  startup or after a lag reset, both decoders retain parameter sets
+  received in earlier access units of the same connection.
 
 ### Reusing buffers between threads
 
