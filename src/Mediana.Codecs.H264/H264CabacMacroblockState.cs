@@ -12,14 +12,16 @@ namespace Mediana.Codecs.H264
         public const byte Direct = 28;
         private const int UnavailablePattern = 15;
         private const int PcmPattern = 47;
-        private readonly WritableMediaBuffer storage;
+        private readonly WritableMediaBuffer? owner;
+        private Memory<byte> storage;
         private readonly int count;
         private readonly int columns;
         private readonly int firstMacroblock;
         private readonly H264Picture picture;
         internal H264CabacBlockFlagWindow? BlockFlags { get; }
 
-        public H264CabacMacroblockState(H264Picture picture, MediaBufferAllocator allocator, int firstMacroblock = 0)
+        public H264CabacMacroblockState(H264Picture picture, MediaBufferAllocator allocator, int firstMacroblock = 0,
+            Memory<byte> shared = default)
         {
             this.picture = picture;
             this.firstMacroblock = firstMacroblock;
@@ -29,8 +31,19 @@ namespace Mediana.Codecs.H264
             {
                 BlockFlags = new(picture.PackedResidualStorage);
             }
-            storage = allocator.Allocate(checked(count * 4));
+            if (shared.IsEmpty)
+            {
+                owner = Allocate(picture, allocator);
+                storage = owner.Memory;
+            }
+            else
+            {
+                storage = shared;
+            }
         }
+
+        internal static WritableMediaBuffer Allocate(H264Picture picture, MediaBufferAllocator allocator) =>
+            allocator.Allocate(checked(picture.Layout.MacroblockCount * 4));
 
         public Span<byte> Types => storage.Span[..count];
         public Span<byte> Patterns => storage.Span.Slice(count, count);
@@ -110,6 +123,10 @@ namespace Mediana.Codecs.H264
             return Types[neighbour] == 25 || (DcFlags[neighbour] & (1 << plane)) != 0 ? 1 : 0;
         }
 
-        public void Dispose() => storage.Dispose();
+        public void Dispose()
+        {
+            storage = default;
+            owner?.Dispose();
+        }
     }
 }

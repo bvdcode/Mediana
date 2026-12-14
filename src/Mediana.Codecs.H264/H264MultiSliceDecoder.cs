@@ -93,6 +93,10 @@ namespace Mediana.Codecs.H264
             H264Picture picture, H264PictureOrder order, MediaBufferAllocator allocator, bool allowExtraTrailingData,
             CancellationToken token)
         {
+            // The slice ranges partition all four syntax planes by macroblock address.
+            using WritableMediaBuffer? syntax = slices.Any(slice => slice.Header.Picture.Cabac)
+                ? H264CabacMacroblockState.Allocate(picture, allocator) : null;
+            Memory<byte> sharedSyntax = syntax?.Memory ?? default;
             int[] queue = Enumerable.Range(0, slices.Count).OrderByDescending(index => slices[index].Payload.Length).ToArray();
             int workers = Math.Min(Environment.ProcessorCount, slices.Count);
             int next = -1;
@@ -112,7 +116,7 @@ namespace Mediana.Codecs.H264
                         int index = queue[position];
                         H264SliceRegion region = slices[index];
                         using H264Picture view = picture.BorrowSlice(region.Header.FirstMacroblock);
-                        if (DecodeSlice(region, references[index], order, view, allocator, token, allowExtraTrailingData, index))
+                        if (DecodeSlice(region, references[index], order, view, allocator, token, allowExtraTrailingData, index, sharedSyntax))
                         {
                             Interlocked.Exchange(ref recoveredPadding, 1);
                         }
@@ -129,14 +133,15 @@ namespace Mediana.Codecs.H264
         }
 
         private static bool DecodeSlice(H264SliceRegion region, H264BidirectionalReferences lists, H264PictureOrder order,
-            H264Picture picture, MediaBufferAllocator allocator, CancellationToken token, bool allowExtraTrailingData = false, int sliceIndex = 0)
+            H264Picture picture, MediaBufferAllocator allocator, CancellationToken token, bool allowExtraTrailingData = false, int sliceIndex = 0,
+            Memory<byte> sharedSyntax = default)
         {
             H264SliceHeader header = region.Header;
             H264BitReader bits = region.CreatePayloadReader();
             if (header.Picture.Cabac)
             {
                 return H264CabacPictureDecoder.DecodeSlice(ref bits, header, lists, order, picture, region.EndMacroblock,
-                    allocator, token, allowExtraTrailingData);
+                    allocator, token, allowExtraTrailingData, sharedSyntax);
             }
             else if (header.Kind == H264SliceKind.B)
             {

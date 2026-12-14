@@ -9,6 +9,36 @@ namespace Mediana.Tests
     public class H264SliceNeighbourTests
     {
         [Fact]
+        public void RowSlicesBorrowOneSyntaxBufferWithoutSharingPredictionContexts()
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using (H264Picture picture = new(Sequence(), allocator, H264SliceKind.B))
+            using (WritableMediaBuffer syntax = H264CabacMacroblockState.Allocate(picture, allocator))
+            {
+                long allocated = allocator.AllocatedBytes;
+                using H264CabacMacroblockState second = new(picture, allocator, 3, syntax.Memory);
+                using (H264CabacMacroblockState first = new(picture, allocator, 0, syntax.Memory))
+                {
+                    Assert.Equal(allocated, allocator.AllocatedBytes);
+                    first.Types[0] = H264CabacMacroblockState.Inter;
+                    first.Patterns[0] = 7;
+                    first.DcFlags[0] = 1;
+                    Assert.Equal(-1, second.Top(3));
+                    Assert.Equal(0, second.SkipContext(3));
+                    second.Types[3] = H264CabacMacroblockState.Direct;
+                    second.Patterns[3] = 9;
+                    Assert.Equal(7, first.Patterns[0]);
+                }
+                Assert.Equal(allocated, allocator.AllocatedBytes);
+                Assert.Equal(H264CabacMacroblockState.Direct, syntax.Span[3]);
+                Assert.Equal(3, second.Top(6));
+                Assert.Equal(9, second.PatternNeighbours(6).Top);
+                Assert.Equal(0, second.DcCondition(3, 0, false));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public void SliceStartingInsideARowCannotUseEarlierReconstructedSamples()
         {
             MediaBufferAllocator allocator = new(1024 * 1024);
