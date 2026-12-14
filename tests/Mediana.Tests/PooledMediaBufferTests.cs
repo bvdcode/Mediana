@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers;
 using Mediana.Core.Memory;
 using Mediana.Drawing;
 
@@ -40,6 +41,29 @@ namespace Mediana.Tests
             Assert.Equal(1, pool.Returns);
             Assert.Equal(0, parent.AllocatedBytes);
             Assert.Equal(0, scope.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task ArrayPoolRentalsRemainChargedAcrossThreadsUntilTheLastLeaseEnds()
+        {
+            ArrayPool<byte> pool = ArrayPool<byte>.Create(1024, 1);
+            MediaBufferAllocator parent = MediaBufferAllocator.FromArrayPool(1024, pool);
+            MediaBufferAllocator scope = parent.CreateScope(1024);
+            using WritableMediaBuffer buffer = scope.Allocate(800);
+            buffer.Span.Fill(71);
+            using MediaBuffer published = buffer.Publish();
+            using MediaBuffer slice = published.Slice(20, 10);
+            published.Dispose();
+            Assert.Equal(1024, parent.AllocatedBytes);
+            Assert.Equal(1024, scope.AllocatedBytes);
+            Assert.Throws<MediaMemoryLimitException>(() => parent.Allocate(1));
+            await Task.Run(slice.Dispose);
+            Assert.Equal(0, parent.AllocatedBytes);
+            Assert.Equal(0, scope.AllocatedBytes);
+            Assert.Throws<MediaMemoryLimitException>(() => parent.CreateScope(800).Allocate(800));
+            Assert.Equal(0, parent.AllocatedBytes);
+            using WritableMediaBuffer reused = scope.Allocate(800);
+            Assert.Equal(new byte[800], reused.Memory.ToArray());
         }
 
         [Fact]

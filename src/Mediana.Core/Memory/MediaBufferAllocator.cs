@@ -11,6 +11,7 @@ namespace Mediana.Core.Memory
         private long allocatedBytes;
         private readonly MediaBufferAllocator? parent;
         private readonly MemoryPool<byte>? pool;
+        private readonly ArrayPool<byte>? arrays;
 
         public MediaBufferAllocator(long limitBytes)
         {
@@ -25,13 +26,26 @@ namespace Mediana.Core.Memory
             this.pool = pool;
         }
 
+        /// <summary>Uses a caller-selected array pool across all scopes. The budget counts the full
+        /// rented capacity until the final lease ends. Pool retention is controlled by the caller.</summary>
+        public static MediaBufferAllocator FromArrayPool(long limitBytes, ArrayPool<byte> pool)
+        {
+            ArgumentNullException.ThrowIfNull(pool);
+            return new(limitBytes, pool);
+        }
+
+        private MediaBufferAllocator(long limitBytes, ArrayPool<byte> arrays) : this(limitBytes)
+        {
+            this.arrays = arrays;
+        }
+
         public long LimitBytes { get; }
         public long AllocatedBytes => Interlocked.Read(ref allocatedBytes);
         internal bool HasExplicitLimit => LimitBytes != long.MaxValue || parent?.HasExplicitLimit == true;
 
         internal bool CanPreallocate(int length)
         {
-            if (pool is not null && !ReferenceEquals(pool, MemoryPool<byte>.Shared))
+            if (arrays is not null || pool is not null && !ReferenceEquals(pool, MemoryPool<byte>.Shared))
             {
                 return false;
             }
@@ -51,6 +65,7 @@ namespace Mediana.Core.Memory
         {
             this.parent = parent;
             pool = parent.pool;
+            arrays = parent.arrays;
         }
 
         /// <summary>Creates a local budget whose allocations also count against this budget and its ancestors.</summary>
@@ -76,7 +91,7 @@ namespace Mediana.Core.Memory
         private WritableMediaBuffer Allocate(int length, bool clear)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-            if (pool is not null) { return AllocatePooled(length, clear); }
+            if (pool is not null || arrays is not null) { return AllocatePooled(length, clear); }
             Reserve(length);
             bool created = false;
             try
@@ -100,7 +115,7 @@ namespace Mediana.Core.Memory
             bool created = false;
             try
             {
-                owner = pool!.Rent(length);
+                owner = arrays is null ? pool!.Rent(length) : new MediaArrayRental(arrays, length);
                 Memory<byte> rental = owner.Memory;
                 if (rental.Length < length)
                 {
