@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
+
 namespace Mediana.Codecs.Jpeg
 {
     internal static class JpegReducedTransform
@@ -21,8 +23,7 @@ namespace Mediana.Codecs.Jpeg
             for (int i = 1; i < 64; i++) { dcOnly &= coefficients[i] == 0; }
             if (reduction == 8 || dcOnly)
             {
-                byte sample = Sample(coefficients[0] * (double)quantization[0] / 8);
-                for (int y = 0; y < size; y++) { output.Slice(y * stride, size).Fill(sample); }
+                WriteConstant(coefficients[0] * quantization[0], output, stride, size);
                 return;
             }
             double[] basis = reduction switch
@@ -54,6 +55,21 @@ namespace Mediana.Codecs.Jpeg
                     output[y * stride + x] = Sample(sum);
                 }
             }
+        }
+
+        internal static void WriteConstant(int dc, Span<byte> output, int stride, int size)
+        {
+            byte sample = (byte)Math.Clamp(((dc + 4) >> 3) + 128, 0, 255);
+            if (size == 8)
+            {
+                ulong row = sample * 0x0101010101010101UL;
+                for (int y = 0; y < 8; y++)
+                {
+                    MemoryMarshal.Write(output[(y * stride)..], in row);
+                }
+                return;
+            }
+            for (int y = 0; y < size; y++) { output.Slice(y * stride, size).Fill(sample); }
         }
 
         private static byte Sample(double value) => (byte)Math.Clamp((int)Math.Floor(value + 128.5), 0, 255);

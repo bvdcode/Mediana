@@ -172,11 +172,17 @@ namespace Mediana.Codecs.Jpeg
                             }
                             else
                             {
-                                coefficients.Clear();
-                                JpegSequentialBlock.Decode(ref bits, dc!, ac!, ref predictors[i], coefficients);
+                                bool hasAc = JpegSequentialBlock.Decode(ref bits, dc!, ac!, ref predictors[i], coefficients);
                                 int size = 8 / component.Reduction;
                                 Span<byte> output = component.Samples.Span[(blockY * size * component.SampleStride + blockX * size)..];
-                                JpegReducedTransform.Write(coefficients, quantization, output, component.SampleStride, component.Reduction);
+                                if (hasAc)
+                                {
+                                    JpegReducedTransform.Write(coefficients, quantization, output, component.SampleStride, component.Reduction);
+                                }
+                                else
+                                {
+                                    JpegReducedTransform.WriteConstant(predictors[i] * quantization[0], output, component.SampleStride, size);
+                                }
                             }
                         }
                     }

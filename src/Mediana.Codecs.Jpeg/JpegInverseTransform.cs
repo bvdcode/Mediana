@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.Jpeg
@@ -15,11 +17,12 @@ namespace Mediana.Codecs.Jpeg
         {
             if (!coefficients[1..64].ContainsAnyExcept(0))
             {
-                byte sample = Clamp((int)Math.Floor(coefficients[0] * (double)quantization[0] / 8 + 128.5));
-                for (int y = 0; y < 8; y++)
-                {
-                    output.Slice(y * stride, 8).Fill(sample);
-                }
+                JpegReducedTransform.WriteConstant(coefficients[0] * quantization[0], output, stride, 8);
+                return;
+            }
+            if (Avx2.IsSupported)
+            {
+                WriteWide(coefficients, quantization, output, stride);
                 return;
             }
             if (Vector.IsHardwareAccelerated)
@@ -28,6 +31,49 @@ namespace Mediana.Codecs.Jpeg
                 return;
             }
             WriteScalar(coefficients, quantization, output, stride);
+        }
+
+        private static void WriteWide(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
+            Span<byte> output, int stride)
+        {
+            Span<Vector512<double>> intermediate = stackalloc Vector512<double>[8];
+            ReadOnlySpan<Vector512<double>> basis = MemoryMarshal.Cast<double, Vector512<double>>(BasisByFrequency);
+            ref int start = ref MemoryMarshal.GetReference(coefficients);
+            for (int row = 0; row < 8; row++)
+            {
+                int index = row * 8;
+                Vector256<int> values = Vector256.LoadUnsafe(ref start, (nuint)index);
+                uint mask = ~Vector256.Equals(values, Vector256<int>.Zero).ExtractMostSignificantBits() & 255;
+                Vector512<double> sum = Vector512<double>.Zero;
+                while (mask != 0)
+                {
+                    int column = BitOperations.TrailingZeroCount(mask);
+                    int at = index + column;
+                    double value = coefficients[at] * (double)quantization[at];
+                    sum += basis[column] * value;
+                    mask &= mask - 1;
+                }
+                intermediate[row] = sum;
+            }
+            ReadOnlySpan<double> weights = JpegTransform.Basis;
+            for (int y = 0; y < 8; y++)
+            {
+                int at = y * 8;
+                Vector512<double> sum = intermediate[0] * weights[at];
+                sum += intermediate[1] * weights[at + 1];
+                sum += intermediate[2] * weights[at + 2];
+                sum += intermediate[3] * weights[at + 3];
+                sum += intermediate[4] * weights[at + 4];
+                sum += intermediate[5] * weights[at + 5];
+                sum += intermediate[6] * weights[at + 6];
+                sum += intermediate[7] * weights[at + 7];
+                sum += Vector512.Create(128.5);
+                Vector128<short> pixels = Sse2.PackSignedSaturate(
+                    Avx.ConvertToVector128Int32WithTruncation(sum.GetLower()),
+                    Avx.ConvertToVector128Int32WithTruncation(sum.GetUpper()));
+                Sse2.PackUnsignedSaturate(pixels, pixels).GetLower()
+                    .CopyTo(output.Slice(y * stride, 8));
+            }
         }
 
         private static void WriteVector(ReadOnlySpan<int> coefficients, ReadOnlySpan<int> quantization,
