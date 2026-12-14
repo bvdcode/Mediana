@@ -20,7 +20,7 @@ namespace Mediana.Codecs.Jpeg
             }
             int symbol = ac.DecodeSequential(ref bits, out int value);
             if (symbol == 0) { return false; }
-            coefficients.Clear();
+            coefficients[..64].Clear();
             coefficients[0] = predictor;
             int position = 1;
             while (true)
