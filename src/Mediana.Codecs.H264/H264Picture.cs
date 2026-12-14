@@ -183,7 +183,7 @@ namespace Mediana.Codecs.H264
             MacroblockFlags[address] |= H264MacroblockFlags.SwitchingIntra;
         }
 
-        private bool IsSwitchingIntra(int address) =>
+        internal bool IsSwitchingIntra(int address) =>
             (MacroblockFlags[address] & H264MacroblockFlags.SwitchingIntra) != 0;
 
         private Span<byte> Metadata

@@ -97,6 +97,17 @@ namespace Mediana.Codecs.H264
             return (y / 32 * columns + x / 16) * 2 + y / 16 % 2;
         }
 
+        internal (int Row, int Step) PixelRow(int address, int y, int height)
+        {
+            if (!layout.MacroblockAdaptiveFrameField || !IsField(address))
+            {
+                return (y, 1);
+            }
+            int pairStart = y & ~(2 * height - 1);
+            int local = y & (height - 1);
+            return (pairStart + 2 * local + (address & 1), 2);
+        }
+
         public (int X, int Y, int RowStep) PixelOrigin(int address, int width, int height)
         {
             ValidateAddress(address);

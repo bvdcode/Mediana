@@ -76,6 +76,8 @@ namespace Mediana.Tests
                     (int x, int y, int step) = grid.PixelOrigin(address, width, height);
                     for (int row = 0; row < height; row++)
                     {
+                        int logicalRow = logicalY / 16 * height + row;
+                        Assert.Equal((y + row * step, step), grid.PixelRow(address, logicalRow, height));
                         for (int column = 0; column < width; column++)
                         {
                             visits[(y + row * step) * width * 3 + x + column]++;
