@@ -4,7 +4,7 @@ Mediana's target formats and independently tracked operations.
 
 **498 variants · 1125 operations · 28 groups.**
 
-**Existing implementations: 223 variants · 294 operations.** These counts include implemented subsets.
+**Existing implementations: 225 variants · 296 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -44,7 +44,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="documents-spreadsheets-and-presentations"></a>[Documents, spreadsheets and presentations](coverage-documents-spreadsheets-and-presentations.md) | 16 | 40 | 27 | 118 |
 | <a id="fonts-and-text-presentation-resources"></a>[Fonts and text presentation resources](coverage-fonts-and-text-presentation-resources.md) | 6 | 14 | 7 | 27 |
 | <a id="subtitles-captions-and-timed-graphics"></a>[Subtitles, captions and timed graphics](coverage-subtitles-captions-and-timed-graphics.md) | 0 | 13 | 0 | 39 |
-| <a id="streaming-presentations-and-transport-protocols"></a>[Streaming presentations and transport protocols](coverage-streaming-presentations-and-transport-protocols.md) | 3 | 13 | 3 | 26 |
+| <a id="streaming-presentations-and-transport-protocols"></a>[Streaming presentations and transport protocols](coverage-streaming-presentations-and-transport-protocols.md) | 5 | 13 | 5 | 26 |
 | <a id="metadata-color-and-ancillary-records"></a>[Metadata, color and ancillary records](coverage-metadata-color-and-ancillary-records.md) | 5 | 12 | 5 | 24 |
 | <a id="3d-meshes-and-manufacturing-interchange"></a>[3D meshes and manufacturing interchange](coverage-3d-meshes-and-manufacturing-interchange.md) | 5 | 14 | 10 | 41 |
 | <a id="3d-scenes-materials-and-animation"></a>[3D scenes, materials and animation](coverage-3d-scenes-materials-and-animation.md) | 0 | 20 | 0 | 60 |

@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using System.Net;
+using Mediana.Core.Memory;
+using Mediana.Streaming.Rtp;
+
+namespace Mediana.Streaming.Rtsp
+{
+    internal class RtspTrack(Uri address, RtpTrackReceiver receiver) : IDisposable
+    {
+        private RtspUdpPair? sockets;
+        private RtpReorderBuffer? reorder;
+        private RtspUdpInput? media;
+        private RtspUdpInput? control;
+        public Uri Address { get; } = address;
+        public RtpTrackReceiver Receiver { get; } = receiver;
+        public int MediaChannel { get; private set; } = -1;
+        public int ControlChannel { get; private set; } = -1;
+        public bool Ended { get; private set; }
+
+        public string OpenSockets(IPAddress localAddress, CancellationToken cancellationToken)
+        {
+            sockets = RtspUdpPair.Bind(localAddress, cancellationToken);
+            return FormattableString.Invariant($"RTP/AVP;unicast;client_port={sockets.MediaPort}-{sockets.ControlPort}");
+        }
+
+        public void SetInterleaved(RtspTransportParameters transport)
+        {
+            if (!transport.Profile.Equals("RTP/AVP/TCP", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("The RTSP server did not select interleaved TCP.");
+            }
+            (MediaChannel, ControlChannel) = transport.ReadPair("interleaved", 0, byte.MaxValue);
+        }
+
+        public async ValueTask SetUdpAsync(RtspTransportParameters transport, IPAddress remote, MediaBufferAllocator allocator,
+            TimeSpan reorderDelay, CancellationToken cancellationToken)
+        {
+            if (!transport.Profile.Equals("RTP/AVP", StringComparison.OrdinalIgnoreCase) &&
+                !transport.Profile.Equals("RTP/AVP/UDP", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("The RTSP server did not select unicast UDP.");
+            }
+            RtspUdpPair pair = sockets ?? throw new InvalidOperationException("RTSP client ports are unavailable.");
+            (int rtp, int rtcp) = transport.ReadPair("server_port", 1, ushort.MaxValue);
+            if (transport.Get("client_port") is not null &&
+                transport.ReadPair("client_port", 1, ushort.MaxValue) != (pair.MediaPort, pair.ControlPort))
+            {
+                throw new InvalidDataException("The RTSP server changed the requested client ports.");
+            }
+            if (transport.Get("source") is string source &&
+                (!IPAddress.TryParse(source, out IPAddress? sourceAddress) || !RtspConnection.NormalizeAddress(sourceAddress).Equals(remote)))
+            {
+                throw new NotSupportedException("The RTSP server advertises a separate RTP source address.");
+            }
+            await pair.ConnectAsync(remote, rtp, rtcp, cancellationToken).ConfigureAwait(false);
+            media = new(pair.Media, this, false, allocator);
+            control = new(pair.Control, this, true, allocator);
+            reorder = new(Receiver, reorderDelay, allocator);
+        }
+
+        public IEnumerable<RtspUdpInput> GetUdpInputs()
+        {
+            if (media is not null && control is not null)
+            {
+                yield return media;
+                yield return control;
+            }
+        }
+
+        public bool Push(ReadOnlyMemory<byte> data) =>
+            !Ended && RtpPacket.TryParse(data, out RtpPacket packet) && (reorder?.Push(packet) ?? Receiver.Push(packet));
+
+        public TimeSpan? TimeUntilPacketReady() => Ended ? null : reorder?.TimeUntilReady();
+
+        public bool TryReleasePacket() => !Ended && reorder?.TryRelease() == true;
+
+        public void ReadControl(ReadOnlySpan<byte> data)
+        {
+            if (Receiver.SynchronizationSource is uint source && RtcpPackets.ContainsGoodbye(data, source))
+            {
+                Ended = true;
+            }
+        }
+
+        public void Dispose()
+        {
+            sockets?.Dispose();
+            media?.Dispose();
+            control?.Dispose();
+            reorder?.Dispose();
+            Receiver.Dispose();
+            GC.SuppressFinalize(this);
+        }
+    }
+}
