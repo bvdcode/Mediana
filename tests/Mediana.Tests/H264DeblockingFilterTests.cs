@@ -19,7 +19,7 @@ namespace Mediana.Tests
         [InlineData(12, false)]
         [InlineData(12, true)]
         [InlineData(14, false)]
-        public void WideHorizontalFilteringMatchesScalarWithMixedStrengths(int depth, bool chroma)
+        public void WideFilteringMatchesScalarWithMixedStrengths(int depth, bool chroma)
         {
             int maximum = (1 << depth) - 1;
             int scale = 1 << (depth - 8);
@@ -30,6 +30,9 @@ namespace Mediana.Tests
             Random random = new(5784);
             ushort[] actual = new ushort[stride * 8];
             ushort[] expected = new ushort[actual.Length];
+            int verticalStride = 11;
+            ushort[] vertical = new ushort[verticalStride * 4 * segment];
+            ushort[] verticalExpected = new ushort[vertical.Length];
             Span<byte> strengths = stackalloc byte[4];
             for (int combination = 0; combination < 625; combination++)
             {
@@ -48,9 +51,21 @@ namespace Mediana.Tests
                     }
                 }
                 actual.CopyTo(expected, 0);
+                for (int row = 0; row < segment * 4; row++)
+                {
+                    for (int column = 0; column < 8; column++)
+                    {
+                        vertical[row * verticalStride + column + 1] = actual[column * stride + row + 1];
+                    }
+                }
                 H264DeblockingFilter.ApplyScalar<ushort>(expected, start, stride, false, chroma, segment, strengths, limits, maximum);
                 H264DeblockingFilter.Apply(actual, start, stride, false, chroma, segment, strengths, limits, maximum);
                 Assert.Equal(expected, actual);
+
+                vertical.CopyTo(verticalExpected, 0);
+                H264DeblockingFilter.ApplyScalar<ushort>(verticalExpected, 5, verticalStride, true, chroma, segment, strengths, limits, maximum);
+                H264DeblockingFilter.Apply(vertical, 5, verticalStride, true, chroma, segment, strengths, limits, maximum);
+                Assert.Equal(verticalExpected, vertical);
             }
         }
     }

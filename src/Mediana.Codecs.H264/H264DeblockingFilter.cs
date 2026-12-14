@@ -40,7 +40,7 @@ namespace Mediana.Codecs.H264
             int segmentLength, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds, int maximum)
         {
             // The largest sum is 8 * maximum + 4, which fits signed lanes through 12-bit precision.
-            if (vertical || maximum > 4095 || !Vector128.IsHardwareAccelerated)
+            if (maximum > 4095 || !Vector128.IsHardwareAccelerated || (vertical && !Sse2.IsSupported))
             {
                 ApplyScalar(pixels, start, stride, vertical, chroma, segmentLength, strengths, thresholds, maximum);
                 return;
@@ -51,11 +51,20 @@ namespace Mediana.Codecs.H264
             {
                 ExpandStrengths(strengths, segmentLength, offset, thresholds,
                     out Vector128<short> boundary, out Vector128<short> clipping);
-                int position = start + offset;
-                H264DeblockingSamples samples = H264DeblockingVector.ReadHorizontal(surface, position, stride);
+                int position = start + offset * (vertical ? stride : 1);
+                H264DeblockingSamples samples = vertical
+                    ? H264DeblockingVector.ReadVertical(surface, position, stride)
+                    : H264DeblockingVector.ReadHorizontal(surface, position, stride);
                 if (H264DeblockingVector.Filter(ref samples, boundary, clipping, thresholds, chroma))
                 {
-                    H264DeblockingVector.WriteHorizontal(surface, position, stride, samples, maximum);
+                    if (vertical)
+                    {
+                        H264DeblockingVector.WriteVertical(surface, position, stride, samples, maximum);
+                    }
+                    else
+                    {
+                        H264DeblockingVector.WriteHorizontal(surface, position, stride, samples, maximum);
+                    }
                 }
             }
         }
