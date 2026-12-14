@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
 {
-    internal class H264CabacBlockFlagWindow(Memory<byte> storage)
+    internal class H264CabacBlockFlagWindow(Memory<byte> storage, bool chroma422 = false)
     {
         private int address;
         private uint current;
@@ -14,14 +14,24 @@ namespace Mediana.Codecs.H264
 
         private Span<uint> Flags => MemoryMarshal.Cast<byte, uint>(storage.Span);
 
-        public void Begin(int macroblock, int left, int top, bool intra)
+        public void Begin(int macroblock, int left, int top, bool intra, bool mixedLeft = false, bool field = false)
         {
             address = macroblock;
             current = 0;
             ReadOnlySpan<uint> flags = Flags;
-            uint unavailable = intra ? H264CodedBlockFlags.All : 0;
-            leftFlags = H264CodedBlockFlags.LeftBorder(left < 0 ? unavailable : flags[left]);
-            topFlags = H264CodedBlockFlags.TopBorder(top < 0 ? unavailable : flags[top]);
+            uint unavailable = intra ? uint.MaxValue : 0;
+            if (mixedLeft)
+            {
+                // In a frame pair the left neighbour at y=0 is always the upper macroblock.
+                leftFlags = field
+                    ? H264CodedBlockFlags.FrameToFieldBorder(flags[left], flags[left + 1], chroma422)
+                    : H264CodedBlockFlags.FieldToFrameBorder(flags[left], address & 1, chroma422);
+            }
+            else
+            {
+                leftFlags = H264CodedBlockFlags.LeftBorder(left < 0 ? unavailable : flags[left]);
+            }
+            topFlags = H264CodedBlockFlags.TopBorder(top < 0 ? unavailable : flags[top], chroma422);
         }
 
         public int Context(int block) => (int)(((leftFlags >> block) & 1u) | (((topFlags >> block) & 1u) << 1));
@@ -36,7 +46,7 @@ namespace Mediana.Codecs.H264
         {
             current |= flags;
             leftFlags |= H264CodedBlockFlags.InteriorLeft(flags);
-            topFlags |= H264CodedBlockFlags.InteriorTop(flags);
+            topFlags |= H264CodedBlockFlags.InteriorTop(flags, chroma422);
         }
     }
 }

@@ -32,7 +32,7 @@ namespace Mediana.Codecs.H264
             count = picture.Layout.MacroblockCount;
             if (picture.HasPackedResiduals)
             {
-                BlockFlags = new(picture.PackedResidualStorage);
+                BlockFlags = new(picture.PackedResidualStorage, picture.Sequence.ChromaArrayType == 2);
             }
             if (shared.IsEmpty)
             {

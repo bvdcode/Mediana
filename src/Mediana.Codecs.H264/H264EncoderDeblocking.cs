@@ -34,7 +34,7 @@ namespace Mediana.Codecs.H264
                 BetaOffset = options.BetaOffset * 2
             };
             if (encoderOptions.EntropyCoding == H264EntropyCoding.Cabac &&
-                H264CodedBlockFlags.Supports(picture.Sequence) && !parameters.Transform8x8)
+                picture.Sequence.FrameMbsOnly && picture.Sequence.ChromaArrayType is 0 or 1 && !parameters.Transform8x8)
             {
                 if (varyingQuantizer)
                 {
