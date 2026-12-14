@@ -30,9 +30,9 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | --- | --- |
 | `Mediana.Containers.Ac3` | Indexed raw AC-3/E-AC-3 frame sets, exact sample clocks and opening channel metadata |
 | `Mediana.Containers.Adts` | Streaming/indexed ADTS transport reading, CRC, multiple AAC blocks and exact core sample clocks |
-| `Mediana.Containers.Aiff` | Sequential mono/stereo AIFF and AIFF-C PCM and Apple IMA4 reading |
+| `Mediana.Containers.Aiff` | Sequential AIFF and AIFF-C PCM, G.711 and Apple IMA4 reading |
 | `Mediana.Containers.Asf` | ASF/WMV audio and video media objects with native header metadata |
-| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/HuffYUV/Lagarith/MJPEG/MPEG-4 Visual/Ut Video/PCM input ([API](avi.md)) |
+| `Mediana.Containers.Avi` | Indexed RIFF/AVI and OpenDML DV25/FFV1/HuffYUV/Lagarith/MJPEG/MPEG-4 Visual/Ut Video/PCM/G.711/ADPCM input ([API](avi.md)) |
 | `Mediana.Containers.Av1` | Forward-only AV1 Annex B and low-overhead OBU input ([API](av1-container-mapping.md#elementary-av1)) |
 | `Mediana.Containers.Flac` | Native FLAC STREAMINFO, Vorbis comments, original pictures, compressed chunks and a single-stream writer |
 | `Mediana.Containers.Matroska` | [Indexed MKV/MKA/WebM reading and packet mapping for AVC, HEVC, AV1, VP8/VP9, AAC, MP3, AC-3, Opus, Vorbis and FLAC](matroska-ebml.md) |
@@ -57,7 +57,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Codecs.G729` | Managed 8 kbps G.729 speech encoding and decoding, including Annex A and frame erasure concealment |
 | `Mediana.Codecs.Mp3` | MPEG-1/2/2.5 Layer III to float32 PCM, all standard rates, mono/stereo and joint stereo |
 | `Mediana.Codecs.Opus` | Managed SILK/CELT/hybrid PCM, multistream, gain and seek priming ([API](opus-decoding.md)) |
-| `Mediana.Codecs.Pcm` | Integer/float PCM conversion and WAVE G.711 and ADPCM decoding |
+| `Mediana.Codecs.Pcm` | Integer/float PCM conversion, G.711 encoding and decoding, and ADPCM decoding |
 | `Mediana.Codecs.Vorbis` | Managed Vorbis I PCM, all floors/residues, multichannel coupling and indexed seek ([API](vorbis-decoding.md)) |
 
 ## Video codecs

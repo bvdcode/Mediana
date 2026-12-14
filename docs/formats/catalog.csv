@@ -1,7 +1,7 @@
 id,section,name,variant,kind,extensions,tier,specs,notes
-mp4-classic,Multimedia containers,MP4 / ISO BMFF,Non-fragmented files,container,.mp4 .m4a .m4v,A,iso-bmff,"Indexed input and faststart output for AVC, HEVC, AV1, AAC and ALAC. Additional audio and video codecs can be read."
+mp4-classic,Multimedia containers,MP4 / ISO BMFF,Non-fragmented files,container,.mp4 .m4a .m4v,A,iso-bmff,"Indexed input and faststart output for AVC, HEVC, AV1, AAC and ALAC. Additional input includes integer and float PCM."
 mp4-fragmented,Multimedia containers,MP4 / ISO BMFF,Fragmented files,container,.mp4 .m4s,A,iso-bmff,"Indexed fragment input and encoded AVC, HEVC, AV1 and AAC fragment output. [API](../mp4-fragmented-input.md)."
-mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Indexed ProRes 422 Standard movie writing and shared ISO BMFF reading; legacy QuickTime sample descriptions remain open.
+mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Indexed PCM and G.711 reading plus ProRes 422 Standard movie writing.
 3gp,Multimedia containers,3GPP,3GP / 3G2 files,container,.3gp .3g2,B,iso-bmff;discovery,Validate their brands and track mappings independently of MP4.
 matroska-indexed,Multimedia containers,Matroska,Indexed file presentation,container,.mkv .mka .mks,A,matroska,Indexed coded packets with native BlockAdditional side data and track mappings. FFV1 input in native and Video for Windows mappings. Indexed output for one FFV1 v3 track. [API](../matroska-ebml.md).
 matroska-live,Multimedia containers,Matroska,Live / unknown-size stream,container,.mkv,B,matroska,
@@ -11,7 +11,7 @@ ogg,Multimedia containers,Ogg,Single and multiplexed logical streams,container,.
 ogg-chained,Multimedia containers,Ogg,Chained logical streams,container,.ogg .opus,B,ogg,Current reader keeps chained links separately selectable; selecting a link does not concatenate links.
 ogg-flac,Multimedia containers,Ogg,FLAC mapping 1.0,container,.ogg .oga,A,ogg;flac,"Indexes FLAC frames, STREAMINFO and Vorbis comments, including separately selectable chained links. Streams a single FLAC logical stream for output."
 ogg-flac-legacy,Multimedia containers,Ogg,Unversioned FLAC mapping,container,.ogg .oga,C,ogg;flac,"Compatible reading supports the historical fLaC packet, separate STREAMINFO and audio on the final metadata page."
-avi,Multimedia containers,AVI,RIFF AVI 1.0,container,.avi,B,riff,Indexed input includes MJPEG/AVC/MPEG-4 Visual/VP8/VP9/PCM/MP3. Packed DivX/Xvid normalizes into complete VOPs. Classic indexed MJPEG output. [API](../avi.md).
+avi,Multimedia containers,AVI,RIFF AVI 1.0,container,.avi,B,riff,Indexed input includes MJPEG/AVC/MPEG-4 Visual/VP8/VP9/PCM/MP3/G.711/IMA ADPCM/Microsoft ADPCM. Packed DivX/Xvid normalizes into complete VOPs. Classic indexed MJPEG output. [API](../avi.md).
 avi-opendml,Multimedia containers,AVI,OpenDML / AVI 2.0,container,.avi,B,riff;discovery,
 asf,Multimedia containers,ASF,File and streaming structure,container,.asf .wmv .wma,B,asf,
 flv,Multimedia containers,FLV,Classic file structure,container,.flv,B,flv,
@@ -31,7 +31,7 @@ wave-bwf,Audio containers,Broadcast WAVE,BWF metadata and timeline,container,.wa
 wave-compressed,Audio containers,WAVE,Compressed format-tag mappings,container,.wav,B,riff,Container support is separate from ADPCM and other codecs.
 wave64,Audio containers,Wave64,64-bit chunk format,container,.w64,B,discovery,
 aiff,Audio containers,AIFF,Big-endian integer PCM,container,.aif .aiff,B,aiff,Current sequential reader is mono/stereo.
-aifc,Audio containers,AIFF-C,Compressed / alternate PCM mappings,container,.aifc .aiff,B,aiff,"Current mappings: NONE/twos, supported sowt and float32/64; no general compressed AIFF-C decoder."
+aifc,Audio containers,AIFF-C,Compressed / alternate PCM mappings,container,.aifc .aiff,B,aiff,"PCM, Apple IMA4 and G.711 A-law and μ-law input."
 caf,Audio containers,Core Audio Format,Chunked audio container,container,.caf,B,caf,
 au,Audio containers,Sun / NeXT AU,Audio container,container,.au .snd,B,discovery,
 flac-native,Audio containers,FLAC,Native file framing and metadata,container,.flac,A,flac,Reads native framing and metadata. Writes one FLAC stream with a speaker mask and final sample and frame-size totals on seekable output.
@@ -268,11 +268,11 @@ pcm-s32,"PCM, companded audio and ADPCM",PCM,"Signed 32-bit, LE/BE",audio-codec,
 pcm-validbits,"PCM, companded audio and ADPCM",PCM,Valid bits within aligned storage,audio-codec,,B,riff;aiff,Includes non-byte-aligned precision and extensible WAVE valid-bit declarations.
 pcm-f32,"PCM, companded audio and ADPCM",PCM,"IEEE float32, LE/BE",audio-codec,,A,riff;aiff,
 pcm-f64,"PCM, companded audio and ADPCM",PCM,"IEEE float64, LE/BE",audio-codec,,B,riff;aiff,
-g711-alaw,"PCM, companded audio and ADPCM",G.711,A-law,audio-codec,,B,itu-audio,
-g711-mulaw,"PCM, companded audio and ADPCM",G.711,Mu-law,audio-codec,,B,itu-audio,
-adpcm-ima-wave,"PCM, companded audio and ADPCM",IMA ADPCM,WAVE block layout,audio-codec,,B,riff;discovery,
+g711-alaw,"PCM, companded audio and ADPCM",G.711,A-law,audio-codec,.wav .avi .mov .aifc,B,itu-audio,PCM16 and RTP payloads with interleaved channels. [API](../audio-guide.md).
+g711-mulaw,"PCM, companded audio and ADPCM",G.711,Mu-law,audio-codec,.wav .avi .mov .aifc,B,itu-audio,PCM16 and RTP payloads with interleaved channels. [API](../audio-guide.md).
+adpcm-ima-wave,"PCM, companded audio and ADPCM",IMA ADPCM,WAVE block layout,audio-codec,.wav .avi,B,riff;discovery,WAVE and block-aligned AVI input.
 adpcm-ima-qt,"PCM, companded audio and ADPCM",IMA ADPCM,QuickTime block layout,audio-codec,,B,quicktime;discovery,
-adpcm-ms,"PCM, companded audio and ADPCM",Microsoft ADPCM,WAVE block layout,audio-codec,,B,riff;discovery,
+adpcm-ms,"PCM, companded audio and ADPCM",Microsoft ADPCM,WAVE block layout,audio-codec,.wav .avi,B,riff;discovery,WAVE and block-aligned AVI input.
 adpcm-g726,"PCM, companded audio and ADPCM",G.726,ADPCM bit-rate modes,audio-codec,.wav,B,itu-audio,"16/24/32/40 kbps mono payload encode/decode with both packing orders and RIFF/WAVE decoding."
 g722,"PCM, companded audio and ADPCM",G.722,Wideband sub-band coding,audio-codec,.wav,B,itu-audio,"48/56/64 kbps payload encode/decode; 64 kbps mono RIFF/WAVE input and 8 kHz RTP clock."
 mp1,MPEG audio,MPEG Audio,MPEG-1/2 Layer I,audio-codec,.mp1,B,mpeg-audio,

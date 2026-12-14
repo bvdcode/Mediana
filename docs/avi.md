@@ -165,6 +165,15 @@ the master and both media playlists without errors. Managed and Native AOT
 checks compare every prepared PCM sample and timestamp and verify buffer release.
 
 
+## G.711 and ADPCM audio
+
+For G.711 A-law and μ-law, IMA ADPCM and Microsoft ADPCM, register
+`WaveCompressedAudioCodec` for the desired encoding as both an audio decoder
+and a metadata reader. The AVI stream must declare its sample size in complete
+WAVE blocks and advance by one block per tick. The decoder starts independently
+at each block. [Audio fixtures](../tests/Mediana.Tests/Data/ReadSupport/pcm-containers.md)
+exercise seeking and full PCM comparisons.
+
 ## MP3 audio
 
 WAVE format tag `0x0055` maps to complete Layer III frames. The reader normalizes

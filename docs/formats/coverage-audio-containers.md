@@ -14,7 +14,7 @@
 | <a id="wave-compressed"></a>`wave-compressed` | WAVE — Compressed format-tag mappings | .wav | R □ · W □ | B | Container support is separate from ADPCM and other codecs. [riff](sources.md#riff) | — |
 | <a id="wave64"></a>`wave64` | Wave64 — 64-bit chunk format | .w64 | R □ · W □ | B | [discovery](sources.md#discovery) | — |
 | <a id="aiff"></a>`aiff` | AIFF — Big-endian integer PCM | .aif .aiff | R ◐ · W □ | B | Current sequential reader is mono/stereo. [aiff](sources.md#aiff) | — |
-| <a id="aifc"></a>`aifc` | AIFF-C — Compressed / alternate PCM mappings | .aifc .aiff | R ◐ · W □ | B | Current mappings: NONE/twos, supported sowt and float32/64; no general compressed AIFF-C decoder. [aiff](sources.md#aiff) | — |
+| <a id="aifc"></a>`aifc` | AIFF-C — Compressed / alternate PCM mappings | .aifc .aiff | R ◐ · W □ | B | PCM, Apple IMA4 and G.711 A-law and μ-law input. [aiff](sources.md#aiff) | — |
 | <a id="caf"></a>`caf` | Core Audio Format — Chunked audio container | .caf | R □ · W □ | B | [caf](sources.md#caf) | — |
 | <a id="au"></a>`au` | Sun / NeXT AU — Audio container | .au .snd | R □ · W □ | B | [discovery](sources.md#discovery) | — |
 | <a id="flac-native"></a>`flac-native` | FLAC — Native file framing and metadata | .flac | R ◐ · W ◐ | A | Reads native framing and metadata. Writes one FLAC stream with a speaker mask and final sample and frame-size totals on seekable output. [flac](sources.md#flac) | [Audio codec and processing performance (52)](../performance/audio.md#flac-track) |

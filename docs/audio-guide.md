@@ -63,6 +63,32 @@ It does not write a WAVE header. The output directory must exist; replacement of
 an existing file requires confirmation or explicit `--overwrite` / `-y`. See the [WAVE fixtures](../tests/Mediana.Tests/Data/Wave/README.md)
 for independent references and format definitions.
 
+## G.711 payloads and indexed audio
+
+`G711.ALaw` and `G711.MuLaw` encode signed PCM16 and decode codes to PCM16
+or normalized floats. Block operations take disjoint source and destination
+spans, preserve interleaving and write one output element per input element.
+
+```csharp
+G711 law = G711.MuLaw;
+byte[] codes = new byte[pcm16.Length];
+law.Encode(pcm16, codes);
+law.Decode(codes, pcm16);
+```
+
+`G711EncoderFactory(law, samplesPerPacket)` groups frames on the sample clock.
+Packet length counts samples per channel. Complete the input and drain the
+encoder to emit a short final packet. Register a `WaveCompressedAudioCodec`
+for the selected law to decode WAVE, AVI, AIFF-C, QuickTime and RTP audio.
+Dynamic PCMA and PCMU mappings use the negotiated rate and channel count.
+
+Use `PcmDecoderFactory` and `PcmStreamMetadataReader` for QuickTime sample
+blocks and MP4 `ipcm` and `fpcm`. The reader interprets the declared byte order,
+groups adjacent unit-duration samples on indexed tracks and retains the sample
+clock for seeks. Compatible mode can identify packed 24-bit `ipcm` mislabeled
+as 32-bit when fixed sample sizes and unit durations agree. The MP4 warning
+handler reports the correction. Strict mode rejects the conflict.
+
 ## G.722 payloads and WAVE
 
 Register `G722DecoderFactory` alongside `WaveReaderFactory` to open 64 kbps
@@ -120,6 +146,7 @@ AIFF-C `NONE`, 16-bit `sowt`/`twos`, and big-endian `fl32`/`fl64`. Decoded integ
 storage is native-endian and left-aligned; signed 8-bit input becomes unsigned
 8-bit PCM. A positive integral sample rate must fit `AudioFormat`.
 
+AIFF-C `alaw` and `ulaw` use one octet per channel and sample.
 AIFF-C `ima4` uses one 34-byte packet per channel for 64 interleaved PCM16
 sample frames. The reader expands the COMM packet count into decoded samples.
 Register `AiffIma4Codec` as a stream metadata reader to inspect it without decoding.
