@@ -18,23 +18,40 @@ namespace Mediana.Containers.MpegTs
         private int busy;
         private bool disposed;
 
-        private MpegSystemsReader(IRandomAccessByteSource source, MediaBufferAllocator allocator, string formatId,
-            IReadOnlyCollection<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets)
+        protected MpegSystemsReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            MpegSystemsTrack[] tracks, List<MpegSystemsPacket> packets, ContainerInfo info)
         {
             this.source = source;
             this.allocator = allocator;
             this.packets = packets;
             packets.Sort(static (left, right) => left.Position.CompareTo(right.Position));
-            this.tracks = tracks.OrderBy(track => track.Stream.StreamIndex).ToArray();
+            this.tracks = tracks;
             Streams = Array.AsReadOnly(this.tracks.Select(track => track.Stream).ToArray());
-            Info = new(formatId, streamInfo: this.tracks.Select(track => track.Describe()));
+            Info = info;
         }
 
         public ContainerInfo Info { get; }
         public IReadOnlyList<EncodedStreamInfo> Streams { get; }
 
         public static async ValueTask<IContainerReader> CreateAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            string formatId, IReadOnlyCollection<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token)
+            string formatId, IReadOnlyCollection<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token,
+            IRandomAccessByteSource? indexSource = null, ContainerStreamSelection? selection = null)
+        {
+            MpegSystemsTrack[] ordered = tracks.OrderBy(track => track.Stream.StreamIndex).ToArray();
+            IEnumerable<MpegSystemsTrack> selected = selection is null ? ordered : ordered.Where(track =>
+                track.Stream.Kind == selection.Kind && (selection.StreamIndex is null ||
+                    track.Stream.StreamIndex == selection.StreamIndex)).Take(1);
+            await ReadOpeningAsync(indexSource ?? source, allocator, selected, packets, token).ConfigureAwait(false);
+            if (indexSource is not null)
+            {
+                return await MpegSystemsIndexedReader.CreateIndexedAsync(source, indexSource, allocator, formatId, ordered, packets, token).ConfigureAwait(false);
+            }
+            return new MpegSystemsReader(source, allocator, ordered, packets,
+                new ContainerInfo(formatId, streamInfo: ordered.Select(track => track.Describe())));
+        }
+
+        private static async Task ReadOpeningAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            IEnumerable<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token)
         {
             using WritableMediaBuffer prefix = allocator.Allocate(16 * 1024);
             foreach (MpegSystemsTrack track in tracks)
@@ -55,7 +72,6 @@ namespace Mediana.Containers.MpegTs
                 }
                 track.ReadOpeningMetadata(prefix.Span[..length]);
             }
-            return new MpegSystemsReader(source, allocator, formatId, tracks, packets);
         }
 
         public StreamMetadata? GetStreamMetadata(int streamIndex)
@@ -71,24 +87,29 @@ namespace Mediana.Containers.MpegTs
             Enter();
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                RequireActive();
                 cancellationToken.ThrowIfCancellationRequested();
                 if (position == packets.Count) { return null; }
 
-                MpegSystemsPacket entry = packets[position];
-                using WritableMediaBuffer destination = allocator.Allocate(entry.Length);
-                int offset = 0;
-                foreach (MpegPayloadRange range in entry.Ranges)
-                {
-                    await source.ReadExactlyAtAsync(range.Offset, destination.Memory.Slice(offset, range.Length), cancellationToken).ConfigureAwait(false);
-                    offset += range.Length;
-                }
-                using MediaBuffer payload = destination.Publish();
-                MediaPacket packet = new(entry.StreamIndex, payload, entry.PresentationTime, entry.DecodeTime, isKeyFrame: entry.RandomAccess);
+                MediaPacket packet = await ReadEntryAsync(packets[position], cancellationToken).ConfigureAwait(false);
                 position++;
                 return packet;
             }
-            finally { Volatile.Write(ref busy, 0); }
+            finally { Exit(); }
+        }
+
+        protected async ValueTask<MediaPacket> ReadEntryAsync(MpegSystemsPacket entry, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            using WritableMediaBuffer destination = allocator.Allocate(entry.Length);
+            int offset = 0;
+            foreach (MpegPayloadRange range in entry.Ranges)
+            {
+                await source.ReadExactlyAtAsync(range.Offset, destination.Memory.Slice(offset, range.Length), token).ConfigureAwait(false);
+                offset += range.Length;
+            }
+            using MediaBuffer payload = destination.Publish();
+            return new(entry.StreamIndex, payload, entry.PresentationTime, entry.DecodeTime, entry.Duration, entry.RandomAccess);
         }
 
         public ValueTask DisposeAsync()
@@ -98,18 +119,25 @@ namespace Mediana.Containers.MpegTs
             {
                 disposed = true;
                 packets.Clear();
+                ReleaseIndex();
                 return ValueTask.CompletedTask;
             }
-            finally { Volatile.Write(ref busy, 0); }
+            finally { Exit(); }
         }
 
-        private void Enter()
+        protected void RequireActive() => ObjectDisposedException.ThrowIf(disposed, this);
+
+        protected virtual void ReleaseIndex() { }
+
+        protected void Enter()
         {
             if (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
             {
                 throw new InvalidOperationException("Concurrent MPEG systems reader operations are not supported.");
             }
         }
+
+        protected void Exit() => Volatile.Write(ref busy, 0);
 
         public static IRandomAccessByteSource RequireRandomAccess(IByteSource source) =>
             source is IRandomAccessByteSource { Length: not null } random ? random :

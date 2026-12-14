@@ -6,7 +6,7 @@ using Mediana.Core.Timing;
 namespace Mediana.Containers.MpegTs
 {
     internal class MpegSystemsPacket(int streamIndex, long position, MpegPayloadRange[] ranges, int length,
-        MediaTimestamp? presentationTime, MediaTimestamp? decodeTime, bool? randomAccess)
+        MediaTimestamp? presentationTime, MediaTimestamp? decodeTime, bool? randomAccess, MediaDuration? duration = null)
     {
         public int StreamIndex { get; } = streamIndex;
         public long Position { get; } = position;
@@ -15,5 +15,6 @@ namespace Mediana.Containers.MpegTs
         public MediaTimestamp? PresentationTime { get; } = presentationTime;
         public MediaTimestamp? DecodeTime { get; } = decodeTime;
         public bool? RandomAccess { get; } = randomAccess;
+        public MediaDuration? Duration { get; } = duration;
     }
 }

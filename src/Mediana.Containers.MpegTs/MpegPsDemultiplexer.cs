@@ -17,15 +17,17 @@ namespace Mediana.Containers.MpegTs
         private readonly Dictionary<int, int> streamTypes = [];
 
         public static async ValueTask<IContainerReader> OpenAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, CancellationToken token)
+            MediaBufferAllocator allocator, ContainerStreamSelection? selection, CancellationToken token)
         {
-            MpegPsDemultiplexer demultiplexer = new(source);
+            await using MpegIndexByteSource scanSource = new(source, allocator);
+            MpegPsDemultiplexer demultiplexer = new(scanSource);
             await demultiplexer.ScanAsync(allocator, token).ConfigureAwait(false);
             if (demultiplexer.tracks.Count == 0)
             {
                 throw new InvalidDataException("No recognized media packets were found in the MPEG program stream.");
             }
-            return await MpegSystemsReader.CreateAsync(source, allocator, "mpegps", demultiplexer.tracks.Values, demultiplexer.packets, token).ConfigureAwait(false);
+            return await MpegSystemsReader.CreateAsync(source, allocator, "mpegps", demultiplexer.tracks.Values,
+                demultiplexer.packets, token, scanSource, selection).ConfigureAwait(false);
         }
 
         private async ValueTask ScanAsync(MediaBufferAllocator allocator, CancellationToken token)

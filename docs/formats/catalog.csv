@@ -19,7 +19,7 @@ flv-enhanced,Multimedia containers,Enhanced FLV,Extended codec mappings,containe
 mpeg-ts,Multimedia containers,MPEG-TS,188-byte transport packets,container,.ts .mpegts,A,mpeg-systems,Current writer supports one program with AVC/AAC/MP3. The reader supports selected PES mappings.
 m2ts,Multimedia containers,MPEG-TS,192-byte source packets,container,.m2ts .mts,B,mpeg-systems;discovery,
 mpeg-ts-204,Multimedia containers,MPEG-TS,204-byte protected packets,container,.ts,C,mpeg-systems,
-mpeg-ps,Multimedia containers,MPEG Program Stream,MPEG-1 / MPEG-2 systems,container,.mpg .mpeg .vob,B,mpeg-systems,
+mpeg-ps,Multimedia containers,MPEG Program Stream,MPEG-1 / MPEG-2 systems,container,.mpg .mpeg .vob,B,mpeg-systems,Indexes MPEG-1/2 pictures and Layer II audio frames for seeking and transcoding. Other mapped streams expose PES payloads.
 mxf-op1a,Multimedia containers,MXF,OP1a interleaved essence,container,.mxf,B,mxf,Essence mappings require their own codec and metadata fixtures.
 mxf-opatom,Multimedia containers,MXF,OP-Atom essence,container,.mxf,C,mxf,
 gxf,Multimedia containers,GXF,Broadcast exchange,container,.gxf,C,discovery,

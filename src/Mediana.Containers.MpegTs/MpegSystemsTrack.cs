@@ -203,6 +203,27 @@ namespace Mediana.Containers.MpegTs
         public ContainerStreamInfo Describe() => new(Stream.StreamIndex, null, null, new(packetCount, payloadBytes),
             language, null, null, nominalFrameRate);
 
+        public ContainerStreamInfo ApplyIndex(MpegSystemsTrackIndex index)
+        {
+            if (index.Framed)
+            {
+                EncodedStreamFormat format = Stream.CodecId switch
+                {
+                    "mpeg1video" => StreamFormats.Mpeg1Picture,
+                    "mpeg2video" => StreamFormats.Mpeg2Picture,
+                    Mp2FrameHeader.CodecId => StreamFormats.Mp2,
+                    _ => throw new InvalidOperationException("The MPEG systems stream has no framed representation.")
+                };
+                Stream = new(Stream.StreamIndex, Stream.Kind, Stream.CodecId, format, Stream.TimeBase,
+                    Stream.Configuration.Span, Stream.DisplayMatrix, index.Presentation?.Duration)
+                {
+                    PresentationOrigin = index.Presentation?.Start
+                };
+            }
+            return new(Stream.StreamIndex, null, null, new(index.Packets.Count, payloadBytes, index.Presentation?.Duration),
+                language, null, null, nominalFrameRate);
+        }
+
         private static long? Expand(long? raw, long? previous)
         {
             if (raw is not long value || previous is not long anchor) { return raw; }

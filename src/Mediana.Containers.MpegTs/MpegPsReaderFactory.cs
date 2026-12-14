@@ -6,7 +6,8 @@ using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    /// <summary>Reads ISO/IEC 11172-1 and 13818-1 MPEG program streams.</summary>
+    /// <summary>Reads ISO/IEC 11172-1 and 13818-1 MPEG program streams.
+    /// Indexes MPEG-1/2 video pictures and MPEG Layer II audio frames.</summary>
     public class MpegPsReaderFactory : IContainerReaderFactory
     {
         public string ImplementationId => "mpegps.managed";
@@ -17,6 +18,13 @@ namespace Mediana.Containers.MpegTs
 
         public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default) =>
-            MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, cancellationToken);
+            MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, null, cancellationToken);
+
+        public ValueTask<IContainerReader> OpenSelectedAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection selection, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(selection);
+            return MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, selection, cancellationToken);
+        }
     }
 }

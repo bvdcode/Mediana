@@ -41,19 +41,8 @@ namespace Mediana.Containers.MpegTs
             int height = (header[1] & 15) << 8 | header[2];
             int aspect = header[3] >> 4;
             int rateCode = header[3] & 15;
-            (int numerator, int denominator) = rateCode switch
-            {
-                1 => (24000, 1001),
-                2 => (24, 1),
-                3 => (25, 1),
-                4 => (30000, 1001),
-                5 => (30, 1),
-                6 => (50, 1),
-                7 => (60000, 1001),
-                8 => (60, 1),
-                _ => (0, 1)
-            };
-            if (width == 0 || height == 0 || numerator == 0)
+            (int numerator, int denominator) = ReadRate(rateCode);
+            if (width == 0 || height == 0)
             {
                 throw new InvalidDataException("Invalid MPEG video sequence dimensions or frame rate.");
             }
@@ -131,6 +120,19 @@ namespace Mediana.Containers.MpegTs
             };
             return new(mpeg2, new(numerator, denominator), new([description]));
         }
+
+        public static (int Numerator, int Denominator) ReadRate(int code) => code switch
+        {
+            1 => (24000, 1001),
+            2 => (24, 1),
+            3 => (25, 1),
+            4 => (30000, 1001),
+            5 => (30, 1),
+            6 => (50, 1),
+            7 => (60000, 1001),
+            8 => (60, 1),
+            _ => throw new InvalidDataException("Invalid MPEG video sequence dimensions or frame rate.")
+        };
 
         private static ReadOnlySpan<byte> FindSequenceExtension(ReadOnlySpan<byte> data)
         {
