@@ -34,7 +34,9 @@ namespace Mediana.Codecs.H264
         internal static void WritePair(ReadOnlySpan<byte> prediction, ReadOnlySpan<int> dc,
             Span<byte> blue, Span<byte> red, int stride)
         {
-            for (int band = 0; band < 2; band++)
+            int blocks = dc.Length / 2;
+            int planeSamples = blocks * 16;
+            for (int band = 0; band < blocks / 2; band++)
             {
                 if (!Vector128.IsHardwareAccelerated)
                 {
@@ -43,15 +45,15 @@ namespace Mediana.Codecs.H264
                 }
                 int leftCb = Round(dc[band * 2]);
                 int rightCb = Round(dc[band * 2 + 1]);
-                int leftCr = Round(dc[band * 2 + 4]);
-                int rightCr = Round(dc[band * 2 + 5]);
+                int leftCr = Round(dc[band * 2 + blocks]);
+                int rightCr = Round(dc[band * 2 + blocks + 1]);
                 Vector128<byte> add = Vector128.Create(Repeat(leftCb), Repeat(rightCb), Repeat(leftCr), Repeat(rightCr)).AsByte();
                 Vector128<byte> subtract = Vector128.Create(Repeat(-leftCb), Repeat(-rightCb), Repeat(-leftCr), Repeat(-rightCr)).AsByte();
                 for (int row = band * 4; row < (band + 1) * 4; row++)
                 {
                     int input = row * 8;
                     Vector128<byte> samples = Vector128.Create(MemoryMarshal.Read<ulong>(prediction[input..]),
-                        MemoryMarshal.Read<ulong>(prediction[(64 + input)..])).AsByte();
+                        MemoryMarshal.Read<ulong>(prediction[(planeSamples + input)..])).AsByte();
                     Vector128<ulong> result = Vector128.SubtractSaturate(Vector128.AddSaturate(samples, add), subtract).AsUInt64();
                     ulong cb = result.GetElement(0);
                     ulong cr = result.GetElement(1);
@@ -64,6 +66,7 @@ namespace Mediana.Codecs.H264
         private static void WritePairScalar(ReadOnlySpan<byte> prediction, ReadOnlySpan<int> dc,
             Span<byte> blue, Span<byte> red, int stride, int firstRow)
         {
+            int blocks = dc.Length / 2;
             int band = firstRow / 4 * 2;
             for (int row = firstRow; row < firstRow + 4; row++)
             {
@@ -71,7 +74,26 @@ namespace Mediana.Codecs.H264
                 {
                     int block = band + column / 4;
                     blue[row * stride + column] = (byte)Math.Clamp(prediction[row * 8 + column] + Round(dc[block]), 0, 255);
-                    red[row * stride + column] = (byte)Math.Clamp(prediction[64 + row * 8 + column] + Round(dc[4 + block]), 0, 255);
+                    red[row * stride + column] = (byte)Math.Clamp(prediction[blocks * 16 + row * 8 + column] + Round(dc[blocks + block]), 0, 255);
+                }
+            }
+        }
+
+        internal static void WritePlane(ReadOnlySpan<ushort> prediction, ReadOnlySpan<int> dc,
+            Span<ushort> destination, int stride, int maximum)
+        {
+            Vector128<short> upper = Vector128.Create((short)maximum);
+            for (int block = 0; block < dc.Length; block += 2)
+            {
+                // A correction beyond the sample range saturates every predictor. The sum fits through 14 bits.
+                short left = (short)Math.Clamp(Round(dc[block]), -maximum, maximum);
+                short right = (short)Math.Clamp(Round(dc[block + 1]), -maximum, maximum);
+                Vector128<short> delta = Vector128.Create(Vector64.Create(left), Vector64.Create(right));
+                int firstRow = block * 2;
+                for (int row = firstRow; row < firstRow + 4; row++)
+                {
+                    Vector128<short> input = Vector128.Create(prediction[(row * 8)..]).AsInt16();
+                    Vector128.Clamp(input + delta, Vector128<short>.Zero, upper).AsUInt16().CopyTo(destination[(row * stride)..]);
                 }
             }
         }

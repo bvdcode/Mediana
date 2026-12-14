@@ -17,7 +17,7 @@ namespace Mediana.Codecs.H264
             Span<byte> red = target.Plane(2)[origin..];
             H264CavlcResidualReader reader = new(target);
             Span<int> dc = stackalloc int[8];
-            H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra, dc);
+            H264Residuals.ReadChromaDc(ref bits, reader, target, picture, x, y, qp, intra, dc);
             int blockStride = stride / BlockSide;
             int first = y / BlockSide * blockStride + x / BlockSide;
             bool hasLeft = target.IsInCurrentSlice(x * 2 - 1, y * 2);

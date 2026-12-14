@@ -71,7 +71,7 @@ namespace Mediana.Codecs.H264
                 Span<int> dc = pattern == 0 ? [] : stackalloc int[8];
                 if (pattern == 1)
                 {
-                    H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra: true, dc);
+                    H264Residuals.ReadChromaDc(ref bits, reader, target, picture, x, y, qp, intra: true, dc);
                 }
                 target.WriteIntraChromaDc(x, y, picture.ConstrainedIntraPrediction, dc);
                 return;
