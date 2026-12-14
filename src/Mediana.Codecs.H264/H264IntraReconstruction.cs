@@ -45,41 +45,13 @@ namespace Mediana.Codecs.H264
                 H264Luma8x8Reconstruction.Read(ref bits, reader, target, x, y, pattern, qp, true, constrained, [], plane);
                 return;
             }
-            bool field = target.IsFieldMacroblock(x, y);
-            ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: true);
-            if (reader is H264CavlcResidualReader cavlc && plane == 0 && scaling.IsEmpty &&
-                (!constrained || !target.HasSwitchingIntra) &&
-                H264CavlcResidualReader.SupportsRasterByteLuma(target))
+            if (target.SampleBytes == 1)
             {
-                H264CavlcIntra4x4.Read(ref bits, target, x, y, pattern, qp, constrained, cavlc.LumaMaximumPrefix);
-                return;
+                H264Intra4x4<byte>.Read(ref bits, reader, target, plane, x, y, pattern, qp, constrained);
             }
-            Span<int> coefficients = stackalloc int[16];
-            Span<byte> prediction = stackalloc byte[16 * target.SampleBytes];
-            Span<byte> counts = target.HasPackedResiduals ? [] : target.Counts(plane);
-            Span<byte> modes = target.Modes;
-            for (int index = 0; index < 16; index++)
+            else
             {
-                (int blockX, int blockY) = H264Picture.LumaBlockPosition(index);
-                int column = x + blockX;
-                int row = y + blockY;
-                int position = target.BlockIndex(plane, column, row);
-                int count = 0;
-                if ((pattern & (1 << (index / 4))) != 0)
-                {
-                    count = reader.Read(ref bits, H264ResidualCategory.Luma4x4, plane, column, row, coefficients);
-                }
-                if (!counts.IsEmpty)
-                {
-                    counts[position] = (byte)count;
-                }
-                target.PredictLuma4x4(column, row, modes[position] & 127, prediction, constrained, plane);
-                if (count == 0)
-                {
-                    target.WriteZeroResidualBlock(plane, column, row, 4, prediction, 4);
-                    continue;
-                }
-                target.Reconstruct4x4(plane, column, row, prediction, 4, coefficients, qp, field: field, scaling: scaling);
+                H264Intra4x4<ushort>.Read(ref bits, reader, target, plane, x, y, pattern, qp, constrained);
             }
         }
 

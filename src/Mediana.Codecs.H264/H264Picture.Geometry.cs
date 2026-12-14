@@ -10,7 +10,7 @@ namespace Mediana.Codecs.H264
         public bool IsFieldMacroblock(int x, int y) => Layout.MacroblockAdaptiveFrameField
             ? Grid.IsField(Grid.Address(x, y)) : Layout.IsField;
 
-        private (int Offset, int Stride) SampleLocation(int plane, int x, int y)
+        internal (int Offset, int Stride) SampleLocation(int plane, int x, int y)
         {
             int stride = Stride(plane);
             if (!Layout.MacroblockAdaptiveFrameField)
