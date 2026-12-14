@@ -31,6 +31,7 @@ using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
+using Mediana.Containers.G729;
 using Mediana.Core;
 using Mediana.Formats.Video;
 
@@ -76,6 +77,7 @@ namespace Mediana.Cli
             .AddContainer(new Mp3ReaderFactory())
             .AddContainer(new FlacReaderFactory())
             .AddContainer(new WaveReaderFactory())
+            .AddContainer(new G729BitReaderFactory())
             .AddContainer(new AiffReaderFactory())
             .AddContainer(new MatroskaReaderFactory(new()
             {

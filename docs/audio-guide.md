@@ -6,6 +6,7 @@ Open audio sessions, decode compressed audio and transform PCM through the publi
 
 - [Reading WAVE audio](#reading-wave-audio)
 - [G.722 payloads and WAVE](#g722-payloads-and-wave)
+- [G.729 speech and BIT](#g729-speech-and-bit)
 - [Reading AIFF audio](#reading-aiff-audio)
 - [Decoding AAC-LC](#decoding-aac-lc)
 - [Reading MP3 metadata, frames and pictures](#reading-mp3-metadata-frames-and-pictures)
@@ -79,6 +80,20 @@ final code or packed byte.
 Standard G.722 RTP uses the default 64 kbps octet-aligned payload, with an
 8 kHz RTP clock for 16 kHz PCM. A 20 ms payload contains 160 bytes and
 decodes to 320 samples. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc/rfc3551#section-4.5.2)
+
+## G.729 speech and BIT
+
+Register `G729BitReaderFactory` and `G729DecoderFactory` to open G.192 BIT
+recordings with the common audio API. The decoder returns mono PCM16 at 8 kHz.
+The CLI can probe a BIT recording or convert it to PCM WAV.
+
+For packetized speech, pass whole 10-byte G.729 or G.729 Annex A frames to
+`G729PayloadDecoder.Decode`, or register the same decoder with a stream described
+by `G729Speech.CreateStreamInfo`. Each frame covers 80 samples or 10 ms. Preserve
+the decoder instance across packets and use `Conceal` when the transport reports
+missing frames. The current decoder covers 8 kbps speech frames and word-serial
+erasures. Annex B comfort-noise frames and other G.729 bitrates need separate
+codec support. [RTP Audio/Video Profile](https://www.rfc-editor.org/rfc/rfc3551#section-4.5.6)
 
 ## Reading AIFF audio
 

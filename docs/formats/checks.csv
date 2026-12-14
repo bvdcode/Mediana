@@ -635,7 +635,7 @@ gsm,decode,planned,planned,planned,planned,planned,planned,
 gsm,encode,planned,planned,planned,planned,planned,planned,
 ilbc,decode,planned,planned,planned,planned,planned,planned,
 ilbc,encode,planned,planned,planned,planned,planned,planned,
-g729,decode,planned,planned,planned,planned,planned,planned,
+g729,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/G729Tests.cs
 g729,encode,planned,planned,planned,planned,planned,planned,
 wma,decode,planned,planned,planned,planned,planned,planned,
 wma,encode,planned,planned,planned,planned,planned,planned,

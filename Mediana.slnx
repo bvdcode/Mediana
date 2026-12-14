@@ -77,11 +77,13 @@
     <Project Path="src/Mediana.Codecs.Webp/Mediana.Codecs.Webp.csproj" />
     <Project Path="src/Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
     <Project Path="src/Mediana.Codecs.G722/Mediana.Codecs.G722.csproj" />
+    <Project Path="src/Mediana.Codecs.G729/Mediana.Codecs.G729.csproj" />
     <Project Path="src/Mediana.Codecs/Mediana.Codecs.csproj" />
     <Project Path="src/Mediana.Containers.Mp3/Mediana.Containers.Mp3.csproj" />
     <Project Path="src/Mediana.Containers.Mp4/Mediana.Containers.Mp4.csproj" />
     <Project Path="src/Mediana.Containers.Flac/Mediana.Containers.Flac.csproj" />
     <Project Path="src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
+    <Project Path="src/Mediana.Containers.G729/Mediana.Containers.G729.csproj" />
     <Project Path="src/Mediana.Containers.MpegTs/Mediana.Containers.MpegTs.csproj" />
     <Project Path="src/Mediana.Containers/Mediana.Containers.csproj" />
     <Project Path="src/Mediana.Core/Mediana.Core.csproj" />

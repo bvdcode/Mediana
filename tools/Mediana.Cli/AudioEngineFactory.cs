@@ -12,6 +12,7 @@ using Mediana.Codecs.Alac;
 using Mediana.Codecs.Dts;
 using Mediana.Codecs.Pcm;
 using Mediana.Codecs.G722;
+using Mediana.Codecs.G729;
 using Mediana.Containers.Mp4;
 using Mediana.Core;
 using Mediana.Formats.Audio;
@@ -45,6 +46,7 @@ namespace Mediana.Cli
             .AddAudioDecoder(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.ImaAdpcm))
             .AddAudioDecoder(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.MicrosoftAdpcm))
             .AddAudioDecoder(new G722DecoderFactory())
+            .AddAudioDecoder(new G729DecoderFactory())
             .AddAudioDecoder(new AacDecoderFactory(MediaValidationMode.Compatible, ContainerEngineFactory.LogContainerWarning))
             .AddAudioDecoder(new Ac3DecoderFactory())
             .AddAudioDecoder(new Eac3DecoderFactory())
