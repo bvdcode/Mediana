@@ -78,8 +78,12 @@ namespace Mediana.Containers.Mp4
                 {
                     throw new NotSupportedException("The MP4 codec configuration exceeds the configured limit.");
                 }
-                int pcmFrameBytes = description.SampleEntry == "sowt" && description.AudioChannels is int channels
-                    && trackTimeBase.Denominator == description.AudioSampleRate && fragmentDefaults is null ? channels * sizeof(short) : 0;
+                int pcmFrameBytes = 0;
+                if (description.PcmFrameBytes > 0 && trackTimeBase.Denominator == description.AudioSampleRate && fragmentDefaults is null)
+                {
+                    description = descriptions.ResolveSampleWidth(description, sampleBoxes, streamIndex);
+                    pcmFrameBytes = description.PcmFrameBytes;
+                }
                 Mp4SampleTable sampleTable = new(sampleBoxes, options, dataRanges, quickTime, cancellationToken, pcmFrameBytes);
                 IMp4SampleIndex table = sampleTable.PcmFrameBytes == 0
                     ? sampleTable : new Mp4LinearPcmIndex(sampleTable, options.MaxSamplesPerTrack, cancellationToken);
