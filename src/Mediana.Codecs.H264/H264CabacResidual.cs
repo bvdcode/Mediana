@@ -8,7 +8,8 @@ namespace Mediana.Codecs.H264
     {
         internal const int Frame8x8SignificantBase = 402;
         private const int Frame8x8LastBase = 417;
-        private const int Frame8x8LevelBase = 426;
+        internal const int Luma8x8LevelBase = 426;
+        internal const int Field8x8ContextOffset = 436 - Frame8x8SignificantBase;
 
         // Rec. ITU-T H.264, Table 9-43 (frame-coded 8x8 significance contexts).
         internal static ReadOnlySpan<byte> Significant8x8 =>
@@ -18,7 +19,7 @@ namespace Mediana.Codecs.H264
                 12, 13, 11, 6, 9, 14, 10, 9, 11, 12, 13, 11, 14, 10, 12];
 
         // Rec. ITU-T H.264, Table 9-43 (field-coded 8x8 significance contexts).
-        private static ReadOnlySpan<byte> Significant8x8Field =>
+        internal static ReadOnlySpan<byte> Significant8x8Field =>
         [
             0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 7, 7, 8, 4, 5,
             6, 9, 10, 10, 8, 11, 12, 11, 9, 9, 10, 10, 8, 11, 12, 11,
@@ -77,7 +78,7 @@ namespace Mediana.Codecs.H264
             }
             if (field && fullResolutionPlane is not (1 or 2))
             {
-                int offset = category == H264ResidualCategory.Luma8x8 ? 34 : 172;
+                int offset = category == H264ResidualCategory.Luma8x8 ? Field8x8ContextOffset : 172;
                 significantBase += offset;
                 lastBase += offset;
             }
@@ -106,8 +107,8 @@ namespace Mediana.Codecs.H264
         }
 
         internal static void ReadPreparedLuma8x8(ref H264BitReader bits, H264CabacReader reader, int qp,
-            scoped Span<int> coefficients, out H264ResidualSymmetry symmetry, out int dcLevel) =>
-            reader.ReadPreparedBlock(ref bits, qp, coefficients, out symmetry, out dcLevel);
+            scoped Span<int> coefficients, out H264ResidualSymmetry symmetry, out int dcLevel, bool field = false, int bitDepth = 8) =>
+            reader.ReadPreparedBlock(ref bits, qp, coefficients, out symmetry, out dcLevel, field, bitDepth);
 
         internal static int ReadProgressiveBlock(ref H264BitReader bits, H264CabacReader reader,
             H264ResidualCategory category, int context, scoped Span<int> coefficients, int bitDepth)
@@ -129,7 +130,7 @@ namespace Mediana.Codecs.H264
                 H264ResidualCategory.Luma4x4 => (16, 134, 195, 247, 4),
                 H264ResidualCategory.ChromaDc when coefficientCount is 4 or 8 => (coefficientCount, 149, 210, 257, 3),
                 H264ResidualCategory.ChromaAc => (15, 152, 213, 266, 4),
-                H264ResidualCategory.Luma8x8 => (64, Frame8x8SignificantBase, Frame8x8LastBase, Frame8x8LevelBase, 4),
+                H264ResidualCategory.Luma8x8 => (64, Frame8x8SignificantBase, Frame8x8LastBase, Luma8x8LevelBase, 4),
                 _ => throw new ArgumentOutOfRangeException(nameof(category))
             };
     }

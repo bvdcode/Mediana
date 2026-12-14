@@ -317,7 +317,8 @@ namespace Mediana.Codecs.H264
             int predictionStride, Span<int> coefficients, H264ResidualSymmetry symmetry)
         {
             (int offset, int stride) = SampleLocation(0, x, y);
-            H264VectorInverse8x8.WritePrepared(coefficients, symmetry, prediction, predictionStride, Plane(0)[offset..], stride);
+            H264VectorInverse8x8.WritePrepared(coefficients, symmetry, prediction, predictionStride,
+                Plane(0)[(offset * SampleBytes)..], stride, MaximumSample);
             MarkReconstructed(BlockIndex(0, x, y), Stride(0) / 4, 2);
         }
 

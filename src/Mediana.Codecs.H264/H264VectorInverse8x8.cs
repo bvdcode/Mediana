@@ -18,7 +18,8 @@ namespace Mediana.Codecs.H264
         private static readonly byte[] FieldScan = PrepareScan(true);
         private static readonly byte[] Factors = PrepareFactors(false);
         private static readonly byte[] FieldFactors = PrepareFactors(true);
-        private static readonly int[] PreparedLayouts = CreatePreparedLayouts();
+        private static readonly ushort[] PreparedLayouts = CreatePreparedLayouts(Scan, Factors);
+        private static readonly ushort[] FieldPreparedLayouts = CreatePreparedLayouts(FieldScan, FieldFactors);
 
         internal static bool IsSupported => Vector128.IsHardwareAccelerated;
 

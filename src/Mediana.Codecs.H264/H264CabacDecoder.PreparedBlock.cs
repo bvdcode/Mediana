@@ -9,7 +9,8 @@ namespace Mediana.Codecs.H264
     internal partial class H264CabacDecoder
     {
         internal void ReadPreparedBlock(ref H264BitReader bits, Span<H264CabacContext> contexts,
-            int qp, scoped Span<int> coefficients, out H264ResidualSymmetry symmetry, out int dcLevel)
+            Span<H264CabacContext> levels, int qp, scoped Span<int> coefficients,
+            out H264ResidualSymmetry symmetry, out int dcLevel, bool field, int bitDepth)
         {
             EnsureActive();
             int currentRange = range;
@@ -17,21 +18,20 @@ namespace Mediana.Codecs.H264
             try
             {
                 ulong positions = ReadMappedPositions(ref bits, ref currentRange, ref currentDistance, contexts, contexts[15..],
-                    H264CabacResidual.Significant8x8, H264CabacResidual.Last8x8);
-                symmetry = H264VectorInverse8x8.GetSymmetry(positions);
+                    field ? H264CabacResidual.Significant8x8Field : H264CabacResidual.Significant8x8, H264CabacResidual.Last8x8);
+                symmetry = bitDepth == 8 ? H264VectorInverse8x8.GetSymmetry(positions, field) : H264ResidualSymmetry.None;
                 int first = 1;
                 int continuation = 5;
-                Span<H264CabacContext> levels = contexts[24..];
                 if (positions == 1)
                 {
                     dcLevel = ReadPreparedLevel(ref bits, ref currentRange, ref currentDistance, levels,
-                        ref first, ref continuation);
+                        ref first, ref continuation, coefficientBits: bitDepth + 7);
                     return;
                 }
 
                 dcLevel = 0;
                 coefficients[..H264VectorInverse8x8.PreparedLength(symmetry)].Clear();
-                ReadOnlySpan<int> layout = H264VectorInverse8x8.PreparedLayout(qp, symmetry);
+                ReadOnlySpan<ushort> layout = H264VectorInverse8x8.PreparedLayout(qp, symmetry, field);
                 int shift = Math.Max(2 - qp / 6, 0);
                 int rounding = (1 << shift) >> 1;
                 while (positions != 0)
@@ -39,7 +39,7 @@ namespace Mediana.Codecs.H264
                     int index = BitOperations.Log2(positions);
                     positions ^= 1UL << index;
                     int level = ReadPreparedLevel(ref bits, ref currentRange, ref currentDistance, levels,
-                        ref first, ref continuation);
+                        ref first, ref continuation, coefficientBits: bitDepth + 7);
                     int entry = layout[index];
                     int indexInBlock = entry & H264VectorInverse8x8.PreparedIndexMask;
                     int scale = entry >> H264VectorInverse8x8.PreparedIndexBits;

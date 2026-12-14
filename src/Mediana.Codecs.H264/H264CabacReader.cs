@@ -26,9 +26,12 @@ namespace Mediana.Codecs.H264
             decoder.ReadIntraModes(ref bits, ref contexts[68], ref contexts[69], modes);
 
         internal void ReadPreparedBlock(ref H264BitReader bits, int qp, scoped Span<int> coefficients,
-            out H264ResidualSymmetry symmetry, out int dcLevel) =>
-            decoder.ReadPreparedBlock(ref bits, contexts.AsSpan(H264CabacResidual.Frame8x8SignificantBase, 34),
-                qp, coefficients, out symmetry, out dcLevel);
+            out H264ResidualSymmetry symmetry, out int dcLevel, bool field, int bitDepth)
+        {
+            int start = H264CabacResidual.Frame8x8SignificantBase + (field ? H264CabacResidual.Field8x8ContextOffset : 0);
+            decoder.ReadPreparedBlock(ref bits, contexts.AsSpan(start, 24), contexts.AsSpan(H264CabacResidual.Luma8x8LevelBase, 10),
+                qp, coefficients, out symmetry, out dcLevel, field, bitDepth);
+        }
 
         internal int ReadLinearBlock(ref H264BitReader bits, int coded, int significant, int last, int level,
             int continuation, scoped Span<int> coefficients, int bitDepth) =>

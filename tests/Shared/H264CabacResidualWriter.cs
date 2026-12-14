@@ -9,12 +9,25 @@ namespace Mediana.Tests
     {
         private readonly H264CabacIntervalWriter writer = Create(qp, initialStates, initialization);
 
-        public void Initialize8x8(byte[] states)
+        private int transformContextOffset;
+
+        public void Initialize8x8(byte[] states, bool field = false)
         {
             int offset = ((initialization + 1) * 52 + qp) * 34;
             for (int index = 0; index < 34; index++)
             {
                 writer.Initialize(402 + index, states[offset + index]);
+            }
+            if (field)
+            {
+                transformContextOffset = 34;
+                H264SliceKind kind = initialization == -1 ? H264SliceKind.I : H264SliceKind.P;
+                H264CabacContext[] contexts = H264CabacFieldContexts.Create(qp, kind, Math.Max(0, initialization));
+                for (int index = 0; index < 24; index++)
+                {
+                    H264CabacContext context = contexts[122 + index];
+                    writer.Initialize(436 + index, (byte)(context.State * 2 + (context.MostProbableSymbol ? 1 : 0)));
+                }
             }
         }
 
@@ -55,10 +68,10 @@ namespace Mediana.Tests
             }
             for (int index = 0; index <= last && index < coefficients.Length - 1; index++)
             {
-                Bin(coefficients[index] != 0, 105 + significanceOffsets[category] + (category == 5 ? mapping[index * 2] : index));
+                Bin(coefficients[index] != 0, 105 + significanceOffsets[category] + (category == 5 ? transformContextOffset + mapping[index * 2] : index));
                 if (coefficients[index] != 0)
                 {
-                    int lastContext = category == 5 ? 417 + mapping[index * 2 + 1] : 166 + significanceOffsets[category] + index;
+                    int lastContext = category == 5 ? 417 + transformContextOffset + mapping[index * 2 + 1] : 166 + significanceOffsets[category] + index;
                     Bin(index == last, lastContext);
                 }
             }
