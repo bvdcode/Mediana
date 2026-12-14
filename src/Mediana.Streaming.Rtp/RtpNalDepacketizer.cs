@@ -15,6 +15,7 @@ namespace Mediana.Streaming.Rtp
         private MediaPacket? pending;
         private MediaTimestamp? unitTime;
         private int fragmentHeader;
+        private int fragmentBodyStart;
         private bool hasVcl;
         private bool randomAccess;
         private bool damaged;
@@ -87,28 +88,32 @@ namespace Mediana.Streaming.Rtp
             return unit;
         }
 
-        protected void AppendNal(ReadOnlySpan<byte> data, bool isVcl, bool isRandomAccess, ReadOnlySpan<byte> body = default)
+        // The leading bit is one for AVC first_mb_in_slice = ue(0) and HEVC first_slice_segment_in_pic_flag.
+        private static bool StartsPicture(ReadOnlySpan<byte> body) => !body.IsEmpty && (body[0] & 0x80) != 0;
+
+        protected void AppendNal(ReadOnlySpan<byte> header, ReadOnlySpan<byte> body, bool isVcl, bool randomAccessType)
         {
             if (fragmentHeader != 0)
             {
                 damaged = true;
                 return;
             }
-            Span<byte> target = assembly.Reserve(checked(StartCode.Length + data.Length + body.Length));
+            Span<byte> target = assembly.Reserve(checked(StartCode.Length + header.Length + body.Length));
             StartCode.CopyTo(target);
-            data.CopyTo(target[StartCode.Length..]);
-            body.CopyTo(target[(StartCode.Length + data.Length)..]);
+            header.CopyTo(target[StartCode.Length..]);
+            body.CopyTo(target[(StartCode.Length + header.Length)..]);
             hasVcl |= isVcl;
-            randomAccess |= isRandomAccess;
+            randomAccess |= randomAccessType && StartsPicture(body);
         }
 
         protected void AppendFragment(ReadOnlySpan<byte> header, ReadOnlySpan<byte> body, bool start, bool end,
-            bool isVcl, bool isRandomAccess)
+            bool isVcl, bool randomAccessType)
         {
             int identity = header.Length == 1 ? header[0] : BinaryPrimitives.ReadUInt16BigEndian(header);
             if (start && fragmentHeader == 0)
             {
-                AppendNal(header, isVcl, isRandomAccess, body);
+                AppendNal(header, body, isVcl, randomAccessType: false);
+                fragmentBodyStart = assembly.Length - body.Length;
                 fragmentHeader = identity;
                 return;
             }
@@ -120,6 +125,8 @@ namespace Mediana.Streaming.Rtp
             assembly.Append(body);
             if (end)
             {
+                // RFC 6184 permits empty FU-A payloads, including at the start of a NAL unit.
+                randomAccess |= randomAccessType && StartsPicture(assembly.Data[fragmentBodyStart..]);
                 fragmentHeader = 0;
             }
         }

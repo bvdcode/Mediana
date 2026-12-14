@@ -20,7 +20,7 @@ namespace Mediana.Streaming.Rtp
             switch (type)
             {
                 case <= 23:
-                    AppendNal(data, type <= 5, type == 5);
+                    AppendNal(data[..1], data[1..], type <= 5, type == 5);
                     break;
                 case 24 when fragmentedMode:
                     data = data[1..];
@@ -32,7 +32,7 @@ namespace Mediana.Streaming.Rtp
                         {
                             throw new InvalidDataException("An H.264 RTP aggregation cannot contain another packetization header.");
                         }
-                        AppendNal(unit, inner <= 5, inner == 5);
+                        AppendNal(unit[..1], unit[1..], inner <= 5, inner == 5);
                     }
                     break;
                 case 28 when fragmentedMode:

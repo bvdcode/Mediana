@@ -40,9 +40,9 @@ namespace Mediana.Tests
             Assert.True(receiver.Push(new(96, false, 65534, uint.MaxValue - 79, 42,
                 new byte[] { 0x78, 0, 2, 0x67, 17, 0, 2, 0x68, 23 })));
             Assert.True(receiver.Push(new(96, false, 65535, uint.MaxValue - 79, 42,
-                new byte[] { 0x7c, 0x85, 13, 14 })));
+                new byte[] { 0x7c, 0x85, 0x8d, 14 })));
             Assert.False(receiver.Push(new(96, false, 65535, uint.MaxValue - 79, 42,
-                new byte[] { 0x7c, 0x85, 13, 14 })));
+                new byte[] { 0x7c, 0x85, 0x8d, 14 })));
             Assert.True(receiver.Push(new(96, true, 0, uint.MaxValue - 79, 42,
                 new byte[] { 0x7c, 0x45, 15, 16 })));
             using (MediaPacket first = Assert.IsType<MediaPacket>(receiver.Read()))
@@ -50,7 +50,7 @@ namespace Mediana.Tests
                 Assert.Equal(4, first.StreamIndex);
                 Assert.Equal(0, first.PresentationTime!.Value.Value);
                 Assert.True(first.IsKeyFrame);
-                Assert.Equal(new byte[] { 0, 0, 0, 1, 0x67, 17, 0, 0, 0, 1, 0x68, 23, 0, 0, 0, 1, 0x65, 13, 14, 15, 16 },
+                Assert.Equal(new byte[] { 0, 0, 0, 1, 0x67, 17, 0, 0, 0, 1, 0x68, 23, 0, 0, 0, 1, 0x65, 0x8d, 14, 15, 16 },
                     first.Data.ToArray());
             }
 
@@ -59,10 +59,52 @@ namespace Mediana.Tests
             Assert.Null(receiver.Read());
             Assert.True(receiver.Push(new(96, true, 4, 240, 42, new byte[] { 0x41, 11 })));
             Assert.Null(receiver.Read());
-            Assert.True(receiver.Push(new(96, true, 5, 400, 42, new byte[] { 0x65, 12 })));
+            Assert.True(receiver.Push(new(96, true, 5, 400, 42, new byte[] { 0x65, 0x8c })));
             using MediaPacket recovered = Assert.IsType<MediaPacket>(receiver.Read());
             Assert.Equal(480, recovered.PresentationTime!.Value.Value);
-            Assert.Equal(new byte[] { 0, 0, 0, 1, 0x65, 12 }, recovered.Data.ToArray());
+            Assert.Equal(new byte[] { 0, 0, 0, 1, 0x65, 0x8c }, recovered.Data.ToArray());
+        }
+
+        [Theory]
+        [InlineData("6540")]
+        [InlineData("780002671100026540")]
+        [InlineData("7C8540", "7C45FF")]
+        [InlineData("7C85", "7C4540")]
+        public void H264CannotRestartFromAnIdrContinuationAfterLoss(params string[] payloads)
+        {
+            MediaBufferAllocator allocator = new(16384);
+            using RtpTrackReceiver receiver = new(96, new RtpH264DepacketizerFactory().Create(
+                new(96, MediaKind.Video, "H264", 90000, 1, "packetization-mode=1"), 0, allocator)!);
+            ushort sequence = 0;
+            Push(0, true, [0x65, 0x80]);
+            Assert.IsType<MediaPacket>(receiver.Read()).Dispose();
+            sequence++;
+            for (int i = 0; i < payloads.Length; i++)
+            {
+                Push(1, i == payloads.Length - 1, Convert.FromHexString(payloads[i]));
+            }
+            Assert.Null(receiver.Read());
+            Push(2, true, [0x41, 0x80]);
+            Assert.Null(receiver.Read());
+
+            Push(3, false, [0x7c, 0x85]);
+            Push(3, false, [0x7c, 0x45, 0x80]);
+            Push(3, true, [0x65, 0x40]);
+            using (MediaPacket picture = Assert.IsType<MediaPacket>(receiver.Read()))
+            {
+                Assert.True(picture.IsKeyFrame);
+                Assert.Equal(new byte[] { 0, 0, 0, 1, 0x65, 0x80, 0, 0, 0, 1, 0x65, 0x40 }, picture.Data.ToArray());
+            }
+            sequence++;
+            Push(4, true, [0x78, 0, 2, 0x65, 0x80, 0, 2, 0x65, 0x40]);
+            using (MediaPacket aggregate = Assert.IsType<MediaPacket>(receiver.Read()))
+            {
+                Assert.True(aggregate.IsKeyFrame);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            void Push(uint time, bool marker, byte[] data) =>
+                Assert.True(receiver.Push(new(96, marker, sequence++, time, 42, data)));
         }
     }
 }

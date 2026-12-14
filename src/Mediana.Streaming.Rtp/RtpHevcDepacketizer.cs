@@ -72,7 +72,7 @@ namespace Mediana.Streaming.Rtp
             {
                 throw new InvalidDataException("The HEVC RTP NAL unit is empty.");
             }
-            AppendNal(header, type < 32, baseLayer && type is >= 16 and <= 21 && (body[0] & 128) != 0, body);
+            AppendNal(header, body, type < 32, baseLayer && type is >= 16 and <= 21);
         }
 
         private void ReadFragment(ReadOnlySpan<byte> payload, ReadOnlySpan<byte> body, bool baseLayer)
@@ -89,8 +89,7 @@ namespace Mediana.Streaming.Rtp
                 throw new InvalidDataException("The HEVC RTP fragment header is invalid.");
             }
             byte first = (byte)((type << 1) | (payload[0] & 1));
-            bool randomAccess = baseLayer && type is >= 16 and <= 21 && (body[1] & 128) != 0;
-            AppendFragment([first, payload[1]], body[1..], start, end, type < 32, randomAccess);
+            AppendFragment([first, payload[1]], body[1..], start, end, type < 32, baseLayer && type is >= 16 and <= 21);
         }
     }
 }
