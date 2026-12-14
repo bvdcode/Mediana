@@ -25,6 +25,9 @@ namespace Mediana.Codecs.H264
             _ => 11 + (plane == 0 ? target.Sequence.LumaBitDepth : target.Sequence.ChromaBitDepth)
         };
 
+        internal static bool SupportsRasterByteLuma(H264Picture picture) =>
+            !picture.HasPackedResiduals && picture.Sequence.FrameMbsOnly && picture.SampleBytes == 1;
+
         internal static bool SupportsRaster420(H264Picture picture) =>
             !picture.HasPackedResiduals && picture.Sequence.FrameMbsOnly && picture.Sequence.ChromaFormat == 1 &&
             picture.Sequence.LumaBitDepth == 8 && picture.Sequence.ChromaBitDepth == 8;

@@ -49,7 +49,7 @@ namespace Mediana.Codecs.H264
             ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra: true);
             if (reader is H264CavlcResidualReader cavlc && plane == 0 && scaling.IsEmpty &&
                 (!constrained || !target.HasSwitchingIntra) &&
-                H264CavlcResidualReader.SupportsRaster420(target))
+                H264CavlcResidualReader.SupportsRasterByteLuma(target))
             {
                 H264CavlcIntra4x4.Read(ref bits, target, x, y, pattern, qp, constrained, cavlc.LumaMaximumPrefix);
                 return;
