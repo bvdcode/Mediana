@@ -38,20 +38,29 @@ namespace Mediana.Codecs.Jpeg
         {
             Span<Vector512<double>> intermediate = stackalloc Vector512<double>[8];
             ReadOnlySpan<Vector512<double>> basis = MemoryMarshal.Cast<double, Vector512<double>>(BasisByFrequency);
-            ref int start = ref MemoryMarshal.GetReference(coefficients);
             for (int row = 0; row < 8; row++)
             {
                 int index = row * 8;
-                Vector256<int> values = Vector256.LoadUnsafe(ref start, (nuint)index);
-                uint mask = ~Vector256.Equals(values, Vector256<int>.Zero).ExtractMostSignificantBits() & 255;
-                Vector512<double> sum = Vector512<double>.Zero;
-                while (mask != 0)
+                Vector256<int> values = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(coefficients), (nuint)index);
+                if (Vector256.EqualsAll(values, Vector256<int>.Zero))
                 {
-                    int column = BitOperations.TrailingZeroCount(mask);
-                    int at = index + column;
-                    double value = coefficients[at] * (double)quantization[at];
-                    sum += basis[column] * value;
-                    mask &= mask - 1;
+                    intermediate[row] = Vector512<double>.Zero;
+                    continue;
+                }
+                Vector256<int> scale = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(quantization[..64]), (nuint)index);
+                Vector256<int> scaled = values * scale;
+                Vector256<double> low = Avx.ConvertToVector256Double(scaled.GetLower());
+                Vector512<double> sum = basis[0] * low[0];
+                sum += basis[1] * low[1];
+                sum += basis[2] * low[2];
+                sum += basis[3] * low[3];
+                if (!Vector128.EqualsAll(scaled.GetUpper(), Vector128<int>.Zero))
+                {
+                    Vector256<double> high = Avx.ConvertToVector256Double(scaled.GetUpper());
+                    sum += basis[4] * high[0];
+                    sum += basis[5] * high[1];
+                    sum += basis[6] * high[2];
+                    sum += basis[7] * high[3];
                 }
                 intermediate[row] = sum;
             }
