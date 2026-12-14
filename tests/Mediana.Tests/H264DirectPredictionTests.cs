@@ -3,6 +3,7 @@
 
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
+using System.Runtime.InteropServices;
 
 namespace Mediana.Tests
 {
@@ -38,6 +39,64 @@ namespace Mediana.Tests
                     int expected = index % stride < width
                         ? (past[index] * (64 - weight) + future[index] * weight + 32) >> 6 : 91;
                     Assert.Equal((byte)expected, result[index]);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(9, 0)]
+        [InlineData(10, 1)]
+        [InlineData(12, 2)]
+        [InlineData(14, 3)]
+        public void WideStationaryStripsPreservePlaneOffsetsAndRounding(int depth, int chroma)
+        {
+            H264SequenceParameterSet sequence = Sequence(true) with
+            {
+                LumaBitDepth = depth,
+                ChromaBitDepth = depth,
+                ChromaFormat = chroma
+            };
+            MediaBufferAllocator allocator = new(256 * 1024);
+            using H264Picture past = new(sequence, allocator, H264SliceKind.I);
+            using H264Picture future = new(sequence, allocator, H264SliceKind.P);
+            using H264Picture target = new(sequence, allocator, H264SliceKind.B);
+            int maximum = (1 << depth) - 1;
+            Random random = new(39271);
+            for (int plane = 0; plane < target.PlaneCount; plane++)
+            {
+                Span<ushort> left = MemoryMarshal.Cast<byte, ushort>(past.Plane(plane));
+                Span<ushort> right = MemoryMarshal.Cast<byte, ushort>(future.Plane(plane));
+                for (int index = 0; index < left.Length; index++)
+                {
+                    left[index] = (ushort)random.Next(maximum + 1);
+                    right[index] = (ushort)random.Next(maximum + 1);
+                }
+            }
+            for (int weight = -1; weight <= 64; weight++)
+            {
+                for (int plane = 0; plane < target.PlaneCount; plane++)
+                {
+                    target.Plane(plane).Fill(255);
+                }
+                H264StationaryBiPrediction.WriteStrip(target, 16, 16, 2, past, weight == -1 ? null : future, Math.Max(weight, 0));
+                for (int plane = 0; plane < target.PlaneCount; plane++)
+                {
+                    int stride = target.Stride(plane);
+                    int top = 16 / target.VerticalScale(plane);
+                    int start = 16 / target.HorizontalScale(plane);
+                    ReadOnlySpan<ushort> left = MemoryMarshal.Cast<byte, ushort>(past.ReadPlane(plane));
+                    ReadOnlySpan<ushort> right = MemoryMarshal.Cast<byte, ushort>(future.ReadPlane(plane));
+                    ReadOnlySpan<ushort> actual = MemoryMarshal.Cast<byte, ushort>(target.ReadPlane(plane));
+                    for (int index = 0; index < actual.Length; index++)
+                    {
+                        int row = index / stride;
+                        int expected = ushort.MaxValue;
+                        if (row >= top && row < top * 2 && index % stride >= start)
+                        {
+                            expected = weight < 0 ? left[index] : (left[index] * (64 - weight) + right[index] * weight + 32) >> 6;
+                        }
+                        Assert.Equal((ushort)expected, actual[index]);
+                    }
                 }
             }
         }
