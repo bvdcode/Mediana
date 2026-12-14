@@ -8,6 +8,7 @@ namespace Mediana.Codecs.H264
         private const byte Unknown = byte.MaxValue;
         private readonly H264PictureLayout layout;
         private readonly int columns;
+        private readonly int rows;
         private readonly Memory<byte> fieldPairs;
 
         public H264MacroblockGrid(H264PictureLayout layout, int columns, Memory<byte> fieldPairs)
@@ -20,6 +21,7 @@ namespace Mediana.Codecs.H264
             }
             this.layout = layout;
             this.columns = columns;
+            rows = layout.MacroblockCount / columns;
             this.fieldPairs = fieldPairs;
             fieldPairs.Span.Fill(Unknown);
         }
@@ -78,12 +80,13 @@ namespace Mediana.Codecs.H264
             {
                 return (address % columns * 16, address / columns * 16);
             }
-            return (address / 2 % columns * 16, (address / (2 * columns) * 2 + (address & 1)) * 16);
+            (int row, int column) = Math.DivRem(address / 2, columns);
+            return (column * 16, (row * 2 + (address & 1)) * 16);
         }
 
         public int Address(int x, int y)
         {
-            if ((uint)x >= (uint)(columns * 16) || (uint)y >= (uint)(layout.MacroblockCount / columns * 16))
+            if ((uint)x >= (uint)(columns * 16) || (uint)y >= (uint)(rows * 16))
             {
                 throw new ArgumentOutOfRangeException(nameof(x));
             }
@@ -107,8 +110,9 @@ namespace Mediana.Codecs.H264
         private (int X, int Y, int RowStep) PairPixelOrigin(int address, int width, int height, bool field)
         {
             int parity = address & 1;
-            int top = address / (2 * columns) * 2 * height;
-            return (address / 2 % columns * width, top + (field ? parity : parity * height), field ? 2 : 1);
+            (int row, int column) = Math.DivRem(address / 2, columns);
+            int top = row * 2 * height;
+            return (column * width, top + (field ? parity : parity * height), field ? 2 : 1);
         }
 
         public H264NeighbourLocation? Neighbour(int current, int x, int y, int width, int height, int firstMacroblock,
@@ -123,44 +127,58 @@ namespace Mediana.Codecs.H264
             {
                 throw new ArgumentException("A pair mode can only be supplied for MBAFF neighbours.", nameof(currentPairField));
             }
-            (int originX, int originY, int step) = currentPairField is bool mode
-                ? PairPixelOrigin(current, width, height, mode)
-                : PixelOrigin(current, width, height);
-            int physicalX = originX + x;
-            int physicalY = originY + y * step;
-            if (physicalX < 0 || physicalX >= columns * width || physicalY < 0 || physicalY >= layout.MacroblockCount / columns * height)
+            bool paired = layout.MacroblockAdaptiveFrameField;
+            int unit = paired ? 2 : 1;
+            int origin = paired ? current & ~1 : current;
+            int candidate = origin;
+            bool field = currentPairField ?? IsField(current);
+            if (x < 0)
             {
-                return null;
-            }
-            int address;
-            int localY;
-            if (layout.MacroblockAdaptiveFrameField)
-            {
-                int pair = (physicalY / (2 * height) * columns + physicalX / width) * 2;
-                if (pair < firstMacroblock || pair > current || !SameSlice(owners, current, pair))
+                if (origin % (columns * unit) == 0)
                 {
                     return null;
                 }
-                int pairY = physicalY % (2 * height);
-                bool field = pair == (current & ~1) && currentPairField is bool currentMode ? currentMode : IsField(pair);
-                H264NeighbourLocation location = PairSample(pair, physicalX % width, pairY, height, field);
-                address = location.Address;
-                localY = location.Y;
+                candidate -= unit;
+                x += width;
             }
-            else
+            else if (x >= width)
             {
-                address = physicalY / height * columns + physicalX / width;
-                localY = physicalY % height;
+                if ((origin + unit) % (columns * unit) == 0)
+                {
+                    return null;
+                }
+                candidate += unit;
+                x -= width;
             }
-            return address < firstMacroblock || address > current || !SameSlice(owners, current, address)
-                ? null : new(address, physicalX % width, localY);
+
+            // Stay in pair-local coordinates. Only an upper neighbour can cross a pair row.
+            if (paired)
+            {
+                int parity = current & 1;
+                y = field ? 2 * y + parity : y + parity * height;
+            }
+            if (y < 0)
+            {
+                y += unit * height;
+                candidate -= unit * columns;
+            }
+            if ((uint)candidate > (uint)current || candidate < firstMacroblock || !SameSlice(owners, current, candidate))
+            {
+                return null;
+            }
+            if (!paired)
+            {
+                return new(candidate, x, y);
+            }
+            H264NeighbourLocation location = PairSample(candidate, x, y, height, candidate == origin ? field : IsField(candidate));
+            return location.Address > current || !SameSlice(owners, current, location.Address) ? null : location;
         }
 
         private static bool SameSlice(ReadOnlySpan<int> owners, int a, int b) => owners.IsEmpty || owners[a] == owners[b];
 
         public H264NeighbourLocation? SampleLocation(int x, int y, int width, int height)
         {
-            if (x < 0 || x >= columns * width || y < 0 || y >= layout.MacroblockCount / columns * height)
+            if (x < 0 || x >= columns * width || y < 0 || y >= rows * height)
             {
                 return null;
             }
@@ -173,7 +191,8 @@ namespace Mediana.Codecs.H264
         }
 
         private static H264NeighbourLocation PairSample(int pair, int x, int y, int height, bool field) =>
-            new(pair + (field ? y % 2 : y / height), x, field ? y / 2 : y % height);
+            field ? new(pair + (y & 1), x, y / 2)
+                : y >= height ? new(pair + 1, x, y - height) : new(pair, x, y);
 
         private void ValidateAddress(int address)
         {
