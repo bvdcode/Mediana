@@ -30,14 +30,13 @@ namespace Mediana.Containers.Matroska
 
         public static async ValueTask<MatroskaPresentationIndex> CreateAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, MatroskaPacketIndex index, MatroskaPacketSource packets,
-            IReadOnlyList<MatroskaCodecConfiguration> configurations, MatroskaIndexOptions options, CancellationToken token)
+            IReadOnlyList<MatroskaCodecConfiguration> configurations, CancellationToken token)
         {
             MatroskaPresentationIndex result = new(configurations.Count);
             bool success = false;
             try
             {
                 using MatroskaVideoVisibility visibility = new(source, allocator);
-                using MatroskaBlockReader blocks = new(source, allocator, options);
                 for (int stream = 0; stream < configurations.Count; stream++)
                 {
                     EncodedStreamInfo configuration = configurations[stream].Stream;
@@ -48,7 +47,6 @@ namespace Mediana.Containers.Matroska
                     if (packetCount > int.MaxValue / entryBytes)
                     { throw new NotSupportedException("The Matroska presentation index exceeds the maximum managed workspace size."); }
                     result.storage[stream] = index.AllocatePacketMetadataStorage(checked((int)packetCount * entryBytes));
-                    int cachedBlock = -1;
                     for (long packet = 0; packet < packetCount; packet++)
                     {
                         token.ThrowIfCancellationRequested();
@@ -57,12 +55,7 @@ namespace Mediana.Containers.Matroska
                         bool shown = true;
                         if (configuration.CodecId is "vp8" or "vp9" || (block.Flags & 8) != 0)
                         {
-                            if (cachedBlock != address.BlockIndex)
-                            {
-                                await blocks.ReadAsync(block.Element, token).ConfigureAwait(false);
-                                cachedBlock = address.BlockIndex;
-                            }
-                            shown = await visibility.IsVisibleAsync(blocks.GetFrame(address.FrameIndex), configuration.CodecId,
+                            shown = await visibility.IsVisibleAsync(index.GetFrame(block, address.FrameIndex), configuration.CodecId,
                                 (block.Flags & 8) != 0, token).ConfigureAwait(false);
                         }
                         if (!shown) { continue; }

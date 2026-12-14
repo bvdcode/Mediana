@@ -16,14 +16,13 @@ namespace Mediana.Containers.Matroska
     {
         public static async ValueTask<IReadOnlyList<MatroskaCodecConfiguration>> ReadAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, IReadOnlyList<MatroskaTrack> tracks, MatroskaPacketIndex index,
-            MatroskaIndexOptions options, int maximumConfigurationBytes, int maximumTotalConfigurationBytes,
+            int maximumConfigurationBytes, int maximumTotalConfigurationBytes,
             CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
             ArgumentNullException.ThrowIfNull(tracks);
             ArgumentNullException.ThrowIfNull(index);
-            options.Validate();
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumConfigurationBytes);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumTotalConfigurationBytes);
             if (tracks.Count != index.TrackCount)
@@ -58,7 +57,7 @@ namespace Mediana.Containers.Matroska
                 Mp3FrameHeader? mp3 = null;
                 if (mpegHeader)
                 {
-                    mp3 = await ReadMpegHeaderAsync(source, allocator, track, streamIndex, index, options, bytes.Memory, token).ConfigureAwait(false);
+                    mp3 = await ReadMpegHeaderAsync(source, streamIndex, index, bytes.Memory, token).ConfigureAwait(false);
                 }
                 else
                 {
@@ -234,21 +233,14 @@ namespace Mediana.Containers.Matroska
         }
 
         private static async ValueTask<Mp3FrameHeader> ReadMpegHeaderAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, MatroskaTrack track, int streamIndex, MatroskaPacketIndex index,
-            MatroskaIndexOptions options, Memory<byte> destination, CancellationToken token)
+            int streamIndex, MatroskaPacketIndex index, Memory<byte> destination, CancellationToken token)
         {
             if (index.GetPacketCount(streamIndex) == 0)
             {
                 throw new NotSupportedException("Matroska MP3 configuration requires a first frame.");
             }
             MatroskaPacketAddress address = index.Locate(streamIndex, 0);
-            using MatroskaBlockReader reader = new(source, allocator, options);
-            MatroskaBlockHeader block = await reader.ReadAsync(index.GetBlock(address.BlockIndex).Element, token).ConfigureAwait(false);
-            if (block.TrackNumber != track.Number)
-            {
-                throw new InvalidDataException("The Matroska MP3 block no longer matches its track.");
-            }
-            MatroskaFrameRange frame = reader.GetFrame(address.FrameIndex);
+            MatroskaFrameRange frame = index.GetFrame(address);
             if (frame.Length < Mp3FrameHeader.HeaderBytes)
             {
                 throw new InvalidDataException("The first Matroska MP3 frame header is truncated.");

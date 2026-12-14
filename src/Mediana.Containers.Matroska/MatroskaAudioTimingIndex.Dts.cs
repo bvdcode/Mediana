@@ -10,25 +10,23 @@ namespace Mediana.Containers.Matroska
     internal partial class MatroskaAudioTimingIndex
     {
         private async ValueTask ReadDtsStreamAsync(int stream, IRandomAccessByteSource source,
-            MatroskaPacketIndex index, MatroskaBlockReader blocks, MatroskaAudioSettings settings,
+            MatroskaPacketIndex index, MatroskaAudioSettings settings,
             Memory<byte> prefix, CancellationToken token)
         {
             long count = index.GetPacketCount(stream);
             if (count == 0) { return; }
             AllocateEntries(stream, index, count);
-            int cachedBlock = -1, preceding = 0, rate = 0;
+            int preceding = 0, rate = 0;
             for (long packet = 0; packet < count; packet++)
             {
                 token.ThrowIfCancellationRequested();
                 MatroskaPacketAddress address = index.Locate(stream, packet);
-                if (cachedBlock != address.BlockIndex)
+                if (address.FrameIndex == 0)
                 {
-                    await blocks.ReadAsync(index.GetBlock(address.BlockIndex).Element, token).ConfigureAwait(false);
-                    cachedBlock = address.BlockIndex;
                     preceding = 0;
                     rate = 0;
                 }
-                MatroskaFrameRange frame = blocks.GetFrame(address.FrameIndex);
+                MatroskaFrameRange frame = index.GetFrame(address);
                 if (frame.Length < DtsFrameHeader.MaximumHeaderBytes)
                 { throw new InvalidDataException("The Matroska DTS header is truncated."); }
                 await source.ReadExactlyAtAsync(frame.Offset, prefix[..DtsFrameHeader.MaximumHeaderBytes], token).ConfigureAwait(false);

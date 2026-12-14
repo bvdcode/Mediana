@@ -9,13 +9,12 @@ using Mediana.IO;
 namespace Mediana.Containers.Matroska
 {
     /// <summary>Reads owned packets in physical order or by track index. Borrows the source and completed index.
-    /// Owns a reusable block workspace; operations and disposal cannot overlap.</summary>
+    /// Operations and disposal cannot overlap.</summary>
     internal partial class MatroskaPacketSource : IDisposable
     {
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
         private readonly MatroskaPacketIndex index;
-        private readonly MatroskaBlockReader blocks;
         private readonly MatroskaTrack[] tracks;
         private readonly MatroskaCodecConfiguration[] configurations;
         private readonly MatroskaTrackClock[] clocks;
@@ -27,7 +26,6 @@ namespace Mediana.Containers.Matroska
         private readonly Action<string>? warningHandler;
         private MatroskaBlockAdditionsReader? additionsReader;
         private HashSet<int>? ituT35Warnings;
-        private int cachedBlock = -1;
         private int nextBlock;
         private int nextFrame;
         private int busy;
@@ -79,7 +77,6 @@ namespace Mediana.Containers.Matroska
                 }
                 framePeriods[stream] = period;
             }
-            blocks = new(source, allocator, options);
         }
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken token = default)
@@ -127,12 +124,12 @@ namespace Mediana.Containers.Matroska
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
             MatroskaCodecConfiguration configuration = configurations[block.StreamIndex];
-            MatroskaBlockExtensions? extra = index.GetExtensions(address.BlockIndex);
+            MatroskaBlockExtensions? extra = index.GetExtensions(block);
             if (UnsupportedPacketSemantics(block, extra) is string reason)
             {
                 throw new NotSupportedException(reason);
             }
-            MatroskaFrameRange frame = await ReadFrameRangeAsync(address, block, token).ConfigureAwait(false);
+            MatroskaFrameRange frame = index.GetFrame(block, address.FrameIndex);
             MatroskaPacketTiming timing = GetTiming(address);
             using WritableMediaBuffer writable = allocator.Allocate(Math.Max(1, frame.Length));
             await source.ReadExactlyAtAsync(frame.Offset, writable.Memory[..frame.Length], token).ConfigureAwait(false);
@@ -267,7 +264,7 @@ namespace Mediana.Containers.Matroska
         private MatroskaPacketTiming GetTiming(MatroskaPacketAddress address)
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
-            MatroskaBlockExtensions? extra = index.GetExtensions(address.BlockIndex);
+            MatroskaBlockExtensions? extra = index.GetExtensions(block);
             MatroskaTrackClock clock = clocks[block.StreamIndex];
             MatroskaAudioFrameTiming? audio = audioTiming?.HasStream(block.StreamIndex) == true ?
                 audioTiming.Get(block.StreamIndex, index.GetPacketIndex(address)) : null;
@@ -335,7 +332,6 @@ namespace Mediana.Containers.Matroska
             {
                 disposed = true;
                 additionsReader?.Dispose();
-                blocks.Dispose();
                 presentation?.Dispose();
                 audioTiming?.Dispose();
             }

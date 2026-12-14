@@ -9,7 +9,7 @@ namespace Mediana.Containers.Matroska
     internal partial class MatroskaAudioTimingIndex
     {
         private async ValueTask ReadPacketTimedStreamAsync(int stream, IRandomAccessByteSource source, MatroskaPacketIndex index,
-            MatroskaBlockReader blocks, MatroskaTrack track, EncodedStreamInfo streamInfo, Memory<byte> prefix, CancellationToken token)
+            MatroskaTrack track, EncodedStreamInfo streamInfo, Memory<byte> prefix, CancellationToken token)
         {
             MatroskaAudioPacketSamples clock = new(streamInfo, track, token);
             metadata[stream] = clock.Metadata;
@@ -20,20 +20,17 @@ namespace Mediana.Containers.Matroska
                 return;
             }
             AllocateEntries(stream, index, count);
-            int previousBlock = -1;
             int preceding = 0;
             for (int packet = 0; packet < count; packet++)
             {
                 token.ThrowIfCancellationRequested();
                 MatroskaPacketAddress address = index.Locate(stream, packet);
                 MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
-                if (address.BlockIndex != previousBlock)
+                if (address.FrameIndex == 0)
                 {
-                    await blocks.ReadAsync(block.Element, token).ConfigureAwait(false);
-                    previousBlock = address.BlockIndex;
                     preceding = 0;
                 }
-                MatroskaFrameRange frame = blocks.GetFrame(address.FrameIndex);
+                MatroskaFrameRange frame = index.GetFrame(block, address.FrameIndex);
                 Memory<byte> packetHeader = prefix[..Math.Min(frame.Length, clock.PrefixBytes)];
                 if (!packetHeader.IsEmpty)
                 {
@@ -44,7 +41,7 @@ namespace Mediana.Containers.Matroska
                 Entries(stream)[packet] = new(rate, samples, preceding, frame.Length, 0, last);
                 preceding = checked(preceding + samples);
                 if (last && MatroskaAudioPacketSamples.SupportsEndTrimming(streamInfo.Format) &&
-                    index.GetExtensions(address.BlockIndex)?.DiscardPaddingNanoseconds is > 0 and long padding)
+                    index.GetExtensions(block)?.DiscardPaddingNanoseconds is > 0 and long padding)
                 {
                     long paddingSamples = MatroskaAudioPacketSamples.ToSamples(padding, rate);
                     TrimBlockEnd(Entries(stream), packet - address.FrameIndex, packet, preceding, paddingSamples);
