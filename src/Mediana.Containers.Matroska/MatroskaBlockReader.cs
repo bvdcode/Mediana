@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
-using System.Numerics;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.IO;
@@ -87,7 +86,7 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("A Matroska block track number cannot be zero.");
             }
-            await EnsureAsync(3, cancellationToken).ConfigureAwait(false);
+            await EnsureAsync(3, cancellationToken, 3 + prefixBytes).ConfigureAwait(false);
             short timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span.Slice(cacheOffset, 2));
             byte flags = storage.Memory.Span[cacheOffset + 2];
             Consume(3);
@@ -208,7 +207,7 @@ namespace Mediana.Containers.Matroska
         private async ValueTask<EbmlVint> ReadVintAsync(CancellationToken cancellationToken)
         {
             await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
-            int width = BitOperations.LeadingZeroCount((uint)storage.Memory.Span[cacheOffset]) - 23;
+            int width = EbmlInteger.GetWidth(storage.Memory.Span[cacheOffset]);
             if (width > 8)
             {
                 throw new InvalidDataException("The Matroska block variable integer is invalid.");
@@ -224,7 +223,7 @@ namespace Mediana.Containers.Matroska
             long length = 0;
             while (true)
             {
-                await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
+                await EnsureAsync(1, cancellationToken, length == 0 ? sizeof(ulong) : CacheBytes).ConfigureAwait(false);
                 int available = cacheCount - cacheOffset;
                 int terminator = storage.Memory.Span.Slice(cacheOffset, available).IndexOfAnyExcept(byte.MaxValue);
                 if (terminator >= 0)
@@ -242,7 +241,7 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private async ValueTask EnsureAsync(int count, CancellationToken cancellationToken)
+        private async ValueTask EnsureAsync(int count, CancellationToken cancellationToken, int readAhead = sizeof(ulong))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (count > blockEnd - position)
@@ -260,7 +259,7 @@ namespace Mediana.Containers.Matroska
                 return;
             }
             storage.Memory.Span.Slice(cacheOffset, available).CopyTo(storage.Memory.Span);
-            int requested = position == blockStart ? Math.Max(count, ShortBlockHeaderBytes + prefixBytes) : CacheBytes;
+            int requested = position == blockStart ? Math.Max(count, ShortBlockHeaderBytes + prefixBytes) : readAhead;
             int capacity = (int)Math.Min(Math.Min(requested, blockEnd - position), remainingHeader + prefixBytes);
             await source.ReadExactlyAtAsync(position + available, storage.Memory.Slice(available, capacity - available), cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
