@@ -2,6 +2,8 @@
 
 [Documentation](README.md)
 
+For camera input, see [Motion JPEG over HTTP](live-media.md).
+
 Write MPEG transport streams and create HLS playlists through the library or CLI.
 
 - [Writing an MPEG-TS program](#writing-an-mpeg-ts-program)

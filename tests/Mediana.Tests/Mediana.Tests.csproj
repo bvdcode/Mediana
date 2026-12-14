@@ -365,6 +365,7 @@
     <ProjectReference Include="../../src/Mediana.Codecs.Png/Mediana.Codecs.Png.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Webp/Mediana.Codecs.Webp.csproj" />
     <ProjectReference Include="../../src/Mediana.Streaming.Hls/Mediana.Streaming.Hls.csproj" />
+    <ProjectReference Include="../../src/Mediana.Streaming.Http/Mediana.Streaming.Http.csproj" />
     <ProjectReference Include="../../src/Mediana.Streaming.Rtp/Mediana.Streaming.Rtp.csproj" />
     <ProjectReference Include="../../src/Mediana.Streaming.Rtsp/Mediana.Streaming.Rtsp.csproj" />
     <Using Include="Xunit" />

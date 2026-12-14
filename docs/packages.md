@@ -43,6 +43,9 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.G729` | G.729 G.192 BIT reading and forward-only writing with exact sample timestamps |
 | `Mediana.Containers.Wave` | Sequential RIFF/WAVE integer/float PCM, G.711 A-law and μ-law, G.722, IMA ADPCM and Microsoft ADPCM reading |
 | `Mediana.Streaming.Hls` | MP4 stream-copy HLS, streaming AVC variants, continuous AAC/MP3 audio playlists and measured transport output |
+| `Mediana.Streaming.Http` | [Motion JPEG over HTTP and multipart response streams](live-media.md) |
+| `Mediana.Streaming.Rtp` | RTP packet parsing and media depacketization |
+| `Mediana.Streaming.Rtsp` | Live RTSP input over interleaved TCP or UDP |
 
 ## Audio codecs
 
