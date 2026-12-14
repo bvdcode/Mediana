@@ -43,10 +43,42 @@ namespace Mediana.Tests
                 "83036b011a051bab2ebcfa62a2f289bd59bc9e9aa16214c281e1916c2bcf4d7b",
                 "c47c5e9e4b019cd7e1cb952034d13dffde743cff82e964a0c431a5824c2384fc"
             ];
+            string name = cabac ? "avc-progressive-row-slices-cabac.mp4" : "avc-progressive-row-slices.mp4";
+            await VerifyRowSlicesAsync(name, budget, expected);
+        }
+
+        [Theory]
+        [InlineData(true, long.MaxValue)]
+        [InlineData(true, 8 * 1024 * 1024L)]
+        [InlineData(false, long.MaxValue)]
+        public async Task BidirectionalRowSlicesPreserveReferencesAndCrossSliceFiltering(bool adaptive, long budget)
+        {
+            string[] expected = adaptive ?
+            [
+                "12d415fa3ee9f89949089ee3b2f148c1d5115593b28ffc11ab139478b89eef18",
+                "494ca17a13e5519efa7e3dfc57661a89cee34918056108f0c7333c304ee6d8a5",
+                "4ad582e600501ca07908d72d7c30991a43415624e3418d805c61305e6623d79d",
+                "c68dadc2687d9f43c02ec4e760b01699fe16ab2bc8ee32e093d44918cc27a62f",
+                "eb9ee008a6ead580379db9c3bcd9378c7ce7176abc0c38b3bd1026b141520a47",
+                "fa2729444bbc2cf9343d06ad7388d91da521edb763685d61cbbdfc0be72c6577"
+            ] :
+            [
+                "06c353b718a984837fef2f02057c63e4543b08105427ab25c9d5510c755adb02",
+                "30b6545dcd55682a5dd332a60a384e0ef79aa769b031ee2104f9f050975e8a3f",
+                "eaa56e62f395324e918f62cb3d4dd47775626bb23ee2ef319ae0c44d7146c06b",
+                "e2457e7325238f204cd17132cb672f774b07ce85193018385ed75f4cfb1bda40",
+                "423d81ec3ed823732be250758c2966bf073c20ac12ca12b0d51aae69e56c206a",
+                "e62d6993b91d01ee90d95085a837bea6e27db53df11cd2ff088c0406dd38f7dd"
+            ];
+            string name = adaptive ? "avc-adaptive-row-slices-b.mp4" : "avc-progressive-row-slices-b.mp4";
+            await VerifyRowSlicesAsync(name, budget, expected);
+        }
+
+        private static async Task VerifyRowSlicesAsync(string name, long budget, string[] expected)
+        {
             MediaEngine engine = new MediaEngineBuilder()
                 .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
                 .AddVideoDecoder(new H264DecoderFactory()).Build();
-            string name = cabac ? "avc-progressive-row-slices-cabac.mp4" : "avc-progressive-row-slices.mp4";
             MediaBufferAllocator allocator = new(budget);
             await using RandomAccessStreamByteSource source = new(File.OpenRead(Mp4TestData.PathFor(name)));
             await using (VideoSession session = await engine.OpenVideoAsync(source, allocator.CreateScope(long.MaxValue), new(), 0))

@@ -28,9 +28,9 @@ namespace Mediana.Codecs.H264
             ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
             ArgumentOutOfRangeException.ThrowIfNegative(firstMacroblock);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(firstMacroblock, macroblocks);
-            if (borrowedSlice || publishedPixels is not null || lumaPixels.IsEmpty || referenceLists != 1)
+            if (borrowedSlice || publishedPixels is not null || lumaPixels.IsEmpty)
             {
-                throw new InvalidOperationException("Only an owned unpublished I/P picture can supply slice views.");
+                throw new InvalidOperationException("Only an owned unpublished picture can supply slice views.");
             }
 
             H264Picture slice = (H264Picture)MemberwiseClone();

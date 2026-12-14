@@ -77,15 +77,16 @@ namespace Mediana.Codecs.H264
             MediaBufferAllocator allocator)
         {
             if (slices.Count < 2 || Environment.ProcessorCount < 2 || first.Structure != H264PictureStructure.Frame ||
-                !first.Sequence.FrameMbsOnly || first.Layout.MacroblockCount < MinimumParallelMacroblocks)
+                first.Layout.MacroblockCount < MinimumParallelMacroblocks)
             {
                 return false;
             }
-            int columns = first.Sequence.WidthInMbs;
+            int rowSize = first.Sequence.WidthInMbs * (first.Layout.MacroblockAdaptiveFrameField ? 2 : 1);
             bool allowCabac = !allocator.HasExplicitLimit;
-            // Each worker owns complete rows of pixels and macroblock metadata.
-            return slices.All(slice => (allowCabac || !slice.Header.Picture.Cabac) && (slice.Header.Kind is H264SliceKind.I or H264SliceKind.P) &&
-                slice.Header.FirstMacroblock % columns == 0);
+            // Keep each MBAFF pair row with one worker, including its shared field flags.
+            return slices.All(slice => (allowCabac || !slice.Header.Picture.Cabac) &&
+                slice.Header.Kind is H264SliceKind.I or H264SliceKind.P or H264SliceKind.B &&
+                slice.Header.FirstMacroblock % rowSize == 0);
         }
 
         private static bool DecodeInParallel(IReadOnlyList<H264SliceRegion> slices, H264BidirectionalReferences[] references,

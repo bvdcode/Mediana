@@ -38,6 +38,26 @@ ffmpeg -f lavfi -i 'testsrc2=size=512x512:rate=6:duration=1' -an -pix_fmt yuv420
 ffmpeg -i avc-progressive-row-slices-cabac.mp4 -f framehash -hash sha256 -
 ```
 
+The two additional row-slice clips use the same size, duration and rate.
+Both contain I, B, B, P, B and P in presentation order, with four complete
+row regions per picture. The adaptive clip uses CABAC, spatial direct
+prediction and paired rows. The progressive clip uses CAVLC and temporal
+direct prediction. The tests compare each presentation timestamp and the
+visible YUV planes, including a seek to the last B picture.
+
+```sh
+ffmpeg -f lavfi -i 'testsrc2=size=512x512:rate=12:duration=1' -an \
+  -vf tinterlace=interleave_top -pix_fmt yuv420p -c:v libx264 -threads:v 1 -qp 34 \
+  -x264-params 'slices=4:keyint=6:scenecut=0:bframes=2:b-adapt=0:tff=1:interlaced=1:cabac=1:direct=spatial' \
+  -movflags +faststart avc-adaptive-row-slices-b.mp4
+ffmpeg -f lavfi -i 'testsrc2=size=512x512:rate=6:duration=1' -an \
+  -pix_fmt yuv420p -c:v libx264 -threads:v 1 -qp 34 \
+  -x264-params 'slices=4:keyint=6:scenecut=0:bframes=2:b-adapt=0:cabac=0:direct=temporal' \
+  -movflags +faststart avc-progressive-row-slices-b.mp4
+ffmpeg -i avc-adaptive-row-slices-b.mp4 -f framehash -hash sha256 -
+ffmpeg -i avc-progressive-row-slices-b.mp4 -f framehash -hash sha256 -
+```
+
 ## Container and codec fixtures
 
 The clips contain generated test patterns and tones, with no external source media.
