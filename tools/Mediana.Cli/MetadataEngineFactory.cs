@@ -20,6 +20,7 @@ using Mediana.Codecs.G722;
 using Mediana.Codecs.G726;
 using Mediana.Codecs.G729;
 using Mediana.Codecs.ProRes;
+using Mediana.Codecs.Vc3;
 using Mediana.Core;
 using Mediana.Formats.Audio;
 using Mediana.Formats.Video;
@@ -43,6 +44,7 @@ namespace Mediana.Cli
             .AddStreamMetadataReader(new AlacStreamMetadataReader())
             .AddStreamMetadataReader(new DtsStreamMetadataReader())
             .AddStreamMetadataReader(new ProResStreamMetadataReader())
+            .AddStreamMetadataReader(new Vc3StreamMetadataReader())
             .AddStreamMetadataReader(new Mp3StreamMetadataReader())
             .AddStreamMetadataReader(new AacStreamMetadataReader())
             .AddStreamMetadataReader(new Ac3StreamMetadataReader())

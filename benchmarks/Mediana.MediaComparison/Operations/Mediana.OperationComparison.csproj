@@ -29,6 +29,8 @@
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Opus/Mediana.Codecs.Opus.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Vorbis/Mediana.Codecs.Vorbis.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.ProRes/Mediana.Codecs.ProRes.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Vc3/Mediana.Codecs.Vc3.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Vc3/Mediana.Containers.Vc3.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Mpeg4Visual/Mediana.Codecs.Mpeg4Visual.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana/Mediana.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.H264/Mediana.Codecs.H264.csproj" />

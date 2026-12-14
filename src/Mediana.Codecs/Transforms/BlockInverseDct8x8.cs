@@ -23,6 +23,50 @@ namespace Mediana.Codecs.Transforms
                 return;
             }
             Span<long> rows = stackalloc long[64], input = stackalloc long[8], column = stackalloc long[8];
+            TransformRows(coefficients, nonzero, rows, input);
+            for (int x = 0; x < 8; x++)
+            {
+                for (int y = 0; y < 8; y++) { input[y] = rows[y * 8 + x]; }
+                Transform(input, column);
+                for (int y = 0; y < 8; y++)
+                {
+                    int at = y * stride + x, value = (int)((column[y] + (1L << 29)) >> 30);
+                    if (!intra) { value += target[at]; }
+                    target[at] = (byte)Math.Clamp(value, 0, 255);
+                }
+            }
+        }
+
+        internal static void WriteIntra(ReadOnlySpan<int> coefficients, Span<ushort> target, int stride, int maximum,
+            ulong nonzero)
+        {
+            if ((nonzero & ~1UL) == 0)
+            {
+                ushort value = (ushort)Math.Clamp((coefficients[0] + 4) >> 3, 0, maximum);
+                for (int y = 0; y < 8; y++)
+                {
+                    target.Slice(y * stride, 8).Fill(value);
+                }
+                return;
+            }
+            Span<long> rows = stackalloc long[64], input = stackalloc long[8], column = stackalloc long[8];
+            TransformRows(coefficients, nonzero, rows, input);
+            for (int x = 0; x < 8; x++)
+            {
+                for (int y = 0; y < 8; y++)
+                {
+                    input[y] = rows[y * 8 + x];
+                }
+                Transform(input, column);
+                for (int y = 0; y < 8; y++)
+                {
+                    target[y * stride + x] = (ushort)Math.Clamp((int)((column[y] + (1L << 29)) >> 30), 0, maximum);
+                }
+            }
+        }
+
+        private static void TransformRows(ReadOnlySpan<int> coefficients, ulong nonzero, Span<long> rows, Span<long> input)
+        {
             for (int y = 0; y < 8; y++)
             {
                 ulong row = (nonzero >> (y * 8)) & 255;
@@ -33,17 +77,6 @@ namespace Mediana.Codecs.Transforms
                 {
                     for (int x = 0; x < 8; x++) { input[x] = coefficients[y * 8 + x]; }
                     Transform(input, output);
-                }
-            }
-            for (int x = 0; x < 8; x++)
-            {
-                for (int y = 0; y < 8; y++) { input[y] = rows[y * 8 + x]; }
-                Transform(input, column);
-                for (int y = 0; y < 8; y++)
-                {
-                    int at = y * stride + x, value = (int)((column[y] + (1L << 29)) >> 30);
-                    if (!intra) { value += target[at]; }
-                    target[at] = (byte)Math.Clamp(value, 0, 255);
                 }
             }
         }

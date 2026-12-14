@@ -7,6 +7,8 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Mediana.Codecs.ProRes/Mediana.Codecs.ProRes.csproj" />
+    <Project Path="src/Mediana.Codecs.Vc3/Mediana.Codecs.Vc3.csproj" />
+    <Project Path="src/Mediana.Containers.Vc3/Mediana.Containers.Vc3.csproj" />
     <Project Path="src/Mediana.Codecs.Dv/Mediana.Codecs.Dv.csproj" />
     <Project Path="src/Mediana.Codecs.Ffv1/Mediana.Codecs.Ffv1.csproj" />
     <Project Path="src/Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
