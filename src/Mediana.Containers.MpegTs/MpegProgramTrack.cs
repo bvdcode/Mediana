@@ -22,34 +22,45 @@ namespace Mediana.Containers.MpegTs
 
         public MpegSystemsTrack Description { get; } = track;
 
-        public async ValueTask AddAsync(MpegSystemsPacket packet, MpegProgramWindow source,
+        public void Append(MpegSystemsPacket packet)
+        {
+            if (payload is null) { fragments.Add(packet); }
+            else { payload.Append(packet); }
+        }
+
+        public async ValueTask ReadAsync(MpegSystemsPacket packet, MpegProgramWindow source,
             MediaBufferAllocator allocator, CancellationToken token)
         {
-            if (payload is null)
-            {
-                fragments.Add(packet);
-                if (!selected || opened) { return; }
-            }
-            else
-            {
-                payload.Append(packet);
-            }
-            work ??= allocator.Allocate(Description.Stream.Kind == MediaKind.Video ? 16 * 1024 : Mp2FrameHeader.MaximumIndexedFrameBytes);
+            Append(packet);
             foreach (MpegPayloadRange range in packet.Ranges)
             {
                 int consumed = 0;
-                while (consumed < range.Length)
+                while (consumed < range.Length && NeedsData)
                 {
                     ReadOnlyMemory<byte> block = await source.ReadAsync(range.Offset + consumed, 1, token).ConfigureAwait(false);
-                    int copy = Math.Min(Math.Min(block.Length, range.Length - consumed), work.Memory.Length - count);
-                    block.Span[..copy].CopyTo(work.Span[count..]);
-                    consumed += copy;
-                    count += copy;
-                    if (count == work.Memory.Length)
-                    {
-                        ProcessWindow(final: false);
-                        if (payload is null) { return; }
-                    }
+                    int length = Math.Min(block.Length, range.Length - consumed);
+                    Consume(block.Span[..length], allocator);
+                    consumed += length;
+                }
+            }
+        }
+
+        private bool NeedsData => selected && (!opened || payload is not null);
+
+        public void Consume(ReadOnlySpan<byte> block, MediaBufferAllocator allocator)
+        {
+            if (!NeedsData) { return; }
+            work ??= allocator.Allocate(Description.Stream.Kind == MediaKind.Video ? 16 * 1024 : Mp2FrameHeader.MaximumIndexedFrameBytes);
+            while (!block.IsEmpty)
+            {
+                int copy = Math.Min(block.Length, work.Memory.Length - count);
+                block[..copy].CopyTo(work.Span[count..]);
+                block = block[copy..];
+                count += copy;
+                if (count == work.Memory.Length)
+                {
+                    ProcessWindow(final: false);
+                    if (!NeedsData) { return; }
                 }
             }
         }
@@ -65,7 +76,7 @@ namespace Mediana.Containers.MpegTs
                 if (format == StreamFormats.Mpeg1Video || format == StreamFormats.Mpeg2Video)
                 {
                     payload = new();
-                    video = new(payload, format == StreamFormats.Mpeg2Video);
+                    video = new(format == StreamFormats.Mpeg2Video);
                 }
                 else if (format == StreamFormats.Mp2ByteStream)
                 {
@@ -86,7 +97,7 @@ namespace Mediana.Containers.MpegTs
         public MpegSystemsTrackIndex Complete(CancellationToken token)
         {
             if (work is not null) { ProcessWindow(final: true); }
-            if (video is not null) { return MpegSystemsVideoIndex.Build(payload!, Description, video.Complete(), token); }
+            if (video is not null) { return MpegSystemsVideoIndex.Build(payload!, Description, video.Complete(payload!, token), token); }
             if (audio is not null) { return audio.Complete(); }
             if (work is not null)
             {

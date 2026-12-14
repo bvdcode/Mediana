@@ -70,27 +70,33 @@ namespace Mediana.Containers.MpegTs
                 else if (id is 0xbd or >= 0xc0 and <= 0xef)
                 {
                     MpegPesHeader pes = MpegPesHeader.Read(header);
-                    if (pes.PayloadLength is null)
+                    if (pes.PayloadLength is null && id < 0xe0)
                     {
-                        if (id < 0xe0) { throw new InvalidDataException("Only video can use an unbounded MPEG PES length."); }
-                        end = await FindNextPacketAsync(offset + pes.HeaderLength, token).ConfigureAwait(false);
+                        throw new InvalidDataException("Only video can use an unbounded MPEG PES length.");
                     }
                     ReadOnlySpan<byte> prefix = id == 0xbd ? window.Span.Slice(pes.HeaderLength, Math.Min(4, pes.PayloadLength!.Value)) : [];
-                    (MpegProgramTrack Track, MpegSystemsPacket Packet)? entry = CreatePacket(offset, end, pes, prefix);
-                    if (entry is { } value)
+                    MpegProgramTrack? track = GetTrack(pes.StreamId, prefix, out int skip);
+                    if (track is not null)
                     {
-                        await value.Track.AddAsync(value.Packet, source, allocator, token).ConfigureAwait(false);
+                        if (pes.PayloadLength is null)
+                        {
+                            end = await ReadUnboundedAsync(track, offset + pes.HeaderLength, allocator, token).ConfigureAwait(false);
+                        }
+                        MpegSystemsPacket? packet = track.Description.AddContiguous(offset, end, pes, skip);
+                        if (packet is not null)
+                        {
+                            if (pes.PayloadLength is null) { track.Append(packet); }
+                            else { await track.ReadAsync(packet, source, allocator, token).ConfigureAwait(false); }
+                        }
                     }
                 }
                 offset = end;
             }
         }
 
-        private (MpegProgramTrack, MpegSystemsPacket)? CreatePacket(long position, long end,
-            MpegPesHeader header, ReadOnlySpan<byte> prefix)
+        private MpegProgramTrack? GetTrack(int key, ReadOnlySpan<byte> prefix, out int skip)
         {
-            int key = header.StreamId;
-            int skip = 0;
+            skip = 0;
             MediaKind kind;
             string? codec;
             string framing;
@@ -141,8 +147,7 @@ namespace Mediana.Containers.MpegTs
                 track = new(new(index, kind, codec, framing), include);
                 tracks.Add(key, track);
             }
-            MpegSystemsPacket? packet = track.Description.AddContiguous(position, end, header, skip);
-            return packet is null ? null : (track, packet);
+            return track;
         }
 
         private async ValueTask ReadProgramMapAsync(long offset, int length, CancellationToken token)
@@ -175,22 +180,38 @@ namespace Mediana.Containers.MpegTs
             }
         }
 
-        private async ValueTask<long> FindNextPacketAsync(long offset, CancellationToken token)
+        private async ValueTask<long> ReadUnboundedAsync(MpegProgramTrack track, long offset,
+            MediaBufferAllocator allocator, CancellationToken token)
         {
-            for (long cursor = offset; length - cursor >= 4;)
+            while (offset < length)
             {
-                ReadOnlyMemory<byte> window = await source.ReadAsync(cursor, 4, token).ConfigureAwait(false);
-                ReadOnlySpan<byte> span = window.Span;
-                for (int index = 0; index <= span.Length - 4; index++)
+                int minimum = (int)Math.Min(length - offset, 4);
+                ReadOnlyMemory<byte> window = await source.ReadAsync(offset, minimum, token).ConfigureAwait(false);
+                int next = FindPacketStart(window.Span);
+                if (next >= 0)
                 {
-                    if (span[index] == 0 && span[index + 1] == 0 && span[index + 2] == 1 && span[index + 3] >= 0xb9)
-                    {
-                        return cursor + index;
-                    }
+                    track.Consume(window.Span[..next], allocator);
+                    return offset + next;
                 }
-                cursor += span.Length - 3;
+                int count = length - offset == window.Length ? window.Length : window.Length - 3;
+                track.Consume(window.Span[..count], allocator);
+                offset += count;
             }
             return length;
+        }
+
+        private static int FindPacketStart(ReadOnlySpan<byte> data)
+        {
+            int cursor = 0;
+            while (cursor <= data.Length - 4)
+            {
+                int next = data[cursor..^1].IndexOf((ReadOnlySpan<byte>)[0, 0, 1]);
+                if (next < 0) { break; }
+                cursor += next;
+                if (data[cursor + 3] >= 0xb9) { return cursor; }
+                cursor += 3;
+            }
+            return -1;
         }
 
         private static int ReadPackLength(ReadOnlySpan<byte> pack)

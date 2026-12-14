@@ -5,7 +5,7 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class MpegPictureScanner(MpegPayloadMap payload, bool mpeg2)
+    internal class MpegPictureScanner(bool mpeg2)
     {
         private const int Lookahead = 9;
         private static ReadOnlySpan<byte> Prefix => [0, 0, 1];
@@ -27,12 +27,18 @@ namespace Mediana.Containers.MpegTs
             return advance;
         }
 
-        public IReadOnlyList<MpegPictureAccessUnit> Complete()
+        public IReadOnlyList<MpegPictureAccessUnit> Complete(MpegPayloadMap payload, CancellationToken token)
         {
             FinishPicture(payload.Length);
             if (pictures.Count == 0 || pictureStart != payload.Length)
             {
                 throw new InvalidDataException("The MPEG video stream ends without a complete coded picture.");
+            }
+            for (int i = 0; i < pictures.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                MpegPictureAccessUnit picture = pictures[i];
+                pictures[i] = picture with { Mark = payload.TakeMark(picture.HeaderOffset) };
             }
             return pictures;
         }
@@ -82,7 +88,7 @@ namespace Mediana.Containers.MpegTs
                         throw new InvalidDataException("The MPEG picture coding type is reserved.");
                     }
                     TimeBase clock = new(rateDenominator * rateExtensionDenominator, 2 * rateNumerator * rateExtensionNumerator);
-                    current = new(pictureStart, 0, payload.TakeMark(offset), clock, coding,
+                    current = new(pictureStart, 0, offset, clock, coding,
                         (header[0] << 2) | (header[1] >> 6), hasSequence);
                     break;
                 case 0xb5 when mpeg2:

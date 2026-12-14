@@ -182,6 +182,7 @@ namespace Mediana.Tests
         [InlineData(31)]
         [InlineData(4093)]
         [InlineData(65534)]
+        [InlineData(0)]
         public async Task ProgramIndexReadsEachByteOnlyOnceAcrossWindowAndPacketBoundaries(int fragmentSize)
         {
             byte[] pictures = await File.ReadAllBytesAsync(Path.Combine(Data, "Mpeg1Video", "ipb.m1v"));
@@ -243,8 +244,8 @@ namespace Mediana.Tests
             Span<byte> header = stackalloc byte[] { 0, 0, 1, streamId, 0, 0, 0x0f };
             while (!input.IsEmpty)
             {
-                int take = Math.Min(input.Length, fragmentSize);
-                BinaryPrimitives.WriteUInt16BigEndian(header[4..6], (ushort)(take + 1));
+                int take = fragmentSize == 0 ? input.Length : Math.Min(input.Length, fragmentSize);
+                if (fragmentSize != 0) { BinaryPrimitives.WriteUInt16BigEndian(header[4..6], (ushort)(take + 1)); }
                 program.Write(header);
                 program.Write(input[..take]);
                 input = input[take..];

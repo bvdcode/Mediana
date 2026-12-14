@@ -148,10 +148,9 @@ Register `MpegTsReaderFactory` and `MpegPsReaderFactory` from
 The factories recognize content on known-length random-access sources.
 
 MPEG-PS opening indexes complete MPEG-1 and MPEG-2 pictures and MPEG Layer II
-frames, including frames split across PES packets. With declared PES lengths,
-the reader builds the index during a forward scan. Packets with an unspecified
-length may require another read to locate their end. Subsequent seeks reuse
-the index. See [clocked playback](playback.md) for synchronized presentation.
+frames, including frames split across PES packets. The reader builds the index
+during a forward scan even when a video PES packet omits its length. Subsequent
+seeks reuse the index. See [clocked playback](playback.md) for synchronized presentation.
 
 MPEG-TS and other MPEG-PS payloads expose elementary bytes in PES order with
 available PTS and DTS. PES boundaries can split encoded pictures or audio frames.
