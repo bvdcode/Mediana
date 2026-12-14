@@ -12,14 +12,10 @@ namespace Mediana.Codecs.H264
         private const uint StrongBoundaryMask = 0x04040404u;
 
         private static void ApplyProgressive420(H264Picture picture, H264SliceHeader header, int endMacroblock,
-            int firstFilterable, ref H264DeblockingContext context, CancellationToken token)
+            int firstFilterable, ref H264DeblockingContext context, scoped ReadOnlySpan<H264DeblockingThresholds> thresholds,
+            scoped ReadOnlySpan<ushort> chromaQps, CancellationToken token)
         {
             ReadOnlySpan<byte> quantizers = picture.Quantizers;
-            int entries = picture.LumaQuantizer.Maximum + 1;
-            Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[entries];
-            Span<ushort> chromaQps = stackalloc ushort[entries];
-            FillProgressiveThresholds(picture, header, thresholds, chromaQps);
-
             Span<byte> yPlane = picture.Plane(0);
             Span<byte> cbPlane = picture.Plane(1);
             Span<byte> crPlane = picture.Plane(2);
@@ -71,21 +67,6 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private static void FillProgressiveThresholds(H264Picture picture, H264SliceHeader header,
-            Span<H264DeblockingThresholds> thresholds, Span<ushort> chromaQps)
-        {
-            H264PictureParameterSet parameters = header.Picture;
-            for (int qp = 0; qp < thresholds.Length; qp++)
-            {
-                // Average in the nonnegative QP-prime domain, then apply the depth offset once.
-                int syntaxQp = qp - picture.LumaQuantizer.Offset;
-                thresholds[qp] = Thresholds(syntaxQp, syntaxQp, header);
-                int cb = picture.ChromaQuantizer.ChromaValue(syntaxQp, parameters.ChromaQpOffset);
-                int cr = picture.ChromaQuantizer.ChromaValue(syntaxQp, parameters.SecondChromaQpOffset);
-                chromaQps[qp] = (ushort)(cb | cr << 8);
-            }
-        }
-
         private static void ApplyProgressivePlane(Span<byte> pixels, int stride, int origin, bool chroma, int edgeStep,
             int qp, int leftQp, int topQp, ReadOnlySpan<byte> vertical, ReadOnlySpan<byte> horizontal,
             ReadOnlySpan<H264DeblockingThresholds> thresholds, int maximum)
@@ -98,11 +79,16 @@ namespace Mediana.Codecs.H264
 
         private static void ApplyProgressiveDirection(Span<byte> pixels, int stride, int origin, bool vertical,
             bool chroma, int edgeStep, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds outside,
-            in H264DeblockingThresholds inside, int maximum)
+            in H264DeblockingThresholds inside, int maximum) =>
+            ApplyDirection(pixels, stride, origin, vertical, chroma, edgeStep, strengths,
+                outside, inside, maximum, chroma ? 2 : 1, chroma ? 2 : 4);
+
+        private static void ApplyDirection(Span<byte> pixels, int stride, int origin, bool vertical,
+            bool chroma, int edgeStep, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds outside,
+            in H264DeblockingThresholds inside, int maximum, int scale, int segmentLength)
         {
             int step = vertical ? 1 : stride;
-            int size = chroma ? 8 : 16;
-            int scale = chroma ? 2 : 1;
+            int size = scale == 1 ? 16 : 8;
             for (int edge = 0; edge < size; edge += edgeStep)
             {
                 ReadOnlySpan<byte> strength = strengths.Slice(edge * scale, 4);
@@ -120,19 +106,19 @@ namespace Mediana.Codecs.H264
                 if (maximum > byte.MaxValue)
                 {
                     H264DeblockingFilter.Apply(MemoryMarshal.Cast<byte, ushort>(pixels), position, stride,
-                        vertical, chroma, chroma ? 2 : 4, strength, threshold, maximum);
+                        vertical, chroma, segmentLength, strength, threshold, maximum);
                 }
                 else if (Sse2.IsSupported && !chroma && (groups & StrongBoundaryMask) == 0)
                 {
                     H264DeblockingVector.WeakLuma16(pixels, position, stride, vertical, groups, threshold);
                 }
-                else if (chroma && Ssse3.IsSupported)
+                else if (chroma && segmentLength == 2 && Ssse3.IsSupported)
                 {
                     H264DeblockingVector.Chroma8(pixels, position, stride, vertical, groups, threshold);
                 }
                 else
                 {
-                    H264DeblockingFilter.Apply(pixels, position, stride, vertical, chroma, strength, threshold);
+                    H264DeblockingFilter.Apply(pixels, position, stride, vertical, chroma, segmentLength, strength, threshold);
                 }
             }
         }

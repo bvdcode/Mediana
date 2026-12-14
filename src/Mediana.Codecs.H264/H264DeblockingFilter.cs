@@ -18,7 +18,7 @@ namespace Mediana.Codecs.H264
         public static void Apply(Span<byte> pixels, int start, int stride, bool vertical, bool chroma,
             int segmentLength, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds)
         {
-            if (Sse2.IsSupported)
+            if (segmentLength >= 2 && Sse2.IsSupported)
             {
                 int size = 4 * segmentLength;
                 for (int offset = 0; offset < size; offset += 8)
@@ -41,7 +41,7 @@ namespace Mediana.Codecs.H264
             int segmentLength, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds, int maximum)
         {
             // The largest sum is 8 * maximum + 4, which fits signed lanes through 12-bit precision.
-            if (maximum > 4095 || !Vector128.IsHardwareAccelerated || (vertical && !Sse2.IsSupported))
+            if (segmentLength < 2 || maximum > 4095 || !Vector128.IsHardwareAccelerated || (vertical && !Sse2.IsSupported))
             {
                 ApplyScalar(pixels, start, stride, vertical, chroma, segmentLength, strengths, thresholds, maximum);
                 return;
@@ -159,7 +159,7 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        internal static void Filter<TSample>(Span<TSample> pixels, int position, int step, int alpha, int beta,
+        private static void Filter<TSample>(Span<TSample> pixels, int position, int step, int alpha, int beta,
             int tc0, bool strong, bool chroma, int maximum)
             where TSample : unmanaged, IBinaryInteger<TSample>
         {

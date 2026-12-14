@@ -28,7 +28,7 @@ namespace Mediana.Codecs.H264
             Span<byte> horizontal = strengths[16..];
             Span<H264DeblockingThresholds> thresholds = stackalloc H264DeblockingThresholds[52];
             Span<ushort> chromaQps = stackalloc ushort[52];
-            FillProgressiveThresholds(picture, header, thresholds, chromaQps);
+            FillThresholds(picture, header, thresholds, chromaQps);
             Span<byte> luma = picture.Plane(0);
             Span<byte> blue = picture.Plane(1);
             Span<byte> red = picture.Plane(2);
