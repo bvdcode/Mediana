@@ -11,7 +11,7 @@ namespace Mediana.Codecs.H264
     internal class H264Decoder(int streamIndex, H264Configuration initialConfiguration,
         MediaBufferAllocator allocator, H264DecoderOptions options, VideoColorDescription? colorDescription = null,
         VideoAspectRatioDescription? aspectRatioDescription = null, Action<string>? warningHandler = null)
-        : IMediaCodec<MediaPacket, VideoFrame>, IVideoPresentationPrerollDecoder
+        : IMediaCodec<MediaPacket, VideoFrame>, IVideoPresentationPrerollDecoder, ILiveVideoRestart
     {
         private readonly H264Configuration startupConfiguration = initialConfiguration;
         private H264Configuration configuration = initialConfiguration;
@@ -137,7 +137,28 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        public void Reset()
+        public bool PrepareRestart(MediaPacket packet, CancellationToken cancellationToken)
+        {
+            Enter();
+            try
+            {
+                EnsureAvailable();
+                if (packet.StreamIndex != streamIndex)
+                {
+                    throw new ArgumentException("The packet belongs to another stream.", nameof(packet));
+                }
+                H264AccessUnit unit = H264AccessUnitReader.Read(packet.Data, configuration, options, cancellationToken);
+                if (unit.Slices.Count != 0 && H264Nal.Type(unit.Slices[0].Span) == 5) { return true; }
+                configuration = unit.Configuration;
+                return false;
+            }
+            finally { Volatile.Write(ref busy, 0); }
+        }
+
+        public void Reset() => Reset(true);
+        public void ResetPictures() => Reset(false);
+
+        private void Reset(bool resetConfiguration)
         {
             Enter();
             try
@@ -149,7 +170,7 @@ namespace Mediana.Codecs.H264
                 frames = new H264FrameQueue(allocator);
                 references = new H264ReferenceBuffer();
                 order = new H264PictureOrderState();
-                configuration = startupConfiguration;
+                if (resetConfiguration) { configuration = startupConfiguration; }
                 presentationStart = null;
                 inputCompleted = false;
                 endStream = false;
