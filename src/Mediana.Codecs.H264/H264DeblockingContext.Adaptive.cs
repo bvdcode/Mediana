@@ -5,6 +5,29 @@ namespace Mediana.Codecs.H264
 {
     internal ref partial struct H264DeblockingContext
     {
+        public readonly void FillAdaptiveStrengths(int current, int previous, bool field, bool vertical,
+            int firstEdge, int edgeStep, scoped Span<byte> strengths)
+        {
+            strengths.Clear();
+            (int x, int y) = picture.Grid.Position(current);
+            (int left, int top) = firstEdge == 0 ? picture.Grid.Position(previous) : (x, y);
+            for (int edge = firstEdge; edge < 16; edge += edgeStep)
+            {
+                int qx = vertical ? x + edge : x;
+                int qy = vertical ? y : y + edge;
+                int px = edge == 0 ? left + (vertical ? 12 : 0) : qx - (vertical ? 4 : 0);
+                int py = edge == 0 ? top + (vertical ? 0 : 12) : qy - (vertical ? 0 : 4);
+                int prior = edge == 0 ? previous : current;
+                for (int segment = 0; segment < 4; segment++)
+                {
+                    int dx = vertical ? 0 : segment * 4;
+                    int dy = vertical ? segment * 4 : 0;
+                    strengths[edge + segment] = (byte)AdaptiveStrength(prior, px + dx, py + dy, field,
+                        current, qx + dx, qy + dy, field, vertical);
+                }
+            }
+        }
+
         public readonly int AdaptiveStrength(H264NeighbourLocation previous, H264NeighbourLocation current, bool vertical)
         {
             (int px, int py) = picture.Grid.Position(previous.Address);
@@ -13,16 +36,21 @@ namespace Mediana.Codecs.H264
             py += previous.Y;
             qx += current.X;
             qy += current.Y;
+            return AdaptiveStrength(previous.Address, px, py, picture.Grid.IsField(previous.Address),
+                current.Address, qx, qy, picture.Grid.IsField(current.Address), vertical);
+        }
+
+        private readonly int AdaptiveStrength(int previous, int px, int py, bool pField,
+            int current, int qx, int qy, bool qField, bool vertical)
+        {
             int p = picture.BlockIndex(0, px, py);
             int q = picture.BlockIndex(0, qx, qy);
-            bool pField = picture.Grid.IsField(previous.Address);
-            bool qField = picture.Grid.IsField(current.Address);
             if (modes[p] != H264Picture.InterMode || modes[q] != H264Picture.InterMode ||
-                ((flags[previous.Address] | flags[current.Address]) & H264MacroblockFlags.SwitchingSlice) != 0)
+                ((flags[previous] | flags[current]) & H264MacroblockFlags.SwitchingSlice) != 0)
             {
-                return previous.Address != current.Address && (vertical || !pField && !qField) ? 4 : 3;
+                return previous != current && (vertical || !pField && !qField) ? 4 : 3;
             }
-            if (HasResidual(px, py, p, previous.Address) || HasResidual(qx, qy, q, current.Address))
+            if (HasResidual(px, py, p, previous) || HasResidual(qx, qy, q, current))
             {
                 return 2;
             }
@@ -30,10 +58,10 @@ namespace Mediana.Codecs.H264
             {
                 return 1;
             }
-            H264PictureIdentity? p0 = AdaptiveReference(H264ReferenceList.L0, p, previous.Address);
-            H264PictureIdentity? q0 = AdaptiveReference(H264ReferenceList.L0, q, current.Address);
-            H264PictureIdentity? p1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, p, previous.Address) : null;
-            H264PictureIdentity? q1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, q, current.Address) : null;
+            H264PictureIdentity? p0 = AdaptiveReference(H264ReferenceList.L0, p, previous);
+            H264PictureIdentity? q0 = AdaptiveReference(H264ReferenceList.L0, q, current);
+            H264PictureIdentity? p1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, p, previous) : null;
+            H264PictureIdentity? q1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, q, current) : null;
             return PredictionStrength(p, q, p0, q0, p1, q1, qField ? 2 : 4);
         }
 

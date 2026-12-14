@@ -124,8 +124,8 @@ namespace Mediana.Codecs.H264
             {
                 int planeX = x / picture.HorizontalScale(plane);
                 int planeY = y / picture.VerticalScale(plane);
-                ApplyEdges(picture, header, plane, address, planeX, planeY, true, strengths[..16]);
-                ApplyEdges(picture, header, plane, address, planeX, planeY, false, strengths[16..]);
+                ApplyEdges(picture, header, plane, address, planeX, planeY, true, strengths[..16], address - 1, 1);
+                ApplyEdges(picture, header, plane, address, planeX, planeY, false, strengths[16..], address - header.Sequence.WidthInMbs, 1);
             }
         }
 
@@ -165,14 +165,15 @@ namespace Mediana.Codecs.H264
         private static int FirstFilterEdge(H264SliceHeader header, int address, int coordinate, int neighbor, int edgeStep) =>
             coordinate == 0 || (header.DeblockingIdc == 2 && address - neighbor < header.FirstMacroblock) ? edgeStep : 0;
 
-        private static void ApplyEdges(H264Picture picture, H264SliceHeader header, int plane,
-            int address, int x, int y, bool vertical, ReadOnlySpan<byte> strengths)
+        internal static void ApplyEdges(H264Picture picture, H264SliceHeader header, int plane,
+            int address, int x, int y, bool vertical, ReadOnlySpan<byte> strengths, int previousAddress, int rowStep)
         {
             if (!strengths.ContainsAnyExcept((byte)0))
             {
                 return;
             }
-            int stride = picture.Stride(plane);
+            int origin = y * picture.Stride(plane) + x;
+            int stride = picture.Stride(plane) * rowStep;
             int step = vertical ? 1 : stride;
             Span<byte> pixels = picture.Plane(plane);
             int horizontalScale = picture.HorizontalScale(plane);
@@ -190,13 +191,13 @@ namespace Mediana.Codecs.H264
                     continue;
                 }
                 int previousQp = edge == 0
-                    ? Qp(picture, header.Picture, plane, address - (vertical ? 1 : header.Sequence.WidthInMbs)) : currentQp;
+                    ? Qp(picture, header.Picture, plane, previousAddress) : currentQp;
                 H264DeblockingThresholds thresholds = Thresholds(previousQp, currentQp, header);
                 if (thresholds.Alpha == 0 || thresholds.Beta == 0)
                 {
                     continue;
                 }
-                int start = y * stride + x + edge * step;
+                int start = origin + edge * step;
                 if (picture.SampleBytes == 1)
                 {
                     H264DeblockingFilter.Apply(pixels, start, stride, vertical, plane != 0 && !picture.FullResolutionChroma, segmentLength, edgeStrengths, thresholds);
