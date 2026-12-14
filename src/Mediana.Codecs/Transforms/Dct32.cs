@@ -15,6 +15,7 @@ namespace Mediana.Codecs.Transforms
             ForwardThirtyTwo(values[..32], scratch);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void ForwardThirtyTwo(Span<double> values, Span<double> scratch)
         {
             Fold(values, scratch, 16);
@@ -23,6 +24,7 @@ namespace Mediana.Codecs.Transforms
             Interleave(values, scratch, 16);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void ForwardSixteen(Span<double> values, Span<double> scratch)
         {
             Fold(values, scratch, 8);

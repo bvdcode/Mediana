@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Mediana.Codecs.Transforms
 {
@@ -35,31 +37,52 @@ namespace Mediana.Codecs.Transforms
                 {
                     history[position + 17 + index] = (float)-samples[31 - index];
                 }
-                summed.Clear();
-                for (int block = 0; block < 8; block++)
+                ApplyWindow(history, position, summed);
+                int start = time * Subbands * channels + channel;
+                if (channels == 1)
                 {
-                    ReadOnlySpan<float> first = history.Slice((position + block * 128) & 1023, 32);
-                    ReadOnlySpan<float> second = history.Slice((position + block * 128 + 96) & 1023, 32);
-                    ReadOnlySpan<float> firstWindow = Window.AsSpan(block * 64, 32);
-                    ReadOnlySpan<float> secondWindow = Window.AsSpan(block * 64 + 32, 32);
-                    for (int sample = 0; sample < 32; sample += Vector<float>.Count)
-                    {
-                        Vector<float> value = new Vector<float>(summed[sample..])
-                            + new Vector<float>(first[sample..]) * new Vector<float>(firstWindow[sample..])
-                            + new Vector<float>(second[sample..]) * new Vector<float>(secondWindow[sample..]);
-                        value.CopyTo(summed[sample..]);
-                    }
+                    summed.CopyTo(output[start..]);
                 }
-                for (int sample = 0; sample < 32; sample++)
+                else
                 {
-                    float pcm = summed[sample];
-                    if (!float.IsFinite(pcm))
+                    for (int sample = 0; sample < Subbands; sample++)
                     {
-                        throw new InvalidDataException("MPEG audio synthesis produced a nonfinite PCM sample.");
+                        output[start + sample * channels] = summed[sample];
                     }
-                    output[(time * 32 + sample) * channels + channel] = pcm;
                 }
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static void ApplyWindow(ReadOnlySpan<float> history, int position, Span<float> summed)
+        {
+            ReadOnlySpan<Vector256<float>> samples = MemoryMarshal.Cast<float, Vector256<float>>(history);
+            ReadOnlySpan<Vector256<float>> window = MemoryMarshal.Cast<float, Vector256<float>>(Window);
+            Span<Vector256<float>> result = MemoryMarshal.Cast<float, Vector256<float>>(summed);
+            Vector256<float> a = Vector256<float>.Zero;
+            Vector256<float> b = Vector256<float>.Zero;
+            Vector256<float> c = Vector256<float>.Zero;
+            Vector256<float> d = Vector256<float>.Zero;
+            for (int block = 0; block < 16; block++)
+            {
+                // Each pair of subband blocks uses history offsets 0 and 96 in a 128-sample step.
+                int offset = (position + block * 64 + (block & 1) * 32) & (HistoryLength - 1);
+                int source = offset / Vector256<float>.Count;
+                int coefficient = block * 4;
+                a += samples[source] * window[coefficient];
+                b += samples[source + 1] * window[coefficient + 1];
+                c += samples[source + 2] * window[coefficient + 2];
+                d += samples[source + 3] * window[coefficient + 3];
+            }
+            Vector256<float> valid = Vector256.IsFinite(a) & Vector256.IsFinite(b) & Vector256.IsFinite(c) & Vector256.IsFinite(d);
+            if (valid.AsInt32() != Vector256<int>.AllBitsSet)
+            {
+                throw new InvalidDataException("MPEG audio synthesis produced a nonfinite PCM sample.");
+            }
+            result[0] = a;
+            result[1] = b;
+            result[2] = c;
+            result[3] = d;
         }
 
         private static float[] CreateWindow()
