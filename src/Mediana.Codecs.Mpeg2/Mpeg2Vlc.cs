@@ -5,8 +5,12 @@ namespace Mediana.Codecs.Mpeg2
 {
     internal class Mpeg2Vlc
     {
+        private const int PrefixBits = 8;
+        private const int LengthBits = 4;
+        private const int LengthMask = (1 << LengthBits) - 1;
         private readonly short[] edges;
         private readonly int[] values;
+        private readonly int[] prefixes;
 
         public Mpeg2Vlc(ReadOnlySpan<Mpeg2Codeword> words)
         {
@@ -32,11 +36,49 @@ namespace Mediana.Codecs.Mpeg2
                 values[i] = word.Value;
             }
             edges = tree[..(nextNode * 2)];
+            prefixes = new int[1 << PrefixBits];
+            for (int prefix = 0; prefix < prefixes.Length; prefix++)
+            {
+                int node = 0;
+                for (int length = 1; length <= PrefixBits; length++)
+                {
+                    node = edges[2 * node + (prefix >> (PrefixBits - length) & 1)];
+                    if (node == 0)
+                    {
+                        break;
+                    }
+                    if (node < 0)
+                    {
+                        prefixes[prefix] = (values[~node] << LengthBits) | length;
+                        break;
+                    }
+                    if (length == PrefixBits)
+                    {
+                        prefixes[prefix] = node << LengthBits;
+                    }
+                }
+            }
         }
 
         public int Read(scoped ref Mpeg2BitReader bits)
         {
             int node = 0;
+            if (bits.Remaining >= PrefixBits)
+            {
+                int entry = prefixes[bits.Peek(PrefixBits)];
+                int length = entry & LengthMask;
+                if (length != 0)
+                {
+                    bits.Skip(length);
+                    return entry >> LengthBits;
+                }
+                if (entry == 0)
+                {
+                    throw new InvalidDataException("Invalid MPEG-2 variable-length code.");
+                }
+                bits.Skip(PrefixBits);
+                node = entry >> LengthBits;
+            }
             do
             {
                 node = edges[node * 2 + bits.Read(1)];
