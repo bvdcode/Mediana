@@ -25,28 +25,19 @@ namespace Mediana.Codecs.Vp8
             uint interval = range;
             uint code = value;
             uint split = 1 + (((interval - 1) * (uint)probability) >> 8);
-            bool bit = code >= (split << 8);
-            if (bit)
-            {
-                code -= split << 8;
-                interval -= split;
-            }
-            else
-            {
-                interval = split;
-            }
+            uint threshold = split << 8;
+            bool bit = code >= threshold;
+            interval = bit ? interval - split : split;
+            code = bit ? code - threshold : code;
 
-            if (interval < 128)
+            int shift = BitOperations.LeadingZeroCount(interval) - NormalizedLeadingZeros;
+            interval <<= shift;
+            code <<= shift;
+            available -= shift;
+            if (available <= 0)
             {
-                int shift = BitOperations.LeadingZeroCount(interval) - NormalizedLeadingZeros;
-                interval <<= shift;
-                code <<= shift;
-                available -= shift;
-                if (available <= 0)
-                {
-                    code |= ReadByte() << -available;
-                    available += 8;
-                }
+                code |= ReadByte() << -available;
+                available += 8;
             }
             range = interval;
             value = code;
