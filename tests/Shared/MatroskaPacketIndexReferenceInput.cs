@@ -68,13 +68,11 @@ namespace Mediana.Tests
                 for (int blockIndex = 0; blockIndex < index.BlockCount; blockIndex++)
                 {
                     MatroskaIndexedBlock block = index.GetBlock(blockIndex);
-                    MatroskaBlockHeader layout = await blockReader.ReadAsync(block.Element);
-                    Require(layout.TrackNumber == tracks[block.StreamIndex].Number && layout.FrameCount == block.FrameCount);
-                    for (int frameIndex = 0; frameIndex < layout.FrameCount; frameIndex++)
+                    for (int frameIndex = 0; frameIndex < block.FrameCount; frameIndex++)
                     {
                         JsonElement expected = packets[packet++];
-                        VerifyPayload(blockReader.GetFrame(frameIndex), bytes, expected);
-                        Require(expected.GetProperty("track_number").GetUInt64() == layout.TrackNumber);
+                        VerifyPayload(index.GetFrame(block, frameIndex), bytes, expected);
+                        Require(expected.GetProperty("track_number").GetUInt64() == tracks[block.StreamIndex].Number);
                         if (frameIndex == 0)
                         {
                             Require((long)index.GetClusterTimestamp(block.ClusterIndex) + block.RelativeTimestamp == expected.GetProperty("pts").GetInt64());
@@ -83,7 +81,10 @@ namespace Mediana.Tests
                         }
                         if (expected.TryGetProperty("block_data_offset", out JsonElement position))
                         {
-                            Require(position.GetInt64() == block.DataOffset && layout.IsKeyFrame == expected.GetProperty("keyframe").GetBoolean());
+                            EbmlElement element = new(block.IsSimpleBlock ? 0xA3U : 0xA1U, position.GetInt64(), block.EndOffset);
+                            MatroskaBlockHeader layout = await blockReader.ReadAsync(element);
+                            Require(layout.TrackNumber == tracks[block.StreamIndex].Number && layout.FrameCount == block.FrameCount);
+                            Require(layout.PayloadOffset == block.PayloadOffset && layout.IsKeyFrame == expected.GetProperty("keyframe").GetBoolean());
                         }
                     }
                 }
@@ -98,13 +99,12 @@ namespace Mediana.Tests
                         MatroskaPacketAddress address = index.Locate(stream, trackPacket);
                         MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
                         Require(block.StreamIndex == stream);
-                        await blockReader.ReadAsync(block.Element);
-                        VerifyPayload(blockReader.GetFrame(address.FrameIndex), bytes, expectedTrack[trackPacket]);
+                        VerifyPayload(index.GetFrame(address), bytes, expectedTrack[trackPacket]);
                     }
                 }
                 if (name == "aac-lace-group-ebml.mka")
                 {
-                    Require(index.BlockCount == 1 && index.GetExtensions(0) is { DurationTicks: 64 });
+                    Require(index.BlockCount == 1 && index.GetExtensions(index.GetBlock(0)) is { DurationTicks: 64 });
                     Require(clocks[0].GetTrackDuration(64) == new MediaDuration(64000000, MatroskaTrackClock.TimeBase));
                 }
             }

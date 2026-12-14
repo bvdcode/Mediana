@@ -9,13 +9,13 @@ namespace Mediana.Containers.Matroska
             CancellationToken cancellationToken = default) =>
             ReadPacketRangeAtAsync(streamIndex, packetIndex, 0, destination, cancellationToken);
 
-        public async ValueTask<int?> GetPacketSizeAsync(int streamIndex, long packetIndex, CancellationToken cancellationToken = default)
+        public ValueTask<int?> GetPacketSizeAsync(int streamIndex, long packetIndex, CancellationToken cancellationToken = default)
         {
             Enter();
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                return await packets.GetPacketSizeAsync(streamIndex, packetIndex, cancellationToken).ConfigureAwait(false);
+                return ValueTask.FromResult(packets.GetPacketSize(streamIndex, packetIndex, cancellationToken));
             }
             finally { Volatile.Write(ref busy, 0); }
         }

@@ -88,11 +88,15 @@ in the inspected access unit. The result does not validate residual data.
 Use `PacketCopyRequest` to check the whole copy interval, including its closing
 boundary and whether its packets are contiguous in decode order.
 
-For a 1080p AVC test clip with four slices per picture, MP4 IDR inspection
-read 1,735 bytes instead of the 53,872-byte sample. Matroska read 1,739 bytes
-for the same picture, including block framing. Measured after container
-opening, inspection used six and seven source reads respectively. A complete
-packet read used one source read on the cached packet location.
+After opening MP4 or Matroska, size queries use the index. Each inspection
+range stays within the selected sample, excluding container framing. For a
+1080p AVC test clip with four slices per picture, MP4 IDR inspection read
+1,735 bytes of the 53,872-byte sample in six reads.
+
+With a source that fulfills each read in full, reading up to eight bytes at offset
+one from every packet in `movie-two-audio.mkv` read 1,140 bytes across 143
+packets. The same operation on `aac-lace-ebml.mka` read 24 bytes across three
+packets. Both measurements exclude the initial index construction.
 
 ## Verification
 

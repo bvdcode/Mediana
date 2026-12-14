@@ -65,7 +65,7 @@ namespace Mediana.Codecs.H264
             FillThresholds(picture, header, thresholds, chromaQps);
             if (picture.Layout.MacroblockAdaptiveFrameField)
             {
-                H264DeblockingTable table = new(quantizers, thresholds, chromaQps);
+                H264DeblockingTable table = new(quantizers, thresholds, chromaQps, firstFilterable);
                 H264AdaptiveDeblocking.Apply(picture, header, endMacroblock, ref context, table, cancellationToken);
                 return;
             }
@@ -113,7 +113,8 @@ namespace Mediana.Codecs.H264
             ref H264DeblockingContext context, scoped Span<byte> strengths, scoped H264DeblockingTable table)
         {
             context.BeginMacroblock(address);
-            int edgeStep = !picture.Uses8x8Transform(address) || picture.Sequence.ChromaFormat == 2 ? 4 : 8;
+            int lumaStep = picture.Uses8x8Transform(address) ? 8 : 4;
+            int edgeStep = picture.Sequence.ChromaFormat == 2 ? 4 : lumaStep;
             int firstVertical = FirstFilterEdge(picture, header, address, x, 1, edgeStep);
             int firstHorizontal = FirstFilterEdge(picture, header, address, y, header.Sequence.WidthInMbs, edgeStep);
             context.FillRasterStrengths(x, y, firstVertical, firstHorizontal, edgeStep, strengths[..16], strengths[16..]);
@@ -121,14 +122,30 @@ namespace Mediana.Codecs.H264
             {
                 return;
             }
+            ApplyBlockPlanes(picture, table, address, firstVertical == 0 ? address - 1 : -1,
+                firstHorizontal == 0 ? address - header.Sequence.WidthInMbs : -1, x, y, 1,
+                lumaStep, strengths[..16], strengths[16..]);
+        }
+
+        internal static void ApplyBlockPlanes(H264Picture picture, H264DeblockingTable table, int address,
+            int left, int top, int x, int y, int rowStep, int lumaStep, ReadOnlySpan<byte> vertical, ReadOnlySpan<byte> horizontal)
+        {
             for (int plane = 0; plane < picture.PlaneCount; plane++)
             {
-                int planeX = x / picture.HorizontalScale(plane);
-                int planeY = y / picture.VerticalScale(plane);
-                ApplyEdges(picture, table, plane, address, planeX, planeY, true, strengths[..16], address - 1, 1);
-                ApplyEdges(picture, table, plane, address, planeX, planeY, false, strengths[16..], address - header.Sequence.WidthInMbs, 1);
+                int scaleX = picture.HorizontalScale(plane);
+                int scaleY = picture.VerticalScale(plane);
+                int stride = picture.Stride(plane);
+                int row = PlaneRow(y, scaleY);
+                int qp = table.Quantizer(plane, address);
+                int leftQp = left < 0 ? qp : table.Quantizer(plane, left);
+                int topQp = top < 0 ? qp : table.Quantizer(plane, top);
+                ApplyRasterPlane(picture.Plane(plane), stride * rowStep, row * stride + x / scaleX, scaleX, scaleY,
+                    scaleX == 1 ? lumaStep : 4, qp, leftQp, topQp, vertical, horizontal, table.Thresholds, picture.MaximumSample);
             }
         }
+
+        // Subsample the pair origin without discarding the field parity.
+        internal static int PlaneRow(int row, int scale) => (row & ~1) / scale + (row & 1);
 
         private static int FirstFilterableQuantizer(H264Picture picture, H264SliceHeader header)
         {

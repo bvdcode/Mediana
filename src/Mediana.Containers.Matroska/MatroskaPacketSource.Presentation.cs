@@ -12,13 +12,13 @@ namespace Mediana.Containers.Matroska
         private MatroskaPresentationIndex? presentation;
         private MatroskaAudioTimingIndex? audioTiming;
 
-        public async ValueTask InitializePresentationAsync(MatroskaIndexOptions options, CancellationToken token)
+        public async ValueTask InitializePresentationAsync(CancellationToken token)
         {
             audioTiming = await MatroskaAudioTimingIndex.CreateAsync(source, allocator, index, tracks,
-                configurations, options, token).ConfigureAwait(false);
+                configurations, token).ConfigureAwait(false);
             InitializeAudioTimeline(token);
             presentation = await MatroskaPresentationIndex.CreateAsync(source, allocator, index, this,
-                configurations, options, token).ConfigureAwait(false);
+                configurations, token).ConfigureAwait(false);
         }
 
         public AudioStreamMetadata? GetStreamMetadata(int stream)
@@ -78,7 +78,7 @@ namespace Mediana.Containers.Matroska
         internal MediaDuration? GetExplicitPresentationDuration(MatroskaPacketAddress address)
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
-            if (index.GetExtensions(address.BlockIndex)?.DurationTicks is not ulong ticks) { return null; }
+            if (index.GetExtensions(block)?.DurationTicks is not ulong ticks) { return null; }
             MediaDuration whole = clocks[block.StreamIndex].GetTrackDuration(ticks);
             if (block.FrameCount == 1) { return whole; }
             if (framePeriods[block.StreamIndex] is not MediaDuration period) { return null; }

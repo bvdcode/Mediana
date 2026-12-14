@@ -103,13 +103,6 @@ namespace Mediana.Codecs.H264
             H264InverseTransform.ValidateQp(qp, target.Sequence.LumaBitDepth);
             bool localCavlc = typeof(TReader) == typeof(H264CavlcResidualReader) &&
                 H264CavlcResidualReader.SupportsRaster420(target);
-            if (pattern == 1 && (target.SupportsPackedByteChroma || localCavlc))
-            {
-                Span<int> dcPair = stackalloc int[8];
-                ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra, dcPair);
-                target.WritePairedChromaDc(x, y, macroPrediction, dcPair);
-                return;
-            }
             if (pattern == 2 && localCavlc)
             {
                 H264CavlcChroma420.ReadAc(ref bits, target, picture, x, y, qp, macroPrediction, intra);
@@ -129,29 +122,26 @@ namespace Mediana.Codecs.H264
                 }
                 return;
             }
+            Span<int> dcPair = stackalloc int[2 * blocks];
+            ReadChromaDc(ref bits, reader, target, picture, x, y, qp, intra, dcPair);
+            if (pattern == 1)
+            {
+                target.WritePairedChromaDc(x, y, macroPrediction, dcPair);
+                return;
+            }
             bool field = target.IsFieldMacroblock(x * 2, y * target.ChromaVerticalScale);
             Span<int> coefficients = stackalloc int[15];
-            Span<int> dcCoefficients = stackalloc int[2 * blocks];
-            Span<int> dc = stackalloc int[blocks];
-            reader.Read(ref bits, H264ResidualCategory.ChromaDc, 1, x, y, dcCoefficients[..blocks]);
-            reader.Read(ref bits, H264ResidualCategory.ChromaDc, 2, x, y, dcCoefficients[blocks..]);
-            if (pattern != 2)
-            {
-                coefficients.Clear();
-            }
             for (int plane = 1; plane <= 2; plane++)
             {
                 int offset = plane == 1 ? picture.ChromaQpOffset : picture.SecondChromaQpOffset;
                 int chromaQp = target.ChromaQuantizer.ChromaValue(qp - target.LumaQuantizer.Offset, offset);
                 ReadOnlySpan<byte> scaling = target.Scaling4x4(plane, intra);
-                H264InverseTransform.ChromaDc(dcCoefficients.Slice((plane - 1) * blocks, blocks), chromaQp, dc,
-                    target.Sequence.ChromaBitDepth, scaling);
+                ReadOnlySpan<int> dc = dcPair.Slice((plane - 1) * blocks, blocks);
                 for (int index = 0; index < blocks; index++)
                 {
                     int blockX = (index % 2) * 4;
                     int blockY = (index / 2) * 4;
-                    int count = pattern == 2
-                        ? reader.Read(ref bits, H264ResidualCategory.ChromaAc, plane, x + blockX, y + blockY, coefficients) : 0;
+                    int count = reader.Read(ref bits, H264ResidualCategory.ChromaAc, plane, x + blockX, y + blockY, coefficients);
                     if (count == 0 && dc[index] == 0)
                     {
                         target.WriteZeroResidualBlock(plane, x + blockX, y + blockY, 4,
@@ -166,15 +156,16 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        internal static void ReadChromaDc420<TReader>(ref H264BitReader bits, TReader reader, H264Picture target,
+        internal static void ReadChromaDc<TReader>(ref H264BitReader bits, TReader reader, H264Picture target,
             H264PictureParameterSet picture, int x, int y, int qp, bool intra, scoped Span<int> dc)
             where TReader : IH264ResidualReader
         {
-            Span<int> coefficients = stackalloc int[4];
+            int blocks = dc.Length / 2;
+            Span<int> coefficients = stackalloc int[blocks];
             for (int plane = 1; plane <= 2; plane++)
             {
                 int count = reader.Read(ref bits, H264ResidualCategory.ChromaDc, plane, x, y, coefficients);
-                Span<int> output = dc.Slice((plane - 1) * 4, 4);
+                Span<int> output = dc.Slice((plane - 1) * blocks, blocks);
                 if (count == 0)
                 {
                     output.Clear();

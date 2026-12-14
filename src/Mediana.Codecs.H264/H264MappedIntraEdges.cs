@@ -5,10 +5,10 @@ using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
 {
-    internal readonly ref struct H264MappedIntraEdges<TSample> where TSample : unmanaged
+    internal readonly ref struct H264MappedIntraEdges
     {
         private readonly H264Picture picture;
-        private readonly ReadOnlySpan<TSample> pixels;
+        private readonly ReadOnlySpan<byte> planeBytes;
         private readonly ReadOnlySpan<byte> modes;
         private readonly int address;
         private readonly int width;
@@ -27,7 +27,7 @@ namespace Mediana.Codecs.H264
         {
             this.picture = picture;
             this.constrained = constrained;
-            pixels = MemoryMarshal.Cast<byte, TSample>(picture.Plane(plane));
+            planeBytes = picture.Plane(plane);
             modes = picture.Modes;
             int horizontal = picture.HorizontalScale(plane);
             int vertical = picture.VerticalScale(plane);
@@ -89,12 +89,32 @@ namespace Mediana.Codecs.H264
             return true;
         }
 
-        public bool Read(int offsetX, int offsetY, scoped Span<TSample> edge)
+        public int TopMask8x8() => TopGroups(0, 4) | (TopGroups(16, 2) << 4);
+
+        private int TopGroups(int offset, int count)
+        {
+            if (!Locate(offset, -1, out int first, out _))
+            {
+                return 0;
+            }
+            int mask = 0;
+            for (int index = 0; index < count; index++)
+            {
+                if (Available(first + index))
+                {
+                    mask |= 1 << index;
+                }
+            }
+            return mask;
+        }
+
+        public bool Read<TSample>(int offsetX, int offsetY, scoped Span<TSample> edge) where TSample : unmanaged
         {
             if (!CanRead(offsetX, offsetY, edge.Length))
             {
                 return false;
             }
+            ReadOnlySpan<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(planeBytes);
             int start = position + offsetY * pitch + offsetX;
             if (offsetX == -1)
             {
@@ -110,13 +130,17 @@ namespace Mediana.Codecs.H264
             return true;
         }
 
-        private bool TryLocate(int nx, int ny, out int block, out bool mixed)
+        private bool TryLocate(int nx, int ny, out int block, out bool mixed) =>
+            Locate(nx, ny, out block, out mixed) && Available(block);
+
+        private bool Locate(int nx, int ny, out int block, out bool mixed)
         {
             int origin = modeOrigin;
             mixed = false;
             if ((uint)nx >= (uint)width || (uint)ny >= (uint)height)
             {
-                if (picture.Grid.Neighbour(address, nx, ny, width, height, picture.FirstMacroblock, field, picture.SliceOwners)
+                if (picture.Grid.Neighbour(address, nx, ny, width, height, picture.FirstMacroblock,
+                    picture.Layout.MacroblockAdaptiveFrameField ? field : null, picture.SliceOwners)
                     is not H264NeighbourLocation neighbour || (excludeSwitching && picture.IsSwitchingIntra(neighbour.Address)))
                 {
                     block = 0;
@@ -131,7 +155,7 @@ namespace Mediana.Codecs.H264
             int blockX = width == 16 ? nx >> 2 : nx >> 1;
             int blockY = height == 16 ? ny >> 2 : ny >> 1;
             block = origin + blockY * modeStride + blockX;
-            return Available(block);
+            return true;
         }
 
         private bool Available(int block)

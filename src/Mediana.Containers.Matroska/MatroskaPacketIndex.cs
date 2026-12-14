@@ -12,6 +12,7 @@ namespace Mediana.Containers.Matroska
     {
         private readonly MatroskaIndexTable<MatroskaIndexedBlock> blocks;
         private readonly MatroskaIndexTable<ulong> clusters;
+        private readonly MatroskaIndexTable<long> laceBoundaries;
         private readonly MatroskaIndexTable<MatroskaBlockExtensions> extensions;
         private readonly MatroskaTrackIndex[] tracks;
         private readonly Dictionary<ulong, int> trackNumbers;
@@ -32,6 +33,7 @@ namespace Mediana.Containers.Matroska
             budget = new(allocator, options.MaximumIndexBytes);
             blocks = new(budget);
             clusters = new(budget);
+            laceBoundaries = new(budget);
             extensions = new(budget);
             this.tracks = new MatroskaTrackIndex[tracks.Count];
             trackNumbers = new(tracks.Count);
@@ -63,8 +65,8 @@ namespace Mediana.Containers.Matroska
             clusters.Add(timestamp);
         }
 
-        internal void AddBlock(EbmlElement block, MatroskaBlockHeader header, bool hasReferences,
-            MatroskaBlockExtensions extra)
+        internal void AddBlock(EbmlElement block, MatroskaBlockHeader header, MatroskaBlockReader frames,
+            bool hasReferences, MatroskaBlockExtensions extra)
         {
             EnsureBuilding();
             if (blocks.Count == options.MaximumBlocks)
@@ -114,9 +116,20 @@ namespace Mediana.Containers.Matroska
                 extensionIndex = extensions.Count;
                 extensions.Add(extra);
             }
+            int firstBoundary = -1;
+            if (header.Lacing is MatroskaLacingMode.Xiph or MatroskaLacingMode.Ebml)
+            {
+                // The block supplies both outer boundaries. A lace can span more than 2 GiB.
+                firstBoundary = laceBoundaries.Count;
+                for (int frame = 1; frame < header.FrameCount; frame++)
+                {
+                    laceBoundaries.Add(frames.GetFrame(frame).Offset);
+                }
+            }
+
             track.Blocks.Add(new(track.PacketCount, blocks.Count));
-            blocks.Add(new(block.DataOffset, end, clusters.Count, streamIndex, extensionIndex, header.RelativeTimestamp,
-                checked((ushort)header.FrameCount), header.Flags, header.IsSimpleBlock, hasReferences));
+            blocks.Add(new(header.PayloadOffset, end, clusters.Count, streamIndex, extensionIndex, firstBoundary,
+                header.RelativeTimestamp, checked((ushort)header.FrameCount), header.Flags, header.IsSimpleBlock, hasReferences));
             track.PacketCount = checked(track.PacketCount + header.FrameCount);
             track.PayloadBytes = checked(track.PayloadBytes + payloadBytes);
         }
@@ -145,15 +158,40 @@ namespace Mediana.Containers.Matroska
             return blocks.Get(index);
         }
 
+        public MatroskaFrameRange GetFrame(MatroskaPacketAddress address) =>
+            GetFrame(GetBlock(address.BlockIndex), address.FrameIndex);
+
+        public MatroskaFrameRange GetFrame(MatroskaIndexedBlock block, int frameIndex)
+        {
+            EnsureReadable();
+            ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(frameIndex, block.FrameCount);
+            if (block.FirstBoundary < 0)
+            {
+                long length = block.EndOffset - block.PayloadOffset;
+                if (block.FrameCount == 1)
+                {
+                    return new(block.PayloadOffset, checked((int)length));
+                }
+                long frameBytes = length / block.FrameCount;
+                return new(block.PayloadOffset + frameIndex * frameBytes, checked((int)frameBytes));
+            }
+
+            int boundary = block.FirstBoundary + frameIndex;
+            long start = frameIndex == 0 ? block.PayloadOffset : laceBoundaries.Get(boundary - 1);
+            long end = frameIndex == block.FrameCount - 1 ? block.EndOffset : laceBoundaries.Get(boundary);
+            return new(start, checked((int)(end - start)));
+        }
+
         public ulong GetClusterTimestamp(int index)
         {
             EnsureReadable();
             return clusters.Get(index);
         }
 
-        public MatroskaBlockExtensions? GetExtensions(int blockIndex)
+        public MatroskaBlockExtensions? GetExtensions(MatroskaIndexedBlock block)
         {
-            MatroskaIndexedBlock block = GetBlock(blockIndex);
+            EnsureReadable();
             if (block.ExtensionsIndex < 0)
             {
                 return null;
@@ -235,6 +273,7 @@ namespace Mediana.Containers.Matroska
             disposed = true;
             blocks.Dispose();
             clusters.Dispose();
+            laceBoundaries.Dispose();
             extensions.Dispose();
             foreach (MatroskaTrackIndex track in tracks)
             {

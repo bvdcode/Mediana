@@ -15,7 +15,7 @@ namespace Mediana.Codecs.H264
             Span<int> coefficients = stackalloc int[15];
             Span<byte> prediction = stackalloc byte[16];
             Span<byte> left = stackalloc byte[8];
-            H264Residuals.ReadChromaDc420(ref bits, reader, target, picture, x, y, qp, intra: true, dc);
+            H264Residuals.ReadChromaDc(ref bits, reader, target, picture, x, y, qp, intra: true, dc);
             (bool topAvailable, bool leftAvailable) =
                 target.ChromaDcNeighbours(x, y, picture.ConstrainedIntraPrediction);
             int stride = target.Stride(1);

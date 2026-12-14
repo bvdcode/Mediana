@@ -4,12 +4,16 @@
 namespace Mediana.Codecs.H264
 {
     internal readonly ref struct H264DeblockingTable(ReadOnlySpan<byte> quantizers,
-        ReadOnlySpan<H264DeblockingThresholds> thresholds, ReadOnlySpan<ushort> chromaQps)
+        ReadOnlySpan<H264DeblockingThresholds> thresholds, ReadOnlySpan<ushort> chromaQps, int firstFilterable = 0)
     {
         private readonly ReadOnlySpan<byte> quantizers = quantizers;
         private readonly ReadOnlySpan<ushort> chromaQps = chromaQps;
 
         public ReadOnlySpan<H264DeblockingThresholds> Thresholds { get; } = thresholds;
+
+        public bool CanFilter(int current, int left, int top) =>
+            quantizers[current] >= firstFilterable || (left >= 0 && quantizers[left] >= firstFilterable) ||
+            (top >= 0 && quantizers[top] >= firstFilterable);
 
         public int Quantizer(int plane, int address)
         {

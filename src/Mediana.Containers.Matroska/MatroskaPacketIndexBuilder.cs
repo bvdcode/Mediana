@@ -72,12 +72,12 @@ namespace Mediana.Containers.Matroska
                         break;
                     case 0xA3:
                         MatroskaBlockHeader simple = await blocks.ReadAsync(child, token).ConfigureAwait(false);
-                        index.AddBlock(child, simple, false, default);
+                        index.AddBlock(child, simple, blocks, false, default);
                         break;
                     case 0xA0:
                         MatroskaBlockGroup group = await MatroskaBlockGroupReader.ReadAsync(metadata, child, token).ConfigureAwait(false);
                         MatroskaBlockHeader header = await blocks.ReadAsync(group.Block, token).ConfigureAwait(false);
-                        index.AddBlock(group.Block, header, group.HasReferences, group.Extensions);
+                        index.AddBlock(group.Block, header, blocks, group.HasReferences, group.Extensions);
                         break;
                 }
                 offset = child.EndOffset!.Value;

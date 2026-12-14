@@ -24,6 +24,7 @@ namespace Mediana.Codecs.H264
             bool top = !adaptive && IsInCurrentSlice(x, y - 1);
             int start = BlockIndex(0, x, y);
             int stride = Width / 4;
+            int above = adaptive ? ExternalBlockIndex(0, x, y, 0, -1) : -1;
             Span<byte> modes = Modes;
             for (int index = 0; index < syntax.Length; index++)
             {
@@ -32,7 +33,12 @@ namespace Mediana.Codecs.H264
                 int predicted = 2;
                 if (adaptive && (dx == 0 || dy == 0))
                 {
-                    predicted = PredictedMode(x + dx, y + dy, constrained);
+                    int leftIndex = dx == 0 ? ExternalBlockIndex(0, x, y + dy, -1, 0) : block - 1;
+                    if (leftIndex >= 0 && (dy != 0 || above >= 0))
+                    {
+                        int topIndex = dy == 0 ? above + dx / 4 : block - stride;
+                        predicted = PredictedModeFromBlocks(modes, leftIndex, topIndex, constrained);
+                    }
                 }
                 else if ((left || dx != 0) && (top || dy != 0))
                 {

@@ -24,7 +24,7 @@ namespace Mediana.Containers.Matroska
 
         public static async ValueTask<MatroskaAudioTimingIndex?> CreateAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, MatroskaPacketIndex index, IReadOnlyList<MatroskaTrack> tracks,
-            IReadOnlyList<MatroskaCodecConfiguration> configurations, MatroskaIndexOptions options, CancellationToken token)
+            IReadOnlyList<MatroskaCodecConfiguration> configurations, CancellationToken token)
         {
             bool required = false;
             foreach (MatroskaCodecConfiguration configuration in configurations)
@@ -37,7 +37,6 @@ namespace Mediana.Containers.Matroska
             bool success = false;
             try
             {
-                using MatroskaBlockReader blocks = new(source, allocator, options);
                 using WritableMediaBuffer prefix = allocator.Allocate(Math.Max(FlacFrameHeader.MaximumHeaderBytes,
                     Math.Max(Eac3FrameMetadata.MaximumPrefixBytes, DtsFrameHeader.MaximumHeaderBytes)));
                 for (int stream = 0; stream < tracks.Count; stream++)
@@ -52,12 +51,12 @@ namespace Mediana.Containers.Matroska
                     }
                     if (codec == DtsFrameHeader.CodecId)
                     {
-                        await result.ReadDtsStreamAsync(stream, source, index, blocks, tracks[stream].Audio!.Value, prefix.Memory, token).ConfigureAwait(false);
+                        await result.ReadDtsStreamAsync(stream, source, index, tracks[stream].Audio!.Value, prefix.Memory, token).ConfigureAwait(false);
                         continue;
                     }
                     if (MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format))
                     {
-                        await result.ReadPacketTimedStreamAsync(stream, source, index, blocks, tracks[stream],
+                        await result.ReadPacketTimedStreamAsync(stream, source, index, tracks[stream],
                             configuration.Stream, prefix.Memory, token).ConfigureAwait(false);
                         continue;
                     }
@@ -65,19 +64,20 @@ namespace Mediana.Containers.Matroska
                     if (count == 0) { continue; }
                     result.AllocateEntries(stream, index, count);
                     MatroskaAc3Programme programme = new(codec, tracks[stream].Audio!.Value);
-                    int cachedBlock = -1, preceding = 0, groupOffset = 0, blockRate = 0;
+                    int preceding = 0, groupOffset = 0, blockRate = 0;
                     long lastIndependent = -1;
                     for (long packet = 0; packet < count; packet++)
                     {
                         token.ThrowIfCancellationRequested();
                         MatroskaPacketAddress address = index.Locate(stream, packet);
-                        if (cachedBlock != address.BlockIndex)
+                        if (address.FrameIndex == 0)
                         {
-                            await blocks.ReadAsync(index.GetBlock(address.BlockIndex).Element, token).ConfigureAwait(false);
-                            cachedBlock = address.BlockIndex;
-                            preceding = 0; groupOffset = 0; blockRate = 0; lastIndependent = -1;
+                            preceding = 0;
+                            groupOffset = 0;
+                            blockRate = 0;
+                            lastIndependent = -1;
                         }
-                        MatroskaFrameRange frame = blocks.GetFrame(address.FrameIndex);
+                        MatroskaFrameRange frame = index.GetFrame(address);
                         if (frame.Length < Ac3FrameHeader.HeaderBytes)
                         { throw new InvalidDataException("The Matroska AC-3 syncframe header is truncated."); }
                         await source.ReadExactlyAtAsync(frame.Offset, prefix.Memory[..Ac3FrameHeader.HeaderBytes], token).ConfigureAwait(false);

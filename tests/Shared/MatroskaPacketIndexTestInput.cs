@@ -78,8 +78,8 @@ namespace Mediana.Tests
                 }
                 Require(index.Locate(0, 256) == new MatroskaPacketAddress(3, 0));
                 Require(index.Locate(1, 0) == new MatroskaPacketAddress(0, 0) && index.Locate(1, 1) == new MatroskaPacketAddress(2, 0));
-                Require(index.GetExtensions(0) is null && index.GetExtensions(1) is null);
-                Require(index.GetExtensions(3) is { DurationTicks: 64, DiscardPaddingNanoseconds: -7 });
+                Require(index.GetExtensions(index.GetBlock(0)) is null && index.GetExtensions(index.GetBlock(1)) is null);
+                Require(index.GetExtensions(index.GetBlock(3)) is { DurationTicks: 64, DiscardPaddingNanoseconds: -7 });
                 await RejectAsync<ArgumentOutOfRangeException>(() => Task.Run(() => index.Locate(0, -1)));
                 await RejectAsync<ArgumentOutOfRangeException>(() => Task.Run(() => index.Locate(0, 257)));
                 await RejectAsync<ArgumentOutOfRangeException>(() => Task.Run(() => index.Locate(2, 0)));

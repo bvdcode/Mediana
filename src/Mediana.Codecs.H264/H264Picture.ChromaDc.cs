@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
+
 namespace Mediana.Codecs.H264
 {
     internal partial class H264Picture
@@ -33,11 +35,24 @@ namespace Mediana.Codecs.H264
 
         internal void WritePairedChromaDc(int x, int y, ReadOnlySpan<byte> prediction, ReadOnlySpan<int> dc)
         {
-            int stride = Stride(1);
-            int start = y * stride + x;
-            H264ChromaDcReconstruction.WritePair(prediction, dc, Plane(1)[start..], Plane(2)[start..], stride);
-            ClearBlockCounts(1, x, y, 8, 8);
-            ClearBlockCounts(2, x, y, 8, 8);
+            (int start, int stride) = SampleLocation(1, x, y);
+            if (SampleBytes == 1)
+            {
+                H264ChromaDcReconstruction.WritePair(prediction, dc, Plane(1)[start..], Plane(2)[start..], stride);
+            }
+            else
+            {
+                int blocks = dc.Length / 2;
+                ReadOnlySpan<ushort> samples = MemoryMarshal.Cast<byte, ushort>(prediction);
+                for (int plane = 1; plane <= 2; plane++)
+                {
+                    H264ChromaDcReconstruction.WritePlane(samples[((plane - 1) * ChromaMacroblockSamples)..],
+                        dc.Slice((plane - 1) * blocks, blocks), MemoryMarshal.Cast<byte, ushort>(Plane(plane))[start..],
+                        stride, MaximumSample);
+                }
+            }
+            ClearBlockCounts(1, x, y, 8, ChromaMacroblockHeight);
+            ClearBlockCounts(2, x, y, 8, ChromaMacroblockHeight);
         }
     }
 }

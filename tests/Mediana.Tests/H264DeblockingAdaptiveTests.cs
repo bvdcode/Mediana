@@ -54,10 +54,10 @@ namespace Mediana.Tests
                     }
                 }
 
-                VerifyDirection(ref context, 8, 6, field, true);
-                VerifyDirection(ref context, 9, 7, field, true);
-                VerifyDirection(ref context, 8, field ? 2 : 3, field, false);
-                VerifyDirection(ref context, 9, field ? 3 : 8, field, false);
+                VerifyDirection(picture, ref context, 8, 6, field, true);
+                VerifyDirection(picture, ref context, 9, 7, field, true);
+                VerifyDirection(picture, ref context, 8, field ? 2 : 3, field, false);
+                VerifyDirection(picture, ref context, 9, field ? 3 : 8, field, false);
             }
         }
 
@@ -88,24 +88,74 @@ namespace Mediana.Tests
             picture.MotionY(H264ReferenceList.L0).Clear();
             H264DeblockingContext context = new(picture, null, null);
             Span<byte> strengths = stackalloc byte[16];
-            context.FillAdaptiveStrengths(2 + parity, parity, field, true, 0, 4, strengths);
+            Span<byte> horizontal = stackalloc byte[16];
+            context.FillAdaptiveStrengths(2 + parity, parity, -1, 16, parity * 16, field, 4, strengths, horizontal);
             Assert.False(strengths[..4].ContainsAnyExcept((byte)1));
             Assert.False(strengths[4..].ContainsAnyExcept((byte)0));
 
-            context.FillAdaptiveStrengths(4 + parity, 2 + parity, field, true, 0, 4, strengths);
+            context.FillAdaptiveStrengths(4 + parity, 2 + parity, -1, 32, parity * 16, field, 4, strengths, horizontal);
             Assert.False(strengths.ContainsAnyExcept((byte)0));
             if (field)
             {
                 picture.ReferenceIndices(H264ReferenceList.L0)[picture.BlockIndex(0, 32, parity * 16)] = 1;
-                context.FillAdaptiveStrengths(4 + parity, 2 + parity, field, true, 0, 4, strengths);
+                context.FillAdaptiveStrengths(4 + parity, 2 + parity, -1, 32, parity * 16, field, 4, strengths, horizontal);
                 Assert.Equal(1, strengths[0]);
                 Assert.Equal(0, strengths[1]);
             }
         }
 
-        private static void VerifyDirection(ref H264DeblockingContext context, int current, int previous, bool field, bool vertical)
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void StationaryBlocksPreserveEveryExternalStrength(bool field, bool stationaryNeighbour)
         {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, MbAdaptiveFrameField = true };
+            MediaBufferAllocator allocator = new(256 * 1024);
+            using H264Picture picture = new(sequence, allocator, H264SliceKind.P);
+            using H264Picture past = new(sequence, allocator, H264SliceKind.I);
+            using H264Picture other = new(sequence, allocator, H264SliceKind.I);
+            H264ReferencePicture first = new(past, 0, new(0, 1));
+            H264ReferencePicture second = new(other, 1, new(2, 3));
+            picture.CaptureReferences(0, [second, first], []);
+            picture.CaptureReferences(6, [first, second], []);
+            for (int pair = 0; pair < 8; pair += 2)
+            {
+                picture.Grid.SetFieldPair(pair, field);
+            }
+            for (int address = 0; address < 8; address++)
+            {
+                (int x, int y) = picture.Grid.Position(address);
+                if (stationaryNeighbour || address >= 6)
+                {
+                    picture.MarkStationarySkip(x, y, 1, 0, -1);
+                    continue;
+                }
+                picture.SetMotion(H264ReferenceList.L0, x, y, 16, 16, field ? 2 : 1, 0, 0);
+                for (int row = 0; row < 16; row += 4)
+                {
+                    picture.Modes.Slice(picture.BlockIndex(0, x, y + row), 4).Fill(H264Picture.InterMode);
+                }
+                picture.Modes[picture.BlockIndex(0, x + 12, y)] = 2;
+                picture.Modes[picture.BlockIndex(0, x, y + 12)] = 2;
+                picture.Counts(0)[picture.BlockIndex(0, x + 12, y + 4)] = 1;
+                picture.Counts(0)[picture.BlockIndex(0, x + 4, y + 12)] = 1;
+                picture.MotionX(H264ReferenceList.L0)[picture.BlockIndex(0, x + 12, y + 12)] = 5;
+            }
+
+            H264DeblockingContext context = new(picture, null, null);
+            VerifyDirection(picture, ref context, 6, 4, field, true);
+            VerifyDirection(picture, ref context, 7, 5, field, true);
+            VerifyDirection(picture, ref context, 6, field ? 2 : 3, field, false);
+            VerifyDirection(picture, ref context, 7, field ? 3 : 6, field, false);
+        }
+
+        private static void VerifyDirection(H264Picture picture, ref H264DeblockingContext context, int current, int previous, bool field, bool vertical)
+        {
+            (int x, int y) = picture.Grid.Position(current);
             Span<byte> actual = stackalloc byte[16];
+            Span<byte> other = stackalloc byte[16];
             Span<byte> expected = stackalloc byte[16];
             foreach (int step in new[] { 4, 8 })
             {
@@ -113,7 +163,15 @@ namespace Mediana.Tests
                 {
                     actual.Fill(255);
                     expected.Clear();
-                    context.FillAdaptiveStrengths(current, previous, field, vertical, first, step, actual);
+                    int neighbour = first == 0 ? previous : -1;
+                    if (vertical)
+                    {
+                        context.FillAdaptiveStrengths(current, neighbour, -1, x, y, field, step, actual, other);
+                    }
+                    else
+                    {
+                        context.FillAdaptiveStrengths(current, -1, neighbour, x, y, field, step, other, actual);
+                    }
                     for (int edge = first; edge < 16; edge += step)
                     {
                         int prior = edge == 0 ? previous : current;

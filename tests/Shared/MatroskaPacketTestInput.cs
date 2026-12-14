@@ -57,7 +57,7 @@ namespace Mediana.Tests
                     Require(lease.Data.Span[0] == 0 && last.Data.Span[0] == 0xED && allocator.AllocatedBytes == 2);
                     last.Dispose();
                     lease.Dispose();
-                    Require(allocator.AllocatedBytes == 0 && !source.IsDisposed && baseline > retained);
+                    Require(allocator.AllocatedBytes == 0 && !source.IsDisposed && baseline == retained);
                 }
             }
         }
@@ -111,6 +111,8 @@ namespace Mediana.Tests
                 using (MatroskaPacketSource packets = new(source, allocator, index, [Track()], [AacStream()], 1000000, Options))
                 {
                     long before = allocator.AllocatedBytes;
+                    int reads = source.ReadCalls;
+                    Require(packets.GetPacketSize(0, 0, default) is null && source.ReadCalls == reads);
                     await RejectAsync<NotSupportedException>(async () => { using MediaPacket? packet = await packets.ReadPacketAsync(); });
                     Require(allocator.AllocatedBytes == before);
                 }
@@ -126,12 +128,7 @@ namespace Mediana.Tests
             using (MatroskaPacketIndex index = await BuildAsync(indexedSource, allocator))
             {
                 TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                long payloadOffset;
-                using (MatroskaBlockReader blocks = new(indexedSource, allocator, 4096, 1024))
-                {
-                    await blocks.ReadAsync(index.GetBlock(0).Element);
-                    payloadOffset = blocks.GetFrame(0).Offset;
-                }
+                long payloadOffset = index.GetFrame(new(0, 0)).Offset;
                 await using EbmlElementTestSource source = new(data) { ReadGate = gate.Task, ReadGateOffset = payloadOffset };
                 using MatroskaPacketSource packets = new(source, allocator, index, [Track()], [AacStream()], 1000000, Options);
                 long before = allocator.AllocatedBytes;
@@ -165,7 +162,7 @@ namespace Mediana.Tests
             await using EbmlElementTestSource source = new(data);
             MediaBufferAllocator indexing = new(131072);
             using MatroskaPacketIndex index = await BuildAsync(source, indexing);
-            MediaBufferAllocator exact = new(3328 + 8192);
+            MediaBufferAllocator exact = new(8192);
             using (MatroskaPacketSource packets = new(source, exact, index, [Track()], [AacStream()], 1000000, Options))
             {
                 using MediaPacket packet = (await packets.ReadPacketAsync())!;
@@ -173,14 +170,14 @@ namespace Mediana.Tests
                 await RejectAsync<MediaMemoryLimitException>(async () => { await packets.ReadPacketAsync(); });
                 packet.Dispose();
                 using MediaPacket empty = (await packets.ReadPacketAsync())!;
-                Require(empty.Data.IsEmpty && exact.AllocatedBytes == 3329);
+                Require(empty.Data.IsEmpty && exact.AllocatedBytes == 1);
             }
             Require(exact.AllocatedBytes == 0 && !source.IsDisposed);
-            MediaBufferAllocator insufficient = new(3328 + 8191);
+            MediaBufferAllocator insufficient = new(8191);
             using (MatroskaPacketSource packets = new(source, insufficient, index, [Track()], [AacStream()], 1000000, Options))
             {
                 await RejectAsync<MediaMemoryLimitException>(async () => { await packets.ReadPacketAsync(); });
-                Require(insufficient.AllocatedBytes == 3328);
+                Require(insufficient.AllocatedBytes == 0);
             }
             Require(insufficient.AllocatedBytes == 0);
             index.Dispose();
