@@ -33,10 +33,17 @@ namespace Mediana.Tests
             {
                 source.Reads.Clear();
                 RandomAccessInspection inspection = await engine.InspectRandomAccessAsync(container, stream, index);
-                headerBytes += source.Reads.Sum(read => read.Length);
+                (long Offset, int Length)[] ranges = source.Reads.ToArray();
                 source.Reads.Clear();
                 using MediaPacket original = await container.ReadPacketAtAsync(stream, index);
-                fullBytes += source.Reads.Sum(read => read.Length);
+                (long start, int length) = Assert.Single(source.Reads);
+                Assert.Equal(original.Data.Length, length);
+                foreach ((long offset, int count) in ranges)
+                {
+                    Assert.InRange(offset, start, start + length - count);
+                    headerBytes += count;
+                }
+                fullBytes += length;
                 if (inspector.IsIdr(original))
                 {
                     Assert.Equal(RandomAccessInspection.Independent, inspection);
