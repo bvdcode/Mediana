@@ -18,5 +18,5 @@
 | <a id="adpcm-ima-wave"></a>`adpcm-ima-wave` | IMA ADPCM — WAVE block layout | — | D ◐ · E □ | B | [riff](sources.md#riff), [discovery](sources.md#discovery) | — |
 | <a id="adpcm-ima-qt"></a>`adpcm-ima-qt` | IMA ADPCM — QuickTime block layout | — | D ◐ · E □ | B | [quicktime](sources.md#quicktime), [discovery](sources.md#discovery) | — |
 | <a id="adpcm-ms"></a>`adpcm-ms` | Microsoft ADPCM — WAVE block layout | — | D ◐ · E □ | B | [riff](sources.md#riff), [discovery](sources.md#discovery) | — |
-| <a id="adpcm-g726"></a>`adpcm-g726` | G.726 — ADPCM bit-rate modes | — | D □ · E □ | C | [itu-audio](sources.md#itu-audio) | — |
+| <a id="adpcm-g726"></a>`adpcm-g726` | G.726 — ADPCM bit-rate modes | .wav | D ◐ · E ◐ | B | 16/24/32/40 kbps mono payload encode/decode with both packing orders and RIFF/WAVE decoding. [itu-audio](sources.md#itu-audio) | — |
 | <a id="g722"></a>`g722` | G.722 — Wideband sub-band coding | .wav | D ◐ · E ◐ | B | 48/56/64 kbps payload encode/decode; 64 kbps mono RIFF/WAVE input and 8 kHz RTP clock. [itu-audio](sources.md#itu-audio) | — |

@@ -70,6 +70,7 @@
     <ProjectReference Include="../../src/Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.G722/Mediana.Codecs.G722.csproj" />
+    <ProjectReference Include="../../src/Mediana.Codecs.G726/Mediana.Codecs.G726.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.G729/Mediana.Codecs.G729.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.G729/Mediana.Containers.G729.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />

@@ -17,6 +17,7 @@ using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.Mp3;
 using Mediana.Codecs.Pcm;
 using Mediana.Codecs.G722;
+using Mediana.Codecs.G726;
 using Mediana.Codecs.G729;
 using Mediana.Codecs.ProRes;
 using Mediana.Core;
@@ -36,6 +37,7 @@ namespace Mediana.Cli
             .AddStreamMetadataReader(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.ImaAdpcm))
             .AddStreamMetadataReader(new WaveCompressedAudioCodec(WaveCompressedAudioEncoding.MicrosoftAdpcm))
             .AddStreamMetadataReader(new G722DecoderFactory())
+            .AddStreamMetadataReader(new G726DecoderFactory())
             .AddStreamMetadataReader(new G729DecoderFactory())
             .AddStreamMetadataReader(new FlacStreamMetadataReader())
             .AddStreamMetadataReader(new AlacStreamMetadataReader())

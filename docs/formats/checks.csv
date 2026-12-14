@@ -549,8 +549,8 @@ adpcm-ima-qt,decode,partial,partial,partial,planned,planned,planned,../../tests/
 adpcm-ima-qt,encode,planned,planned,planned,planned,planned,planned,
 adpcm-ms,decode,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/WaveCompressedAudioTests.cs
 adpcm-ms,encode,planned,planned,planned,planned,planned,planned,
-adpcm-g726,decode,planned,planned,planned,planned,planned,planned,
-adpcm-g726,encode,planned,planned,planned,planned,planned,planned,
+adpcm-g726,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/G726Tests.cs
+adpcm-g726,encode,partial,partial,partial,planned,planned,partial,../../tests/Mediana.Tests/G726Tests.cs
 g722,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/G722Tests.cs
 g722,encode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/G722Tests.cs
 mp1,decode,planned,planned,planned,planned,planned,planned,
