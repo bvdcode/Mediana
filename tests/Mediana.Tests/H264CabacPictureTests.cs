@@ -46,6 +46,28 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task FieldSliceReleasesSyntaxStorageBeforeTheDecodedPicture()
+        {
+            (H264Configuration configuration, byte[] nal) = await H264TestInput.ReadSliceAsync(
+                Mp4TestData.PathFor("avc-paff-high422-10-cabac.mp4"), 0);
+            H264BitReader input = H264Nal.Payload(nal, H264Nal.Type(nal));
+            H264SliceHeader header = H264SliceHeaderReader.Read(ref input, configuration, nal[0]);
+            Assert.True(header.Layout.IsField);
+            using CountingMemoryPool pool = new();
+            MediaBufferAllocator allocator = new(1024 * 1024, pool);
+            using (H264Picture picture = H264Picture.CreateForCoding(header.Sequence, allocator, header.Kind, header.Structure))
+            {
+                long pictureBytes = allocator.AllocatedBytes;
+                int rented = pool.Rentals;
+                H264CabacPictureDecoder.DecodeSlice(ref input, header, new([], []), default, picture, header.Layout.MacroblockCount, allocator);
+                Assert.Equal(pictureBytes, allocator.AllocatedBytes);
+                Assert.Equal(rented, pool.Rentals - pool.Returns);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Equal(pool.Rentals, pool.Returns);
+        }
+
+        [Fact]
         public async Task RealHighProfileIdrMatchesEveryIndependentFilteredYuvSample()
         {
             (H264Configuration configuration, byte[] nal) = await H264TestInput.ReadSliceAsync(Mp4TestData.PathFor("avc-aac.mp4"), 0);

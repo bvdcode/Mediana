@@ -13,7 +13,6 @@ namespace Mediana.Codecs.H264
         private const int UnavailablePattern = 15;
         private const int PcmPattern = 47;
         private readonly WritableMediaBuffer storage;
-        private Memory<byte> syntax;
         private readonly int count;
         private readonly int columns;
         private readonly int firstMacroblock;
@@ -31,22 +30,12 @@ namespace Mediana.Codecs.H264
                 BlockFlags = new(picture.PackedResidualStorage);
             }
             storage = allocator.Allocate(checked(count * 4));
-            syntax = storage.Memory;
         }
 
-        private Span<byte> Syntax
-        {
-            get
-            {
-                ObjectDisposedException.ThrowIf(syntax.IsEmpty, this);
-                return syntax.Span;
-            }
-        }
-
-        public Span<byte> Types => Syntax[..count];
-        public Span<byte> Patterns => Syntax.Slice(count, count);
-        public Span<byte> ChromaModes => Syntax.Slice(count * 2, count);
-        public Span<byte> DcFlags => Syntax.Slice(count * 3, count);
+        public Span<byte> Types => storage.Span[..count];
+        public Span<byte> Patterns => storage.Span.Slice(count, count);
+        public Span<byte> ChromaModes => storage.Span.Slice(count * 2, count);
+        public Span<byte> DcFlags => storage.Span.Slice(count * 3, count);
 
         public int Left(int address) => picture.Layout.MacroblockAdaptiveFrameField
             ? picture.Grid.Neighbour(address, -1, 0, 16, 16, firstMacroblock)?.Address ?? -1
@@ -85,7 +74,7 @@ namespace Mediana.Codecs.H264
 
         public (int Left, int Top) PatternNeighbours(int address)
         {
-            Span<byte> bytes = Syntax;
+            Span<byte> bytes = storage.Span;
             return (PatternNeighbour(bytes, Left(address)), PatternNeighbour(bytes, Top(address)));
         }
 
@@ -121,10 +110,6 @@ namespace Mediana.Codecs.H264
             return Types[neighbour] == 25 || (DcFlags[neighbour] & (1 << plane)) != 0 ? 1 : 0;
         }
 
-        public void Dispose()
-        {
-            syntax = default;
-            storage.Dispose();
-        }
+        public void Dispose() => storage.Dispose();
     }
 }
