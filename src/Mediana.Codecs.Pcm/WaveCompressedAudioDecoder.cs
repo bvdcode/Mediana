@@ -13,9 +13,6 @@ namespace Mediana.Codecs.Pcm
     internal class WaveCompressedAudioDecoder(int streamIndex, WaveCompressedAudioConfiguration configuration,
         MediaBufferAllocator allocator, int maxSamplesPerFrame) : AudioPacketDecoder(streamIndex, maxSamplesPerFrame)
     {
-        private static readonly short[] aLawSamples = CreateALawTable();
-        private static readonly short[] muLawSamples = CreateMuLawTable();
-
         protected override AudioFrame Decode(MediaPacket packet, int maxSamples, CancellationToken cancellationToken)
         {
             long samples = GetSampleCount(packet);
@@ -30,10 +27,10 @@ namespace Mediana.Codecs.Pcm
             switch (configuration.Encoding)
             {
                 case WaveCompressedAudioEncoding.ALaw:
-                    DecodeG711(packet.Data.Span, output, aLawSamples, cancellationToken);
+                    G711.ALaw.Decode(packet.Data.Span, output, cancellationToken);
                     break;
                 case WaveCompressedAudioEncoding.MuLaw:
-                    DecodeG711(packet.Data.Span, output, muLawSamples, cancellationToken);
+                    G711.MuLaw.Decode(packet.Data.Span, output, cancellationToken);
                     break;
                 case WaveCompressedAudioEncoding.ImaAdpcm:
                 case WaveCompressedAudioEncoding.MicrosoftAdpcm:
@@ -87,47 +84,6 @@ namespace Mediana.Codecs.Pcm
                 source = source[blockBytes..];
                 destination = destination[outputSamples..];
             }
-        }
-
-        private static void DecodeG711(ReadOnlySpan<byte> source, Span<short> output, ReadOnlySpan<short> sampleTable,
-            CancellationToken cancellationToken)
-        {
-            for (int i = 0; i < source.Length; i++)
-            {
-                if ((i & 4095) == 0)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
-                output[i] = sampleTable[source[i]];
-            }
-        }
-
-        private static short[] CreateALawTable()
-        {
-            short[] samples = new short[256];
-            for (int i = 0; i < samples.Length; i++)
-            {
-                int code = i ^ 0x55;
-                int segment = (code >> 4) & 7;
-                int quantized = ((code & 15) << 4) + 8;
-                int magnitude = segment == 0 ? quantized : (quantized + 256) << (segment - 1);
-                samples[i] = (short)((code & 0x80) == 0 ? -magnitude : magnitude);
-            }
-            return samples;
-        }
-
-        private static short[] CreateMuLawTable()
-        {
-            const int bias = 0x84;
-            short[] samples = new short[256];
-            for (int i = 0; i < samples.Length; i++)
-            {
-                int code = i ^ 0xff;
-                int segment = (code >> 4) & 7;
-                int magnitude = ((((code & 15) << 3) + bias) << segment) - bias;
-                samples[i] = (short)((code & 0x80) == 0 ? magnitude : -magnitude);
-            }
-            return samples;
         }
     }
 }

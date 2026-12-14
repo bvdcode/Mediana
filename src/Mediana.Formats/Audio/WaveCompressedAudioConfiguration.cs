@@ -10,6 +10,7 @@ namespace Mediana.Formats.Audio
     /// <summary>WAVE format and packet geometry for supported compressed audio.</summary>
     public class WaveCompressedAudioConfiguration
     {
+        public const int MaximumChannels = 32;
         public const string ALawCodecId = "g711-alaw";
         public const string MuLawCodecId = "g711-mulaw";
         public const string ImaAdpcmCodecId = "adpcm-ima-wave";
@@ -89,7 +90,7 @@ namespace Mediana.Formats.Audio
             uint sampleRate = BinaryPrimitives.ReadUInt32LittleEndian(configuration[4..]);
             int blockAlignment = BinaryPrimitives.ReadUInt16LittleEndian(configuration[12..]);
             int codeBits = BinaryPrimitives.ReadUInt16LittleEndian(configuration[14..]);
-            if (channels is < 1 or > 32 || sampleRate is 0 or > int.MaxValue)
+            if (channels is < 1 or > MaximumChannels || sampleRate is 0 or > int.MaxValue)
             {
                 throw new InvalidDataException("The compressed WAVE channel count or sample rate is invalid.");
             }

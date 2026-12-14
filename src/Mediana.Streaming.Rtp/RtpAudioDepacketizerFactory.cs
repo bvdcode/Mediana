@@ -33,14 +33,27 @@ namespace Mediana.Streaming.Rtp
                     new TimeBase(1, payload.ClockRate), identification);
                 return new RtpAudioDepacketizer(opus, static data => OpusPacketInfo.ReadTiming(data).SampleCount, allocator);
             }
+            if (encoding is "PCMA" or "PCMU")
+            {
+                if ((payload.PayloadType is 0 or 8 && (payload.ClockRate != 8000 || payload.Channels != 1)) ||
+                    payload.ClockRate <= 0 || payload.Channels is < 1 or > WaveCompressedAudioConfiguration.MaximumChannels ||
+                    (long)payload.ClockRate * payload.Channels > uint.MaxValue)
+                {
+                    return null;
+                }
+                WaveCompressedAudioEncoding law = encoding switch
+                {
+                    "PCMA" => WaveCompressedAudioEncoding.ALaw,
+                    "PCMU" => WaveCompressedAudioEncoding.MuLaw,
+                    _ => throw new InvalidOperationException()
+                };
+                G711Configuration g711 = new(law, payload.ClockRate, payload.Channels);
+                EncodedStreamInfo stream = g711.CreateStreamInfo(new TimeBase(1, payload.ClockRate), streamIndex);
+                return new RtpAudioDepacketizer(stream, data => g711.GetSampleCount(data.Length), allocator, independent: true);
+            }
             if (payload.ClockRate != 8000 || payload.Channels != 1)
             {
                 return null;
-            }
-            if (encoding is "PCMA" or "PCMU")
-            {
-                bool alaw = encoding == "PCMA";
-                return new RtpAudioDepacketizer(CreateG711Stream(alaw, streamIndex), static data => data.Length, allocator, independent: true);
             }
             if (encoding == "G722")
             {
@@ -70,20 +83,6 @@ namespace Mediana.Streaming.Rtp
             G726Configuration configuration = new(rate, packing);
             return new RtpAudioDepacketizer(configuration.CreateStreamInfo(G726Configuration.SampleClock, streamIndex),
                 data => configuration.GetSampleCapacity(data.Length), allocator);
-        }
-
-        private static EncodedStreamInfo CreateG711Stream(bool alaw, int streamIndex)
-        {
-            Span<byte> format = stackalloc byte[16];
-            WaveCompressedAudioEncoding encoding = alaw ? WaveCompressedAudioEncoding.ALaw : WaveCompressedAudioEncoding.MuLaw;
-            BinaryPrimitives.WriteUInt16LittleEndian(format, (ushort)encoding);
-            BinaryPrimitives.WriteUInt16LittleEndian(format[2..], 1);
-            BinaryPrimitives.WriteInt32LittleEndian(format[4..], 8000);
-            BinaryPrimitives.WriteInt32LittleEndian(format[8..], 8000);
-            BinaryPrimitives.WriteUInt16LittleEndian(format[12..], 1);
-            BinaryPrimitives.WriteUInt16LittleEndian(format[14..], 8);
-            return new(streamIndex, MediaKind.Audio, WaveCompressedAudioConfiguration.GetCodecId(encoding),
-                WaveCompressedAudioConfiguration.GetStreamFormat(encoding), new TimeBase(1, 8000), format);
         }
     }
 }
