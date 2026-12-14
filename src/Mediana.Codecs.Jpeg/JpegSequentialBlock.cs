@@ -45,6 +45,8 @@ namespace Mediana.Codecs.Jpeg
                     coefficients[JpegTransform.Zigzag[position++]] = value;
                 }
                 if (position == 64) { break; }
+                position = ac.DecodeShortRuns(ref bits, position, coefficients);
+                if (position == 64) { break; }
                 symbol = ac.DecodeSequential(ref bits, out value);
                 if (symbol == 0) { break; }
             }

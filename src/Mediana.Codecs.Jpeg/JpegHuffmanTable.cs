@@ -7,7 +7,7 @@ namespace Mediana.Codecs.Jpeg
 {
     internal class JpegHuffmanTable
     {
-        private const int PrefixBits = 9;
+        private const int PrefixBits = 10;
         // Low byte: symbol. Two nibbles: code width and optional code + amplitude width.
         // High half: signed amplitude for sequential DCT scans.
         private const int CodeShift = 8;
@@ -20,6 +20,7 @@ namespace Mediana.Codecs.Jpeg
         private readonly int[] offsets = new int[17];
         private byte[] symbols = [];
         private int symbolCount;
+        private JpegAcRun[]? runs;
 
         internal JpegHuffmanTable(ReadOnlySpan<byte> lengths, ReadOnlySpan<byte> values)
         {
@@ -59,6 +60,7 @@ namespace Mediana.Codecs.Jpeg
             values.CopyTo(symbols);
             Array.Clear(prefixes);
             BuildPrefixes();
+            if (runs is not null) { BuildRuns(runs); }
             symbolCount = offset;
         }
 
@@ -116,11 +118,68 @@ namespace Mediana.Codecs.Jpeg
             return DecodeSeparate(ref bits, entry, out value);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int DecodeSeparate(ref JpegEntropyReader bits, int entry, out int value)
         {
             int symbol = DecodePrefix(ref bits, entry);
             value = bits.Receive(symbol & 15);
             return symbol;
+        }
+
+        private JpegAcRun[] GetRuns()
+        {
+            JpegAcRun[] result = new JpegAcRun[prefixes.Length];
+            BuildRuns(result);
+            return Interlocked.CompareExchange(ref runs, result, null) ?? result;
+        }
+
+        private void BuildRuns(Span<JpegAcRun> destination)
+        {
+            for (int i = 0; i < prefixes.Length; i++)
+            {
+                int head = prefixes[i];
+                int width = (head >> CombinedShift) & WidthMask;
+                if (width == 0 || (head & 15) == 0)
+                {
+                    destination[i] = default;
+                    continue;
+                }
+                int next = prefixes[(i << width) & (prefixes.Length - 1)];
+                int nextWidth = (next >> CombinedShift) & WidthMask;
+                byte start = (byte)((head >> 4) & 15);
+                short value = (short)(head >> AmplitudeShift);
+                if (nextWidth != 0 && width + nextWidth <= PrefixBits && (next & 15) != 0)
+                {
+                    byte end = (byte)(start + 1 + ((next >> 4) & 15));
+                    destination[i] = new((byte)(width + nextWidth), start, end, value, (short)(next >> AmplitudeShift));
+                }
+                else
+                {
+                    destination[i] = new((byte)width, start, start, value, value);
+                }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal int DecodeShortRuns(ref JpegEntropyReader bits, int position, scoped Span<int> coefficients)
+        {
+            JpegAcRun[] lookup = Volatile.Read(ref runs) ?? GetRuns();
+            ulong incoming = bits.Buffer;
+            int left = bits.Remaining;
+            int consumed = 0;
+            while (left - consumed >= PrefixBits && position < 64)
+            {
+                JpegAcRun run = lookup[(int)(incoming >> (64 - PrefixBits))];
+                int end = position + run.Last;
+                if (run.BitCount == 0 || end >= 64) { break; }
+                coefficients[JpegTransform.Zigzag[position + run.First]] = run.FirstValue;
+                coefficients[JpegTransform.Zigzag[end]] = run.LastValue;
+                position = end + 1;
+                consumed += run.BitCount;
+                incoming <<= run.BitCount;
+            }
+            bits.Consume(consumed);
+            return position;
         }
 
         private int DecodeLong(ref JpegEntropyReader bits)

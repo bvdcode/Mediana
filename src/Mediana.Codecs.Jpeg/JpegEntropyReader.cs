@@ -11,6 +11,8 @@ namespace Mediana.Codecs.Jpeg
         private readonly ReadOnlySpan<byte> bytes = bytes;
         private ulong buffer;
         private int remaining;
+        internal readonly ulong Buffer => buffer;
+        internal readonly int Remaining => remaining;
         internal int Position { get; private set; } = position;
 
         // Unavailable bits are zero only for lookup. Consume verifies the actual code length.
