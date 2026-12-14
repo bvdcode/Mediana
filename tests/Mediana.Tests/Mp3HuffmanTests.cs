@@ -48,6 +48,46 @@ namespace Mediana.Tests
             }
         }
 
+        [Fact]
+        public void BatchesReadSignedPairsAndEscapesUpToTheBitLimitAtEveryAlignment()
+        {
+            foreach (int table in Mp3HuffmanCodes.PairTables)
+            {
+                int maximum = table switch
+                {
+                    1 => 1,
+                    2 or 3 => 2,
+                    5 or 6 => 3,
+                    7 or 8 or 9 => 5,
+                    10 or 11 or 12 => 7,
+                    _ => 14 + (1 << Mp3HuffmanCodes.Linbits[table])
+                };
+                int[] values = [1, -1, 0, 0, maximum, -maximum, -maximum, 1, 0, maximum, -1, 0];
+                for (int start = 0; start < 8; start++)
+                {
+                    byte[] bytes = new byte[32];
+                    Mp3BitWriter writer = new(bytes);
+                    writer.Write(0, start);
+                    Mp3HuffmanEncoder.Write(ref writer, values, table);
+                    int length = writer.Position - start;
+                    writer.Write(0xff, 8);
+
+                    int[] output = new int[values.Length];
+                    Mp3BitReader reader = new(bytes, start, length);
+                    Mp3Huffman.ReadPairs(ref reader, table, output);
+                    Assert.Equal(values, output);
+                    Assert.Equal(0, reader.Remaining);
+                    Assert.Throws<InvalidDataException>(() => ReadTruncatedBatch(bytes, start, length - 1, table, output));
+                }
+            }
+        }
+
+        private static void ReadTruncatedBatch(byte[] data, int start, int length, int table, int[] output)
+        {
+            Mp3BitReader reader = new(data, start, length);
+            Mp3Huffman.ReadPairs(ref reader, table, output);
+        }
+
         [Theory]
         [InlineData(-1)]
         [InlineData(4)]
