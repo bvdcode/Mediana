@@ -22,14 +22,14 @@ namespace Mediana.MeshBenchmarks
             if (args.Length == 2 && args[0] == "preview")
             {
                 TriangleMesh mesh = await LoadSpotAsync();
-                await TurntablePreview.WriteAsync(mesh, args[1]);
+                double[] timings = Measure(mesh, Turntable.Preview, DefaultMeasuredFrames);
+                await TurntablePreview.WriteAsync(mesh, timings, args[1]);
                 return 0;
             }
 
             if (args.Length is 0 or 1 && (args.Length == 0 || args[0] == "measure"))
             {
-                Turntable turntable = new(Turntable.PreviewSize, Turntable.PreviewSamplesPerAxis, Turntable.DefaultWorkers);
-                Measure(await LoadSpotAsync(), turntable, DefaultMeasuredFrames);
+                Measure(await LoadSpotAsync(), Turntable.Preview, DefaultMeasuredFrames);
                 return 0;
             }
 
@@ -53,13 +53,13 @@ namespace Mediana.MeshBenchmarks
         private static bool TryRead(string input, int minimum, int maximum, out int number) =>
             int.TryParse(input, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number) && number >= minimum && number <= maximum;
 
-        private static void Measure(TriangleMesh mesh, Turntable turntable, int frames)
+        private static double[] Measure(TriangleMesh mesh, Turntable turntable, int frames)
         {
             MediaBufferAllocator allocator = new(long.MaxValue, MemoryPool<byte>.Shared);
             MeshRenderOptions[] poses = new MeshRenderOptions[frames];
             for (int i = 0; i < poses.Length; i++)
             {
-                poses[i] = turntable.Frame((float)i / frames);
+                poses[i] = turntable.Frame(i, frames);
             }
 
             for (int i = 0; i < WarmupFrames; i++)
@@ -87,12 +87,12 @@ namespace Mediana.MeshBenchmarks
             TimeSpan cpu = process.TotalProcessorTime - cpuStart;
             process.Refresh();
             if (allocator.AllocatedBytes != 0) { throw new InvalidOperationException("A render buffer is still in use."); }
-            Array.Sort(latency);
-            double p95 = latency[(int)Math.Ceiling(frames * .95) - 1];
+            double p95 = latency.Order().ElementAt((int)Math.Ceiling(frames * .95) - 1);
             string runtime = RuntimeFeature.IsDynamicCodeSupported ? "JIT" : "Native AOT";
             Console.WriteLine("runtime\tframework\tarchitecture\tlogical-cpus\tvertices\ttriangles\tsize\tsamples/pixel\tshadow-size\trow-workers\twarmup\tframes\tfps\tmean-ms\tp95-ms\tcpu-ms/frame\tmanaged-bytes/frame\tpeak-rss-bytes");
             Console.WriteLine(FormattableString.Invariant(
                 $"{runtime}\t{RuntimeInformation.FrameworkDescription}\t{RuntimeInformation.ProcessArchitecture}\t{Environment.ProcessorCount}\t{mesh.Vertices.Length}\t{mesh.TriangleCount}\t{turntable.Size}\t{turntable.SamplesPerAxis * turntable.SamplesPerAxis}\t{Turntable.ShadowSize}\t{turntable.RowWorkers}\t{WarmupFrames}\t{frames}\t{frames / elapsed.TotalSeconds:F3}\t{elapsed.TotalMilliseconds / frames:F3}\t{p95:F3}\t{cpu.TotalMilliseconds / frames:F3}\t{allocated / (double)frames:F1}\t{process.PeakWorkingSet64}"));
+            return latency;
         }
     }
 }

@@ -12,10 +12,12 @@ namespace Mediana.MeshBenchmarks
         internal const int PreviewSamplesPerAxis = 1;
         internal const int DefaultWorkers = -1;
         internal const int ShadowSize = 512;
+        internal static Turntable Preview => new(PreviewSize, PreviewSamplesPerAxis, DefaultWorkers);
 
-        private static readonly Quaternion Upright = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
+        private static readonly Quaternion Start = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI)
+            * Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
 
-        internal MeshRenderOptions Frame(float turn) => new()
+        internal MeshRenderOptions Frame(int index, int count) => new()
         {
             Width = Size,
             Height = Size,
@@ -24,7 +26,8 @@ namespace Mediana.MeshBenchmarks
             Shadows = true,
             AmbientOcclusion = true,
             MaximumDegreeOfParallelism = RowWorkers,
-            ModelRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Tau * turn) * Upright
+            Framing = MeshFraming.BoundingSphere,
+            ModelRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Tau * index / count) * Start
         };
     }
 }
