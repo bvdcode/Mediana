@@ -40,12 +40,13 @@ namespace Mediana.Codecs.Mpeg2
         }
 
         public readonly void PredictFrame(Span<byte> target, ReadOnlySpan<byte> reference, Mpeg2Sequence sequence,
-            int address, Mpeg2MotionMode mode, bool average)
+            int address, Mpeg2MotionMode mode, bool average, bool fullPel)
         {
             switch (mode)
             {
                 case Mpeg2MotionMode.Frame:
-                    Mpeg2MotionCompensation.Apply(target, reference, sequence, address, first, average);
+                    Mpeg2MotionVector vector = fullPel ? new(first.X * 2, first.Y * 2) : first;
+                    Mpeg2MotionCompensation.Apply(target, reference, sequence, address, vector, average);
                     break;
                 case Mpeg2MotionMode.Field:
                     Mpeg2MotionCompensation.ApplyField(target, reference, sequence, address,

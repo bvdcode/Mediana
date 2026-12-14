@@ -8,7 +8,7 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Mpeg2
 {
-    internal class Mpeg2VideoDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator)
+    internal class Mpeg2VideoDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator, bool mpeg1 = false)
         : IMediaCodec<MediaPacket, VideoFrame>
     {
         private Mpeg2Sequence? sequence;
@@ -108,21 +108,21 @@ namespace Mediana.Codecs.Mpeg2
                     {
                         case 0xb3 when picture is null:
                             if (firstField is not null) { throw new InvalidDataException("An MPEG-2 sequence begins between paired fields."); }
-                            sequence = Mpeg2Sequence.Read(payload);
+                            sequence = Mpeg2Sequence.Read(payload, mpeg1);
                             break;
                         case 0xb8 when picture is null && firstField is not null:
                             throw new InvalidDataException("An MPEG-2 GOP begins between paired fields.");
                         case 0x00 when picture is null:
-                            picture = Mpeg2PictureHeader.Read(payload);
+                            picture = Mpeg2PictureHeader.Read(payload, mpeg1);
                             break;
-                        case 0xb5 when nextMacroblock == 0:
+                        case 0xb5 when !mpeg1 && nextMacroblock == 0:
                             ReadExtension(payload, picture);
                             break;
                         case >= 0x01 and <= 0xaf:
                             Mpeg2Sequence configuration = RequireSequence();
-                            if (picture is not { HasCodingExtension: true })
+                            if (picture is null || (!mpeg1 && !picture.HasCodingExtension))
                             {
-                                throw new InvalidDataException("The MPEG-2 slice has no picture coding extension.");
+                                throw new InvalidDataException("The MPEG video slice has no complete picture header.");
                             }
                             if (nextMacroblock == 0 && firstField is not null)
                             {
@@ -207,8 +207,8 @@ namespace Mediana.Codecs.Mpeg2
             }
         }
 
-        private Mpeg2Sequence RequireSequence() => sequence is { Extended: true } current
-            ? current : throw new InvalidDataException("The MPEG-2 picture has no extended sequence header.");
+        private Mpeg2Sequence RequireSequence() => sequence is Mpeg2Sequence current && (mpeg1 || current.Extended)
+            ? current : throw new InvalidDataException("The MPEG video picture has no complete sequence header.");
 
         private static void ValidatePair(Mpeg2PictureHeader first, Mpeg2PictureHeader second, bool lowDelay)
         {

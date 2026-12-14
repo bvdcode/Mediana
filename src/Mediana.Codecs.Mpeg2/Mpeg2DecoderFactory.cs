@@ -31,14 +31,8 @@ namespace Mediana.Codecs.Mpeg2
             {
                 throw new NotSupportedException(reason);
             }
-            return new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Classify), new Mpeg2VideoDecoder(stream, allocator));
+            return new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Mpeg2StartCodes.Classify),
+                new Mpeg2VideoDecoder(stream, allocator));
         }
-
-        private static StartCodeUnitKind Classify(ReadOnlySpan<byte> unit) => unit[0] switch
-        {
-            0x00 => StartCodeUnitKind.Picture,
-            0xb3 or 0xb8 => StartCodeUnitKind.NextPicturePrefix,
-            _ => StartCodeUnitKind.Other
-        };
     }
 }

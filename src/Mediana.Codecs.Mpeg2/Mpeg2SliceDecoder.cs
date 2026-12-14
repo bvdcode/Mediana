@@ -148,7 +148,7 @@ namespace Mediana.Codecs.Mpeg2
                         break;
                 }
                 ulong nonzero = Mpeg2Coefficients.Read(ref bits, coefficients, ref dc, picture,
-                    sequence.Quantization.GetMatrix(intra, chroma), chroma, intra, scale);
+                    sequence.Quantization.GetMatrix(intra, chroma), chroma, intra, scale, !sequence.Extended);
                 BlockInverseDct8x8.Write(coefficients, pixels[offset..], stride, intra, nonzero);
             }
         }
@@ -228,22 +228,26 @@ namespace Mediana.Codecs.Mpeg2
             }
             if (usingForward)
             {
-                forwardPrediction.PredictFrame(pixels, forward, sequence, address, motion, average: false);
+                forwardPrediction.PredictFrame(pixels, forward, sequence, address, motion, average: false, picture.FullPelForward);
             }
             if (usingBackward)
             {
-                backwardPrediction.PredictFrame(pixels, backward, sequence, address, motion, usingForward);
+                backwardPrediction.PredictFrame(pixels, backward, sequence, address, motion, usingForward, picture.FullPelBackward);
             }
         }
 
         private void ResetDc() => stateY = stateCb = stateCr = 1 << (7 + picture.DcPrecision);
 
-        private static int ReadIncrement(scoped ref Mpeg2BitReader bits, int maximum)
+        private int ReadIncrement(scoped ref Mpeg2BitReader bits, int maximum)
         {
             int result = 0;
             int symbol;
             do
             {
+                while (!sequence.Extended && bits.Remaining >= 11 && bits.Peek(11) == 0b00000001111)
+                {
+                    bits.Skip(11);
+                }
                 symbol = Mpeg2Tables.AddressIncrement.Read(ref bits);
                 result += symbol < 0 ? 33 : symbol;
                 if (result > maximum)

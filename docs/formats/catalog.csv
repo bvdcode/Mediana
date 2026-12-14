@@ -53,6 +53,7 @@ hevc-length,Elementary streams and packet representations,HEVC,Length-prefixed N
 vvc-annexb,Elementary streams and packet representations,VVC,Annex B byte stream,framing,.h266 .266 .vvc,C,h266,
 av1-obu,Elementary streams and packet representations,AV1,Low-overhead OBU stream,framing,.obu,A,av1,Forward-only read of sized OBUs grouped by temporal delimiters. [API](../av1-container-mapping.md#elementary-av1).
 av1-annexb,Elementary streams and packet representations,AV1,Annex B framing,framing,.av1,B,av1,
+mpeg1-elementary,Elementary streams and packet representations,MPEG-1 Video,ISO/IEC 11172-2 elementary byte stream,framing,.m1v,B,mpeg-video,Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps.
 mpeg2-elementary,Elementary streams and packet representations,MPEG-2 Video,H.262 elementary byte stream,framing,.m2v,B,mpeg-video,Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps.
 ivf,Elementary streams and packet representations,IVF,Framed VP8/VP9/AV1 video,framing,.ivf,B,ivf,Forward-only version-zero input with native presentation timestamps and in-band AV1 sequence configuration. [API](../../src/Mediana.Containers.Ivf/README.md).
 aac-adts,Elementary streams and packet representations,AAC,ADTS framing,framing,.aac .adts,A,mpeg-audio,Standalone single-block streaming reader; CRC verification and multiple-block separation remain open.
@@ -227,7 +228,7 @@ av1-professional,"AV1, AV2 and VPx video",AV1,Professional profile,video-codec,.
 av1-scalable,"AV1, AV2 and VPx video",AV1,Operating points and scalable streams,video-codec,.obu .ivf,B,av1,"Film grain, super-resolution and temporal/spatial layers need explicit tool coverage."
 av1-tile-list,"AV1, AV2 and VPx video",AV1,Large-scale tiles and tile lists,video-codec,.av1 .obu,C,av1,Decode tile lists through a dedicated API with a camera-frame header and coded anchors. [Argon coverage](../performance/results/2026-12-10-av1-argon-tile-lists/README.md).
 av2,"AV1, AV2 and VPx video",AV2,Versioned AOM bitstream,video-codec,.obu,C,av2,Pin the published bitstream revision and profile before implementation.
-mpeg1-video,MPEG and other inter-frame video,MPEG-1 Video,ISO/IEC 11172-2,video-codec,.m1v .mpg,B,mpeg-video,
+mpeg1-video,MPEG and other inter-frame video,MPEG-1 Video,ISO/IEC 11172-2,video-codec,.m1v .mpg .ts,B,mpeg-video,Managed 4:2:0 I/P/B decoding with presentation reordering and time-based frame selection.
 mpeg2-main,MPEG and other inter-frame video,MPEG-2 Video,Simple/Main profiles,video-codec,.m2v .mpg,B,mpeg-video,Managed 4:2:0 frame-picture and field-picture decoding with interlaced display cadence.
 mpeg2-422,MPEG and other inter-frame video,MPEG-2 Video,4:2:2 profile,video-codec,.m2v .ts,C,mpeg-video,Managed 4:2:2 frame-picture and field-picture decoding with interlaced display cadence.
 mpeg2-high,MPEG and other inter-frame video,MPEG-2 Video,High / scalable profiles,video-codec,.m2v,C,mpeg-video,

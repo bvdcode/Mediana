@@ -5,7 +5,7 @@ using Mediana.Core.Video;
 
 namespace Mediana.Formats.Video
 {
-    /// <summary>Standard sample aspect ratio identifiers shared by AVC and HEVC VUI.</summary>
+    /// <summary>Sample aspect ratios signalled by video coding standards.</summary>
     public static class SampleAspectRatioCode
     {
         /// <summary>Returns null for unspecified (zero). Identifier 255 requires the explicitly coded ratio.</summary>
@@ -31,5 +31,14 @@ namespace Mediana.Formats.Video
             255 => throw new InvalidDataException("An extended sample aspect ratio requires its coded width and height."),
             _ => throw new InvalidDataException("The sample aspect ratio identifier is reserved.")
         };
+
+        /// <summary>Reads MPEG-1 pel aspect ratio as width divided by height.</summary>
+        public static SampleAspectRatio? GetMpeg1(int identifier)
+        {
+            ReadOnlySpan<ushort> heightPerTenThousand =
+                [0, 10000, 6735, 7031, 7615, 8055, 8437, 8935, 9157, 9815, 10255, 10695, 10950, 11575, 12015];
+            return identifier > 0 && identifier < heightPerTenThousand.Length
+                ? new SampleAspectRatio(10000, heightPerTenThousand[identifier]) : null;
+        }
     }
 }

@@ -49,6 +49,8 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Flac { get; } = new("flac.stream-info", "flac.frames", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat FlacFrame { get; } = new("flac.stream-info", "flac.frames", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Opus { get; } = new("opus.identification-header", "opus.packet", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Mpeg1Video { get; } = new("none", "mpeg1.video", EncodedPacketBoundary.ArbitraryBytes);
+        public static EncodedStreamFormat Mpeg1Picture { get; } = new("none", "mpeg1.video", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Mpeg2Video { get; } = new("none", "mpeg2.video", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat Mpeg2Picture { get; } = new("none", "mpeg2.video", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Mpeg4Visual { get; } = new("mpeg4.visual.headers", "mpeg4.visual.vop", EncodedPacketBoundary.AccessUnit);

@@ -14,6 +14,8 @@ namespace Mediana.Codecs.Mpeg2
         public int ForwardVertical { get; private set; }
         public int BackwardHorizontal { get; private set; }
         public int BackwardVertical { get; private set; }
+        public bool FullPelForward { get; private set; }
+        public bool FullPelBackward { get; private set; }
         public bool NonlinearQuantizer { get; private set; }
         public bool AlternateIntraVlc { get; private set; }
         public bool AlternateScan { get; private set; }
@@ -25,7 +27,7 @@ namespace Mediana.Codecs.Mpeg2
         public VideoScanMode ScanMode { get; private set; }
         public bool HasCodingExtension { get; private set; }
 
-        public static Mpeg2PictureHeader Read(ReadOnlySpan<byte> payload)
+        public static Mpeg2PictureHeader Read(ReadOnlySpan<byte> payload, bool mpeg1 = false)
         {
             Mpeg2BitReader bits = new(payload);
             int temporalReference = bits.Read(10);
@@ -37,11 +39,38 @@ namespace Mediana.Codecs.Mpeg2
                 _ => throw new InvalidDataException("Invalid MPEG-2 picture coding type.")
             };
             bits.Skip(16);
-            if (kind is Mpeg2PictureKind.Predictive or Mpeg2PictureKind.Bidirectional) { bits.Skip(4); }
-            if (kind == Mpeg2PictureKind.Bidirectional) { bits.Skip(4); }
+            Mpeg2PictureHeader result = new(kind, temporalReference);
+            if (kind is Mpeg2PictureKind.Predictive or Mpeg2PictureKind.Bidirectional)
+            {
+                bool fullPel = bits.Flag();
+                int code = bits.Read(3);
+                if (mpeg1)
+                {
+                    result.FullPelForward = fullPel;
+                    result.ForwardHorizontal = result.ForwardVertical = RequireMpeg1MotionCode(code);
+                }
+            }
+            if (kind == Mpeg2PictureKind.Bidirectional)
+            {
+                bool fullPel = bits.Flag();
+                int code = bits.Read(3);
+                if (mpeg1)
+                {
+                    result.FullPelBackward = fullPel;
+                    result.BackwardHorizontal = result.BackwardVertical = RequireMpeg1MotionCode(code);
+                }
+            }
             while (bits.Flag()) { bits.Skip(8); }
-            return new(kind, temporalReference);
+            if (mpeg1)
+            {
+                result.FramePrediction = true;
+                result.ScanMode = VideoScanMode.Progressive;
+            }
+            return result;
         }
+
+        private static int RequireMpeg1MotionCode(int code) => code != 0 ? code
+            : throw new InvalidDataException("The MPEG-1 motion f_code is zero.");
 
         public void ReadCodingExtension(scoped ref Mpeg2BitReader bits, bool progressiveSequence)
         {

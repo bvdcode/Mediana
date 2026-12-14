@@ -85,7 +85,7 @@ namespace Mediana.Containers.MpegTs
                 MpegVideoSequence.Read(opening) is MpegVideoSequence video)
             {
                 string id = video.Mpeg2 ? "mpeg2video" : "mpeg1video";
-                EncodedStreamFormat format = video.Mpeg2 ? StreamFormats.Mpeg2Video : Stream.Format;
+                EncodedStreamFormat format = video.Mpeg2 ? StreamFormats.Mpeg2Video : StreamFormats.Mpeg1Video;
                 SetVideoRepresentation(id, format, []);
                 Metadata = video.Metadata;
                 nominalFrameRate = video.Rate;
