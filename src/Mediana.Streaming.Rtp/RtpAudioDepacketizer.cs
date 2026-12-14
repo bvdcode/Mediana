@@ -8,7 +8,7 @@ using Mediana.Core.Timing;
 namespace Mediana.Streaming.Rtp
 {
     internal class RtpAudioDepacketizer(EncodedStreamInfo stream, RtpPacketDuration duration, MediaBufferAllocator allocator,
-        bool independent = false)
+        bool independent = false, Action<ReadOnlySpan<byte>, Span<byte>>? copyPayload = null)
         : IRtpDepacketizer
     {
         private MediaPacket? pending;
@@ -29,7 +29,14 @@ namespace Mediana.Streaming.Rtp
 
             int samples = duration(packet.Payload.Span);
             using WritableMediaBuffer writable = allocator.AllocateForOverwrite(packet.Payload.Length);
-            packet.Payload.Span.CopyTo(writable.Span);
+            if (copyPayload is null)
+            {
+                packet.Payload.Span.CopyTo(writable.Span);
+            }
+            else
+            {
+                copyPayload(packet.Payload.Span, writable.Span);
+            }
             pending = new(stream.StreamIndex, writable, packet.Payload.Length, timestamp, independent || !started,
                 decodeTime: timestamp, duration: new MediaDuration(samples, stream.TimeBase));
             started = true;

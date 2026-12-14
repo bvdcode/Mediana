@@ -38,7 +38,13 @@ namespace Mediana.Formats.Audio
         public AudioSampleFormat SampleFormat { get; }
         public bool IsBigEndian { get; }
 
-        public AudioStreamMetadata GetMetadata() => new(SampleRate, ChannelCount, BitsPerSample,
-            ChannelCount switch { 1 => ["mono"], 2 => ["front-left", "front-right"], _ => null });
+        public AudioStreamMetadata GetMetadata() => new(SampleRate, ChannelCount, BitsPerSample, GetChannelOrder());
+
+        internal virtual string[]? GetChannelOrder() => ChannelCount switch
+        {
+            1 => ["mono"],
+            2 => ["front-left", "front-right"],
+            _ => null
+        };
     }
 }

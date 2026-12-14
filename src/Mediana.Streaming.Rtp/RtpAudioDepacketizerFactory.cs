@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -10,7 +11,7 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Streaming.Rtp
 {
-    /// <summary>Creates RTP depacketizers for supported G.711, G.722, G.726, G.729 speech and Opus mappings.</summary>
+    /// <summary>Creates RTP depacketizers for supported L16, G.711, G.722, G.726, G.729 speech and Opus mappings.</summary>
     public class RtpAudioDepacketizerFactory : IRtpDepacketizerFactory
     {
         public IRtpDepacketizer? Create(RtpPayloadDescription payload, int streamIndex, MediaBufferAllocator allocator)
@@ -22,6 +23,18 @@ namespace Mediana.Streaming.Rtp
                 return null;
             }
             string encoding = payload.Encoding.ToUpperInvariant();
+            if (encoding == "L16")
+            {
+                RtpL16Format? format = RtpL16Format.FromMapping(payload);
+                if (format is null)
+                {
+                    return null;
+                }
+                EncodedStreamInfo stream = new(streamIndex, MediaKind.Audio, PcmConfiguration.CodecId, format,
+                    new TimeBase(1, format.SampleRate));
+                return new RtpAudioDepacketizer(stream, format.GetSampleCount, allocator, independent: true,
+                    copyPayload: static (input, output) => Pcm16.ReadBigEndian(input, MemoryMarshal.Cast<byte, short>(output)));
+            }
             if (encoding == "OPUS" && payload.ClockRate == 48000 && payload.Channels == 2)
             {
                 byte[] identification = new byte[19];
