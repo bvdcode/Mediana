@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
+using System.Runtime.Intrinsics;
+
 namespace Mediana.Codecs.H264
 {
     internal ref partial struct H264DeblockingContext
@@ -8,9 +11,15 @@ namespace Mediana.Codecs.H264
         public readonly void FillAdaptiveStrengths(int current, int previous, bool field, bool vertical,
             int firstEdge, int edgeStep, scoped Span<byte> strengths)
         {
-            strengths.Clear();
             (int x, int y) = picture.Grid.Position(current);
             (int left, int top) = firstEdge == 0 ? picture.Grid.Position(previous) : (x, y);
+            if (Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian && !picture.HasSwitchingSlices)
+            {
+                FillAdaptiveMasks(current, previous, picture.BlockIndex(0, x, y), picture.BlockIndex(0, left, top),
+                    field, vertical, firstEdge, edgeStep, strengths);
+                return;
+            }
+            strengths.Clear();
             for (int edge = firstEdge; edge < 16; edge += edgeStep)
             {
                 int qx = vertical ? x + edge : x;
@@ -25,6 +34,37 @@ namespace Mediana.Codecs.H264
                     strengths[edge + segment] = (byte)AdaptiveStrength(prior, px + dx, py + dy, field,
                         current, qx + dx, qy + dy, field, vertical);
                 }
+            }
+        }
+
+        private readonly void FillAdaptiveMasks(int current, int previous, int first, int previousFirst, bool field,
+            bool vertical, int firstEdge, int edgeStep, scoped Span<byte> strengths)
+        {
+            uint inter = ReadInterMask(first);
+            uint residual = inter == 0 ? 0 : ReadResidualMask(current, first);
+            if (vertical)
+            {
+                inter = H264DeblockingGrid.Transpose(inter);
+                residual = H264DeblockingGrid.Transpose(residual);
+            }
+            uint motionEdges = FillBoundaryMasks(previous, previousFirst, inter, residual, vertical,
+                firstEdge, edgeStep, field && !vertical, strengths);
+            int offset = vertical ? 1 : stride;
+            uint interior = motionEdges & ~BorderEdge;
+            if (interior != 0 && IsUniformPrediction(first))
+            {
+                int position = EdgePosition(first, BitOperations.TrailingZeroCount(interior), vertical);
+                // Validate the shared references before skipping identical interior predictions.
+                _ = AdaptivePredictionStrength(position - offset, position, current, current, field);
+                motionEdges &= BorderEdge;
+            }
+            while (motionEdges != 0)
+            {
+                int segment = BitOperations.TrailingZeroCount(motionEdges);
+                int q = EdgePosition(first, segment, vertical);
+                int p = segment < 4 ? previousFirst + 3 * offset + segment * (vertical ? stride : 1) : q - offset;
+                strengths[segment] = (byte)AdaptivePredictionStrength(p, q, segment < 4 ? previous : current, current, field);
+                motionEdges &= motionEdges - 1;
             }
         }
 
@@ -58,6 +98,11 @@ namespace Mediana.Codecs.H264
             {
                 return 1;
             }
+            return AdaptivePredictionStrength(p, q, previous, current, qField);
+        }
+
+        private readonly int AdaptivePredictionStrength(int p, int q, int previous, int current, bool qField)
+        {
             H264PictureIdentity? p0 = AdaptiveReference(H264ReferenceList.L0, p, previous);
             H264PictureIdentity? q0 = AdaptiveReference(H264ReferenceList.L0, q, current);
             H264PictureIdentity? p1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, p, previous) : null;
