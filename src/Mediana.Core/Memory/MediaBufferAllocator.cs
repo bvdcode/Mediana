@@ -18,7 +18,7 @@ namespace Mediana.Core.Memory
             LimitBytes = limitBytes;
         }
 
-        /// <summary>Creates a budget backed by a caller-owned pool. Rentals are cleared and their complete capacity counts against the budget.</summary>
+        /// <summary>Creates a budget backed by a caller-owned pool. The full capacity of each rental counts against the budget.</summary>
         public MediaBufferAllocator(long limitBytes, MemoryPool<byte> pool) : this(limitBytes)
         {
             ArgumentNullException.ThrowIfNull(pool);
@@ -67,15 +67,22 @@ namespace Mediana.Core.Memory
             return false;
         }
 
-        public WritableMediaBuffer Allocate(int length)
+        /// <summary>Returns an exclusive zero-initialized buffer of the requested length.</summary>
+        public WritableMediaBuffer Allocate(int length) => Allocate(length, clear: true);
+
+        /// <summary>Every byte must be written before publication, including any row and plane padding.</summary>
+        internal WritableMediaBuffer AllocateForOverwrite(int length) => Allocate(length, clear: false);
+
+        private WritableMediaBuffer Allocate(int length, bool clear)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-            if (pool is not null) { return AllocatePooled(length); }
+            if (pool is not null) { return AllocatePooled(length, clear); }
             Reserve(length);
             bool created = false;
             try
             {
-                WritableMediaBuffer buffer = new(new SharedMediaBuffer(new byte[length], this));
+                byte[] data = clear ? new byte[length] : GC.AllocateUninitializedArray<byte>(length);
+                WritableMediaBuffer buffer = new(new SharedMediaBuffer(data, this));
                 created = true;
                 return buffer;
             }
@@ -85,7 +92,7 @@ namespace Mediana.Core.Memory
             }
         }
 
-        private WritableMediaBuffer AllocatePooled(int length)
+        private WritableMediaBuffer AllocatePooled(int length, bool clear)
         {
             Reserve(length);
             int reservedBytes = length;
@@ -103,7 +110,7 @@ namespace Mediana.Core.Memory
                 Reserve(additionalBytes);
                 reservedBytes += additionalBytes;
                 Memory<byte> data = rental[..length];
-                data.Span.Clear();
+                if (clear) { data.Span.Clear(); }
                 WritableMediaBuffer buffer = new(new SharedMediaBuffer(data, this, owner));
                 created = true;
                 return buffer;

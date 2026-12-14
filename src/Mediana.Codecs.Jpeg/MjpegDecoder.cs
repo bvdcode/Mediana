@@ -86,7 +86,7 @@ namespace Mediana.Codecs.Jpeg
                 color with { Matrix = MatrixCoefficients.Rgb, ChromaLocation = ChromaLocation.Unspecified },
                 stream.AspectRatioDescription?.Resolve(null), null, scan);
             PlaneLayout[] planes = format.CreateTightLayout();
-            using WritableMediaBuffer writable = allocator.Allocate(checked((int)planes[0].EndOffset));
+            using WritableMediaBuffer writable = allocator.AllocateForOverwrite(checked((int)planes[0].EndOffset));
             if (second is null)
             {
                 first.WriteRgbaTo(writable.Span, space, token);

@@ -53,6 +53,28 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task CompleteRgbaOutputIsIndependentOfPriorRentalContents()
+        {
+            using CountingMemoryPool pool = new(fill: 0xA5);
+            MediaBufferAllocator allocator = new(1024 * 1024, pool);
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = new MjpegDecoderFactory().Create(Stream(), allocator);
+            string root = Path.Combine(AppContext.BaseDirectory, "Data", "Jpeg");
+            foreach (string name in new[] { "adobe-rgb", "l-s0-1x1", "progressive-rgb-s0-16x16" })
+            {
+                byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(root, name + ".jpg"));
+                using MediaPacket packet = Packet(bytes);
+                using IMediaCodec<MediaPacket, VideoFrame> reference = new MjpegDecoderFactory().Create(Stream(), new(1024 * 1024));
+                Assert.Equal(CodecInputStatus.Accepted, reference.TrySend(packet));
+                Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+                using VideoFrame expected = reference.Receive().Value;
+                using VideoFrame actual = decoder.Receive().Value;
+                Assert.True(actual.Data.Span.SequenceEqual(expected.Data.Span));
+            }
+            Assert.Equal(pool.Rentals, pool.Returns);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public void TablesAreDefinedByEachPictureEvenAfterChangingCodeLengthsOrReset()
         {
             byte[] normal = JpegTestData.Image();
