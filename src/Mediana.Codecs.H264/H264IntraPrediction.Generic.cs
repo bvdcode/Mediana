@@ -160,7 +160,7 @@ namespace Mediana.Codecs.H264
                         corner.HasValue ? (byte)int.CreateTruncating(corner.Value) : null, MemoryMarshal.AsBytes(output));
                     return;
                 }
-                if (typeof(TSample) == typeof(ushort) && Vector256.IsHardwareAccelerated)
+                if (typeof(TSample) == typeof(ushort))
                 {
                     H264DirectionalIntraPrediction.Write(mode, size, MemoryMarshal.Cast<TSample, ushort>(top),
                         MemoryMarshal.Cast<TSample, ushort>(left), ushort.CreateTruncating(corner.GetValueOrDefault()),

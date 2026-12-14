@@ -39,8 +39,12 @@ namespace Mediana.Tests
             VerifyPredictions<byte>(size, byte.MaxValue);
 
         [Theory]
+        [InlineData(4, 511)]
+        [InlineData(8, 511)]
         [InlineData(4, 1023)]
         [InlineData(8, 1023)]
+        [InlineData(4, 4095)]
+        [InlineData(8, 4095)]
         [InlineData(4, 16383)]
         [InlineData(8, 16383)]
         public void WidePredictionsMatchScalarForEveryAvailableReferenceCombination(int size, int maximum) =>
