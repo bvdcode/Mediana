@@ -2,13 +2,13 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers;
-using Mediana.Formats.Video;
 
-namespace Mediana.Codecs.Hevc
+namespace Mediana.Formats.Video
 {
     internal struct HevcNalUnitReader(ReadOnlyMemory<byte> data, int lengthSize)
     {
         private int offset;
+        public readonly bool IsComplete => offset == data.Length;
 
         public bool TryRead(out HevcNalHeader header, out ReadOnlyMemory<byte> unit)
         {
