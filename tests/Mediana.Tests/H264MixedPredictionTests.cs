@@ -14,6 +14,8 @@ namespace Mediana.Tests
         [InlineData(8, 2)]
         [InlineData(10, 1)]
         [InlineData(10, 2)]
+        [InlineData(14, 1)]
+        [InlineData(14, 2)]
         public void MixedViewsMatchMaterialPicturesAtEveryFractionAndBorder(int depth, int chroma)
         {
             H264SequenceParameterSet sequence = new()
@@ -79,8 +81,8 @@ namespace Mediana.Tests
         {
             Span<byte> actualBuffer = stackalloc byte[512];
             Span<byte> expectedBuffer = stackalloc byte[512];
-            int[] positionsX = [-16, 0, 28, 48];
-            int[] positionsY = [-16, 0, 16, 32, 64];
+            int[] positionsX = [-16, -4, 0, 28, 32, 48];
+            int[] positionsY = [-16, -4, 0, 16, 28, 32, 64];
             for (int plane = 0; plane < 3; plane++)
             {
                 int horizontalScale = plane == 0 ? 1 : 2;

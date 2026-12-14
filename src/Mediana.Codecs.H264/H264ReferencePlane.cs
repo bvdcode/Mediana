@@ -56,29 +56,33 @@ namespace Mediana.Codecs.H264
 
         public void Copy(long x, long y, int width, int height, Span<byte> output)
         {
+            if (!IsPaired)
+            {
+                CopyRows(Samples, Stride, Rows, x, y, width, height, output);
+                return;
+            }
+
             for (int row = 0; row < height; row++)
             {
                 int sourceRow = (int)Math.Clamp(y + row, 0, Rows - 1);
-                ReadOnlySpan<byte> source = Samples;
-                if (IsPaired)
-                {
-                    if ((sourceRow & 1) != 0)
-                    {
-                        source = companion;
-                    }
-                    sourceRow /= 2;
-                }
-                source = source.Slice(sourceRow * Stride * sampleBytes, Columns * sampleBytes);
+                ReadOnlySpan<byte> source = (sourceRow & 1) == 0 ? Samples : companion;
+                source = source.Slice(sourceRow / 2 * Stride * sampleBytes, Columns * sampleBytes);
                 Span<byte> destination = output.Slice(row * width * sampleBytes, width * sampleBytes);
-                if (sampleBytes == 1)
-                {
-                    H264BorderExtension.Copy(source, Columns, 1, x, 0, width, 1, destination);
-                }
-                else
-                {
-                    H264BorderExtension.Copy(MemoryMarshal.Cast<byte, ushort>(source), Columns, Columns, 1,
-                        x, 0, width, 1, MemoryMarshal.Cast<byte, ushort>(destination));
-                }
+                CopyRows(source, Columns, 1, x, 0, width, 1, destination);
+            }
+        }
+
+        private void CopyRows(ReadOnlySpan<byte> source, int stride, int rows, long x, long y,
+            int width, int height, Span<byte> destination)
+        {
+            if (sampleBytes == 1)
+            {
+                H264BorderExtension.Copy(source, stride, Columns, rows, x, y, width, height, destination);
+            }
+            else
+            {
+                H264BorderExtension.Copy(MemoryMarshal.Cast<byte, ushort>(source), stride, Columns, rows,
+                    x, y, width, height, MemoryMarshal.Cast<byte, ushort>(destination));
             }
         }
     }
