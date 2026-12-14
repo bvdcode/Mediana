@@ -79,7 +79,7 @@ namespace Mediana.Containers.MpegTs
             }
             else if (Stream.CodecId == "mpeg-audio")
             {
-                Metadata = ReadMpegAudioMetadata(opening);
+                ReadMpegAudioOpening(opening);
             }
             else if (Stream.CodecId is "mpeg1video" or "mpeg2video" or "mpeg-video" &&
                 MpegVideoSequence.Read(opening) is MpegVideoSequence video)
@@ -90,6 +90,21 @@ namespace Mediana.Containers.MpegTs
                 Metadata = video.Metadata;
                 nominalFrameRate = video.Rate;
             }
+        }
+
+        private void ReadMpegAudioOpening(ReadOnlySpan<byte> opening)
+        {
+            if (!Mp2FrameHeader.TryRead(opening, out Mp2FrameHeader header))
+            {
+                Metadata = ReadMpegAudioMetadata(opening);
+                return;
+            }
+            Stream = new(Stream.StreamIndex, MediaKind.Audio, Mp2FrameHeader.CodecId, StreamFormats.Mp2ByteStream,
+                Clock, opening[..Mp2FrameHeader.HeaderBytes])
+            {
+                PresentationOrigin = firstPresentation is long time ? new(time, Clock) : null
+            };
+            Metadata = Mp2Track.CreateMetadata(header);
         }
 
         private void SetVideoRepresentation(string codecId, EncodedStreamFormat format, ReadOnlySpan<byte> configuration)

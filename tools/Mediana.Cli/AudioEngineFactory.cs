@@ -3,6 +3,7 @@
 
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.Ac3;
+using Mediana.Codecs.Mp2;
 using Mediana.Codecs.Mp3;
 using Mediana.Codecs.Opus;
 using Mediana.Codecs.Vorbis;
@@ -45,6 +46,7 @@ namespace Mediana.Cli
             .AddAudioDecoder(new AacDecoderFactory(MediaValidationMode.Compatible, ContainerEngineFactory.LogContainerWarning))
             .AddAudioDecoder(new Ac3DecoderFactory())
             .AddAudioDecoder(new Eac3DecoderFactory())
+            .AddAudioDecoder(new Mp2DecoderFactory())
             .AddAudioDecoder(new Mp3DecoderFactory())
             .AddAudioDecoder(new OpusDecoderFactory())
             .AddAudioDecoder(new VorbisDecoderFactory());

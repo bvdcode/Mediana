@@ -555,7 +555,7 @@ g722,decode,planned,planned,planned,planned,planned,planned,
 g722,encode,planned,planned,planned,planned,planned,planned,
 mp1,decode,planned,planned,planned,planned,planned,planned,
 mp1,encode,planned,planned,planned,planned,planned,planned,
-mp2,decode,planned,planned,planned,planned,planned,planned,
+mp2,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Mp2/README.md
 mp2,encode,planned,planned,planned,planned,planned,planned,
 mp3-mpeg1,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Mp3/README.md;../performance/results/2026-11-06/README.md
 mp3-mpeg1,encode,planned,planned,planned,planned,planned,planned,

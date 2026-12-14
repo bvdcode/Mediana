@@ -44,6 +44,8 @@ namespace Mediana.Formats
         public static EncodedStreamFormat Eac3 { get; } = new("none", "eac3.syncframes", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Ac3Mp4 { get; } = new("ac3.dac3", "ac3.syncframe", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Eac3Mp4 { get; } = new("eac3.dec3", "eac3.syncframes", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Mp2 { get; } = new("mpeg-audio.frame-header", "mpeg-audio.layer-ii-frame", EncodedPacketBoundary.AccessUnit);
+        public static EncodedStreamFormat Mp2ByteStream { get; } = new("mpeg-audio.frame-header", "mpeg-audio.layer-ii-frame", EncodedPacketBoundary.ArbitraryBytes);
         public static EncodedStreamFormat Mp3 { get; } = new("mpeg-audio.frame-header", "mpeg-audio.layer-iii-frame", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Alac { get; } = new("alac.specific-config", "alac.access-unit", EncodedPacketBoundary.AccessUnit);
         public static EncodedStreamFormat Flac { get; } = new("flac.stream-info", "flac.frames", EncodedPacketBoundary.ArbitraryBytes);

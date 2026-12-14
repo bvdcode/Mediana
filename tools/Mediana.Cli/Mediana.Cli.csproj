@@ -53,6 +53,7 @@
     <ProjectReference Include="../../src/Mediana.Codecs.Jpeg2000/Mediana.Codecs.Jpeg2000.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Jbig2/Mediana.Codecs.Jbig2.csproj" />
 
+    <ProjectReference Include="../../src/Mediana.Codecs.Mp2/Mediana.Codecs.Mp2.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Mp3/Mediana.Codecs.Mp3.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Opus/Mediana.Codecs.Opus.csproj" />
     <ProjectReference Include="../../src/Mediana.Codecs.Vorbis/Mediana.Codecs.Vorbis.csproj" />

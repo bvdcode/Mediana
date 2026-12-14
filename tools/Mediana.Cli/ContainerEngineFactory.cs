@@ -72,6 +72,7 @@ namespace Mediana.Cli
         public static MediaEngineBuilder CreateBuilder(Mp4TimestampMode timestampMode = Mp4TimestampMode.Media) => new MediaEngineBuilder()
             .AddContainer(new AdtsReaderFactory())
             .AddContainer(new Ac3ReaderFactory())
+            .AddContainer(new Mp2ElementaryReaderFactory())
             .AddContainer(new Mp3ReaderFactory())
             .AddContainer(new FlacReaderFactory())
             .AddContainer(new WaveReaderFactory())

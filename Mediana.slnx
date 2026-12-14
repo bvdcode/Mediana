@@ -62,6 +62,7 @@
     <Project Path="src/Mediana.Images.Heif/Mediana.Images.Heif.csproj" />
     <Project Path="src/Mediana.Codecs.Jbig2/Mediana.Codecs.Jbig2.csproj" />
     <Project Path="src/Mediana.Codecs.Jpeg2000/Mediana.Codecs.Jpeg2000.csproj" />
+    <Project Path="src/Mediana.Codecs.Mp2/Mediana.Codecs.Mp2.csproj" />
     <Project Path="src/Mediana.Codecs.Mp3/Mediana.Codecs.Mp3.csproj" />
     <Project Path="src/Mediana.Codecs.Flac/Mediana.Codecs.Flac.csproj" />
     <Project Path="src/Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
