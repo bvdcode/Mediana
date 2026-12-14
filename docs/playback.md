@@ -1,0 +1,44 @@
+# Clocked playback
+
+[Documentation](README.md) · [Library integration](library-guide.md)
+
+Use `OpenPlaybackAsync` to drive synchronized audio and video from an application clock. The application supplies elapsed media time and handles presentation. This example uses MPEG-1 Video and MPEG Layer II in a program stream. Register the corresponding readers and decoders for other inputs.
+
+```csharp
+using Mediana;
+using Mediana.Codecs.Mp2;
+using Mediana.Codecs.Mpeg2;
+using Mediana.Containers.MpegTs;
+using Mediana.Execution;
+using Mediana.IO;
+
+static async Task PlayAsync(string path, IAsyncEnumerable<TimeSpan> elapsedIntervals,
+    Func<DecodedMediaFrame, CancellationToken, ValueTask> present, CancellationToken token)
+{
+    MediaEngine engine = new MediaEngineBuilder()
+        .AddContainer(new MpegPsReaderFactory())
+        .AddVideoDecoder(new Mpeg1DecoderFactory())
+        .AddAudioDecoder(new Mp2DecoderFactory())
+        .Build();
+
+    await using RandomAccessStreamByteSource input = new(File.OpenRead(path));
+    await using PlaybackSession player = await engine.OpenPlaybackAsync(input,
+        new PlaybackOptions { AudioLead = TimeSpan.FromMilliseconds(60) },
+        cancellationToken: token);
+
+    await foreach (TimeSpan elapsed in elapsedIntervals.WithCancellation(token))
+    {
+        await player.AdvanceAsync(elapsed, present, token);
+        if (player.HasEnded) { break; }
+    }
+}
+```
+
+Use the delta between consecutive clock readings, including elapsed time spent in callbacks. Pausing stops advances. Each advance delivers every frame due **before** its target. Audio can be queued ahead within a pass. The session drains delayed decoder output and waits until the final presentation interval expires. A large advance may deliver several pictures.
+
+- The session borrows the source. A callback borrows each frame until it returns. To queue a frame, retain its audio or video and dispose that lease when done. Await callbacks and serialize all calls, including disposal. Dispose the session after a callback, read or seek fails.
+- The source overload uses the shared byte pool. The live capacity of rentals counts towards `MediaOpenOptions.BufferBudgetBytes`. For a custom allocator or an existing index, pass an open `ContainerSession` to `engine.OpenPlayback(container, options)` before reading any packets. A successful transfer gives the player ownership. Packet and frame budgets include lookahead, decoder warm-up, rewinds and track changes.
+- Each enabled kind defaults to its first available stream. Use `VideoStreamIndex` and `AudioStreamIndex` to select tracks or disable a kind with `EnableVideo` or `EnableAudio`. Playing both requires independent indexed cursors. Single-track playback also accepts sequential sources. Frames need ordered timestamps and positive durations.
+- `Position` is relative to `Origin`, the earliest selected presentation start. The origin may become known only when the first frames arrive. Frames keep source timestamps, clipped to presentation and seek boundaries. Duration may be unknown until the tracks drain.
+- When `CanSeek` is true, `SeekAsync(position)` restarts decoding with the required preroll. The next advance presents the picture covering the target and audio from the first sample at or after it. Seeking to a known end stops playback. `RewindAsync()` returns to the start. With `Loop = true`, an advance reaching the end carries remaining time into the next pass and increments `LoopCount`.
+- To change soundtracks, pass an indexed, seekable audio stream index from `Streams` to `SelectAudioStreamAsync`. Pass null to mute when video is active. The video cursor and original clock stay in place. Flush any queued device audio when switching and both output queues when seeking.
