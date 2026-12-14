@@ -31,6 +31,27 @@ namespace Mediana.Tests
             }
         }
 
+        [Fact]
+        public void SymmetricFrequenciesAtHalfPixelBoundariesRoundLikeTheFullTransform()
+        {
+            int[] values = new int[64];
+            int[] quantization = Enumerable.Repeat(1, 64).ToArray();
+            byte[] result = new byte[64];
+            byte[] expected = new byte[64];
+            foreach (int frequency in new[] { 4, 32, 36 })
+            {
+                for (int dc = -1000; dc <= 1000; dc += 8)
+                {
+                    values[0] = dc;
+                    values[frequency] = 4;
+                    Reference(values, quantization, expected, 8);
+                    JpegInverseTransform.Write(values, quantization, result, 8);
+                    Assert.Equal(expected, result);
+                }
+                values[frequency] = 0;
+            }
+        }
+
         private static void Reference(int[] values, int[] quantization, byte[] output, int stride)
         {
             Span<double> horizontal = stackalloc double[64];
