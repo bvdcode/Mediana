@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
@@ -20,6 +23,11 @@ namespace Mediana.Codecs.Aac
                 case 0:
                 case 1:
                 case 3:
+                    if (sequence == 0 && Avx2.IsSupported)
+                    {
+                        AacImdct.SynthesizeLongAvx(spectrum, work, overlap, output, previousShape, shape, cancellationToken);
+                        return;
+                    }
                     AacImdct.Transform(spectrum, time, work, cancellationToken);
                     AacWindowing.ApplyLong(time, sequence, shape, previousShape);
                     break;
@@ -32,11 +40,7 @@ namespace Mediana.Codecs.Aac
                     {
                         AacImdct.Transform(spectrum.Slice(window * 128, 128), block, work, cancellationToken);
                         int start = 448 + window * 128;
-                        for (int index = 0; index < 128; index++)
-                        {
-                            time[start + index] += block[index] * left[index];
-                            time[start + 128 + index] += block[128 + index] * current[127 - index];
-                        }
+                        AddWindow(time.Slice(start, 256), block, left, current);
                         left = current;
                     }
                     break;
@@ -44,12 +48,39 @@ namespace Mediana.Codecs.Aac
                     throw new InvalidDataException("The AAC window sequence is invalid.");
             }
             cancellationToken.ThrowIfCancellationRequested();
-            for (int index = 0; index < 1024; index++)
+            ReadOnlySpan<Vector<double>> input = MemoryMarshal.Cast<double, Vector<double>>(time);
+            Span<Vector<double>> history = MemoryMarshal.Cast<double, Vector<double>>(overlap);
+            Span<Vector<double>> samples = MemoryMarshal.Cast<double, Vector<double>>(output);
+            for (int index = 0; index < samples.Length; index++)
             {
-                output[index] = (overlap[index] + time[index]) / 32768;
-                overlap[index] = time[1024 + index];
+                samples[index] = (history[index] + input[index]) * (1.0 / 32768);
+                history[index] = input[samples.Length + index];
             }
         }
 
+        private static void AddWindow(Span<double> output, ReadOnlySpan<double> block, ReadOnlySpan<double> left,
+            ReadOnlySpan<double> right)
+        {
+            if (Vector256.IsHardwareAccelerated)
+            {
+                Span<Vector256<double>> samples = MemoryMarshal.Cast<double, Vector256<double>>(output);
+                ReadOnlySpan<Vector256<double>> time = MemoryMarshal.Cast<double, Vector256<double>>(block);
+                ReadOnlySpan<Vector256<double>> previous = MemoryMarshal.Cast<double, Vector256<double>>(left);
+                ReadOnlySpan<Vector256<double>> current = MemoryMarshal.Cast<double, Vector256<double>>(right);
+                int half = previous.Length;
+                for (int i = 0; i < half; i++)
+                {
+                    samples[i] += time[i] * previous[i];
+                    samples[half + i] += time[half + i] *
+                        Vector256.Shuffle(current[half - i - 1], Vector256.Create(3L, 2L, 1L, 0L));
+                }
+                return;
+            }
+            for (int index = 0; index < 128; index++)
+            {
+                output[index] += block[index] * left[index];
+                output[128 + index] += block[128 + index] * right[127 - index];
+            }
+        }
     }
 }

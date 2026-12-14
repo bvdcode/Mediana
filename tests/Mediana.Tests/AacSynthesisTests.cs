@@ -137,6 +137,30 @@ namespace Mediana.Tests
             }
         }
 
+        [Theory]
+        [InlineData(0, 0)]
+        [InlineData(1, 0)]
+        [InlineData(0, 1)]
+        [InlineData(1, 1)]
+        public void LongSynthesisMatchesSeparateTransformWindowAndOverlap(int previousShape, int shape)
+        {
+            double[] spectrum = Enumerable.Range(0, 1024).Select(i => Math.Sin(i * 0.9) * (i % 29 - 15)).ToArray();
+            double[] history = Enumerable.Range(0, 1024).Select(i => Math.Cos(i * 0.4)).ToArray();
+            double[] overlap = history.ToArray();
+            double[] output = new double[1024];
+            double[] expected = new double[2048];
+            Complex[] work = new Complex[512];
+            AacImdct.Transform(spectrum, expected, work, CancellationToken.None);
+            AacWindowing.ApplyLong(expected, 0, shape, previousShape);
+            AacSynthesis.Process(spectrum, 0, shape, previousShape, overlap, output, new double[2048], work,
+                CancellationToken.None);
+            for (int i = 0; i < output.Length; i++)
+            {
+                Assert.Equal((history[i] + expected[i]) / 32768, output[i]);
+                Assert.Equal(expected[1024 + i], overlap[i]);
+            }
+        }
+
         [Fact]
         public void ImdctObservesCancellation()
         {

@@ -26,6 +26,12 @@ namespace Mediana.Codecs.Aac
                 values[start + 2] = evenSum - oddSum;
                 values[start + 3] = evenDifference - oddDifference;
             }
+            TransformRemainingStages(values, rotations, cancellationToken);
+        }
+
+        public static void TransformRemainingStages(Span<Complex> values, ReadOnlySpan<Complex> rotations,
+            CancellationToken cancellationToken)
+        {
             int width = 16;
             for (; width <= values.Length; width *= 4)
             {

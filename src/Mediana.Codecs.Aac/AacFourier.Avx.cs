@@ -33,16 +33,27 @@ namespace Mediana.Codecs.Aac
                         Vector256.LoadUnsafe(ref factors, offset));
                     Vector256<double> d = RotateAvx(Vector256.LoadUnsafe(ref source, fourth),
                         Vector256.LoadUnsafe(ref factors, 2 * stride + offset));
-                    Vector256<double> evenSum = a + b;
-                    Vector256<double> evenDifference = a - b;
-                    Vector256<double> oddSum = c + d;
-                    Vector256<double> oddDifference = Avx.Permute(c - d, 0b0101) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
-                    (evenSum + oddSum).StoreUnsafe(ref source, first);
-                    (evenDifference + oddDifference).StoreUnsafe(ref source, second);
-                    (evenSum - oddSum).StoreUnsafe(ref source, third);
-                    (evenDifference - oddDifference).StoreUnsafe(ref source, fourth);
+                    ButterflyAvx(a, b, c, d, out a, out b, out c, out d);
+                    a.StoreUnsafe(ref source, first);
+                    b.StoreUnsafe(ref source, second);
+                    c.StoreUnsafe(ref source, third);
+                    d.StoreUnsafe(ref source, fourth);
                 }
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void ButterflyAvx(Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d,
+            out Vector256<double> first, out Vector256<double> second, out Vector256<double> third, out Vector256<double> fourth)
+        {
+            Vector256<double> evenSum = a + b;
+            Vector256<double> evenDifference = a - b;
+            Vector256<double> oddSum = c + d;
+            Vector256<double> oddDifference = Avx.Permute(c - d, 0b0101) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
+            first = evenSum + oddSum;
+            second = evenDifference + oddDifference;
+            third = evenSum - oddSum;
+            fourth = evenDifference - oddDifference;
         }
 
         private static void TransformRadixTwoAvx(Span<Complex> values, ReadOnlySpan<Complex> stage, int half)
@@ -61,7 +72,7 @@ namespace Mediana.Codecs.Aac
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<double> RotateAvx(Vector256<double> value, Vector256<double> rotation)
+        internal static Vector256<double> RotateAvx(Vector256<double> value, Vector256<double> rotation)
         {
             Vector256<double> real = value * Avx.Permute(rotation, 0b0000);
             Vector256<double> imaginary = Avx.Permute(value, 0b0101) * Avx.Permute(rotation, 0b1111);
