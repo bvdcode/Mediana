@@ -158,8 +158,9 @@ namespace Mediana.Streaming.Rtp
             }
             else if (assembly.Length != 0 && (!needsIdr || isIdr || !hasVcl))
             {
-                using MediaBuffer payload = assembly.Publish();
-                pending = new(stream.StreamIndex, payload, timestamp, isKeyFrame: isIdr);
+                int length = assembly.Length;
+                using WritableMediaBuffer payload = assembly.Detach();
+                pending = new(stream.StreamIndex, payload, length, timestamp, isKeyFrame: isIdr);
                 if (isIdr)
                 {
                     needsIdr = false;

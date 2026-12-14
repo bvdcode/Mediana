@@ -120,7 +120,9 @@ namespace Mediana.Streaming.Rtp
             {
                 if (header.Size == 0 || header.Size == assembly.Length)
                 {
-                    using MediaBuffer completed = assembly.Publish();
+                    int length = assembly.Length;
+                    using WritableMediaBuffer contents = assembly.Detach();
+                    using MediaBuffer completed = contents.Publish(length);
                     output.Add(completed, time, 0, fragment.CompositionDelta, fragment.DecodeDelta, fragment.RandomAccess);
                 }
                 assembly.Clear();

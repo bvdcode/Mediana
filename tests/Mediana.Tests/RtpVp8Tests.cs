@@ -205,6 +205,35 @@ namespace Mediana.Tests
             Assert.True(first.Data.Span.SequenceEqual(Key));
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RetainedPayloadExposesOnlyCodedBytesAndKeepsTheWholeRentalCharged(bool fragmented)
+        {
+            using TestMemoryPool pool = new(2048);
+            MediaBufferAllocator allocator = new(2048, pool);
+            using RtpTrackReceiver receiver = Create(allocator);
+            if (fragmented)
+            {
+                Push(receiver, 1, 0, false, [0x10, .. Key[..10]]);
+                Push(receiver, 2, 0, true, [0, .. Key[10..]]);
+            }
+            else
+            {
+                Push(receiver, 1, 0, true, [0x10, .. Key]);
+            }
+            using MediaPacket packet = Assert.IsType<MediaPacket>(receiver.Read());
+            using MediaBuffer retained = packet.RetainData();
+            packet.Dispose();
+            receiver.Dispose();
+            Assert.Equal(2048, allocator.AllocatedBytes);
+            Assert.Equal(0, pool.Returns);
+            Assert.True(retained.Memory.Span.SequenceEqual(Key));
+            retained.Dispose();
+            Assert.Equal(1, pool.Returns);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         private static RtpTrackReceiver Create(MediaBufferAllocator allocator) =>
             new(96, new RtpVp8DepacketizerFactory().Create(new(96, MediaKind.Video, "vP8", 90000, 1), 4, allocator)!);
 

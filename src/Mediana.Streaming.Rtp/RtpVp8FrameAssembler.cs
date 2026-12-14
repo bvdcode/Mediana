@@ -113,16 +113,7 @@ namespace Mediana.Streaming.Rtp
             return true;
         }
 
-        internal MediaBuffer TakePayload(ReadOnlySpan<byte> frame)
-        {
-            if (assembly.Length != 0)
-            {
-                return assembly.Publish();
-            }
-            using WritableMediaBuffer single = allocator.AllocateForOverwrite(frame.Length);
-            frame.CopyTo(single.Span);
-            return single.Publish();
-        }
+        internal WritableMediaBuffer? DetachFragments() => assembly.Length > 0 ? assembly.Detach() : null;
 
         private Vp8FrameTag ValidateFrame(ReadOnlySpan<byte> frame)
         {

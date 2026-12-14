@@ -28,11 +28,10 @@ namespace Mediana.Streaming.Rtp
             }
 
             int samples = duration(packet.Payload.Span);
-            using WritableMediaBuffer writable = allocator.Allocate(packet.Payload.Length);
+            using WritableMediaBuffer writable = allocator.AllocateForOverwrite(packet.Payload.Length);
             packet.Payload.Span.CopyTo(writable.Span);
-            using MediaBuffer payload = writable.Publish();
-            pending = new(stream.StreamIndex, payload, timestamp, timestamp, new MediaDuration(samples, stream.TimeBase),
-                isKeyFrame: independent || !started);
+            pending = new(stream.StreamIndex, writable, packet.Payload.Length, timestamp, independent || !started,
+                decodeTime: timestamp, duration: new MediaDuration(samples, stream.TimeBase));
             started = true;
         }
 

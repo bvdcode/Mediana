@@ -47,21 +47,16 @@ namespace Mediana.Streaming.Rtp
             return span;
         }
 
-        public MediaBuffer Publish(int? usedBytes = null)
+        public WritableMediaBuffer Detach()
         {
             if (storage is null || Length == 0)
             {
                 throw new InvalidOperationException("An empty RTP media unit cannot be published.");
             }
-            int length = usedBytes ?? Length;
-            if (length <= 0 || length > Length)
-            {
-                throw new ArgumentOutOfRangeException(nameof(usedBytes));
-            }
-            using MediaBuffer full = storage.Publish();
+            WritableMediaBuffer result = storage;
             storage = null;
             Length = 0;
-            return full.Slice(0, length);
+            return result;
         }
 
         public void Clear() => Length = 0;

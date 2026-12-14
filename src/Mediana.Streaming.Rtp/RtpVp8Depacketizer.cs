@@ -23,8 +23,13 @@ namespace Mediana.Streaming.Rtp
             }
             if (assembler.TryAssemble(packet, missingPackets, out ReadOnlySpan<byte> frame, out Vp8FrameTag tag))
             {
-                using MediaBuffer payload = assembler.TakePayload(frame);
-                pending = new(stream.StreamIndex, payload, timestamp, isKeyFrame: tag.KeyFrame);
+                WritableMediaBuffer? fragments = assembler.DetachFragments();
+                using WritableMediaBuffer payload = fragments ?? allocator.AllocateForOverwrite(frame.Length);
+                if (fragments is null)
+                {
+                    frame.CopyTo(payload.Span);
+                }
+                pending = new(stream.StreamIndex, payload, frame.Length, timestamp, isKeyFrame: tag.KeyFrame);
             }
         }
 

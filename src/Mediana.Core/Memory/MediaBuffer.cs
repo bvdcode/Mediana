@@ -14,6 +14,12 @@ namespace Mediana.Core.Memory
         {
         }
 
+        internal MediaBuffer(SharedMediaBuffer storage, int length) : this(storage, 0, length)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(length);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(length, storage.Data.Length);
+        }
+
         private MediaBuffer(SharedMediaBuffer storage, int offset, int length)
         {
             this.storage = storage;

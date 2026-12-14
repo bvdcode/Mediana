@@ -198,8 +198,8 @@ namespace Mediana.Streaming.Rtp
                 length = assembly.Length;
             }
             lastPictureBytes = (int)Math.Min(Array.MaxLength, length + (long)(length >> 3));
-            using MediaBuffer jpeg = assembly.Publish(length);
-            pending = new(stream.StreamIndex, jpeg, timestamp, timestamp, isKeyFrame: true);
+            using WritableMediaBuffer jpeg = assembly.Detach();
+            pending = new(stream.StreamIndex, jpeg, length, timestamp, isKeyFrame: true, decodeTime: timestamp);
             rtpTime = null;
         }
 
