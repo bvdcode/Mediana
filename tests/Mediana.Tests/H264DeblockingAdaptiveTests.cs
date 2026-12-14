@@ -61,6 +61,48 @@ namespace Mediana.Tests
             }
         }
 
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(false, 1)]
+        [InlineData(true, 0)]
+        [InlineData(true, 1)]
+        public void EachBoundaryResolvesItsOwnSliceAndReferenceField(bool field, int parity)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 3, HeightInMapUnits = 1, MbAdaptiveFrameField = true };
+            MediaBufferAllocator allocator = new(256 * 1024);
+            using H264Picture picture = new(sequence, allocator, H264SliceKind.P);
+            using H264Picture first = new(sequence, allocator, H264SliceKind.I);
+            using H264Picture second = new(sequence, allocator, H264SliceKind.I);
+            H264ReferencePicture other = new(second, 1, new(2, 2));
+            picture.CaptureReferences(0, [new(first, 0, new(0, 0))], []);
+            picture.CaptureReferences(2, [other], []);
+            picture.CaptureReferences(4, [other], []);
+            for (int address = 0; address < 6; address += 2)
+            {
+                picture.Grid.SetFieldPair(address, field);
+            }
+            picture.Modes.Fill(H264Picture.InterMode);
+            picture.Counts(0).Clear();
+            picture.ReferenceIndices(H264ReferenceList.L0).Clear();
+            picture.MotionX(H264ReferenceList.L0).Clear();
+            picture.MotionY(H264ReferenceList.L0).Clear();
+            H264DeblockingContext context = new(picture, null, null);
+            Span<byte> strengths = stackalloc byte[16];
+            context.FillAdaptiveStrengths(2 + parity, parity, field, true, 0, 4, strengths);
+            Assert.False(strengths[..4].ContainsAnyExcept((byte)1));
+            Assert.False(strengths[4..].ContainsAnyExcept((byte)0));
+
+            context.FillAdaptiveStrengths(4 + parity, 2 + parity, field, true, 0, 4, strengths);
+            Assert.False(strengths.ContainsAnyExcept((byte)0));
+            if (field)
+            {
+                picture.ReferenceIndices(H264ReferenceList.L0)[picture.BlockIndex(0, 32, parity * 16)] = 1;
+                context.FillAdaptiveStrengths(4 + parity, 2 + parity, field, true, 0, 4, strengths);
+                Assert.Equal(1, strengths[0]);
+                Assert.Equal(0, strengths[1]);
+            }
+        }
+
         private static void VerifyDirection(ref H264DeblockingContext context, int current, int previous, bool field, bool vertical)
         {
             Span<byte> actual = stackalloc byte[16];

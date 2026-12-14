@@ -21,30 +21,8 @@ namespace Mediana.Codecs.H264
 
         public H264PictureIdentity ReferenceIdentity(H264ReferenceList list, int index, int macroblock = 0)
         {
-            H264PictureReferences slice = ReferenceLists(macroblock);
-            H264PictureIdentity?[] identities = list switch
-            {
-                H264ReferenceList.L0 => slice.L0,
-                H264ReferenceList.L1 => slice.L1,
-                _ => throw new ArgumentOutOfRangeException(nameof(list))
-            };
             bool adaptiveField = Layout.MacroblockAdaptiveFrameField && Grid.IsField(macroblock);
-            int storedIndex = adaptiveField ? index >> 1 : index;
-            if ((uint)storedIndex >= (uint)identities.Length || identities[storedIndex] is not H264PictureIdentity identity)
-            {
-                throw new InvalidDataException("The H.264 co-located motion has no reference identity.");
-            }
-            if (adaptiveField)
-            {
-                H264PictureStructure structure = ((macroblock + index) & 1) switch
-                {
-                    0 => H264PictureStructure.TopField,
-                    1 => H264PictureStructure.BottomField,
-                    _ => throw new InvalidOperationException("Invalid H.264 reference field parity.")
-                };
-                return identity.ForStructure(structure);
-            }
-            return identity;
+            return ReferenceLists(macroblock).Resolve(list, index, macroblock, adaptiveField);
         }
 
         public H264PictureReferences ReferenceLists(int macroblock)
@@ -52,6 +30,10 @@ namespace Mediana.Codecs.H264
             if (SliceMap is H264SliceMap map)
             {
                 return referenceSlices[map.Owners[macroblock]];
+            }
+            if (referenceSlices.Count == 1 && macroblock >= 0)
+            {
+                return referenceSlices[0];
             }
             int low = 0;
             int high = referenceSlices.Count;

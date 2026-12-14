@@ -49,13 +49,19 @@ namespace Mediana.Codecs.H264
             }
             uint motionEdges = FillBoundaryMasks(previous, previousFirst, inter, residual, vertical,
                 firstEdge, edgeStep, field && !vertical, strengths);
+            if (motionEdges == 0)
+            {
+                return;
+            }
+            H264PictureReferences? currentSlice = CapturedReferences(current);
+            H264PictureReferences? previousSlice = (motionEdges & BorderEdge) != 0 ? CapturedReferences(previous) : null;
             int offset = vertical ? 1 : stride;
             uint interior = motionEdges & ~BorderEdge;
             if (interior != 0 && IsUniformPrediction(first))
             {
                 int position = EdgePosition(first, BitOperations.TrailingZeroCount(interior), vertical);
                 // Validate the shared references before skipping identical interior predictions.
-                _ = AdaptivePredictionStrength(position - offset, position, current, current, field);
+                _ = AdaptivePredictionStrength(position - offset, position, current, current, field, currentSlice, currentSlice);
                 motionEdges &= BorderEdge;
             }
             while (motionEdges != 0)
@@ -63,7 +69,8 @@ namespace Mediana.Codecs.H264
                 int segment = BitOperations.TrailingZeroCount(motionEdges);
                 int q = EdgePosition(first, segment, vertical);
                 int p = segment < 4 ? previousFirst + 3 * offset + segment * (vertical ? stride : 1) : q - offset;
-                strengths[segment] = (byte)AdaptivePredictionStrength(p, q, segment < 4 ? previous : current, current, field);
+                strengths[segment] = (byte)AdaptivePredictionStrength(p, q, segment < 4 ? previous : current,
+                    current, field, segment < 4 ? previousSlice : currentSlice, currentSlice);
                 motionEdges &= motionEdges - 1;
             }
         }
@@ -98,51 +105,60 @@ namespace Mediana.Codecs.H264
             {
                 return 1;
             }
-            return AdaptivePredictionStrength(p, q, previous, current, qField);
+            return AdaptivePredictionStrength(p, q, previous, current, qField, CapturedReferences(previous), CapturedReferences(current));
         }
 
-        private readonly int AdaptivePredictionStrength(int p, int q, int previous, int current, bool qField)
+        private readonly H264PictureReferences? CapturedReferences(int macroblock) =>
+            referencesL0 is null && referencesL1 is null ? picture.ReferenceLists(macroblock) : null;
+
+        private readonly int AdaptivePredictionStrength(int p, int q, int previous, int current, bool qField,
+            H264PictureReferences? previousSlice, H264PictureReferences? currentSlice)
         {
-            H264PictureIdentity? p0 = AdaptiveReference(H264ReferenceList.L0, p, previous);
-            H264PictureIdentity? q0 = AdaptiveReference(H264ReferenceList.L0, q, current);
-            H264PictureIdentity? p1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, p, previous) : null;
-            H264PictureIdentity? q1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, q, current) : null;
+            H264PictureIdentity? p0 = AdaptiveReference(H264ReferenceList.L0, p, previous, qField, previousSlice);
+            H264PictureIdentity? q0 = AdaptiveReference(H264ReferenceList.L0, q, current, qField, currentSlice);
+            H264PictureIdentity? p1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, p, previous, qField, previousSlice) : null;
+            H264PictureIdentity? q1 = picture.HasBidirectionalMotion ? AdaptiveReference(H264ReferenceList.L1, q, current, qField, currentSlice) : null;
             return PredictionStrength(p, q, p0, q0, p1, q1, qField ? 2 : 4);
         }
 
-        private readonly H264PictureIdentity? AdaptiveReference(H264ReferenceList list, int position, int macroblock)
+        private readonly H264PictureIdentity? AdaptiveReference(H264ReferenceList list, int position, int macroblock,
+            bool field, H264PictureReferences? slice)
         {
-            (int index, IReadOnlyList<H264ReferencePicture?>? references) = list switch
+            int index = list switch
             {
-                H264ReferenceList.L0 => (indicesL0[position], referencesL0),
-                H264ReferenceList.L1 => (indicesL1[position], referencesL1),
+                H264ReferenceList.L0 => indicesL0[position],
+                H264ReferenceList.L1 => indicesL1[position],
                 _ => throw new ArgumentOutOfRangeException(nameof(list))
             };
             if (index == byte.MaxValue)
             {
                 return null;
             }
+            if (slice is not null)
+            {
+                return slice.Resolve(list, index, macroblock, field);
+            }
+            return SuppliedReference(list, index, macroblock, field);
+        }
+
+        private readonly H264PictureIdentity SuppliedReference(H264ReferenceList list, int index, int macroblock, bool field)
+        {
+            IReadOnlyList<H264ReferencePicture?>? references = list switch
+            {
+                H264ReferenceList.L0 => referencesL0,
+                H264ReferenceList.L1 => referencesL1,
+                _ => throw new ArgumentOutOfRangeException(nameof(list))
+            };
             if (references is null)
             {
-                return picture.ReferenceIdentity(list, index, macroblock);
+                return picture.ReferenceLists(macroblock).Resolve(list, index, macroblock, field);
             }
-            bool field = picture.Grid.IsField(macroblock);
             int frameIndex = field ? index / 2 : index;
             if ((uint)frameIndex >= (uint)references.Count || references[frameIndex] is not H264ReferencePicture reference)
             {
                 throw new InvalidDataException("An adaptive deblocking edge refers to an unavailable picture.");
             }
-            if (!field)
-            {
-                return reference.Identity;
-            }
-            H264PictureStructure structure = ((macroblock + index) & 1) switch
-            {
-                0 => H264PictureStructure.TopField,
-                1 => H264PictureStructure.BottomField,
-                _ => throw new InvalidOperationException("Invalid reference field parity.")
-            };
-            return reference.Identity.ForStructure(structure);
+            return field ? reference.Identity.ForAdaptiveField(macroblock, index) : reference.Identity;
         }
     }
 }

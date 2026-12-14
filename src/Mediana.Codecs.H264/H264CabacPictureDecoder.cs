@@ -26,8 +26,8 @@ namespace Mediana.Codecs.H264
             try
             {
                 DecodeSlice(ref bits, header, references, order, result, result.Quantizers.Length, allocator, cancellationToken);
-                H264Deblocking.Apply(result, header, cancellationToken, references.L0, references.L1);
                 result.CaptureReferences(0, references.L0, references.L1);
+                H264Deblocking.Apply(result, header, cancellationToken);
                 complete = true;
                 return result;
             }
