@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace Mediana.Streaming.Rtp
 {
@@ -20,8 +21,12 @@ namespace Mediana.Streaming.Rtp
         /// <summary>Optional request consumed by the next successfully emitted original media packet.</summary>
         public RtpTransportFeedbackRequest? NextFeedbackRequest { get; set; }
 
-        public int HeaderBytes => Transport is null ? RtpPacket.FixedHeaderBytes :
-            RtpPacket.FixedHeaderBytes + RtpTransportSequenceWriter.BlockBytes(NextFeedbackRequest);
+        public int HeaderBytes
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => Transport is null ? RtpPacket.FixedHeaderBytes :
+                RtpPacket.FixedHeaderBytes + RtpTransportSequenceWriter.BlockBytes(NextFeedbackRequest);
+        }
 
         public RtpPacketWriter(byte payloadType, uint synchronizationSource, ushort initialSequence)
         {
@@ -58,6 +63,7 @@ namespace Mediana.Streaming.Rtp
         }
 
         /// <summary>Writes an already packetized payload with the supplied RTP clock and marker.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int WritePacket(ReadOnlySpan<byte> payload, uint timestamp, bool marker, Span<byte> destination)
         {
             int header = GetMediaHeaderBytes();
@@ -112,6 +118,7 @@ namespace Mediana.Streaming.Rtp
             return length;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int GetMediaHeaderBytes()
         {
             if (NextFeedbackRequest.HasValue && Transport is null)
@@ -128,13 +135,19 @@ namespace Mediana.Streaming.Rtp
             BinaryPrimitives.WriteUInt32BigEndian(destination[4..], timestamp);
             if (Transport is not null)
             {
-                destination[0] |= 0x10;
-                LastTransportSequence = Transport.WriteBlock(destination[RtpPacket.FixedHeaderBytes..], NextFeedbackRequest);
-                NextFeedbackRequest = null;
+                WriteTransportExtension(destination, Transport);
             }
             StampPacket(destination, payloadBytes);
         }
 
+        private void WriteTransportExtension(Span<byte> destination, RtpTransportSequenceWriter transport)
+        {
+            destination[0] |= 0x10;
+            LastTransportSequence = transport.WriteBlock(destination[RtpPacket.FixedHeaderBytes..], NextFeedbackRequest);
+            NextFeedbackRequest = null;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void StampPacket(Span<byte> destination, int payloadBytes)
         {
             BinaryPrimitives.WriteUInt16BigEndian(destination[2..], NextSequence);
