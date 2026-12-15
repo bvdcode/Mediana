@@ -41,9 +41,9 @@ mpeg-ts-204,read,planned,planned,planned,planned,planned,planned,
 mpeg-ts-204,write,planned,planned,planned,planned,planned,planned,
 mpeg-ps,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/ReadSupport/timed-preview.md;../../tests/Mediana.Tests/MpegProgramIndexTests.cs;../../tests/Mediana.Tests/Mp4MovieConversionTests.cs
 mpeg-ps,write,planned,planned,planned,planned,planned,planned,
-mxf-op1a,read,planned,planned,planned,planned,planned,planned,
+mxf-op1a,read,partial,partial,partial,partial,partial,partial,../mxf.md;../../tests/Mediana.Tests/MxfTests.cs;../performance/results/2026-12-15-mxf/README.md
 mxf-op1a,write,planned,planned,planned,planned,planned,planned,
-mxf-opatom,read,planned,planned,planned,planned,planned,planned,
+mxf-opatom,read,partial,partial,partial,partial,partial,partial,../mxf.md;../../tests/Mediana.Tests/MxfTests.cs;../performance/results/2026-12-15-mxf/README.md
 mxf-opatom,write,planned,planned,planned,planned,planned,planned,
 gxf,read,planned,planned,planned,planned,planned,planned,
 gxf,write,planned,planned,planned,planned,planned,planned,
