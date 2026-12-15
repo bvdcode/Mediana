@@ -88,6 +88,7 @@
     <Project Path="src/Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
     <Project Path="src/Mediana.Containers.G729/Mediana.Containers.G729.csproj" />
     <Project Path="src/Mediana.Containers.MpegTs/Mediana.Containers.MpegTs.csproj" />
+    <Project Path="src/Mediana.Containers.Mxf/Mediana.Containers.Mxf.csproj" />
     <Project Path="src/Mediana.Containers/Mediana.Containers.csproj" />
     <Project Path="src/Mediana.Core/Mediana.Core.csproj" />
     <Project Path="src/Mediana.Execution/Mediana.Execution.csproj" />

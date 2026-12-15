@@ -13,6 +13,8 @@
     <ProjectReference Include="../../src/Mediana.Containers.Adts/Mediana.Containers.Adts.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
     <ProjectReference Include="../../src/Mediana.Containers.Ivf/Mediana.Containers.Ivf.csproj" />
+    <ProjectReference Include="../../src/Mediana.Containers.Mxf/Mediana.Containers.Mxf.csproj" />
+    <None Include="Data/Mxf/*.mxf;Data/Mxf/*.gz" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/IvfTestInput.cs" Link="IvfTestInput.cs" />
     <Compile Include="../Shared/AdtsMultiBlockTestInput.cs" Link="AdtsMultiBlockTestInput.cs" />
     <Compile Include="../Shared/AdtsTransportCopyTestInput.cs" Link="AdtsTransportCopyTestInput.cs" />
