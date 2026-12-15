@@ -18,22 +18,30 @@ namespace Mediana.Containers.MpegTs
         public MpegProgramTrack? GetTrack(int key, ReadOnlySpan<byte> prefix, out int skip)
         {
             skip = 0;
-            MediaKind kind;
-            string? codec;
-            string framing;
             if (key == 0xbd)
             {
                 if (prefix.Length < 4) { return null; }
-                int substream = prefix[0];
-                (codec, framing) = substream switch
+                skip = 4;
+                key = key << 8 | prefix[0];
+            }
+            if (tracks.TryGetValue(key, out MpegProgramTrack? track)) { return track; }
+            return AddTrack(key);
+        }
+
+        private MpegProgramTrack? AddTrack(int key)
+        {
+            MediaKind kind;
+            string? codec;
+            string framing;
+            if (key >> 8 == 0xbd)
+            {
+                (codec, framing) = (key & 0xff) switch
                 {
                     >= 0x80 and <= 0x87 => ("ac3", "ac3.syncframes"),
                     >= 0x88 and <= 0x8f => ("dts", "dts.syncframes"),
                     _ => (null, string.Empty)
                 };
                 kind = MediaKind.Audio;
-                skip = 4;
-                key = key << 8 | substream;
             }
             else if (key >= 0xe0)
             {
@@ -59,15 +67,12 @@ namespace Mediana.Containers.MpegTs
                 };
             }
             if (codec is null) { return null; }
-            if (!tracks.TryGetValue(key, out MpegProgramTrack? track))
-            {
-                int index = tracks.Count;
-                bool include = selection is null || !selected && kind == selection.Kind &&
-                    (selection.StreamIndex is null || index == selection.StreamIndex);
-                selected |= include;
-                track = new(new(index, kind, codec, framing), include);
-                tracks.Add(key, track);
-            }
+            int index = tracks.Count;
+            bool include = selection is null || !selected && kind == selection.Kind &&
+                (selection.StreamIndex is null || index == selection.StreamIndex);
+            selected |= include;
+            MpegProgramTrack track = new(new(index, kind, codec, framing), include);
+            tracks.Add(key, track);
             return track;
         }
 

@@ -6,12 +6,48 @@ using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Formats;
+using Mediana.IO;
 
 namespace Mediana.Tests
 {
     public class MpegProgramStreamTests
     {
         private static MpegPsReaderFactory Progressive { get; } = new(MpegSystemsReadMode.Progressive);
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(12)]
+        [InlineData(14)]
+        [InlineData(4096)]
+        public async Task StuffedPackAndProgramEndCanStraddleReads(int step)
+        {
+            byte[] pack = [0, 0, 1, 0xba, 0x44, 0, 4, 0, 4, 1, 0, 0, 3, 0xfb, 0xff, 0xff, 0xff];
+            byte[] pes = [0, 0, 1, 0xe0, 0, 4, 0x80, 0, 0, 42];
+            await using ShortReadSource source = new([.. pack, .. pes, 0, 0, 1, 0xb9], step);
+            await using IContainerReader reader = await Progressive.OpenAsync(source, new(1 << 20));
+            using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+            Assert.Equal(42, Assert.Single(packet.Data.ToArray()));
+            Assert.Null(await reader.ReadPacketAsync());
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(12)]
+        [InlineData(14)]
+        [InlineData(16)]
+        public async Task DeclaredEndInsidePackFailsEvenAtAWindowBoundary(int length)
+        {
+            byte[] pack = [0, 0, 1, 0xba, 0x44, 0, 4, 0, 4, 1, 0, 0, 3, 0xfb, 0xff, 0xff, 0xff];
+            byte[] pes = new byte[4096];
+            ((ReadOnlySpan<byte>)[0, 0, 1, 0xe0, 0x0f, 0xfa, 0x80, 0, 0]).CopyTo(pes);
+            byte[] program = [.. pes, .. pack[..length]];
+            await using ReadOnlyMemoryByteSource source = new(program);
+            MediaBufferAllocator allocator = new(1 << 20);
+            await Assert.ThrowsAsync<InvalidDataException>(() => Progressive.OpenAsync(source, allocator).AsTask());
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
 
         [Theory]
         [InlineData("Mpeg1Video", "ipb.mpg", "mpeg1video", 1)]
