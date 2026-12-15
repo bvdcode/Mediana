@@ -146,6 +146,57 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void SparseReportsKeepTheProbeUntilThereAreEnoughPacketGroups()
+        {
+            using RtpRateController sender = new(60000, 640000, 1000000, 8, new(4096));
+            using RtpTransportRecorder receiver = new(1, 8, new(4096));
+            Span<byte> data = stackalloc byte[64];
+            RtpRateEstimate estimate = default;
+            for (ushort i = 0; i <= 4; ++i)
+            {
+                sender.RecordSent(i, 1200, TimeSpan.FromMilliseconds(15 * i));
+                receiver.Record(new(i), TimeSpan.FromMilliseconds(20 + 60 * i));
+                Assert.True(receiver.TryWriteFeedback(2, data, out int written));
+                Assert.True(RtcpPacket.TryRead(data[..written], out RtcpPacket packet));
+                Assert.True(packet.TryGetTransportFeedback(out RtcpTransportFeedback report));
+                Assert.Equal(i == 4, sender.TryUpdate(report, TimeSpan.FromMilliseconds(50 + 60 * i), out estimate));
+            }
+            Assert.Equal(TimeSpan.FromMilliseconds(180), estimate.QueueGrowth);
+            Assert.Equal(160000, estimate.DeliveryBitRate);
+            Assert.Equal(136000, estimate.TargetBitRate);
+        }
+
+        [Theory]
+        [InlineData(1000, true)]
+        [InlineData(2000, false)]
+        public void SuddenLossAtFlatDelayRequiresThroughputEvidenceForEarlyReduction(int bytes, bool reduce)
+        {
+            using RtpRateController sender = new(60000, 1600000, 2500000, 64, new(4096));
+            sender.RecordSent(0, bytes, TimeSpan.Zero);
+            Assert.False(sender.TryUpdate(Report([RtcpTransportStatus.WithDelta(0, 0)]),
+                TimeSpan.FromMilliseconds(50), out _));
+
+            RtcpTransportStatus[] statuses = new RtcpTransportStatus[24];
+            for (ushort i = 1; i <= statuses.Length; i++)
+            {
+                sender.RecordSent(i, bytes, TimeSpan.FromMilliseconds(5 * i));
+                statuses[i - 1] = i % 2 == 0 ? RtcpTransportStatus.WithDelta(i, 40) : RtcpTransportStatus.Missing(i);
+            }
+            Assert.Equal(reduce, sender.TryUpdate(Report(statuses), TimeSpan.FromMilliseconds(170), out RtpRateEstimate estimate));
+            if (reduce)
+            {
+                Assert.Equal(0.48, estimate.LossFraction);
+                Assert.Equal(800000, estimate.DeliveryBitRate);
+                Assert.Equal(TimeSpan.Zero, estimate.QueueGrowth);
+                Assert.Equal(680000, estimate.TargetBitRate);
+            }
+            else
+            {
+                Assert.Equal(1600000, sender.TargetBitRate);
+            }
+        }
+
+        [Fact]
         public void ReorderingCountsAllDeliveredBytesEvenWhenTransitSamplesAreOutOfOrder()
         {
             using RtpRateController sender = new(10000, 800000, 1600000, 6, new(2048));

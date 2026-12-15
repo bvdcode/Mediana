@@ -9,8 +9,9 @@ namespace Mediana.Streaming.Rtp
         private const long ArrivalTicks = 250 * TimeSpan.TicksPerMicrosecond;
         private const double ConfidenceFactor = 3;
         private const int MinimumGroups = 4;
-        private const long ProbeTicks = 100 * TimeSpan.TicksPerMillisecond;
-        private const double RapidGrowthFraction = 0.30;
+        private const long ProbeTicks = 50 * TimeSpan.TicksPerMillisecond;
+        private const long MinimumDelayIncrease = 30 * TimeSpan.TicksPerMillisecond;
+        private const double SevereDeficit = 0.30;
         private long firstSent;
         private uint firstArrival;
         private long groupStart;
@@ -30,6 +31,8 @@ namespace Mediana.Streaming.Rtp
         private long probeArrival;
         private long probeSent;
         private long probeBytes;
+        private long probeLost;
+        private long probeReceived;
         private int probeGroups;
 
         public long Received { get; private set; }
@@ -100,18 +103,20 @@ namespace Mediana.Streaming.Rtp
 
         /// <summary>Track a short interval between feedback messages to detect a sudden
         /// capacity drop even when the full window includes a faster part of the path.</summary>
-        public bool TryMeasureRapidGrowth(int target, out int delivery, out TimeSpan growth)
+        public bool TryMeasureCongestion(int target, out int delivery, out TimeSpan growth)
         {
             delivery = 0;
             growth = default;
             long elapsed = latestArrival - probeArrival;
-            if (!started || (probeBytes != 0 && elapsed < ProbeTicks))
+            if (!started || (probeBytes != 0 && (elapsed < ProbeTicks || groups - probeGroups < MinimumGroups)))
             {
                 return false;
             }
             long change = elapsed - (latestSent - probeSent);
-            bool measured = probeBytes != 0 && groups - probeGroups >= MinimumGroups &&
-                change >= RapidGrowthFraction * elapsed;
+            long losses = Lost - probeLost;
+            bool saturated = losses > 0 && losses >= SevereDeficit * (Received - probeReceived + losses);
+            bool measured = probeBytes != 0 &&
+                (change >= Math.Max(MinimumDelayIncrease, SevereDeficit * elapsed) || saturated);
             if (measured)
             {
                 delivery = DeliveryRate(deliveredBytes - probeBytes, elapsed);
@@ -120,8 +125,10 @@ namespace Mediana.Streaming.Rtp
             probeArrival = latestArrival;
             probeSent = latestSent;
             probeBytes = deliveredBytes;
+            probeLost = Lost;
+            probeReceived = Received;
             probeGroups = groups;
-            return measured && delivery < target * (1 - RapidGrowthFraction);
+            return measured && delivery < target * (1 - SevereDeficit);
         }
 
         /// <summary>Least-squares change in transit time across packet groups. Ignore slopes

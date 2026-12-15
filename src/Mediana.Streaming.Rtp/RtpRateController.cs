@@ -153,11 +153,12 @@ namespace Mediana.Streaming.Rtp
                 {
                     return false;
                 }
-                if (elapsed >= interval.Ticks || (recovering && elapsed >= RecoveryIntervalTicks))
+                bool early = elapsed < interval.Ticks && (!recovering || elapsed < RecoveryIntervalTicks);
+                if (!early)
                 {
                     estimate = new(target, window.DeliveryBitRate, window.Finish(), window.Received, window.Lost);
                 }
-                else if (newTime && window.TryMeasureRapidGrowth(target, out int delivery, out TimeSpan growth))
+                else if (newTime && window.TryMeasureCongestion(target, out int delivery, out TimeSpan growth))
                 {
                     estimate = new(target, delivery, growth, window.Received, window.Lost);
                 }
@@ -165,7 +166,7 @@ namespace Mediana.Streaming.Rtp
                 {
                     return false;
                 }
-                int next = SelectRate(estimate, elapsed);
+                int next = SelectRate(estimate, elapsed, early);
                 if (next < target)
                 {
                     lastReduction = receivedAt.Ticks;
@@ -222,7 +223,7 @@ namespace Mediana.Streaming.Rtp
             }
         }
 
-        private int SelectRate(RtpRateEstimate estimate, long elapsed)
+        private int SelectRate(RtpRateEstimate estimate, long elapsed, bool early)
         {
             double loss = estimate.LossFraction;
             double next = target;
@@ -234,7 +235,7 @@ namespace Mediana.Streaming.Rtp
             bool deficit = loss >= LossHold && estimate.DeliveryBitRate < target * DeliveryMargin;
             bool persistentDeficit = previousDeficit && deficit;
             previousDeficit = deficit;
-            if ((estimate.QueueGrowth > TimeSpan.Zero || persistentDeficit) && estimate.DeliveryBitRate is int delivered)
+            if ((early || estimate.QueueGrowth > TimeSpan.Zero || persistentDeficit) && estimate.DeliveryBitRate is int delivered)
             {
                 congestionRate = Math.Min(target, delivered);
                 next = Math.Min(next, congestionRate * BackoffFactor);

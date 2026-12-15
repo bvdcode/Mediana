@@ -278,8 +278,10 @@ The controller compares changes in send and arrival times across packet
 groups. It estimates delivery from distinct timed arrivals, including reordered
 packets. Untimed feedback contributes loss information only. Late arrivals can
 correct losses until the interval closes. The normal interval defaults to
-500 ms. Rapid queue growth together with a sharp throughput drop can trigger
-an earlier reduction. When both the target and the measured delivery rate
+500 ms. A sharp throughput drop together with rapid queue growth or severe
+packet loss can trigger an earlier reduction. This check spans multiple
+reports when a single report covers too few packet groups. When both the
+target and the measured delivery rate
 clear the last congestion rate, a stable queue and low loss allow faster
 recovery. The controller then checks feedback at intervals of up to 200 ms
 when reports are available. Each increase is capped at 8%. A weak source
