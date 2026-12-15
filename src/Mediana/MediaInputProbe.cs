@@ -44,42 +44,71 @@ namespace Mediana
         public static async ValueTask<(int Read, IByteSource Replay)> ReadAfterId3Async(IByteSource source,
             Memory<byte> prefix, int read, int maxProbeBytes, MediaBufferAllocator allocator, CancellationToken token)
         {
-            if (maxProbeBytes < Id3TagHeader.HeaderBytes)
-            {
-                throw new NotSupportedException("The ID3 header exceeds the configured probe limit.");
-            }
             using WritableMediaBuffer header = allocator.Allocate(Id3TagHeader.HeaderBytes);
-            int headerRead = Math.Min(read, Id3TagHeader.HeaderBytes);
-            prefix[..headerRead].CopyTo(header.Memory);
-            headerRead += await ReadAtOffsetAsync(source, header.Memory[headerRead..], headerRead, token).ConfigureAwait(false);
-            Id3TagHeader tag = Id3TagHeader.Read(header.Memory.Span[..headerRead], maxProbeBytes);
-            if (prefix.Length > maxProbeBytes - tag.EncodedBytes)
+            WritableMediaBuffer? buffered = null;
+            int offset = 0;
+            try
             {
-                throw new NotSupportedException("The signature after the ID3 tag exceeds the configured probe limit.");
+                do
+                {
+                    if (maxProbeBytes - offset < Id3TagHeader.HeaderBytes)
+                    {
+                        throw new NotSupportedException("The ID3 header exceeds the configured probe limit.");
+                    }
+                    int headerRead = Math.Min(read, Id3TagHeader.HeaderBytes);
+                    prefix[..headerRead].CopyTo(header.Memory);
+                    headerRead += await ReadAtOffsetAsync(source, header.Memory[headerRead..], offset + headerRead, token)
+                        .ConfigureAwait(false);
+                    Id3TagHeader tag = Id3TagHeader.Read(header.Memory.Span[..headerRead], maxProbeBytes - offset);
+                    int end = offset + tag.EncodedBytes;
+                    if (prefix.Length > maxProbeBytes - end)
+                    {
+                        throw new NotSupportedException("The signature after the ID3 tag exceeds the configured probe limit.");
+                    }
+                    if (source.Length is long length && end > length)
+                    {
+                        throw new InvalidDataException("The ID3 tag exceeds the input length.");
+                    }
+                    if (source is IRandomAccessByteSource random)
+                    {
+                        read = await ReadAtOffsetAsync(random, prefix, end, token).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        int required = end + prefix.Length;
+                        if (buffered is null || buffered.Memory.Length < required)
+                        {
+                            int capacity = (int)Math.Min(maxProbeBytes, (buffered?.Memory.Length ?? 0) * 2L);
+                            WritableMediaBuffer next = allocator.Allocate(Math.Max(required, capacity));
+                            buffered?.Memory[..offset].CopyTo(next.Memory);
+                            buffered?.Dispose();
+                            buffered = next;
+                        }
+                        header.Memory.CopyTo(buffered.Memory[offset..]);
+                        prefix[..read].CopyTo(buffered.Memory[offset..]);
+                        int consumed = offset + Math.Max(read, headerRead);
+                        consumed += await ReadAsync(source, buffered.Memory[consumed..required], token).ConfigureAwait(false);
+                        if (consumed < end)
+                        {
+                            throw new InvalidDataException("The input ends within its ID3 tag.");
+                        }
+                        read = consumed - end;
+                        buffered.Memory.Slice(end, read).CopyTo(prefix);
+                    }
+                    offset = end;
+                }
+                while (Id3TagHeader.HasSignature(prefix.Span[..read]));
+                if (source is IRandomAccessByteSource indexed)
+                {
+                    return (read, new RandomAccessCursorByteSource(indexed, leaveOpen: true));
+                }
+                using MediaBuffer complete = buffered!.Publish();
+                return (read, new PrefixByteSource(source, complete, offset + read, leaveOpen: true));
             }
-            if (source.Length is long sourceLength && tag.EncodedBytes > sourceLength)
+            finally
             {
-                throw new InvalidDataException("The ID3 tag exceeds the input length.");
+                buffered?.Dispose();
             }
-            if (source is IRandomAccessByteSource random)
-            {
-                int payloadRead = await ReadAtOffsetAsync(random, prefix, tag.EncodedBytes, token).ConfigureAwait(false);
-                return (payloadRead, new RandomAccessCursorByteSource(random, leaveOpen: true));
-            }
-
-            using WritableMediaBuffer buffered = allocator.Allocate(tag.EncodedBytes + prefix.Length);
-            header.Memory.CopyTo(buffered.Memory);
-            prefix[..read].CopyTo(buffered.Memory);
-            int consumed = Math.Max(read, Id3TagHeader.HeaderBytes);
-            consumed += await ReadAsync(source, buffered.Memory[consumed..], token).ConfigureAwait(false);
-            if (consumed < tag.EncodedBytes)
-            {
-                throw new InvalidDataException("The input ends within its ID3 tag.");
-            }
-            int signatureLength = consumed - tag.EncodedBytes;
-            buffered.Memory.Slice(tag.EncodedBytes, signatureLength).CopyTo(prefix);
-            using MediaBuffer complete = buffered.Publish();
-            return (signatureLength, new PrefixByteSource(source, complete, consumed, leaveOpen: true));
         }
     }
 }

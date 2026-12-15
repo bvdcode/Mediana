@@ -7,42 +7,88 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Id3
 {
-    internal class Id3Tag(int encodedBytes, IReadOnlyList<MediaTag> tags, IReadOnlyList<Id3Picture> pictures,
-        MediaBuffer? body) : IDisposable
+    internal class Id3Tag : IDisposable
     {
-        public int EncodedBytes { get; } = encodedBytes;
-        public IReadOnlyList<MediaTag> Tags { get; } = tags;
-        public IReadOnlyList<Id3Picture> Pictures { get; } = pictures;
+        private readonly List<MediaBuffer> images = [];
 
-        public static async ValueTask<Id3Tag> ReadAsync(IByteSource source, Memory<byte> scratch, MediaBufferAllocator allocator,
-            Id3ReadLimits limits, CancellationToken cancellationToken)
+        private Id3Tag(List<MediaTag> tags, List<ContainerPictureInfo> pictures)
         {
-            const int signatureBytesRead = 4;
-            int headerBytes = Id3TagHeader.HeaderBytes;
-            await source.ReadExactlyAsync(scratch[signatureBytesRead..headerBytes], cancellationToken).ConfigureAwait(false);
-            Id3TagHeader header = Id3TagHeader.Read(scratch.Span[..headerBytes], limits.MaximumBytes);
-            using WritableMediaBuffer tagBody = allocator.Allocate(Math.Max(1, header.BodyBytes));
-            await source.ReadExactlyAsync(tagBody.Memory[..header.BodyBytes], cancellationToken).ConfigureAwait(false);
-            (IReadOnlyList<MediaTag> tags, IReadOnlyList<Id3Picture> pictures) =
-                Id3TagParser.Read(tagBody.Memory.Span[..header.BodyBytes], header.Version, header.Flags, limits, cancellationToken);
-            if (header.HasFooter)
+            Tags = tags.AsReadOnly();
+            Pictures = pictures.AsReadOnly();
+        }
+
+        public long EncodedBytes { get; private set; }
+        public IReadOnlyList<MediaTag> Tags { get; }
+        public IReadOnlyList<ContainerPictureInfo> Pictures { get; }
+
+        /// <summary>Consumes consecutive tags, replacing the initial signature in scratch with the same number of payload bytes.</summary>
+        public static async ValueTask<Id3Tag> ReadAsync(IByteSource source, Memory<byte> scratch, int signatureLength,
+            MediaBufferAllocator allocator, Id3ReadLimits limits, CancellationToken cancellationToken)
+        {
+            const int headerBytes = Id3TagHeader.HeaderBytes;
+            List<MediaTag> tags = [];
+            List<ContainerPictureInfo> pictures = [];
+            Id3Tag result = new(tags, pictures);
+            bool complete = false;
+            try
             {
-                await source.ReadExactlyAsync(scratch.Slice(headerBytes, headerBytes), cancellationToken).ConfigureAwait(false);
-                Id3TagHeader.ValidateFooter(scratch.Span[..headerBytes], scratch.Span.Slice(headerBytes, headerBytes));
+                do
+                {
+                    await source.ReadExactlyAsync(scratch[signatureLength..headerBytes], cancellationToken).ConfigureAwait(false);
+                    Id3TagHeader header = Id3TagHeader.Read(scratch.Span[..headerBytes], limits.MaximumBytes);
+                    if (source.Length is long length && header.EncodedBytes > length - result.EncodedBytes)
+                    {
+                        throw new InvalidDataException("The ID3 tag exceeds the input length.");
+                    }
+                    using WritableMediaBuffer body = allocator.Allocate(Math.Max(1, header.BodyBytes));
+                    await source.ReadExactlyAsync(body.Memory[..header.BodyBytes], cancellationToken).ConfigureAwait(false);
+                    if (header.HasFooter)
+                    {
+                        await source.ReadExactlyAsync(scratch.Slice(headerBytes, headerBytes), cancellationToken).ConfigureAwait(false);
+                        Id3TagHeader.ValidateFooter(scratch.Span[..headerBytes], scratch.Span.Slice(headerBytes, headerBytes));
+                    }
+                    (IReadOnlyList<MediaTag> text, IReadOnlyList<Id3Picture> covers, int frames) =
+                        Id3TagParser.Read(body.Memory.Span[..header.BodyBytes], header.Version, header.Flags, limits, cancellationToken);
+                    tags.AddRange(text);
+                    if (covers.Count != 0)
+                    {
+                        using MediaBuffer storage = body.Publish();
+                        foreach (Id3Picture cover in covers)
+                        {
+                            result.images.Add(storage.Slice(cover.Offset, cover.Info.ByteLength));
+                            pictures.Add(cover.Info);
+                        }
+                    }
+                    result.EncodedBytes += header.EncodedBytes;
+                    limits = limits with
+                    {
+                        MaximumBytes = limits.MaximumBytes - header.EncodedBytes,
+                        MaximumFrames = limits.MaximumFrames - frames,
+                        MaximumPictures = limits.MaximumPictures - covers.Count
+                    };
+                    await source.ReadExactlyAsync(scratch[..signatureLength], cancellationToken).ConfigureAwait(false);
+                }
+                while (Id3TagHeader.HasSignature(scratch.Span[..signatureLength]));
+                complete = true;
+                return result;
             }
-            return new Id3Tag(header.EncodedBytes, tags, pictures, pictures.Count == 0 ? null : tagBody.Publish());
+            finally
+            {
+                if (!complete)
+                {
+                    result.Dispose();
+                }
+            }
         }
 
-        public MediaBuffer ReadPicture(int index)
-        {
-            Id3Picture picture = Pictures[index];
-            return (body ?? throw new InvalidOperationException("ID3 picture storage is missing."))
-                .Slice(picture.Offset, picture.Info.ByteLength);
-        }
+        public MediaBuffer ReadPicture(int index) => images[index].Retain();
 
         public void Dispose()
         {
-            body?.Dispose();
+            foreach (MediaBuffer image in images)
+            {
+                image.Dispose();
+            }
             GC.SuppressFinalize(this);
         }
     }
