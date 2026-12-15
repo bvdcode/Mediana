@@ -120,7 +120,7 @@ namespace Mediana.Containers.Matroska
                 aspectRatioDescription: aspectRatio)
             {
                 VideoDimensions = kind == MediaKind.Video && track.Video is
-                    { PixelWidth: > 0 and <= int.MaxValue, PixelHeight: > 0 and <= int.MaxValue } video
+                { PixelWidth: > 0 and <= int.MaxValue, PixelHeight: > 0 and <= int.MaxValue } video
                     ? new((int)video.PixelWidth, (int)video.PixelHeight) : null,
                 DefaultFrameDuration = kind == MediaKind.Video && track.Timing.DefaultDurationNanoseconds is ulong period && period <= long.MaxValue
                     ? new((long)period, MatroskaTrackClock.TimeBase) : null,

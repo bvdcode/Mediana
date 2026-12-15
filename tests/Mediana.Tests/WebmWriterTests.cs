@@ -13,6 +13,7 @@ using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
+using Mediana.Formats.Video;
 using Mediana.IO;
 
 namespace Mediana.Tests
@@ -26,6 +27,7 @@ namespace Mediana.Tests
         [InlineData("Vp8", "motion.webm")]
         [InlineData("Vp8", "altref.webm")]
         [InlineData("Vp9", "main8.webm")]
+        [InlineData("Vp9", "alpha.webm")]
         [InlineData("Vp9", "altref.webm")]
         [InlineData("Av1", "interOrdered.mkv")]
         public async Task CompressedVideoCopyPreservesPayloadAndPresentationTime(string folder, string filename)
@@ -40,6 +42,7 @@ namespace Mediana.Tests
             await using MatroskaReader result = await MatroskaReader.OpenAsync(copy, allocator);
             EncodedStreamInfo stream = Assert.Single(original.Streams);
             EncodedStreamInfo copied = Assert.Single(result.Streams);
+            Assert.Equal(stream.Format, copied.Format);
             Assert.Equal(stream.VideoDimensions, copied.VideoDimensions);
             Assert.Equal(stream.CodecId, copied.CodecId);
             Assert.True(stream.Configuration.Span.SequenceEqual(copied.Configuration.Span));
@@ -52,6 +55,11 @@ namespace Mediana.Tests
                 Assert.True(expected.Data.Span.SequenceEqual(actual.Data.Span));
                 Assert.Equal(expected.PresentationTime, actual.PresentationTime);
                 Assert.Equal(expected.IsKeyFrame, actual.IsKeyFrame);
+                if (expected.TryGetSideData(EncodedAlphaPlane.Kind, out MediaPacketSideDataView alpha))
+                {
+                    Assert.True(actual.TryGetSideData(EncodedAlphaPlane.Kind, out MediaPacketSideDataView actualAlpha));
+                    Assert.True(alpha.Data.Span.SequenceEqual(actualAlpha.Data.Span));
+                }
             }
         }
 

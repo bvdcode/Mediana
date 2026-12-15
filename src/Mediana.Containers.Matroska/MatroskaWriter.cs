@@ -15,7 +15,7 @@ namespace Mediana.Containers.Matroska
         private readonly TimeBase clock;
         private readonly ulong scale;
         private readonly long reorderTicks;
-        private readonly PriorityQueue<(MatroskaMuxFrame Frame, MediaBuffer Data), (long Timestamp, bool Video, long Order)> pending = new();
+        private readonly PriorityQueue<MatroskaQueuedBlock, (long Timestamp, bool Video, long Order)> pending = new();
         private long order;
         private bool started;
         private bool completed;
@@ -59,7 +59,8 @@ namespace Mediana.Containers.Matroska
                     bool video = track is MatroskaMuxVideo;
                     if (tracks.Count == 1)
                     {
-                        await output.WriteAsync(frame, video, packet.Data, cancellationToken).ConfigureAwait(false);
+                        ReadOnlyMemory<byte> alpha = frame.AlphaIndex >= 0 ? packet.GetSideData(frame.AlphaIndex).Data : default;
+                        await output.WriteAsync(frame, video, packet.Data, alpha, cancellationToken).ConfigureAwait(false);
                     }
                     else
                     {
@@ -78,16 +79,16 @@ namespace Mediana.Containers.Matroska
 
         private void Enqueue(MatroskaMuxFrame frame, bool video, MediaPacket packet)
         {
-            MediaBuffer data = packet.RetainData();
+            MatroskaQueuedBlock block = new(frame, packet);
             bool queued = false;
             try
             {
-                pending.Enqueue((frame, data), (frame.Timestamp, video, order++));
+                pending.Enqueue(block, (frame.Timestamp, video, order++));
                 queued = true;
             }
             finally
             {
-                if (!queued) { data.Dispose(); }
+                if (!queued) { block.Dispose(); }
             }
         }
 
@@ -95,12 +96,9 @@ namespace Mediana.Containers.Matroska
         {
             while (pending.TryPeek(out _, out (long Timestamp, bool Video, long Order) priority) && (exclusive is null || priority.Timestamp < exclusive))
             {
-                (MatroskaMuxFrame frame, MediaBuffer data) = pending.Dequeue();
-                using (data)
-                {
-                    token.ThrowIfCancellationRequested();
-                    await output.WriteAsync(frame, priority.Video, data.Memory, token).ConfigureAwait(false);
-                }
+                using MatroskaQueuedBlock block = pending.Dequeue();
+                token.ThrowIfCancellationRequested();
+                await output.WriteAsync(block.Frame, priority.Video, block.Data, block.Alpha, token).ConfigureAwait(false);
             }
         }
 
@@ -171,7 +169,7 @@ namespace Mediana.Containers.Matroska
 
         private void ReleaseStorage()
         {
-            while (pending.TryDequeue(out (MatroskaMuxFrame Frame, MediaBuffer Data) item, out _)) { item.Data.Dispose(); }
+            while (pending.TryDequeue(out MatroskaQueuedBlock item, out _)) { item.Dispose(); }
             output.Dispose();
         }
     }

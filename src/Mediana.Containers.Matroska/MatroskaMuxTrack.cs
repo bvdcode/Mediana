@@ -31,10 +31,10 @@ namespace Mediana.Containers.Matroska
                     }
                     return new MatroskaMuxVideo(number, MatroskaStreamFormats.Ffv1CodecId, stream, ffv1.ExtraData);
                 case (MediaKind.Video, "vp8"):
-                    StreamFormats.Vp8.Require(stream.Format);
+                    if (stream.Format != StreamFormats.Vp8WithAlpha) { StreamFormats.Vp8.Require(stream.Format); }
                     return new MatroskaMuxVideo(number, "V_VP8", stream, default);
                 case (MediaKind.Video, "vp9"):
-                    StreamFormats.Vp9.Require(stream.Format);
+                    if (stream.Format != StreamFormats.Vp9WithAlpha) { StreamFormats.Vp9.Require(stream.Format); }
                     return new MatroskaMuxVideo(number, "V_VP9", stream, default);
                 case (MediaKind.Video, Av1CodecConfigurationRecord.CodecId):
                     StreamFormats.Av1.Require(stream.Format);

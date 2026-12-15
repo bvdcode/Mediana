@@ -13,6 +13,9 @@ namespace Mediana.Containers.Matroska
         private const uint SimpleBlockId = 0xA3;
         private const uint BlockGroupId = 0xA0;
         private const uint BlockId = 0xA1;
+        private const uint BlockAdditionsId = 0x75A1;
+        private const uint BlockMoreId = 0xA6;
+        private const uint BlockAdditionalId = 0xA5;
         private const uint BlockDurationId = 0x9B;
         private const uint ReferenceBlockId = 0xFB;
         private const uint DiscardPaddingId = 0x75A2;
@@ -48,7 +51,8 @@ namespace Mediana.Containers.Matroska
             await destination.WriteAsync(scratch.Memory, token).ConfigureAwait(false);
         }
 
-        internal async ValueTask WriteAsync(MatroskaMuxFrame frame, bool video, ReadOnlyMemory<byte> payload, CancellationToken token)
+        internal async ValueTask WriteAsync(MatroskaMuxFrame frame, bool video, ReadOnlyMemory<byte> payload,
+            ReadOnlyMemory<byte> alpha, CancellationToken token)
         {
             if (frame.Timestamp < lastTimestamp)
             {
@@ -75,21 +79,42 @@ namespace Mediana.Containers.Matroska
                 long relative = destination.Position + ebml.Position - clusterSizeOffset - EbmlOutput.MasterSizeWidth;
                 WriteCue(frame, relative);
             }
-            WriteBlockPrefix(frame, payload.Length);
+            ulong moreBytes = 0;
+            ulong additionsBytes = 0;
+            ulong extraBytes = 0;
+            if (!alpha.IsEmpty)
+            {
+                moreBytes = ElementBytes(BlockAdditionalId, (uint)alpha.Length);
+                additionsBytes = ElementBytes(BlockMoreId, moreBytes);
+                extraBytes = ElementBytes(BlockAdditionsId, additionsBytes);
+            }
+            WriteBlockPrefix(frame, payload.Length, extraBytes);
             await destination.WriteAsync(scratch.Memory, token).ConfigureAwait(false);
             await destination.WriteAsync(payload, token).ConfigureAwait(false);
+            if (!alpha.IsEmpty)
+            {
+                scratch.Clear();
+                ebml.WriteElementHeader(BlockAdditionsId, additionsBytes);
+                ebml.WriteElementHeader(BlockMoreId, moreBytes);
+                ebml.WriteElementHeader(BlockAdditionalId, (uint)alpha.Length);
+                await destination.WriteAsync(scratch.Memory, token).ConfigureAwait(false);
+                await destination.WriteAsync(alpha, token).ConfigureAwait(false);
+            }
             lastTimestamp = frame.Timestamp;
             endNanoseconds = Math.Max(endNanoseconds, frame.EndNanoseconds);
         }
 
-        private void WriteBlockPrefix(MatroskaMuxFrame frame, int packetBytes)
+        private static ulong ElementBytes(uint id, ulong dataSize) =>
+            dataSize + (uint)EbmlOutput.ElementHeaderWidth(id, dataSize);
+
+        private void WriteBlockPrefix(MatroskaMuxFrame frame, int packetBytes, ulong extraBytes)
         {
             int trackBytes = EbmlOutput.SizeWidth((uint)frame.Track);
             ulong blockBytes = (ulong)packetBytes + (uint)trackBytes + 3;
-            bool group = frame.Duration != 0 || frame.DiscardPadding != 0;
+            bool group = frame.Duration != 0 || frame.DiscardPadding != 0 || extraBytes != 0;
             if (group)
             {
-                ulong length = blockBytes + (uint)EbmlOutput.ElementHeaderWidth(BlockId, blockBytes);
+                ulong length = ElementBytes(BlockId, blockBytes) + extraBytes;
                 if (frame.Duration != 0) { length += (uint)EbmlOutput.UnsignedElementWidth(BlockDurationId, (ulong)frame.Duration); }
                 if (!frame.KeyFrame) { length += (uint)EbmlOutput.UnsignedElementWidth(ReferenceBlockId, 0); }
                 if (frame.DiscardPadding != 0)

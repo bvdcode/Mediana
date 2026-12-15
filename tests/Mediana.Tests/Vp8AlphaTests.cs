@@ -58,6 +58,33 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task RemuxedWebmDeclaresAlphaAndSurvivesStrictReopening()
+        {
+            byte[][] frames = await ReadCodedPicturesAsync();
+            byte[] data = Document(false, AlphaBlock(frames[0], 0, 0), AlphaBlock(frames[1], 40, 0, dependent: true));
+            MediaBufferAllocator allocator = new(4 << 20);
+            await using TrackingRandomAccessSource source = new(data);
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new MatroskaReaderFactory())
+                .AddContainerWriter(new WebmWriterFactory()).Build();
+            using MemoryStream output = new();
+            await engine.RemuxAsync(source, output, "webm", allocator);
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            await using TrackingRandomAccessSource copy = new(output.ToArray());
+            MatroskaReadOptions strict = new() { ValidationMode = MediaValidationMode.Strict };
+            await using MatroskaReader reader = await MatroskaReader.OpenAsync(copy, allocator, strict);
+            Assert.Equal(1ul, Assert.Single(reader.Tracks).MaximumBlockAdditionId);
+            Assert.Equal(StreamFormats.Vp8WithAlpha, reader.Streams[0].Format);
+            for (int i = 0; i < frames.Length; i++)
+            {
+                using MediaPacket packet = await reader.ReadPacketAtAsync(0, i);
+                Assert.Equal(i == 0, packet.IsKeyFrame);
+                Assert.True(packet.TryGetSideData(EncodedAlphaPlane.Kind, out MediaPacketSideDataView alpha));
+                Assert.True(alpha.Data.Span.SequenceEqual(frames[i]));
+            }
+        }
+
+        [Fact]
         public async Task CompatibleModeUsesTheDeclaredAlphaMappingWhenTheIdLimitIsUnspecified()
         {
             byte[][] frames = await ReadCodedPicturesAsync();

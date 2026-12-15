@@ -5,6 +5,7 @@ using System.Numerics;
 using Mediana.Core;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
+using Mediana.Formats;
 using Mediana.Formats.Video;
 
 namespace Mediana.Containers.Matroska
@@ -17,6 +18,7 @@ namespace Mediana.Containers.Matroska
         private readonly VideoColorInfo sourceColor;
         private readonly int? bitDepth;
         private readonly long? defaultDuration;
+        private readonly bool hasAlpha;
         private long lastVisible = -1;
         internal bool HasKnownEnd { get; private set; }
 
@@ -34,6 +36,7 @@ namespace Mediana.Containers.Matroska
                 defaultDuration = Nanoseconds(period);
                 if (defaultDuration == 0) { throw new InvalidDataException("The declared frame interval is shorter than one nanosecond."); }
             }
+            hasAlpha = stream.Format == StreamFormats.Vp8WithAlpha || stream.Format == StreamFormats.Vp9WithAlpha;
             VideoFormat? format = stream.VideoFormat;
             sampleAspect = stream.AspectRatioDescription?.Resolve(format?.SampleAspectRatio) ?? format?.SampleAspectRatio;
             sourceColor = format?.Color ?? new();
@@ -43,11 +46,18 @@ namespace Mediana.Containers.Matroska
 
         internal override MatroskaMuxFrame Describe(MediaPacket packet, long start, TimeBase clock)
         {
-            if (packet.SideDataCount != 0)
+            (bool key, bool visible) = Inspect(packet, packet.Data.Span);
+            int alphaIndex = GetAlphaIndex(packet);
+            if (alphaIndex >= 0)
             {
-                throw new NotSupportedException("The Matroska video writer cannot represent this packet's side data.");
+                (bool alphaKey, bool alphaVisible) = Inspect(packet, packet.GetSideData(alphaIndex).Data.Span);
+                if (visible != alphaVisible) { throw new InvalidDataException("Color and alpha visibility must agree."); }
+                key &= alphaKey;
             }
-            (bool key, bool visible) = Inspect(packet);
+            else if (hasAlpha && visible)
+            {
+                throw new InvalidDataException("A visible picture in an alpha track requires an encoded alpha plane.");
+            }
             if (LastTimestamp < 0 && !key)
             {
                 throw new InvalidDataException("The first video packet must be a random access picture.");
@@ -65,7 +75,7 @@ namespace Mediana.Containers.Matroska
                 if (period is long length)
                 {
                     end = checked(start + length);
-                    if (length != defaultDuration)
+                    if (length != defaultDuration || alphaIndex >= 0)
                     {
                         duration = Ticks(end, clock) - Ticks(start, clock);
                         if (duration <= 0) { throw new InvalidDataException("The picture duration is too short for the output clock."); }
@@ -74,15 +84,38 @@ namespace Mediana.Containers.Matroska
                 lastVisible = timestamp;
                 HasKnownEnd = period is not null;
             }
-            return new(Number, timestamp, duration, end, key, !visible);
+            if (!visible && alphaIndex >= 0 && defaultDuration is not null)
+            {
+                throw new NotSupportedException("An invisible alpha block cannot declare a default presentation duration.");
+            }
+            return new(Number, timestamp, duration, end, key, !visible, AlphaIndex: alphaIndex);
         }
 
         private static long Nanoseconds(MediaDuration interval) => new MediaTimestamp(interval.Value, interval.TimeBase)
             .Rescale(MatroskaTrackClock.TimeBase, TimestampRounding.NearestEven).Value;
 
-        private (bool Key, bool Visible) Inspect(MediaPacket packet)
+        private int GetAlphaIndex(MediaPacket packet)
         {
-            ReadOnlySpan<byte> data = packet.Data.Span;
+            int index = -1;
+            for (int i = 0; i < packet.SideDataCount; i++)
+            {
+                MediaPacketSideDataView side = packet.GetSideData(i);
+                bool alpha = side.Kind == EncodedAlphaPlane.Kind || MatroskaBlockAdditional.TryGetId(side.Kind, out ulong id) && id == 1;
+                if (!hasAlpha || !alpha)
+                {
+                    throw new NotSupportedException("The Matroska video writer cannot represent this packet's side data.");
+                }
+                if (index >= 0 && !packet.GetSideData(index).Data.Span.SequenceEqual(side.Data.Span))
+                {
+                    throw new InvalidDataException("The native and codec alpha payloads disagree.");
+                }
+                index = i;
+            }
+            return index;
+        }
+
+        private (bool Key, bool Visible) Inspect(MediaPacket packet, ReadOnlySpan<byte> data)
+        {
             switch (Codec)
             {
                 case MatroskaStreamFormats.Ffv1CodecId:
@@ -116,7 +149,9 @@ namespace Mediana.Containers.Matroska
         internal override void WriteSettings(EbmlOutput ebml, bool webm)
         {
             if (defaultDuration is long period) { ebml.WriteUnsigned(0x23E383, (ulong)period); }
+            if (hasAlpha) { ebml.WriteUnsigned(0x55EE, 1); } // MaxBlockAdditionID.
             int video = ebml.BeginMaster(0xE0);
+            if (hasAlpha) { ebml.WriteUnsigned(0x53C0, 1); } // AlphaMode.
             ebml.WriteUnsigned(0x9A, 2); // Progressive.
             ebml.WriteUnsigned(0xB0, (ulong)dimensions.Width);
             ebml.WriteUnsigned(0xBA, (ulong)dimensions.Height);
