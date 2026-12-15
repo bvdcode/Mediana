@@ -14,19 +14,16 @@ namespace Mediana.Streaming.Rtp
 
         internal int Length => RestartInterval == 0 ? HeaderLength : HeaderLength + RestartLength;
 
-        internal void Write(Span<byte> target, int offset)
+        internal uint Parameters
         {
-            BinaryPrimitives.WriteUInt32BigEndian(target, (uint)offset);
-            target[4] = (byte)(Sampling - 0x21);
-            target[5] = Quality;
-            target[6] = (byte)((Width + 7) / 8);
-            target[7] = (byte)((Height + 7) / 8);
-            if (RestartInterval != 0)
+            get
             {
-                target[4] |= 64;
-                BinaryPrimitives.WriteUInt16BigEndian(target[HeaderLength..], RestartInterval);
-                // RFC 2435 section 3.1.7, fragments need not align with restart intervals.
-                BinaryPrimitives.WriteUInt16BigEndian(target[(HeaderLength + 2)..], ushort.MaxValue);
+                int type = Sampling - 0x21;
+                if (RestartInterval != 0)
+                {
+                    type |= 64;
+                }
+                return (uint)((type << 24) | (Quality << 16) | (((Width + 7) / 8) << 8) | ((Height + 7) / 8));
             }
         }
 

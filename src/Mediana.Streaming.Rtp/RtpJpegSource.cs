@@ -11,7 +11,11 @@ namespace Mediana.Streaming.Rtp
         public RtpJpegFrameHeader Header { get; }
         public ReadOnlySpan<byte> Luma { get; }
         public ReadOnlySpan<byte> Chroma { get; }
-        public ReadOnlySpan<byte> Scan { get; }
+        private readonly ReadOnlySpan<byte> scanWithEndMarker;
+        public int ScanLength => scanWithEndMarker.Length - 2;
+
+        public void CopyScan(int offset, Span<byte> output) =>
+            RtpJpegFragment.Copy(scanWithEndMarker.Slice(offset, output.Length + 1), output);
 
         public RtpJpegSource(ReadOnlySpan<byte> picture)
         {
@@ -73,7 +77,7 @@ namespace Mediana.Streaming.Rtp
                             throw new NotSupportedException("RTP/JPEG requires identical Cb and Cr quantization.");
                         }
                         Header = new(width, height, frame[7], 255, restart);
-                        Scan = ReadScan(picture[position..]);
+                        scanWithEndMarker = ReadScan(picture[position..]);
                         return;
                     case 0xee when segment.Length >= 12 && segment.StartsWith("Adobe"u8) && segment[11] != 1:
                         throw new NotSupportedException("RTP/JPEG requires YCbCr samples.");
@@ -114,7 +118,8 @@ namespace Mediana.Streaming.Rtp
 
         private static ReadOnlySpan<byte> ReadScan(ReadOnlySpan<byte> data)
         {
-            int end = data.IndexOf((ReadOnlySpan<byte>)[0xff, 0xd9]);
+            ReadOnlySpan<byte> eoi = [0xff, 0xd9];
+            int end = data.EndsWith(eoi) ? data.Length - eoi.Length : data.LastIndexOf(eoi);
             if (end <= 0)
             {
                 throw new InvalidDataException("The JPEG picture needs a nonempty scan followed by EOI.");
@@ -127,7 +132,7 @@ namespace Mediana.Streaming.Rtp
             {
                 throw new InvalidDataException("The RTP/JPEG input contains data after the picture.");
             }
-            return data[..end];
+            return data[..(end + 2)];
         }
     }
 }

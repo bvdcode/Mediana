@@ -181,6 +181,33 @@ namespace Mediana.Tests
             Assert.Equal((16, 16), (image.Width, image.Height));
         }
 
+        [Fact]
+        public async Task DetectsEarlyEndMarkersAcrossEveryByteAlignmentAndFragmentBoundary()
+        {
+            byte[] input = await Load("rgb-s2-16x16");
+            int scan = Find(input, 0xda) + 14;
+            byte[] picture = [.. input[..scan], .. new byte[512], 0xff, 0xd9];
+            foreach (int capacity in new[] { 1, 31, 63, 64, 65, 127, 128, 129, 255 })
+            {
+                for (int i = 0; i <= capacity; i++)
+                {
+                    picture[scan + i] = 0xff;
+                    picture[scan + i + 1] = 0xd9;
+                    Assert.Throws<InvalidDataException>(() => WriteTwoFragments(picture, capacity));
+                    picture[scan + i] = 0;
+                    picture[scan + i + 1] = 0;
+                }
+            }
+        }
+
+        private static void WriteTwoFragments(byte[] picture, int capacity)
+        {
+            RtpJpegPacketizer sender = new(picture);
+            Span<byte> payload = stackalloc byte[140 + capacity];
+            sender.TryWritePayload(payload, out _, out _);
+            sender.TryWritePayload(payload, out _, out _);
+        }
+
         private static RtpTrackReceiver CreateReceiver(MediaBufferAllocator allocator, int width, int height)
         {
             RtpPayloadDescription format = new(26, MediaKind.Video, "JPEG", 90000, 1) { Width = width, Height = height };

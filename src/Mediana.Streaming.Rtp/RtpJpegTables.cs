@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Mediana.Formats.Jpeg;
 
 namespace Mediana.Streaming.Rtp
@@ -66,11 +67,8 @@ namespace Mediana.Streaming.Rtp
                 int index = segment[0] & 3;
                 bool ac = (segment[0] & 16) != 0;
                 ReadOnlySpan<byte> counts = segment.Slice(1, 16);
-                int length = 0;
-                foreach (byte count in counts)
-                {
-                    length += count;
-                }
+                Vector128<byte> lengths = MemoryMarshal.Read<Vector128<byte>>(counts);
+                int length = Vector128.Sum(Vector128.WidenLower(lengths) + Vector128.WidenUpper(lengths));
                 if (length is 0 or > 256 || segment.Length - 17 < length)
                 {
                     throw new InvalidDataException("Invalid JPEG Huffman table length.");
