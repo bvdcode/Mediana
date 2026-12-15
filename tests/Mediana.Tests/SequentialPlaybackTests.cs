@@ -2,9 +2,13 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Security.Cryptography;
+using Mediana.Codecs.Aac;
+using Mediana.Codecs.H264;
 using Mediana.Codecs.Mp2;
 using Mediana.Codecs.Mpeg2;
+using Mediana.Codecs.Pcm;
 using Mediana.Containers;
+using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Audio;
@@ -52,6 +56,47 @@ namespace Mediana.Tests
             await session.DisposeAsync();
             Assert.Equal(0, session.AllocatedBufferBytes);
             Assert.False(input.IsDisposed);
+        }
+
+        [Theory]
+        [InlineData("movie-two-audio.mkv", 1, 30)]
+        [InlineData("movie-two-audio.mkv", 2, 30)]
+        [InlineData("mpeg2-pcm.mkv", 1, 12)]
+        public async Task ForwardMatroskaPreservesSelectedTrackAndDiscardsUnselectedAudio(string name, int audioIndex, int pictures)
+        {
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new MatroskaReaderFactory())
+                .AddVideoDecoder(new H264DecoderFactory()).AddVideoDecoder(new Mpeg2DecoderFactory())
+                .AddAudioDecoder(new AacDecoderFactory()).AddAudioDecoder(new PcmDecoderFactory()).Build();
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", name));
+            PlaybackOptions options = new() { AudioStreamIndex = audioIndex };
+            await using TrackingRandomAccessSource file = new(bytes);
+            await using ShortReadSource input = new(bytes, 413);
+            await using PlaybackSession reference = await engine.OpenPlaybackAsync(file, options);
+            await using PlaybackSession session = await engine.OpenPlaybackAsync(input, options);
+            Assert.False(session.CanSeek);
+            List<(TimeSpan Time, int Track, string Digest)> actual = [];
+            List<(TimeSpan Time, int Track, string Digest)> expected = [];
+            await session.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) => Record(frame, actual));
+            await reference.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) => Record(frame, expected));
+            Assert.Equal(pictures, expected.Count(item => item.Track == 0));
+            Assert.Contains(expected, item => item.Track == audioIndex);
+            Assert.Equal(expected.Where(item => item.Track == audioIndex), actual.Where(item => item.Track == audioIndex));
+            Assert.Equal(expected.Where(item => item.Track == 0).Select(item => item.Digest),
+                actual.Where(item => item.Track == 0).Select(item => item.Digest));
+            int[] storedMilliseconds = name switch
+            {
+                "movie-two-audio.mkv" => [0, 42, 83, 125, 167, 209, 250, 292, 334, 375, 417, 459, 501, 542, 584,
+                    626, 667, 709, 751, 792, 834, 876, 918, 959, 1001, 1043, 1084, 1126, 1168, 1210],
+                "mpeg2-pcm.mkv" => [0, 40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440],
+                _ => throw new ArgumentOutOfRangeException(nameof(name))
+            };
+            Assert.Equal(storedMilliseconds.Select(ms => TimeSpan.FromMilliseconds(ms)),
+                actual.Where(item => item.Track == 0).Select(item => item.Time));
+            Assert.All(actual, item => Assert.True(item.Track == 0 || item.Track == audioIndex));
+            Assert.Equal(actual.OrderBy(item => item.Time), actual);
+            Assert.True(session.HasEnded);
+            await session.DisposeAsync();
+            Assert.Equal(0, session.AllocatedBufferBytes);
         }
 
         [Fact]
