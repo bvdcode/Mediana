@@ -5,11 +5,11 @@ namespace Mediana.Codecs.Vp8
 {
     internal static class Vp8Transform
     {
-        private const float Cosine = 1.306562965f;
-        private const float Sine = 0.541196100f;
+        internal const float Cosine = 1.306562965f;
+        internal const float Sine = 0.541196100f;
 
         internal static void Quantize(ReadOnlySpan<byte> source, int offset, int stride, ReadOnlySpan<byte> prediction,
-            int dc, int ac, Span<short> quantized, Span<int> dequantized)
+            int dc, int ac, Span<short> quantized, Span<int> dequantized, float zeroBin = 0.5f)
         {
             Span<float> horizontal = stackalloc float[16];
             Span<float> transformed = stackalloc float[16];
@@ -30,7 +30,8 @@ namespace Mediana.Codecs.Vp8
             for (int index = 0; index < 16; index++)
             {
                 int step = index == 0 ? dc : ac;
-                int value = (int)MathF.Round(transformed[index] / (2 * step), MidpointRounding.AwayFromZero);
+                float scaled = transformed[index] / (2 * step);
+                int value = MathF.Abs(scaled) < zeroBin ? 0 : (int)MathF.Round(scaled, MidpointRounding.AwayFromZero);
                 quantized[index] = checked((short)value);
                 dequantized[index] = value * step;
             }
@@ -104,6 +105,46 @@ namespace Mediana.Codecs.Vp8
             destination[offset + stride] = evenDifference + oddDifference;
             destination[offset + 2 * stride] = evenDifference - oddDifference;
             destination[offset + 3 * stride] = evenSum - oddSum;
+        }
+
+        internal static void InverseWalsh(ReadOnlySpan<int> input, Span<int> output)
+        {
+            Walsh(input, output);
+            for (int index = 0; index < 16; index++)
+            {
+                output[index] = (output[index] + 3) >> 3;
+            }
+        }
+
+        internal static void QuantizeWalsh(Span<int> dc, int stepDc, int stepAc, Span<short> coefficients)
+        {
+            Span<int> values = stackalloc int[16];
+            Walsh(dc, values);
+            for (int index = 0; index < 16; index++)
+            {
+                int step = index == 0 ? stepDc : stepAc;
+                int level = (values[index] + Math.Sign(values[index]) * step) / (2 * step);
+                coefficients[index] = (short)level;
+                values[index] = level * step;
+            }
+            InverseWalsh(values, dc);
+        }
+
+        private static void Walsh(ReadOnlySpan<int> input, Span<int> output)
+        {
+            Span<int> temporary = stackalloc int[16];
+            for (int x = 0; x < 4; x++)
+            {
+                int a = input[x] + input[x + 12], b = input[x + 4] + input[x + 8], c = input[x + 4] - input[x + 8], d = input[x] - input[x + 12];
+                temporary[x] = a + b; temporary[x + 4] = c + d; temporary[x + 8] = a - b; temporary[x + 12] = d - c;
+            }
+            for (int y = 0; y < 4; y++)
+            {
+                int offset = y * 4, a = temporary[offset] + temporary[offset + 3], b = temporary[offset + 1] + temporary[offset + 2];
+                int c = temporary[offset + 1] - temporary[offset + 2], d = temporary[offset] - temporary[offset + 3];
+                output[offset] = (a + b); output[offset + 1] = (c + d);
+                output[offset + 2] = (a - b); output[offset + 3] = (d - c);
+            }
         }
     }
 }

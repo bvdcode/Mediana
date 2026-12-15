@@ -8,7 +8,7 @@ using Mediana.Core.Video;
 
 namespace Mediana.Codecs.Mpeg2
 {
-    internal class Mpeg2VideoDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator, bool mpeg1 = false)
+    internal class Mpeg2VideoDecoder(EncodedStreamInfo stream, MediaBufferAllocator allocator, bool mpeg1, bool assumeNoBFrames)
         : IMediaCodec<MediaPacket, VideoFrame>
     {
         private Mpeg2Sequence? sequence;
@@ -17,10 +17,14 @@ namespace Mediana.Codecs.Mpeg2
         private VideoFrame? output;
         private Mpeg2PendingField? pendingField;
         private MediaTimestamp? nextTime = stream.PresentationOrigin;
+        private bool referencePending;
         private bool complete;
         private bool restarting;
         private bool disposed;
         private bool faulted;
+
+        private bool LowDelay => assumeNoBFrames || sequence?.LowDelay is true;
+        private bool ReferenceReady => referencePending && (complete || LowDelay);
 
         public CodecInputStatus TrySend(MediaPacket input, CancellationToken cancellationToken = default)
         {
@@ -32,23 +36,33 @@ namespace Mediana.Codecs.Mpeg2
             {
                 throw new InvalidDataException("The MPEG video picture belongs to another stream.");
             }
-            if (output is not null)
+            if (output is not null || ReferenceReady)
             {
                 return CodecInputStatus.OutputRequired;
             }
-            if (restarting && past is null && future?.Timestamp is MediaTimestamp reference &&
+            if (restarting && !LowDelay && past is null && future?.Timestamp is MediaTimestamp reference &&
                 input.PresentationTime is MediaTimestamp time && time.CompareTo(reference) < 0 &&
                 Mpeg2StartCodes.IsBidirectionalPicture(input.Data.Span))
             {
                 return CodecInputStatus.Accepted;
             }
             bool succeeded = false;
-            VideoFrame? frame;
-            Mpeg2PictureKind kind;
             try
             {
-                frame = DecodePicture(input, cancellationToken, out kind);
+                VideoFrame? frame = DecodePicture(input, cancellationToken, out Mpeg2PictureKind kind);
+                if (frame is not null)
+                {
+                    if (kind == Mpeg2PictureKind.Bidirectional)
+                    {
+                        using (frame) { Emit(frame); }
+                    }
+                    else
+                    {
+                        StoreReference(frame);
+                    }
+                }
                 succeeded = true;
+                return CodecInputStatus.Accepted;
             }
             finally
             {
@@ -58,45 +72,45 @@ namespace Mediana.Codecs.Mpeg2
                     ReleasePictures();
                 }
             }
-            if (frame is null) { return CodecInputStatus.Accepted; }
-            if (kind == Mpeg2PictureKind.Bidirectional)
+        }
+
+        private void StoreReference(VideoFrame frame)
+        {
+            past?.Dispose();
+            past = future;
+            future = frame;
+            if (past is not null)
             {
-                using (frame)
-                {
-                    Emit(frame);
-                }
+                if (referencePending) { Emit(past); }
+                restarting = false;
             }
-            else
+            referencePending = true;
+            if (LowDelay)
             {
                 past?.Dispose();
-                past = future;
-                future = frame;
-                if (past is not null)
-                {
-                    Emit(past);
-                    restarting = false;
-                }
+                past = null;
+                restarting = false;
             }
-            return CodecInputStatus.Accepted;
         }
 
         public CodecOutput<VideoFrame> Receive(CancellationToken cancellationToken = default)
         {
             RequireActive();
             cancellationToken.ThrowIfCancellationRequested();
-            if (output is null && complete)
+            if (output is null && complete && pendingField is not null)
             {
-                if (pendingField is not null)
-                {
-                    faulted = true;
-                    ReleasePictures();
-                    throw new InvalidDataException("The MPEG-2 stream ends before the complementary field.");
-                }
-                if (future is VideoFrame final)
-                {
-                    future = null;
-                    using (final) { Emit(final); }
-                }
+                faulted = true;
+                ReleasePictures();
+                throw new InvalidDataException("The MPEG-2 stream ends before the complementary field.");
+            }
+            if (output is null && ReferenceReady && future is VideoFrame reference)
+            {
+                Emit(reference);
+                referencePending = false;
+            }
+            if (complete && !referencePending)
+            {
+                ReleaseReferences();
             }
             if (output is VideoFrame frame)
             {
@@ -138,11 +152,18 @@ namespace Mediana.Codecs.Mpeg2
         private void ReleasePictures()
         {
             output?.Dispose();
-            past?.Dispose();
-            future?.Dispose();
+            output = null;
+            ReleaseReferences();
             pendingField?.Surface.Dispose();
             pendingField = null;
-            output = past = future = null;
+        }
+
+        private void ReleaseReferences()
+        {
+            past?.Dispose();
+            future?.Dispose();
+            past = future = null;
+            referencePending = false;
         }
 
         private VideoFrame? DecodePicture(MediaPacket packet, CancellationToken token, out Mpeg2PictureKind kind)
@@ -168,6 +189,10 @@ namespace Mediana.Codecs.Mpeg2
                             throw new InvalidDataException("An MPEG-2 GOP begins between paired fields.");
                         case 0x00 when picture is null:
                             picture = Mpeg2PictureHeader.Read(payload, mpeg1);
+                            if (LowDelay && picture.Kind == Mpeg2PictureKind.Bidirectional)
+                            {
+                                throw new InvalidDataException("A low-delay MPEG video stream cannot contain B pictures.");
+                            }
                             break;
                         case 0xb5 when !mpeg1 && nextMacroblock == 0:
                             ReadExtension(payload, picture);

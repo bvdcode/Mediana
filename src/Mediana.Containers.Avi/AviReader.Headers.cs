@@ -17,7 +17,7 @@ namespace Mediana.Containers.Avi
 {
     public partial class AviReader
     {
-        private async ValueTask InitializeAsync(ContainerStreamSelection? selection, CancellationToken cancellationToken)
+        private async ValueTask InitializeAsync(ContainerStreamSelection? selection, CancellationToken cancellationToken, bool declarationsOnly = false)
         {
             sourceLength = source.Length ?? throw new NotSupportedException("AVI indexing requires a known source length.");
             uint? declaredStreams = null;
@@ -73,40 +73,36 @@ namespace Mediana.Containers.Avi
             {
                 ApplySelection(selection);
             }
-            bool indexed = false;
-            foreach (AviTrack track in tracks)
+            if (!declarationsOnly)
             {
-                if (track.IndexPackets && track.Index is AviChunk index)
-                {
-                    indexed = true;
-                    await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
-                }
+                await ReadIndexesAsync(cancellationToken).ConfigureAwait(false);
+                await ConfigureTracksAsync(cancellationToken).ConfigureAwait(false);
             }
-            foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
-            {
-                indexed = true;
-                await ReadOldIndexAsync(index, movie, firstChild, cancellationToken).ConfigureAwait(false);
-            }
-            if (!indexed)
-            {
-                foreach (AviChunk movie in movies)
-                {
-                    await ScanMovieAsync(movie.Data + 4, movie.End, 0, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            List<EncodedStreamInfo> streams = new(tracks.Count);
-            List<ContainerStreamInfo> metadata = new(tracks.Count);
+            PublishMetadata(declaredDuration, declarationsOnly);
+        }
+
+        private async ValueTask ConfigureTracksAsync(CancellationToken cancellationToken)
+        {
             foreach (AviTrack track in tracks)
             {
                 if (track.IndexPackets)
                 {
                     await ConfigurePacketIndexAsync(track, cancellationToken).ConfigureAwait(false);
                 }
+            }
+        }
+
+        private void PublishMetadata(MediaDuration? declaredDuration, bool declarationsOnly = false)
+        {
+            List<EncodedStreamInfo> streams = new(tracks.Count);
+            List<ContainerStreamInfo> metadata = new(tracks.Count);
+            foreach (AviTrack track in tracks)
+            {
                 TimeBase clock = track.Stream.TimeBase;
                 streams.Add(track.Stream);
                 FrameRate? rate = null;
                 if (track.Stream.Kind == MediaKind.Video) { rate = new(clock.Denominator, clock.Numerator); }
-                ContainerPacketIndexInfo? packetIndex = track.IndexPackets
+                ContainerPacketIndexInfo? packetIndex = !declarationsOnly && track.IndexPackets
                     ? new(track.Packets.Count, track.PayloadBytes, new(track.Time - track.Start, clock)) : null;
                 metadata.Add(new(track.Stream.StreamIndex, track.DeclaredDuration, packetIndex: packetIndex, averageFrameRate: rate));
             }
@@ -135,7 +131,7 @@ namespace Mediana.Containers.Avi
                     await ReadVisualClocksAsync(track, cancellationToken).ConfigureAwait(false);
                     break;
                 case "h264":
-                    AviAvcIndexBuilder builder = new(source, allocator, track);
+                    AviAvcIndexBuilder builder = new(source, allocator, track, options.CoalesceAvcHeaders);
                     await builder.BuildAsync(cancellationToken).ConfigureAwait(false);
                     break;
                 case Mp3FrameHeader.CodecId:
@@ -146,6 +142,7 @@ namespace Mediana.Containers.Avi
 
         private async ValueTask<(uint Streams, MediaDuration? Duration)> ReadHeadersAsync(AviChunk header, CancellationToken cancellationToken)
         {
+            await ReadHeaderPrefixAsync(header, HeaderPrefixBytes, cancellationToken).ConfigureAwait(false);
             uint? streams = null;
             MediaDuration? duration = null;
             for (long offset = header.Data + 4; offset < header.End;)
@@ -153,8 +150,8 @@ namespace Mediana.Containers.Avi
                 AviChunk chunk = await ReadChunkAsync(offset, header.End, cancellationToken).ConfigureAwait(false);
                 if (chunk.Id == 0x68697661)
                 {
-                    if (streams is not null || chunk.Length < 56) { throw new InvalidDataException("The AVI main header is duplicated or truncated."); }
-                    await source.ReadExactlyAtAsync(chunk.Data, scratch.Memory[..56], cancellationToken).ConfigureAwait(false);
+                    if (streams is not null || chunk.Length < MainHeaderBytes) { throw new InvalidDataException("The AVI main header is duplicated or truncated."); }
+                    await ReadHeaderAsync(chunk.Data, scratch.Memory[..MainHeaderBytes], cancellationToken).ConfigureAwait(false);
                     uint microseconds = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span);
                     uint frames = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[16..]);
                     streams = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[24..]);
@@ -168,11 +165,16 @@ namespace Mediana.Containers.Avi
                 }
                 offset = chunk.Next;
             }
+            headerPrefix = default;
             return (streams ?? throw new InvalidDataException("The AVI main header is missing."), duration);
         }
 
         private async ValueTask ReadTrackAsync(AviChunk list, CancellationToken cancellationToken)
         {
+            if (CachedHeader(list.Data + ListTypeBytes, 1).IsEmpty)
+            {
+                await ReadHeaderPrefixAsync(list, TrackPrefixBytes, cancellationToken).ConfigureAwait(false);
+            }
             AviChunk? header = null;
             AviChunk? format = null;
             AviChunk? index = null;
@@ -201,11 +203,11 @@ namespace Mediana.Containers.Avi
                 }
                 offset = chunk.Next;
             }
-            if (header is null || format is null || header.Value.Length < 56 || format.Value.Length > int.MaxValue || format.Value.Length == 0)
+            if (header is null || format is null || header.Value.Length < StreamHeaderBytes || format.Value.Length > int.MaxValue || format.Value.Length == 0)
             {
                 throw new InvalidDataException("An AVI stream requires a complete stream header and format.");
             }
-            await source.ReadExactlyAtAsync(header.Value.Data, scratch.Memory[..56], cancellationToken).ConfigureAwait(false);
+            await ReadHeaderAsync(header.Value.Data, scratch.Memory[..StreamHeaderBytes], cancellationToken).ConfigureAwait(false);
             uint type = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span);
             uint scale = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[20..]);
             uint rate = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[24..]);
@@ -220,9 +222,15 @@ namespace Mediana.Containers.Avi
             TimeBase clock = new((int)(scale / a), (int)(rate / a));
             VideoAspectRatioDescription? aspectRatio = type == 0x73646976 && videoProperties is AviChunk properties
                 ? await ReadAspectRatioAsync(properties, cancellationToken).ConfigureAwait(false) : null;
-            using WritableMediaBuffer storage = allocator.Allocate((int)format.Value.Length);
-            await source.ReadExactlyAtAsync(format.Value.Data, storage.Memory, cancellationToken).ConfigureAwait(false);
-            EncodedStreamInfo stream = CreateStream(type, sampleSize, clock, length, storage.Span, aspectRatio);
+            int formatSize = (int)format.Value.Length;
+            ReadOnlyMemory<byte> bytes = CachedHeader(format.Value.Data, formatSize);
+            using WritableMediaBuffer? storage = bytes.Length == formatSize ? null : allocator.AllocateForOverwrite(formatSize);
+            if (storage is not null)
+            {
+                await ReadHeaderAsync(format.Value.Data, storage.Memory, cancellationToken).ConfigureAwait(false);
+                bytes = storage.Memory;
+            }
+            EncodedStreamInfo stream = CreateStream(type, sampleSize, clock, length, bytes.Span, aspectRatio);
             AviTrack track = new(stream, sampleSize, start, length, new(allocator)) { Index = index };
             bool added = false;
             try { tracks.Add(track); added = true; }
@@ -236,7 +244,7 @@ namespace Mediana.Containers.Avi
             {
                 throw new InvalidDataException("An AVI video properties header is truncated.");
             }
-            await source.ReadExactlyAtAsync(chunk.Data, scratch.Memory[..propertiesSize], cancellationToken).ConfigureAwait(false);
+            await ReadHeaderAsync(chunk.Data, scratch.Memory[..propertiesSize], cancellationToken).ConfigureAwait(false);
             uint display = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[20..]);
             uint width = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[24..]);
             uint height = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[28..]);

@@ -16,6 +16,6 @@ namespace Mediana.Formats.Video
         {
         }
 
-        public H264PictureLayout Layout => new(Sequence, Structure);
+        public bool IsField => H264PictureLayout.IsFieldPicture(Sequence, Structure);
     }
 }

@@ -666,3 +666,11 @@ vc3-decode-fate-dnxhr-cid1271-12bit,mov;dnxhr,decode,"Decode all 1 pictures from
 vc3-decode-fate-dnxhr444-cid1270,mov;dnxhr,decode,"Decode all 1 pictures from FATE dnxhr444_cid1270.mov, 10-bit GBR to EOF",FFmpeg 6.1.1 VC-3,ordinary,results/2026-12-14-vc3/README.md
 vc3-decode-archive-dnxhr444-10,mov;dnxhr,decode,"Decode all 2 pictures from FFmpeg Samples 8157, DCI 4K DNxHR 444 10-bit MOV to EOF",FFmpeg 6.1.1 VC-3,ordinary,results/2026-12-14-vc3/README.md
 vc3-decode-archive-dnxhr444-12,mov;dnxhr,decode,"Decode all 2 pictures from FFmpeg Samples 8157, DCI 4K DNxHR 444 12-bit MOV to EOF",FFmpeg 6.1.1 VC-3,ordinary,results/2026-12-14-vc3/README.md
+vp8-packets-static,vp8,encode,"Still 640x352 at matched PSNR, 32 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md
+vp8-packets-photo,vp8,encode,"Camera 640x352 at matched PSNR, 32 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md
+vp8-packets-pan,vp8,encode,"Pan 640x352 at matched PSNR, 32 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md
+vp8-packets-noise,vp8,encode,"Noise 352x288 at matched PSNR, 32 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md
+vp8-packets-chart,vp8,encode,"Chart 512x288 at matched PSNR, 32 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md
+vp8-packets-hd,vp8,encode,"Camera 1280x720 at matched PSNR, 32 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md
+vp8-packets-video,vp8,encode,"Frame rate fixture 1280x720 at matched PSNR, 36 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md
+vp8-packets-split,vp8,encode,"Split fixture 160x96 at matched PSNR, 40 preloaded I420 frames to VP8 packets and SHA-256",SIPSorcery.VP8 10.0.22,ordinary,results/2026-12-15-vp8-encode/README.md

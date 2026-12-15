@@ -18,9 +18,7 @@ namespace Mediana.Containers.Matroska
         private readonly Dictionary<ulong, int> trackNumbers;
         private readonly MatroskaIndexOptions options;
         private readonly MatroskaIndexBudget budget;
-        private int missingBlockDurations;
-        private int misplacedKeyFrameFlags;
-        private int recoveredAlphaAdditionLimits;
+        private readonly MatroskaBlockRules rules;
         private bool complete;
         private bool disposed;
 
@@ -30,6 +28,7 @@ namespace Mediana.Containers.Matroska
             ArgumentNullException.ThrowIfNull(tracks);
             options.Validate();
             this.options = options;
+            rules = new(options);
             budget = new(allocator, options.MaximumIndexBytes);
             blocks = new(budget);
             clusters = new(budget);
@@ -48,6 +47,8 @@ namespace Mediana.Containers.Matroska
                 this.tracks[index] = new(track, budget);
             }
         }
+
+        internal bool HasBlockDurations { get; private set; }
 
         public int BlockCount { get { EnsureReadable(); return blocks.Count; } }
         public int ClusterCount { get { EnsureReadable(); return clusters.Count; } }
@@ -101,32 +102,7 @@ namespace Mediana.Containers.Matroska
                 throw new InvalidDataException("A Matroska block references an undeclared track number.");
             }
             MatroskaTrackIndex track = tracks[streamIndex];
-            if (header.FrameCount > options.MaximumPacketsPerTrack - track.PacketCount)
-            {
-                throw new NotSupportedException("Matroska exceeds the configured per-track packet count.");
-            }
-            if (!track.Track.Flags.Lacing && header.Lacing != MatroskaLacingMode.None)
-            {
-                throw new InvalidDataException("A Matroska block uses lacing forbidden by its track.");
-            }
-            if (!header.IsSimpleBlock && (header.Flags & 0x80) != 0)
-            {
-                misplacedKeyFrameFlags++;
-            }
-            if (!header.IsSimpleBlock && track.Track.Timing.DefaultDurationNanoseconds is not null && extra.DurationTicks is null)
-            {
-                if (!options.ValidationMode.AllowsRecovery())
-                {
-                    throw new InvalidDataException("A Matroska BlockGroup with a track DefaultDuration requires BlockDuration.");
-                }
-                missingBlockDurations++;
-            }
-            if (extra.BlockAdditions is not null && track.BlockAdditionLimit == 0 &&
-                track.Track.Video?.AlphaMode == 1 && options.ValidationMode.AllowsRecovery())
-            {
-                track.BlockAdditionLimit = 1;
-                recoveredAlphaAdditionLimits++;
-            }
+            track.BlockAdditionLimit = rules.Validate(track.Track, track.PacketCount, track.BlockAdditionLimit, header, extra);
             long end = block.EndOffset ?? throw new InvalidDataException("An indexed Matroska block requires a known extent.");
             long payloadBytes = end - header.PayloadOffset;
             if (payloadBytes < 0)
@@ -136,6 +112,7 @@ namespace Mediana.Containers.Matroska
             int extensionIndex = -1;
             if (extra.HasValues)
             {
+                HasBlockDurations |= extra.DurationTicks.HasValue;
                 extensionIndex = extensions.Count;
                 extensions.Add(extra);
             }
@@ -161,18 +138,7 @@ namespace Mediana.Containers.Matroska
         internal void Complete()
         {
             EnsureBuilding();
-            if (missingBlockDurations != 0)
-            {
-                options.WarningHandler?.Invoke($"Accepted {missingBlockDurations} Matroska BlockGroup entries without BlockDuration on tracks that declare DefaultDuration.");
-            }
-            if (misplacedKeyFrameFlags != 0)
-            {
-                options.WarningHandler?.Invoke($"Ignored a SimpleBlock key-frame flag on {misplacedKeyFrameFlags} Matroska BlockGroup blocks. BlockGroup references determine whether the packets can be used for seeking.");
-            }
-            if (recoveredAlphaAdditionLimits != 0)
-            {
-                options.WarningHandler?.Invoke($"Accepted Matroska BlockAddID 1 for alpha tracks without a positive MaxBlockAdditionID ({recoveredAlphaAdditionLimits} affected).");
-            }
+            rules.ReportWarnings();
             complete = true;
         }
 
@@ -260,22 +226,6 @@ namespace Mediana.Containers.Matroska
             }
             MatroskaTrackBlock location = track.Blocks.Get(low);
             return new(location.BlockIndex, checked((int)(packetIndex - location.FirstPacketIndex)));
-        }
-
-        internal long GetPacketIndex(MatroskaPacketAddress address)
-        {
-            MatroskaIndexedBlock block = GetBlock(address.BlockIndex);
-            ArgumentOutOfRangeException.ThrowIfNegative(address.FrameIndex);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(address.FrameIndex, block.FrameCount);
-            MatroskaTrackIndex track = tracks[block.StreamIndex];
-            int low = 0, high = track.Blocks.Count;
-            while (low + 1 < high)
-            {
-                int middle = low + (high - low) / 2;
-                if (track.Blocks.Get(middle).BlockIndex <= address.BlockIndex) { low = middle; }
-                else { high = middle; }
-            }
-            return checked(track.Blocks.Get(low).FirstPacketIndex + address.FrameIndex);
         }
 
         private MatroskaTrackIndex GetTrack(int streamIndex)

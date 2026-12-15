@@ -9,7 +9,7 @@ namespace Mediana.Containers.Id3
 {
     internal static class Id3TagParser
     {
-        public static (IReadOnlyList<MediaTag> Tags, IReadOnlyList<Id3Picture> Pictures) Read(
+        public static (IReadOnlyList<MediaTag> Tags, IReadOnlyList<Id3Picture> Pictures, int Frames) Read(
             Span<byte> data, int version, int flags, Id3ReadLimits limits,
             CancellationToken cancellationToken)
         {
@@ -98,7 +98,7 @@ namespace Mediana.Containers.Id3
             {
                 throw new InvalidDataException("The ID3 tag contains no frames or disagrees with its declared padding size.");
             }
-            return (text.AsReadOnly(), pictures.AsReadOnly());
+            return (text.AsReadOnly(), pictures.AsReadOnly(), frames);
         }
 
         private static (int Offset, int Length) PrepareFrame(Span<byte> body, int version, int tagFlags, int flags,

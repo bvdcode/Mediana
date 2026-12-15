@@ -39,7 +39,7 @@ namespace Mediana.Codecs.H264
             motionX = 0;
             motionY = 0;
             ReadOnlySpan<byte> luma = reference.ReadPlane(0)[(position.Y * reference.Width + position.X)..];
-            initialLumaDifference = H264SampleDifference.Sum16x16(source[..256], luma, reference.Width, int.MaxValue);
+            initialLumaDifference = BlockDifference.Sum16x16(source[..256], luma, reference.Width, int.MaxValue);
             best = initialLumaDifference + H264ChromaDifference.Sum8x8(reference, position.X, position.Y, 0, 0, source[256..], int.MaxValue);
             bestVectorBits = VectorBits(-predicted.X, -predicted.Y);
             bestCost = best + motionBitWeight * bestVectorBits;
@@ -324,7 +324,7 @@ namespace Mediana.Codecs.H264
                 if (((nextX | nextY) & 3) == 0)
                 {
                     int start = checked(((int)y + interpolation.Range + 2) * interpolation.SampleStride + (int)x + interpolation.Range + 2);
-                    Compare(nextX, nextY, H264SampleDifference.Sum16x16(source[..256], interpolation.Samples[start..], interpolation.SampleStride, bestCost));
+                    Compare(nextX, nextY, BlockDifference.Sum16x16(source[..256], interpolation.Samples[start..], interpolation.SampleStride, bestCost));
                     return;
                 }
                 H264LumaNeighborhood block = new(interpolation, (int)x, (int)y);
@@ -335,7 +335,7 @@ namespace Mediana.Codecs.H264
             if (((nextX | nextY) & 3) == 0 && x >= 0 && x <= reference.Width - 16 && y >= 0 && y <= reference.Height - 16)
             {
                 ReadOnlySpan<byte> luma = reference.ReadPlane(0).Slice((int)y * reference.Width + (int)x, 15 * reference.Width + 16);
-                Compare(nextX, nextY, H264SampleDifference.Sum16x16(source[..256], luma, reference.Width, bestCost));
+                Compare(nextX, nextY, BlockDifference.Sum16x16(source[..256], luma, reference.Width, bestCost));
                 return;
             }
             EvaluateUncached(nextX, nextY);
@@ -345,7 +345,7 @@ namespace Mediana.Codecs.H264
         {
             Span<byte> candidate = stackalloc byte[256];
             H264PredictionBlock.Read(reference, 0, position.X, position.Y, 16, 16, nextX, nextY, candidate);
-            Compare(nextX, nextY, H264SampleDifference.Sum16x16(source[..256], candidate, 16, bestCost));
+            Compare(nextX, nextY, BlockDifference.Sum16x16(source[..256], candidate, 16, bestCost));
         }
 
         private void Compare(int nextX, int nextY, int difference)

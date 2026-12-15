@@ -16,6 +16,53 @@ namespace Mediana.Processing.Audio
         private const float Scale16 = 1f / 32768;
         private const float Scale32 = 1f / 2147483648;
 
+        internal static void Interleave(AudioFrame? left, int leftOffset, AudioFrame? right, int rightOffset,
+            Span<byte> destination, CancellationToken token)
+        {
+            Span<float> output = MemoryMarshal.Cast<byte, float>(destination);
+            int length = output.Length / 2;
+            int i = 0;
+            if (Vector128.IsHardwareAccelerated && length >= Vector256<float>.Count)
+            {
+                ReadOnlySpan<byte> a = left is null ? default : left.GetPlane(0).Span;
+                ReadOnlySpan<byte> b = right is null ? default : right.GetPlane(0).Span;
+                Vector256<int> order = Vector256.Create(0, 4, 1, 5, 2, 6, 3, 7);
+                for (; i <= length - Vector256<float>.Count; i += Vector256<float>.Count)
+                {
+                    if ((i & (SamplesPerBlock - 1)) == 0)
+                    {
+                        token.ThrowIfCancellationRequested();
+                    }
+                    Vector256<float> l = ReadChannel(a, left?.Format, leftOffset + i);
+                    Vector256<float> r = ReadChannel(b, right?.Format, rightOffset + i);
+                    Vector256.Shuffle(Vector256.Create(l.GetLower(), r.GetLower()), order).CopyTo(output[(2 * i)..]);
+                    Vector256.Shuffle(Vector256.Create(l.GetUpper(), r.GetUpper()), order).CopyTo(output[(2 * i + Vector256<float>.Count)..]);
+                }
+            }
+            for (; i < length; i++)
+            {
+                if ((i & (SamplesPerBlock - 1)) == 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+                output[2 * i] = MonoSample(left, leftOffset + i);
+                output[2 * i + 1] = MonoSample(right, rightOffset + i);
+            }
+        }
+
+        private static Vector256<float> ReadChannel(ReadOnlySpan<byte> data, AudioFormat? format, int offset) =>
+            format is null ? Vector256<float>.Zero : ReadEight(data[(offset * format.BytesPerSample)..], format.SampleFormat);
+
+        private static float MonoSample(AudioFrame? frame, int sample)
+        {
+            float value = frame is null ? 0 : (float)PcmSampleAccess.Read(frame, sample, 0);
+            if (!float.IsFinite(value))
+            {
+                throw new InvalidDataException("The PCM sample exceeds finite float32 storage.");
+            }
+            return value;
+        }
+
         public static void Convert(ReadOnlySpan<byte> input, AudioFormat format, Span<float> output, int planes, CancellationToken token)
         {
             int length = output.Length / planes;

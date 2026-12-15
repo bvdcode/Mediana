@@ -38,29 +38,29 @@ namespace Mediana.Codecs.H264
                         Vector128<byte> middle = Vector128.LoadUnsafe(ref centerSamples, (nuint)(row * centerStride));
                         leftRow = H264SampleAverage.Rounded(leftRow, middle);
                         rightRow = H264SampleAverage.Rounded(rightRow, middle);
-                        left += H264SampleDifference.Accumulate16(input, leftRow);
-                        right += H264SampleDifference.Accumulate16(input, rightRow);
-                        above += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, middle));
-                        below += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, middle));
+                        left += BlockDifference.Accumulate16(input, leftRow);
+                        right += BlockDifference.Accumulate16(input, rightRow);
+                        above += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, middle));
+                        below += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, middle));
                     }
                     else
                     {
-                        left += H264SampleDifference.Accumulate16(input, leftRow);
-                        right += H264SampleDifference.Accumulate16(input, rightRow);
-                        above += H264SampleDifference.Accumulate16(input, upperRow);
-                        below += H264SampleDifference.Accumulate16(input, lowerRow);
+                        left += BlockDifference.Accumulate16(input, leftRow);
+                        right += BlockDifference.Accumulate16(input, rightRow);
+                        above += BlockDifference.Accumulate16(input, upperRow);
+                        below += BlockDifference.Accumulate16(input, lowerRow);
                     }
                     upperRow = lowerRow;
                 }
 
-                if (H264SampleDifference.Total(left) > cutoff && H264SampleDifference.Total(right) > cutoff &&
-                    H264SampleDifference.Total(above) > cutoff && H264SampleDifference.Total(below) > cutoff)
+                if (BlockDifference.Total(left) > cutoff && BlockDifference.Total(right) > cutoff &&
+                    BlockDifference.Total(above) > cutoff && BlockDifference.Total(below) > cutoff)
                 {
                     break;
                 }
             }
-            return (H264SampleDifference.Total(left), H264SampleDifference.Total(right),
-                H264SampleDifference.Total(above), H264SampleDifference.Total(below));
+            return (BlockDifference.Total(left), BlockDifference.Total(right),
+                BlockDifference.Total(above), BlockDifference.Total(below));
         }
     }
 }

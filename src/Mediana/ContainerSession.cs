@@ -14,6 +14,8 @@ namespace Mediana
     public partial class ContainerSession : IContainerReader
     {
         private readonly IByteSource? replay;
+        private readonly IContainerReaderFactory? rewindFactory;
+        private IContainerReader? reader;
         internal MediaOpenOptions Options { get; }
         private long packetReads;
         private bool packetsStarted;
@@ -21,16 +23,18 @@ namespace Mediana
         private bool faulted;
         private int busy;
 
-        internal ContainerSession(IContainerReader reader, IByteSource? replay, MediaBufferAllocator allocator, MediaOpenOptions options)
+        internal ContainerSession(IContainerReader reader, IByteSource? replay, MediaBufferAllocator allocator,
+            MediaOpenOptions options, IContainerReaderFactory? rewindFactory = null)
         {
-            Reader = reader;
+            this.reader = reader;
+            this.rewindFactory = rewindFactory;
             this.replay = replay;
             Allocator = allocator;
             Options = options;
         }
 
         internal IndexedVideoIntervals VideoIntervals { get; } = new();
-        internal IContainerReader Reader { get; }
+        internal IContainerReader Reader => reader ?? throw new InvalidOperationException("The container reader is unavailable.");
         internal MediaBufferAllocator Allocator { get; }
         public ContainerInfo Info => Reader.Info;
         public IReadOnlyList<EncodedStreamInfo> Streams => Reader.Streams;
@@ -46,7 +50,7 @@ namespace Mediana
                     throw new InvalidOperationException("Decode-session transfer requires a container whose packets have not been read.");
                 }
                 VideoIntervals.Clear();
-                ContainerSession owner = new(Reader, replay, Allocator, Options);
+                ContainerSession owner = new(Reader, replay, Allocator, Options, rewindFactory);
                 T result = create(owner);
                 disposed = true;
                 return result;
@@ -120,7 +124,10 @@ namespace Mediana
                     try
                     {
                         try { VideoIntervals.Clear(); }
-                        finally { await Reader.DisposeAsync().ConfigureAwait(false); }
+                        finally
+                        {
+                            if (reader is not null) { await reader.DisposeAsync().ConfigureAwait(false); }
+                        }
                     }
                     finally
                     {

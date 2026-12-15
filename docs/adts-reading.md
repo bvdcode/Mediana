@@ -12,11 +12,23 @@ await using AudioSession session = await engine.OpenAudioAsync(source);
 using AudioFrame? frame = await session.ReadFrameAsync();
 ```
 
-For sequential sources, opening reads seven header bytes. For complete random-access
+Both readers accept consecutive leading ID3v2.3 and ID3v2.4 tags. Text and cover
+art are available through the common container metadata and picture APIs. A
+terminal 128-byte ID3v1 tag appears at open for indexed sources and at EOF
+for forward readers. Tags do not count toward packet sizes or audio time.
+`AdtsReaderOptions` applies the byte budget across leading and trailing tags
+and the frame and picture budgets across all leading tags. The text budget
+applies per text field.
+
+After leading tags, sequential opening reads seven header bytes. For complete random-access
 sources, the factory selects `AdtsIndexedReader`, which reads each seven-byte header
 and skips the compressed payload and optional CRC words. Its index retains payload
-positions and lengths. Indexed packet reads preserve both sequential cursors;
-clock and seek-point queries perform no source reads. Decoder preroll uses the
+positions, lengths and block timing in 16 bytes per frame before collection
+overhead. `IIndexedPacketRangeReader` reads only the requested bytes of the
+logical packet. Raw access units exclude protection side data. Transport
+frames include the original headers. Range reads preserve both cursors and
+do not validate the full payload. Size, clock and seek-point queries perform
+no source reads. Decoder preroll uses the
 existing packet-history contract. The total coded duration is exposed after
 indexing; it is not reported as a container-declared duration.
 
@@ -41,7 +53,7 @@ same frame allocation. It does not split or concatenate codec access units.
 The header parser validates sync, layer, indexed frequency, reserved MPEG-2
 profile and declared frame capacity. The reader detects truncated payloads and
 configuration changes; transport reads also validate protected block positions
-and their header CRC. Leading/interleaved metadata and resynchronization remain
+and their header CRC. Interleaved metadata and resynchronization remain
 open. The AAC decoder validates protected packets during its existing syntax
 parse, before emitting PCM. Invalid protection faults the decoder and requires
 reset or disposal. SBR decoding remains separate from ADTS transport support.

@@ -8,7 +8,7 @@ using Mediana.Execution;
 
 namespace Mediana
 {
-    /// <summary>One reader and its decoders, owned until all three workers stop.</summary>
+    /// <summary>One reader and its decoders, owned until playback stops.</summary>
     internal class LivePlaybackRun(ContainerSession owner, LivePlaybackTrack<VideoFrame>? video,
         LivePlaybackTrack<AudioFrame>? audio, TimeSpan? readTimeout) : IAsyncDisposable
     {
@@ -16,11 +16,22 @@ namespace Mediana
 
         public EncodedStreamInfo? VideoStream => video?.Stream;
         public EncodedStreamInfo? AudioStream => audio?.Stream;
-        public LivePacketReader? VideoInput => video?.Input;
-        public LivePacketReader? AudioInput => audio?.Input;
+        public long VideoPackets => video?.Input.Received ?? 0;
+        public long AudioPackets => audio?.Input.Received ?? 0;
+        public long SkippedVideoPackets => video?.Queue?.Skipped ?? 0;
+        public long VideoRestarts => video?.Queue?.Restarts ?? 0;
         public Exception? ReadFailure { get; private set; }
 
-        public async Task RunAsync(LivePlaybackSession session, MediaReadBudget budget, CancellationToken token)
+        public Task RunAsync(LivePlaybackSession session, MediaReadBudget budget, CancellationToken token)
+        {
+            if (audio is { Input: LiveDirectInput })
+            {
+                return audio.DecodeAsync(session.Sound, budget, token);
+            }
+            return RunQueuedAsync(session, budget, token);
+        }
+
+        private async Task RunQueuedAsync(LivePlaybackSession session, MediaReadBudget budget, CancellationToken token)
         {
             using CancellationTokenRegistration cancel = token.Register(static state => ((CancellationTokenSource)state!).Cancel(), lifetime);
             Task pictures = video is null ? Task.CompletedTask :
@@ -59,9 +70,9 @@ namespace Mediana
                 bool transferred = false;
                 try
                 {
-                    LivePacketReader? target = null;
-                    if (packet.StreamIndex == video?.Stream.StreamIndex) { target = video.Input; }
-                    else if (packet.StreamIndex == audio?.Stream.StreamIndex) { target = audio.Input; }
+                    LivePacketQueue? target = null;
+                    if (packet.StreamIndex == video?.Stream.StreamIndex) { target = video.Queue; }
+                    else if (packet.StreamIndex == audio?.Stream.StreamIndex) { target = audio.Queue; }
                     if (target is null) { continue; }
                     await target.WriteAsync(packet, token).ConfigureAwait(false);
                     transferred = true;
@@ -71,8 +82,8 @@ namespace Mediana
                     if (!transferred) { packet.Dispose(); }
                 }
             }
-            video?.Input.Complete();
-            audio?.Input.Complete();
+            video?.Queue?.Complete();
+            audio?.Queue?.Complete();
         }
 
         private async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken token)

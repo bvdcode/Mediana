@@ -8,8 +8,17 @@ namespace Mediana.Containers.Adts
         /// <summary>Transport framing preserves every block in an ADTS frame. Raw projection requires exactly one block.</summary>
         public AdtsPacketFraming PacketFraming { get; init; } = AdtsPacketFraming.TransportFrame;
 
+        public int MaxMetadataBytes { get; init; } = int.MaxValue;
+        public int MaxMetadataFrames { get; init; } = int.MaxValue;
+        public int MaxTextBytes { get; init; } = int.MaxValue;
+        public int MaxPictures { get; init; } = int.MaxValue;
+
         internal void Validate()
         {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxMetadataBytes);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxMetadataFrames);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxTextBytes);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxPictures);
             if (!Enum.IsDefined(PacketFraming))
             {
                 throw new ArgumentOutOfRangeException(nameof(PacketFraming));

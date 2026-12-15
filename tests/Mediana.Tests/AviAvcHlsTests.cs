@@ -8,6 +8,7 @@ using Mediana.Codecs.Png;
 using Mediana.Containers;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Mp4;
+using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -27,6 +28,40 @@ namespace Mediana.Tests
         private const int PictureBytes = Width * Height * 3 / 2;
         private static TimeBase Clock { get; } = new(1, 12);
         private static string Directory { get; } = Path.Combine(AppContext.BaseDirectory, "Data", "Avi");
+
+        [Theory]
+        [InlineData("h264-annexb.avi")]
+        [InlineData("h264-avcc.avi")]
+        public async Task IndependentTransportSegmentsRecoverEveryOriginalPicture(string name)
+        {
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            byte[] reference = await ReadReferenceAsync();
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new MpegTsReaderFactory())
+                .AddVideoDecoder(new H264AnnexBDecoderFactory()).Build();
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(Path.Combine(Directory, name)));
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, new()
+                {
+                    Planning = new() { TargetDuration = new(12, Clock) }
+                });
+                Assert.Equal(4, plan.Segments.Count);
+                foreach (int number in new[] { 3, 0, 2, 1 })
+                {
+                    using MemoryStream output = new();
+                    await plan.WriteSegmentAsync(number, output);
+                    await using ReadOnlyMemoryByteSource bytes = new(output.ToArray());
+                    await using VideoSession decoded = await engine.OpenVideoAsync(bytes, allocator, new(), streamIndex: null);
+                    for (int i = 0; i < 12; i++)
+                    {
+                        using VideoFrame frame = Assert.IsType<VideoFrame>(await decoded.ReadFrameAsync());
+                        Assert.Equal(0, PictureError(frame, reference, number * 12 + i));
+                    }
+                    Assert.Null(await decoded.ReadFrameAsync());
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
 
         [Fact]
         public async Task LargeAviProducesAnHlsSegmentAtThePlannedSize()

@@ -19,9 +19,7 @@ namespace Mediana.Containers.Matroska
         private const int MaximumFrames = 256;
         private readonly IRandomAccessByteSource source;
         private readonly WritableMediaBuffer storage;
-        private readonly int maximumHeaderBytes;
-        private readonly int maximumFrameBytes;
-        private readonly int groupReservedFlags;
+        private readonly MatroskaBlockFraming framing;
         private readonly int prefixBytes;
         private long blockStart;
         private long blockEnd;
@@ -47,13 +45,11 @@ namespace Mediana.Containers.Matroska
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumHeaderBytes);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumFrameBytes);
             this.source = source;
-            this.maximumHeaderBytes = maximumHeaderBytes;
-            this.maximumFrameBytes = maximumFrameBytes;
+            framing = new(maximumHeaderBytes, maximumFrameBytes, validationMode);
             ArgumentOutOfRangeException.ThrowIfNegative(prefixBytes);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(prefixBytes, CacheBytes - ShortBlockHeaderBytes);
             this.prefixBytes = prefixBytes;
-            groupReservedFlags = validationMode.AllowsRecovery() ? 0x70 : 0xF0;
-            storage = allocator.Allocate(CacheBytes + MaximumFrames * FrameEntryBytes + prefixBytes);
+            storage = allocator.AllocateForOverwrite(CacheBytes + MaximumFrames * FrameEntryBytes + prefixBytes);
         }
 
         public int HeaderWindowBytes => SimpleBlockIdAndSizeBytes + ShortBlockHeaderBytes + prefixBytes;
@@ -79,39 +75,42 @@ namespace Mediana.Containers.Matroska
             blockEnd = end;
             position = blockStart;
             cacheOffset = 0;
-            cacheCount = Math.Min(buffered.Length, CacheBytes);
+            cacheCount = (int)Math.Min(Math.Min(buffered.Length, CacheBytes), blockEnd - position);
+            if (framing.TryReadSingleFrame(block, buffered.Span[..cacheCount], out MatroskaBlockHeader single))
+            {
+                position = single.PayloadOffset;
+                int bytes = (int)(position - blockStart);
+                cacheCount = Math.Min(cacheCount - bytes, prefixBytes);
+                buffered.Slice(bytes, cacheCount).CopyTo(storage.Memory);
+                frameCount = 1;
+                ready = true;
+                return single;
+            }
             buffered[..cacheCount].CopyTo(storage.Memory);
             EbmlVint track = await ReadVintAsync(cancellationToken).ConfigureAwait(false);
-            if (track.Value == 0)
-            {
-                throw new InvalidDataException("A Matroska block track number cannot be zero.");
-            }
             await EnsureAsync(3, cancellationToken, 3 + prefixBytes).ConfigureAwait(false);
-            short timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span.Slice(cacheOffset, 2));
+            short timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span[cacheOffset..]);
             byte flags = storage.Memory.Span[cacheOffset + 2];
             Consume(3);
-            int reservedMask = simple ? 0x70 : groupReservedFlags;
-            if ((flags & reservedMask) != 0)
-            {
-                throw new InvalidDataException("Reserved Matroska block flag bits must be zero.");
-            }
+            framing.ValidateHeader(track.Value, flags, simple);
             MatroskaLacingMode lacing = (MatroskaLacingMode)((flags >> 1) & 3);
             frameCount = 1;
-            if (lacing != MatroskaLacingMode.None)
+            if (lacing == MatroskaLacingMode.None)
             {
-                await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
-                frameCount = storage.Memory.Span[cacheOffset] + 1;
-                Consume(1);
-                if (frameCount == 1)
-                {
-                    throw new InvalidDataException("A Matroska lace must contain at least two frames.");
-                }
+                framing.ValidateLength(blockEnd - position);
+                ready = true;
+                return new(track.Value, timestamp, flags, lacing, frameCount, position, simple);
+            }
+            await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
+            frameCount = storage.Memory.Span[cacheOffset] + 1;
+            Consume(1);
+            if (frameCount == 1)
+            {
+                throw new InvalidDataException("A Matroska lace must contain at least two frames.");
             }
             long knownBytes = 0;
             switch (lacing)
             {
-                case MatroskaLacingMode.None:
-                    break;
                 case MatroskaLacingMode.FixedSize:
                     long remaining = blockEnd - position;
                     if (remaining % frameCount != 0)
@@ -166,6 +165,10 @@ namespace Mediana.Containers.Matroska
             }
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, frameCount);
+            if (frameCount == 1)
+            {
+                return new(position, (int)(blockEnd - position));
+            }
             int offset = CacheBytes + index * FrameEntryBytes;
             ReadOnlySpan<byte> entry = storage.Memory.Span.Slice(offset, FrameEntryBytes);
             return new(BinaryPrimitives.ReadInt64BigEndian(entry), BinaryPrimitives.ReadInt32BigEndian(entry[sizeof(long)..]));
@@ -192,14 +195,7 @@ namespace Mediana.Containers.Matroska
 
         private int StoreLength(int index, long length)
         {
-            if (length < 0)
-            {
-                throw new InvalidDataException("A Matroska lace frame has a negative size or exceeds the block.");
-            }
-            if (length > maximumFrameBytes)
-            {
-                throw new NotSupportedException("A Matroska frame exceeds the configured byte limit.");
-            }
+            framing.ValidateLength(length);
             BinaryPrimitives.WriteInt32BigEndian(storage.Memory.Span.Slice(CacheBytes + index * FrameEntryBytes + sizeof(long), sizeof(int)), (int)length);
             return (int)length;
         }
@@ -234,7 +230,7 @@ namespace Mediana.Containers.Matroska
                 }
                 length += (long)available * byte.MaxValue;
                 Consume(available);
-                if (length > maximumFrameBytes)
+                if (length > framing.MaximumFrameBytes)
                 {
                     throw new NotSupportedException("A Matroska frame exceeds the configured byte limit.");
                 }
@@ -248,7 +244,7 @@ namespace Mediana.Containers.Matroska
             {
                 throw new EndOfStreamException("The Matroska block header is truncated.");
             }
-            long remainingHeader = maximumHeaderBytes - (position - blockStart);
+            long remainingHeader = framing.MaximumHeaderBytes - (position - blockStart);
             if (count > remainingHeader)
             {
                 throw new NotSupportedException("The Matroska block header exceeds the configured byte limit.");
@@ -269,7 +265,7 @@ namespace Mediana.Containers.Matroska
 
         private void Consume(int count)
         {
-            if (count > maximumHeaderBytes - (position - blockStart))
+            if (count > framing.MaximumHeaderBytes - (position - blockStart))
             {
                 throw new NotSupportedException("The Matroska block header exceeds the configured byte limit.");
             }

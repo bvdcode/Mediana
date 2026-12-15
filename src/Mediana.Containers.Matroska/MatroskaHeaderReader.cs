@@ -33,7 +33,7 @@ namespace Mediana.Containers.Matroska
             return Parse(storage.Memory.Span, bodyOffset, cancellationToken);
         }
 
-        private static MatroskaHeader Parse(ReadOnlySpan<byte> payload, long bodyOffset, CancellationToken token)
+        internal static MatroskaHeader Parse(ReadOnlySpan<byte> payload, long bodyOffset, CancellationToken token)
         {
             MatroskaHeaderFields fields = new();
             int offset = 0;

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
@@ -52,9 +51,9 @@ namespace Mediana.Codecs.Aac
                         int third = second + quarter;
                         int fourth = third + quarter;
                         Complex a = values[first];
-                        Complex b = Rotate(values[second], stage[quarter + offset]);
-                        Complex c = Rotate(values[third], stage[offset]);
-                        Complex d = Rotate(values[fourth], stage[2 * quarter + offset]);
+                        Complex b = AacComplex.Multiply(values[second], stage[quarter + offset]);
+                        Complex c = AacComplex.Multiply(values[third], stage[offset]);
+                        Complex d = AacComplex.Multiply(values[fourth], stage[2 * quarter + offset]);
                         Complex evenSum = a + b;
                         Complex evenDifference = a - b;
                         Complex oddSum = c + d;
@@ -79,16 +78,11 @@ namespace Mediana.Codecs.Aac
                 for (int offset = 0; offset < half; offset++)
                 {
                     Complex original = values[offset];
-                    Complex rotated = Rotate(values[offset + half], stage[offset]);
+                    Complex rotated = AacComplex.Multiply(values[offset + half], stage[offset]);
                     values[offset] = original + rotated;
                     values[offset + half] = original - rotated;
                 }
             }
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Complex Rotate(Complex value, Complex factor) => new(
-            factor.Real * value.Real - factor.Imaginary * value.Imaginary,
-            factor.Real * value.Imaginary + factor.Imaginary * value.Real);
     }
 }

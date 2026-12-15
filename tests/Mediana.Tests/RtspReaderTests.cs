@@ -27,7 +27,7 @@ namespace Mediana.Tests
                 "m=audio 0 RTP/AVP 96\r\na=rtpmap:96 PCMU/8000", datagrams, timeout.Token, announceTimestamp: false);
             Uri address = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/example");
             MediaBufferAllocator allocator = new(512 * 1024);
-            RtspReaderOptions options = new() { Transport = RtspTransport.UnicastUdp, UdpReorderDelay = TimeSpan.FromSeconds(2) };
+            RtspReaderOptions options = RtspTestPeer.ReorderedPlayback(RtspTransport.UnicastUdp);
             await using (RtspReader reader = await RtspReader.OpenAsync(address, allocator, options, timeout.Token))
             {
                 using MediaPacket first = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync(timeout.Token));
@@ -66,7 +66,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(512 * 1024);
             Uri address = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/example");
             await using (RtspReader reader = await RtspReader.OpenAsync(address, allocator,
-                new RtspReaderOptions { Transport = transport }, timeout.Token))
+                RtspTestPeer.ReorderedPlayback(transport), timeout.Token))
             {
                 Assert.Equal(G726Configuration.CodecId, Assert.Single(reader.Streams).CodecId);
                 MediaEngine engine = new MediaEngineBuilder().AddAudioDecoder(new G726DecoderFactory()).Build();

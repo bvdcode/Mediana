@@ -348,6 +348,32 @@ namespace Mediana.Tests
             Assert.Null(await session.ReadFrameAsync());
         }
 
+        [Theory]
+        [InlineData(31, PlaybackFrameSelection.AtOrAfter, 3003)]
+        [InlineData(170, PlaybackFrameSelection.AtOrAfter, 19515)]
+        [InlineData(180, PlaybackFrameSelection.AtOrAfter, 19515)]
+        [InlineData(650, PlaybackFrameSelection.AtOrAfter, 60015)]
+        [InlineData(30, PlaybackFrameSelection.PreviousRandomAccess, 0)]
+        public async Task ClockedFrameSeekSelectsVisiblePictureOnAnEditedVariableFrameRateTrack(
+            int milliseconds, PlaybackFrameSelection selection, int expectedTick)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "FrameRate", "frame-rate-edited.mp4");
+            await using TrackingRandomAccessSource source = new(await File.ReadAllBytesAsync(path));
+            await using PlaybackSession player = await engine.OpenPlaybackAsync(source,
+                new() { EnableAudio = false }, aligned);
+            MediaTimestamp expected = new(expectedTick, new(1, 90000));
+            using VideoFrame? picture = await player.SeekFrameAsync(TimeSpan.FromMilliseconds(milliseconds), selection);
+            Assert.NotNull(picture);
+            Assert.Equal(expected, picture.Timestamp);
+            using VideoFrame? repeated = await player.SeekFrameAsync(player.Position, selection);
+            Assert.NotNull(repeated);
+            Assert.Equal(expected, repeated.Timestamp);
+            await using VideoSession reference = await engine.OpenVideoAsync(source, aligned);
+            using VideoFrame? sequential = await reference.ReadFrameAtOrAfterAsync(expected);
+            Assert.NotNull(sequential);
+            Assert.Equal(Hash(sequential), Hash(picture));
+        }
+
         private static async Task<byte[]> EditedMovieAsync()
         {
             byte[] bytes = await Mp4TestData.ReadAsync();

@@ -14,6 +14,41 @@ namespace Mediana.Containers.Avi
         private const uint IndexKeyFrame = 0x10;
         private const uint IndexNoTime = 0x100;
 
+        private async ValueTask ReadIndexesAsync(CancellationToken cancellationToken)
+        {
+            foreach (AviTrack track in tracks)
+            {
+                if (track.IndexPackets && track.Index is AviChunk index)
+                {
+                    await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
+            {
+                await ReadOldIndexAsync(index, movie, firstChild, cancellationToken).ConfigureAwait(false);
+            }
+            bool missing = false;
+            foreach (AviTrack track in tracks)
+            {
+                if (!track.IndexPackets) { continue; }
+                bool durationKnown = track.Stream.Kind == MediaKind.Video || track.SampleSize > 0;
+                bool truncated = durationKnown && track.Time - track.Start < track.DeclaredDuration.Value;
+                if (track.Packets.Count == 0 || truncated)
+                {
+                    missing = true;
+                    if (track.Time != track.Start || track.Packets.Count != 0) { track.RestartIndex(allocator); }
+                    track.RebuiltFromMovie = true;
+                }
+            }
+            if (missing)
+            {
+                foreach (AviChunk movie in movies)
+                {
+                    await ScanMovieAsync(movie.Data + 4, movie.End, 0, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
         private async ValueTask ReadOldIndexAsync(AviChunk index, AviChunk movie, AviChunk? firstChild, CancellationToken cancellationToken)
         {
             if (index.Length % 16 != 0) { throw new InvalidDataException("An AVI idx1 index contains an incomplete entry."); }
@@ -26,10 +61,11 @@ namespace Mediana.Containers.Avi
                 for (int offset = 0; offset < bytes; offset += 16)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    uint id = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[offset..]);
-                    uint flags = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(offset + 4)..]);
-                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(offset + 8)..]);
-                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(offset + 12)..]);
+                    ReadOnlySpan<byte> entry = entries.Span.Slice(offset, 16);
+                    uint id = BinaryPrimitives.ReadUInt32LittleEndian(entry);
+                    uint flags = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]);
+                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]);
                     if ((flags & IndexList) != 0) { continue; }
                     int streamIndex = StreamIndex(id);
                     AviTrack track = Track(streamIndex);
@@ -79,9 +115,10 @@ namespace Mediana.Containers.Avi
                 await source.ReadExactlyAtAsync(chunk.Data + 24 + position * 16, entries.Memory[..(batch * 16)], cancellationToken).ConfigureAwait(false);
                 for (int index = 0; index < batch; index++)
                 {
-                    ulong address = BinaryPrimitives.ReadUInt64LittleEndian(entries.Span[(index * 16)..]);
-                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 16 + 8)..]);
-                    uint duration = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 16 + 12)..]);
+                    ReadOnlySpan<byte> entry = entries.Span.Slice(index * 16, 16);
+                    ulong address = BinaryPrimitives.ReadUInt64LittleEndian(entry);
+                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+                    uint duration = BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]);
                     if (address > long.MaxValue || size < 32) { throw new InvalidDataException("An AVI super index contains an invalid sub-index extent."); }
                     AviChunk child = await ReadChunkAsync((long)address, sourceLength, cancellationToken).ConfigureAwait(false);
                     if (child.Length + 8L != size || !IsStandardIndexId(child.Id, track.Stream.StreamIndex))
@@ -133,8 +170,9 @@ namespace Mediana.Containers.Avi
                 for (int index = 0; index < batch; index++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 8)..]);
-                    uint packedSize = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 8 + 4)..]);
+                    ReadOnlySpan<byte> entry = entries.Span.Slice(index * 8, 8);
+                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entry);
+                    uint packedSize = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]);
                     uint size = packedSize & 0x7fffffff;
                     if (relative > long.MaxValue - (long)baseOffset) { throw new InvalidDataException("An AVI index packet address overflows."); }
                     long data = (long)baseOffset + relative;
@@ -166,9 +204,12 @@ namespace Mediana.Containers.Avi
                 else if (HasStreamNumber(chunk.Id))
                 {
                     AviTrack track = Track(StreamIndex(chunk.Id));
-                    bool keyFrame = track.Stream.Kind == MediaKind.Audio || track.Stream.CodecId == "mjpeg";
-                    bool palette = (chunk.Id >> 16) == 0x6370;
-                    track.Add(chunk.Data, chunk.Length, chunk.Id, keyFrame, palette);
+                    if (track.RebuiltFromMovie)
+                    {
+                        bool keyFrame = track.Stream.Kind == MediaKind.Audio || track.Stream.CodecId == "mjpeg";
+                        bool palette = (chunk.Id >> 16) == 0x6370;
+                        track.Add(chunk.Data, chunk.Length, chunk.Id, keyFrame, palette);
+                    }
                 }
                 position = chunk.Next;
             }

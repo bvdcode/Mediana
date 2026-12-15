@@ -39,11 +39,33 @@ Opening reads metadata and index sets and probes AVC picture headers.
 For closed OP1a partitions with a usable index, the reader maps the first
 edit unit's keys to the index entries. It then uses the partition's stream
 offset, slice offsets and element deltas to read the picture and sound
-headers directly. Each lookup checks the track key and extent. A complete
-constant-size body can also supply the edit unit count when the index
-duration is zero. Areas without usable index coverage use sequential KLV
-header reads. An indexed lookup that points to another track or outside
-the edit unit raises `InvalidDataException`.
+headers directly. For indexed AVC pictures with a known bound, a single
+read can cover the KLV header and the start of the slice. The reader
+extends the window for longer headers. Each lookup checks the track key
+and extent. A complete constant-size body can also supply the edit unit
+count when the index duration is zero. Areas without usable index
+coverage use sequential KLV header reads. An indexed lookup that points
+to another track or outside the edit unit raises `InvalidDataException`.
+
+### Clip-wrapped AVC
+
+The default OP-Atom reader requests a short prefix of each picture.
+The index's sequence header flag helps size the first read. Actual slice
+headers and parameter sets determine picture order and restart points.
+
+For high-latency sources, enable grouping when registering the reader.
+
+```csharp
+MxfReaderFactory reader = new(new MxfReadOptions { CoalesceAvcHeaders = true });
+```
+
+Each grouped read covers nearby prefixes and the intervening bytes in
+one window of up to 4 KiB. This reduces round trips but can transfer much
+of a tightly packed clip. Both modes extend reads within the current
+picture as needed for longer headers. OP1a and audio reads are unchanged.
+See [request counts, transferred bytes and opening times](performance/results/2026-12-15-mxf/clip-headers.md).
+
+### Timing and packet access
 
 The video clock is the exact inverse edit rate. The audio
 clock counts samples, including variable sample counts at fractional video
@@ -68,5 +90,6 @@ recordings, edit compositions, encrypted essence and writing remain open.
 and [regression tests](../tests/Mediana.Tests/MxfTests.cs) cover packet
 contents, metadata, full decoding, seeking, sample clocks, partial reads,
 cancellation, corrupt indexes and memory limits. See the
-[packet reading measurements](performance/results/2026-12-15-mxf/README.md)
-and [indexed opening measurements](performance/results/2026-12-15-mxf/indexed-body.md).
+[packet reading measurements](performance/results/2026-12-15-mxf/README.md),
+[indexed opening measurements](performance/results/2026-12-15-mxf/indexed-body.md)
+and [AVC frame selection results](performance/results/2026-12-15-mxf/avc-opening.md).

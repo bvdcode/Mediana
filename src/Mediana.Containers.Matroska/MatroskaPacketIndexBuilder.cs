@@ -18,13 +18,16 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaMetadataReader metadata;
         private readonly long? inputLength;
         private readonly bool verifyChecksum;
+        private readonly ulong? selectedTrack;
         private bool transferred;
 
         public MatroskaPacketIndexBuilder(IRandomAccessByteSource source, MediaBufferAllocator allocator,
             IReadOnlyList<MatroskaTrack> tracks, MatroskaIndexOptions options, MatroskaMetadataLimits metadataLimits,
-            int maximumSizeWidth, MatroskaElementBudget elementBudget, MatroskaCodecConfiguration[]? configurations, CancellationToken token)
+            int maximumSizeWidth, MatroskaElementBudget elementBudget, MatroskaCodecConfiguration[]? configurations, CancellationToken token,
+            int? videoStream = null)
         {
             this.configurations = configurations;
+            selectedTrack = videoStream.HasValue ? tracks[videoStream.Value].Number : null;
             inputLength = source.Length;
             verifyChecksum = options.VerifyClusterChecksums;
             visibility = new(source, allocator);
@@ -33,7 +36,11 @@ namespace Mediana.Containers.Matroska
             try
             {
                 int prefixBytes = 0;
-                if (configurations is not null)
+                if (configurations is not null && videoStream is int selected)
+                {
+                    prefixBytes = MatroskaVideoVisibility.PrefixBytes(configurations[selected].Stream.CodecId);
+                }
+                else if (configurations is not null)
                 {
                     audio = index.CreateAudioBuilders(configurations, token);
                     for (int stream = 0; stream < configurations.Length; stream++)
@@ -147,6 +154,10 @@ namespace Mediana.Containers.Matroska
 
         private ValueTask AddBlockAsync(MatroskaBlockGroup group, CancellationToken token)
         {
+            if (selectedTrack is ulong number && group.Header.TrackNumber != number)
+            {
+                return ValueTask.CompletedTask;
+            }
             int stream = index.AddBlock(group.Block, group.Header, blocks, group.HasReferences, group.Extensions);
             if (audio?[stream] is MatroskaAudioTimingBuilder builder)
             {

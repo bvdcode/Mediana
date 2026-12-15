@@ -148,6 +148,59 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        public async Task ConsecutiveTagsShareTheProbeBudgetAndPreserveTheFollowingSignature(bool random, bool flac)
+        {
+            byte[] first = CreateTag(footer: false, includePicture: true);
+            byte[] second = CreateTag(footer: true, includePicture: false);
+            byte[] audio = flac ? FlacFile(FlacDecoderTestInput.Constant()) : Mp3TestInput.Frame();
+            byte[] file = [.. first, .. second, .. audio];
+            int required = first.Length + second.Length + 4;
+            MediaEngine engine = CreateEngine();
+            MediaBufferAllocator allocator = new(65536);
+            await using IByteSource limited = OpenSource(file, random);
+            await Assert.ThrowsAsync<NotSupportedException>(async () =>
+                await engine.OpenContainerAsync(limited, allocator, new() { MaxProbeBytes = required - 1 }));
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            await using IByteSource source = OpenSource(file, random);
+            await using (ContainerSession session = await engine.OpenContainerAsync(source, allocator, new() { MaxProbeBytes = required }))
+            {
+                Assert.Equal(flac ? "flac" : "mp3", session.Info.FormatId);
+                Assert.Equal(2, session.Info.Tags!.Count(tag => tag.Name == "TIT2"));
+                using MediaBuffer picture = await session.ReadPictureAsync(0);
+                Assert.Equal(Cover, picture.Memory.ToArray());
+                using MediaPacket? packet = await session.ReadPacketAsync();
+                Assert.NotNull(packet);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task LaterTagsCannotResetMetadataLimitsOrLeakEarlierPictures()
+        {
+            byte[] tag = CreateTag(footer: false, includePicture: true);
+            byte[] data = [.. tag, .. tag, .. Mp3TestInput.Frame()];
+            MediaBufferAllocator allocator = new(65536);
+            Mp3ReadOptions[] limits =
+            [
+                new() { MaxMetadataBytes = 2 * tag.Length - 1 },
+                new() { MaxMetadataFrames = 3 },
+                new() { MaxPictures = 1 }
+            ];
+            foreach (Mp3ReadOptions options in limits)
+            {
+                await using ShortReadSource source = new(data);
+                await Assert.ThrowsAsync<NotSupportedException>(async () =>
+                    await Mp3Reader.OpenAsync(source, allocator, options));
+                Assert.Equal(0, allocator.AllocatedBytes);
+            }
+        }
+
         private static byte[] CreateTag(bool footer, bool includePicture)
         {
             int version = footer ? 4 : 3;

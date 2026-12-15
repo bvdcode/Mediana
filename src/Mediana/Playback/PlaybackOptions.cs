@@ -10,14 +10,21 @@ namespace Mediana
         public bool EnableAudio { get; init; } = true;
         public int? VideoStreamIndex { get; init; }
         public int? AudioStreamIndex { get; init; }
+        /// <summary>Pairs the selected mono stream (left) with this mono stream (right).
+        /// Both tracks must have the same sample rate. Output is interleaved float32 stereo.</summary>
+        public int? RightAudioStreamIndex { get; init; }
         public bool Loop { get; init; }
-        /// <summary>Extra audio queued ahead of the video clock within each pass. PCM timestamps are unchanged.</summary>
+        /// <summary>Positive values queue audio ahead. Negative values delay delivery. PCM timestamps are unchanged.</summary>
         public TimeSpan AudioLead { get; init; }
 
         internal void Validate()
         {
             ValidateSelection(EnableVideo, EnableAudio, VideoStreamIndex, AudioStreamIndex);
-            ArgumentOutOfRangeException.ThrowIfLessThan(AudioLead, TimeSpan.Zero);
+            if (RightAudioStreamIndex is int right && (!EnableAudio || right < 0 || right == AudioStreamIndex))
+            {
+                throw new ArgumentOutOfRangeException(nameof(RightAudioStreamIndex));
+            }
+            ArgumentOutOfRangeException.ThrowIfEqual(AudioLead, TimeSpan.MinValue);
         }
 
         internal static void ValidateSelection(bool video, bool audio, int? videoIndex, int? audioIndex)

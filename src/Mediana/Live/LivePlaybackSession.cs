@@ -83,10 +83,9 @@ namespace Mediana
             {
                 lock (gate)
                 {
-                    LivePacketReader? video = current?.VideoInput;
-                    return new(videoPackets + (video?.Received ?? 0), skipped + (video?.Skipped ?? 0),
-                        restarts + (video?.Restarts ?? 0), Pictures.Decoded, Pictures.Dropped, Pictures.Taken,
-                        audioPackets + (current?.AudioInput?.Received ?? 0), Sound.Decoded, Sound.Dropped, Sound.Taken);
+                    return new(videoPackets + (current?.VideoPackets ?? 0), skipped + (current?.SkippedVideoPackets ?? 0),
+                        restarts + (current?.VideoRestarts ?? 0), Pictures.Decoded, Pictures.Dropped, Pictures.Taken,
+                        audioPackets + (current?.AudioPackets ?? 0), Sound.Decoded, Sound.Dropped, Sound.Taken);
                 }
             }
         }
@@ -178,10 +177,10 @@ namespace Mediana
             Sound.DiscardPending();
             lock (gate)
             {
-                videoPackets += current?.VideoInput?.Received ?? 0;
-                audioPackets += current?.AudioInput?.Received ?? 0;
-                skipped += current?.VideoInput?.Skipped ?? 0;
-                restarts += current?.VideoInput?.Restarts ?? 0;
+                videoPackets += current?.VideoPackets ?? 0;
+                audioPackets += current?.AudioPackets ?? 0;
+                skipped += current?.SkippedVideoPackets ?? 0;
+                restarts += current?.VideoRestarts ?? 0;
                 lastError = failure;
                 current = null;
                 state = LiveConnectionState.Reconnecting;

@@ -55,8 +55,8 @@ namespace Mediana.Containers.MpegTs
             return mode switch
             {
                 MpegSystemsReadMode.Complete => await MpegTsDemultiplexer.OpenAsync(random, allocator, stride, syncOffset, cancellationToken).ConfigureAwait(false),
-                MpegSystemsReadMode.Progressive => await MpegSystemsReader.OpenProgressiveAsync(random, allocator, "mpegts",
-                    window => new MpegTsDemultiplexer(window, stride, syncOffset), selection, cancellationToken, StreamDiscoveryBytes).ConfigureAwait(false),
+                MpegSystemsReadMode.Progressive => await MpegSystemsReader.OpenTransportAsync(random, allocator, stride, syncOffset,
+                    selection, cancellationToken, StreamDiscoveryBytes).ConfigureAwait(false),
                 _ => throw new InvalidOperationException("Invalid MPEG systems read mode.")
             };
         }

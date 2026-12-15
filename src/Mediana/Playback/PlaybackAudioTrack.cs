@@ -12,8 +12,11 @@ namespace Mediana
 {
     internal class PlaybackAudioTrack(EncodedStreamInfo stream, MediaTimeRange? range, MediaReadBudget budget,
         MediaDecodePipeline<AudioFrame> pipeline, MediaBufferAllocator allocator)
-        : PlaybackTrack<AudioFrame>(stream, range, new(pipeline, budget))
+        : PlaybackTrack<AudioFrame>(stream, range, new(pipeline, budget)), IPlaybackAudio
     {
+        public EncodedStreamInfo? RightStream => null;
+        AudioFrame IPlaybackAudio.Take(CancellationToken token) => Take();
+
         protected override (MediaTimestamp Start, MediaDuration Duration) Timing(AudioFrame frame) =>
             (frame.Timestamp ?? throw new NotSupportedException("Audio playback requires timestamps."), frame.Duration);
 

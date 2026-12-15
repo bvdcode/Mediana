@@ -52,6 +52,32 @@ namespace Mediana.Core
         public MediaKind Kind { get; }
         /// <summary>Declared output geometry and sample format when supplied by the video encoder.</summary>
         public VideoFormat? VideoFormat { get; init; }
+        /// <summary>Opening picture geometry when known before decoding. A declared video format supplies its own dimensions.</summary>
+        public VideoDimensions? VideoDimensions
+        {
+            get => VideoFormat is VideoFormat format ? new VideoDimensions(format.Width, format.Height) : field;
+            init
+            {
+                if (value is VideoDimensions size && (Kind != MediaKind.Video || size.Width <= 0 || size.Height <= 0))
+                {
+                    throw new ArgumentException("Picture dimensions require a video track and positive dimensions.", nameof(value));
+                }
+                field = value;
+            }
+        }
+        /// <summary>Declared default video frame interval. Individual pictures can override the interval.</summary>
+        public MediaDuration? DefaultFrameDuration
+        {
+            get;
+            init
+            {
+                if (value is MediaDuration duration && (Kind != MediaKind.Video || duration.Value <= 0))
+                {
+                    throw new ArgumentException("A default picture duration requires a video track and a positive interval.", nameof(value));
+                }
+                field = value;
+            }
+        }
         public string CodecId { get; }
         /// <summary>Original codec FourCC when supplied by the container, packed in little-endian byte order.</summary>
         public uint? CodecFourCc { get; init; }

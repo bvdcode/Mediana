@@ -70,7 +70,7 @@ namespace Mediana.Codecs.H264
             }
             int bits = H264MotionSearch.VectorBits(candidate.X * MotionUnitsPerSample - predictor.X,
                 candidate.Y * MotionUnitsPerSample - predictor.Y);
-            return H264SampleDifference.Sum16(source, prediction) + (bits + 1) / 2;
+            return BlockDifference.Sum16(source, prediction) + (bits + 1) / 2;
         }
 
         private Vector128<byte> ReadBorder(int x, int y)

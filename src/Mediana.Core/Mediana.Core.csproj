@@ -4,9 +4,14 @@
     <InternalsVisibleTo Include="Mediana.Codecs.H264" />
     <InternalsVisibleTo Include="Mediana.Codecs.Jpeg" />
     <InternalsVisibleTo Include="Mediana.Codecs.ProRes" />
+    <InternalsVisibleTo Include="Mediana.Containers" />
+    <InternalsVisibleTo Include="Mediana.Containers.Adts" />
     <InternalsVisibleTo Include="Mediana.Containers.Avi" />
     <InternalsVisibleTo Include="Mediana.Containers.Matroska" />
+    <InternalsVisibleTo Include="Mediana.Containers.Mp4" />
+    <InternalsVisibleTo Include="Mediana.Containers.MpegTs" />
     <InternalsVisibleTo Include="Mediana.Containers.Mxf" />
+    <InternalsVisibleTo Include="Mediana.IO" />
     <InternalsVisibleTo Include="Mediana.Processing" />
     <InternalsVisibleTo Include="Mediana.Streaming.Http" />
     <InternalsVisibleTo Include="Mediana.Streaming.Rtp" />

@@ -34,7 +34,7 @@ namespace Mediana.Codecs.H264
 
             if (mode == 2)
             {
-                int sum = H264SampleDifference.Sum16(filtered, Vector128<byte>.Zero);
+                int sum = BlockDifference.Sum16(filtered, Vector128<byte>.Zero);
                 int prediction = above && beside ? (sum + 8) >> 4 : above || beside ? (sum + 4) >> 3 : 128;
                 ulong dc = Repeat((byte)Math.Clamp(prediction + delta, 0, 255));
                 WriteRows(dc, output, stride);

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="Mediana" />
+    <InternalsVisibleTo Include="Mediana.Containers.Matroska" />
+    <InternalsVisibleTo Include="Mediana.Containers.MpegTs" />
+    <InternalsVisibleTo Include="Mediana.Containers.Adts" />
     <InternalsVisibleTo Include="Mediana.Containers.Avi" />
     <InternalsVisibleTo Include="Mediana.Containers.Mxf" />
     <InternalsVisibleTo Include="Mediana.Containers.Flac" />

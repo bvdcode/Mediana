@@ -8,20 +8,24 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Avi
 {
-    internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator)
+    internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator, bool coalesceHeaders)
         : AvcHeaderProbe(source.ReadExactlyAtAsync, allocator)
     {
-        private const int ChunkHeaderBytes = 8;
+        private static int PrefixLength(in AviPacketEntry entry) =>
+            Math.Min(entry.Length, entry.KeyFrame ? HeaderBytes : InitialSliceBytes);
 
-        public async ValueTask<H264SliceTiming> ReadAsync(AviPacketIndex packets, long packetIndex,
-            AvcParameterSets parameters, CancellationToken token)
+        public async ValueTask PrepareChunkAsync(AviPacketIndex packets, long packetIndex,
+            AviPacketEntry entry, CancellationToken token)
         {
-            AviPacketEntry entry = packets[packetIndex];
-            long start = entry.Offset - ChunkHeaderBytes;
-            int prefixLength = ChunkHeaderBytes + Math.Min(entry.Length, HeaderBytes);
+            long start = entry.Offset - AviChunk.HeaderBytes;
+            int prefixLength = AviChunk.HeaderBytes + PrefixLength(entry);
             if (!Contains(start, prefixLength))
             {
-                await ReadPacketWindowAsync(packets, packetIndex, start, prefixLength, token).ConfigureAwait(false);
+                int length = coalesceHeaders
+                    ? PacketReadWindow.Measure(packets, packetIndex, start, prefixLength, ReadAheadBytes,
+                        static next => checked(next.Offset + PrefixLength(next)), token)
+                    : prefixLength;
+                await ReadWindowAsync(start, length, token).ConfigureAwait(false);
             }
             ReadOnlySpan<byte> chunk = WindowAt(start);
             if (BinaryPrimitives.ReadUInt32LittleEndian(chunk) != entry.ChunkId ||
@@ -29,27 +33,6 @@ namespace Mediana.Containers.Avi
             {
                 throw new InvalidDataException("The AVI AVC index disagrees with its data chunk.");
             }
-            return await ReadAsync(entry.Offset, entry.Length, packetIndex == 0, parameters, token).ConfigureAwait(false);
-        }
-
-        private async ValueTask ReadPacketWindowAsync(AviPacketIndex packets, long index, long start,
-            int prefixLength, CancellationToken token)
-        {
-            long length = prefixLength;
-            for (long next = index + 1; next < packets.Count; next++)
-            {
-                token.ThrowIfCancellationRequested();
-                AviPacketEntry entry = packets[next];
-                long distance = entry.Offset - start;
-                int prefix = Math.Min(entry.Length, HeaderBytes);
-                if (distance > ReadAheadBytes - prefix)
-                {
-                    break;
-                }
-                // Coalesce nearby headers only while the entire span fits a single small read.
-                length = distance + prefix;
-            }
-            await ReadWindowAsync(start, (int)length, token).ConfigureAwait(false);
         }
     }
 }

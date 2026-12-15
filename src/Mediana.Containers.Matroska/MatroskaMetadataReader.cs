@@ -15,8 +15,9 @@ namespace Mediana.Containers.Matroska
         private const int ScratchBytes = 4096;
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
-        private readonly WritableMediaBuffer storage;
-        private readonly EbmlElementReader elements;
+        private readonly MatroskaSequentialInput? window;
+        private readonly WritableMediaBuffer? storage;
+        private readonly EbmlElementReader? elements;
         private readonly MatroskaMetadataLimits limits;
         private int textBytes;
         private readonly MatroskaElementBudget elementBudget;
@@ -34,7 +35,12 @@ namespace Mediana.Containers.Matroska
             this.allocator = allocator;
             this.limits = limits;
             this.elementBudget = elementBudget ?? new(limits.MaximumElements);
-            storage = allocator.Allocate(ScratchBytes);
+            if (source is MatroskaSequentialInput buffered)
+            {
+                window = buffered;
+                return;
+            }
+            storage = allocator.AllocateForOverwrite(ScratchBytes);
             bool created = false;
             try
             {
@@ -64,7 +70,9 @@ namespace Mediana.Containers.Matroska
         {
             ValidateExtent(parent);
             ArgumentOutOfRangeException.ThrowIfLessThan(offset, parent.DataOffset);
-            EbmlElement? next = await elements.ReadAsync(offset, parent.EndOffset, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            EbmlElement? next = window is not null ? window.ReadChild(offset, parent.EndOffset!.Value) :
+                await elements!.ReadAsync(offset, parent.EndOffset, token).ConfigureAwait(false);
             if (next is not EbmlElement child || (stopAtSegmentChild && MatroskaSegmentReader.IsBoundary(child.Id)))
             {
                 return null;
@@ -85,7 +93,8 @@ namespace Mediana.Containers.Matroska
             return child;
         }
 
-        public ReadOnlyMemory<byte> GetDataPrefix(EbmlElement element) => elements.GetDataPrefix(element);
+        public ReadOnlyMemory<byte> GetDataPrefix(EbmlElement element) =>
+            window is not null ? window.GetPayload(element) : elements!.GetDataPrefix(element);
 
         public void ReserveTrack()
         {
@@ -105,20 +114,20 @@ namespace Mediana.Containers.Matroska
 
         public async ValueTask<ulong> ReadUnsignedAsync(EbmlElement element, ulong defaultValue, CancellationToken token)
         {
-            int count = await ReadScalarAsync(element, token).ConfigureAwait(false);
-            return EbmlInteger.ReadUnsigned(storage.Memory.Span[..count], defaultValue);
+            ReadOnlyMemory<byte> data = await ReadScalarAsync(element, token).ConfigureAwait(false);
+            return EbmlInteger.ReadUnsigned(data.Span, defaultValue);
         }
 
         public async ValueTask<long> ReadSignedAsync(EbmlElement element, long defaultValue, CancellationToken token)
         {
-            int count = await ReadScalarAsync(element, token).ConfigureAwait(false);
-            return EbmlInteger.ReadSigned(storage.Memory.Span[..count], defaultValue);
+            ReadOnlyMemory<byte> data = await ReadScalarAsync(element, token).ConfigureAwait(false);
+            return EbmlInteger.ReadSigned(data.Span, defaultValue);
         }
 
         public async ValueTask<double> ReadPositiveFloatAsync(EbmlElement element, double defaultValue, CancellationToken token)
         {
-            int count = await ReadScalarAsync(element, token).ConfigureAwait(false);
-            double value = EbmlValue.ReadFloat(storage.Memory.Span[..count], defaultValue);
+            ReadOnlyMemory<byte> data = await ReadScalarAsync(element, token).ConfigureAwait(false);
+            double value = EbmlValue.ReadFloat(data.Span, defaultValue);
             if (!double.IsFinite(value) || value <= 0)
             {
                 throw new InvalidDataException("A Matroska metadata floating-point value must be finite and positive.");
@@ -133,8 +142,8 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("An EBML date must contain zero or eight bytes.");
             }
-            int count = await ReadScalarAsync(element, token).ConfigureAwait(false);
-            return EbmlInteger.ReadSigned(storage.Memory.Span[..count], 0);
+            ReadOnlyMemory<byte> data = await ReadScalarAsync(element, token).ConfigureAwait(false);
+            return EbmlInteger.ReadSigned(data.Span, 0);
         }
 
         public async ValueTask<bool> ReadFlagAsync(EbmlElement element, bool defaultValue, CancellationToken token)
@@ -155,9 +164,8 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("A Matroska Segment UUID must contain sixteen bytes.");
             }
-            await source.ReadExactlyAtAsync(element.DataOffset, storage.Memory[..16], token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            Guid value = new(storage.Memory.Span[..16], bigEndian: true);
+            ReadOnlyMemory<byte> data = await ReadFieldAsync(element, token).ConfigureAwait(false);
+            Guid value = new(data.Span, bigEndian: true);
             if (value == Guid.Empty)
             {
                 throw new InvalidDataException("A Matroska Segment UUID must be nonzero.");
@@ -194,11 +202,10 @@ namespace Mediana.Containers.Matroska
             {
                 return defaultValue;
             }
-            if (count <= ScratchBytes)
+            if (window is not null || count <= ScratchBytes)
             {
-                await source.ReadExactlyAtAsync(element.DataOffset, storage.Memory[..count], token).ConfigureAwait(false);
-                token.ThrowIfCancellationRequested();
-                return DecodeText(storage.Memory.Span[..count], utf8);
+                ReadOnlyMemory<byte> data = await ReadFieldAsync(element, token).ConfigureAwait(false);
+                return DecodeText(data.Span, utf8);
             }
             using WritableMediaBuffer text = allocator.Allocate(count);
             await source.ReadExactlyAtAsync(element.DataOffset, text.Memory, token).ConfigureAwait(false);
@@ -209,7 +216,7 @@ namespace Mediana.Containers.Matroska
         private static string DecodeText(ReadOnlySpan<byte> data, bool utf8)
             => utf8 ? EbmlValue.ReadUtf8(data) : EbmlValue.ReadString(data);
 
-        private async ValueTask<int> ReadScalarAsync(EbmlElement element, CancellationToken token)
+        private ValueTask<ReadOnlyMemory<byte>> ReadScalarAsync(EbmlElement element, CancellationToken token)
         {
             ValidateExtent(element);
             token.ThrowIfCancellationRequested();
@@ -217,24 +224,42 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("A Matroska metadata scalar exceeds eight bytes.");
             }
-            int count = (int)element.DataSize!.Value;
-            await source.ReadExactlyAtAsync(element.DataOffset, storage.Memory[..count], token).ConfigureAwait(false);
+            return ReadFieldAsync(element, token);
+        }
+
+        private async ValueTask<ReadOnlyMemory<byte>> ReadFieldAsync(EbmlElement element, CancellationToken token)
+        {
             token.ThrowIfCancellationRequested();
-            return count;
+            if (window is not null)
+            {
+                return window.GetPayload(element);
+            }
+            Memory<byte> destination = storage!.Memory[..(int)element.DataSize!.Value];
+            await source.ReadExactlyAtAsync(element.DataOffset, destination, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return destination;
         }
 
         private async ValueTask VerifyCrcAsync(EbmlElement crc, long end, CancellationToken token)
         {
-            await source.ReadExactlyAtAsync(crc.DataOffset, storage.Memory[..sizeof(uint)], token).ConfigureAwait(false);
-            uint expected = BinaryPrimitives.ReadUInt32LittleEndian(storage.Memory.Span);
-            uint actual = 0;
+            ReadOnlyMemory<byte> data = await ReadFieldAsync(crc, token).ConfigureAwait(false);
+            uint expected = BinaryPrimitives.ReadUInt32LittleEndian(data.Span);
             long position = crc.EndOffset!.Value;
-            while (position < end)
+            uint actual = 0;
+            if (window is not null)
             {
-                int count = (int)Math.Min(ScratchBytes, end - position);
-                await source.ReadExactlyAtAsync(position, storage.Memory[..count], token).ConfigureAwait(false);
-                actual = IeeeCrc32.Append(actual, storage.Memory.Span[..count], token);
-                position += count;
+                actual = IeeeCrc32.Compute(window.GetRange(position, end).Span, token);
+            }
+            else
+            {
+                while (position < end)
+                {
+                    int count = (int)Math.Min(ScratchBytes, end - position);
+                    Memory<byte> chunk = storage!.Memory[..count];
+                    await source.ReadExactlyAtAsync(position, chunk, token).ConfigureAwait(false);
+                    actual = IeeeCrc32.Append(actual, chunk.Span, token);
+                    position += count;
+                }
             }
             token.ThrowIfCancellationRequested();
             if (actual != expected)
@@ -256,8 +281,8 @@ namespace Mediana.Containers.Matroska
         public void Dispose()
         {
             disposed = true;
-            elements.Dispose();
-            storage.Dispose();
+            elements?.Dispose();
+            storage?.Dispose();
             GC.SuppressFinalize(this);
         }
     }

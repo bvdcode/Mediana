@@ -2,29 +2,21 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs;
-using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Execution;
 
 namespace Mediana
 {
-    internal class LivePlaybackTrack<T> : IDisposable where T : class, IDisposable
+    internal class LivePlaybackTrack<T>(ILivePacketInput input, EncodedStreamInfo stream, IMediaCodec<MediaPacket, T> decoder,
+        TimeSpan audioBufferDuration) : IDisposable where T : class, IDisposable
     {
-        private readonly MediaDecodePipeline<T> pipeline;
-        private readonly long audioWindowTicks;
+        private readonly MediaDecodePipeline<T> pipeline = new(input, decoder, stream.StreamIndex);
+        private readonly long audioWindowTicks = audioBufferDuration.Ticks;
 
-        public LivePlaybackTrack(ContainerInfo info, EncodedStreamInfo stream, IMediaCodec<MediaPacket, T> decoder,
-            LiveVideoRecovery? recovery, LivePlaybackOptions options)
-        {
-            Stream = stream;
-            audioWindowTicks = options.AudioBufferDuration.Ticks;
-            Input = new(info, stream, decoder is IIntraFrameVideoDecoder, recovery, options);
-            pipeline = new(Input, decoder, stream.StreamIndex);
-        }
-
-        public EncodedStreamInfo Stream { get; }
-        public LivePacketReader Input { get; }
+        public EncodedStreamInfo Stream { get; } = stream;
+        public ILivePacketInput Input { get; } = input;
+        public LivePacketQueue? Queue => Input as LivePacketQueue;
 
         public async Task DecodeAsync(LiveFrameQueue<T> output, MediaReadBudget budget, CancellationToken token)
         {

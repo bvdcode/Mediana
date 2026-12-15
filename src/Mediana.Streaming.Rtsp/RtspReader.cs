@@ -17,6 +17,7 @@ namespace Mediana.Streaming.Rtsp
         private readonly Task[] udpWaits;
         private readonly CancellationTokenSource lifetime = new();
         private readonly SemaphoreSlim readGate = new(1);
+        private readonly RtspControlLoop controller;
         private readonly Task controlLoop;
         private readonly byte[] canonicalName;
         private Task<RtspRecord?>? udpControl;
@@ -43,8 +44,8 @@ namespace Mediana.Streaming.Rtsp
             udpWaits = new Task[udpInputs.Length + 1];
             Streams = Array.AsReadOnly(tracks.Select(static track => track.Receiver.Stream).ToArray());
             canonicalName = sendReceiverReports ? RtspControlLoop.CreateCanonicalName() : [];
-            controlLoop = RtspControlLoop.RunAsync(connection, playAddress, session,
-                sendReceiverReports ? this.tracks : [], canonicalName, lifetime.Token);
+            controller = new(connection, playAddress, session, sendReceiverReports ? this.tracks : [], canonicalName);
+            controlLoop = controller.RunAsync(lifetime.Token);
         }
 
         public ContainerInfo Info { get; } = new("rtsp");
@@ -85,7 +86,7 @@ namespace Mediana.Streaming.Rtsp
             {
                 throw new ArgumentOutOfRangeException(nameof(options));
             }
-            RtspConnection connection = await RtspConnection.ConnectAsync(address, allocator, options.Credentials, cancellationToken)
+            RtspConnection connection = await RtspConnection.ConnectAsync(address, allocator, options, cancellationToken)
                 .ConfigureAwait(false);
             List<RtspTrack> tracks = [];
             bool transferred = false;
@@ -94,14 +95,15 @@ namespace Mediana.Streaming.Rtsp
                 RtspMessage response = await connection.ExchangeAsync("DESCRIBE", address, "Accept: application/sdp\r\n", cancellationToken)
                     .ConfigureAwait(false);
                 RtspSdp sdp = RtspSdp.Parse(response.Body.Span);
-                Uri basis = RtspPresentation.Resolve(address, response.Get("Content-Base") ?? response.Get("Content-Location"), address);
-                RtspPresentation.AddTracks(tracks, sdp, basis, address, options, allocator);
+                RtspPresentation presentation = new(address, options);
+                Uri basis = presentation.Resolve(address, response.Get("Content-Base") ?? response.Get("Content-Location"));
+                presentation.AddTracks(tracks, sdp, basis, allocator);
                 Uri playAddress = sdp.Control is null && tracks.Count == 1 ? tracks[0].Address :
-                    RtspPresentation.Resolve(basis, sdp.Control, address);
+                    presentation.Resolve(basis, sdp.Control);
                 RtspSessionIdentity session = await SetUpAsync(connection, tracks, options, allocator, cancellationToken)
                     .ConfigureAwait(false);
                 RtspMessage play = await connection.ExchangeAsync("PLAY", playAddress, session.Header, cancellationToken).ConfigureAwait(false);
-                RtspPresentation.ReadOrigins(play.Get("RTP-Info"), basis, address, tracks);
+                presentation.ReadOrigins(play.Get("RTP-Info"), basis, tracks);
                 RtspReader reader = new(connection, tracks, playAddress, session, options.SendReceiverReports);
                 transferred = true;
                 return reader;
@@ -110,11 +112,11 @@ namespace Mediana.Streaming.Rtsp
             {
                 if (!transferred)
                 {
-                    connection.Dispose();
                     foreach (RtspTrack track in tracks)
                     {
                         track.Dispose();
                     }
+                    await connection.DisposeAsync().ConfigureAwait(false);
                 }
             }
         }
@@ -127,7 +129,7 @@ namespace Mediana.Streaming.Rtsp
             foreach (RtspTrack track in tracks)
             {
                 string offer;
-                if (options.Transport == RtspTransport.InterleavedTcp)
+                if (options.Interleaved)
                 {
                     int channel = index * 2;
                     if (channel >= byte.MaxValue)
@@ -140,8 +142,9 @@ namespace Mediana.Streaming.Rtsp
                 {
                     offer = track.OpenSockets(connection.LocalAddress, cancellationToken);
                 }
+                string keys = track.PrepareKeys();
                 RtspMessage response = await connection.ExchangeAsync("SETUP", track.Address,
-                    session.Header + "Transport: " + offer + "\r\n", cancellationToken).ConfigureAwait(false);
+                    session.Header + keys + "Transport: " + offer + "\r\n", cancellationToken).ConfigureAwait(false);
                 if (response.Get("Session") is string sessionHeader)
                 {
                     RtspSessionIdentity negotiated = RtspSessionIdentity.Parse(sessionHeader);
@@ -153,9 +156,9 @@ namespace Mediana.Streaming.Rtsp
                 }
                 RtspTransportParameters selected = new(response.Get("Transport")
                     ?? throw new InvalidDataException("The RTSP SETUP reply has no transport."));
-                if (options.Transport == RtspTransport.InterleavedTcp)
+                if (options.Interleaved)
                 {
-                    track.SetInterleaved(selected);
+                    track.SetInterleaved(selected, response.Get("KeyMgmt"));
                 }
                 else
                 {
@@ -234,11 +237,16 @@ namespace Mediana.Streaming.Rtsp
             }
             if (record.Response is RtspMessage response)
             {
-                RtspConnection.EnsureSuccess(response, "keep-alive");
+                await controller.HandleResponseAsync(response, cancellationToken).ConfigureAwait(false);
             }
             else if (interleaved[record.Channel] is RtspTrack track)
             {
-                Accept(track, record.Channel == track.ControlChannel, record.Payload);
+                bool control = record.Channel == track.ControlChannel;
+                Memory<byte> payload = record.Payload;
+                if (track.TryUnprotect(control, ref payload))
+                {
+                    Accept(track, control, payload);
+                }
             }
             return true;
         }
@@ -287,7 +295,7 @@ namespace Mediana.Streaming.Rtsp
                 }
                 if (received.Response is RtspMessage response)
                 {
-                    RtspConnection.EnsureSuccess(response, "keep-alive");
+                    await controller.HandleResponseAsync(response, cancellationToken).ConfigureAwait(false);
                 }
                 return true;
             }
@@ -340,6 +348,7 @@ namespace Mediana.Streaming.Rtsp
             try
             {
                 await controlLoop.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                controller.Dispose();
                 if (udpControl is not null)
                 {
                     await ((Task)udpControl).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -348,12 +357,12 @@ namespace Mediana.Streaming.Rtsp
                 {
                     await input.WaitForReceiveAsync().ConfigureAwait(false);
                 }
-                connection.Dispose();
                 foreach (RtspTrack track in tracks)
                 {
                     track.Dispose();
                 }
                 lifetime.Dispose();
+                await connection.DisposeAsync().ConfigureAwait(false);
             }
             finally
             {

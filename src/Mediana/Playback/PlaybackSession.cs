@@ -10,39 +10,49 @@ namespace Mediana
     /// <summary>Single-consumer playback on an application-supplied clock. Calls must not overlap.
     /// A callback borrows the frame until it returns. Retain the audio or video to use it later.
     /// A failed or cancelled advance or seek requires disposal. Source ownership stays with the caller.</summary>
-    public class PlaybackSession : IAsyncDisposable
+    public partial class PlaybackSession : IAsyncDisposable
     {
         private readonly MediaEngine engine;
         private readonly ContainerSession container;
         private readonly MediaReadBudget budget;
-        private readonly PlaybackOptions options;
-        private readonly PlaybackVideoTrack? video;
-        private PlaybackAudioTrack? audio;
+        private PlaybackPacketRouter? router;
+        private PlaybackVideoTrack? video;
+        private IPlaybackAudio? audio;
         private bool disposed;
         private bool faulted;
         private int busy;
 
-        internal PlaybackSession(MediaEngine engine, ContainerSession container, MediaReadBudget budget,
-            PlaybackVideoTrack? video, PlaybackAudioTrack? audio, PlaybackOptions options)
+        internal PlaybackSession(MediaEngine engine, ContainerSession container, PlaybackOptions options, CancellationToken token)
         {
             this.engine = engine;
             this.container = container;
-            this.budget = budget;
-            this.video = video;
-            this.audio = audio;
-            this.options = options;
-            Streams = container.Streams;
-            if ((video is null || video.Start.HasValue) && (audio is null || audio.Start.HasValue))
+            budget = new(container.Options.MaxPacketReads, container.Options.MaxFrameReads);
+            (video, audio, router) = engine.OpenPlaybackTracks(container, options, budget, token);
+            try
             {
-                Origin = Earliest(video?.Start, audio?.Start);
-                Duration = GetDuration();
+                Loop = options.Loop;
+                AudioLead = options.AudioLead;
+                if ((video is null || video.Start.HasValue) && (audio is null || audio.Start.HasValue))
+                {
+                    Origin = PlaybackClock.Earliest(video?.Start, audio?.Start);
+                    Duration = GetDuration(AudioLead);
+                }
+            }
+            catch (Exception error)
+            {
+                MediaResourceCleanup.DisposeAll(DetachTracks(), error);
+                throw;
             }
         }
 
-        public IReadOnlyList<EncodedStreamInfo> Streams { get; }
+        public IReadOnlyList<EncodedStreamInfo> Streams => container.Streams;
         public EncodedStreamInfo? VideoStream => video?.Stream;
         public EncodedStreamInfo? AudioStream => audio?.Stream;
+        /// <summary>Source of the right stereo channel when two mono streams are paired.</summary>
+        public EncodedStreamInfo? RightAudioStream => audio?.RightStream;
         public bool CanSeek => (video?.CanSeek ?? true) && (audio?.CanSeek ?? true);
+        /// <summary>Can return to the start, including when a progressive reader has no time index.</summary>
+        public bool CanRewind => CanSeek || container.CanRewind;
         public long AllocatedBufferBytes => container.AllocatedBufferBytes;
         /// <summary>First selected presentation time on the source clock. May need the first decoded frames.</summary>
         public MediaTimestamp? Origin { get; private set; }
@@ -76,28 +86,28 @@ namespace Mediana
             CancellationToken token)
         {
             await PrepareAsync(token).ConfigureAwait(false);
+            TimeSpan origin = Origin is MediaTimestamp time ? PlaybackClock.At(time) : TimeSpan.Zero;
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                TimeSpan origin = Origin is MediaTimestamp time ? PlaybackClock.At(time) : TimeSpan.Zero;
                 TimeSpan? videoDue = video?.Next - origin;
-                TimeSpan? audioDue = audio?.Next - origin - options.AudioLead;
+                TimeSpan? audioDue = audio?.Next - origin - AudioLead;
                 if (videoDue is null && audioDue is null)
                 {
-                    Duration = GetDuration();
+                    Duration = GetDuration(AudioLead);
                     if (target < Duration.Value)
                     {
                         Position = target;
                         return;
                     }
-                    if (!options.Loop || Duration.Value == TimeSpan.Zero)
+                    if (!Loop || Duration.Value == TimeSpan.Zero)
                     {
                         Position = Duration.Value;
                         HasEnded = true;
                         return;
                     }
                     target -= Duration.Value;
-                    await SeekCoreAsync(TimeSpan.Zero, token).ConfigureAwait(false);
+                    await RewindCoreAsync(token).ConfigureAwait(false);
                     LoopCount = checked(LoopCount + 1);
                     await PrepareAsync(token).ConfigureAwait(false);
                     if (video?.Next is null && audio?.Next is null)
@@ -114,7 +124,7 @@ namespace Mediana
                 }
                 if (sendAudio)
                 {
-                    using (DecodedMediaFrame frame = DecodedMediaFrame.OwnAudio(audio!.Stream.StreamIndex, audio.Take()))
+                    using (DecodedMediaFrame frame = DecodedMediaFrame.OwnAudio(audio!.Stream.StreamIndex, audio.Take(token)))
                     {
                         await present(frame, token).ConfigureAwait(false);
                     }
@@ -131,105 +141,20 @@ namespace Mediana
             }
         }
 
-        /// <summary>Repositions relative to the original presentation origin. The next advance delivers the
-        /// picture covering the target and audio beginning at the first sample on or after it.</summary>
-        public async ValueTask SeekAsync(TimeSpan position, CancellationToken cancellationToken = default)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThan(position, TimeSpan.Zero);
-            Enter();
-            try
-            {
-                RequireActive();
-                if (!CanSeek) { throw new NotSupportedException("One or more playback tracks cannot seek."); }
-                faulted = true;
-                if (Origin is null) { await PrepareAsync(cancellationToken).ConfigureAwait(false); }
-                await SeekCoreAsync(position, cancellationToken).ConfigureAwait(false);
-                faulted = false;
-            }
-            finally { Exit(); }
-        }
-
-        public ValueTask RewindAsync(CancellationToken cancellationToken = default) => SeekAsync(TimeSpan.Zero, cancellationToken);
-
-        private async ValueTask SeekCoreAsync(TimeSpan position, CancellationToken token)
-        {
-            token.ThrowIfCancellationRequested();
-            if (Origin is not MediaTimestamp origin || Duration is TimeSpan length && position >= length)
-            {
-                video?.Finish();
-                audio?.Finish();
-                Position = Duration ?? TimeSpan.Zero;
-                HasEnded = true;
-                return;
-            }
-            MediaTimestamp target = PlaybackClock.Add(origin, new MediaDuration(position.Ticks, TimeBase.TimeSpanTicks));
-            if (video is not null) { await video.SeekAsync(target, token).ConfigureAwait(false); }
-            if (audio is not null) { await audio.SeekAsync(target, token).ConfigureAwait(false); }
-            Position = position;
-            HasEnded = false;
-        }
-
-        /// <summary>Switches to another indexed audio stream at the current position. Null mutes audio when video is selected.
-        /// Discard queued audio at the device before switching. The original playback origin stays fixed.</summary>
-        public async ValueTask SelectAudioStreamAsync(int? streamIndex, CancellationToken cancellationToken = default)
-        {
-            Enter();
-            try
-            {
-                RequireActive();
-                cancellationToken.ThrowIfCancellationRequested();
-                if (audio?.Stream.StreamIndex == streamIndex) { return; }
-                if (!container.CanReadPacketsAt) { throw new NotSupportedException("Audio switching requires an indexed reader."); }
-                if (streamIndex is null && video is null) { throw new InvalidOperationException("Cannot mute the only playback track."); }
-                PlaybackAudioTrack? replacement = null;
-                try
-                {
-                    if (streamIndex is int index)
-                    {
-                        EncodedStreamInfo stream = MediaEngine.SelectPlaybackStream(container, MediaKind.Audio, index)!;
-                        replacement = engine.OpenPlaybackAudio(container, stream, budget, cancellationToken);
-                        if (!replacement.CanSeek) { throw new NotSupportedException("The selected audio stream cannot seek."); }
-                    }
-                    faulted = true;
-                    if (Origin is null) { await PrepareAsync(cancellationToken).ConfigureAwait(false); }
-                    if (replacement is not null && Origin is MediaTimestamp origin)
-                    {
-                        MediaTimestamp target = PlaybackClock.Add(origin, new MediaDuration(Position.Ticks, TimeBase.TimeSpanTicks));
-                        await replacement.SeekAsync(target, cancellationToken).ConfigureAwait(false);
-                    }
-                    audio?.Dispose();
-                    audio = replacement;
-                    replacement = null;
-                    Duration = (video?.EndKnown ?? true) && (audio?.EndKnown ?? true) ? GetDuration() : null;
-                    HasEnded = Duration is TimeSpan length && Position >= length;
-                    faulted = false;
-                }
-                finally { replacement?.Dispose(); }
-            }
-            finally { Exit(); }
-        }
-
         private async ValueTask PrepareAsync(CancellationToken token)
         {
             if (video is not null) { await video.PrepareAsync(token).ConfigureAwait(false); }
             if (audio is not null) { await audio.PrepareAsync(token).ConfigureAwait(false); }
-            Origin ??= Earliest(video?.Start, audio?.Start);
+            Origin ??= PlaybackClock.Earliest(video?.Start, audio?.Start);
         }
 
-        private TimeSpan GetDuration()
+        private IEnumerable<IDisposable> DetachTracks()
         {
-            if (Origin is not MediaTimestamp origin) { return TimeSpan.Zero; }
-            MediaTimestamp end = origin;
-            if (audio?.End is MediaTimestamp a && a.CompareTo(end) > 0) { end = a; }
-            if (video?.End is MediaTimestamp v && v.CompareTo(end) > 0) { end = v; }
-            return PlaybackClock.At(end) - PlaybackClock.At(origin);
-        }
-
-        private static MediaTimestamp? Earliest(MediaTimestamp? left, MediaTimestamp? right)
-        {
-            if (left is null) { return right; }
-            if (right is null) { return left; }
-            return left.Value.CompareTo(right.Value) <= 0 ? left : right;
+            IDisposable?[] tracks = [audio, video, router];
+            audio = null;
+            video = null;
+            router = null;
+            return tracks.OfType<IDisposable>();
         }
 
         public async ValueTask DisposeAsync()
@@ -240,7 +165,7 @@ namespace Mediana
                 if (!disposed)
                 {
                     disposed = true;
-                    await MediaResourceCleanup.DisposeAllAsync(new IDisposable?[] { audio, video }.OfType<IDisposable>(), container).ConfigureAwait(false);
+                    await MediaResourceCleanup.DisposeAllAsync(DetachTracks(), container).ConfigureAwait(false);
                 }
             }
             finally { Exit(); }

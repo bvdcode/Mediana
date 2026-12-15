@@ -7,7 +7,7 @@ using Mediana.Streaming.Rtp;
 
 namespace Mediana.Streaming.Rtsp
 {
-    internal static class RtspPresentation
+    internal class RtspPresentation(Uri server, RtspReaderOptions options)
     {
         private static readonly IRtpDepacketizerFactory[] builtInDepacketizers =
             [
@@ -19,27 +19,26 @@ namespace Mediana.Streaming.Rtsp
 
         public static void ValidateAddress(Uri address)
         {
-            if (!address.IsAbsoluteUri || !address.Scheme.Equals("rtsp", StringComparison.OrdinalIgnoreCase) ||
+            if (!address.IsAbsoluteUri || address.Scheme is not ("rtsp" or "rtsps") ||
                 address.Host.Length == 0 || address.UserInfo.Length != 0 || address.Fragment.Length != 0)
             {
-                throw new ArgumentException("An absolute rtsp URL without credentials or a fragment is required.", nameof(address));
+                throw new ArgumentException("An absolute rtsp or rtsps URL without credentials or a fragment is required.", nameof(address));
             }
         }
 
-        public static Uri Resolve(Uri basis, string? reference, Uri server)
+        public Uri Resolve(Uri basis, string? reference)
         {
             Uri target = reference is null or "*" or "" ? basis : new Uri(basis, reference);
             ValidateAddress(target);
-            if (!target.IdnHost.Equals(server.IdnHost, StringComparison.OrdinalIgnoreCase) ||
-                RtspConnection.GetPort(target) != RtspConnection.GetPort(server))
+            if (target.Scheme != server.Scheme || !target.IdnHost.Equals(server.IdnHost, StringComparison.OrdinalIgnoreCase) ||
+                RtspSocket.GetPort(target, options.Transport) != RtspSocket.GetPort(server, options.Transport))
             {
                 throw new NotSupportedException("RTSP control URLs must use the connected server.");
             }
             return target;
         }
 
-        public static void AddTracks(List<RtspTrack> tracks, RtspSdp description, Uri basis, Uri server, RtspReaderOptions options,
-            MediaBufferAllocator allocator)
+        public void AddTracks(List<RtspTrack> tracks, RtspSdp description, Uri basis, MediaBufferAllocator allocator)
         {
             foreach (RtspSdpMedia track in description.Media)
             {
@@ -62,9 +61,9 @@ namespace Mediana.Streaming.Rtsp
                     bool added = false;
                     try
                     {
-                        Uri uri = Resolve(basis, track.Control, server);
+                        Uri uri = Resolve(basis, track.Control);
                         tracks.Add(new(uri, new RtpTrackReceiver(payload.PayloadType, depacketizer), payload.ClockRate,
-                            track.Profile, track.CreateFeedback(payload, options),
+                            track.Profile, track.MikeyOffer, track.CreateFeedback(payload, options),
                             track.CreateTransportFeedback(payload.PayloadType, options, allocator)));
                         added = true;
                     }
@@ -84,7 +83,7 @@ namespace Mediana.Streaming.Rtsp
             }
         }
 
-        public static void ReadOrigins(string? header, Uri basis, Uri server, List<RtspTrack> tracks)
+        public void ReadOrigins(string? header, Uri basis, List<RtspTrack> tracks)
         {
             if (header is null)
             {
@@ -106,7 +105,7 @@ namespace Mediana.Streaming.Rtsp
                     switch (parameter[..equals].ToLowerInvariant())
                     {
                         case "url":
-                            address = Resolve(basis, value, server);
+                            address = Resolve(basis, value);
                             break;
                         case "seq" when ushort.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ushort number):
                             sequence = number;

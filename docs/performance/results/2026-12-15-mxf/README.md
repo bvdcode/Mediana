@@ -1,8 +1,16 @@
 # MXF packet reading
 
+[Clip-wrapped AVC on delayed and in-memory sources](clip-headers.md)
+
+[Paired mono playback and PCM interleaving](stereo-playback.md)
+
+[AVC opening and frame selection in MXF and AVI](avc-opening.md)
+
 [Subsequent AVC index measurements for MXF and AVI](avc-index.md)
 
 [OP1a partition indexing, delayed reads and packet throughput](indexed-body.md)
+
+[Direct packet delivery, AVC reordering and packet timing](../2026-12-15-avi/packet-delivery.md)
 
 [MXF API](../../../mxf.md) · [Generated inputs](../../../../tests/Mediana.Tests/Data/Mxf/README.md)
 

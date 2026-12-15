@@ -3,41 +3,40 @@
 
 using Mediana.Core;
 using Mediana.Core.Memory;
-using Mediana.Core.Video;
-using Mediana.Formats;
-using Mediana.Formats.Video;
 
 namespace Mediana.Containers.Matroska
 {
-    /// <summary>Writes indexed Matroska with one progressive, intra-only FFV1 v3 video track to a seekable stream.</summary>
+    /// <summary>Writes FFV1 v3 and WebM codecs in Matroska. Seekable destinations get an index.
+    /// Forward-only destinations get an open-ended segment. Supply interleaved packets in timestamp order.</summary>
     public class MatroskaWriterFactory : IContainerWriterFactory
     {
         public string ImplementationId => "mediana.matroska.writer";
         public string FormatId => "matroska";
 
-        public IContainerWriter Create(Stream destination, IReadOnlyList<EncodedStreamInfo> streams, MediaBufferAllocator allocator)
+        public IContainerWriter Create(Stream destination, IReadOnlyList<EncodedStreamInfo> streams, MediaBufferAllocator allocator) =>
+            CreateWriter(destination, streams, allocator, webm: false);
+
+        internal static MatroskaWriter CreateWriter(Stream destination, IReadOnlyList<EncodedStreamInfo> streams,
+            MediaBufferAllocator allocator, bool webm)
         {
             ArgumentNullException.ThrowIfNull(destination);
             ArgumentNullException.ThrowIfNull(streams);
             ArgumentNullException.ThrowIfNull(allocator);
-            if (!destination.CanWrite || !destination.CanSeek || destination.Position != destination.Length)
+            if (!destination.CanWrite || destination.CanSeek && destination.Position != destination.Length)
             {
-                throw new ArgumentException("Indexed Matroska requires a writable, seekable destination positioned at its end.", nameof(destination));
+                throw new ArgumentException("Matroska output requires a writable destination positioned at its end.", nameof(destination));
             }
-            if (streams.Count != 1 || streams[0].Kind != MediaKind.Video || streams[0].CodecId != Ffv1StreamConfiguration.CodecId ||
-                streams[0].VideoFormat is not VideoFormat { ScanMode: VideoScanMode.Progressive } format ||
-                streams[0].DisplayMatrix != VideoDisplayMatrix.Identity)
+            if (streams.Count == 0) { throw new ArgumentException("At least one track is required.", nameof(streams)); }
+            Dictionary<int, MatroskaMuxTrack> tracks = new(streams.Count);
+            foreach (EncodedStreamInfo stream in streams)
             {
-                throw new NotSupportedException("Matroska writing requires one progressive FFV1 video track with no display transform.");
+                ArgumentNullException.ThrowIfNull(stream);
+                if (!tracks.TryAdd(stream.StreamIndex, MatroskaMuxTrack.Create(stream, tracks.Count + 1, webm)))
+                {
+                    throw new ArgumentException("Each output track requires a unique stream index.", nameof(streams));
+                }
             }
-            EncodedStreamInfo track = streams[0];
-            StreamFormats.Ffv1.Require(track.Format);
-            Ffv1StreamConfiguration configuration = Ffv1StreamConfiguration.Read(track.Configuration);
-            if (configuration.ExtraData.IsEmpty || configuration.Width != format.Width || configuration.Height != format.Height)
-            {
-                throw new InvalidDataException("The FFV1 stream requires a version 3 configuration record and matching coded dimensions.");
-            }
-            return new MatroskaVideoWriter(destination, track.StreamIndex, format, configuration.ExtraData, allocator);
+            return new(destination, tracks, webm, allocator);
         }
     }
 }

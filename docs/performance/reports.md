@@ -21,6 +21,19 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Deferred MKV and AVI video seeks, HLS VOD | Complete packet indexes and FFmpeg playback | [Opening cost, request count, memory and segment validation](results/2026-12-15-hls-seek/README.md) |
+| Growing MPEG-PS downloads | PLMpegSharp, FFmpeg and earlier Mediana | [Replay during loading, block sizes and retained memory](results/2026-12-15-growing-input/README.md) |
+| Short sequential MPEG-PS reads | PLMpegSharp, FFmpeg and earlier Mediana | [Read sizes, delayed input and packet timing in JIT and Native AOT](results/2026-12-15-ps-short-reads/README.md) |
+| Sequential MPEG-PS packet inspection | PLMpegSharp, FFmpeg and earlier Mediana | [Scoped views, packet ownership and short reads](results/2026-12-15-pes-reads/README.md) |
+| Forward MPEG-PS playback | PLMpegSharp, FFmpeg and earlier Mediana | [Startup bytes and clocked playback](results/2026-12-15-ps-streaming/README.md) |
+| Clocked playback, frame selection and track switching | PLMpegSharp, FFmpeg and earlier Mediana | [Variable timing, seek accuracy, cold startup and memory](results/2026-12-15-playback-controls/README.md) |
+| Matroska audio startup and sequential throughput | ManagedCodecs.Containers 0.19.0 and earlier Mediana | [Thirteen inputs, MPEG audio decoding and memory](results/2026-12-15-matroska-audio/README.md) |
+| Sequential and indexed Matroska and WebM input | ManagedCodecs.Containers 0.19.0 and earlier Mediana | [Seven inputs, packet timing, allocated memory and playback](results/2026-12-15-webm-index/README.md) |
+| Indexed WebM input and file or live output | ManagedCodecs.Containers 0.19.0 and earlier Mediana | [Packet reads, recording, audio trim and independent playback](results/2026-12-15-webm/README.md) |
+| Nine SRTP and SRTCP profiles | SIPSorcery 10.0.22, libSRTP 2.5.0 and separate RFC checks | [Packet costs, encrypted media and interoperability](results/2026-12-15-srtp-profiles/README.md) |
+| Secure RTP and camera playback | SIPSorcery 10.0.22 and ManagedCodecs.Playback 0.19.0 | [Packet costs, G.726 playback and Native AOT interoperability](results/2026-12-15-srtp/README.md) |
+| RTSP over HTTP and HTTPS | ManagedCodecs.Playback 0.19.0, GStreamer 1.24.2 and FFmpeg 6.1.1 | [Startup, G.726 audio and H.264 display](results/2026-12-15-rtsp-tunnel/README.md) |
+| Live playback startup and audio scheduling | ManagedCodecs.Playback 0.19.0 and Mediana `3b19ac5f` | [Cold H.264 with ReadyToRun and audio-only decoding](results/2026-12-15-live-start/README.md) |
 | Repeated six-second MKV to MPEG-TS transcodes | Reopening the input versus using one indexed session | [Source bytes, seeks, CPU and elapsed time](results/2026-12-05-matroska-indexed-intervals/README.md) |
 | On-demand HLS | Mediana builds and buffer configurations | [HLS interval requests](../hls-on-demand.md#encoding-aac-audio) |
 
@@ -28,6 +41,8 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| HE-AAC v1 and v2, AAC-LC controls | ManagedCodecs 0.19.0 and earlier Mediana | [Full decode, startup, CPU, memory and sample identity](results/2026-12-15-he-aac/README.md) |
+| ADTS and M4A input, AAC-LC, HE-AAC and parametric stereo | ManagedCodecs 0.19.0 and earlier Mediana | [Full-file decoding, seek, memory and sample checks](results/2026-12-15-aac-files/README.md) |
 | MP3 encoding, two 30-second stereo inputs at 192 kbit/s | FFmpeg 6.1.1 with libmp3lame | [CPU, elapsed time, peak RSS, size and SNR](results/2026-12-01-mp3/README.md) |
 | AAC-LC encoding on ten audio inputs | 3GPP TS 26.410 reference AAC core | [Actual bitrate and decoded SNR](../aac-reference-comparison.md#numeric-results) |
 | ALAC encoding to M4A on FATE and FFmpeg Samples | FFmpeg 6.1.1 ALAC | [Exact PCM, payload sizes and complete process measurements](results/2026-12-10-alac-encode/README.md) |

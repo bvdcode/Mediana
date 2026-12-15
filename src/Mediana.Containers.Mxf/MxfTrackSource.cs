@@ -6,8 +6,8 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Containers.Mxf
 {
-    internal record MxfTrackSource(MxfLocalSet Descriptor, TimeBase Clock, MediaDuration? Declared,
-        uint TrackNumber, PagedIndex<MxfExtent> Elements, IReadOnlyList<MxfLocalSet> Indexes)
+    internal record MxfTrackSource(MxfEssence Essence, TimeBase Clock, MediaDuration? Declared,
+        uint TrackNumber, MxfElementIndex Elements, IReadOnlyList<MxfLocalSet> Indexes)
     {
         internal static IEnumerable<MxfTrackSource> Read(MxfDirectory directory, List<MediaTag> tags)
         {
@@ -37,7 +37,7 @@ namespace Mediana.Containers.Mxf
                     ?? throw new InvalidDataException("Missing MXF file source track.");
                 uint number = sourceTrack.UInt32(0x4804);
                 uint body = container.UInt32(0x3f07);
-                PagedIndex<MxfExtent>? elements = directory.Find(body, number);
+                MxfElementIndex? elements = directory.Find(body, number);
                 if (elements is null) { continue; }
                 MxfLocalSet descriptor = directory.Resolve(source.Reference(0x4701));
                 if (descriptor.Kind == 0x44)
@@ -53,7 +53,10 @@ namespace Mediana.Containers.Mxf
                 }
                 long duration = sequence.Has(0x0202) ? sequence.Int64(0x0202) : -1;
                 MediaDuration? declared = duration >= 0 ? new(duration, track.Clock(0x4b01)) : null;
-                yield return new(descriptor, sourceTrack.Clock(0x4b01), declared, number, elements,
+                TimeBase clock = sourceTrack.Clock(0x4b01);
+                MxfEssence essence = MxfEssence.Read(descriptor, clock, number);
+                elements.ProbeAvc = essence.IsAvc;
+                yield return new(essence, clock, declared, number, elements,
                     container.Has(0x3f06) ? directory.Indexes(body, container.UInt32(0x3f06)).ToArray() : []);
             }
         }

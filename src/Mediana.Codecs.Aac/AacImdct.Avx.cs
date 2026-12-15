@@ -29,12 +29,7 @@ namespace Mediana.Codecs.Aac
                 Vector256<double> c = RotateInput(ref input, ref factors, stride * 4, index + stride);
                 Vector256<double> d = RotateInput(ref input, ref factors, stride * 4, index + stride * 3);
                 AacFourier.ButterflyAvx(a, b, c, d, out a, out b, out c, out d);
-                int first = reversed[i] / 2;
-                int second = reversed[i + 1] / 2;
-                target[first] = Avx.Permute2x128(a, b, 0x20);
-                target[first + 1] = Avx.Permute2x128(c, d, 0x20);
-                target[second] = Avx.Permute2x128(a, b, 0x31);
-                target[second + 1] = Avx.Permute2x128(c, d, 0x31);
+                AacFourier.StorePairAvx(target, reversed, i, a, b, c, d);
             }
         }
 

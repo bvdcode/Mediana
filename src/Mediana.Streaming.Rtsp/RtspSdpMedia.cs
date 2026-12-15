@@ -18,6 +18,7 @@ namespace Mediana.Streaming.Rtsp
         private (int Width, int Height)? dimensions;
 
         public string Profile { get; } = transport;
+        public string? MikeyOffer { get; private set; }
 
         public int Index { get; } = index;
         public string? Control { get; set; }
@@ -37,6 +38,7 @@ namespace Mediana.Streaming.Rtsp
             };
             List<byte> types = [];
             if (kind is not null && (parts[2].Equals("RTP/AVP", StringComparison.OrdinalIgnoreCase) ||
+                parts[2].Equals("RTP/SAVP", StringComparison.OrdinalIgnoreCase) ||
                 parts[2].Equals("RTP/AVPF", StringComparison.OrdinalIgnoreCase)))
             {
                 foreach (string part in parts[3..])
@@ -57,7 +59,17 @@ namespace Mediana.Streaming.Rtsp
             {
                 return;
             }
-            if (line.StartsWith("rtcp-fb:", StringComparison.Ordinal))
+            if (line.StartsWith("key-mgmt:", StringComparison.Ordinal))
+            {
+                const string prefix = "key-mgmt:mikey ";
+                if (!line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || MikeyOffer is not null ||
+                    !Profile.Equals("RTP/SAVP", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new NotSupportedException("Unsupported RTSP track key management.");
+                }
+                MikeyOffer = line[prefix.Length..].Trim();
+            }
+            else if (line.StartsWith("rtcp-fb:", StringComparison.Ordinal))
             {
                 feedback.ReadCapability(line[8..]);
             }

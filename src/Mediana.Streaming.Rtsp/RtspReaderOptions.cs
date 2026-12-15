@@ -9,6 +9,14 @@ namespace Mediana.Streaming.Rtsp
     public class RtspReaderOptions
     {
         public RtspTransport Transport { get; init; } = RtspTransport.InterleavedTcp;
+
+        internal bool Interleaved => Transport switch
+        {
+            RtspTransport.InterleavedTcp or RtspTransport.HttpTunnel => true,
+            RtspTransport.UnicastUdp => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(Transport))
+        };
+
         /// <summary>Send periodic receiver reports and negotiated UDP feedback with a per-session random canonical name.</summary>
         public bool SendReceiverReports { get; init; } = true;
         /// <summary>Optional arrival feedback when the selected AVPF track advertises transport-cc and its RTP extension.</summary>
@@ -22,6 +30,9 @@ namespace Mediana.Streaming.Rtsp
         public TimeSpan? UdpNackDelay { get; init; }
         /// <summary>Credentials supplied when the RTSP server challenges the connection.</summary>
         public NetworkCredential? Credentials { get; init; }
+        /// <summary>Optional SHA-256 fingerprint of the exact server certificate trusted for RTSPS, in hex.
+        /// A pin replaces system chain and host validation. Without a pin the platform validates the server.</summary>
+        public string? ServerCertificateSha256 { get; init; }
         /// <summary>Additional depacketizer factories tried before the built-in RTP mappings.</summary>
         public IReadOnlyList<IRtpDepacketizerFactory> Depacketizers { get; init; } = [];
     }

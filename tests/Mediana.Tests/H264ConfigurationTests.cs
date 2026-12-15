@@ -129,6 +129,31 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void SliceTimingUsesTheParameterSetsOfEachConfiguration()
+        {
+            byte[] bytes = H264MetadataTestInput.Configuration(
+                [H264MetadataTestInput.Sequence(3), H264MetadataTestInput.Sequence(27, widthMbs: 5)],
+                [H264MetadataTestInput.Picture(19, 3)]);
+            H264Configuration original = H264Configuration.Parse(bytes);
+            Assert.Throws<InvalidDataException>(() => ReadTiming(original, 0));
+            H264Configuration resized = original.WithParameterSet(H264MetadataTestInput.Sequence(3, widthMbs: 6), H264HeaderLimits.Default);
+            H264Configuration redirected = resized.WithParameterSet(H264MetadataTestInput.Picture(19, 27), H264HeaderLimits.Default);
+            H264Configuration multiple = redirected.WithParameterSet(H264MetadataTestInput.Picture(0, 3), H264HeaderLimits.Default);
+            Assert.Equal(96, ReadTiming(multiple, 0).Sequence.Width);
+            Assert.Equal(80, ReadTiming(multiple, 19).Sequence.Width);
+            Assert.Equal(80, ReadTiming(redirected.WithLengthSize(2), 19).Sequence.Width);
+            Assert.Throws<InvalidDataException>(() => ReadTiming(redirected, 0));
+            Assert.Equal(96, ReadTiming(resized, 19).Sequence.Width);
+            Assert.Equal(64, ReadTiming(original, 19).Sequence.Width);
+
+            static H264SliceTiming ReadTiming(H264Configuration configuration, int id)
+            {
+                H264BitReader bits = new(H264TestBits.Rbsp($"1 011 {H264TestBits.Ue(id)} 0000 1 0000 00 1 010"));
+                return H264SliceHeaderReader.ReadTiming(ref bits, configuration, 0x65);
+            }
+        }
+
+        [Fact]
         public async Task ReplacesInBandParameterSetsWithoutGrowingRepeatedConfigurationOrMutatingPriorState()
         {
             byte[] data = await ReadConfigurationAsync("avc-tail.mov");

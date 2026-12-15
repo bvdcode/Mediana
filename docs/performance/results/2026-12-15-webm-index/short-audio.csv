@@ -1,0 +1,13 @@
+input,implementation,packet_count,encoded_bytes,wall_us,cpu_us,allocated_bytes,peak_rss_mib,payload_sha256
+aac-lace-ebml.mka,Mediana 06b082e8,3,585,7.1,7.1,6696,55.44,94a71a5902a739515be51443f5a1a2c98b8139dd9c091cc417cbf8df890e58c5
+aac-lace-ebml.mka,ManagedCodecs.Containers 0.19.0,3,585,3.8,3.8,69144,53.72,94a71a5902a739515be51443f5a1a2c98b8139dd9c091cc417cbf8df890e58c5
+aac-lace-group-ebml.mka,Mediana 06b082e8,3,585,7.6,7.7,6696,55.36,94a71a5902a739515be51443f5a1a2c98b8139dd9c091cc417cbf8df890e58c5
+aac-lace-group-ebml.mka,ManagedCodecs.Containers 0.19.0,3,585,4.1,4.1,69144,53.69,94a71a5902a739515be51443f5a1a2c98b8139dd9c091cc417cbf8df890e58c5
+aac-lace-xiph.mka,Mediana 06b082e8,3,585,7.1,7.1,6696,55.41,94a71a5902a739515be51443f5a1a2c98b8139dd9c091cc417cbf8df890e58c5
+aac-lace-xiph.mka,ManagedCodecs.Containers 0.19.0,3,585,3.8,3.7,69144,53.69,94a71a5902a739515be51443f5a1a2c98b8139dd9c091cc417cbf8df890e58c5
+aac-lace-fixed.mka,Mediana 06b082e8,3,576,7.1,7.1,6696,55.36,da969e1ea22c0a297792f08643e4d0465120c2b692ab465f313b5a69b3564abd
+aac-lace-fixed.mka,ManagedCodecs.Containers 0.19.0,3,576,3.6,3.6,69128,53.52,da969e1ea22c0a297792f08643e4d0465120c2b692ab465f313b5a69b3564abd
+opus-mono.webm,Mediana 06b082e8,52,3691,19.1,19.1,15688,55.51,cc971b74039b3a61f9b6615d67a0476a4c0dc69d540580431ebc3bf1cdc1ee89
+opus-mono.webm,ManagedCodecs.Containers 0.19.0,52,3691,15.1,15.1,85104,53.78,cc971b74039b3a61f9b6615d67a0476a4c0dc69d540580431ebc3bf1cdc1ee89
+vorbis-mono.webm,Mediana 06b082e8,46,1881,32.6,32.6,18304,55.36,f551627e15799bed544f76174eebcba31476ff9b6182b66eba35965d88c84ebc
+vorbis-mono.webm,ManagedCodecs.Containers 0.19.0,46,1881,13.8,13.9,89320,53.97,f551627e15799bed544f76174eebcba31476ff9b6182b66eba35965d88c84ebc

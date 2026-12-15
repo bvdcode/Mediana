@@ -36,7 +36,7 @@ namespace Mediana.Processing
         private static int Coefficient(double gain) => checked((int)Math.Round(gain * 255 * (1 << FractionBits)));
 
         internal void WriteRow(ReadOnlySpan<byte> y, ReadOnlySpan<byte> cb, ReadOnlySpan<byte> cr,
-            int subsampling, Span<byte> target, in RgbBytePacking packing)
+            int subsampling, Span<byte> target, in RgbBytePacking packing, int pairedCb)
         {
             int shift = BitOperations.TrailingZeroCount((uint)subsampling);
             int x = 0;
@@ -47,8 +47,23 @@ namespace Mediana.Processing
                 {
                     Vector<int> luma = (Luma(y[x..]) - Vector.Create(offset)) * scale + Vector.Create(Half);
                     int index = x >> shift;
-                    Vector<int> u = Chroma(cb[index..], subsampling) - Vector.Create(center);
-                    Vector<int> v = Chroma(cr[index..], subsampling) - Vector.Create(center);
+                    Vector<int> u, v;
+                    if (pairedCb < 0)
+                    {
+                        u = Chroma(cb[index..], subsampling);
+                        v = Chroma(cr[index..], subsampling);
+                    }
+                    else
+                    {
+                        Vector128<byte> pairs = Vector<int>.Count == 8
+                            ? Vector128.CreateScalar(MemoryMarshal.Read<ulong>(cb[x..])).AsByte()
+                            : Vector128.CreateScalar(MemoryMarshal.Read<uint>(cb[x..])).AsByte();
+                        Vector128<byte> order = Vector128.Create((byte)0, 0, 2, 2, 4, 4, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0);
+                        u = Expand(Vector128.Shuffle(pairs, order + Vector128.Create((byte)pairedCb)));
+                        v = Expand(Vector128.Shuffle(pairs, order + Vector128.Create((byte)(1 - pairedCb))));
+                    }
+                    u -= Vector.Create(center);
+                    v -= Vector.Create(center);
                     Vector<int> r = Clip(luma + v * red);
                     Vector<int> g = Clip(luma + u * greenCb + v * greenCr);
                     Vector<int> b = Clip(luma + u * blue);
@@ -65,8 +80,9 @@ namespace Mediana.Processing
             for (; x < y.Length; x++)
             {
                 int luma = (y[x] - offset) * scale + Half;
-                int u = cb[x >> shift] - center;
-                int v = cr[x >> shift] - center;
+                int pair = x & ~1;
+                int u = (pairedCb < 0 ? cb[x >> shift] : cb[pair + pairedCb]) - center;
+                int v = (pairedCb < 0 ? cr[x >> shift] : cb[pair + 1 - pairedCb]) - center;
                 packing.Write(target[position..], Clip(luma + v * red), Clip(luma + u * greenCb + v * greenCr),
                     Clip(luma + u * blue), byte.MaxValue);
                 position += packing.Bytes;

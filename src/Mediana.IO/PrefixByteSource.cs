@@ -29,13 +29,13 @@ namespace Mediana.IO
 
         public long? Length => source.Length;
 
-        public async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
+        public ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             cancellationToken.ThrowIfCancellationRequested();
             if (destination.IsEmpty)
             {
-                return 0;
+                return ValueTask.FromResult(0);
             }
             if (offset < prefixLength)
             {
@@ -47,9 +47,9 @@ namespace Mediana.IO
                     prefix.Dispose();
                     prefix = null;
                 }
-                return length;
+                return ValueTask.FromResult(length);
             }
-            return await source.ReadAsync(destination, cancellationToken).ConfigureAwait(false);
+            return source.ReadAsync(destination, cancellationToken);
         }
 
         public async ValueTask DisposeAsync()

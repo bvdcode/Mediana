@@ -58,6 +58,138 @@ of asynchronous reads for timeouts to interrupt stalled input.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
 
+## RTSP cameras over TLS
+
+Use an `rtsps` address for RTSP 1.0 over TLS. The reader uses interleaved
+TCP for control, media and reports. The default port is 322. Supply a
+`NetworkCredential` separately from the address.
+
+```csharp
+using Mediana;
+using Mediana.Core.Memory;
+using Mediana.Streaming.Rtsp;
+
+MediaBufferAllocator allocator = new(bufferBudgetBytes);
+RtspReaderOptions options = new() { Credentials = credential };
+await using RtspReader camera = await RtspReader.OpenAsync(
+    new Uri("rtsps://camera.example/stream"), allocator, options, cancellationToken);
+await using VideoSession video = engine.OpenVideo(camera, allocator);
+```
+
+By default the platform checks the certificate chain and host name.
+For a camera with a known certificate, set `ServerCertificateSha256` to
+its SHA-256 fingerprint, obtained through a trusted channel. The value
+contains 64 hex digits and may include spaces or colons. This setting
+**replaces** the platform checks with an exact certificate match. Update
+the fingerprint when the camera certificate changes.
+
+The reader answers Basic and Digest challenges. It prefers SHA-256 Digest,
+then MD5 Digest, then Basic. Digest supports session variants, legacy
+challenges without `qop`, `auth` and `auth-int` for bodyless requests.
+A changed stale nonce can trigger one retry during setup or on a keep-alive.
+Plain `rtsp` does not encrypt credentials or media. Use TLS when supplying
+credentials.
+
+An `RTP/SAVP` track requires TLS and per-track MIKEY key transport through
+the SDP media description or SETUP response. The reader accepts one SSRC
+per track, AES_CM_128_HMAC_SHA1_80 and no master key identifier. It protects
+receiver reports with the outbound traffic key. A failed secure negotiation
+stops the session. DTLS key negotiation is outside this reader's scope.
+
+## RTSP through HTTP or HTTPS
+
+For a camera that supports QuickTime RTSP tunneling, keep the camera's
+`rtsp` or `rtsps` address and select `RtspTransport.HttpTunnel`. The port
+in the address is the camera's HTTP or HTTPS port. An omitted port uses
+80 for `rtsp` and 443 for `rtsps`.
+
+```csharp
+using Mediana.Streaming.Rtsp;
+
+RtspReaderOptions options = new()
+{
+    Transport = RtspTransport.HttpTunnel,
+    Credentials = credential
+};
+await using RtspReader reader = await RtspReader.OpenAsync(
+    new Uri("rtsps://camera.example:8443/live?channel=2"), allocator, options, cancellationToken);
+```
+
+The GET connection carries RTSP replies, RTP and RTCP. A second connection
+to the same IP address carries requests and reports in a streaming POST.
+Both use the same escaped path and query. HTTPS checks both certificates
+using the [RTSPS trust settings](#rtsp-cameras-over-tls). The reader
+ignores alternate server addresses and does not follow HTTP redirects.
+
+Credentials apply to RTSP challenges inside the tunnel. The HTTP endpoint
+must accept a paired GET and POST without a separate HTTP login. It must
+return an unencoded, unchunked stream and support interleaved TCP.
+Opening a tunnel never negotiates UDP. Use the same packet, audio, video
+and live playback APIs as for a direct connection.
+
+See [camera interoperability and startup measurements](performance/results/2026-12-15-rtsp-tunnel/README.md)
+for direct and tunneled connections.
+
+For a framework-dependent .NET client that needs a fast first picture,
+try [publishing with ReadyToRun](performance/results/2026-12-15-live-start/README.md#video-startup).
+It reduces compilation during startup and increases the application size.
+
+## Protecting individual RTP and RTCP packets
+
+`Mediana.Streaming.Rtp` exposes `SrtpSender` and `SrtpReceiver` independently
+of RTSP. The existing constructors use AES_CM_128_HMAC_SHA1_80. To select a
+negotiated suite, pass an `SrtpProtectionProfile` as the first argument. The
+profile supplies the key length, salt length and packet overhead in bytes.
+
+| SDP crypto suite | Master key | Master salt | RTP overhead | RTCP overhead |
+| --- | ---: | ---: | ---: | ---: |
+| AES_CM_128_HMAC_SHA1_80 | 16 | 14 | 10 | 14 |
+| AES_CM_128_HMAC_SHA1_32 | 16 | 14 | 4 | 14 |
+| AES_192_CM_HMAC_SHA1_80 | 24 | 14 | 10 | 14 |
+| AES_192_CM_HMAC_SHA1_32 | 24 | 14 | 4 | 14 |
+| AES_256_CM_HMAC_SHA1_80 | 32 | 14 | 10 | 14 |
+| AES_256_CM_HMAC_SHA1_32 | 32 | 14 | 4 | 14 |
+| F8_128_HMAC_SHA1_80 | 16 | 14 | 10 | 14 |
+| AEAD_AES_128_GCM | 16 | 12 | 16 | 20 |
+| AEAD_AES_256_GCM | 32 | 12 | 16 | 20 |
+
+Use independent traffic keys for each direction and one context per SSRC.
+Key exchange and profile negotiation belong to the application. The packet
+API requires encryption, uses a zero key derivation rate and omits the
+master key identifier. RTSP/MIKEY still uses AES_CM_128_HMAC_SHA1_80.
+
+```csharp
+using Mediana.Streaming.Rtp;
+
+if (!SrtpProtectionProfile.TryParse(negotiatedSuite, out SrtpProtectionProfile? profile) || !profile.IsSupported)
+{
+    throw new NotSupportedException("The negotiated SRTP profile is unavailable.");
+}
+using SrtpSender sender = new(profile, localSsrc, sendKey, sendSalt);
+using SrtpReceiver receiver = new(profile, remoteSsrc, receiveKey, receiveSalt);
+int payloadBudget = datagramBudget - writer.HeaderBytes - profile.RtpOverhead;
+```
+
+- Use each context serially. Keep it across packets and dispose it at key
+  rotation. Never restart indices with the same key and salt. Observe any
+  earlier rekey deadline from the negotiation. The caller must account
+  for all uses of the key across contexts.
+- Give `ProtectRtp` or `ProtectRtcp` a writable buffer and the plaintext
+  length. Reserve `profile.RtpOverhead` or `profile.RtcpOverhead` bytes
+  after the plaintext. The constants on `SrtpSender` apply to the default
+  suite. Send the returned length. Protect RTP in increasing sequence
+  order and retain the protected bytes for retransmission.
+- Pass exactly the received datagram to `TryUnprotectRtp` or
+  `TryUnprotectRtcp`. A successful call returns the plaintext length in
+  the same buffer. Discard packets that fail authentication or replay checks.
+  Each traffic type has its own 64-packet replay window.
+  `receiver.AuthenticationFailures` counts failed tag verifications.
+  Malformed headers and replays rejected before authentication do not
+  increment it. A rejected datagram stays unchanged.
+
+See [profile interoperability, limitations and packet costs](performance/results/2026-12-15-srtp-profiles/README.md)
+and [RTSPS measurements](performance/results/2026-12-15-srtp/README.md).
+
 ## RTCP reports and sender clocks
 
 `RtspReader` tracks each selected RTP source and sends compound receiver
@@ -95,7 +227,10 @@ reordering. A sender report associates one RTP timestamp with the sender's
 sender clock, audio and video can be compared even when their RTP rates and
 origins differ. Use timestamps within half a wrap of the latest report.
 A missing or zero reference clock makes `TryGetNtpTimestamp` return false.
-Packet timestamps and playback scheduling remain unchanged.
+Packet timestamps and playback scheduling remain unchanged. For a relay,
+check whether its sender reports preserve the source clock or substitute
+arrival times. The latter can shift one track relative to another.
+See the [two-track clock measurements](performance/results/2026-12-15-srtp/README.md#two-track-clock-correlation).
 
 For direct RTP use, call `RtcpReceptionStatistics.RecordPacket` for each
 arrival from the selected SSRC in arrival order, including duplicates.
@@ -633,6 +768,16 @@ Async reads wait for new data, return null for an absent track or after
 drain, and propagate input and decoder failures after pending data.
 Cancelling a wait leaves reception running. Dispose the session to stop
 reception and release untaken data. The reader must support cancellation.
+
+When there is no render tick, await `ReadLatestAsync` to avoid waking
+the client between frames. See the [video display measurements](performance/results/2026-12-15-rtsp-tunnel/README.md#video-display)
+for CPU costs and first-frame latency.
+
+When only an audio track is selected, `OpenLivePlayback` reads from the
+container as the decoder requests packets. Other tracks still count toward
+the input read budget. The [audio measurements](performance/results/2026-12-15-live-start/README.md#audio-only-live-decoding)
+cover both single-CPU and two-CPU clients. Video and reconnecting sessions
+keep separate packet reception and decoding.
 
 - Video defaults to the first video track. Enable audio explicitly. Set
   `VideoStreamIndex` or `AudioStreamIndex` to select a particular track.

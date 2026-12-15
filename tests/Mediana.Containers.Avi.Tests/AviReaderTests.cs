@@ -20,6 +20,52 @@ namespace Mediana.Containers.Avi.Tests
 {
     public class AviReaderTests
     {
+        [Fact]
+        public async Task PacketWithUnknownPictureOrderKeepsItsDecodeClockAndIndependentLease()
+        {
+            byte[] input = AviTestData.Build(AviIndexKind.Relative, fourCc: "TEST");
+            MediaBufferAllocator allocator = new(1024 * 1024, MemoryPool<byte>.Shared);
+            await using AviTestSource source = new(input, 2);
+            MediaPacket retained;
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Null(packet.PresentationTime);
+                Assert.Equal(new MediaTimestamp(3, new(1001, 30000)), packet.DecodeTime);
+                retained = packet.Retain();
+            }
+            using (retained)
+            {
+                Assert.Equal(new byte[] { 0xff, 0xd8, 1, 2, 0xff, 0xd9, 9 }, retained.Data.ToArray());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task CancellationAfterPayloadReadReleasesTheWritableBufferAndAllowsRetry()
+        {
+            byte[] input = AviTestData.Build(AviIndexKind.Relative);
+            using CancellationTokenSource cancellation = new();
+            bool cancel = false;
+            int payload = input.AsSpan().IndexOf("movi"u8) + 12;
+            await using AviTestSource source = new(input, onOffset: offset =>
+            {
+                if (cancel && offset == payload)
+                {
+                    cancellation.Cancel();
+                }
+            });
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using AviReader reader = await AviReader.OpenAsync(source, allocator);
+            long indexed = allocator.AllocatedBytes;
+            cancel = true;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await reader.ReadPacketAtAsync(0, 0, cancellation.Token));
+            Assert.Equal(indexed, allocator.AllocatedBytes);
+            using MediaPacket packet = await reader.ReadPacketAtAsync(0, 0);
+            Assert.Equal(7, packet.Data.Length);
+        }
+
         [Theory]
         [InlineData("VP80", "vp8")]
         [InlineData("VP90", "vp9")]
@@ -169,6 +215,28 @@ namespace Mediana.Containers.Avi.Tests
             await Assert.ThrowsAsync<InvalidDataException>(async () => await factory.OpenAsync(malformed, allocator));
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.Single(warnings);
+        }
+
+        [Theory]
+        [InlineData("h264-annexb.avi")]
+        [InlineData("h264-avcc.avi")]
+        [InlineData("mjpeg-pcm.avi")]
+        public async Task MainAndFirstStreamHeadersShareOneRead(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            int start = bytes.AsSpan().IndexOf("avih"u8);
+            int format = bytes.AsSpan().IndexOf("strf"u8);
+            int movie = bytes.AsSpan().IndexOf("movi"u8);
+            Assert.True(start > 0 && format > start && movie > format);
+            List<long> offsets = [];
+            await using AviTestSource source = new(bytes, onOffset: offsets.Add);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(start, Assert.Single(offsets, offset => offset >= start && offset <= format + 8));
+                Assert.True(reader.GetPacketCount(0) > 0);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
         }
 
         [Fact]

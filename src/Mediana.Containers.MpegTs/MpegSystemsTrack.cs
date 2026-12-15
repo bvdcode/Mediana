@@ -12,6 +12,7 @@ namespace Mediana.Containers.MpegTs
 {
     internal class MpegSystemsTrack(int index, MediaKind kind, string codec, string packetFraming, string? language = null)
     {
+        public const int OpeningBytes = 16 * 1024;
         public static TimeBase Clock { get; } = new(1, 90_000);
         public EncodedStreamInfo Stream { get; private set; } = new(index, kind, codec, new("none", packetFraming, EncodedPacketBoundary.ArbitraryBytes), Clock);
         public StreamMetadata? Metadata { get; private set; }
@@ -58,18 +59,24 @@ namespace Mediana.Containers.MpegTs
         private MpegSystemsPacket AddPayload(long position, MpegPesHeader header, MpegPayloadRange[] ranges,
             int length, bool? randomAccess)
         {
-            long? decode = Expand(header.Dts, reference);
-            long? presentation = Expand(header.Pts, decode ?? reference);
-            reference = decode ?? presentation ?? reference;
-            if (presentation is long time && (firstPresentation is null || time < firstPresentation.Value))
-            {
-                firstPresentation = time;
-            }
             packetCount++;
             payloadBytes = checked(payloadBytes + length);
-            return new(Stream.StreamIndex, position, ranges, length,
-                presentation is long pts ? new(pts, Clock) : null,
-                decode is long dts ? new(dts, Clock) : null, randomAccess);
+            (MediaTimestamp? presentation, MediaTimestamp? decode) = ResolveTiming(header);
+            return new(Stream.StreamIndex, position, ranges, length, presentation, decode, randomAccess);
+        }
+
+        public (MediaTimestamp? Presentation, MediaTimestamp? Decode) ResolveTiming(in MpegPesHeader header)
+        {
+            if (header.Pts is not long pts) { return default; }
+            long dts = header.Dts ?? pts;
+            long decode = Expand(dts, reference);
+            long presentation = dts == pts ? decode : Expand(pts, decode);
+            reference = decode;
+            if (firstPresentation is null || presentation < firstPresentation.Value)
+            {
+                firstPresentation = presentation;
+            }
+            return (new(presentation, Clock), new(decode, Clock));
         }
 
         public void ReadPacketMetadata(ReadOnlySpan<byte> opening)
@@ -195,7 +202,7 @@ namespace Mediana.Containers.MpegTs
             };
         }
 
-        private static ReadOnlySpan<byte> ReadAvcSequence(ReadOnlySpan<byte> data)
+        public static ReadOnlySpan<byte> ReadAvcSequence(ReadOnlySpan<byte> data)
         {
             ReadOnlySpan<byte> startCode = [0, 0, 1];
             int index = data.IndexOf(startCode);
@@ -241,9 +248,9 @@ namespace Mediana.Containers.MpegTs
                 language, null, null, nominalFrameRate);
         }
 
-        private static long? Expand(long? raw, long? previous)
+        private static long Expand(long value, long? previous)
         {
-            if (raw is not long value || previous is not long anchor) { return raw; }
+            if (previous is not long anchor) { return value; }
             const long wrap = 1L << 33;
             long candidate = (anchor & ~(wrap - 1)) | value;
             long delta = candidate - anchor;

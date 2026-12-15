@@ -25,7 +25,6 @@ namespace Mediana.Codecs.Aac
             bool succeeded = false;
             try
             {
-                storage.Memory.Span.Clear();
                 Span<Complex> state = MemoryMarshal.Cast<byte, Complex>(storage.Memory.Span[..(ComplexSamples * 16)]);
                 state.Slice(PhaseHistory, AacPsMixing.CoefficientCount).Fill(Complex.One);
                 state.Slice(Coefficients, 2 * AacPsMixing.MaximumBands).Fill(Complex.One);
@@ -108,22 +107,30 @@ namespace Mediana.Codecs.Aac
                 AacPsDecorrelator.Process(mono, diffuse, decorrelation, transients, clock, bands);
                 clock = (clock + 1) % 420;
                 double fraction = (double)(slot - start + 1) / (end - start);
-                for (int band = 0; band < map.Length; band++)
+                int band = 0;
+                while (band < map.Length)
                 {
-                    int parameter = AacPsDecorrelator.ParameterIndex(map[band]);
-                    Complex h11 = Interpolate(previous, target, parameter, fraction, map[band] < 0);
-                    Complex h12 = Interpolate(previous, target, AacPsMixing.MaximumBands + parameter, fraction, map[band] < 0);
-                    Complex h21 = Interpolate(previous, target, 2 * AacPsMixing.MaximumBands + parameter, fraction, map[band] < 0);
-                    Complex h22 = Interpolate(previous, target, 3 * AacPsMixing.MaximumBands + parameter, fraction, map[band] < 0);
-                    leftHybrid[band] = h11 * mono[band] + h21 * diffuse[band];
-                    rightHybrid[band] = h12 * mono[band] + h22 * diffuse[band];
+                    sbyte group = map[band];
+                    int parameter = AacPsDecorrelator.ParameterIndex(group);
+                    Complex h11 = Interpolate(previous, target, parameter, fraction, group < 0);
+                    Complex h12 = Interpolate(previous, target, AacPsMixing.MaximumBands + parameter, fraction, group < 0);
+                    Complex h21 = Interpolate(previous, target, 2 * AacPsMixing.MaximumBands + parameter, fraction, group < 0);
+                    Complex h22 = Interpolate(previous, target, 3 * AacPsMixing.MaximumBands + parameter, fraction, group < 0);
+                    do
+                    {
+                        leftHybrid[band] = AacComplex.Multiply(h11, mono[band]) + AacComplex.Multiply(h21, diffuse[band]);
+                        rightHybrid[band] = AacComplex.Multiply(h12, mono[band]) + AacComplex.Multiply(h22, diffuse[band]);
+                        band++;
+                    }
+                    while (band < map.Length && map[band] == group);
                 }
+                Span<float> destination = output.IsEmpty ? [] : output.Slice(slot * left.SynthesisBands * 2, left.SynthesisBands * 2);
                 AacPsHybrid.Synthesize(leftHybrid, bands, qmf);
                 left.Synthesize(qmf[..left.SynthesisBands], pcm[..left.SynthesisBands]);
-                Write(pcm[..left.SynthesisBands], output, slot, 0);
+                AacPcmWriter.WriteChannel(pcm[..left.SynthesisBands], destination, 0, 2);
                 AacPsHybrid.Synthesize(rightHybrid, bands, qmf);
                 right.Synthesize(qmf[..right.SynthesisBands], pcm[..right.SynthesisBands]);
-                Write(pcm[..right.SynthesisBands], output, slot, 1);
+                AacPcmWriter.WriteChannel(pcm[..right.SynthesisBands], destination, 1, 2);
             }
             target.CopyTo(previous);
             for (int slot = 0; slot < 6; slot++)
@@ -189,24 +196,8 @@ namespace Mediana.Codecs.Aac
         private static Complex Interpolate(ReadOnlySpan<Complex> previous, ReadOnlySpan<Complex> target,
             int index, double fraction, bool conjugate)
         {
-            Complex value = previous[index] + (target[index] - previous[index]) * fraction;
+            Complex value = previous[index] + AacComplex.Scale(target[index] - previous[index], fraction);
             return conjugate ? Complex.Conjugate(value) : value;
-        }
-
-        private static void Write(ReadOnlySpan<double> samples, Span<float> output, int slot, int channel)
-        {
-            for (int index = 0; index < samples.Length; index++)
-            {
-                float value = (float)samples[index];
-                if (!float.IsFinite(value))
-                {
-                    throw new InvalidDataException("PS synthesis produced a nonfinite PCM sample.");
-                }
-                if (!output.IsEmpty)
-                {
-                    output[(slot * samples.Length + index) * 2 + channel] = value;
-                }
-            }
         }
     }
 }

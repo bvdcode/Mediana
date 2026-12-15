@@ -12,15 +12,24 @@ namespace Mediana.Containers.Matroska
     /// Operations and disposal are sequential; values contain no managed references.</summary>
     internal class MatroskaIndexTable<T>(MatroskaIndexBudget budget) : IDisposable where T : unmanaged
     {
-        private const int PageBytes = 4096;
+        private const int CompactPageBytes = 4 * 1024;
+        private const int LargePageBytes = 64 * 1024;
         private static readonly int EntryBytes = Unsafe.SizeOf<T>();
-        private static readonly int MaximumPageEntries = 1 << BitOperations.Log2((uint)Math.Max(1, PageBytes / EntryBytes));
-        private static readonly int GrowthPages = BitOperations.Log2((uint)MaximumPageEntries) + 1;
+        private readonly int pageShift = BitOperations.Log2((uint)Math.Max(1,
+            (budget.HasExplicitLimit ? CompactPageBytes : LargePageBytes) / EntryBytes));
         private readonly List<WritableMediaBuffer> pages = [];
+        private int highWaterMark;
         private int usedInLastPage;
+        private int lastPageCapacity;
         private bool disposed;
 
         public int Count { get; private set; }
+
+        public void Rewind()
+        {
+            highWaterMark = Math.Max(highWaterMark, Count);
+            Count = 0;
+        }
 
         public void Add(T value)
         {
@@ -29,33 +38,45 @@ namespace Mediana.Containers.Matroska
             {
                 throw new NotSupportedException("The Matroska index table has too many entries.");
             }
-            if (pages.Count == 0 || usedInLastPage == pages[^1].Memory.Length / EntryBytes)
+            if (Count < highWaterMark)
             {
-                int requested = pages.Count < GrowthPages ? 1 << pages.Count : MaximumPageEntries;
-                int capacity = Math.Min(requested, budget.RemainingBytes / EntryBytes);
-                if (capacity == 0)
-                {
-                    throw new NotSupportedException("The Matroska packet index exceeds its configured byte limit.");
-                }
-                WritableMediaBuffer page = budget.Allocate(capacity * EntryBytes);
-                bool stored = false;
-                try
-                {
-                    pages.Add(page);
-                    stored = true;
-                }
-                finally
-                {
-                    if (!stored)
-                    {
-                        page.Dispose();
-                    }
-                }
-                usedInLastPage = 0;
+                int next = Count++;
+                Entry(next) = value;
+                return;
             }
-            MemoryMarshal.Cast<byte, T>(pages[^1].Memory.Span)[usedInLastPage] = value;
+            if (usedInLastPage == lastPageCapacity)
+            {
+                AddPage();
+            }
+            MemoryMarshal.Cast<byte, T>(pages[^1].Span)[usedInLastPage] = value;
             usedInLastPage++;
             Count++;
+        }
+
+        private void AddPage()
+        {
+            int requested = 1 << Math.Min(pages.Count, pageShift);
+            int capacity = Math.Min(requested, budget.RemainingBytes / EntryBytes);
+            if (capacity == 0)
+            {
+                throw new NotSupportedException("The Matroska packet index exceeds its configured byte limit.");
+            }
+            WritableMediaBuffer page = budget.Allocate(capacity * EntryBytes);
+            bool stored = false;
+            try
+            {
+                pages.Add(page);
+                stored = true;
+            }
+            finally
+            {
+                if (!stored)
+                {
+                    page.Dispose();
+                }
+            }
+            lastPageCapacity = capacity;
+            usedInLastPage = 0;
         }
 
         public T Get(int index) => Entry(index);
@@ -67,7 +88,7 @@ namespace Mediana.Containers.Matroska
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
-            int prefixEntries = MaximumPageEntries * 2 - 1;
+            int prefixEntries = (2 << pageShift) - 1;
             int page;
             int offset;
             if (index < prefixEntries)
@@ -78,10 +99,10 @@ namespace Mediana.Containers.Matroska
             else
             {
                 int tail = index - prefixEntries;
-                page = GrowthPages + tail / MaximumPageEntries;
-                offset = tail % MaximumPageEntries;
+                page = pageShift + 1 + (tail >> pageShift);
+                offset = tail & ((1 << pageShift) - 1);
             }
-            return ref MemoryMarshal.Cast<byte, T>(pages[page].Memory.Span)[offset];
+            return ref MemoryMarshal.Cast<byte, T>(pages[page].Span)[offset];
         }
 
         public void Dispose()

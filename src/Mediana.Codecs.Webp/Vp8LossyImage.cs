@@ -1,28 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Buffers.Binary;
+using Mediana.Codecs.Vp8;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
-
-using Mediana.Codecs.Vp8;
 
 namespace Mediana.Codecs.Webp
 {
     internal class Vp8LossyImage : IWebpImagePayload
     {
-        private readonly WebpByteBuffer control;
-        private readonly WebpByteBuffer coefficients;
-        private int width;
-        private int height;
-        public int PayloadLength => checked(10 + control.Length + coefficients.Length);
+        private readonly Vp8FrameWriter frame;
+        private readonly int width;
+        private readonly int height;
+        public int PayloadLength => frame.Length;
         public bool HasAlpha { get; private set; }
         public ReadOnlySpan<byte> FourCc => "VP8 "u8;
 
-        private Vp8LossyImage(MediaBufferAllocator allocator)
+        private Vp8LossyImage(int width, int height, MediaBufferAllocator allocator)
         {
-            control = new(allocator);
-            coefficients = new(allocator);
+            this.width = width;
+            this.height = height;
+            frame = new(width, height, true, allocator);
         }
 
         internal static Vp8LossyImage Create(VideoFrame input, int quality, MediaBufferAllocator allocator, CancellationToken token)
@@ -30,11 +28,7 @@ namespace Mediana.Codecs.Webp
             WebpEncoder.ValidateInput(input, token);
             ArgumentOutOfRangeException.ThrowIfNegative(quality);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(quality, 100);
-            if (input.Format.Width >= 16384 || input.Format.Height >= 16384)
-            {
-                throw new NotSupportedException("VP8 dimensions cannot exceed 16383 pixels per axis.");
-            }
-            Vp8LossyImage result = new(allocator) { width = input.Format.Width, height = input.Format.Height };
+            Vp8LossyImage result = new(input.Format.Width, input.Format.Height, allocator);
             bool complete = false;
             try
             {
@@ -50,9 +44,9 @@ namespace Mediana.Codecs.Webp
 
         private void Encode(VideoFrame input, int quantizer, MediaBufferAllocator allocator, CancellationToken token)
         {
-            Vp8BooleanWriter modes = new(control);
-            Vp8BooleanWriter tokens = new(coefficients);
-            WriteHeader(modes, quantizer);
+            frame.Begin(quantizer);
+            Vp8BooleanWriter modes = frame.Modes;
+            Vp8BooleanWriter tokens = frame.Tokens;
             using Vp8Reconstruction reconstruction = new((width + 15) & ~15, allocator);
             Span<byte> source = stackalloc byte[384];
             Span<byte> prediction = stackalloc byte[16];
@@ -78,7 +72,7 @@ namespace Mediana.Codecs.Webp
                         if (plane == 1)
                         {
                             Vp8ChromaMode chromaMode = Vp8ChromaModeEncoder.Select(source[256..], reconstruction, x / 2, y == 0, chromaPrediction);
-                            Vp8ChromaModeEncoder.Write(modes, chromaMode);
+                            Vp8IntraSearch.WriteChroma(modes, chromaMode, keyFrame: true);
                         }
                         int columns = plane == 0 ? 4 : 2;
                         int sourceStride = columns * 4;
@@ -120,44 +114,15 @@ namespace Mediana.Codecs.Webp
                     }
                 }
             }
-            modes.Finish();
-            tokens.Finish();
-            if (control.Length >= 1 << 19) { throw new NotSupportedException("VP8 control partition exceeds its 19-bit size field."); }
-        }
-
-        private static void WriteHeader(Vp8BooleanWriter writer, int quantizer)
-        {
-            writer.Literal(0, 4);
-            writer.Literal(0, 6);
-            writer.Literal(0, 3);
-            writer.Write(false);
-            writer.Literal(0, 2);
-            writer.Literal(quantizer, 7);
-            writer.Literal(0, 5);
-            writer.Write(false);
-            foreach (byte probability in Vp8ProbabilityTables.CoefficientUpdates) { writer.Write(false, probability); }
-            writer.Write(false);
+            frame.Finish();
         }
 
         public void Write(Memory<byte> output, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            int tag = (control.Length << 5) | 16;
-            output.Span[0] = (byte)tag;
-            output.Span[1] = (byte)(tag >> 8);
-            output.Span[2] = (byte)(tag >> 16);
-            ReadOnlySpan<byte> signature = [0x9d, 0x01, 0x2a];
-            signature.CopyTo(output.Span[3..]);
-            BinaryPrimitives.WriteUInt16LittleEndian(output.Span[6..], (ushort)width);
-            BinaryPrimitives.WriteUInt16LittleEndian(output.Span[8..], (ushort)height);
-            control.CopyTo(output.Span[10..]);
-            coefficients.CopyTo(output.Span[(10 + control.Length)..]);
+            frame.CopyTo(output.Span);
         }
 
-        public void Dispose()
-        {
-            control.Dispose();
-            coefficients.Dispose();
-        }
+        public void Dispose() => frame.Dispose();
     }
 }

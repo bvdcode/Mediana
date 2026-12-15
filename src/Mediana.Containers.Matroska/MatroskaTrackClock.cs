@@ -27,7 +27,8 @@ namespace Mediana.Containers.Matroska
             segmentScale = timestampScale;
             codecDelay = timing.CodecDelayNanoseconds;
             unitTrackScale = timing.TimestampScale == 1;
-            (trackTickNumerator, trackTickDenominator) = ScaleFloat(timing.TimestampScale, timestampScale);
+            (trackTickNumerator, trackTickDenominator) = unitTrackScale
+                ? (timestampScale, BigInteger.One) : ScaleFloat(timing.TimestampScale, timestampScale);
         }
 
         public static MediaDuration GetSegmentDuration(double ticks, ulong timestampScale)
@@ -36,6 +37,15 @@ namespace Mediana.Containers.Matroska
             if (!double.IsFinite(ticks) || ticks <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(ticks));
+            }
+            if (ticks < (double)long.MaxValue && double.IsInteger(ticks))
+            {
+                UInt128 whole = (UInt128)(ulong)ticks * timestampScale;
+                if (whole > long.MaxValue)
+                {
+                    throw OutOfRange();
+                }
+                return new((long)whole, TimeBase);
             }
             (BigInteger numerator, BigInteger denominator) = ScaleFloat(ticks, timestampScale);
             return new(Round(numerator, denominator), TimeBase);
@@ -86,6 +96,21 @@ namespace Mediana.Containers.Matroska
             return difference * NanosecondsPerSecond * trackTickDenominator <= denominator * trackTickNumerator;
         }
 
+        public bool MatchesRoundedInterval(MediaTimestamp actual, MediaDuration duration, long start, long end)
+        {
+            if (!unitTrackScale || codecDelay != 0 || actual.TimeBase != TimeBase || duration.TimeBase != TimeBase)
+            {
+                return false;
+            }
+            return IsNearestTick(actual.Value, start) && IsNearestTick((Int128)actual.Value + duration.Value, end);
+        }
+
+        private bool IsNearestTick(Int128 recorded, long expected)
+        {
+            Int128 twiceError = Int128.Abs(recorded - expected) * 2;
+            return twiceError < segmentScale || twiceError == segmentScale && (recorded / segmentScale & 1) == 0;
+        }
+
         public MediaTimestamp GetPresentationTime(ulong clusterTimestamp, short relativeTimestamp,
             MediaDuration? contiguousOffset = null)
         {
@@ -93,7 +118,7 @@ namespace Mediana.Containers.Matroska
             if (unitTrackScale)
             {
                 Int128 ticks = (Int128)clusterTimestamp + relativeTimestamp;
-                if (ticks > Int128.MaxValue / segmentScale)
+                if (ticks > long.MaxValue && ticks > Int128.MaxValue / segmentScale)
                 {
                     throw OutOfRange();
                 }
@@ -102,13 +127,13 @@ namespace Mediana.Containers.Matroska
                 {
                     throw OutOfRange();
                 }
-                Int128 numerator = whole;
-                Int128 denominator = 1;
-                if (contiguousOffset is MediaDuration offset)
+                if (contiguousOffset is not MediaDuration offset)
                 {
-                    denominator = offset.TimeBase.Denominator;
-                    numerator = whole * denominator + (Int128)offset.Value * offset.TimeBase.Numerator * NanosecondsPerSecond;
+                    if (whole < long.MinValue) { throw OutOfRange(); }
+                    return new((long)whole, TimeBase);
                 }
+                Int128 denominator = offset.TimeBase.Denominator;
+                Int128 numerator = whole * denominator + (Int128)offset.Value * offset.TimeBase.Numerator * NanosecondsPerSecond;
                 return new(Round(numerator, denominator), TimeBase);
             }
             BigInteger wholeNs = (BigInteger)clusterTimestamp * segmentScale - codecDelay;

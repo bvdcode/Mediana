@@ -23,6 +23,7 @@ namespace Mediana.Containers.Ogg
         public long PayloadBytes { get; private set; }
         public long CodedSamples { get; private set; }
         public long EndTime { get; private set; }
+        public bool FirstPacketIsPreroll => headers.FirstPacketIsPreroll;
         public override int SeekPreroll => headers.SeekPreroll;
         public override int MinimumSeekPackets => headers.MinimumSeekPackets;
         public override TimeBase Clock => new(1, headers.SampleRate);

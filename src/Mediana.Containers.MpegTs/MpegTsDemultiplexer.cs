@@ -9,7 +9,7 @@ using Mediana.IO;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class MpegTsDemultiplexer(MpegProgramWindow window, int stride, int syncOffset) : IMpegSystemsCursor
+    internal class MpegTsDemultiplexer(MpegProgramWindow window, int stride, int syncOffset)
     {
         private readonly Dictionary<int, MpegTsSectionBuffer> tables = new() { [0] = new() };
         private readonly Dictionary<int, MpegSystemsTrack> tracks = [];

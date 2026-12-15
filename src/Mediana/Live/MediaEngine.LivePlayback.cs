@@ -74,8 +74,15 @@ namespace Mediana
             LivePlaybackTrack<AudioFrame>? sound = null;
             try
             {
-                if (video is not null) { pictures = OpenLiveTrack(owner, video, decoders, options, reconnect is not null); }
-                if (audio is not null) { sound = OpenLiveTrack(owner, audio, audioDecoders, options, false); }
+                if (video is not null)
+                {
+                    pictures = OpenLiveTrack(owner, video, decoders, options, reconnect is not null);
+                }
+                if (audio is not null)
+                {
+                    bool direct = video is null && reconnect is null;
+                    sound = OpenLiveTrack(owner, audio, audioDecoders, options, waitForRestart: false, direct);
+                }
                 token.ThrowIfCancellationRequested();
                 return new(owner, pictures, sound, reconnect?.ReadTimeout);
             }
@@ -87,7 +94,8 @@ namespace Mediana
         }
 
         private static LivePlaybackTrack<T> OpenLiveTrack<T>(ContainerSession owner, EncodedStreamInfo stream,
-            IReadOnlyList<IDecoderFactory<T>> factories, LivePlaybackOptions options, bool waitForRestart) where T : class, IDisposable
+            IReadOnlyList<IDecoderFactory<T>> factories, LivePlaybackOptions options, bool waitForRestart,
+            bool direct = false) where T : class, IDisposable
         {
             IDecoderFactory<T> factory = SelectDecoder(stream, factories);
             IMediaCodec<MediaPacket, T> decoder = factory.Create(stream, owner.Allocator);
@@ -95,7 +103,10 @@ namespace Mediana
             try
             {
                 LiveVideoRecovery? recovery = LiveVideoRecovery.Create(stream, factory, decoder, options.MaxVideoLag.HasValue, waitForRestart);
-                LivePlaybackTrack<T> track = new(owner.Info, stream, decoder, recovery, options);
+                ILivePacketInput input = direct
+                    ? new LiveDirectInput(owner, stream.StreamIndex)
+                    : new LivePacketQueue(owner.Info, stream, decoder is IIntraFrameVideoDecoder, recovery, options);
+                LivePlaybackTrack<T> track = new(input, stream, decoder, options.AudioBufferDuration);
                 transferred = true;
                 return track;
             }

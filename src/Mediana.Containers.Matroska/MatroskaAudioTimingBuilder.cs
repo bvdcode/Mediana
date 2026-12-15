@@ -103,6 +103,11 @@ namespace Mediana.Containers.Matroska
             }
         }
 
+        public MatroskaAudioFrameTiming ReadSingleFrame(ReadOnlySpan<byte> frame) =>
+            ReadFrame(frame[..Math.Min(frame.Length, PrefixBytes)], frame.Length) with { IsFinalFrameSetInBlock = true };
+
+        public AudioStreamMetadata? Metadata => clock?.Metadata ?? programme?.Metadata ?? dtsMetadata;
+
         private MatroskaAudioFrameTiming ReadFrame(ReadOnlySpan<byte> prefix, int frameBytes)
         {
             if (clock is not null)
@@ -188,7 +193,7 @@ namespace Mediana.Containers.Matroska
                 throw new NotSupportedException("Matroska MPEG audio configuration requires a first frame.");
             }
             programme?.Complete();
-            return clock?.Metadata ?? programme?.Metadata ?? dtsMetadata;
+            return Metadata;
         }
     }
 }

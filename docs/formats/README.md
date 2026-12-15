@@ -4,7 +4,7 @@ Mediana's target formats and independently tracked operations.
 
 **499 variants · 1127 operations · 28 groups.**
 
-**Existing implementations: 230 variants · 304 operations.** These counts include implemented subsets.
+**Existing implementations: 234 variants · 312 operations.** These counts include implemented subsets.
 
 [How to use the checklist and verify completion](guide.md) · [Specifications](sources.md) ·
 [Format definitions (CSV)](catalog.csv) · [Operation checklist (CSV)](checks.csv) · [Representative performance comparisons](../performance/README.md) · [Render.NET coverage and remaining modules](../rendering-coverage.md)
@@ -22,7 +22,7 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 
 | Group | Implemented variants | Target variants | Implemented operations | Target operations |
 | --- | ---: | ---: | ---: | ---: |
-| <a id="multimedia-containers"></a>[Multimedia containers](coverage-multimedia-containers.md) | 16 | 24 | 25 | 48 |
+| <a id="multimedia-containers"></a>[Multimedia containers](coverage-multimedia-containers.md) | 18 | 24 | 30 | 48 |
 | <a id="audio-containers"></a>[Audio containers](coverage-audio-containers.md) | 7 | 14 | 11 | 28 |
 | <a id="image-and-texture-containers"></a>[Image and texture containers](coverage-image-and-texture-containers.md) | 3 | 9 | 3 | 18 |
 | <a id="elementary-streams-and-packet-representations"></a>[Elementary streams and packet representations](coverage-elementary-streams-and-packet-representations.md) | 13 | 18 | 17 | 36 |
@@ -32,11 +32,11 @@ Verify the tables with `python3 tools/format-catalog.py --check`.
 | <a id="hdr-scientific-images-and-raw-sample-layouts"></a>[HDR, scientific images and raw sample layouts](coverage-hdr-scientific-images-and-raw-sample-layouts.md) | 2 | 16 | 3 | 33 |
 | <a id="gpu-texture-coding"></a>[GPU texture coding](coverage-gpu-texture-coding.md) | 0 | 14 | 0 | 28 |
 | <a id="avc-hevc-and-vvc-video"></a>[AVC, HEVC and VVC video](coverage-avc-hevc-and-vvc-video.md) | 29 | 38 | 32 | 75 |
-| <a id="av1-av2-and-vpx-video"></a>[AV1, AV2 and VPx video](coverage-av1-av2-and-vpx-video.md) | 12 | 15 | 13 | 30 |
+| <a id="av1-av2-and-vpx-video"></a>[AV1, AV2 and VPx video](coverage-av1-av2-and-vpx-video.md) | 12 | 15 | 14 | 30 |
 | <a id="mpeg-and-other-inter-frame-video"></a>[MPEG and other inter-frame video](coverage-mpeg-and-other-inter-frame-video.md) | 8 | 15 | 8 | 30 |
 | <a id="intra-frame-lossless-and-raw-video"></a>[Intra-frame, lossless and raw video](coverage-intra-frame-lossless-and-raw-video.md) | 12 | 16 | 15 | 32 |
 | <a id="pcm-companded-audio-and-adpcm"></a>[PCM, companded audio and ADPCM](coverage-pcm-companded-audio-and-adpcm.md) | 14 | 14 | 23 | 28 |
-| <a id="mpeg-audio"></a>[MPEG audio](coverage-mpeg-audio.md) | 5 | 16 | 6 | 32 |
+| <a id="mpeg-audio"></a>[MPEG audio](coverage-mpeg-audio.md) | 7 | 16 | 8 | 32 |
 | <a id="lossless-and-direct-stream-audio"></a>[Lossless and direct-stream audio](coverage-lossless-and-direct-stream-audio.md) | 2 | 13 | 4 | 26 |
 | <a id="perceptual-and-multichannel-audio"></a>[Perceptual and multichannel audio](coverage-perceptual-and-multichannel-audio.md) | 8 | 11 | 8 | 22 |
 | <a id="speech-codecs-and-sequenced-audio"></a>[Speech codecs and sequenced audio](coverage-speech-codecs-and-sequenced-audio.md) | 1 | 9 | 2 | 20 |

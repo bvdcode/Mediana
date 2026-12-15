@@ -10,7 +10,7 @@ using Mediana.Streaming.Rtp;
 namespace Mediana.Streaming.Rtsp
 {
     internal class RtspTrack(Uri address, RtpTrackReceiver receiver, int clockRate, string profile,
-        RtspUdpFeedback? feedback, RtspTransportFeedback? transportFeedback) : IDisposable
+        string? mikeyOffer, RtspUdpFeedback? feedback, RtspTransportFeedback? transportFeedback) : IDisposable
     {
         private readonly RtspReception reception = new(clockRate);
         private volatile bool ended;
@@ -18,6 +18,8 @@ namespace Mediana.Streaming.Rtsp
         private RtpReorderBuffer? reorder;
         private RtspUdpInput? media;
         private RtspUdpInput? control;
+        private SrtpReceiver? inbound;
+        private SrtpSender? outbound;
         public string Profile { get; } = profile;
         public Uri Address { get; } = address;
         public RtpTrackReceiver Receiver { get; } = receiver;
@@ -32,13 +34,45 @@ namespace Mediana.Streaming.Rtsp
             return FormattableString.Invariant($"{Profile};unicast;client_port={sockets.MediaPort}-{sockets.ControlPort}");
         }
 
-        public void SetInterleaved(RtspTransportParameters transport)
+        public string PrepareKeys()
+        {
+            if (!Profile.Equals("RTP/SAVP", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Empty;
+            }
+            if (Address.Scheme != "rtsps")
+            {
+                throw new NotSupportedException("RTSP direct key exchange requires TLS.");
+            }
+            return RtspMikey.CreateRequest(reception.GetReceiverId(), Address, out outbound);
+        }
+
+        public void SetInterleaved(RtspTransportParameters transport, string? keyManagement)
         {
             if (!transport.Profile.Equals(Profile + "/TCP", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException("The RTSP server did not select interleaved TCP.");
             }
             (MediaChannel, ControlChannel) = transport.ReadPair("interleaved", 0, byte.MaxValue);
+            if (outbound is not null)
+            {
+                inbound = RtspMikey.ReadResponse(Address, keyManagement, mikeyOffer);
+                mikeyOffer = null;
+            }
+        }
+
+        public bool TryUnprotect(bool isControl, ref Memory<byte> data)
+        {
+            if (inbound is null)
+            {
+                return true;
+            }
+            int length;
+            bool accepted = isControl
+                ? inbound.TryUnprotectRtcp(data.Span, out length)
+                : inbound.TryUnprotectRtp(data.Span, out length);
+            data = data[..length];
+            return accepted;
         }
 
         public async ValueTask SetUdpAsync(RtspTransportParameters transport, IPAddress remote, MediaBufferAllocator allocator,
@@ -57,7 +91,7 @@ namespace Mediana.Streaming.Rtsp
                 throw new InvalidDataException("The RTSP server changed the requested client ports.");
             }
             if (transport.Get("source") is string source &&
-                (!IPAddress.TryParse(source, out IPAddress? sourceAddress) || !RtspConnection.NormalizeAddress(sourceAddress).Equals(remote)))
+                (!IPAddress.TryParse(source, out IPAddress? sourceAddress) || !RtspSocket.NormalizeAddress(sourceAddress).Equals(remote)))
             {
                 throw new NotSupportedException("The RTSP server advertises a separate RTP source address.");
             }
@@ -158,6 +192,10 @@ namespace Mediana.Streaming.Rtsp
             }
             else
             {
+                if (outbound is not null)
+                {
+                    length = outbound.ProtectRtcp(buffer.Span[4..], length);
+                }
                 await connection.SendInterleavedAsync((byte)ControlChannel, buffer[..(4 + length)], cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -177,6 +215,8 @@ namespace Mediana.Streaming.Rtsp
 
         public void Dispose()
         {
+            inbound?.Dispose();
+            outbound?.Dispose();
             sockets?.Dispose();
             media?.Dispose();
             control?.Dispose();

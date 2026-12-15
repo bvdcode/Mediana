@@ -17,9 +17,9 @@ namespace Mediana.Codecs.H264
             Predict(past, x, y, pastX, pastY, predictedPast);
             Predict(future, x, y, futureX, futureY, predictedFuture);
             H264BiPredictionWeights.Average.Apply(predictedPast, predictedFuture, predictedBoth);
-            int pastCost = H264SampleDifference.SumPackedMacroblock(source, predictedPast);
-            int futureCost = H264SampleDifference.SumPackedMacroblock(source, predictedFuture);
-            int directCost = H264SampleDifference.SumPackedMacroblock(source, predictedBoth);
+            int pastCost = BlockDifference.SumPackedMacroblock(source, predictedPast);
+            int futureCost = BlockDifference.SumPackedMacroblock(source, predictedFuture);
+            int directCost = BlockDifference.SumPackedMacroblock(source, predictedBoth);
             int minimumSingleListCost = motionBitWeight * (SingleListSyntaxBits + MinimumVectorBits);
             H264BidirectionalModeDecision direct = new((pastX, pastY), (futureX, futureY), null, default);
             if (directCost <= Math.Min(pastCost, futureCost) + minimumSingleListCost)

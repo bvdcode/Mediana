@@ -85,9 +85,8 @@ namespace Mediana.Containers.Flac
             if (Id3TagHeader.HasSignature(scratch.Memory.Span[..4]))
             {
                 Id3ReadLimits limits = new(options.MaxMetadataBytes, int.MaxValue, options.MaxTextBytes, options.MaxPictures);
-                id3Tag = await Id3Tag.ReadAsync(source, scratch.Memory, allocator, limits, cancellationToken).ConfigureAwait(false);
-                position = id3Tag.EncodedBytes;
-                await ReadExactlyAsync(scratch.Memory[..4], cancellationToken).ConfigureAwait(false);
+                id3Tag = await Id3Tag.ReadAsync(source, scratch.Memory, 4, allocator, limits, cancellationToken).ConfigureAwait(false);
+                position += id3Tag.EncodedBytes;
             }
             if (!scratch.Memory.Span[..4].SequenceEqual("fLaC"u8))
             {
@@ -154,8 +153,8 @@ namespace Mediana.Containers.Flac
             } while (!last);
             Comments = comments.AsReadOnly();
             IEnumerable<FlacPictureInfo> leadingPictures = id3Tag?.Pictures.Select(picture =>
-                new FlacPictureInfo(picture.Info.PictureType!.Value, picture.Info.MediaType!, picture.Info.Description!,
-                    0, 0, 0, 0, picture.Info.ByteLength)) ?? [];
+                new FlacPictureInfo(picture.PictureType!.Value, picture.MediaType!, picture.Description!,
+                    0, 0, 0, 0, picture.ByteLength)) ?? [];
             Pictures = Array.AsReadOnly(pictures.Select(picture => picture.Info).Concat(leadingPictures).ToArray());
             AudioOffset = position;
             cancellationToken.ThrowIfCancellationRequested();

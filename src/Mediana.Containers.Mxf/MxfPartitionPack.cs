@@ -23,6 +23,6 @@ namespace Mediana.Containers.Mxf
         internal bool IsOp1a => Pattern == 1 && Package == 1;
         internal bool HasBodyStart => Body != 0 && BodyOffset == 0;
         internal bool HasIndexFooter(long start, long end) =>
-            Footer >= start && Footer <= end - MxfKlvReader.MinimumHeaderBytes - PrefixBytes;
+            Footer >= start && Footer <= end - MxfKlvHeader.MinimumHeaderBytes - PrefixBytes;
     }
 }

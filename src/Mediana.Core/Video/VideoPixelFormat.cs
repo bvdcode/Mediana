@@ -40,9 +40,9 @@ namespace Mediana.Core.Video
             HashCode hash = new();
             hash.Add(GetType());
             hash.Add(InterpretationHashCode());
-            foreach (VideoPlaneFormat plane in Planes)
+            for (int i = 0; i < Planes.Count; i++)
             {
-                hash.Add(plane);
+                hash.Add(Planes[i]);
             }
             return hash.ToHashCode();
         }
@@ -73,6 +73,24 @@ namespace Mediana.Core.Video
 
         /// <summary>Red, green, blue and straight (unassociated) alpha bytes.</summary>
         public static VideoPixelFormat Rgba32 { get; } = new("rgba32", new VideoPlaneFormat(1, 1, 4));
+        /// <summary>RGB bytes.</summary>
+        public static VideoPixelFormat Rgb24 { get; } = new("rgb24", new VideoPlaneFormat(1, 1, 3));
+        /// <summary>BGR bytes.</summary>
+        public static VideoPixelFormat Bgr24 { get; } = new("bgr24", new VideoPlaneFormat(1, 1, 3));
+        /// <summary>BGRA bytes. A is straight alpha.</summary>
+        public static VideoPixelFormat Bgra32 { get; } = new("bgra32", new VideoPlaneFormat(1, 1, 4));
+        /// <summary>ARGB bytes. A is straight alpha.</summary>
+        public static VideoPixelFormat Argb32 { get; } = new("argb32", new VideoPlaneFormat(1, 1, 4));
+        /// <summary>ABGR bytes. A is straight alpha.</summary>
+        public static VideoPixelFormat Abgr32 { get; } = new("abgr32", new VideoPlaneFormat(1, 1, 4));
+        /// <summary>RGBX bytes. X is ignored.</summary>
+        public static VideoPixelFormat Rgbx32 { get; } = new("rgbx32", new VideoPlaneFormat(1, 1, 4));
+        /// <summary>BGRX bytes. X is ignored.</summary>
+        public static VideoPixelFormat Bgrx32 { get; } = new("bgrx32", new VideoPlaneFormat(1, 1, 4));
+        /// <summary>XRGB bytes. X is ignored.</summary>
+        public static VideoPixelFormat Xrgb32 { get; } = new("xrgb32", new VideoPlaneFormat(1, 1, 4));
+        /// <summary>XBGR bytes. X is ignored.</summary>
+        public static VideoPixelFormat Xbgr32 { get; } = new("xbgr32", new VideoPlaneFormat(1, 1, 4));
         /// <summary>Opaque black and white pixels packed MSB-first. Set bits are black; each row starts on a byte boundary.</summary>
         public static VideoPixelFormat Bilevel1 { get; } = new("bilevel1", new VideoPlaneFormat(8, 1, 1));
         /// <summary>One plane of unsigned eight-bit luma samples.</summary>
@@ -89,6 +107,14 @@ namespace Mediana.Core.Video
         public static VideoPixelFormat Cmyk32 { get; } = new("cmyk32", new VideoPlaneFormat(1, 1, 4));
         /// <summary>Native-endian IEEE float32 red, green, blue and premultiplied alpha. RGB retains negative and HDR values.</summary>
         public static VideoPixelFormat RgbaFloat32Premultiplied { get; } = new("rgba-float32-premultiplied", new VideoPlaneFormat(1, 1, 16));
+        /// <summary>Eight-bit Y followed by interleaved Cb, Cr pairs at half resolution in each direction.</summary>
+        public static VideoPixelFormat Nv12 { get; } = new("nv12", new VideoPlaneFormat(1, 1, 1), new VideoPlaneFormat(2, 2, 2));
+        /// <summary>Eight-bit Y followed by interleaved Cr, Cb pairs at half resolution in each direction.</summary>
+        public static VideoPixelFormat Nv21 { get; } = new("nv21", new VideoPlaneFormat(1, 1, 1), new VideoPlaneFormat(2, 2, 2));
+        /// <summary>Y and interleaved Cb, Cr in 4:2:0. Samples occupy the high ten bits of little-endian words.</summary>
+        public static VideoPixelFormat P010 { get; } = new("p010", new VideoPlaneFormat(1, 1, 2), new VideoPlaneFormat(2, 2, 4));
+        /// <summary>Y and interleaved Cb, Cr in 4:2:0, stored as little-endian 16-bit words.</summary>
+        public static VideoPixelFormat P016 { get; } = new("p016", new VideoPlaneFormat(1, 1, 2), new VideoPlaneFormat(2, 2, 4));
         public static VideoPixelFormat Yuv420P8 { get; } =
             new PlanarVideoPixelFormat("yuv420p8", PlanarColorModel.Yuv, 8, 2, 2);
         /// <summary>8-bit planar YUV 4:2:0 with a full-resolution straight alpha plane.</summary>

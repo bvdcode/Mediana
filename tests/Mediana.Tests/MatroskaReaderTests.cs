@@ -8,7 +8,7 @@ namespace Mediana.Tests
         [Fact]
         public Task ChecksumsHaveExplicitScopeAndMetadataLimitsAccumulate() => MatroskaReaderResourceInput.VerifyChecksumsAndAggregateMetadataAsync();
         [Fact]
-        public Task FactoryUsesSignaturesAndRequiresKnownLengthRandomAccess() => MatroskaReaderResourceInput.VerifyFactoryAndSourceRequirementsAsync();
+        public Task FactoryUsesSignaturesAndOnlyIndexesKnownLengthRandomAccess() => MatroskaReaderResourceInput.VerifyFactoryAndSourceRequirementsAsync();
         [Fact]
         public Task NativeMetadataCommonFactsAndPacketsSurviveDisposal() => MatroskaReaderTestInput.VerifyMetadataAndOwnershipAsync();
         [Fact]

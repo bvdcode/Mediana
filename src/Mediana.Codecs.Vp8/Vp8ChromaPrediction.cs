@@ -5,6 +5,16 @@ namespace Mediana.Codecs.Vp8
 {
     internal static class Vp8ChromaPrediction
     {
+        internal static byte Neighbors(ReadOnlySpan<byte> pixels, int stride, int x, int y, int size, Span<byte> top, Span<byte> left)
+        {
+            for (int index = 0; index < size; index++)
+            {
+                top[index] = y == 0 ? (byte)127 : pixels[(y - 1) * stride + x + index];
+                left[index] = x == 0 ? (byte)129 : pixels[(y + index) * stride + x - 1];
+            }
+            return y == 0 ? (byte)127 : x == 0 ? (byte)129 : pixels[(y - 1) * stride + x - 1];
+        }
+
         internal static void Predict(Vp8ChromaMode mode, ReadOnlySpan<byte> top, ReadOnlySpan<byte> left, byte corner,
             bool hasTop, bool hasLeft, Span<byte> output, int size = 8)
         {

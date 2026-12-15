@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers;
+using Mediana.Codecs;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -14,7 +15,7 @@ namespace Mediana
     public partial class MediaEngine
     {
         /// <summary>Opens one container for application-clocked audio and video. Borrows the byte source.
-        /// Simultaneous tracks require an indexed reader. A single track can be sequential.
+        /// Sequential inputs retain interleaved compressed packets until each selected track consumes them.
         /// The buffer budget counts live rental capacity from the shared byte pool.</summary>
         public async ValueTask<PlaybackSession> OpenPlaybackAsync(IByteSource source, PlaybackOptions? options = null,
             MediaOpenOptions? inputOptions = null, CancellationToken cancellationToken = default)
@@ -36,10 +37,11 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(container);
             options ??= new();
             options.Validate();
-            return container.Transfer(owner => CreatePlayback(owner, options, cancellationToken));
+            return container.Transfer(owner => new PlaybackSession(this, owner, options, cancellationToken));
         }
 
-        private PlaybackSession CreatePlayback(ContainerSession owner, PlaybackOptions options, CancellationToken token)
+        internal (PlaybackVideoTrack? Video, IPlaybackAudio? Audio, PlaybackPacketRouter? Router) OpenPlaybackTracks(
+            ContainerSession owner, PlaybackOptions options, MediaReadBudget budget, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             EncodedStreamInfo? video = options.EnableVideo ? SelectPlaybackStream(owner, MediaKind.Video, options.VideoStreamIndex) : null;
@@ -48,47 +50,81 @@ namespace Mediana
             {
                 throw new NotSupportedException("No enabled audio or video track is present.");
             }
-            if (video is not null && audio is not null && !owner.CanReadPacketsAt)
+            if (options.RightAudioStreamIndex.HasValue && audio is null)
             {
-                throw new NotSupportedException("Synchronized playback requires independent indexed track cursors.");
+                throw new ArgumentException("Stereo playback requires two audio tracks.", nameof(options));
             }
-            MediaReadBudget budget = new(owner.Options.MaxPacketReads, owner.Options.MaxFrameReads);
+            bool multiple = audio is not null && (video is not null || options.RightAudioStreamIndex.HasValue);
+            PlaybackPacketRouter? router = multiple && !owner.CanReadPacketsAt ? new(owner.Reader, budget) : null;
             PlaybackVideoTrack? pictures = null;
-            PlaybackAudioTrack? sound = null;
+            IPlaybackAudio? sound = null;
             try
             {
                 if (video is not null)
                 {
-                    MediaTimeRange? range = owner.GetPresentationRange(video.StreamIndex, token);
-                    MediaDecodePipeline<VideoFrame> pipeline = CreateTrackDecoder(video, decoders, owner.Reader, owner.Allocator, budget);
-                    pictures = new(video, range, DecodedFrameReader<VideoFrame>.Create(pipeline, budget,
-                        owner.Options.AlignVideoToFirstFrame ? range : null));
+                    pictures = OpenPlaybackVideo(owner, video, budget, token, router);
                 }
                 if (audio is not null)
                 {
-                    sound = OpenPlaybackAudio(owner, audio, budget, token);
-                }
-                PlaybackSession session = new(this, owner, budget, pictures, sound, options);
-                if (options.Loop && !session.CanSeek)
-                {
-                    throw new NotSupportedException("Looping requires seekable playback tracks.");
+                    sound = OpenPlaybackAudio(owner, audio, options.RightAudioStreamIndex, budget, token, router);
                 }
                 token.ThrowIfCancellationRequested();
-                return session;
+                return (pictures, sound, router);
             }
             catch (Exception error)
             {
-                MediaResourceCleanup.DisposeAll(new IDisposable?[] { pictures, sound }.OfType<IDisposable>(), error);
+                MediaResourceCleanup.DisposeAll(new IDisposable?[] { pictures, sound, router }.OfType<IDisposable>(), error);
                 throw;
             }
         }
 
-        internal PlaybackAudioTrack OpenPlaybackAudio(ContainerSession owner, EncodedStreamInfo stream, MediaReadBudget budget,
-            CancellationToken token)
+        internal PlaybackVideoTrack OpenPlaybackVideo(ContainerSession owner, EncodedStreamInfo stream,
+            MediaReadBudget budget, CancellationToken token, PlaybackPacketRouter? router = null)
         {
             MediaTimeRange? range = owner.GetPresentationRange(stream.StreamIndex, token);
-            return new(stream, range, budget, CreateTrackDecoder(stream, audioDecoders, owner.Reader, owner.Allocator, budget), owner.Allocator);
+            MediaDecodePipeline<VideoFrame> pipeline = CreatePlaybackDecoder(stream, decoders, owner, budget, router);
+            return new(stream, range, DecodedFrameReader<VideoFrame>.Create(pipeline, budget,
+                owner.Options.AlignVideoToFirstFrame ? range : null));
         }
+
+        internal IPlaybackAudio OpenPlaybackAudio(ContainerSession owner, EncodedStreamInfo stream, int? rightIndex,
+            MediaReadBudget budget, CancellationToken token, PlaybackPacketRouter? router = null)
+        {
+            if (rightIndex is null)
+            {
+                return OpenAudioTrack(owner, stream, budget, token, router);
+            }
+            if (rightIndex == stream.StreamIndex)
+            {
+                throw new ArgumentException("Stereo playback requires distinct audio streams.", nameof(rightIndex));
+            }
+            EncodedStreamInfo right = SelectPlaybackStream(owner, MediaKind.Audio, rightIndex)!;
+            PlaybackAudioTrack left = OpenAudioTrack(owner, stream, budget, token, router);
+            PlaybackAudioTrack? other = null;
+            try
+            {
+                other = OpenAudioTrack(owner, right, budget, token, router);
+                return new StereoPlaybackTrack(left, other, owner.Allocator);
+            }
+            catch (Exception error)
+            {
+                MediaResourceCleanup.DisposeAll(new IDisposable?[] { left, other }.OfType<IDisposable>(), error);
+                throw;
+            }
+        }
+
+        private PlaybackAudioTrack OpenAudioTrack(ContainerSession owner, EncodedStreamInfo stream,
+            MediaReadBudget budget, CancellationToken token, PlaybackPacketRouter? router)
+        {
+            MediaTimeRange? range = owner.GetPresentationRange(stream.StreamIndex, token);
+            return new(stream, range, budget, CreatePlaybackDecoder(stream, audioDecoders, owner, budget, router), owner.Allocator);
+        }
+
+        private static MediaDecodePipeline<TFrame> CreatePlaybackDecoder<TFrame>(EncodedStreamInfo stream,
+            IReadOnlyList<IDecoderFactory<TFrame>> factories, ContainerSession owner, MediaReadBudget budget,
+            PlaybackPacketRouter? router) where TFrame : class, IDisposable =>
+            CreateTrackDecoder(stream, factories, router?.Register(stream) ?? owner.Reader, owner.Allocator,
+                router is null ? budget : null);
 
         internal static EncodedStreamInfo? SelectPlaybackStream(ContainerSession container, MediaKind kind, int? index)
         {

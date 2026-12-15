@@ -15,8 +15,8 @@
 | <a id="aac-main"></a>`aac-main` | AAC — Main object type | — | D □ · E □ | C | [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="aac-ssr"></a>`aac-ssr` | AAC — Scalable Sample Rate | — | D □ · E □ | C | [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="aac-ltp"></a>`aac-ltp` | AAC — Long Term Prediction | — | D □ · E □ | C | [mpeg-audio](sources.md#mpeg-audio) | — |
-| <a id="heaac-v1"></a>`heaac-v1` | HE-AAC — AAC-LC plus SBR | — | D □ · E □ | A | [mpeg-audio](sources.md#mpeg-audio) | — |
-| <a id="heaac-v2"></a>`heaac-v2` | HE-AAC v2 — SBR plus Parametric Stereo | — | D □ · E □ | A | [mpeg-audio](sources.md#mpeg-audio) | — |
+| <a id="heaac-v1"></a>`heaac-v1` | HE-AAC — AAC-LC plus SBR | — | D ◐ · E □ | A | Mono and stereo decoding with full-rate or single-rate synthesis and indexed recovery. [mpeg-audio](sources.md#mpeg-audio) | — |
+| <a id="heaac-v2"></a>`heaac-v2` | HE-AAC v2 — SBR plus Parametric Stereo | — | D ◐ · E □ | A | Parametric stereo decoding with phase processing and 20 or 34 stereo bands. [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="aac-ld"></a>`aac-ld` | AAC-LD — Low Delay | — | D □ · E □ | B | [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="aac-eld"></a>`aac-eld` | AAC-ELD — Enhanced Low Delay | — | D □ · E □ | B | [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="usac"></a>`usac` | USAC / xHE-AAC — Unified speech and audio coding | — | D □ · E □ | B | [mpeg-audio](sources.md#mpeg-audio) | — |

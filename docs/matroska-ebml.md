@@ -1,10 +1,136 @@
 # Matroska reader and writer
 
-`Mediana.Containers.Matroska` provides `MatroskaReader` and
-`MatroskaReaderFactory` for one known-length, random-access Matroska Segment.
-Register the factory with `MediaEngineBuilder`; supported AVC, AAC, MP2 and MP3 tracks
-use the existing decoder modules. The CLI registers the reader for content-based
-probing, complete audio decoding and timestamped video previews.
+For declarations and isolated video seeks, [open a deferred index](hls-vod.md#deferred-input-indexes)
+with `MatroskaReader.OpenSeekIndexAsync`. It retains top-level cluster boundaries and
+uses [Cues](https://www.rfc-editor.org/rfc/rfc9559#section-22) when available.
+Without a usable entry, the directory searches and caches cluster timestamps.
+Video windows expand to cover missing preroll or an incomplete interval.
+A non-unit track time scale requires full indexing. Unknown-size clusters and
+checksum verification can require additional reads during opening.
+
+Register `MatroskaReaderFactory` with `MediaEngineBuilder` to read a Matroska or WebM
+Segment. For known-length random-access sources the factory opens `MatroskaReader`
+and builds an index for seeking and packet ranges. For a sequential source or a
+source of unknown length it opens `MatroskaSequentialReader`.
+
+## Sequential input
+
+Use a sequential source for a network body or pipe. For a seekable file, the
+factory option `new MatroskaReadOptions { Sequential = true }` requests the same
+single pass. Direct calls to `MatroskaReader.OpenAsync` always request an index.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new MatroskaReaderFactory())
+    .Build();
+await using StreamByteSource source = new(input, leaveOpen: true);
+await using ContainerSession session = await engine.OpenContainerAsync(source, cancellationToken: token);
+while (await session.ReadPacketAsync(token) is MediaPacket packet)
+{
+    using (packet)
+    {
+        await ConsumeAsync(packet, token);
+    }
+}
+```
+
+Both modes return owned packets. The forward reader retains a window and
+grows it as data arrives for a larger metadata element, BlockGroup or SimpleBlock.
+It does not buffer an entire Cluster. A retained packet keeps its backing
+window charged to the allocator until disposal. The input must supply Info and
+Tracks before the first Cluster and Timestamp before the first block of each
+Cluster. Segment and Cluster may have unknown sizes. EOF inside a declared
+extent is an error. A failed read that has started consuming bytes is terminal.
+
+Opening metadata covers declarations preceding the first Cluster. The reader
+does not expose attachments, update tags between clusters or accept repeated
+Info and Tracks. One segment is read. A block must fit in an addressable buffer.
+Complete media checksum verification requires indexed opening. Both modes
+check metadata checksums during parsing.
+
+For MPEG Layer II or III the sequential reader reads through the first audio
+frame of each such track to determine its configuration. It retains the
+intervening packets in storage order and delivers them once, including any
+MP3 discard padding. Retained windows count against the buffer budget. A late
+first frame can increase opening latency and memory use. An empty MPEG audio
+track cannot supply a configuration.
+
+Sequential packets preserve storage order and use the block clock, track
+scale, codec delay and known frame periods. Audio uses sample counts and
+discard padding, including laces. Video presentation sorting, whole-track
+cadence recovery and indexed timing are available on the indexed reader.
+`CanReadPacketsAt` is false in sequential mode. Packet counts and payload totals
+are unavailable. See the [packet reading comparison](performance/results/2026-12-15-webm-index/README.md).
+
+## WebM and Matroska recording
+
+Register the output format separately from the input reader. The same writer
+API accepts a seekable file at its end or a forward-only stream.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new MatroskaReaderFactory())
+    .AddContainer(new OggReaderFactory())
+    .AddContainerWriter(new WebmWriterFactory())
+    .AddContainerWriter(new MatroskaWriterFactory())
+    .Build();
+
+await engine.RemuxAsync(source, destination, "webm", allocator,
+    cancellationToken: cancellationToken);
+```
+
+`WebmWriterFactory` accepts progressive VP8, VP9 and AV1 video and compressed
+Opus and Vorbis audio. `MatroskaWriterFactory` uses the format ID `matroska`
+and also accepts FFV1 v3. Use `streamIndices` to select compatible tracks.
+Each selected track needs at least one packet. Remuxing transfers the coded
+streams and their supported configuration. Tags, attachments, chapters,
+subtitles, display transforms and arbitrary block additions are outside
+this path. A camera can feed a writer without an input container.
+
+```csharp
+using Vp8Encoder encoder = new Vp8EncoderFactory(32, 30)
+    .Create(format, timeBase, allocator);
+await using IContainerWriter writer = engine.CreateContainerWriter(
+    "webm", destination, [encoder.Stream], allocator);
+foreach (VideoFrame frame in frames)
+{
+    encoder.TrySend(frame, cancellationToken);
+    using MediaPacket packet = encoder.Receive(cancellationToken).Value;
+    await writer.WritePacketAsync(packet, cancellationToken);
+}
+encoder.CompleteInput();
+await writer.CompleteAsync(cancellationToken);
+```
+
+Use the [VP8 input contract](vp8.md#encoding) for camera frames. To combine
+video and audio, pass both stream declarations with distinct indices and
+supply packets interleaved in presentation order. The writer retains leases
+during the codec delay window. A single track writes directly. The first
+video packet must be independently decodable. VP8 and VP9 alpha tracks use
+one coded alpha plane in BlockAdditional 1. Keyframe cues require independent
+color and alpha. Opus uses the header pre-skip and 80 ms seek pre-roll.
+Trailing audio padding is carried in DiscardPadding.
+
+WebM uses millisecond block times. A declared default video interval travels
+with the stream in nanoseconds. Copying preserves original block timestamps
+when the input reader has recovered a more precise sample clock or picture
+cadence. Retiming a packet to a different presentation time replaces its
+original clock. Explicit durations can recover a regular cadence only if
+their rounded endpoints match the declared period and the blocks meet
+without gaps or overlaps.
+
+On seekable output, completion writes Cues, fills SeekHead and closes the
+last Cluster and Segment. Duration is stored when the final extent is known.
+On forward-only output, Segment and Cluster sizes stay open and there are
+no index patches. The writer leaves the stream open. The caller controls
+flushing and disposal of the destination. Reading a growing source is
+separate from recording to one.
+
+[WebM container guidelines](https://www.webmproject.org/docs/container/) ·
+[Matroska blocks and timing](https://www.rfc-editor.org/rfc/rfc9559.html#section-10) ·
+[Codec mappings](https://www.matroska.org/technical/codec_specs.html) ·
+[Opus in Matroska](https://wiki.xiph.org/MatroskaOpus) ·
+[Measurements and playback checks](performance/results/2026-12-15-webm/README.md)
 
 ## FFV1 video
 
@@ -23,16 +149,16 @@ header. Matroska keeps the original CodecID in `MatroskaTrackInfo` and exposes
 the normalized FFV1 configuration and FourCC in `Stream`.
 [Matroska Video for Windows mapping](https://www.matroska.org/technical/codec_specs.html#v_msvfwfourcc)
 
-`MatroskaWriterFactory` accepts a single progressive FFV1 version 3 track
+`MatroskaWriterFactory` accepts a progressive FFV1 version 3 track
 produced by `Ffv1EncoderFactory`. Set up the encoder with the input `VideoFormat`
 and clock, pass its `Stream` declaration to the writer, and transfer each
 encoded `MediaPacket` with `WritePacketAsync`. The encoder supports lossless
 8-bit planar 4:2:0, 4:2:2, 4:4:4 and 4:1:1 with checksummed slices.
 
-The writer borrows a seekable destination positioned at its end. Each packet
+Each FFV1 packet
 must declare an independent picture, a nonnegative increasing presentation
-time and a positive duration. Times round to the nearest even nanosecond;
-every picture has an explicit `BlockDuration`. `CompleteAsync` writes Cues
+time and a positive duration. Matroska with FFV1 uses nanosecond precision.
+On a seekable output `CompleteAsync` writes Cues
 and fills in the SeekHead position, duration and finite Segment size. Packet
 payloads are written directly, and the shared allocator accounts for the
 growing cue table. The writer leaves the destination open. A partial I/O

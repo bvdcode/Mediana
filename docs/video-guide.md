@@ -4,13 +4,70 @@
 
 Open container sessions, decode or encode video, and export frames. See [streaming and transport](streaming-guide.md) for remuxing and segment output.
 
+- [Inspecting sequential packets](#inspecting-sequential-packets)
 - [Reading MP4/MOV](#reading-mp4mov)
 - [Reading MPEG-TS, MPEG-PS and ASF](#reading-mpeg-ts-mpeg-ps-and-asf)
+- [Reducing MPEG-1 and MPEG-2 video latency](#reducing-mpeg-1-and-mpeg-2-video-latency)
 - [Decoding H.264](#decoding-h264)
 - [Creating a PNG preview](#creating-a-png-preview)
 - [Encoding H.264](#encoding-h264)
 - [H.264 benchmarks](#h264-benchmarks)
 - [Inspecting streams and metadata](#inspecting-streams-and-metadata)
+
+## Inspecting sequential packets
+
+Use `ContainerSession.VisitPacketsAsync` to inspect encoded bytes and timestamps
+without decoding. The callback runs synchronously for each packet, while input
+reads can wait for more data. For example, this reads up to the first packet
+on a selected stream that has a presentation timestamp.
+
+```csharp
+await using ContainerSession session = await engine.OpenContainerAsync(source, cancellationToken: token);
+MediaPacket? selected = null;
+bool ended = await session.VisitPacketsAsync(packet =>
+{
+    if (packet.StreamIndex != streamIndex || packet.PresentationTime is null)
+    {
+        return true;
+    }
+    selected = packet.Retain();
+    return false;
+}, token);
+using MediaPacket? match = selected;
+```
+
+The method returns `true` at EOF. Returning `false` from the callback stops
+after the current packet. The next visit or `ReadPacketAsync` resumes at the
+following packet. Both share `MaxPacketReads`, including EOF checks.
+Dispose the session after a read failure, cancellation or callback exception.
+Do not reenter the session during a visit.
+
+`MediaPacketView` in `Mediana.Containers` exposes borrowed spans through
+`Data` and `GetSideData(index, out kind)`. A retained `MediaPacket` keeps
+its payload and side data alive without copying, even after session disposal.
+Its backing storage stays charged to the original memory budget until released.
+Keep individual leases short when scanning large streams.
+
+When `session.CanRewind` is true, `await session.RewindAsync(token)` reopens the
+original reader from the source origin. Returned packets remain valid.
+The session keeps its read budget and can rebuild an index. Prefer indexed
+reads for individual packets. A [retained download](playback.md#replay-a-download)
+can replay before the final byte arrives. Its session keeps the length known at
+opening, including an unknown length, so that progressive framing survives
+completion. To get a Matroska index, open a new session on the completed source.
+
+Progressive MPEG-PS can visit payloads directly in the input buffer after
+track discovery. Other readers use the same callback with a packet owned
+for the duration of the call. See [packet reading measurements](performance/results/2026-12-15-pes-reads/README.md).
+
+On forward-only input, progressive MPEG-PS and Matroska allow container detection
+to reuse the first read of up to 32 KiB. A short read only needs to satisfy the
+signature size. The reader receives the full prefix, including bytes after the
+signature. This requires every registered container reader to opt in through
+`IContainerReaderFactory.PreferredSequentialReadSize`. The smallest preference
+and `MaxProbeBytes` bound the read. Random access, explicit memory budgets,
+custom pools, leading ID3 support and combined image detection keep the
+signature-sized request. See [short read and first packet timings](performance/results/2026-12-15-ps-short-reads/README.md).
 
 ## Reading MP4/MOV
 
@@ -145,7 +202,9 @@ limits. Disposing the reader releases its movie storage; retained packets remain
 Register `MpegTsReaderFactory` and `MpegPsReaderFactory` from
 `Mediana.Containers.MpegTs`, and `AsfReaderFactory` from
 `Mediana.Containers.Asf` with `MediaEngineBuilder.AddContainer`.
-The factories recognize content on known-length random-access sources.
+Complete MPEG reading, progressive MPEG-TS and ASF require known-length
+random-access input. Progressive MPEG-PS also accepts forward-only sources
+with an unknown length.
 
 For a metadata probe or an early preview, select progressive opening when
 registering the MPEG readers.
@@ -162,8 +221,13 @@ MediaEngine engine = new MediaEngineBuilder()
 Progressive opening discovers tracks from the opening data and reads PES
 payloads on demand. A video selection can start before the first audio packet.
 For a TS probe, `StreamDiscoveryBytes` controls how far to look for additional
-announced tracks after finding media. A PS probe discovers streams in the
-opening batch. Later additions, whole-file duration, packet totals and indexed
+announced tracks after finding media. In MPEG-PS the reader checks the
+audio and video bounds in the system header and assembles split codec headers.
+`MpegPsReaderFactory.StreamDiscoveryBytes` defaults to 64 KiB. This is a
+discovery threshold after finding media. The reader finishes the current PES
+even when it crosses the threshold. A selected stream can start sooner.
+[Clocked playback](playback.md#play-while-data-arrives) shares one forward
+cursor between sound and pictures. Later additions, whole-file duration, packet totals and indexed
 seeking require complete opening. A damaged tail may surface during subsequent
 reads. The default constructors select `MpegSystemsReadMode.Complete`.
 
@@ -176,6 +240,36 @@ MPEG-TS and other MPEG-PS payloads expose elementary bytes in PES order with
 available PTS and DTS. PES boundaries can split encoded pictures or audio frames.
 The ASF reader rejoins split audio/video media objects and reports timestamps
 relative to the declared preroll. Check the packet framing when choosing a decoder.
+
+## Reducing MPEG-1 and MPEG-2 video latency
+
+When an encoder guarantees that the video contains only I and P pictures,
+enable immediate delivery on the decoder. For example, to read a live MPEG-PS
+stream from an `IByteSource` with a known encoder configuration, use
+`Mediana.Codecs.Mpeg2` and `Mediana.Containers.MpegTs`.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new MpegPsReaderFactory(MpegSystemsReadMode.Progressive))
+    .AddVideoDecoder(new Mpeg1DecoderFactory { AssumeNoBFrames = true })
+    .AddVideoDecoder(new Mpeg2DecoderFactory { AssumeNoBFrames = true })
+    .Build();
+
+await using VideoSession video = await engine.OpenVideoAsync(source, cancellationToken: token);
+using VideoFrame? first = await video.ReadFrameAsync(token);
+```
+
+MPEG-2 sequences with `low_delay = 1` enable immediate delivery automatically.
+For arbitrary input, leave `AssumeNoBFrames` at its default of `false`.
+The decoder can then hold a reference picture while earlier B pictures arrive.
+A B picture in immediate mode raises `InvalidDataException` because later
+pictures may already have been presented.
+
+The option removes the wait for another decoded reference picture. Byte
+fragments still need enough data to locate the next picture boundary or
+reach EOF. A field pair needs both fields. Container discovery, packet
+buffering and application-clocked playback can add their own lookahead.
+See [first-picture and full-stream measurements](performance/results/2026-12-15-mpeg-low-delay/README.md).
 
 ## Decoding H.264
 
@@ -246,9 +340,45 @@ complete picture reconstruction and uses each slice's filter settings.
 [Complete HD verification and CPU/memory measurements](real-hd.md) cover a
 full original 720p movie, every decoded picture, MPEG-TS copying and VOD HLS.
 
+## Camera buffers and display output
+
+A `VideoFrame` describes visible rows using each plane's byte offset,
+stride, active bytes per row and height. The planes may have independent
+padding. `VideoFormat.CreateTightLayout()` gives the layout for adjacent
+planes without padding. A pair of chroma samples covers two columns and two
+rows of progressive video. Round both chroma dimensions up independently.
+For example, a 641×359 NV12 frame has 641 luma bytes per row and 642 bytes
+per chroma row across 180 chroma rows.
+
+| Input or output | Components | Planar counterpart |
+| --- | --- | --- |
+| `Nv12` | Y, interleaved Cb/Cr | `Yuv420P8` |
+| `Nv21` | Y, interleaved Cr/Cb | `Yuv420P8` |
+| `P010` | Y, interleaved Cb/Cr, ten high bits of little-endian words | `Yuv420P10` |
+| `P016` | Y, interleaved Cb/Cr, little-endian words | `Yuv420P16` |
+
+`Yuv420Repack` converts either way at the same precision. It preserves
+the sample values, timing, fields, color metadata and pixel aspect ratio.
+P010 padding bits are ignored on input and cleared on output. Planar
+words store unsigned samples in the low bits in native byte order.
+
+```csharp
+Yuv420Repack unpack = new(nv12Format, VideoPixelFormat.Yuv420P8, allocator);
+using VideoFrame planar = unpack.Apply(frame, cancellationToken);
+Yuv420Repack pack = new(planar.Format, VideoPixelFormat.Nv12, allocator);
+pack.Write(planar, destination, cancellationToken);
+```
+
+Reuse each converter for frames of the configured format. `Apply` borrows
+the input and returns an owned frame. `Write` fills separate caller-owned
+storage in the tight output layout. A failed or cancelled write can leave
+partial data. `VideoPreparation` automatically unpacks two-plane frames
+before field reconstruction, display orientation and scaling.
+
 Use `PackedRgbWriter.Write` from Mediana.Processing to fill a display buffer
-with a positive byte stride. The writer accepts straight RGBA32 or eight-bit
-planar YCbCr without alpha. It preserves the transfer function and primaries.
+with a positive byte stride. The writer accepts the packed RGB orders below,
+NV12, NV21 and eight-bit planar YCbCr without alpha. It preserves the
+transfer function and primaries.
 For YCbCr it replicates each chroma sample across its sampling block in the
 same field and applies the resolved matrix and range. Supported matrices are
 BT.601, BT.709, FCC, SMPTE 240M and BT.2020 non-constant luminance.
@@ -260,7 +390,8 @@ PackedRgbWriter.Write(frame, destination, stride, PackedRgbLayout.Bgra32);
 
 RGB24 and BGR24 discard alpha. RGBA, BGRA, ARGB and ABGR write straight
 alpha, with 255 for opaque video. Use RGBX, BGRX, XRGB or XBGR to preserve
-the fourth component already in the destination. Row padding is untouched.
+the X byte already in the destination. Input X bytes are ignored. Row
+padding is untouched.
 For color-managed output, convert to sRGB first and pack the resulting RGBA frame.
 
 `SrgbConverter.Apply` from Mediana.Processing converts supported planar YUV, GBR and

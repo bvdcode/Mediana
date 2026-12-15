@@ -4,6 +4,13 @@ Both files contain 48 frames at 12 fps, with four closed GOPs and B pictures.
 `h264-annexb.avi` carries SPS/PPS in-band and has no extra data in the bitmap
 header. `h264-avcc.avi` carries SPS/PPS in an AVC configuration record and
 uses four-byte NAL lengths. FFmpeg decodes both to identical display-order YUV.
+The presentation slot of each coded picture is the position of its
+`coded_picture_number` in the following display-order listing. The four GOPs
+have different reorder patterns.
+
+```sh
+ffprobe -v error -select_streams v -show_entries frame=coded_picture_number -of json h264-annexb.avi
+```
 
 ```sh
 filter="setsar=1,drawbox=x=0:y=0:w=64:h=12:color=white:t=fill:enable='gte(t,1)*lt(t,2)',drawbox=x=0:y=0:w=64:h=12:color=black:t=fill:enable='gte(t,2)*lt(t,3)'"

@@ -49,9 +49,9 @@ namespace Mediana.Processing
                 throw new ArgumentException("The frame height contradicts the field's declared full frame geometry.", nameof(frameHeight));
             }
             VideoPixelFormat pixels = field.PixelFormat;
-            if (pixels is not PlanarVideoPixelFormat && pixels != VideoPixelFormat.Rgba32 && pixels != VideoPixelFormat.RgbaFloat32Premultiplied)
+            if (pixels is not PlanarVideoPixelFormat && !RgbBytePacking.TryGetLayout(pixels, out _) && pixels != VideoPixelFormat.RgbaFloat32Premultiplied)
             {
-                throw new NotSupportedException("Field reconstruction requires planar integer or RGBA pixels.");
+                throw new NotSupportedException("Field reconstruction requires planar integer or RGB pixels.");
             }
             VideoColorInfo color = field.Color;
             ChromaLocation location = color.FieldChromaLocations?.GetLocation(parity) ?? color.ChromaLocation;
@@ -63,6 +63,7 @@ namespace Mediana.Processing
         {
             cancellationToken.ThrowIfCancellationRequested();
             VideoPixelFormat pixels = format.PixelFormat;
+            int alpha = RgbBytePacking.TryGetLayout(pixels, out PackedRgbLayout packing) ? RgbBytePacking.Create(packing).Alpha : -1;
             PlaneLayout[] layout = format.CreateTightLayout();
             using WritableMediaBuffer writable = allocator.Allocate(checked((int)layout[^1].EndOffset));
             for (int plane = 0; plane < layout.Length; plane++)
@@ -82,7 +83,7 @@ namespace Mediana.Processing
                     }
                     else
                     {
-                        Average(first, field.GetRow(plane, upper + 1), output, pixels, plane, cancellationToken);
+                        Average(first, field.GetRow(plane, upper + 1), output, pixels, plane, alpha, cancellationToken);
                     }
                 }
             }
@@ -93,11 +94,11 @@ namespace Mediana.Processing
         }
 
         private static void Average(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second, Span<byte> output,
-            VideoPixelFormat pixels, int plane, CancellationToken token)
+            VideoPixelFormat pixels, int plane, int alpha, CancellationToken token)
         {
-            if (pixels == VideoPixelFormat.Rgba32)
+            if (alpha >= 0)
             {
-                AverageRgba(first, second, output, token);
+                AverageRgba(first, second, output, alpha, token);
             }
             else if (pixels == VideoPixelFormat.RgbaFloat32Premultiplied)
             {
@@ -121,15 +122,16 @@ namespace Mediana.Processing
             }
         }
 
-        private static void AverageRgba(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second, Span<byte> output, CancellationToken token)
+        private static void AverageRgba(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second, Span<byte> output, int alphaIndex, CancellationToken token)
         {
+            int start = alphaIndex == 0 ? 1 : 0;
             for (int index = 0; index < output.Length; index += 4)
             {
                 if ((index & 1023) == 0) { token.ThrowIfCancellationRequested(); }
-                int a = first[index + 3], b = second[index + 3];
+                int a = first[index + alphaIndex], b = second[index + alphaIndex];
                 int alpha = a + b;
-                output[index + 3] = (byte)((alpha + 1) / 2);
-                for (int channel = 0; channel < 3; channel++)
+                output[index + alphaIndex] = (byte)((alpha + 1) / 2);
+                for (int channel = start; channel < start + 3; channel++)
                 {
                     output[index + channel] = alpha == 0 ? (byte)0 : (byte)((first[index + channel] * a + second[index + channel] * b + alpha / 2) / alpha);
                 }

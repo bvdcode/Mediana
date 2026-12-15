@@ -8,7 +8,6 @@ namespace Mediana.Containers.MpegTs
 {
     internal class MpegProgramWindow(IRandomAccessByteSource source, MediaBufferAllocator allocator, int capacity = 64 * 1024, bool retainPrevious = false) : IDisposable
     {
-        public int Capacity => capacity;
         private readonly WritableMediaBuffer buffer = allocator.Allocate(retainPrevious ? 2 * capacity : capacity);
         private long start;
         private int length;

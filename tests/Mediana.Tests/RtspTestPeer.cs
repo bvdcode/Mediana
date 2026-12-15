@@ -13,6 +13,12 @@ namespace Mediana.Tests
 {
     internal static class RtspTestPeer
     {
+        public static RtspReaderOptions ReorderedPlayback(RtspTransport transport) => new()
+        {
+            Transport = transport,
+            UdpReorderDelay = TimeSpan.FromSeconds(2)
+        };
+
         public static Task ServeAsync(TcpListener listener, RtspTransport transport, G726Configuration configuration,
             byte[] coded, CancellationToken cancellationToken)
         {
@@ -46,7 +52,17 @@ namespace Mediana.Tests
         {
             using TcpClient client = await listener.AcceptTcpClientAsync(cancellationToken);
             await using NetworkStream stream = client.GetStream();
-            using StreamReader requests = new(stream, Encoding.ASCII, leaveOpen: true);
+            return await ServeAsync(stream, transport, trackName, description, packets, cancellationToken,
+                sendGoodbye, announceTimestamp, initialControl, expectReport, repairs);
+        }
+
+        public static async Task<byte[]?> ServeAsync(Stream stream, RtspTransport transport, string trackName,
+            string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken, bool sendGoodbye = false,
+            bool announceTimestamp = true, byte[]? initialControl = null, bool expectReport = false,
+            IReadOnlyList<byte[]>? repairs = null, Stream? requestStream = null)
+        {
+            requestStream ??= stream;
+            using StreamReader requests = new(requestStream, Encoding.ASCII, leaveOpen: true);
             using UdpClient media = new(new IPEndPoint(IPAddress.Loopback, 0));
             using UdpClient control = new(new IPEndPoint(IPAddress.Loopback, 0));
             int clientMedia = 0;
@@ -145,11 +161,11 @@ namespace Mediana.Tests
                 if (transport == RtspTransport.InterleavedTcp)
                 {
                     byte[] header = new byte[4];
-                    await stream.ReadExactlyAsync(header, cancellationToken);
+                    await requestStream.ReadExactlyAsync(header, cancellationToken);
                     Assert.Equal((byte)'$', header[0]);
                     Assert.Equal(13, header[1]);
                     report = new byte[BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2))];
-                    await stream.ReadExactlyAsync(report, cancellationToken);
+                    await requestStream.ReadExactlyAsync(report, cancellationToken);
                 }
                 else
                 {
@@ -177,7 +193,7 @@ namespace Mediana.Tests
             return report;
         }
 
-        private static async ValueTask WriteResponseAsync(NetworkStream stream, int sequence, string headers, string body,
+        private static async ValueTask WriteResponseAsync(Stream stream, int sequence, string headers, string body,
             CancellationToken cancellationToken)
         {
             byte[] data = Encoding.ASCII.GetBytes(FormattableString.Invariant(

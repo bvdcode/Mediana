@@ -77,10 +77,15 @@ namespace Mediana.Containers.Avi
             EnsureReadable();
             cancellationToken.ThrowIfCancellationRequested();
             AviTrack track = Track(streamIndex);
-            AviPacketEntry entry = track.Packets[packetIndex];
+            return PacketTiming(track, track.Packets[packetIndex]);
+        }
+
+        private static ContainerPacketTiming PacketTiming(AviTrack track, in AviPacketEntry entry)
+        {
             MediaTimestamp time = DecodeTime(track, entry);
-            MediaTimestamp? presentation = entry.PresentationTime is long ticks ? new(ticks, track.PresentationClock) : null;
-            if (track.PresentsInPacketOrder) { presentation = time; }
+            MediaTimestamp? presentation = entry.PresentationTime is not null || track.HasPresentationSlots
+                ? PresentationTime(track, entry)
+                : null;
             return new(presentation, time, new(entry.Duration, track.Stream.TimeBase), entry.KeyFrame);
         }
 
@@ -92,7 +97,7 @@ namespace Mediana.Containers.Avi
             return DecodeTime(track, track.Packets[packetIndex]);
         }
 
-        private static MediaTimestamp DecodeTime(AviTrack track, AviPacketEntry entry) =>
+        private static MediaTimestamp DecodeTime(AviTrack track, in AviPacketEntry entry) =>
             new(checked(entry.Time - track.DecodeTimeLead), track.Stream.TimeBase);
 
         public MediaDuration? GetPresentationDuration(int streamIndex, long packetIndex, CancellationToken cancellationToken = default)
@@ -163,7 +168,7 @@ namespace Mediana.Containers.Avi
             return low;
         }
 
-        private static MediaTimestamp PresentationTime(AviTrack track, AviPacketEntry entry) =>
+        private static MediaTimestamp PresentationTime(AviTrack track, in AviPacketEntry entry) =>
             entry.PresentationTime is long ticks ? new(ticks, track.PresentationClock) : new(entry.Time, track.Stream.TimeBase);
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
@@ -211,27 +216,28 @@ namespace Mediana.Containers.Avi
         private async ValueTask<MediaPacket> ReadPacketCoreAsync(AviTrack track, long packetIndex, CancellationToken cancellationToken)
         {
             AviPacketEntry entry = track.Packets[packetIndex];
-            if (!track.ChunkHeadersVerified && entry.SourceChunkIndex < 0)
+            if (!track.ChunkHeadersVerified && entry.SourceChunkIndex is null)
             {
                 await ValidatePacketExtentAsync(entry, cancellationToken).ConfigureAwait(false);
             }
-            using WritableMediaBuffer storage = allocator.Allocate(entry.Length);
+            using WritableMediaBuffer storage = allocator.AllocateForOverwrite(entry.Length);
             await ReadPacketBytesAsync(track, entry, 0, storage.Memory, cancellationToken).ConfigureAwait(false);
-            using MediaBuffer buffer = storage.Publish();
-            ContainerPacketTiming timing = GetPacketTiming(track.Stream.StreamIndex, packetIndex, cancellationToken);
-            return new(track.Stream.StreamIndex, buffer, timing.PresentationTime, timing.DecodeTime, timing.Duration, entry.KeyFrame);
+            cancellationToken.ThrowIfCancellationRequested();
+            ContainerPacketTiming timing = PacketTiming(track, entry);
+            return new(track.Stream.StreamIndex, storage, entry.Length, timing.PresentationTime, entry.KeyFrame,
+                timing.DecodeTime, timing.Duration);
         }
 
-        private async ValueTask ReadPacketBytesAsync(AviTrack track, AviPacketEntry entry, int offset, Memory<byte> target,
+        private ValueTask ReadPacketBytesAsync(AviTrack track, in AviPacketEntry entry, int offset, Memory<byte> target,
             CancellationToken cancellationToken)
         {
-            if (entry.SourceChunkIndex >= 0)
+            if (entry.SourceChunkIndex is long index)
             {
-                await ReadAudioBytesAsync(track.AudioChunks ?? throw new InvalidOperationException("The AVI audio chunk index is missing."),
-                    entry.SourceChunkIndex, checked((int)(entry.Offset - entry.ChunkDataOffset) + offset), target, cancellationToken).ConfigureAwait(false);
-                return;
+                AviPacketIndex chunks = track.AudioChunks ?? throw new InvalidOperationException("The AVI audio chunk index is missing.");
+                int start = checked((int)(entry.Offset - chunks[index].Offset) + offset);
+                return ReadAudioBytesAsync(chunks, index, start, target, cancellationToken);
             }
-            await source.ReadExactlyAtAsync(checked(entry.Offset + offset), target, cancellationToken).ConfigureAwait(false);
+            return source.ReadExactlyAtAsync(checked(entry.Offset + offset), target, cancellationToken);
         }
 
         private async ValueTask ValidatePacketExtentAsync(AviPacketEntry entry, CancellationToken cancellationToken)
@@ -260,7 +266,7 @@ namespace Mediana.Containers.Avi
             {
                 throw new InvalidDataException("An AVI chunk header exceeds its containing extent.");
             }
-            await source.ReadExactlyAtAsync(offset, scratch.Memory[..8], cancellationToken).ConfigureAwait(false);
+            await ReadHeaderAsync(offset, scratch.Memory[..8], cancellationToken).ConfigureAwait(false);
             AviChunk chunk = ParseChunkHeader(scratch.Span, offset);
             if (chunk.Next > parentEnd) { throw new InvalidDataException("An AVI chunk exceeds its containing extent."); }
             return chunk;
@@ -277,7 +283,7 @@ namespace Mediana.Containers.Avi
         {
             if (chunk.Length < 4) { throw new InvalidDataException("An AVI list is missing its type."); }
             int length = includeFirstChild && chunk.Length >= 12 ? 12 : 4;
-            await source.ReadExactlyAtAsync(chunk.Data, scratch.Memory[..length], cancellationToken).ConfigureAwait(false);
+            await ReadHeaderAsync(chunk.Data, scratch.Memory[..length], cancellationToken).ConfigureAwait(false);
             AviChunk? child = length == 12 ? ParseChunkHeader(scratch.Span[4..], chunk.Data + 4) : null;
             return (BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span), child);
         }

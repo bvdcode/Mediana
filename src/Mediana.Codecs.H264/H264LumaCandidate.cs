@@ -24,7 +24,7 @@ namespace Mediana.Codecs.H264
             }
             if (second.IsEmpty)
             {
-                return H264SampleDifference.Sum16x16(comparison, first, firstStride, maximumError);
+                return BlockDifference.Sum16x16(comparison, first, firstStride, maximumError);
             }
             int error = 0;
             for (int row = 0; row < Block; row += 4)
@@ -35,9 +35,9 @@ namespace Mediana.Codecs.H264
                     Vector128<byte> a = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(first), (nuint)((row + offset) * firstStride));
                     Vector128<byte> b = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(second), (nuint)((row + offset) * secondStride));
                     Vector128<byte> original = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(comparison), (nuint)((row + offset) * Block));
-                    partial += H264SampleDifference.Accumulate16(original, H264SampleAverage.Rounded(a, b));
+                    partial += BlockDifference.Accumulate16(original, H264SampleAverage.Rounded(a, b));
                 }
-                error += H264SampleDifference.Total(partial);
+                error += BlockDifference.Total(partial);
                 if (error > maximumError)
                 {
                     break;

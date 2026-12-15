@@ -6,9 +6,9 @@ using System.Text;
 
 namespace Mediana.Streaming.Hls
 {
-    /// <summary>Formats AVC VOD variants with optional AAC-LC or MPEG-1/2 Layer III audio.
+    /// <summary>Formats AVC VOD variants with optional AAC-LC or MPEG-1/2 Layer II or III audio.
     /// External audio groups are combined with video-only playlists. The caller must provide matching timelines,
-    /// common target durations and measured metadata; this formatter does not read media playlists.</summary>
+    /// common target durations and complete transport rates; this formatter does not read media playlists.</summary>
     public static partial class HlsMasterPlaylist
     {
         public static string Create(IReadOnlyList<HlsVariant> variants, int maximumUriCharacters = int.MaxValue) =>
@@ -31,7 +31,7 @@ namespace Mediana.Streaming.Hls
             foreach (HlsVariant variant in variants)
             {
                 HlsUri.Validate(variant.PlaylistUri, maximumUriCharacters);
-                if (!references.Add((variant.PlaylistUri, variant.AudioGroupId)) || variant.Bandwidth <= 0 || variant.AverageBandwidth <= 0 ||
+                if (!references.Add((variant.PlaylistUri, variant.AudioGroupId)) || variant.Bandwidth <= 0 || (!variant.OmitAverageBandwidth && variant.AverageBandwidth <= 0) ||
                     !ValidCodecs(variant.Codecs) ||
                     (variant.DisplayWidth is null) != (variant.DisplayHeight is null) || variant.DisplayWidth is <= 0 || variant.DisplayHeight is <= 0)
                 {
@@ -40,8 +40,11 @@ namespace Mediana.Streaming.Hls
                 HlsVariant resolved = ResolveAudio(variant, groups);
                 text.Append("#EXT-X-STREAM-INF:BANDWIDTH=");
                 text.Append(resolved.Bandwidth.ToString(CultureInfo.InvariantCulture));
-                text.Append(",AVERAGE-BANDWIDTH=");
-                text.Append(resolved.AverageBandwidth.ToString(CultureInfo.InvariantCulture));
+                if (!variant.OmitAverageBandwidth)
+                {
+                    text.Append(",AVERAGE-BANDWIDTH=");
+                    text.Append(resolved.AverageBandwidth.ToString(CultureInfo.InvariantCulture));
+                }
                 text.Append(",CODECS=\"");
                 text.Append(resolved.Codecs);
                 text.Append('"');

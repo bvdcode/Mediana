@@ -38,7 +38,7 @@ namespace Mediana.Codecs.H264
                 };
                 if (!available) { continue; }
                 target.PredictMacroblock(0, x, y, mode, prediction);
-                int difference = H264SampleDifference.Sum16x16(source.Luma, prediction, 16, minimum);
+                int difference = BlockDifference.Sum16x16(source.Luma, prediction, 16, minimum);
                 if (difference == 0) { minimum = 0; return mode; }
                 if (difference < minimum) { minimum = difference; selected = mode; }
             }
@@ -59,20 +59,20 @@ namespace Mediana.Codecs.H264
             for (int row = 0; row < 16; row++)
             {
                 Vector128<byte> input = Vector128.Create(source[(row * 16)..]);
-                verticalCost += H264SampleDifference.Accumulate16(input, vertical);
-                horizontalCost += H264SampleDifference.Accumulate16(input, Vector128.Create(left[row]));
-                dcCost += H264SampleDifference.Accumulate16(input, dc);
+                verticalCost += BlockDifference.Accumulate16(input, vertical);
+                horizontalCost += BlockDifference.Accumulate16(input, Vector128.Create(left[row]));
+                dcCost += BlockDifference.Accumulate16(input, dc);
             }
 
             int selected = 0;
-            minimum = H264SampleDifference.Total(verticalCost);
-            int horizontalDifference = H264SampleDifference.Total(horizontalCost);
+            minimum = BlockDifference.Total(verticalCost);
+            int horizontalDifference = BlockDifference.Total(horizontalCost);
             if (horizontalDifference < minimum)
             {
                 selected = 1;
                 minimum = horizontalDifference;
             }
-            int dcDifference = H264SampleDifference.Total(dcCost);
+            int dcDifference = BlockDifference.Total(dcCost);
             if (dcDifference < minimum)
             {
                 selected = 2;
@@ -85,7 +85,7 @@ namespace Mediana.Codecs.H264
             }
 
             H264IntraPrediction<byte>.Luma16x16(3, top, left, corner, prediction, maximum);
-            int planeDifference = H264SampleDifference.Sum16x16(source, prediction, 16, minimum);
+            int planeDifference = BlockDifference.Sum16x16(source, prediction, 16, minimum);
             if (planeDifference < minimum)
             {
                 minimum = planeDifference;

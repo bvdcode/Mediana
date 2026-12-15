@@ -49,8 +49,8 @@ namespace Mediana.Formats.Audio
             if (dimensions == 0 || entries == 0) { throw new InvalidDataException("A Vorbis codebook has zero dimensions or entries."); }
             Span<byte> captured = visitor is null ? [] : visitor.BeginCodebook(dimensions, (int)entries);
             if (visitor is not null && captured.Length != entries) { throw new InvalidOperationException("The Vorbis codebook length storage differs from its declaration."); }
-            Span<uint> lengths = stackalloc uint[33];
-            lengths.Clear();
+            // A codeword of length L occupies 2^(32-L) leaves. The entry count is at most 24 bits.
+            ulong leaves = 0;
             if (reader.Read(1) != 0)
             {
                 int length = (int)reader.Read(5) + 1;
@@ -61,7 +61,7 @@ namespace Mediana.Formats.Audio
                     if (length > 32) { throw new InvalidDataException("A Vorbis codeword exceeds 32 bits."); }
                     uint run = reader.Read(VorbisBitReader.ILog(entries - consumed));
                     if (run > entries - consumed) { throw new InvalidDataException("A Vorbis codeword run exceeds its codebook."); }
-                    lengths[length] = run;
+                    leaves += (ulong)run << (32 - length);
                     if (visitor is not null) { captured.Slice((int)consumed, (int)run).Fill((byte)length); }
                     length++;
                     consumed += run;
@@ -70,22 +70,11 @@ namespace Mediana.Formats.Audio
             else
             {
                 bool sparse = reader.Read(1) != 0;
-                for (uint entry = 0; entry < entries; entry++)
-                {
-                    if ((entry & 4095) == 0) { token.ThrowIfCancellationRequested(); }
-                    if (!sparse || reader.Read(1) != 0)
-                    {
-                        int length = (int)reader.Read(5) + 1;
-                        lengths[length]++;
-                        if (visitor is not null) { captured[(int)entry] = (byte)length; }
-                    }
-                }
+                leaves = ReadUnorderedLengths(ref reader, (int)entries, sparse, captured, token);
             }
-            long available = 1;
-            for (int length = 1; length <= 32; length++)
+            if (leaves > (1UL << 32))
             {
-                available = available * 2 - lengths[length];
-                if (available < 0) { throw new InvalidDataException("A Vorbis codebook is oversubscribed."); }
+                throw new InvalidDataException("A Vorbis codebook is oversubscribed.");
             }
             uint lookup = reader.Read(4);
             if (lookup == 0) { visitor?.EndCodebook(token); return; }
@@ -113,6 +102,80 @@ namespace Mediana.Formats.Audio
                 visitor.EndCodebook(token);
             }
         }
+
+        private static ulong ReadUnorderedLengths(ref VorbisBitReader reader, int entries, bool sparse,
+            scoped Span<byte> captured, CancellationToken token)
+        {
+            const int bitsPerLength = 5;
+            const int mask = (1 << bitsPerLength) - 1;
+            int entry = 0;
+            ulong leaves = 0;
+            if (!sparse && captured.IsEmpty)
+            {
+                const int batch = 32 / bitsPerLength;
+                while (entries - entry >= batch)
+                {
+                    token.ThrowIfCancellationRequested();
+                    uint group = reader.Read(batch * bitsPerLength);
+                    leaves += CodewordLeaves(group) + CodewordLeaves(group >> 5) + CodewordLeaves(group >> 10)
+                        + CodewordLeaves(group >> 15) + CodewordLeaves(group >> 20) + CodewordLeaves(group >> 25);
+                    entry += batch;
+                }
+            }
+            while (entry < entries)
+            {
+                token.ThrowIfCancellationRequested();
+                int available = (int)Math.Min(32, reader.Remaining);
+                if (available == 0)
+                {
+                    throw new InvalidDataException("The Vorbis codebook lengths are truncated.");
+                }
+                reader.TryPeek(available, out uint bits);
+                const uint fivePresent = 1 | 1 << 6 | 1 << 12 | 1 << 18 | 1 << 24;
+                if (sparse && captured.IsEmpty && (bits & fivePresent) == fivePresent && available >= 30 && entries - entry >= 5)
+                {
+                    leaves += CodewordLeaves(bits >> 1) + CodewordLeaves(bits >> 7) + CodewordLeaves(bits >> 13)
+                        + CodewordLeaves(bits >> 19) + CodewordLeaves(bits >> 25);
+                    reader.Skip(30);
+                    entry += 5;
+                    continue;
+                }
+                int consumed = 0;
+                do
+                {
+                    if (sparse)
+                    {
+                        int absent = Math.Min(entries - entry, Math.Min(available - consumed,
+                            System.Numerics.BitOperations.TrailingZeroCount(bits)));
+                        entry += absent;
+                        consumed += absent;
+                        if (entry == entries || available - consumed <= bitsPerLength)
+                        {
+                            break;
+                        }
+                        bits >>= absent + 1;
+                        consumed++;
+                    }
+                    leaves += CodewordLeaves(bits);
+                    if (!captured.IsEmpty)
+                    {
+                        captured[entry] = (byte)((bits & mask) + 1);
+                    }
+                    entry++;
+                    bits >>= bitsPerLength;
+                    consumed += bitsPerLength;
+                }
+                while (entry < entries && available - consumed >= bitsPerLength);
+                if (consumed == 0 || consumed > available)
+                {
+                    throw new InvalidDataException("The Vorbis codebook lengths are truncated.");
+                }
+                reader.Skip(consumed);
+            }
+            return leaves;
+        }
+
+        private static ulong CodewordLeaves(uint packed) => 0x80000000u >> (int)(packed & 31);
 
         private static uint LookupValues(uint entries, int dimensions)
         {

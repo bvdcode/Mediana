@@ -63,7 +63,11 @@ namespace Mediana.Tests
             });
             Require(allocator.AllocatedBytes == 0 && !unknownLength.IsDisposed);
             await using StreamByteSource sequential = new(new MemoryStream(bytes));
-            await RejectAsync<NotSupportedException>(async () => await factory.OpenAsync(sequential, allocator));
+            await using (Mediana.Containers.IContainerReader reader = await factory.OpenAsync(sequential, allocator))
+            {
+                Require(reader is MatroskaSequentialReader && reader.Streams.Count == 1);
+                Require(await reader.ReadPacketAsync() is null);
+            }
             Require(allocator.AllocatedBytes == 0);
         }
     }

@@ -25,13 +25,49 @@ namespace Mediana.Containers.Matroska
         {
             MatroskaFrameRange frame = blocks.GetFrame(frameIndex);
             ReadOnlyMemory<byte> prefix = await blocks.ReadFramePrefixAsync(frame, PrefixBytes(codec), token).ConfigureAwait(false);
-            bool visible = codec switch
+            bool visible = codec == "vp9"
+                ? await IsVp9VisibleAsync(frame, prefix, token).ConfigureAwait(false)
+                : ReadVp8(codec, prefix.Span, frame.Length);
+            return ValidateVisibility(invisible, visible);
+        }
+
+        public static bool ReadBuffered(ReadOnlySpan<byte> data, string codec, bool invisible)
+        {
+            if (codec != "vp9")
             {
-                "vp8" when prefix.Length < Vp8FrameTag.HeaderBytes => throw new InvalidDataException("Truncated VP8 frame tag."),
-                "vp8" => Vp8FrameTag.Read(prefix.Span, frame.Length).ShowFrame,
-                "vp9" => await IsVp9VisibleAsync(frame, prefix, token).ConfigureAwait(false),
-                _ => throw new NotSupportedException("This Matroska codec does not expose invisible-picture semantics.")
-            };
+                return ValidateVisibility(invisible, ReadVp8(codec, data, data.Length));
+            }
+            bool visible = Vp9FramePrefix.Read(data).ShowFrame;
+            if (Vp9SuperframeIndex.GetIndexLength(data[^1]) > 0)
+            {
+                Span<Range> frames = stackalloc Range[Vp9SuperframeIndex.MaximumFrames];
+                int count = Vp9SuperframeIndex.Read(data, data.Length, frames);
+                for (int i = 1; i < count; i++)
+                {
+                    visible = IncludeMember(visible, Vp9FramePrefix.Read(data[frames[i]]).ShowFrame);
+                }
+            }
+            return ValidateVisibility(invisible, visible);
+        }
+
+        private static bool ReadVp8(string codec, ReadOnlySpan<byte> data, int frameLength) => codec switch
+        {
+            "vp8" when data.Length < Vp8FrameTag.HeaderBytes => throw new InvalidDataException("Truncated VP8 frame tag."),
+            "vp8" => Vp8FrameTag.Read(data, frameLength).ShowFrame,
+            _ => throw new NotSupportedException("This Matroska codec does not expose invisible-picture semantics.")
+        };
+
+        private static bool IncludeMember(bool visible, bool member)
+        {
+            if (visible && member)
+            {
+                throw new NotSupportedException("A VP9 access unit must contain at most one visible picture with its presentation timestamp.");
+            }
+            return visible || member;
+        }
+
+        private static bool ValidateVisibility(bool invisible, bool visible)
+        {
             if (invisible && visible)
             {
                 throw new InvalidDataException("The Matroska invisible flag disagrees with the coded picture's display flag.");
@@ -68,14 +104,7 @@ namespace Mediana.Containers.Matroska
             {
                 int offset = members[member].Start.GetOffset(frame.Length);
                 await source.ReadExactlyAtAsync(frame.Offset + offset, buffer[..1], token).ConfigureAwait(false);
-                if (Vp9FramePrefix.Read(buffer.Span[..1]).ShowFrame)
-                {
-                    if (visible)
-                    {
-                        throw new NotSupportedException("A VP9 access unit must contain at most one visible picture with its presentation timestamp.");
-                    }
-                    visible = true;
-                }
+                visible = IncludeMember(visible, Vp9FramePrefix.Read(buffer.Span[..1]).ShowFrame);
             }
             return visible;
         }

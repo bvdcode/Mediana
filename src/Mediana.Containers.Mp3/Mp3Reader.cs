@@ -89,7 +89,6 @@ namespace Mediana.Containers.Mp3
             if (Id3TagHeader.HasSignature(scratch.Memory.Span[..4]))
             {
                 await ReadTagAsync(cancellationToken).ConfigureAwait(false);
-                await ReadExactlyAsync(scratch.Memory[..4], cancellationToken).ConfigureAwait(false);
             }
             Mp3FrameHeader header = Mp3FrameHeader.Read(scratch.Memory.Span[..4]);
             using MediaBuffer first = await ReadFrameAsync(header, cancellationToken).ConfigureAwait(false);
@@ -120,11 +119,11 @@ namespace Mediana.Containers.Mp3
         private async ValueTask ReadTagAsync(CancellationToken cancellationToken)
         {
             Id3ReadLimits limits = new(options.MaxMetadataBytes, options.MaxMetadataFrames, options.MaxTextBytes, options.MaxPictures);
-            tag = await Id3Tag.ReadAsync(source, scratch.Memory, allocator, limits, cancellationToken).ConfigureAwait(false);
-            position = tag.EncodedBytes;
+            tag = await Id3Tag.ReadAsync(source, scratch.Memory, 4, allocator, limits, cancellationToken).ConfigureAwait(false);
+            position += tag.EncodedBytes;
             TextFrames = Array.AsReadOnly(tag.Tags.Select(frame => new Id3TextFrame(frame.Name, frame.Description, frame.Values)).ToArray());
-            Pictures = Array.AsReadOnly(tag.Pictures.Select(picture => new Id3PictureInfo((byte)picture.Info.PictureType!.Value,
-                picture.Info.MediaType!, picture.Info.Description!, picture.Info.ByteLength)).ToArray());
+            Pictures = Array.AsReadOnly(tag.Pictures.Select(picture => new Id3PictureInfo((byte)picture.PictureType!.Value,
+                picture.MediaType!, picture.Description!, picture.ByteLength)).ToArray());
         }
 
         private async ValueTask<MediaBuffer> ReadFrameAsync(Mp3FrameHeader header, CancellationToken cancellationToken)

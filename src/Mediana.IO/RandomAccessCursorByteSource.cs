@@ -9,6 +9,7 @@ namespace Mediana.IO
     {
         private readonly IRandomAccessByteSource source;
         private readonly bool leaveOpen;
+        private readonly long? openingLength;
         private long position;
         private bool disposed;
 
@@ -22,7 +23,8 @@ namespace Mediana.IO
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentOutOfRangeException.ThrowIfNegative(offset);
-            if (source.Length is long length)
+            openingLength = source.Length;
+            if (openingLength is long length)
             {
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, length);
             }
@@ -31,7 +33,18 @@ namespace Mediana.IO
             position = offset;
         }
 
-        public long? Length => source.Length;
+        /// <summary>Keep the length reported at open, including an unknown length, across all passes.
+        /// By default the cursor reports the source's current length.</summary>
+        public bool PreserveOpeningLength { get; init; }
+
+        public long? Length => PreserveOpeningLength ? openingLength : source.Length;
+
+        /// <summary>Returns this cursor to the source origin without changing the source cursor.</summary>
+        public void Rewind()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            position = 0;
+        }
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination,
             CancellationToken cancellationToken = default)

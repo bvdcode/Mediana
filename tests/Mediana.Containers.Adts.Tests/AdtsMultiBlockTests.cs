@@ -45,6 +45,13 @@ namespace Mediana.Tests
             source.Reads.Clear();
             using MediaPacket packet = await reader.ReadPacketAtAsync(0, 3);
             Assert.Equal(packet.Data.Length, source.Reads.Sum(read => read.Length));
+            source.Reads.Clear();
+            Assert.Equal(packet.Data.Length, await reader.GetPacketSizeAsync(0, 3));
+            Assert.Empty(source.Reads);
+            byte[] range = new byte[4];
+            Assert.Equal(4, await reader.ReadPacketRangeAtAsync(0, 3, 6, range));
+            Assert.Equal(packet.Data.Slice(6, range.Length).ToArray(), range);
+            Assert.Equal(range.Length, source.Reads.Count);
             Assert.Equal(0, source.Position);
         }
 

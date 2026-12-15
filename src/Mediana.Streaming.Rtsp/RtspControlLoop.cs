@@ -4,11 +4,13 @@
 using System.Buffers.Text;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Mediana.Streaming.Rtp;
 
 namespace Mediana.Streaming.Rtsp
 {
     /// <summary>Serializes session keep-alives and RTCP writes on the RTSP connection.</summary>
-    internal static class RtspControlLoop
+    internal class RtspControlLoop(RtspConnection connection, Uri address, RtspSessionIdentity session,
+        RtspTrack[] tracks, byte[] name) : IDisposable
     {
         private const int CanonicalNameBytes = 16;
         private const int InterleavedHeaderBytes = 4;
@@ -17,49 +19,65 @@ namespace Mediana.Streaming.Rtsp
 
         internal const int CompoundBytes = ReceiverReportBytes + DescriptionBytes;
 
-        public static async Task RunAsync(RtspConnection connection, Uri address, RtspSessionIdentity session,
-            RtspTrack[] tracks, byte[] name, CancellationToken cancellationToken)
+        private readonly SemaphoreSlim writer = new(1, 1);
+        private readonly TimeSpan[] deadlines = new TimeSpan[tracks.Length];
+        private readonly byte[] buffer = tracks.Length == 0 ? [] :
+            new byte[InterleavedHeaderBytes + CompoundBytes + SrtpSender.RtcpOverhead];
+        private readonly long start = Stopwatch.GetTimestamp();
+        private int pendingSequence;
+
+        public async ValueTask HandleResponseAsync(RtspMessage response, CancellationToken cancellationToken)
+        {
+            await writer.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (pendingSequence != 0 && RtspConnection.ReadSequence(response) == pendingSequence)
+                {
+                    pendingSequence = 0;
+                    if (connection.TryAuthenticate(response))
+                    {
+                        await connection.SendAsync("OPTIONS", address, session.Header, cancellationToken).ConfigureAwait(false);
+                        return;
+                    }
+                }
+                RtspConnection.EnsureSuccess(response, "keep-alive");
+            }
+            finally
+            {
+                writer.Release();
+            }
+        }
+
+        public async Task RunAsync(CancellationToken cancellationToken)
         {
             try
             {
                 TimeSpan interval = session.Timeout / 2;
                 TimeSpan keepAlive = interval;
-                long start = Stopwatch.GetTimestamp();
-                TimeSpan[] deadlines = new TimeSpan[tracks.Length];
-                byte[] buffer = [];
-                if (tracks.Length != 0)
+                for (int i = 0; i < tracks.Length; i++)
                 {
-                    buffer = new byte[InterleavedHeaderBytes + CompoundBytes];
-                    for (int i = 0; i < tracks.Length; i++)
-                    {
-                        deadlines[i] = ReportInterval(initial: true);
-                    }
+                    deadlines[i] = ReportInterval(initial: true);
                 }
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     TimeSpan now = Stopwatch.GetElapsedTime(start);
-                    if (now >= keepAlive)
+                    TimeSpan next;
+                    await writer.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try
                     {
-                        await connection.SendAsync("OPTIONS", address, session.Header, cancellationToken).ConfigureAwait(false);
-                        keepAlive = Stopwatch.GetElapsedTime(start) + interval;
+                        if (now >= keepAlive)
+                        {
+                            pendingSequence = await connection.SendAsync("OPTIONS", address, session.Header, cancellationToken)
+                                .ConfigureAwait(false);
+                            keepAlive = Stopwatch.GetElapsedTime(start) + interval;
+                        }
+                        next = await SendReportsAsync(now, keepAlive, cancellationToken)
+                            .ConfigureAwait(false);
                     }
-                    TimeSpan next = keepAlive;
-                    for (int i = 0; i < tracks.Length; i++)
+                    finally
                     {
-                        if (tracks[i].Ended)
-                        {
-                            continue;
-                        }
-                        if (now >= deadlines[i])
-                        {
-                            await tracks[i].SendReportAsync(connection, name, buffer, cancellationToken).ConfigureAwait(false);
-                            deadlines[i] = Stopwatch.GetElapsedTime(start) + ReportInterval(initial: false);
-                        }
-                        if (deadlines[i] < next)
-                        {
-                            next = deadlines[i];
-                        }
+                        writer.Release();
                     }
                     TimeSpan remaining = next - Stopwatch.GetElapsedTime(start);
                     if (remaining > TimeSpan.Zero)
@@ -76,6 +94,33 @@ namespace Mediana.Streaming.Rtsp
                     connection.Abort();
                 }
             }
+        }
+
+        private async ValueTask<TimeSpan> SendReportsAsync(TimeSpan now, TimeSpan next, CancellationToken cancellationToken)
+        {
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                if (tracks[i].Ended)
+                {
+                    continue;
+                }
+                if (now >= deadlines[i])
+                {
+                    await tracks[i].SendReportAsync(connection, name, buffer, cancellationToken).ConfigureAwait(false);
+                    deadlines[i] = Stopwatch.GetElapsedTime(start) + ReportInterval(initial: false);
+                }
+                if (deadlines[i] < next)
+                {
+                    next = deadlines[i];
+                }
+            }
+            return next;
+        }
+
+        public void Dispose()
+        {
+            writer.Dispose();
+            GC.SuppressFinalize(this);
         }
 
         private static TimeSpan ReportInterval(bool initial)

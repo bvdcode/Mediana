@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.Intrinsics;
-using Mediana.Codecs.H264;
+using Mediana.Codecs;
 
 namespace Mediana.Tests
 {
@@ -15,7 +15,7 @@ namespace Mediana.Tests
             {
                 for (int right = 0; right <= 255; right++)
                 {
-                    int actual = H264SampleDifference.Sum16(Vector128.Create((byte)left), Vector128.Create((byte)right));
+                    int actual = BlockDifference.Sum16(Vector128.Create((byte)left), Vector128.Create((byte)right));
                     if (actual != 16 * Math.Abs(left - right))
                     {
                         throw new InvalidDataException("The vector difference does not match the scalar sum for a byte pair.");
@@ -33,7 +33,7 @@ namespace Mediana.Tests
                     second[lane] = (byte)((pattern / 16 * 37 + lane * lane * 29) & 255);
                     expected += Math.Abs(first[lane] - second[lane]);
                 }
-                if (H264SampleDifference.Sum16(Vector128.LoadUnsafe(ref first[0]), Vector128.LoadUnsafe(ref second[0])) != expected)
+                if (BlockDifference.Sum16(Vector128.LoadUnsafe(ref first[0]), Vector128.LoadUnsafe(ref second[0])) != expected)
                 {
                     throw new InvalidDataException("The vector difference omitted or changed a mixed lane contribution.");
                 }
@@ -72,7 +72,7 @@ namespace Mediana.Tests
                     {
                         foreach (int stop in new[] { 0, prefix - 1, prefix, prefix + 1, int.MaxValue })
                         {
-                            int actual = H264SampleDifference.Sum16x16(source, reference, stride, stop);
+                            int actual = BlockDifference.Sum16x16(source, reference, stride, stop);
                             if (sum <= stop ? actual != sum : actual <= stop || actual > sum)
                             {
                                 throw new InvalidDataException("Strided motion differences rejected a valid candidate or included padding.");

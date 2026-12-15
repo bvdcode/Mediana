@@ -33,19 +33,19 @@ namespace Mediana.Codecs.H264
                 Vector128<byte> rightRow = Vector128.LoadUnsafe(ref horizontalSamples, (nuint)(horizontalOffset + 1));
                 Vector128<byte> lowerRow = Vector128.LoadUnsafe(ref verticalSamples, (nuint)((row + 1) * verticalStride));
                 Vector128<byte> middle = Vector128.LoadUnsafe(ref centerSamples, (nuint)(row * centerStride));
-                upperLeft += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, leftRow));
-                above += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, middle));
-                upperRight += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, rightRow));
-                left += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(leftRow, middle));
-                right += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(rightRow, middle));
-                lowerLeft += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, leftRow));
-                below += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, middle));
-                lowerRight += H264SampleDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, rightRow));
+                upperLeft += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, leftRow));
+                above += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, middle));
+                upperRight += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(upperRow, rightRow));
+                left += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(leftRow, middle));
+                right += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(rightRow, middle));
+                lowerLeft += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, leftRow));
+                below += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, middle));
+                lowerRight += BlockDifference.Accumulate16(input, H264SampleAverage.Rounded(lowerRow, rightRow));
                 upperRow = lowerRow;
             }
-            return (H264SampleDifference.Total(upperLeft), H264SampleDifference.Total(above), H264SampleDifference.Total(upperRight),
-                H264SampleDifference.Total(left), H264SampleDifference.Total(right), H264SampleDifference.Total(lowerLeft),
-                H264SampleDifference.Total(below), H264SampleDifference.Total(lowerRight));
+            return (BlockDifference.Total(upperLeft), BlockDifference.Total(above), BlockDifference.Total(upperRight),
+                BlockDifference.Total(left), BlockDifference.Total(right), BlockDifference.Total(lowerLeft),
+                BlockDifference.Total(below), BlockDifference.Total(lowerRight));
         }
     }
 }

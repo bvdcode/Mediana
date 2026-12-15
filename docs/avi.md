@@ -1,5 +1,12 @@
 # AVI
 
+For declarations and isolated video seeks, [open a deferred index](hls-vod.md#deferred-input-indexes)
+with `AviReader.OpenSeekIndexAsync`. The first window loads packet addresses from
+`idx1` or OpenDML tables. Missing tracks and video or fixed-size tracks shorter
+than their declared duration are rebuilt from movie chunk headers. AVC windows
+inspect restart points and cache verified presentation slots. A codec requiring
+a continuous clock can require indexing the full selected track.
+
 `Mediana.Containers.Avi` reads known-length random-access RIFF/AVI sources and
 OpenDML `AVIX` continuations. `AviReaderFactory` identifies content by its RIFF
 signature; filenames do not select the reader. Register the factory with
@@ -39,6 +46,13 @@ end and preserves the sequential cursor. The reader verifies chunk headers
 on access for entries that still require RIFF validation. H.264 opening
 verifies them with the slice prefixes, so subsequent ranges read only
 the requested bytes.
+
+By default, the reader groups nearby H.264 chunk headers into reads of up to
+4 KiB to reduce round trips. For sources billed by transferred bytes, use
+`new AviReaderFactory(new AviReadOptions { CoalesceAvcHeaders = false })`.
+This reads each chunk header and an initial slice prefix separately from
+other chunks. The parser requests more bytes within the packet when needed.
+Both modes validate the chunk identifier and length against the index.
 
 `MJPG` maps to the shared complete-picture `mjpeg` decoder representation. PCM
 uses the existing WAVE configuration and sample decoder. Other compression
@@ -143,9 +157,9 @@ units use `H264AnnexBDecoderFactory`. Length-prefixed access units use
 either representation through the same media engine.
 
 Opening reads the AVC configuration and the first slice header of each indexed
-video chunk to establish presentation order. Nearby headers share a bounded
-read-ahead window. Distant headers are read without fetching the intervening
-compressed payload. One frame picture per chunk is supported. H.264 picture order
+video chunk to establish presentation order. The [AVI measurements](performance/results/2026-12-15-avi/README.md)
+compare grouped and separate reads, packet throughput and frame selection.
+One frame picture per chunk is supported. H.264 picture order
 assigns the AVI display intervals to individual pictures. The reader moves DTS
 earlier by the largest positive difference between a picture's decode and display
 slots. Presentation timestamps and decode intervals are preserved. Full remuxing

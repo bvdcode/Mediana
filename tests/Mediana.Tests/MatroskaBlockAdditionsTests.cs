@@ -13,6 +13,29 @@ namespace Mediana.Tests
     public class MatroskaBlockAdditionsTests
     {
         [Fact]
+        public async Task PacketVisitorCanRetainSideDataBeyondTheSession()
+        {
+            byte[] document = Document(Field(0xA6, Field(0xA5, [11, 22])));
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new MatroskaReaderFactory()).Build();
+            await using TrackingRandomAccessSource source = new(document);
+            await using ContainerSession session = await engine.OpenContainerAsync(source);
+            MediaPacket? saved = null;
+            Assert.False(await session.VisitPacketsAsync(view =>
+            {
+                Assert.Equal(1, view.SideDataCount);
+                Assert.Equal(new byte[] { 11, 22 }, view.GetSideData(0, out string kind).ToArray());
+                Assert.Equal(MatroskaBlockAdditional.GetKind(1), kind);
+                saved = view.Retain();
+                return false;
+            }));
+            using MediaPacket retained = Assert.IsType<MediaPacket>(saved);
+            await session.DisposeAsync();
+            Assert.Equal(new byte[] { 11, 22 }, retained.GetSideData(0).Data.ToArray());
+            retained.Dispose();
+            Assert.Equal(0, session.AllocatedBufferBytes);
+        }
+
+        [Fact]
         public async Task ExposesNativeMappingsAndRetainsSideDataAcrossReadsAndReaderDisposal()
         {
             byte[] mapping = Field(0x41E4, [.. Unsigned(0x41F0, 3), .. Unsigned(0x41E7, 4),

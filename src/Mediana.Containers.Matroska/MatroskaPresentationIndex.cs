@@ -46,6 +46,8 @@ namespace Mediana.Containers.Matroska
                     result.storage[stream] = index.AllocatePacketMetadataStorage(checked((int)packetCount * entryBytes));
                     MatroskaIndexTable<long> hidden = index.GetHiddenPackets(stream);
                     int hiddenCursor = 0;
+                    MediaTimestamp? previous = null;
+                    bool reordered = false;
                     for (long packet = 0; packet < packetCount; packet++)
                     {
                         token.ThrowIfCancellationRequested();
@@ -54,10 +56,12 @@ namespace Mediana.Containers.Matroska
                             hiddenCursor++;
                             continue;
                         }
-                        ContainerPacketTiming timing = packets.GetPacketTiming(stream, packet, token);
+                        MatroskaPacketTiming timing = packets.GetTiming(index.Locate(stream, packet), packet);
+                        reordered |= Nullable.Compare(previous, timing.PresentationTime) > 0;
+                        previous = timing.PresentationTime;
                         result.Units(stream)[result.counts[stream]++] = new(packet, 0, timing.PresentationTime, timing.Duration);
                     }
-                    result.ResolveDurations(stream, index, packets, configuration.Format == StreamFormats.Avc &&
+                    result.ResolveDurations(stream, index, packets, reordered, configuration.Format == StreamFormats.Avc &&
                         result.counts[stream] == packetCount, token);
                 }
                 success = true;
@@ -70,10 +74,13 @@ namespace Mediana.Containers.Matroska
         }
 
         private void ResolveDurations(int stream, MatroskaPacketIndex index, MatroskaPacketSource packets,
-            bool completeAvcPictures, CancellationToken token)
+            bool reordered, bool completeAvcPictures, CancellationToken token)
         {
             Span<ContainerVideoPresentationUnit> units = Units(stream)[..counts[stream]];
-            units.Sort(static (left, right) => Nullable.Compare(left.PresentationTime, right.PresentationTime));
+            if (reordered)
+            {
+                units.Sort(static (left, right) => Nullable.Compare(left.PresentationTime, right.PresentationTime));
+            }
             TimeBase clock = MatroskaTrackClock.TimeBase;
             MediaTimestamp origin = units.IsEmpty ? default : units[0].PresentationTime.GetValueOrDefault();
             MediaDuration period = packets.GetDefaultFrameDuration(stream).GetValueOrDefault();
@@ -92,14 +99,14 @@ namespace Mediana.Containers.Matroska
                     // Shifting the display clock by this displacement keeps each DTS at or before its PTS.
                     decodeLead = Math.Max(decodeLead, checked((int)unit.PacketIndex) - position);
                 }
-                MatroskaPacketAddress address = index.Locate(stream, unit.PacketIndex);
-                MediaDuration? duration = packets.GetExplicitPresentationDuration(address);
+                MediaDuration? duration = index.HasBlockDurations
+                    ? packets.GetExplicitPresentationDuration(index.Locate(stream, unit.PacketIndex)) : null;
                 if (regular)
                 {
-                    if (duration is null && unit.PresentationTime is MediaTimestamp actual &&
-                        packets.MatchesTimestampPrecision(stream, actual, new(next, clock)))
+                    if (unit.PresentationTime is MediaTimestamp actual &&
+                        MatchesCadence(packets, stream, units, position, actual, duration, next, next + step))
                     {
-                        changed |= actual.Value != next;
+                        changed |= actual.Value != next || duration is MediaDuration explicitDuration && explicitDuration != period;
                         next += step;
                     }
                     else
@@ -110,9 +117,11 @@ namespace Mediana.Containers.Matroska
                 if (position + 1 < units.Length &&
                     unit.PresentationTime is MediaTimestamp start && units[position + 1].PresentationTime is MediaTimestamp end)
                 {
-                    if (end.CompareTo(start) <= 0)
-                    { throw new InvalidDataException("Matroska displayed pictures require distinct presentation timestamps."); }
-                    duration ??= new MediaTimeRange(start, end).Duration;
+                    if (end.Value <= start.Value)
+                    {
+                        throw new InvalidDataException("Matroska displayed pictures require distinct presentation timestamps.");
+                    }
+                    duration ??= new MediaDuration(checked(end.Value - start.Value), clock);
                 }
                 units[position] = unit with { Duration = duration ?? unit.Duration };
             }
@@ -125,7 +134,23 @@ namespace Mediana.Containers.Matroska
             {
                 BuildDecodeClock(stream, index, units, decodeLead, token);
             }
-            units.Sort(static (left, right) => left.PacketIndex.CompareTo(right.PacketIndex));
+            if (reordered)
+            {
+                units.Sort(static (left, right) => left.PacketIndex.CompareTo(right.PacketIndex));
+            }
+        }
+
+        private static bool MatchesCadence(MatroskaPacketSource packets, int stream, ReadOnlySpan<ContainerVideoPresentationUnit> units,
+            int position, MediaTimestamp actual, MediaDuration? duration, long start, long end)
+        {
+            if (duration is not MediaDuration declared)
+            {
+                return packets.MatchesTimestampPrecision(stream, actual, new(start, MatroskaTrackClock.TimeBase));
+            }
+            if (!packets.MatchesRoundedInterval(stream, actual, declared, start, end)) { return false; }
+            if (position + 1 == units.Length) { return true; }
+            MediaTimestamp? following = units[position + 1].PresentationTime;
+            return following is MediaTimestamp next && next.TimeBase == actual.TimeBase && next.Value == (Int128)actual.Value + declared.Value;
         }
 
         private static void RestoreCadence(Span<ContainerVideoPresentationUnit> units, MediaTimestamp origin,
@@ -180,7 +205,7 @@ namespace Mediana.Containers.Matroska
 
         public bool HasRecoveredCadence(int stream) => recoveredCadence[stream];
 
-        public MediaTimestamp? GetCadenceTime(int stream, long packet) => FindPacket(stream, packet).PresentationTime;
+        public MediaTimestamp? GetCadenceTime(int stream, long packet) => Units(stream)[checked((int)packet)].PresentationTime;
 
         public MediaDuration? GetDuration(int stream, long packet) => FindPacket(stream, packet).Duration;
 
@@ -188,6 +213,10 @@ namespace Mediana.Containers.Matroska
         {
             int low = 0, high = GetCount(stream);
             Span<ContainerVideoPresentationUnit> units = Units(stream);
+            if ((ulong)packet < (uint)high && units[(int)packet].PacketIndex == packet)
+            {
+                return units[(int)packet];
+            }
             while (low < high)
             {
                 int middle = low + (high - low) / 2;

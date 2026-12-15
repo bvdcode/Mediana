@@ -9,7 +9,7 @@ namespace Mediana.Processing
     /// <summary>Writes packed RGB rows in the source primaries and transfer function, without an intermediate frame.</summary>
     public static class PackedRgbWriter
     {
-        /// <summary>Writes straight RGBA32 or eight-bit planar YCbCr to a caller-owned buffer with a positive byte stride.
+        /// <summary>Writes packed RGB or eight-bit planar or two-plane YCbCr to a caller-owned buffer with a positive byte stride.
         /// Each chroma sample is replicated across its sampling block within the same field.
         /// Supply sourceColor to override the YCbCr matrix and range, for example when a stream omits the matrix.
         /// Row padding and X bytes are preserved. RGB layouts without alpha discard it without blending.</summary>
@@ -31,29 +31,40 @@ namespace Mediana.Processing
                 throw new ArgumentException("The destination must not overlap the source frame.", nameof(destination));
             }
 
-            if (format.PixelFormat == VideoPixelFormat.Rgba32)
+            if (RgbBytePacking.TryGetLayout(format.PixelFormat, out PackedRgbLayout sourceLayout))
             {
+                RgbBytePacking sourcePacking = RgbBytePacking.Create(sourceLayout);
                 for (int y = 0; y < format.Height; y++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     ReadOnlySpan<byte> row = input.GetRow(0, y);
                     Span<byte> output = destination.Slice(y * stride, rowBytes);
-                    if (layout == PackedRgbLayout.Rgba32)
+                    if (sourceLayout == layout && (packing.Bytes == 3 || packing.Alpha >= 0))
                     {
                         row.CopyTo(output);
                     }
                     else
                     {
-                        Repack(row, output, packing);
+                        Repack(row, output, sourcePacking, packing);
                     }
                 }
                 return;
             }
 
-            if (format.PixelFormat is not PlanarVideoPixelFormat
+            int horizontal = 2;
+            int vertical = 2;
+            int pairedCb = -1;
+            if (format.PixelFormat is PlanarVideoPixelFormat
                 { ColorModel: PlanarColorModel.Yuv, BitDepth: 8, ChromaBitDepth: 8, AlphaBitDepth: 0 } planar)
             {
-                throw new NotSupportedException("Packed RGB output requires straight RGBA32 or eight-bit planar YCbCr without alpha.");
+                horizontal = planar.HorizontalSubsampling;
+                vertical = planar.VerticalSubsampling;
+            }
+            else if (format.PixelFormat == VideoPixelFormat.Nv12) { pairedCb = 0; }
+            else if (format.PixelFormat == VideoPixelFormat.Nv21) { pairedCb = 1; }
+            else
+            {
+                throw new NotSupportedException("Packed RGB output requires packed RGB or eight-bit YCbCr without alpha.");
             }
             VideoColorInfo color = sourceColor ?? format.GetColorInterpretation();
             PackedYuvMatrix matrix = new(YuvRgbMatrix.Create(color.Matrix, color.Range));
@@ -61,27 +72,28 @@ namespace Mediana.Processing
             for (int y = 0; y < format.Height; y++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                int chromaRow = y / step / planar.VerticalSubsampling * step + y % step;
-                matrix.WriteRow(input.GetRow(0, y), input.GetRow(1, chromaRow), input.GetRow(2, chromaRow),
-                    planar.HorizontalSubsampling, destination.Slice(y * stride, rowBytes), packing);
+                int chromaRow = y / step / vertical * step + y % step;
+                matrix.WriteRow(input.GetRow(0, y), input.GetRow(1, chromaRow), pairedCb < 0 ? input.GetRow(2, chromaRow) : default,
+                    horizontal, destination.Slice(y * stride, rowBytes), packing, pairedCb);
             }
         }
 
-        private static void Repack(ReadOnlySpan<byte> row, Span<byte> output, in RgbBytePacking packing)
+        private static void Repack(ReadOnlySpan<byte> row, Span<byte> output, in RgbBytePacking sourcePacking, in RgbBytePacking packing)
         {
             int source = 0;
             int target = 0;
             if (Vector128.IsHardwareAccelerated)
             {
-                for (; source <= row.Length - 16; source += 16)
+                for (; source <= row.Length - 16; source += 4 * sourcePacking.Bytes)
                 {
-                    packing.WriteFour(output[target..], Vector128.Create(row[source..]));
+                    packing.WriteFour(output[target..], sourcePacking.ReadFour(row[source..]));
                     target += 4 * packing.Bytes;
                 }
             }
-            for (; source < row.Length; source += 4)
+            for (; source < row.Length; source += sourcePacking.Bytes)
             {
-                packing.Write(output[target..], row[source], row[source + 1], row[source + 2], row[source + 3]);
+                sourcePacking.Read(row[source..], out byte r, out byte g, out byte b, out byte a);
+                packing.Write(output[target..], r, g, b, a);
                 target += packing.Bytes;
             }
         }

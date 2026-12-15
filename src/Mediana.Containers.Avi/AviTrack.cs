@@ -11,10 +11,11 @@ namespace Mediana.Containers.Avi
     internal class AviTrack(EncodedStreamInfo stream, uint sampleSize, uint start, uint length, AviPacketIndex packets) : IDisposable
     {
         public EncodedStreamInfo Stream { get; private set; } = stream;
-        public bool PresentsInPacketOrder => Stream.Kind == MediaKind.Audio ||
-            IsIntraVideo || Stream.CodecId is "vp8" or "vp9" or MicrosoftMpeg4Configuration.Version3CodecId or
+        public bool HasPresentationSlots { get; } = stream.Kind == MediaKind.Audio ||
+            IsIntraVideo(stream.CodecId) || stream.CodecId is "h264" or "vp8" or "vp9" or MicrosoftMpeg4Configuration.Version3CodecId or
                 MicrosoftMpeg4Configuration.Wmv2CodecId or Ffv1StreamConfiguration.CodecId;
-        private bool IsIntraVideo => Stream.CodecId is "mjpeg" or DvFrameHeader.CodecId or HuffYuvConfiguration.CodecId or
+        private bool Intra { get; } = IsIntraVideo(stream.CodecId);
+        private static bool IsIntraVideo(string codec) => codec is "mjpeg" or DvFrameHeader.CodecId or HuffYuvConfiguration.CodecId or
             UtVideoConfiguration.CodecId or LagarithConfiguration.CodecId or FfvHuffConfiguration.CodecId;
         public TimeBase PresentationClock { get; set; } = stream.TimeBase;
         public long DecodeTimeLead { get; set; }
@@ -39,6 +40,9 @@ namespace Mediana.Containers.Avi
         public bool IndexPackets { get; private set; } = true;
         public AviPacketIndex Packets { get; private set; } = packets;
         public AviChunk? Index { get; set; }
+        public bool RebuiltFromMovie { get; set; }
+        public byte[]? AvcOpening { get; set; }
+        private EncodedStreamInfo? CachedAvcStream { get; set; }
 
         public void LeaveUnselected(EncodedStreamFormat nativeFormat)
         {
@@ -62,15 +66,19 @@ namespace Mediana.Containers.Avi
             }
             if (size != 0)
             {
-                if (Packets.Count != 0 && offset - 8 < Packets[Packets.Count - 1].Offset + Packets[Packets.Count - 1].Length)
+                if (Packets.Count != 0)
                 {
-                    throw new InvalidDataException("AVI packet index entries must not overlap or move backwards within a stream.");
+                    AviPacketEntry previous = Packets[Packets.Count - 1];
+                    if (offset - AviChunk.HeaderBytes < previous.Offset + previous.Length)
+                    {
+                        throw new InvalidDataException("AVI packet index entries must not overlap or move backwards within a stream.");
+                    }
                 }
-                if (IsIntraVideo && duration != 1)
+                if (Intra && duration != 1)
                 {
                     throw new NotSupportedException("An intra-frame AVI packet must contain one complete picture.");
                 }
-                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || IsIntraVideo, offset, (int)size));
+                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || Intra));
                 PayloadBytes = checked(PayloadBytes + size);
             }
             else if (Stream.Kind == MediaKind.Video && Packets.Count != 0 && duration != 0)
@@ -78,6 +86,59 @@ namespace Mediana.Containers.Avi
                 Packets.ExtendLastDuration(duration);
             }
             Time = checked(Time + duration);
+        }
+
+        public void RestartIndex(MediaBufferAllocator allocator)
+        {
+            Packets.Dispose();
+            Packets = new(allocator);
+            Time = Start;
+            PayloadBytes = 0;
+            RebuiltFromMovie = false;
+        }
+
+        public void CopyRange(AviTrack input, long first, long exclusive, CancellationToken token)
+        {
+            if (first == exclusive) { return; }
+            Start = input.Packets[first].Time;
+            bool cached = input.CachedAvcStream is not null;
+            long lead = 0;
+            for (long index = first; index < exclusive; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                AviPacketEntry entry = input.Packets[index];
+                if (cached && entry.PresentationTime is long display)
+                {
+                    lead = Math.Max(lead, checked(entry.Time - display));
+                }
+                else { cached = false; }
+                Packets.Add(entry);
+                PayloadBytes = checked(PayloadBytes + entry.Length);
+                Time = checked(entry.Time + entry.Duration);
+            }
+            if (cached)
+            {
+                Stream = input.CachedAvcStream!;
+                ChunkHeadersVerified = true;
+                DecodeTimeLead = lead;
+            }
+        }
+
+        public void RememberAvcTiming(AviTrack window, long first, CancellationToken token)
+        {
+            if (AvcOpening is null || !window.Stream.Configuration.Span.SequenceEqual(AvcOpening)) { return; }
+            CachedAvcStream = window.Stream;
+            for (long index = 0; index < window.Packets.Count; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                AviPacketEntry entry = window.Packets[index];
+                // The AVC reorder index omits identity mappings. Store them here to distinguish resolved slots.
+                Packets.Replace(first + index, entry with
+                {
+                    PresentationTime = entry.PresentationTime ?? entry.Time,
+                    PresentationDuration = entry.PresentationDuration ?? entry.Duration
+                });
+            }
         }
 
         public void SetPackets(AviPacketIndex replacement)

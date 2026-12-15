@@ -143,7 +143,7 @@ namespace Mediana.Codecs.H264
             int error = 0;
             for (nuint i = 0; i < 256; i += 16)
             {
-                error += H264SampleDifference.SumSquared16(Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source), i),
+                error += BlockDifference.SumSquared16(Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(source), i),
                     Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(output), i));
             }
             return error;
