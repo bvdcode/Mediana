@@ -52,6 +52,26 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task ReadsExposeOnlyTheWrittenPrefixOfPooledBlocks()
+        {
+            using CountingMemoryPool pool = new(0xff);
+            MediaBufferAllocator budget = new(32, pool);
+            await using AppendableByteSource source = new(budget, blockSize: 5);
+            source.Append("1234"u8);
+            source.Append("567"u8);
+            byte[] destination = new byte[9];
+            Assert.Equal(7, await source.ReadAsync(destination));
+            Assert.Equal("1234567"u8.ToArray(), destination[..7]);
+            Assert.Equal(new byte[2], destination[7..]);
+            source.Complete();
+            Array.Clear(destination);
+            Assert.Equal(3, await source.ReadAtAsync(4, destination));
+            Assert.Equal("567"u8.ToArray(), destination[..3]);
+            Assert.Equal(new byte[6], destination[3..]);
+            Assert.Equal(0, await source.ReadAtAsync(7, destination));
+        }
+
+        [Fact]
         public async Task FailedMultiBlockAppendRollsBackAndDoesNotWakeTheReader()
         {
             using CountingMemoryPool pool = new(0xff);

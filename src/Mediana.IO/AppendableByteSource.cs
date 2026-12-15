@@ -13,7 +13,7 @@ namespace Mediana.IO
     /// waits for the requested offset, completion, cancellation or disposal.</summary>
     public class AppendableByteSource : IRandomAccessByteSource
     {
-        private const int DefaultBlockSize = 32 * 1024;
+        private const int DefaultBlockSize = 64 * 1024;
         private readonly Lock gate = new();
         private readonly MediaBufferAllocator allocator;
         private readonly int blockSize;
@@ -62,7 +62,10 @@ namespace Mediana.IO
                 RequireProducer();
                 if (data.IsEmpty) { return; }
                 long end = checked(buffered + data.Length);
-                Reserve(checked((int)((end - 1) / blockSize + 1)));
+                if (end > (long)blocks.Count * blockSize)
+                {
+                    Reserve(checked((int)((end - 1) / blockSize + 1)));
+                }
                 long offset = buffered;
                 while (!data.IsEmpty)
                 {
@@ -174,13 +177,12 @@ namespace Mediana.IO
         private void Reserve(int required)
         {
             int original = blocks.Count;
-            if (required <= original) { return; }
             try
             {
                 while (blocks.Count < required)
                 {
                     blocks.EnsureCapacity(blocks.Count + 1);
-                    blocks.Add(allocator.Allocate(blockSize));
+                    blocks.Add(allocator.AllocateForOverwrite(blockSize));
                 }
             }
             finally
