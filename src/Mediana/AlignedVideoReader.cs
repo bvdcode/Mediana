@@ -47,7 +47,7 @@ namespace Mediana
                         break;
                     }
 
-                    shift ??= new MediaTimeRange(range.Start.ReduceClock(), time.ReduceClock()).Duration;
+                    shift ??= GetShift(time);
                     MediaTimestamp start = PlaybackClock.Subtract(time, shift.Value);
                     MediaDuration? duration = frame.Duration;
                     if (duration is MediaDuration length && PlaybackClock.Add(start, length).CompareTo(range.End) > 0)
@@ -87,6 +87,15 @@ namespace Mediana
                 await RestartAsync(range.Start, token).ConfigureAwait(false);
                 return;
             }
+            if (shift is null && Pipeline.FindIndexedFrameTime(range.Start, token) is MediaTimestamp time)
+            {
+                if (time.CompareTo(range.End) >= 0)
+                {
+                    ended = true;
+                    return;
+                }
+                shift = GetShift(time);
+            }
             if (shift is null)
             {
                 using VideoFrame? first = await ReadAsync(token).ConfigureAwait(false);
@@ -97,6 +106,9 @@ namespace Mediana
             }
             await RestartAsync(PlaybackClock.Add(target, shift.Value), token).ConfigureAwait(false);
         }
+
+        private MediaDuration GetShift(MediaTimestamp first) =>
+            new MediaTimeRange(range.Start.ReduceClock(), first.ReduceClock()).Duration;
 
         private async ValueTask RestartAsync(MediaTimestamp target, CancellationToken token)
         {

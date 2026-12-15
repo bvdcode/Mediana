@@ -173,6 +173,57 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task FirstSeekToALaterGopSkipsTheOpeningPicturesAndKeepsTheExactEditShift()
+        {
+            byte[] bytes = await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4");
+            Mp4TestData.SetUInt32(bytes, "elst", 8, 11500);
+            Mp4TestData.SetUInt32(bytes, "elst", 12, 4096 + 512);
+            await using TrackingRandomAccessSource input = new(bytes);
+            MediaTimestamp target = Milliseconds(7800);
+            string expected;
+            long offset;
+            await using (Mp4Reader index = await Mp4Reader.OpenAsync(input, new MediaBufferAllocator(1024 * 1024)))
+            {
+                offset = index.GetSampleInfo(0, 40).Offset;
+            }
+            await using (VideoSession sequential = await engine.OpenVideoAsync(input, aligned))
+            {
+                using VideoFrame? frame = await sequential.ReadFrameAtOrAfterAsync(target);
+                Assert.NotNull(frame);
+                Assert.Equal(target, frame.Timestamp);
+                expected = Hash(frame);
+            }
+            MediaOpenOptions options = aligned with { MaxPacketReads = 1, MaxFrameReads = 1 };
+            await using VideoSession session = await engine.OpenVideoAsync(input, options);
+            input.Reads.Clear();
+            await session.SeekAsync(target);
+            using VideoFrame? selected = await session.ReadFrameAtOrAfterAsync(target);
+            Assert.NotNull(selected);
+            Assert.Equal(target, selected.Timestamp);
+            Assert.Equal(expected, Hash(selected));
+            Assert.Equal(offset, Assert.Single(input.Reads).Offset);
+        }
+
+        [Fact]
+        public async Task EditBetweenComplementaryFieldsAlignsToTheNextCompleteFrame()
+        {
+            byte[] bytes = await Mp4TestData.ReadAsync("avc-paff-b-cabac.mp4");
+            Mp4TestData.SetUInt32(bytes, "elst", 12, 1024 + 256);
+            await using TrackingRandomAccessSource input = new(bytes);
+            MediaTimestamp target = new(1, new(1, 12));
+            await using VideoSession sequential = await engine.OpenVideoAsync(input, aligned);
+            using VideoFrame? expected = await sequential.ReadFrameAtOrAfterAsync(target);
+            Assert.NotNull(expected);
+            Assert.Equal(target, expected.Timestamp);
+            await using VideoSession sought = await engine.OpenVideoAsync(input, aligned);
+            await sought.SeekAsync(target);
+            using VideoFrame? frame = await sought.ReadFrameAtOrAfterAsync(target);
+            Assert.NotNull(frame);
+            Assert.Equal(expected.Timestamp, frame.Timestamp);
+            Assert.Equal(Hash(expected), Hash(frame));
+        }
+
+        [Fact]
         public async Task LongLeadingCutStartsAtAnIndexedRestartAndChargesPrerollToTheReadBudget()
         {
             byte[] bytes = await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4");
@@ -217,7 +268,10 @@ namespace Mediana.Tests
             Mp4TestData.SetUInt32(bytes, "elst", 8, 100);
             await using TrackingRandomAccessSource input = new(bytes);
             await using VideoSession session = await engine.OpenVideoAsync(input, aligned);
+            input.Reads.Clear();
+            await session.SeekAsync(Milliseconds(50));
             Assert.Null(await session.ReadFrameAsync());
+            Assert.Empty(input.Reads);
             await session.SeekAsync(Milliseconds(0));
             Assert.Null(await session.ReadFrameAsync());
         }

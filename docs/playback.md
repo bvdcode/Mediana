@@ -64,7 +64,10 @@ The selection uses the original start-inclusive, end-exclusive interval.
 The first included picture moves to the declared start, and all later pictures
 move by the same amount. Initial track delays and the spacing of variable-rate
 frames are preserved. Audio keeps its own timing. Seeking uses the adjusted video
-clock. A first seek inside an edit may decode the opening picture to determine
-the shift. Indexed video uses a validated restart point for preroll. An edit
+clock. For frame-only H.264 in MP4 with an `avc1` sample entry, the first seek
+uses the packet index to determine the shift without decoding the opening group.
+When packets can represent separate fields or change configuration in-band,
+the decoder supplies the first picture instead. Indexed video still requires
+a validated restart point for preroll. An edit
 with no included picture produces no video. The option leaves packet timestamps
 and tracks without a declared presentation interval unchanged.

@@ -15,6 +15,7 @@ namespace Mediana.Codecs.H264
     /// Outputs 8-bit and 10-bit planar monochrome, 4:2:0, 4:2:2 or 4:4:4 samples, with frame and field reconstruction.</summary>
     public class H264DecoderFactory : IVideoDecoderFactory, IIndependentVideoDecoderFactory
     {
+        private const uint Avc1 = 0x31637661;
         private readonly H264DecoderOptions options;
         private readonly Action<string>? warningHandler;
 
@@ -80,7 +81,12 @@ namespace Mediana.Codecs.H264
             {
                 throw new NotSupportedException(reason);
             }
-            return new H264Decoder(stream.StreamIndex, configuration, allocator, options, stream.ColorDescription, stream.AspectRatioDescription, warningHandler);
+            return new H264Decoder(stream.StreamIndex, configuration, allocator, options, stream.ColorDescription,
+                stream.AspectRatioDescription, warningHandler)
+            {
+                HasOneFramePerPacket = stream.CodecFourCc == Avc1 && configuration.Sequences.Count > 0 &&
+                    configuration.Sequences.Values.All(sequence => sequence.FrameMbsOnly)
+            };
         }
     }
 }
