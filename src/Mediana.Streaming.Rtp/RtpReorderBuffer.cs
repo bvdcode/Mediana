@@ -15,6 +15,7 @@ namespace Mediana.Streaming.Rtp
         private readonly TimeSpan delay;
         private readonly MediaBufferAllocator allocator;
         private readonly TimeProvider clock;
+        private ushort furthestQueued;
         private bool draining;
         private bool disposed;
 
@@ -78,6 +79,10 @@ namespace Mediana.Streaming.Rtp
                 LinkedListNode<RtpBufferedPacket> node = new(new(copy, saved, arrival));
                 queued.Add(packet.Sequence, node);
                 arrivals.AddLast(node);
+                if (queued.Count == 1 || unchecked((short)(packet.Sequence - furthestQueued)) > 0)
+                {
+                    furthestQueued = packet.Sequence;
+                }
                 added = true;
                 return false;
             }
@@ -93,20 +98,23 @@ namespace Mediana.Streaming.Rtp
         /// <summary>Checks whether a sequence can still repair a gap before a buffered datagram.</summary>
         public bool IsMissing(ushort sequence)
         {
-            if (TimeUntilReady() is not TimeSpan remaining || remaining == TimeSpan.Zero ||
-                receiver.ExpectedSequence is not ushort expected || queued.ContainsKey(sequence))
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return TryGetRepairWindow(out ushort expected, out _) &&
+                unchecked((ushort)(sequence - expected)) < unchecked((ushort)(furthestQueued - expected)) &&
+                !queued.ContainsKey(sequence);
+        }
+
+        private bool TryGetRepairWindow(out ushort expected, out long now)
+        {
+            expected = default;
+            now = default;
+            if (draining || arrivals.First is not { } oldest || receiver.ExpectedSequence is not ushort next)
             {
                 return false;
             }
-            int distance = unchecked((ushort)(sequence - expected));
-            foreach (ushort number in queued.Keys)
-            {
-                if (unchecked((ushort)(number - expected)) > distance)
-                {
-                    return true;
-                }
-            }
-            return false;
+            expected = next;
+            now = clock.GetTimestamp();
+            return clock.GetElapsedTime(oldest.Value.Arrival, now) < delay;
         }
 
         /// <summary>Fills the destination with the earliest missing sequences before queued packets
@@ -115,24 +123,22 @@ namespace Mediana.Streaming.Rtp
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfLessThan(minimumAge, TimeSpan.Zero);
-            if (draining || destination.IsEmpty || arrivals.First is not { } oldest ||
-                receiver.ExpectedSequence is not ushort expected)
+            if (destination.IsEmpty || !TryGetRepairWindow(out ushort expected, out long now))
             {
                 return 0;
             }
-            long now = clock.GetTimestamp();
-            if (clock.GetElapsedTime(oldest.Value.Arrival, now) >= delay)
+            int furthest = unchecked((ushort)(furthestQueued - expected));
+            if (minimumAge > TimeSpan.Zero)
             {
-                return 0;
-            }
-            int furthest = 0;
-            foreach (RtpBufferedPacket buffered in arrivals)
-            {
-                if (minimumAge != TimeSpan.Zero && clock.GetElapsedTime(buffered.Arrival, now) < minimumAge)
+                furthest = 0;
+                foreach (RtpBufferedPacket buffered in arrivals)
                 {
-                    break;
+                    if (clock.GetElapsedTime(buffered.Arrival, now) < minimumAge)
+                    {
+                        break;
+                    }
+                    furthest = Math.Max(furthest, unchecked((ushort)(buffered.Packet.Sequence - expected)));
                 }
-                furthest = Math.Max(furthest, unchecked((ushort)(buffered.Packet.Sequence - expected)));
             }
             int count = 0;
             for (int i = 0; i < furthest; i++)
