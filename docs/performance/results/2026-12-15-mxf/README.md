@@ -6,6 +6,8 @@
 
 [OP1a partition indexing, delayed reads and packet throughput](indexed-body.md)
 
+[Direct packet delivery, AVC reordering and packet timing](../2026-12-15-avi/packet-delivery.md)
+
 [MXF API](../../../mxf.md) · [Generated inputs](../../../../tests/Mediana.Tests/Data/Mxf/README.md)
 
 .NET 11 Linux x64 Release Native AOT on a Core i5-12450H, affinity to
