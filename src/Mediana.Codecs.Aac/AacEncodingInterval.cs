@@ -28,9 +28,19 @@ namespace Mediana.Codecs.Aac
         public MediaTimeRange Output { get; }
         public bool HasPackets { get; }
 
-        public static AacEncodingInterval Create(MediaTimeRange requested, MediaTimeRange source, int sampleRate)
+        public static AacEncodingInterval Create(MediaTimeRange requested, MediaTimeRange source, int sampleRate) =>
+            Create(requested.Start, requested.End, source, sampleRate);
+
+        /// <summary>Map each boundary independently onto the source sample grid. The boundaries
+        /// may come from different tracks and need not share a representable clock.</summary>
+        public static AacEncodingInterval Create(MediaTimestamp requestedStart, MediaTimestamp requestedEnd,
+            MediaTimeRange source, int sampleRate)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+            if (requestedEnd.CompareTo(requestedStart) < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(requestedEnd));
+            }
             TimeBase clock = TimeBase.Common(source.Start.ReduceClock().TimeBase, source.End.ReduceClock().TimeBase,
                 new(1, sampleRate));
             long origin = source.Start.Rescale(clock, TimestampRounding.TowardZero).Value;
@@ -40,8 +50,8 @@ namespace Mediana.Codecs.Aac
             if (sourceTicks % sampleTicks != 0)
             { throw new ArgumentException("AAC source bounds must describe a whole number of PCM samples.", nameof(source)); }
             long samples = sourceTicks / sampleTicks;
-            MediaTimestamp start = Clamp(requested.Start, source);
-            MediaTimestamp end = Clamp(requested.End, source);
+            MediaTimestamp start = Clamp(requestedStart, source);
+            MediaTimestamp end = Clamp(requestedEnd, source);
             long startTick = start.Rescale(clock, TimestampRounding.Ceiling).Value;
             long endTick = end.Rescale(clock, TimestampRounding.Ceiling).Value;
             long frameTicks = checked(FrameSamples * sampleTicks);

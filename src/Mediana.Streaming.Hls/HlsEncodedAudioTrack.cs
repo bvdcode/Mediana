@@ -55,7 +55,7 @@ namespace Mediana.Streaming.Hls
         public MediaTrackRequest? CreateRequest(HlsVideoWindow window)
         {
             MediaTimestamp start = gapFill is not null && window.Number == 0 ? presentation.Start : window.Start;
-            AacEncodingInterval plan = AacEncodingInterval.Create(new(start, window.End), presentation, settings.InputFormat.SampleRate);
+            AacEncodingInterval plan = AacEncodingInterval.Create(start, window.End, presentation, settings.InputFormat.SampleRate);
             if (!plan.HasPackets) { return null; }
             return new AudioEncodingRequest(settings.SourceStreamIndex, Definition.Stream.StreamIndex,
                 new AacIntervalEncoderFactory(plan, settings.Options), settings.Channels, plan.Input, plan.Output)
