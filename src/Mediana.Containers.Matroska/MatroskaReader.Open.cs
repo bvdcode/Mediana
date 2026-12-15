@@ -19,9 +19,41 @@ namespace Mediana.Containers.Matroska
             options ??= new();
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
-            (MatroskaHeader header, MatroskaPacketIndex index, MatroskaCodecConfiguration[] configurations, MatroskaSegmentMetadata metadata,
-                IReadOnlyList<MatroskaTrack> tracks, IReadOnlyList<MatroskaAttachmentInfo> attachments) =
-                await ReadSegmentAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
+            MatroskaDocument document = await ReadSegmentAsync(source, allocator, options, null, cancellationToken).ConfigureAwait(false);
+            return CreateIndexed(source, allocator, options, document, document.Index!, document.Configurations, cancellationToken);
+        }
+
+        public static async ValueTask<IContainerSeekIndex> OpenSeekIndexAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, MatroskaReadOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            ArgumentNullException.ThrowIfNull(allocator);
+            options ??= new();
+            options.Validate();
+            cancellationToken.ThrowIfCancellationRequested();
+            MatroskaClusterDirectory directory = new(allocator, options.MaxIndexBytes);
+            bool success = false;
+            try
+            {
+                MatroskaDocument document = await ReadSegmentAsync(source, allocator, options, directory, cancellationToken).ConfigureAwait(false);
+                MatroskaSeekIndex index = new(source, allocator, options, document, directory);
+                success = true;
+                return index;
+            }
+            finally
+            {
+                if (!success) { directory.Dispose(); }
+            }
+        }
+
+        internal static MatroskaReader CreateIndexed(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            MatroskaReadOptions options, MatroskaDocument document, MatroskaPacketIndex index,
+            MatroskaCodecConfiguration[] configurations, CancellationToken cancellationToken)
+        {
+            MatroskaHeader header = document.Header;
+            MatroskaSegmentMetadata metadata = document.Metadata;
+            IReadOnlyList<MatroskaTrack> tracks = document.Tracks;
+            IReadOnlyList<MatroskaAttachmentInfo> attachments = document.Attachments;
             MatroskaSegmentInfo info = metadata.Info;
             MatroskaPacketSource? packets = null;
             bool success = false;
@@ -49,10 +81,8 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private static async ValueTask<(MatroskaHeader Header, MatroskaPacketIndex Index,
-            MatroskaCodecConfiguration[] Configurations, MatroskaSegmentMetadata Metadata,
-            IReadOnlyList<MatroskaTrack> Tracks, IReadOnlyList<MatroskaAttachmentInfo> Attachments)> ReadSegmentAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, MatroskaReadOptions options, CancellationToken token)
+        private static async ValueTask<MatroskaDocument> ReadSegmentAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, MatroskaReadOptions options, MatroskaClusterDirectory? directory, CancellationToken token)
         {
             MatroskaHeader header = await MatroskaHeaderReader.ReadAsync(source, allocator, options.MaxHeaderBytes, token).ConfigureAwait(false);
             MatroskaElementBudget elementBudget = new(options.MaxElements);
@@ -105,6 +135,7 @@ namespace Mediana.Containers.Matroska
                                 tracksElement = child;
                                 configurations = await MatroskaCodecReader.ReadDeclaredAsync(source, allocator, tracks,
                                     options.MaxCodecConfigurationBytes, options.MaxTotalCodecConfigurationBytes, token).ConfigureAwait(false);
+                                if (directory is not null) { break; }
                                 builder = new(source, allocator, tracks, options.IndexOptions, options.MetadataLimits,
                                     header.MaximumSizeWidth, indexBudget, configurations, token);
                                 if (earlyCluster is long start)
@@ -115,7 +146,16 @@ namespace Mediana.Containers.Matroska
                                 }
                             }
                             break;
+                        case 0x1C53BB6B when directory is not null:
+                            await directory.ReadCuesAsync(source, allocator, segment, child, header.MaximumSizeWidth,
+                                options, elementBudget, token).ConfigureAwait(false);
+                            break;
                         case 0x1F43B675:
+                            if (directory is not null)
+                            {
+                                directory.Add(offset, child);
+                                break;
+                            }
                             if (builder is null)
                             {
                                 earlyCluster ??= offset;
@@ -157,11 +197,11 @@ namespace Mediana.Containers.Matroska
                 {
                     metadataInfo = metadataInfo with { Tags = metadataInfo.Tags.Concat(segmentTags).ToArray() };
                 }
-                if (tracks is null || builder is null || configurations is null)
+                if (tracks is null || configurations is null)
                 {
                     throw new InvalidDataException("Matroska Tracks is missing.");
                 }
-                return (header, builder.Complete(token), configurations, metadataInfo, tracks,
+                return new(header, segment, builder?.Complete(token), configurations, metadataInfo, tracks,
                     attachments ?? Array.Empty<MatroskaAttachmentInfo>());
             }
             finally
