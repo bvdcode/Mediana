@@ -11,7 +11,7 @@ namespace Mediana.Containers.Matroska
     {
         public static MatroskaPacketTiming Create(MatroskaTrackClock clock, ulong clusterTimestamp, short relativeTimestamp,
             int frameIndex, int frameCount, bool blockKeyFrame, MatroskaCodecConfiguration configuration, MediaDuration? period,
-            in MatroskaBlockExtensions? extra, in MatroskaAudioFrameTiming? audio)
+            ulong? durationTicks, long? discardPadding, in MatroskaAudioFrameTiming? audio, MatroskaAudioTimeline? timeline = null)
         {
             MediaTimestamp? pts = null;
             if (frameIndex == 0)
@@ -32,7 +32,7 @@ namespace Mediana.Containers.Matroska
                 MediaDuration offset = new(step.Value * frameIndex, step.TimeBase);
                 pts = clock.GetPresentationTime(clusterTimestamp, relativeTimestamp, offset);
             }
-            MediaDuration? duration = frameCount == 1 && extra?.DurationTicks is ulong ticks ? clock.GetTrackDuration(ticks) : period;
+            MediaDuration? duration = frameCount == 1 && durationTicks is ulong ticks ? clock.GetTrackDuration(ticks) : period;
             long? stored = pts?.Value;
             if (audio is MatroskaAudioFrameTiming exact)
             {
@@ -40,10 +40,10 @@ namespace Mediana.Containers.Matroska
                 {
                     pts = exact.PresentationTime;
                 }
-                bool packetPadding = extra?.DiscardPaddingNanoseconds is not (null or 0) &&
+                bool packetPadding = discardPadding is not (null or 0) &&
                     configuration.Stream.Format == StreamFormats.Mp3;
                 duration = new(packetPadding ? exact.Samples : exact.PresentedSamples, new(1, exact.SampleRate));
-                if (extra?.DurationTicks is ulong declared && exact.IsFinalFrameSetInBlock &&
+                if (durationTicks is ulong declared && exact.IsFinalFrameSetInBlock &&
                     !MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format) &&
                     !packetPadding)
                 {
@@ -54,6 +54,10 @@ namespace Mediana.Containers.Matroska
                     { throw new InvalidDataException("The Matroska BlockDuration ends before its last laced audio frame."); }
                     duration = exact.PrecedingSamples == 0 ? whole :
                         new MediaTimeRange(start.ReduceClock(), finish.ReduceClock()).Duration;
+                }
+                if (timeline is not null)
+                {
+                    pts = timeline.Advance(pts!.Value, duration, exact, frameIndex != 0);
                 }
             }
             bool keyFrame = audio is MatroskaAudioFrameTiming indexedAudio && configuration.FrameDuration is null ? !indexedAudio.IsDependent :

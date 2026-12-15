@@ -72,15 +72,10 @@ namespace Mediana.Containers.Matroska
         public MatroskaPacketTiming GetTiming(ulong timestamp, in MatroskaBlockHeader header, in MatroskaBlockGroup group,
             int frameIndex, in MatroskaAudioFrameTiming? audio)
         {
-            MatroskaPacketTiming timing = MatroskaPacketTiming.Create(clock, timestamp, header.RelativeTimestamp, frameIndex,
+            return MatroskaPacketTiming.Create(clock, timestamp, header.RelativeTimestamp, frameIndex,
                 header.FrameCount, header.IsKeyFrame ?? !group.HasReferences, Configuration, Configuration.FrameDuration ?? defaultPeriod,
-                header.IsSimpleBlock ? null : group.Extensions, audio);
-            if (audio is MatroskaAudioFrameTiming samples)
-            {
-                MediaTimestamp pts = timeline!.Advance(timing.PresentationTime!.Value, timing.Duration, samples, frameIndex != 0);
-                return timing with { PresentationTime = pts };
-            }
-            return timing;
+                header.IsSimpleBlock ? null : group.Extensions.DurationTicks,
+                header.IsSimpleBlock ? null : group.Extensions.DiscardPaddingNanoseconds, audio, timeline);
         }
     }
 }

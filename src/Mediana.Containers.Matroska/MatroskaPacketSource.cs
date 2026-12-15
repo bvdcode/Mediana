@@ -267,7 +267,8 @@ namespace Mediana.Containers.Matroska
             MatroskaPacketTiming timing = MatroskaPacketTiming.Create(clocks[block.StreamIndex],
                 index.GetClusterTimestamp(block.ClusterIndex), block.RelativeTimestamp, frameIndex, block.FrameCount,
                 block.IsSimpleBlock ? (block.Flags & 0x80) != 0 : !block.HasReferences,
-                configurations[block.StreamIndex], framePeriods[block.StreamIndex], extra, audioTiming?.Get(block.StreamIndex, packetIndex));
+                configurations[block.StreamIndex], framePeriods[block.StreamIndex], extra?.DurationTicks,
+                extra?.DiscardPaddingNanoseconds, audioTiming?.Get(block.StreamIndex, packetIndex));
             if (presentation?.HasRecoveredCadence(block.StreamIndex) == true)
             {
                 return timing with
