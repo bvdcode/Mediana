@@ -171,6 +171,28 @@ namespace Mediana.Containers.Avi.Tests
             Assert.Single(warnings);
         }
 
+        [Theory]
+        [InlineData("h264-annexb.avi")]
+        [InlineData("h264-avcc.avi")]
+        [InlineData("mjpeg-pcm.avi")]
+        public async Task MainAndFirstStreamHeadersShareOneRead(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            int start = bytes.AsSpan().IndexOf("avih"u8);
+            int format = bytes.AsSpan().IndexOf("strf"u8);
+            int movie = bytes.AsSpan().IndexOf("movi"u8);
+            Assert.True(start > 0 && format > start && movie > format);
+            List<long> offsets = [];
+            await using AviTestSource source = new(bytes, onOffset: offsets.Add);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(start, Assert.Single(offsets, offset => offset >= start && offset <= format + 8));
+                Assert.True(reader.GetPacketCount(0) > 0);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Fact]
         public async Task IndependentInterleavedReferenceMatchesEveryPacketWithoutReadingMediaAtOpen()
         {

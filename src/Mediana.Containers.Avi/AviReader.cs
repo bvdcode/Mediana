@@ -260,7 +260,7 @@ namespace Mediana.Containers.Avi
             {
                 throw new InvalidDataException("An AVI chunk header exceeds its containing extent.");
             }
-            await source.ReadExactlyAtAsync(offset, scratch.Memory[..8], cancellationToken).ConfigureAwait(false);
+            await ReadHeaderAsync(offset, scratch.Memory[..8], cancellationToken).ConfigureAwait(false);
             AviChunk chunk = ParseChunkHeader(scratch.Span, offset);
             if (chunk.Next > parentEnd) { throw new InvalidDataException("An AVI chunk exceeds its containing extent."); }
             return chunk;
@@ -277,7 +277,7 @@ namespace Mediana.Containers.Avi
         {
             if (chunk.Length < 4) { throw new InvalidDataException("An AVI list is missing its type."); }
             int length = includeFirstChild && chunk.Length >= 12 ? 12 : 4;
-            await source.ReadExactlyAtAsync(chunk.Data, scratch.Memory[..length], cancellationToken).ConfigureAwait(false);
+            await ReadHeaderAsync(chunk.Data, scratch.Memory[..length], cancellationToken).ConfigureAwait(false);
             AviChunk? child = length == 12 ? ParseChunkHeader(scratch.Span[4..], chunk.Data + 4) : null;
             return (BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span), child);
         }

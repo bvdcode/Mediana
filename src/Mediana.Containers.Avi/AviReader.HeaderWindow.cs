@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Formats.Riff;
+using Mediana.IO;
+
+namespace Mediana.Containers.Avi
+{
+    public partial class AviReader
+    {
+        private const int MainHeaderBytes = 56;
+        private const int StreamHeaderBytes = 56;
+        private const int ListTypeBytes = 4;
+        // strh, strf with a bitmap header and the following chunk key and size.
+        private const int TrackPrefixBytes = 3 * AviChunk.HeaderBytes + StreamHeaderBytes + BitmapInfoHeader.Size;
+        private const int HeaderPrefixBytes = 2 * AviChunk.HeaderBytes + MainHeaderBytes + ListTypeBytes + TrackPrefixBytes;
+        private ReadOnlyMemory<byte> headerPrefix;
+        private long headerStart;
+
+        private async ValueTask ReadHeaderPrefixAsync(AviChunk list, int count, CancellationToken token)
+        {
+            headerStart = list.Data + ListTypeBytes;
+            int size = (int)Math.Min(list.End - headerStart, count);
+            Memory<byte> prefix = scratch.Memory[^size..];
+            await source.ReadExactlyAtAsync(headerStart, prefix, token).ConfigureAwait(false);
+            headerPrefix = prefix;
+        }
+
+        private ReadOnlyMemory<byte> CachedHeader(long position, int count)
+        {
+            long relative = position - headerStart;
+            if ((ulong)relative >= (uint)headerPrefix.Length) { return default; }
+            return headerPrefix.Slice((int)relative, Math.Min(count, headerPrefix.Length - (int)relative));
+        }
+
+        private ValueTask ReadHeaderAsync(long position, Memory<byte> target, CancellationToken token)
+        {
+            if (!headerPrefix.IsEmpty)
+            {
+                token.ThrowIfCancellationRequested();
+                ReadOnlyMemory<byte> cached = CachedHeader(position, target.Length);
+                cached.CopyTo(target);
+                if (cached.Length == target.Length) { return ValueTask.CompletedTask; }
+                position += cached.Length;
+                target = target[cached.Length..];
+            }
+            return source.ReadExactlyAtAsync(position, target, token);
+        }
+    }
+}
