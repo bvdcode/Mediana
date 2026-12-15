@@ -80,14 +80,30 @@ namespace Mediana.Containers
         private async ValueTask<bool> RefillAsync(int minimum, CancellationToken token)
         {
             if (ended || minimum > Length - Position) { return false; }
-            while (available.Length < minimum)
+            try
             {
-                long growth = Math.Max(windowBytes, 2L * available.Length);
-                int request = (int)Math.Max(windowBytes, Math.Min(minimum, growth));
-                await ExtendAsync(request, minimum, null, 0, 0, token).ConfigureAwait(false);
-                if (ended) { return false; }
+                token.ThrowIfCancellationRequested();
+                while (available.Length < minimum)
+                {
+                    int count = available.Length;
+                    int request = (int)Math.Max(windowBytes, Math.Min(minimum, 2L * count));
+                    Memory<byte> destination = PrepareWindow(request);
+                    do
+                    {
+                        int read = await ReadMoreAsync(destination, count, token).ConfigureAwait(false);
+                        ValidateRead(read, destination.Length - count, token);
+                        count += read;
+                    }
+                    while (!ended && count < minimum && count < destination.Length);
+                    SetAvailable(destination, count);
+                    if (ended) { return false; }
+                }
+                return true;
             }
-            return true;
+            finally
+            {
+                if (available.IsEmpty) { ReleaseWindow(); }
+            }
         }
 
         /// <summary>Retain the unit until a delimiter is found, leaving the delimiter for the next read.</summary>
@@ -96,62 +112,36 @@ namespace Mediana.Containers
         {
             int index = find(available.Span[startOffset..]);
             if (index >= 0) { return startOffset + index; }
-            while (!ended && available.Length != Length - Position)
-            {
-                int request = (int)Math.Clamp(2L * available.Length, windowBytes, int.MaxValue);
-                if (request <= available.Length)
-                {
-                    throw new NotSupportedException("The input exceeds the addressable buffer size.");
-                }
-                int overlap = Math.Min(delimiterLength - 1, available.Length - startOffset);
-                int end = await ExtendAsync(request, request, find, overlap, delimiterLength, token).ConfigureAwait(false);
-                if (end >= 0) { return end; }
-            }
-            return available.Length;
-        }
-
-        private async ValueTask<int> ExtendAsync(int request, int minimum, Func<ReadOnlySpan<byte>, int>? find,
-            int overlap, int delimiterLength, CancellationToken token)
-        {
-            token.ThrowIfCancellationRequested();
-            if (Length is long length) { request = (int)Math.Min(request, length - Position); }
-            int count = available.Length;
-            Memory<byte> destination = PrepareWindow(request);
             try
             {
-                int boundary = -1;
-                while (count < minimum && count < request)
+                while (!ended && available.Length != Length - Position)
                 {
-                    int read = source is IRandomAccessByteSource random
-                        ? await random.ReadAtAsync(checked(Position + count), destination[count..], token).ConfigureAwait(false)
-                        : await source.ReadAsync(destination[count..], token).ConfigureAwait(false);
                     token.ThrowIfCancellationRequested();
-                    if ((uint)read > (uint)(request - count))
+                    int count = available.Length;
+                    int request = (int)Math.Clamp(2L * count, windowBytes, int.MaxValue);
+                    if (request <= count)
                     {
-                        throw new InvalidDataException("The byte source returned an invalid length.");
+                        throw new NotSupportedException("The input exceeds the addressable buffer size.");
                     }
-                    if (read == 0)
+                    Memory<byte> destination = PrepareWindow(request);
+                    do
                     {
-                        if (Length.HasValue) { throw new EndOfStreamException("The input ended before its declared length."); }
-                        ended = true;
-                        break;
-                    }
-                    int scan = count - overlap;
-                    count += read;
-                    if (find is not null)
-                    {
-                        int index = find(destination.Span[scan..count]);
+                        int read = await ReadMoreAsync(destination, count, token).ConfigureAwait(false);
+                        ValidateRead(read, destination.Length - count, token);
+                        if (ended) { break; }
+                        int scan = Math.Max(startOffset, count - (delimiterLength - 1));
+                        count += read;
+                        index = find(destination.Span[scan..count]);
                         if (index >= 0)
                         {
-                            boundary = scan + index;
-                            break;
+                            SetAvailable(destination, count);
+                            return scan + index;
                         }
-                        overlap = Math.Min(delimiterLength - 1, count - scan);
                     }
+                    while (count < destination.Length);
+                    SetAvailable(destination, count);
                 }
-                available = destination[..count];
-                start = 0;
-                return boundary;
+                return available.Length;
             }
             finally
             {
@@ -159,15 +149,44 @@ namespace Mediana.Containers
             }
         }
 
+        private ValueTask<int> ReadMoreAsync(Memory<byte> destination, int count, CancellationToken token) =>
+            source is IRandomAccessByteSource random
+                ? random.ReadAtAsync(checked(Position + count), destination[count..], token)
+                : source.ReadAsync(destination[count..], token);
+
+        private void ValidateRead(int read, int capacity, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if ((uint)read > (uint)capacity)
+            {
+                throw new InvalidDataException("The byte source returned an invalid length.");
+            }
+            if (read == 0)
+            {
+                if (Length.HasValue) { throw new EndOfStreamException("The input ended before its declared length."); }
+                ended = true;
+            }
+        }
+
+        private void SetAvailable(Memory<byte> destination, int count)
+        {
+            available = destination[..count];
+            start = 0;
+        }
+
         private Memory<byte> PrepareWindow(int request)
         {
+            if (Length is long length) { request = (int)Math.Min(request, length - Position); }
             // Only unpublished windows are exclusive. Published slices may outlive this reader.
-            if (writable is not null && writable.Memory.Length == windowBytes && request <= windowBytes)
+            if (request <= windowBytes && writable is not null)
             {
-                Memory<byte> destination = writable.Memory[..request];
-                available.CopyTo(destination);
-                available = default;
-                return destination;
+                Memory<byte> memory = writable.Memory;
+                if (memory.Length == windowBytes)
+                {
+                    if (!available.IsEmpty) { available.CopyTo(memory); }
+                    available = default;
+                    return memory[..request];
+                }
             }
             if (available.IsEmpty) { ReleaseWindow(); }
             WritableMediaBuffer next = request <= windowBytes
@@ -175,10 +194,14 @@ namespace Mediana.Containers
                 : allocator.AllocateForOverwrite(request);
             try
             {
-                available.CopyTo(next.Memory);
-                ReleaseWindow();
+                Memory<byte> destination = next.Memory;
+                if (!available.IsEmpty)
+                {
+                    available.CopyTo(destination);
+                    ReleaseWindow();
+                }
                 writable = next;
-                return next.Memory;
+                return destination;
             }
             finally
             {
