@@ -298,6 +298,7 @@ namespace Mediana.Streaming.Rtsp
             RtspUdpInput input = udpInputs[receivedIndex];
             int bytes = await ((Task<int>)completed).ConfigureAwait(false);
             Accept(input.Track, input.IsControl, input.Take(bytes));
+            await input.Track.SendTransportFeedbackAsync(canonicalName, cancellationToken).ConfigureAwait(false);
             return true;
         }
 

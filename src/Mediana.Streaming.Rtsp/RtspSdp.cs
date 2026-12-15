@@ -12,6 +12,7 @@ namespace Mediana.Streaming.Rtsp
             List<RtspSdpMedia> media = [];
             string? control = null;
             RtspSdpMedia? current = null;
+            List<string> extensions = [];
             using StringReader lines = new(Encoding.UTF8.GetString(body));
             if (lines.ReadLine() != "v=0")
             {
@@ -22,7 +23,15 @@ namespace Mediana.Streaming.Rtsp
                 if (line.StartsWith("m=", StringComparison.Ordinal))
                 {
                     current = RtspSdpMedia.Parse(media.Count, line[2..]);
+                    foreach (string extension in extensions)
+                    {
+                        current.ReadAttribute(extension);
+                    }
                     media.Add(current);
+                }
+                else if (current is null && line.StartsWith("a=extmap:", StringComparison.Ordinal))
+                {
+                    extensions.Add(line[2..]);
                 }
                 else if (line.StartsWith("a=control:", StringComparison.Ordinal))
                 {

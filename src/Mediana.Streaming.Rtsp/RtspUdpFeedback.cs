@@ -10,7 +10,7 @@ namespace Mediana.Streaming.Rtsp
     internal class RtspUdpFeedback(TimeSpan window, TimeSpan holdoff, RtpRetransmissionFormat? format,
         IReadOnlyDictionary<uint, uint> sources)
     {
-        private const int DatagramBytes = 1280 - 40 - 8; // IPv6 minimum MTU less IPv6 and UDP headers.
+        internal const int DatagramBytes = 1280 - 40 - 8; // IPv6 minimum MTU less IPv6 and UDP headers.
         private const int NackEntries = (DatagramBytes - RtspControlLoop.CompoundBytes - 12) / 4;
         private readonly RtcpNack[] requests = new RtcpNack[NackEntries];
         private readonly byte[] compound = new byte[DatagramBytes];

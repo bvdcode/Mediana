@@ -93,6 +93,26 @@ namespace Mediana.Streaming.Rtsp
             }
         }
 
+        public uint GetReceiverId()
+        {
+            lock (gate)
+            {
+                return EnsureReceiverId();
+            }
+        }
+
+        private uint EnsureReceiverId()
+        {
+            Span<byte> random = stackalloc byte[4];
+            while (receiverId is null || receiverId == statistics?.SynchronizationSource ||
+                receiverId == repairs?.SynchronizationSource)
+            {
+                RandomNumberGenerator.Fill(random);
+                receiverId = BinaryPrimitives.ReadUInt32BigEndian(random);
+            }
+            return receiverId.Value;
+        }
+
         public int WriteReport(ReadOnlySpan<byte> name, Span<byte> output, ReadOnlySpan<RtcpNack> requests = default)
         {
             lock (gate)
@@ -115,13 +135,7 @@ namespace Mediana.Streaming.Rtsp
                     return 0;
                 }
 
-                Span<byte> random = stackalloc byte[4];
-                while (receiverId is null || receiverId == statistics.SynchronizationSource ||
-                    receiverId == repairs?.SynchronizationSource)
-                {
-                    RandomNumberGenerator.Fill(random);
-                    receiverId = BinaryPrimitives.ReadUInt32BigEndian(random);
-                }
+                uint sender = EnsureReceiverId();
                 Span<RtcpReceptionReport> reports = stackalloc RtcpReceptionReport[2];
                 int count = 0;
                 if (statistics.TryTakeReport(out RtcpReceptionReport report))
@@ -132,10 +146,10 @@ namespace Mediana.Streaming.Rtsp
                 {
                     reports[count++] = repairReport;
                 }
-                int length = RtcpPackets.WriteReceiverReport(receiverId.Value, reports[..count], name, output);
+                int length = RtcpPackets.WriteReceiverReport(sender, reports[..count], name, output);
                 if (!requests.IsEmpty)
                 {
-                    length += RtcpFeedback.WriteNack(receiverId.Value, statistics.SynchronizationSource, requests, output[length..]);
+                    length += RtcpFeedback.WriteNack(sender, statistics.SynchronizationSource, requests, output[length..]);
                     // RFC 4585 section 3.5.2: an early compound replaces the next regular transmission.
                     sentEarly = true;
                     deferReport = true;

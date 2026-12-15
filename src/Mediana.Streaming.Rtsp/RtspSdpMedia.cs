@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using Mediana.Core;
+using Mediana.Core.Memory;
 using Mediana.Streaming.Rtp;
 
 namespace Mediana.Streaming.Rtsp
@@ -12,9 +13,8 @@ namespace Mediana.Streaming.Rtsp
         private readonly Dictionary<byte, RtpPayloadDescription> mappings = [];
         private readonly Dictionary<byte, string> parameters = [];
         private readonly Dictionary<byte, (int Width, int Height)> frameSizes = [];
-        private readonly HashSet<byte> nackTypes = [];
+        private readonly RtspSdpFeedback feedback = new();
         private readonly Dictionary<uint, uint> repairSources = [];
-        private bool nackAll;
         private (int Width, int Height)? dimensions;
 
         public string Profile { get; } = transport;
@@ -59,18 +59,11 @@ namespace Mediana.Streaming.Rtsp
             }
             if (line.StartsWith("rtcp-fb:", StringComparison.Ordinal))
             {
-                string[] parts = line[8..].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length == 2 && parts[1].Equals("nack", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (parts[0] == "*")
-                    {
-                        nackAll = true;
-                    }
-                    else if (byte.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out byte type))
-                    {
-                        nackTypes.Add(type);
-                    }
-                }
+                feedback.ReadCapability(line[8..]);
+            }
+            else if (line.StartsWith("extmap:", StringComparison.Ordinal))
+            {
+                feedback.ReadExtension(line[7..]);
             }
             else if (line.StartsWith("ssrc-group:", StringComparison.Ordinal))
             {
@@ -118,11 +111,16 @@ namespace Mediana.Streaming.Rtsp
             }
         }
 
+        private bool UsesFeedback(RtspReaderOptions options) =>
+            options.Transport == RtspTransport.UnicastUdp && options.SendReceiverReports &&
+            Profile.Equals("RTP/AVPF", StringComparison.OrdinalIgnoreCase);
+
+        public RtspTransportFeedback? CreateTransportFeedback(byte payload, RtspReaderOptions options, MediaBufferAllocator allocator) =>
+            UsesFeedback(options) ? feedback.Create(payload, options.TransportFeedback, allocator) : null;
+
         public RtspUdpFeedback? CreateFeedback(RtpPayloadDescription media, RtspReaderOptions options)
         {
-            if (options.Transport != RtspTransport.UnicastUdp || !options.SendReceiverReports ||
-                !Profile.Equals("RTP/AVPF", StringComparison.OrdinalIgnoreCase) ||
-                !(nackAll || nackTypes.Contains(media.PayloadType)) || options.UdpReorderDelay == TimeSpan.Zero)
+            if (!UsesFeedback(options) || !feedback.AllowsNack(media.PayloadType) || options.UdpReorderDelay == TimeSpan.Zero)
             {
                 return null;
             }

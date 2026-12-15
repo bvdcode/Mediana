@@ -11,7 +11,7 @@ namespace Mediana.Streaming.Rtp
     /// clock and sequential calls. Drain requested reports before recording more packets.</summary>
     public class RtpTransportRecorder : IDisposable
     {
-        private const int HalfSequenceSpace = 1 << 15;
+        public const int MaxHistoryPackets = 1 << 15;
         private const long DeltaTicks = TimeSpan.TicksPerMicrosecond * 250;
         private const int DeltasPerReference = 256;
         private const long Missing = -1;
@@ -36,7 +36,7 @@ namespace Mediana.Streaming.Rtp
         {
             ArgumentNullException.ThrowIfNull(allocator);
             ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(capacity, HalfSequenceSpace);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(capacity, MaxHistoryPackets);
             SenderSource = senderSource;
             NextFeedbackCount = initialFeedbackCount;
             this.capacity = capacity;

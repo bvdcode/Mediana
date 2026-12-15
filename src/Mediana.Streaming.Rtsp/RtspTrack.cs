@@ -10,7 +10,7 @@ using Mediana.Streaming.Rtp;
 namespace Mediana.Streaming.Rtsp
 {
     internal class RtspTrack(Uri address, RtpTrackReceiver receiver, int clockRate, string profile,
-        RtspUdpFeedback? feedback) : IDisposable
+        RtspUdpFeedback? feedback, RtspTransportFeedback? transportFeedback) : IDisposable
     {
         private readonly RtspReception reception = new(clockRate);
         private volatile bool ended;
@@ -90,6 +90,7 @@ namespace Mediana.Streaming.Rtsp
                     return false;
                 }
                 reception.RecordPacket(packet, retransmission: true);
+                transportFeedback?.Observe(packet, reception, original.SynchronizationSource);
                 return reorder.Push(original);
             }
             if (reorder?.SynchronizationSource is uint expected && expected != packet.SynchronizationSource)
@@ -97,22 +98,34 @@ namespace Mediana.Streaming.Rtsp
                 return false;
             }
             reception.RecordPacket(packet);
+            transportFeedback?.Observe(packet, reception, packet.SynchronizationSource);
             return reorder?.Push(packet) ?? Receiver.Push(packet);
         }
 
-        public ValueTask<TimeSpan?> NextUdpEventAsync(ReadOnlyMemory<byte> name, CancellationToken cancellationToken)
+        public ValueTask SendTransportFeedbackAsync(ReadOnlyMemory<byte> name, CancellationToken cancellationToken) =>
+            !Ended && transportFeedback is not null && sockets is not null
+                ? transportFeedback.SendDueAsync(sockets.Control, name, cancellationToken)
+                : ValueTask.CompletedTask;
+
+        public async ValueTask<TimeSpan?> NextUdpEventAsync(ReadOnlyMemory<byte> name, CancellationToken cancellationToken)
         {
             if (Ended || reorder is null)
             {
                 return default;
             }
+            await SendTransportFeedbackAsync(name, cancellationToken).ConfigureAwait(false);
             TimeSpan? remaining = reorder.TimeUntilReady();
             if (remaining is TimeSpan wait && wait > TimeSpan.Zero && feedback is not null &&
                 sockets is not null && reception.CanSendEarly)
             {
-                return feedback.RequestAsync(reorder, wait, sockets.Control, reception, name, cancellationToken);
+                remaining = await feedback.RequestAsync(reorder, wait, sockets.Control, reception, name, cancellationToken)
+                    .ConfigureAwait(false);
             }
-            return new(remaining);
+            if (transportFeedback?.TimeUntilDue is TimeSpan due && (remaining is null || due < remaining))
+            {
+                return due;
+            }
+            return remaining;
         }
 
         public bool TryReleasePacket() => !Ended && reorder?.TryRelease() == true;
@@ -167,6 +180,7 @@ namespace Mediana.Streaming.Rtsp
             sockets?.Dispose();
             media?.Dispose();
             control?.Dispose();
+            transportFeedback?.Dispose();
             reorder?.Dispose();
             Receiver.Dispose();
             GC.SuppressFinalize(this);
