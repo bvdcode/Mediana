@@ -260,6 +260,9 @@ namespace Mediana.Tests
                 IIndexedPacketTimingReader index = Assert.IsAssignableFrom<IIndexedPacketTimingReader>(reader);
                 Assert.Equal(575, index.GetPacketCount(0));
                 Assert.InRange(source.Reads.Count, 1, 1250);
+                byte[] systemKey = Convert.FromHexString("060E2B34020501010D01030104010100");
+                Assert.Equal(3, source.Reads.Count(read =>
+                    read.Length >= systemKey.Length && data.AsSpan((int)read.Offset, systemKey.Length).SequenceEqual(systemKey)));
                 foreach (int first in new[] { 0, 275, 550 })
                 {
                     Assert.Equal(first, index.FindSeekPoint(0, new(first, Clock), 575)?.PacketIndex);

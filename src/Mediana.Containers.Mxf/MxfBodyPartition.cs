@@ -6,6 +6,7 @@ namespace Mediana.Containers.Mxf
     internal class MxfBodyPartition(long position, long end, long streamOffset, uint index, MxfBodyPartition? next)
     {
         internal long Position { get; set; } = position;
+        internal MxfKlvHeader Opening { get; set; }
         internal long End { get; } = end;
         internal long StreamOffset { get; } = streamOffset;
         internal uint Index { get; } = index;

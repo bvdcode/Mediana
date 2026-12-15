@@ -37,9 +37,10 @@ namespace Mediana.Containers.Mxf
                     checkIndex = false;
                     MxfBodyPartition? chain = await MxfBodyPartition.ReadChainAsync(
                         reader, partition, position, length, token).ConfigureAwait(false);
-                    if (chain is not null)
+                    if (chain is not null && klv.End <= chain.End)
                     {
-                        await ScanPartitionsAsync(reader, partition.Body, chain, klv, token).ConfigureAwait(false);
+                        chain.Opening = klv;
+                        await ScanPartitionsAsync(reader, partition.Body, chain, token).ConfigureAwait(false);
                         return;
                     }
                 }
@@ -82,8 +83,8 @@ namespace Mediana.Containers.Mxf
             }
         }
 
-        private async ValueTask ScanPartitionsAsync(MxfKlvReader reader, uint body, MxfBodyPartition first,
-            MxfKlvHeader opening, CancellationToken token)
+        private async ValueTask<MxfLocalSet[]> ReadPartitionIndexesAsync(MxfKlvReader reader, uint body,
+            MxfBodyPartition first, CancellationToken token)
         {
             uint index = first.Index;
             for (MxfBodyPartition? part = first.Next; part is not null; part = part.Next)
@@ -96,6 +97,7 @@ namespace Mediana.Containers.Mxf
                     if (klv.IsContainerItem)
                     {
                         if (part.Next is null) { throw new InvalidDataException("Unexpected essence in the MXF footer."); }
+                        part.Opening = klv;
                         break;
                     }
                     if (klv.IsPartition) { throw new InvalidDataException("The MXF partition chain omits a partition."); }
@@ -104,23 +106,23 @@ namespace Mediana.Containers.Mxf
                 }
             }
 
-            MxfLocalSet[] segments = Indexes(body, index).ToArray();
+            return Indexes(body, index).ToArray();
+        }
+
+        private async ValueTask ScanPartitionsAsync(MxfKlvReader reader, uint body, MxfBodyPartition first,
+            CancellationToken token)
+        {
+            MxfLocalSet[] segments = await ReadPartitionIndexesAsync(reader, body, first, token).ConfigureAwait(false);
             int segment = 0;
             for (MxfBodyPartition? part = first; part?.Next is not null; part = part.Next)
             {
-                MxfIndexedBody? indexed = null;
-                bool firstItem = true;
-                for (long position = part.Position; position < part.End;)
+                long position = part.Position;
+                if (position == part.End) { continue; }
+                MxfIndexedBody? indexed = MxfIndexedBody.Create(segments, ref segment, part, position);
+                MxfKlvHeader klv = part.Opening;
+                while (true)
                 {
                     token.ThrowIfCancellationRequested();
-                    MxfKlvHeader klv = position == first.Position
-                        ? opening : await reader.ReadHeaderAsync(position, part.End, token).ConfigureAwait(false);
-                    if (klv.IsPartition) { throw new InvalidDataException("The MXF partition chain omits a partition."); }
-                    if (firstItem && klv.IsContainerItem)
-                    {
-                        indexed = MxfIndexedBody.Create(segments, ref segment, part, position);
-                        firstItem = false;
-                    }
                     if (klv.IsEssence)
                     {
                         PagedIndex<MxfExtent>? extents = klv.Size == 0 ? null : AddElement(body, klv);
@@ -138,6 +140,9 @@ namespace Mediana.Containers.Mxf
                         }
                         indexed = null;
                     }
+                    if (position == part.End) { break; }
+                    klv = await reader.ReadHeaderAsync(position, part.End, token).ConfigureAwait(false);
+                    if (klv.IsPartition) { throw new InvalidDataException("The MXF partition chain omits a partition."); }
                 }
             }
         }
