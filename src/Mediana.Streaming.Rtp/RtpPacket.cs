@@ -55,8 +55,27 @@ namespace Mediana.Streaming.Rtp
 
         internal static bool TryGetLayout(ReadOnlySpan<byte> data, out int start, out int end, out int extensionStart)
         {
-            start = 0;
             end = data.Length;
+            if (!TryGetHeader(data, out start, out extensionStart))
+            {
+                return false;
+            }
+            if ((data[0] & 0x20) != 0)
+            {
+                int padding = data[^1];
+                if (padding == 0 || padding > end - start)
+                {
+                    return false;
+                }
+                end -= padding;
+            }
+            return true;
+        }
+
+        internal static bool TryGetHeader(ReadOnlySpan<byte> data, out int start, out int extensionStart)
+        {
+            start = 0;
+            int end = data.Length;
             extensionStart = 0;
             if (data.Length < FixedHeaderBytes || (data[0] >> 6) != 2)
             {
@@ -82,16 +101,6 @@ namespace Mediana.Streaming.Rtp
                 extensionStart = start;
                 start += extensionLength;
             }
-            if ((data[0] & 0x20) != 0)
-            {
-                int padding = data[^1];
-                if (padding == 0 || padding > end - start)
-                {
-                    return false;
-                }
-                end -= padding;
-            }
-
             return true;
         }
     }
