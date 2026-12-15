@@ -113,6 +113,67 @@ with `RtcpPacket.TryRead`, advancing by `packet.Length` after each success.
 See [RFC 3550 sections 6.4 and 6.5](https://www.rfc-editor.org/rfc/rfc3550#section-6.4)
 and [RFC 7022](https://www.rfc-editor.org/rfc/rfc7022).
 
+## RTP loss recovery
+
+For unicast UDP, `RtspReader` requests missing packets when the server offers
+`RTP/AVPF` and Generic NACK for the selected payload type or for `*`.
+A track advertising only `nack pli` allows picture loss indications, which
+do not request individual packets. Interleaved TCP uses reliable delivery.
+
+```csharp
+await using RtspReader camera = await RtspReader.OpenAsync(address, allocator,
+    new RtspReaderOptions
+    {
+        Transport = RtspTransport.UnicastUdp,
+        UdpReorderDelay = TimeSpan.FromMilliseconds(80),
+        UdpNackDelay = TimeSpan.FromMilliseconds(10)
+    }, cancellationToken);
+```
+
+`UdpReorderDelay` bounds the wait for a late original or a repair. The first
+gap starts a timer. After `UdpNackDelay` (by default a quarter of the reorder
+window), a compound receiver report requests the gaps still visible.
+One early report replaces the next regular report. Further early feedback
+waits for a regular report. The reader continues past unresolved gaps when
+the window expires. A NACK delay at least as long as the window disables
+requests. `SendReceiverReports = false` also disables outgoing feedback.
+
+The reader accepts original packets and negotiated RTX on the same media
+port. The RTX payload mapping must specify the selected payload type in
+`apt` and match its RTP clock. An SDP `ssrc-group:FID` pair identifies the
+repair source. Without that association, a repair for an outstanding request
+establishes the RTX source. `GetReceptionInfo` reports original and RTX wire
+statistics separately in `Reception` and `Retransmission`. A repaired frame
+can therefore coexist with a nonzero loss count on the original source.
+
+### Direct RTP and RTCP
+
+- Use `RtpReorderBuffer.GetPendingNacks` for missing sequences in a reorder
+  queue or `RtcpNack.Pack` for a list in transmission order. Write a Generic
+  NACK with `RtcpFeedback.WriteNack`. Append feedback to a compound report
+  unless the session allows reduced-size RTCP.
+- Call `RtcpPacket.TryGetFeedback` on each packet in a received compound.
+  Check the negotiated feedback type and target source before acting.
+  `LostSequences` iterates the requested sequence numbers across wraparound.
+- Store sent datagrams in a per-source `RtpRetransmissionBuffer` in sending
+  order. The constructor reserves packet storage and index capacity against
+  the allocator. `Store` copies a transient datagram so the sender can reuse
+  its output buffer. For exact-length arrays that stay immutable, use
+  `ForImmutablePackets`, `StoreImmutable` and `ClaimImmutable` for direct
+  resending. A claim keeps the returned array alive independently of eviction.
+- `Write` copies the original datagram to the destination. With a separate
+  `RtpPacketWriter` for RTX, it wraps a plaintext original using the RTX
+  sequence space. Protect the new packet after wrapping when transport
+  protection is required. Both paths enforce retention, the minimum retry
+  interval and a byte budget replenished by outgoing media.
+- `WritePictureLossIndication` and `WriteFullIntraRequest` support explicit
+  picture feedback. A FIR may target multiple senders. Use the same command
+  sequence number for repeats. The caller controls the encoder response.
+
+See [RFC 4585](https://www.rfc-editor.org/rfc/rfc4585),
+[RFC 4588](https://www.rfc-editor.org/rfc/rfc4588) and
+[RFC 5104](https://www.rfc-editor.org/rfc/rfc5104#section-4.3.1).
+
 ## Linear PCM over RTP and RTSP
 
 `RtspReader` accepts L16 over interleaved TCP and unicast UDP. Static RTP/AVP
