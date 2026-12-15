@@ -155,6 +155,24 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task DropFrameTimecodeDoesNotRoundTheSoundSampleClock()
+        {
+            await using TrackingRandomAccessSource source = new(await File.ReadAllBytesAsync(PathOf("tc.mxf")));
+            await using IContainerReader reader = await new MxfReaderFactory().OpenAsync(source, new(1 << 20));
+            Assert.Equal("01:01:00;02", Assert.Single(Assert.Single(reader.Info.Tags!, tag => tag.Name == "timecode").Values));
+            Assert.Equal(new TimeBase(1001, 30000), reader.Streams[0].TimeBase);
+            IIndexedPacketTimingReader index = Assert.IsAssignableFrom<IIndexedPacketTimingReader>(reader);
+            int reads = source.Reads.Count;
+            TimeBase pcm = new(1, 48000);
+            Assert.Equal(new MediaDuration(1602, pcm), index.GetPacketTiming(1, 0).Duration);
+            Assert.Equal(new MediaDuration(1601, pcm), index.GetPacketTiming(1, 1).Duration);
+            Assert.Equal(new MediaTimestamp(3203, pcm), index.GetPacketTiming(1, 2).PresentationTime);
+            Assert.Equal(new MediaDuration(1602, pcm), index.GetPacketTiming(1, 2).Duration);
+            Assert.Equal(1, index.FindSeekPoint(1, new(3202, pcm), 3)?.PacketIndex);
+            Assert.Equal(reads, source.Reads.Count);
+        }
+
+        [Fact]
         public async Task D10SoundExposesSelectedChannelsAndUnalignedRangesAsPcm()
         {
             await using TrackingRandomAccessSource source = new(await InflateAsync("d10.mxf.gz"));

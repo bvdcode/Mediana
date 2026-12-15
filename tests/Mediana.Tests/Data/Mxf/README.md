@@ -1,6 +1,6 @@
 # MXF regression inputs
 
-FFmpeg 6.1.1 created these files from generated images and audio. All video
+FFmpeg 6.1.1 created these files from generated images and audio. Except for the 30000/1001 drop-frame timecode test, video
 timestamps below use 25 edit units per second. The H.264 material has B
 pictures with zero index temporal offsets. The MPEG-2 track has B pictures
 with signed offsets and multiple GOPs. The sound-only clip contains three
@@ -11,6 +11,7 @@ ffmpeg -f lavfi -i testsrc2=size=96x64:rate=25:duration=1 -f lavfi -i sine=frequ
 ffmpeg -f lavfi -i testsrc2=size=96x64:rate=25:duration=1 -map 0:v -threads 1 -g 10 -bf 2 -sc_threshold 0 -pix_fmt yuv420p -fflags +bitexact -flags:v +bitexact -c:v mpeg2video -q:v 4 -f mxf_opatom mpeg.mxf
 ffmpeg -f lavfi -i sine=frequency=718:sample_rate=48000:duration=0.11 -c:a pcm_s24le -fflags +bitexact -f mxf_opatom pcm.mxf
 ffmpeg -f lavfi -i color=black:size=720x576:rate=25:duration=0.04 -f lavfi -i sine=frequency=777:sample_rate=48000:duration=0.04 -c:v mpeg2video -g 1 -pix_fmt yuv422p -b:v 30000k -minrate 30000k -maxrate 30000k -bufsize 1200000 -rc_init_occupancy 1200000 -threads 2 -flags +ildct+low_delay -intra_vlc 1 -non_linear_quant 1 -qmax 28 -c:a pcm_s16le -ar 48000 -ac 2 -f mxf_d10 -fflags +bitexact d10.mxf
+ffmpeg -f lavfi -i testsrc2=size=96x64:rate=30000/1001:duration=0.1 -f lavfi -i sine=frequency=2300:sample_rate=48000:duration=0.1 -c:v mpeg2video -g 1 -threads 1 -c:a pcm_s24le -timecode '01:01:00;02' -fflags +bitexact -f mxf tc.mxf
 gzip -n d10.mxf
 ffmpeg -v error -threads 1 -i mpeg.mxf -map 0:v -fps_mode passthrough -f rawvideo - | gzip -n >mpeg.yuv.gz
 ffmpeg -v error -threads 1 -i av.mxf -map 0:v -vf setpts=N -fps_mode passthrough -f rawvideo - | sha256sum

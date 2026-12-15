@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 
 namespace Mediana.Containers.Mxf
@@ -8,7 +9,7 @@ namespace Mediana.Containers.Mxf
     internal record MxfTrackSource(MxfLocalSet Descriptor, TimeBase Clock, MediaDuration? Declared,
         uint TrackNumber, PagedIndex<MxfExtent> Elements, IReadOnlyList<MxfLocalSet> Indexes)
     {
-        internal static IEnumerable<MxfTrackSource> Read(MxfDirectory directory)
+        internal static IEnumerable<MxfTrackSource> Read(MxfDirectory directory, List<MediaTag> tags)
         {
             MxfLocalSet material = directory.Sets.FirstOrDefault(set => set.Kind == 0x36)
                 ?? throw new InvalidDataException("No MXF material package.");
@@ -21,6 +22,7 @@ namespace Mediana.Containers.Mxf
                 Guid[] components = sequence.References(0x1001).ToArray();
                 if (components.Length == 0) { continue; }
                 MxfLocalSet clip = directory.Resolve(components[0]);
+                if (clip.Kind == 0x14 && MxfTimecode.Read(clip) is { } timecode) { tags.Add(timecode); }
                 if (clip.Kind != 0x11) { continue; }
                 string package = clip.Package(0x1101);
                 MxfLocalSet? container = directory.Sets.FirstOrDefault(set =>
