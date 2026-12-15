@@ -151,6 +151,61 @@ namespace Mediana.Tests
             VerifyDirection(picture, ref context, 7, field ? 3 : 6, field, false);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void UniformBlockKeepsIndependentMotionAndResidualsOnBothBorders(bool field)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, MbAdaptiveFrameField = true };
+            MediaBufferAllocator allocator = new(256 * 1024);
+            using H264Picture picture = new(sequence, allocator, H264SliceKind.B);
+            using H264Picture past = new(sequence, allocator, H264SliceKind.I);
+            using H264Picture future = new(sequence, allocator, H264SliceKind.I);
+            picture.CaptureReferences(0, [new(past, 0, new(0, 1))], [new(future, 1, new(2, 3))]);
+            for (int pair = 0; pair < 8; pair += 2)
+            {
+                picture.Grid.SetFieldPair(pair, field);
+            }
+            picture.Modes.Fill(H264Picture.InterMode);
+            picture.ReferenceIndices(H264ReferenceList.L0).Clear();
+            picture.ReferenceIndices(H264ReferenceList.L1).Clear();
+            picture.MotionX(H264ReferenceList.L0).Fill(7);
+            picture.MotionY(H264ReferenceList.L1).Fill(-5);
+            H264DeblockingContext context = new(picture, null, null);
+            int top = field ? 2 : 3;
+            Span<byte> strengths = stackalloc byte[32];
+            for (int lane = 0; lane < 4; lane++)
+            {
+                int leftSample = picture.BlockIndex(0, 12, 32 + lane * 4);
+                picture.MotionY(H264ReferenceList.L1)[leftSample] = -1;
+                picture.Counts(0)[picture.BlockIndex(0, 16 + lane * 4, field ? 12 : 28)] = 1;
+                context.FillAdaptiveStrengths(6, 4, top, 16, 32, field, 4, strengths[..16], strengths[16..]);
+                for (int segment = 0; segment < 16; segment++)
+                {
+                    Assert.Equal(segment == lane ? 1 : 0, strengths[segment]);
+                    Assert.Equal(segment == lane ? 2 : 0, strengths[16 + segment]);
+                }
+                picture.MotionY(H264ReferenceList.L1)[leftSample] = -5;
+                picture.Counts(0).Clear();
+            }
+        }
+
+        [Fact]
+        public void UniformInteriorWithoutNeighboursStillRejectsMissingReferences()
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 1, HeightInMapUnits = 1, MbAdaptiveFrameField = true };
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(64 * 1024), H264SliceKind.P);
+            picture.Grid.SetFieldPair(0, false);
+            picture.Modes.Fill(H264Picture.InterMode);
+            picture.ReferenceIndices(H264ReferenceList.L0).Clear();
+            picture.CaptureReferences(0, [], []);
+            Assert.Throws<InvalidDataException>(() =>
+            {
+                H264DeblockingContext context = new(picture, null, null);
+                context.FillAdaptiveStrengths(0, -1, -1, 0, 0, false, 4, stackalloc byte[16], stackalloc byte[16]);
+            });
+        }
+
         private static void VerifyDirection(H264Picture picture, ref H264DeblockingContext context, int current, int previous, bool field, bool vertical)
         {
             (int x, int y) = picture.Grid.Position(current);
