@@ -45,6 +45,7 @@ namespace Mediana.Execution
             {
                 VideoFormat = original.VideoFormat,
                 VideoDimensions = original.VideoDimensions,
+                DefaultFrameDuration = original.DefaultFrameDuration,
                 CodecFourCc = original.CodecFourCc,
                 PresentationOrigin = original.PresentationOrigin
             };
