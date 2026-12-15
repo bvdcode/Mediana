@@ -52,6 +52,7 @@ namespace Mediana.Streaming.Rtsp
                 {
                     await socket.client.ConnectAsync(peer, port, cancellationToken).ConfigureAwait(false);
                 }
+                socket.client.NoDelay = true;
                 socket.Stream = socket.client.GetStream();
                 if (tls is not null)
                 {
