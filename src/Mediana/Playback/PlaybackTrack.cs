@@ -7,7 +7,7 @@ using Mediana.Core.Timing;
 namespace Mediana
 {
     internal abstract class PlaybackTrack<TFrame>(EncodedStreamInfo stream, MediaTimeRange? range,
-        DecodedFrameReader<TFrame> pipeline) : IDisposable where TFrame : class, IDisposable
+        DecodedFrameReader<TFrame> pipeline) : IPlaybackTrack where TFrame : class, IDisposable
     {
         private MediaTimestamp? minimum = range?.Start;
         private MediaTimestamp? previous;

@@ -16,7 +16,7 @@ namespace Mediana
         private readonly ContainerSession container;
         private readonly MediaReadBudget budget;
         private readonly PlaybackOptions options;
-        private readonly PlaybackVideoTrack? video;
+        private PlaybackVideoTrack? video;
         private IPlaybackAudio? audio;
         private bool disposed;
         private bool faulted;
@@ -131,63 +131,6 @@ namespace Mediana
                     await video.PrepareAsync(token).ConfigureAwait(false);
                 }
             }
-        }
-
-        /// <summary>Switches to another indexed audio stream at the current position. Null mutes audio when video is selected.
-        /// Discard queued audio at the device before switching. The original playback origin stays fixed.</summary>
-        public ValueTask SelectAudioStreamAsync(int? streamIndex, CancellationToken cancellationToken = default) =>
-            SelectAudioAsync(streamIndex, null, cancellationToken);
-
-        /// <summary>Switches to two same-rate mono streams at the current position.
-        /// The callback receives interleaved float32 stereo under the left stream index.</summary>
-        public ValueTask SelectStereoAudioAsync(int leftStreamIndex, int rightStreamIndex, CancellationToken cancellationToken = default) =>
-            SelectAudioAsync(leftStreamIndex, rightStreamIndex, cancellationToken);
-
-        private async ValueTask SelectAudioAsync(int? streamIndex, int? rightIndex, CancellationToken cancellationToken)
-        {
-            Enter();
-            try
-            {
-                RequireActive();
-                cancellationToken.ThrowIfCancellationRequested();
-                if (audio?.Stream.StreamIndex == streamIndex && audio?.RightStream?.StreamIndex == rightIndex) { return; }
-                if (!container.CanReadPacketsAt) { throw new NotSupportedException("Audio switching requires an indexed reader."); }
-                if (streamIndex is null && video is null) { throw new InvalidOperationException("Cannot mute the only playback track."); }
-                IPlaybackAudio? replacement = null;
-                try
-                {
-                    if (streamIndex is int index)
-                    {
-                        EncodedStreamInfo stream = MediaEngine.SelectPlaybackStream(container, MediaKind.Audio, index)!;
-                        replacement = engine.OpenPlaybackAudio(container, stream, rightIndex, budget, cancellationToken);
-                        if (!replacement.CanSeek) { throw new NotSupportedException("The selected audio stream cannot seek."); }
-                    }
-                    if (Origin is null)
-                    {
-                        faulted = true;
-                        await PrepareAsync(cancellationToken).ConfigureAwait(false);
-                        faulted = false;
-                    }
-                    if (replacement is not null && Origin is MediaTimestamp origin)
-                    {
-                        MediaTimestamp target = PlaybackClock.Add(origin, new MediaDuration(Position.Ticks, TimeBase.TimeSpanTicks));
-                        await replacement.SeekAsync(target, cancellationToken).ConfigureAwait(false);
-                        if (rightIndex.HasValue)
-                        {
-                            await replacement.PrepareAsync(cancellationToken).ConfigureAwait(false);
-                        }
-                    }
-                    faulted = true;
-                    audio?.Dispose();
-                    audio = replacement;
-                    replacement = null;
-                    Duration = (video?.EndKnown ?? true) && (audio?.EndKnown ?? true) ? GetDuration() : null;
-                    HasEnded = Duration is TimeSpan length && Position >= length;
-                    faulted = false;
-                }
-                finally { replacement?.Dispose(); }
-            }
-            finally { Exit(); }
         }
 
         private async ValueTask PrepareAsync(CancellationToken token)

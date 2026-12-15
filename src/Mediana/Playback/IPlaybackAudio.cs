@@ -3,22 +3,12 @@
 
 using Mediana.Core;
 using Mediana.Core.Audio;
-using Mediana.Core.Timing;
 
 namespace Mediana
 {
-    internal interface IPlaybackAudio : IDisposable
+    internal interface IPlaybackAudio : IPlaybackTrack
     {
-        EncodedStreamInfo Stream { get; }
         EncodedStreamInfo? RightStream { get; }
-        bool CanSeek { get; }
-        MediaTimestamp? Start { get; }
-        MediaTimestamp? End { get; }
-        bool EndKnown { get; }
-        TimeSpan? Next { get; }
-        ValueTask PrepareAsync(CancellationToken token);
         AudioFrame Take(CancellationToken token);
-        ValueTask SeekAsync(MediaTimestamp target, CancellationToken token);
-        void Finish();
     }
 }

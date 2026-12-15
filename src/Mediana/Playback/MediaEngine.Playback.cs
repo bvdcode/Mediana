@@ -63,10 +63,7 @@ namespace Mediana
             {
                 if (video is not null)
                 {
-                    MediaTimeRange? range = owner.GetPresentationRange(video.StreamIndex, token);
-                    MediaDecodePipeline<VideoFrame> pipeline = CreateTrackDecoder(video, decoders, owner.Reader, owner.Allocator, budget);
-                    pictures = new(video, range, DecodedFrameReader<VideoFrame>.Create(pipeline, budget,
-                        owner.Options.AlignVideoToFirstFrame ? range : null));
+                    pictures = OpenPlaybackVideo(owner, video, budget, token);
                 }
                 if (audio is not null)
                 {
@@ -85,6 +82,15 @@ namespace Mediana
                 MediaResourceCleanup.DisposeAll(new IDisposable?[] { pictures, sound }.OfType<IDisposable>(), error);
                 throw;
             }
+        }
+
+        internal PlaybackVideoTrack OpenPlaybackVideo(ContainerSession owner, EncodedStreamInfo stream,
+            MediaReadBudget budget, CancellationToken token)
+        {
+            MediaTimeRange? range = owner.GetPresentationRange(stream.StreamIndex, token);
+            MediaDecodePipeline<VideoFrame> pipeline = CreateTrackDecoder(stream, decoders, owner.Reader, owner.Allocator, budget);
+            return new(stream, range, DecodedFrameReader<VideoFrame>.Create(pipeline, budget,
+                owner.Options.AlignVideoToFirstFrame ? range : null));
         }
 
         internal IPlaybackAudio OpenPlaybackAudio(ContainerSession owner, EncodedStreamInfo stream, int? rightIndex,
