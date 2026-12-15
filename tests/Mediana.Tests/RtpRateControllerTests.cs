@@ -85,6 +85,25 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void RapidQueueGrowthReducesTheTargetBeforeTheNormalInterval()
+        {
+            using RtpRateController sender = new(60000, 1600000, 2500000, 128, new(8192));
+            sender.RecordSent(0, 1000, TimeSpan.Zero);
+            Assert.False(sender.TryUpdate(Report([RtcpTransportStatus.WithDelta(0, 0)]),
+                TimeSpan.FromMilliseconds(50), out _));
+            RtcpTransportStatus[] burst = new RtcpTransportStatus[12];
+            for (ushort i = 1; i <= burst.Length; ++i)
+            {
+                sender.RecordSent(i, 1000, TimeSpan.FromMilliseconds(5 * i));
+                burst[i - 1] = RtcpTransportStatus.WithDelta(i, 40);
+            }
+            Assert.True(sender.TryUpdate(Report(burst), TimeSpan.FromMilliseconds(170), out RtpRateEstimate estimate));
+            Assert.Equal(800000, estimate.DeliveryBitRate);
+            Assert.Equal(680000, estimate.TargetBitRate);
+            Assert.Equal(TimeSpan.FromMilliseconds(60), estimate.QueueGrowth);
+        }
+
+        [Fact]
         public void ReorderingCountsAllDeliveredBytesEvenWhenTransitSamplesAreOutOfOrder()
         {
             using RtpRateController sender = new(10000, 800000, 1600000, 6, new(2048));

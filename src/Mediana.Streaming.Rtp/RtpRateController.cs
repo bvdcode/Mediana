@@ -35,7 +35,7 @@ namespace Mediana.Streaming.Rtp
         public int TargetBitRate => Volatile.Read(ref target);
 
         /// <summary>Rates in bits per second. History covers transport numbers including gaps.
-        /// The default update interval is half a second.</summary>
+        /// The default update interval is half a second. Rapid queue growth can trigger an earlier reduction.</summary>
         public RtpRateController(int minimumBitRate, int initialBitRate, int maximumBitRate,
             int historyPackets, MediaBufferAllocator allocator, TimeSpan? updateInterval = null)
         {
@@ -96,6 +96,7 @@ namespace Mediana.Streaming.Rtp
             {
                 Span<RtpSentPacket> packets = Packets;
                 ArgumentOutOfRangeException.ThrowIfLessThan(receivedAt.Ticks, lastFeedback, nameof(receivedAt));
+                bool newTime = receivedAt.Ticks > lastFeedback;
                 lastFeedback = receivedAt.Ticks;
                 if (highest < 0 || report.StatusCount == 0)
                 {
@@ -103,12 +104,22 @@ namespace Mediana.Streaming.Rtp
                 }
                 RecordFeedback(report, packets);
                 long elapsed = receivedAt.Ticks - started;
-                if (elapsed < interval.Ticks || (window.Received == 0 && window.Lost == 0))
+                if (window.Received == 0 && window.Lost == 0)
                 {
                     return false;
                 }
-                TimeSpan? growth = window.Finish();
-                estimate = new(target, window.DeliveryBitRate, growth, window.Received, window.Lost);
+                if (elapsed >= interval.Ticks)
+                {
+                    estimate = new(target, window.DeliveryBitRate, window.Finish(), window.Received, window.Lost);
+                }
+                else if (newTime && window.TryMeasureRapidGrowth(target, out int delivery, out TimeSpan growth))
+                {
+                    estimate = new(target, delivery, growth, window.Received, window.Lost);
+                }
+                else
+                {
+                    return false;
+                }
                 int next = SelectRate(estimate, elapsed);
                 if (next < target)
                 {

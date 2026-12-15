@@ -9,6 +9,8 @@ namespace Mediana.Streaming.Rtp
         private const long ArrivalTicks = 250 * TimeSpan.TicksPerMicrosecond;
         private const double ConfidenceFactor = 3;
         private const int MinimumGroups = 4;
+        private const long ProbeTicks = 100 * TimeSpan.TicksPerMillisecond;
+        private const double RapidGrowthFraction = 0.30;
         private long firstSent;
         private uint firstArrival;
         private long groupStart;
@@ -25,6 +27,10 @@ namespace Mediana.Streaming.Rtp
         private double sumSquares;
         private double sumDelaySquares;
         private double sumProducts;
+        private long probeArrival;
+        private long probeSent;
+        private long probeBytes;
+        private int probeGroups;
 
         public long Received { get; private set; }
         public long Lost { get; private set; }
@@ -86,8 +92,37 @@ namespace Mediana.Streaming.Rtp
         }
 
         public int? DeliveryBitRate => latest > earliest
-            ? (int)Math.Min(int.MaxValue, (deliveredBytes - firstBytes) * (8.0 * TimeSpan.TicksPerSecond) / (latest - earliest))
+            ? DeliveryRate(deliveredBytes - firstBytes, latest - earliest)
             : null;
+
+        private static int DeliveryRate(long bytes, long ticks) =>
+            (int)Math.Min(int.MaxValue, bytes * (8.0 * TimeSpan.TicksPerSecond) / ticks);
+
+        /// <summary>Track a short interval between feedback messages to detect a sudden
+        /// capacity drop even when the full window includes a faster part of the path.</summary>
+        public bool TryMeasureRapidGrowth(int target, out int delivery, out TimeSpan growth)
+        {
+            delivery = 0;
+            growth = default;
+            long elapsed = latestArrival - probeArrival;
+            if (!started || (probeBytes != 0 && elapsed < ProbeTicks))
+            {
+                return false;
+            }
+            long change = elapsed - (latestSent - probeSent);
+            bool measured = probeBytes != 0 && groups - probeGroups >= MinimumGroups &&
+                change >= RapidGrowthFraction * elapsed;
+            if (measured)
+            {
+                delivery = DeliveryRate(deliveredBytes - probeBytes, elapsed);
+                growth = TimeSpan.FromTicks(change);
+            }
+            probeArrival = latestArrival;
+            probeSent = latestSent;
+            probeBytes = deliveredBytes;
+            probeGroups = groups;
+            return measured && delivery < target * (1 - RapidGrowthFraction);
+        }
 
         /// <summary>Least-squares change in transit time across packet groups. Ignore slopes
         /// within the estimated noise of the fit or less than a single pacing group.</summary>
