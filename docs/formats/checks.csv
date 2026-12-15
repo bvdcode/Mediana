@@ -890,9 +890,9 @@ dash-dynamic,read,planned,planned,planned,planned,planned,planned,
 dash-dynamic,write,planned,planned,planned,planned,planned,planned,
 cmaf,read,planned,planned,planned,planned,planned,planned,
 cmaf,write,planned,planned,planned,planned,planned,planned,
-rtp-rtcp,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtpDepacketizerTests.cs;../../tests/Mediana.Tests/RtpAacTests.cs;../../tests/Mediana.Tests/RtpJpegTests.cs;../../tests/Mediana.Tests/RtpVp8Tests.cs
-rtp-rtcp,write,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/RtpVp8Tests.cs;../live-media.md
-rtsp,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtspReaderTests.cs;../../tests/Mediana.Tests/RtspVp8Tests.cs
+rtp-rtcp,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtpDepacketizerTests.cs;../../tests/Mediana.Tests/RtpAacTests.cs;../../tests/Mediana.Tests/RtpJpegTests.cs;../../tests/Mediana.Tests/RtpVp8Tests.cs;../../tests/Mediana.Tests/RtcpPacketTests.cs;../../tests/Mediana.Tests/RtcpReceptionStatisticsTests.cs;../../tests/Mediana.Tests/RtpJpegPacketizerTests.cs
+rtp-rtcp,write,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtpVp8Tests.cs;../live-media.md;../../tests/Mediana.Tests/RtcpPacketTests.cs;../../tests/Mediana.Tests/RtcpReceptionStatisticsTests.cs;../../tests/Mediana.Tests/RtpJpegPacketizerTests.cs
+rtsp,read,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/RtspReaderTests.cs;../../tests/Mediana.Tests/RtspVp8Tests.cs;../../tests/Mediana.Tests/RtspRtcpTests.cs
 rtsp,write,planned,planned,planned,planned,planned,planned,
 rtmp,read,planned,planned,planned,planned,planned,planned,
 rtmp,write,planned,planned,planned,planned,planned,planned,

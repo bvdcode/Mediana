@@ -58,6 +58,61 @@ of asynchronous reads for timeouts to interrupt stalled input.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
 
+## RTCP reports and sender clocks
+
+`RtspReader` tracks each selected RTP source and sends compound receiver
+reports over the negotiated RTCP port or interleaved channel. The reports
+use a random canonical name shared by tracks in one presentation. Set
+`RtspReaderOptions.SendReceiverReports` to `false` for passive reception.
+Local statistics and incoming sender reports remain available in that mode.
+
+```csharp
+using Mediana.Core;
+using Mediana.Streaming.Rtsp;
+
+await using RtspReader reader = await RtspReader.OpenAsync(address, allocator,
+    cancellationToken: cancellationToken);
+while (await reader.ReadPacketAsync(cancellationToken) is MediaPacket packet)
+{
+    using (packet)
+    {
+        if (reader.GetReceptionInfo(packet.StreamIndex) is { } info &&
+            packet.PresentationTime is { } pts &&
+            info.TryGetNtpTimestamp(pts, out ulong ntp))
+        {
+            ObserveClock(packet.StreamIndex, info.CanonicalName, ntp, info.Reception);
+        }
+        Consume(packet);
+    }
+}
+```
+
+A snapshot leaves the reporting interval open. The cumulative loss counter
+includes duplicates and late arrivals, so it can be negative. Jitter measures
+the variation in arrival times at the reader in RTP clock ticks, before UDP
+reordering. A sender report associates one RTP timestamp with the sender's
+64-bit NTP clock (32 bits of seconds and 32 fractional bits). With a common
+sender clock, audio and video can be compared even when their RTP rates and
+origins differ. Use timestamps within half a wrap of the latest report.
+A missing or zero reference clock makes `TryGetNtpTimestamp` return false.
+Packet timestamps and playback scheduling remain unchanged.
+
+For direct RTP use, call `RtcpReceptionStatistics.RecordPacket` for each
+arrival from the selected SSRC in arrival order, including duplicates.
+Scale the local monotonic time to the RTP clock rate. Pass matching sender
+reports to `RecordSenderReport`. At each reporting interval,
+`TryTakeReport` returns a reception block if any packets arrived.
+`RtcpPackets.WriteReceiverReport` accepts an empty span for a quiet interval.
+
+A sender can capture its emitted payload counters with
+`RtpPacketWriter.CreateSenderReport(ntpTimestamp, rtpTimestamp)`. Supply clock
+readings for the same instant. `RtcpPackets.WriteSenderReport` writes that
+report and an SDES canonical name to a caller-owned buffer. Both writers
+accept up to 31 reception blocks per report. Iterate a compound datagram
+with `RtcpPacket.TryRead`, advancing by `packet.Length` after each success.
+See [RFC 3550 sections 6.4 and 6.5](https://www.rfc-editor.org/rfc/rfc3550#section-6.4)
+and [RFC 7022](https://www.rfc-editor.org/rfc/rfc7022).
+
 ## Linear PCM over RTP and RTSP
 
 `RtspReader` accepts L16 over interleaved TCP and unicast UDP. Static RTP/AVP
