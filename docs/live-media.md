@@ -138,8 +138,48 @@ packet. An undersized buffer can be retried with more space without consuming
 a sequence number.
 
 The same writer accepts `RtpHevcPacketizer`, `RtpVp8Packetizer`,
-`RtpVp9Packetizer` and `RtpAv1Packetizer`. For an already prepared payload, use `WritePacket`
-with the appropriate RTP clock and marker bit for the negotiated codec.
+`RtpVp9Packetizer`, `RtpAv1Packetizer` and `RtpJpegPacketizer`. For an already
+prepared payload, use `WritePacket` with the appropriate RTP clock and marker
+bit for the negotiated codec.
+
+## Motion JPEG over RTP and RTSP
+
+For [RFC 2435](https://www.rfc-editor.org/rfc/rfc2435.html), use a
+`JPEG/90000` track (static RTP/AVP payload type 26). Pass one complete
+picture from `MjpegEncoderFactory` or another sequential JPEG encoder.
+Reuse the writer across pictures and the datagram buffer across packets.
+
+```csharp
+RtpPacketWriter writer = new(26, ssrc, initialSequence);
+byte[] datagram = new byte[1200];
+
+void SendJpeg(ReadOnlySpan<byte> jpeg, uint timestamp90k)
+{
+    RtpJpegPacketizer picture = new(jpeg);
+    while (writer.TryWriteVideo(ref picture, timestamp90k, datagram, out int length))
+    {
+        SendDatagram(datagram.AsSpan(0, length));
+    }
+}
+```
+
+Types 0 and 1 carry 8-bit YCbCr 4:2:2 and 4:2:0 with standard Huffman
+coding in one interleaved scan. Leave `OptimizeHuffmanTables` disabled.
+Types 64 and 65 also carry a restart interval. The sender includes both
+quantization tables in the first packet of each picture (Q=255). It copies
+the compressed scan directly. Application metadata, including EXIF rotation
+and ICC profiles, does not travel in these payloads. Use separate storage
+for the input and output. Discard a failed picture and advance the timestamp
+before sending its successor.
+
+The payload signals dimensions in eight-pixel blocks up to 2040 pixels per
+axis. To preserve partial blocks, signal the exact `Width` and `Height` of
+the packetizer through SDP or `RtpPayloadDescription`. The receiver uses
+those dimensions when both match the transmitted block counts.
+
+For ordered RTP use `RtpJpegDepacketizerFactory` with `RtpTrackReceiver`.
+For an RTSP camera use `RtspReader`. Register `MjpegDecoderFactory` for
+playback. Each intact picture is independently decodable after packet loss.
 
 ## HEVC over RTP and RTSP
 

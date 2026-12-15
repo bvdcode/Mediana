@@ -11,6 +11,7 @@ using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.IO;
+using Mediana.Streaming.Rtp;
 
 namespace Mediana.Tests
 {
@@ -100,6 +101,61 @@ namespace Mediana.Tests
                     Assert.Equal(sourceFrame.Format.Height, decoded.Format.Height);
                 }
                 Assert.Null(await reader.ReadPacketAsync());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(VideoChromaSampling.Sampling420)]
+        [InlineData(VideoChromaSampling.Sampling422)]
+        public void MotionJpegOverRtpRecoversOnThePictureFollowingPacketLoss(VideoChromaSampling sampling)
+        {
+            MediaBufferAllocator allocator = new(2 * 1024 * 1024);
+            using (VideoFrame source = CreateFrame(sampling, allocator))
+            {
+                TimeBase clock = new(1, 90000);
+                JpegEncodingOptions settings = new() { ChromaSampling = sampling, Quality = 87 };
+                using IMediaEncoder<VideoFrame> encoder = new MjpegEncoderFactory(settings).Create(source.Format, clock, allocator);
+                RtpPayloadDescription payload = new(26, MediaKind.Video, "JPEG", 90000, 1)
+                {
+                    Width = source.Format.Width,
+                    Height = source.Format.Height
+                };
+                RtpPacketWriter writer = new(26, 45, 65533);
+                using RtpTrackReceiver receiver = new(26, new RtpJpegDepacketizerFactory().Create(payload, 0, allocator)!);
+                using IMediaCodec<MediaPacket, VideoFrame> decoder = new MjpegDecoderFactory().Create(receiver.Stream, allocator);
+                byte[] buffer = new byte[1200];
+                for (int index = 0; index < 3; index++)
+                {
+                    int time = index * 3003;
+                    using VideoFrame input = source.WithTiming(new(time, clock), new(3003, clock));
+                    Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(input));
+                    using MediaPacket encoded = encoder.Receive().Value;
+                    RtpJpegPacketizer sender = new(encoded.Data.Span);
+                    int fragment = 0;
+                    while (writer.TryWriteVideo(ref sender, (uint)time, buffer, out int size))
+                    {
+                        fragment++;
+                        if (index == 1 && fragment == 2)
+                        {
+                            continue;
+                        }
+                        Assert.True(RtpPacket.TryParse(buffer.AsMemory(0, size), out RtpPacket packet));
+                        Assert.True(receiver.Push(packet));
+                    }
+                    Assert.True(fragment > 2);
+                    if (index == 1)
+                    {
+                        Assert.Null(receiver.Read());
+                        continue;
+                    }
+                    using MediaPacket received = Assert.IsType<MediaPacket>(receiver.Read());
+                    Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(received));
+                    using VideoFrame decoded = decoder.Receive().Value;
+                    Assert.Equal(input.Timestamp, decoded.Timestamp);
+                    Assert.Equal(input.Format.Width, decoded.Format.Width);
+                    Assert.Equal(input.Format.Height, decoded.Format.Height);
+                }
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
