@@ -67,7 +67,7 @@ namespace Mediana
                     ? await factory.OpenAsync(replay, allocator, cancellationToken).ConfigureAwait(false)
                     : await factory.OpenSelectedAsync(replay, allocator, selection, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                ContainerSession session = new(reader, replay, allocator, options);
+                ContainerSession session = new(reader, replay, allocator, options, selection is null ? factory : null);
                 transferred = true;
                 return session;
             }

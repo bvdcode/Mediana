@@ -22,7 +22,8 @@ namespace Mediana.IO
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentOutOfRangeException.ThrowIfNegative(offset);
-            if (source.Length is long length)
+            Length = source.Length;
+            if (Length is long length)
             {
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, length);
             }
@@ -31,7 +32,16 @@ namespace Mediana.IO
             position = offset;
         }
 
-        public long? Length => source.Length;
+        /// <summary>Length known when this cursor opened. An unknown-length pass stays sequential
+        /// even if the producer finishes while it is being read.</summary>
+        public long? Length { get; }
+
+        /// <summary>Returns this cursor to the source origin without changing the source cursor.</summary>
+        public void Rewind()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            position = 0;
+        }
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination,
             CancellationToken cancellationToken = default)
