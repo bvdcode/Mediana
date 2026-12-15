@@ -28,7 +28,7 @@ namespace Mediana
 
         public ValueTask PrepareAsync(CancellationToken token) => PrepareAsync(null, token);
 
-        protected async ValueTask PrepareAsync(MediaTimestamp? firstStart, CancellationToken token)
+        protected async ValueTask PrepareAsync(TimeSpan? firstStart, CancellationToken token)
         {
             while (pending is null && !ended)
             {
@@ -63,7 +63,7 @@ namespace Mediana
                     }
                     MediaTimestamp first = minimum is MediaTimestamp from && start.CompareTo(from) < 0 ? from : start;
                     MediaTimestamp after = range is MediaTimeRange until && end.CompareTo(until.End) > 0 ? until.End : end;
-                    if (first.CompareTo(after) >= 0 || firstStart is MediaTimestamp required && first.CompareTo(required) < 0)
+                    if (first.CompareTo(after) >= 0 || firstStart is TimeSpan required && PlaybackClock.At(first) < required)
                     {
                         continue;
                     }

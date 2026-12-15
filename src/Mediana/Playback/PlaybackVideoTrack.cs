@@ -10,15 +10,16 @@ namespace Mediana
     internal class PlaybackVideoTrack(EncodedStreamInfo stream, MediaTimeRange? range,
         DecodedFrameReader<VideoFrame> pipeline) : PlaybackTrack<VideoFrame>(stream, range, pipeline)
     {
-        public async ValueTask PrepareSelectionAsync(MediaTimestamp target, MediaTimestamp origin,
+        public async ValueTask PrepareSelectionAsync(TimeSpan time, MediaTimestamp origin,
             PlaybackFrameSelection selection, CancellationToken token)
         {
-            MediaTimestamp? firstStart = selection switch
+            TimeSpan? firstStart = selection switch
             {
-                PlaybackFrameSelection.AtOrAfter => target,
+                PlaybackFrameSelection.AtOrAfter => time,
                 PlaybackFrameSelection.PreviousRandomAccess => null,
                 _ => throw new ArgumentOutOfRangeException(nameof(selection))
             };
+            MediaTimestamp target = PlaybackClock.RestartBoundary(time, Stream.TimeBase);
             await RestartAsync(target, origin, token, keepPreroll: firstStart is null).ConfigureAwait(false);
             await PrepareAsync(firstStart, token).ConfigureAwait(false);
         }

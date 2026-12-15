@@ -78,7 +78,7 @@ namespace Mediana
             MediaTimestamp target = PlaybackClock.Add(origin, new MediaDuration(position.Ticks, TimeBase.TimeSpanTicks));
             if (selection is PlaybackFrameSelection mode)
             {
-                await video!.PrepareSelectionAsync(target, origin, mode, token).ConfigureAwait(false);
+                await video!.PrepareSelectionAsync(PlaybackClock.At(origin) + position, origin, mode, token).ConfigureAwait(false);
                 if (video.Pending?.Timestamp is MediaTimestamp selected)
                 {
                     target = selected;

@@ -349,6 +349,7 @@ namespace Mediana.Tests
         }
 
         [Theory]
+        [InlineData(31, PlaybackFrameSelection.AtOrAfter, 3003)]
         [InlineData(170, PlaybackFrameSelection.AtOrAfter, 19515)]
         [InlineData(180, PlaybackFrameSelection.AtOrAfter, 19515)]
         [InlineData(650, PlaybackFrameSelection.AtOrAfter, 60015)]
@@ -364,6 +365,9 @@ namespace Mediana.Tests
             using VideoFrame? picture = await player.SeekFrameAsync(TimeSpan.FromMilliseconds(milliseconds), selection);
             Assert.NotNull(picture);
             Assert.Equal(expected, picture.Timestamp);
+            using VideoFrame? repeated = await player.SeekFrameAsync(player.Position, selection);
+            Assert.NotNull(repeated);
+            Assert.Equal(expected, repeated.Timestamp);
             await using VideoSession reference = await engine.OpenVideoAsync(source, aligned);
             using VideoFrame? sequential = await reference.ReadFrameAtOrAfterAsync(expected);
             Assert.NotNull(sequential);

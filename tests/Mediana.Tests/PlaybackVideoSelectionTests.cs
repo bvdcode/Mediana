@@ -109,6 +109,37 @@ namespace Mediana.Tests
             }
         }
 
+        [Theory]
+        [InlineData(33_333_333, 333_333)]
+        [InlineData(33_333_350, 333_334)]
+        [InlineData(33_333_450, 333_334)]
+        public async Task RoundedPlaybackPositionsPreserveSubTickRestartBoundaries(ulong period, long projectedTicks)
+        {
+            byte[] key = await KeyFrameAsync("altref.webm");
+            byte[] data = MatroskaVideoTestData.Document("V_VP8", period, Block(payload: key),
+                Block(timestamp: 33, payload: key), Block(timestamp: 67, payload: key));
+            await using TrackingRandomAccessSource source = new(data);
+            await using PlaybackSession player = await engine.OpenPlaybackAsync(source);
+            using VideoFrame? second = await player.SeekFrameAsync(TimeSpan.FromMilliseconds(40),
+                PlaybackFrameSelection.PreviousRandomAccess);
+            Assert.NotNull(second);
+            Assert.Equal(new MediaTimestamp((long)period, new(1, 1_000_000_000)), second.Timestamp);
+            Assert.Equal(TimeSpan.FromTicks(projectedTicks), player.Position);
+            foreach (PlaybackFrameSelection selection in new[] { PlaybackFrameSelection.AtOrAfter, PlaybackFrameSelection.PreviousRandomAccess })
+            {
+                using VideoFrame? same = await player.SeekFrameAsync(TimeSpan.FromTicks(projectedTicks), selection);
+                Assert.NotNull(same);
+                Assert.Equal(second.Timestamp, same.Timestamp);
+            }
+            using VideoFrame? previous = await player.SeekFrameAsync(TimeSpan.FromTicks(projectedTicks - 1),
+                PlaybackFrameSelection.PreviousRandomAccess);
+            Assert.NotNull(previous);
+            Assert.Equal(player.Origin, previous.Timestamp);
+            using VideoFrame? next = await player.SeekFrameAsync(TimeSpan.FromTicks(projectedTicks + 1));
+            Assert.NotNull(next);
+            Assert.Equal(new MediaTimestamp(2 * (long)period, new(1, 1_000_000_000)), next.Timestamp);
+        }
+
         private static ValueTask Unexpected(DecodedMediaFrame frame, CancellationToken token) =>
             throw new InvalidOperationException("Unexpected frame.");
 
