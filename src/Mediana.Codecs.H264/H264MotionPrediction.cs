@@ -8,10 +8,17 @@ namespace Mediana.Codecs.H264
         public static (int X, int Y) Predict(H264Picture picture, H264ReferenceList list,
             int x, int y, int width, int height, int reference, int partition)
         {
-            H264MotionSample a = picture.NeighbourMotionAt(list, x, y, x - 1, y);
-            H264MotionSample b = picture.NeighbourMotionAt(list, x, y, x, y - 1);
-            H264MotionSample c = TopRight(picture, list, x, y, width);
-            return Predict(a, b, c, width, height, reference, partition);
+            H264MotionRegion region = H264MotionRegion.Locate(picture, x, y, width, height);
+            return Predict(picture, list, region, reference, partition);
+        }
+
+        internal static (int X, int Y) Predict(H264Picture picture, H264ReferenceList list,
+            scoped in H264MotionRegion region, int reference, int partition)
+        {
+            H264MotionSample a = picture.NeighbourMotionAt(list, region.Left);
+            H264MotionSample b = picture.NeighbourMotionAt(list, region.Top);
+            H264MotionSample c = TopRight(picture, list, region.X, region.Y, region.Width);
+            return Predict(a, b, c, region.Width, region.Height, reference, partition);
         }
 
         public static H264DirectMotion SpatialDirect(H264Picture picture, int x, int y)

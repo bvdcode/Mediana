@@ -26,7 +26,11 @@ namespace Mediana.Codecs.H264
 
         public H264MotionSample NeighbourMotionAt(H264ReferenceList list, int currentX, int currentY, int x, int y)
         {
-            H264MotionLocation location = LocateMotion(currentX, currentY, x, y);
+            return NeighbourMotionAt(list, LocateMotion(currentX, currentY, x, y));
+        }
+
+        internal H264MotionSample NeighbourMotionAt(H264ReferenceList list, H264MotionLocation location)
+        {
             int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
             return location.Scale(ReadMotion(MotionStorage(list), index));
         }

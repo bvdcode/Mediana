@@ -50,60 +50,51 @@ namespace Mediana.Codecs.H264
             IReadOnlyList<H264ReferencePicture?> references, int x, int y, int type, scoped Span<byte> prediction)
             where TReader : IH264PredictionReader
         {
+            H264MacroblockPredictionContext context = H264MacroblockPredictionContext.Create(target, x, y);
+            int activeCount = context.ActiveReferenceCount(header.ActiveReferencesL0);
+            if (type == 0)
+            {
+                H264MotionRegion region = H264MotionRegion.Locate(target, x, y, 16, 16);
+                int index = activeCount > 1 ? reader.ReadReference(ref bits, H264ReferenceList.L0, region, activeCount - 1) : 0;
+                H264PartitionMotion motion = region.ReadMotion(ref bits, reader, target, H264ReferenceList.L0, index, 0);
+                PredictMotion(target, header, references, region, motion, prediction);
+                return true;
+            }
             int partitions = type switch
             {
-                0 => 1,
                 1 or 2 => 2,
                 3 or 4 => 4,
                 _ => throw new InvalidDataException("Invalid H.264 P macroblock type.")
             };
-            Span<int> subtypes = stackalloc int[4];
-            Span<int> indices = stackalloc int[4];
-            subtypes.Clear();
-            indices.Clear();
-            bool noSmallPartitions = true;
-            H264MacroblockPredictionContext context = H264MacroblockPredictionContext.Create(target, x, y);
-            int activeCount = context.ActiveReferenceCount(header.ActiveReferencesL0);
-            if (partitions == 4)
-            {
-                for (int part = 0; part < partitions; part++)
-                {
-                    subtypes[part] = reader.ReadSubType(ref bits, H264SliceKind.P);
-                    noSmallPartitions &= subtypes[part] == 0;
-                }
-            }
+            Span<H264MotionRegion> areas = stackalloc H264MotionRegion[partitions];
+            Span<int> subtypes = stackalloc int[partitions];
+            Span<int> indices = stackalloc int[partitions];
+            (int areaWidth, int areaHeight) = Size(type, 0);
             for (int part = 0; part < partitions; part++)
             {
                 (int partX, int partY) = Position(x, y, type, part);
-                (int width, int height) = Size(type, 0);
-                if (type != 4 && activeCount > 1)
-                {
-                    indices[part] = reader.ReadReference(ref bits, H264ReferenceList.L0, partX, partY, width, height, activeCount - 1);
-                }
-                target.SetReference(H264ReferenceList.L0, partX, partY, width, height, indices[part]);
+                areas[part] = H264MotionRegion.Locate(target, partX, partY, areaWidth, areaHeight);
+                subtypes[part] = partitions == 4 ? reader.ReadSubType(ref bits, H264SliceKind.P) : 0;
             }
+            for (int part = 0; part < partitions; part++)
+            {
+                ref readonly H264MotionRegion area = ref areas[part];
+                indices[part] = type != 4 && activeCount > 1
+                    ? reader.ReadReference(ref bits, H264ReferenceList.L0, area, activeCount - 1) : 0;
+                target.SetReference(H264ReferenceList.L0, area.X, area.Y, area.Width, area.Height, indices[part]);
+            }
+
+            Span<H264MotionRegion> regions = stackalloc H264MotionRegion[4];
+            bool noSmallPartitions = true;
             for (int part = 0; part < partitions; part++)
             {
                 (int width, int height) = Size(type, subtypes[part]);
-                (int partX, int partY) = Position(x, y, type, part);
-                int areaWidth = partitions == 4 ? 8 : width;
-                int areaHeight = partitions == 4 ? 8 : height;
-                for (int subY = 0; subY < areaHeight; subY += height)
+                int count = areas[part].Subdivide(target, width, height, regions);
+                noSmallPartitions &= count == 1;
+                foreach (ref readonly H264MotionRegion region in regions[..count])
                 {
-                    for (int subX = 0; subX < areaWidth; subX += width)
-                    {
-                        (int motionX, int motionY) = H264MotionPrediction.Predict(target, H264ReferenceList.L0, partX + subX, partY + subY,
-                            width, height, indices[part], part);
-                        (int deltaX, int deltaY) = reader.ReadMotionDifference(ref bits, H264ReferenceList.L0, partX + subX, partY + subY, width, height);
-                        motionX += deltaX;
-                        motionY += deltaY;
-                        if (motionX is < short.MinValue or > short.MaxValue || motionY is < short.MinValue or > short.MaxValue)
-                        {
-                            throw new InvalidDataException("The H.264 motion vector exceeds its supported range.");
-                        }
-                        PredictPartition(target, header, references, partX + subX, partY + subY, width, height,
-                            indices[part], motionX, motionY, prediction);
-                    }
+                    H264PartitionMotion motion = region.ReadMotion(ref bits, reader, target, H264ReferenceList.L0, indices[part], part);
+                    PredictMotion(target, header, references, region, motion, prediction);
                 }
             }
             return noSmallPartitions;
@@ -111,7 +102,6 @@ namespace Mediana.Codecs.H264
 
         private static (int Width, int Height) Size(int type, int subtype) => type switch
         {
-            0 => (16, 16),
             1 => (16, 8),
             2 => (8, 16),
             3 or 4 => subtype switch
@@ -127,12 +117,22 @@ namespace Mediana.Codecs.H264
 
         private static (int X, int Y) Position(int x, int y, int type, int part) => type switch
         {
-            0 => (x, y),
             1 => (x, y + part * 8),
             2 => (x + part * 8, y),
             3 or 4 => (x + part % 2 * 8, y + part / 2 * 8),
             _ => throw new InvalidDataException("Invalid H.264 P macroblock type.")
         };
+
+        private static void PredictMotion(H264Picture target, H264SliceHeader header,
+            IReadOnlyList<H264ReferencePicture?> references, in H264MotionRegion region, H264PartitionMotion motion, Span<byte> prediction)
+        {
+            if (motion.X is < short.MinValue or > short.MaxValue || motion.Y is < short.MinValue or > short.MaxValue)
+            {
+                throw new InvalidDataException("The H.264 motion vector exceeds its supported range.");
+            }
+            PredictPartition(target, header, references, region.X, region.Y, region.Width, region.Height,
+                motion.ReferenceIndex, motion.X, motion.Y, prediction);
+        }
 
         private static void PredictPartition(H264Picture target, H264SliceHeader header,
             IReadOnlyList<H264ReferencePicture?> references, int x, int y, int width, int height,

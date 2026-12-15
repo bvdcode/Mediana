@@ -8,6 +8,32 @@ namespace Mediana.Tests
 {
     public class H264MotionPredictionTests
     {
+        [Theory]
+        [InlineData(8, 8)]
+        [InlineData(4, 8)]
+        [InlineData(8, 4)]
+        [InlineData(4, 4)]
+        public void SubpartitionsReuseLocationsButReadMotionAfterEarlierBlocks(int width, int height)
+        {
+            using H264Picture picture = CreatePicture();
+            H264MotionRegion area = H264MotionRegion.Locate(picture, 16, 16, 8, 8);
+            Span<H264MotionRegion> regions = stackalloc H264MotionRegion[4];
+            int count = area.Subdivide(picture, width, height, regions);
+            Assert.Equal(64 / (width * height), count);
+            for (int index = 0; index < count; index++)
+            {
+                int x = 16 + index % (8 / width) * width;
+                int y = 16 + index / (8 / width) * height;
+                ref readonly H264MotionRegion region = ref regions[index];
+                Assert.Equal((x, y, width, height), (region.X, region.Y, region.Width, region.Height));
+                Assert.Equal(new H264MotionLocation(x - 1, y, false, false), region.Left);
+                Assert.Equal(new H264MotionLocation(x, y - 1, false, false), region.Top);
+                picture.SetMotion(H264ReferenceList.L0, x - 4, y, 4, 4, index, 17 + index, -13);
+                H264PartitionMotion result = region.Resolve(picture, H264ReferenceList.L0, index, 0, (-1, 2));
+                Assert.Equal(new H264PartitionMotion(index, 16 + index, -11), result);
+            }
+        }
+
         [Fact]
         public void MotionLookupPreservesAvailabilityAndFullVectorValues()
         {
