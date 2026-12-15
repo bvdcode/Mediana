@@ -75,7 +75,7 @@ namespace Mediana.Containers.Avi
                 {
                     throw new NotSupportedException("An intra-frame AVI packet must contain one complete picture.");
                 }
-                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || intra, offset, (int)size));
+                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || intra));
                 PayloadBytes = checked(PayloadBytes + size);
             }
             else if (Stream.Kind == MediaKind.Video && Packets.Count != 0 && duration != 0)

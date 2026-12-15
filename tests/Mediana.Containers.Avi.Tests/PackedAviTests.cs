@@ -137,10 +137,24 @@ namespace Mediana.Containers.Avi.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Fact]
+        public async Task PhysicalAndNormalizedPicturesFitTheReducedIndexBudget()
+        {
+            await using AviTestSource source = new(await InputAsync());
+            MediaBufferAllocator allocator = new(50000);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(22, reader.GetPacketCount(0));
+                Assert.Equal(1, reader.GetPacketTiming(0, 2).PresentationTime!.Value.Value);
+                Assert.InRange(allocator.AllocatedBytes, 1, 20 * 1024);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
+        [InlineData(20000)]
         [InlineData(25000)]
         [InlineData(30000)]
-        [InlineData(50000)]
         public async Task PackedIndexAllocationFailureReleasesPhysicalAndNormalizedMetadata(int limit)
         {
             await using AviTestSource source = new(await InputAsync());

@@ -211,7 +211,7 @@ namespace Mediana.Containers.Avi
         private async ValueTask<MediaPacket> ReadPacketCoreAsync(AviTrack track, long packetIndex, CancellationToken cancellationToken)
         {
             AviPacketEntry entry = track.Packets[packetIndex];
-            if (!track.ChunkHeadersVerified && entry.SourceChunkIndex < 0)
+            if (!track.ChunkHeadersVerified && entry.SourceChunkIndex is null)
             {
                 await ValidatePacketExtentAsync(entry, cancellationToken).ConfigureAwait(false);
             }
@@ -225,10 +225,11 @@ namespace Mediana.Containers.Avi
         private async ValueTask ReadPacketBytesAsync(AviTrack track, AviPacketEntry entry, int offset, Memory<byte> target,
             CancellationToken cancellationToken)
         {
-            if (entry.SourceChunkIndex >= 0)
+            if (entry.SourceChunkIndex is long index)
             {
-                await ReadAudioBytesAsync(track.AudioChunks ?? throw new InvalidOperationException("The AVI audio chunk index is missing."),
-                    entry.SourceChunkIndex, checked((int)(entry.Offset - entry.ChunkDataOffset) + offset), target, cancellationToken).ConfigureAwait(false);
+                AviPacketIndex chunks = track.AudioChunks ?? throw new InvalidOperationException("The AVI audio chunk index is missing.");
+                int start = checked((int)(entry.Offset - chunks[index].Offset) + offset);
+                await ReadAudioBytesAsync(chunks, index, start, target, cancellationToken).ConfigureAwait(false);
                 return;
             }
             await source.ReadExactlyAtAsync(checked(entry.Offset + offset), target, cancellationToken).ConfigureAwait(false);

@@ -57,7 +57,7 @@ namespace Mediana.Containers.Avi
                     };
                     AviPacketEntry chunk = chunks[chunkIndex];
                     normalized.Add(new(chunk.Offset + offset, checked(start + samples), header.SamplesPerFrame, header.FrameBytes,
-                        chunk.ChunkId, independent, chunk.Offset, chunk.Length, SourceChunkIndex: chunkIndex));
+                        chunk.ChunkId, independent, sourceChunkIndex: chunkIndex));
                     samples = checked(samples + header.SamplesPerFrame);
                     remaining -= header.FrameBytes;
                     int advance = header.FrameBytes;

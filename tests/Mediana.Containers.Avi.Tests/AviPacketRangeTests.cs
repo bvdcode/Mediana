@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers;
 using System.Buffers.Binary;
 using Mediana.Codecs;
 using Mediana.Codecs.H264;
@@ -12,6 +13,21 @@ namespace Mediana.Containers.Avi.Tests
 {
     public class AviPacketRangeTests
     {
+        [Fact]
+        public async Task ReorderedVideoIndexFitsOneSixteenKiBPoolPage()
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "h264-avcc.avi"));
+            MediaBufferAllocator allocator = MediaBufferAllocator.FromArrayPool(24 * 1024, ArrayPool<byte>.Shared);
+            await using AviTestSource source = new(bytes);
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(48, reader.GetPacketCount(0));
+                Assert.InRange(allocator.AllocatedBytes, 1, 20 * 1024);
+                Assert.NotNull(reader.GetPacketTiming(0, 47).PresentationTime);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData("h264-avcc.avi")]
         [InlineData("h264-annexb.avi")]
