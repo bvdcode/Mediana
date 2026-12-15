@@ -10,7 +10,7 @@ namespace Mediana.Streaming.Rtp
         byte PayloadType, bool Marker, ushort Sequence, uint Timestamp, uint SynchronizationSource,
         ReadOnlyMemory<byte> Payload)
     {
-        internal const int FixedHeaderBytes = 12;
+        public const int FixedHeaderBytes = 12;
 
         public ushort? HeaderExtensionProfile { get; init; }
         public ReadOnlyMemory<byte> HeaderExtension { get; init; }
