@@ -194,18 +194,37 @@ namespace Mediana.Formats.Video
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int ReadUe(int maximum = int.MaxValue) => ReadUe(maximum, null);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal int ReadUe(int maximum, string? field)
+        {
+            if (available != 0)
+            {
+                int leading = BitOperations.LeadingZeroCount(buffer << (64 - available));
+                int remaining = available - (2 * leading + 1);
+                if (remaining >= 0 && leading < 31)
+                {
+                    available = remaining;
+                    int value = (int)((buffer >> remaining) & ((1u << (leading + 1)) - 1)) - 1;
+                    if (value > maximum) { ThrowOutOfRange((uint)value, maximum, field); }
+                    return value;
+                }
+            }
+            return ReadUnbufferedUe(maximum, field);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ReadUnbufferedUe(int maximum, string? field)
         {
             int leading = ReadZeroPrefix(31, "An H.264 Exp-Golomb value exceeds the supported range.");
             uint value = ((1u << leading) - 1) + ReadBits(leading);
-            if (value > maximum)
-            {
-                throw new InvalidDataException(field is null
-                    ? "An H.264 syntax value exceeds its permitted range."
-                    : $"H.264 {field} value {value} exceeds the permitted range 0..{maximum}.");
-            }
+            if (value > maximum) { ThrowOutOfRange(value, maximum, field); }
             return (int)value;
         }
+
+        private static void ThrowOutOfRange(uint value, int maximum, string? field) =>
+            throw new InvalidDataException(field is null
+                ? "An H.264 syntax value exceeds its permitted range."
+                : $"H.264 {field} value {value} exceeds the permitted range 0..{maximum}.");
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal int ReadZeroPrefix(int maximum, string diagnostic)

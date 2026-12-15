@@ -97,6 +97,58 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void ExpGolombValuesPreserveTheNextFieldAcrossRefillsAndPreventionBytes()
+        {
+            MediaBufferAllocator allocator = new(16384);
+            for (int prefix = 0; prefix < 56; prefix++)
+            {
+                using H264BitWriter writer = new(allocator, 4096, 0x67);
+                writer.WriteBits((1UL << prefix) - 1, prefix);
+                for (int width = 0; width < 31; width++)
+                {
+                    writer.WriteUnsigned((1u << width) - 1);
+                    writer.WriteUnsigned((2u << width) - 2);
+                    writer.WriteUnsigned(0);
+                }
+                writer.WriteUnsigned(int.MaxValue);
+                writer.WriteBits(0x5a, 8);
+                using MediaBuffer encoded = writer.Finish();
+                H264BitReader bits = H264Nal.Payload(encoded.Memory.Span, 7);
+                for (int i = 0; i < prefix; i++) { Assert.Equal(1, bits.ReadBit()); }
+                for (int width = 0; width < 31; width++)
+                {
+                    Assert.Equal((1 << width) - 1, bits.ReadUe());
+                    Assert.Equal((int)((2u << width) - 2), bits.ReadUe());
+                    Assert.Equal(0, bits.ReadUe(0));
+                }
+                Assert.Equal(int.MaxValue, bits.ReadUe());
+                Assert.Equal(0x5au, bits.ReadBits(8));
+                bits.ReadTrailingBits();
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(17u, 16)]
+        [InlineData(2147483648u, int.MaxValue)]
+        [InlineData(uint.MaxValue, int.MaxValue)]
+        public void ExpGolombValuesAboveTheSyntaxLimitAreRejected(uint encodedValue, int maximum)
+        {
+            MediaBufferAllocator allocator = new(16384);
+            using H264BitWriter writer = new(allocator, 4096, 0x67);
+            writer.WriteBits(5, 3);
+            writer.WriteUnsigned(encodedValue);
+            writer.WriteBits(0x55555555, 32);
+            using MediaBuffer encoded = writer.Finish();
+            Assert.Throws<InvalidDataException>(() =>
+            {
+                H264BitReader bits = H264Nal.Payload(encoded.Memory.Span, 7);
+                bits.ReadBits(3);
+                bits.ReadUe(maximum);
+            });
+        }
+
+        [Fact]
         public void ExpGolombAndEmulationPreventionPreserveRbsp()
         {
             MediaBufferAllocator allocator = new(16384);
