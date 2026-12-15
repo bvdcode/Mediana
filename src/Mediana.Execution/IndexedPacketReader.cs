@@ -34,6 +34,7 @@ namespace Mediana.Execution
 
         public ContainerInfo Info => source.Info;
         public long Count { get; }
+        public bool HasPresentationTiming => presentationTiming is not null;
         public bool SupportsPreroll => source is IIndexedPrerollReader;
         public IReadOnlyList<EncodedStreamInfo> Streams => source.Streams;
 

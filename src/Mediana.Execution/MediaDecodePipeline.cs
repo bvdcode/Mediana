@@ -64,7 +64,7 @@ namespace Mediana.Execution
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                if (decoder is IVideoPresentationPrerollDecoder preroll)
+                if (reader is IndexedPacketReader { HasPresentationTiming: true } && decoder is IVideoPresentationPrerollDecoder preroll)
                 {
                     preroll.SetPresentationStart(start);
                 }
