@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Mediana.Core.Memory;
@@ -19,7 +20,7 @@ namespace Mediana.Streaming.Rtp
         private const double MaximumGrowth = 1.08;
         private const long RecoveryIntervalTicks = TimeSpan.TicksPerMillisecond * 200;
         private const double DeliveryHeadroom = 1.5;
-        private readonly Lock? gate;
+        private readonly RtpHistoryGate? gate;
         private readonly WritableMediaBuffer history;
         private readonly int minimum;
         private readonly int maximum;
@@ -53,14 +54,19 @@ namespace Mediana.Streaming.Rtp
             ArgumentOutOfRangeException.ThrowIfGreaterThan(historyPackets, RtpTransportRecorder.MaxHistoryPackets);
             interval = updateInterval ?? TimeSpan.FromMilliseconds(500);
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero, nameof(updateInterval));
-            gate = singleThreaded ? null : new Lock();
+            gate = singleThreaded ? null : new RtpHistoryGate();
             minimum = minimumBitRate;
             target = initialBitRate;
             maximum = maximumBitRate;
             history = allocator.Allocate(historyPackets * Unsafe.SizeOf<RtpSentPacket>());
+            // A custom memory manager may run application code on span access.
+            if (gate is not null && MemoryMarshal.TryGetMemoryManager<byte, MemoryManager<byte>>(history.Memory, out _))
+            {
+                gate.Promote();
+            }
         }
 
-        private Lock.Scope Enter() => gate is null ? default : gate.EnterScope();
+        private RtpHistoryScope Enter() => gate is null ? default : gate.Enter();
 
         private Span<RtpSentPacket> Packets => MemoryMarshal.Cast<byte, RtpSentPacket>(history.Span);
 
@@ -74,10 +80,24 @@ namespace Mediana.Streaming.Rtp
         {
             RtpTransmission packet = new(sequence, bytes, sentAt);
             packet.Validate();
-            using (Enter())
+            if (gate is not null && !gate.TryEnterExclusive())
+            {
+                return StoreShared(gate, packet);
+            }
+            try
             {
                 return Store(Packets, packet);
             }
+            finally
+            {
+                gate?.ReleaseExclusive();
+            }
+        }
+
+        private bool StoreShared(RtpHistoryGate shared, RtpTransmission packet)
+        {
+            using Lock.Scope scope = shared.EnterShared();
+            return Store(Packets, packet);
         }
 
         /// <summary>Records a burst of completed sends in one operation. Returns the number of
@@ -261,7 +281,7 @@ namespace Mediana.Streaming.Rtp
 
         public void Dispose()
         {
-            using (Enter())
+            using (gate is null ? default : gate.EnterShared())
             {
                 history.Dispose();
             }
