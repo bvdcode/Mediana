@@ -63,6 +63,7 @@ Each grouped read covers nearby prefixes and the intervening bytes in
 one window of up to 4 KiB. This reduces round trips but can transfer much
 of a tightly packed clip. Both modes extend reads within the current
 picture as needed for longer headers. OP1a and audio reads are unchanged.
+See [request counts, transferred bytes and opening times](performance/results/2026-12-15-mxf/clip-headers.md).
 
 ### Timing and packet access
 

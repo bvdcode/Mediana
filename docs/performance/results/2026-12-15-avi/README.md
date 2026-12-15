@@ -4,6 +4,8 @@
 
 [Updated AVI, MXF and Matroska measurements with compact indexes and direct packet delivery](packet-delivery.md)
 
+[H.264 timing and packet delivery after caching the active parameter sets](../2026-12-15-mxf/clip-headers.md#in-memory-avi-and-op1a)
+
 Mediana `3b221536` reduces the cost of opening an AVI by 5–12% against
 `577ff760` on nine in-memory inputs. The time to seek and decode a picture
 changed by less than 3%. On seven independently verified seeks, Mediana

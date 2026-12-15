@@ -1,5 +1,7 @@
 # MXF packet reading
 
+[Clip-wrapped AVC on delayed and in-memory sources](clip-headers.md)
+
 [Paired mono playback and PCM interleaving](stereo-playback.md)
 
 [AVC opening and frame selection in MXF and AVI](avc-opening.md)
