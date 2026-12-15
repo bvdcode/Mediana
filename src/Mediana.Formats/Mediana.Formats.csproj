@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="Mediana.Codecs.Vorbis.Tests" />
     <InternalsVisibleTo Include="Mediana.Codecs.Tiff" />
     <InternalsVisibleTo Include="Mediana.Codecs.Png" />
+    <InternalsVisibleTo Include="Mediana.Containers.Av1" />
     <InternalsVisibleTo Include="Mediana.Containers.Avi" />
     <InternalsVisibleTo Include="Mediana.Containers.Flac" />
     <InternalsVisibleTo Include="Mediana.Containers.Matroska" />

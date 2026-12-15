@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Formats.Video;
+
 namespace Mediana.Containers.Av1
 {
     internal static class Av1ObuFraming
     {
-        internal const int MaximumLengthBytes = 8;
-        internal const int MaximumHeaderBytes = 2 + MaximumLengthBytes;
+        internal const int MaximumHeaderBytes = 2 + Av1ObuSize.MaximumBytes;
 
         internal static bool HasOpeningSequence(ReadOnlySpan<byte> prefix)
         {
@@ -22,7 +23,7 @@ namespace Mediana.Containers.Av1
                     ReadOnlySpan<byte> obu = prefix[..bytes];
                     int headerBytes = (obu[0] & 4) != 0 ? 2 : 1;
                     ReadOnlySpan<byte> payload = obu[headerBytes..];
-                    return TryReadLength(ref payload, out int length) && length != 0 && payload[0] >> 5 <= 2;
+                    return Av1ObuSize.TryReadLength(ref payload, out int length) && length != 0 && payload[0] >> 5 <= 2;
                 }
                 if (type is 2 or 3 or 4 or 6 or 7 or 8) { return false; }
                 prefix = prefix[bytes..];
@@ -39,7 +40,7 @@ namespace Mediana.Containers.Av1
             int headerBytes = (header & 4) != 0 ? 2 : 1;
             if (prefix.Length < headerBytes || (headerBytes == 2 && (prefix[1] & 7) != 0)) { return false; }
             ReadOnlySpan<byte> payload = prefix[headerBytes..];
-            if (!TryReadLength(ref payload, out int length) || length > Array.MaxLength - (prefix.Length - payload.Length))
+            if (!Av1ObuSize.TryReadLength(ref payload, out int length) || length > Array.MaxLength - (prefix.Length - payload.Length))
             {
                 return false;
             }
@@ -47,26 +48,6 @@ namespace Mediana.Containers.Av1
             if (type == 2 && length != 0) { return false; }
             obuBytes = prefix.Length - payload.Length + length;
             return true;
-        }
-
-        internal static bool TryReadLength(ref ReadOnlySpan<byte> input, out int length)
-        {
-            ulong value = 0;
-            int limit = Math.Min(input.Length, MaximumLengthBytes);
-            for (int index = 0; index < limit; index++)
-            {
-                byte next = input[index];
-                value |= (ulong)(next & 127) << (index * 7);
-                if ((next & 128) == 0 && value <= int.MaxValue)
-                {
-                    length = (int)value;
-                    input = input[(index + 1)..];
-                    return true;
-                }
-                if ((next & 128) == 0) { break; }
-            }
-            length = 0;
-            return false;
         }
     }
 }
