@@ -54,7 +54,7 @@ namespace Mediana
 
         private static MediaDecodePipeline<TFrame> CreateTrackDecoder<TFrame>(EncodedStreamInfo stream,
             IReadOnlyList<IDecoderFactory<TFrame>> factories, IContainerReader reader, MediaBufferAllocator allocator,
-            MediaReadBudget budget, SemaphoreSlim? indexedReadGate = null) where TFrame : class, IDisposable
+            MediaReadBudget? budget, SemaphoreSlim? indexedReadGate = null) where TFrame : class, IDisposable
         {
             IDecoderFactory<TFrame> factory = SelectDecoder(stream, factories);
             IMediaCodec<MediaPacket, TFrame> decoder = factory.Create(stream, allocator);

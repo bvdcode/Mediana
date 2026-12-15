@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using System.Security.Cryptography;
+using Mediana.Codecs.Mp2;
+using Mediana.Codecs.Mpeg2;
+using Mediana.Containers;
+using Mediana.Containers.MpegTs;
+using Mediana.Core;
+using Mediana.Core.Audio;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
+using Mediana.Execution;
+
+namespace Mediana.Tests
+{
+    public class SequentialPlaybackTests
+    {
+        private static MediaEngine Progressive { get; } = new MediaEngineBuilder()
+            .AddContainer(new MpegPsReaderFactory(MpegSystemsReadMode.Progressive))
+            .AddVideoDecoder(new Mpeg1DecoderFactory())
+            .AddVideoDecoder(new Mpeg2DecoderFactory())
+            .AddAudioDecoder(new Mp2DecoderFactory()).Build();
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(4096)]
+        public async Task BothClocksStartBeforeEofAndMatchEveryIndexedFrame(int chunk)
+        {
+            byte[] bytes = await ProgramAsync();
+            await using TrackingRandomAccessSource file = new(bytes);
+            await using PlaybackSession reference = await PlaybackTestData.Engine.OpenPlaybackAsync(file);
+            await using ShortReadSource input = new(bytes, chunk);
+            await using PlaybackSession session = await Progressive.OpenPlaybackAsync(input);
+            Assert.False(session.CanSeek);
+            Assert.Null(session.Duration);
+            Assert.Throws<NotSupportedException>(() => session.Loop = true);
+            await Assert.ThrowsAsync<NotSupportedException>(() => session.SelectVideoStreamAsync(null).AsTask());
+            List<(TimeSpan Time, int Track, string Digest)> actual = [];
+            List<(TimeSpan Time, int Track, string Digest)> expected = [];
+            await session.AdvanceAsync(TimeSpan.FromMilliseconds(50), (frame, _) => Record(frame, actual));
+            Assert.InRange(input.Position, 1, bytes.Length - 1);
+            Assert.Contains(actual, item => item.Track == 0);
+            Assert.Contains(actual, item => item.Track == 1);
+            await session.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) => Record(frame, actual));
+            await reference.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) => Record(frame, expected));
+            Assert.Equal(30 + 46, expected.Count);
+            Assert.Equal(expected, actual);
+            Assert.True(session.HasEnded);
+            Assert.Equal(reference.Duration, session.Duration);
+            await session.DisposeAsync();
+            Assert.Equal(0, session.AllocatedBufferBytes);
+            Assert.False(input.IsDisposed);
+        }
+
+        [Fact]
+        public async Task SharedReadLimitCountsTheSinglePassIncludingOneEof()
+        {
+            byte[] bytes = await ProgramAsync();
+            int packets = 0;
+            await using (ShortReadSource input = new(bytes, 123))
+            await using (ContainerSession container = await Progressive.OpenContainerAsync(input))
+            {
+                while (await container.ReadPacketAsync() is MediaPacket packet)
+                {
+                    packet.Dispose();
+                    packets++;
+                }
+            }
+            await using ShortReadSource source = new(bytes, 160);
+            await using PlaybackSession player = await Progressive.OpenPlaybackAsync(source,
+                inputOptions: new() { MaxPacketReads = packets + 1, MaxFrameReads = 30 + 46 + 2 });
+            await player.AdvanceAsync(TimeSpan.FromSeconds(2), (_, _) => ValueTask.CompletedTask);
+            Assert.True(player.HasEnded);
+            await using ShortReadSource limited = new(bytes, 160);
+            await using PlaybackSession other = await Progressive.OpenPlaybackAsync(limited, inputOptions: new() { MaxPacketReads = packets });
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => other.AdvanceAsync(TimeSpan.FromSeconds(2), (_, _) => ValueTask.CompletedTask).AsTask());
+            Assert.Contains("packet reads", error.Message);
+            await other.DisposeAsync();
+            Assert.Equal(0, other.AllocatedBufferBytes);
+        }
+
+        [Fact]
+        public async Task CancelledPlaybackReleasesQueuedPacketsAndDecodedFrames()
+        {
+            MediaBufferAllocator pool = new(1 << 20);
+            await using ShortReadSource input = new(await ProgramAsync(), 183);
+            await using ContainerSession container = await Progressive.OpenContainerAsync(input, pool, new());
+            Assert.Throws<NotSupportedException>(() => Progressive.OpenPlayback(container, new() { Loop = true }));
+            await using PlaybackSession player = Progressive.OpenPlayback(container);
+            using CancellationTokenSource stop = new();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                player.AdvanceAsync(TimeSpan.FromSeconds(2), (_, _) =>
+                {
+                    return new ValueTask(stop.CancelAsync());
+                }, stop.Token).AsTask());
+            await player.DisposeAsync();
+            Assert.Equal(0, pool.AllocatedBytes);
+            Assert.False(input.IsDisposed);
+        }
+
+        private static Task<byte[]> ProgramAsync() =>
+            File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mpeg1Video", "ipb.mpg"));
+
+        private static ValueTask Record(DecodedMediaFrame frame, List<(TimeSpan Time, int Track, string Digest)> results)
+        {
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            MediaTimestamp time = (frame.Video?.Timestamp ?? frame.Audio?.Timestamp)!.Value;
+            if (frame.Video is VideoFrame video)
+            {
+                for (int plane = 0; plane < video.Planes.Count; plane++)
+                {
+                    for (int row = 0; row < video.Planes[plane].Height; row++)
+                    {
+                        hash.AppendData(video.GetRow(plane, row));
+                    }
+                }
+            }
+            if (frame.Audio is AudioFrame audio)
+            {
+                hash.AppendData(audio.GetPlane(0).Span);
+            }
+            results.Add((PlaybackTestData.ToTime(time), frame.StreamIndex, Convert.ToHexString(hash.GetHashAndReset())));
+            return ValueTask.CompletedTask;
+        }
+    }
+}

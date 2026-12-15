@@ -11,7 +11,7 @@ namespace Mediana
         public int? VideoStreamIndex { get; init; }
         public int? AudioStreamIndex { get; init; }
         /// <summary>Pairs the selected mono stream (left) with this mono stream (right).
-        /// Requires indexed tracks at the same sample rate. Output is interleaved float32 stereo.</summary>
+        /// Both tracks must have the same sample rate. Output is interleaved float32 stereo.</summary>
         public int? RightAudioStreamIndex { get; init; }
         public bool Loop { get; init; }
         /// <summary>Positive values queue audio ahead. Negative values delay delivery. PCM timestamps are unchanged.</summary>

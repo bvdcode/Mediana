@@ -15,6 +15,7 @@ namespace Mediana
         private readonly MediaEngine engine;
         private readonly ContainerSession container;
         private readonly MediaReadBudget budget;
+        private readonly PlaybackPacketRouter? router;
         private PlaybackVideoTrack? video;
         private IPlaybackAudio? audio;
         private bool disposed;
@@ -22,11 +23,12 @@ namespace Mediana
         private int busy;
 
         internal PlaybackSession(MediaEngine engine, ContainerSession container, MediaReadBudget budget,
-            PlaybackVideoTrack? video, IPlaybackAudio? audio, PlaybackOptions options)
+            PlaybackVideoTrack? video, IPlaybackAudio? audio, PlaybackOptions options, PlaybackPacketRouter? router)
         {
             this.engine = engine;
             this.container = container;
             this.budget = budget;
+            this.router = router;
             this.video = video;
             this.audio = audio;
             Loop = options.Loop;
@@ -148,7 +150,7 @@ namespace Mediana
                 if (!disposed)
                 {
                     disposed = true;
-                    await MediaResourceCleanup.DisposeAllAsync(new IDisposable?[] { audio, video }.OfType<IDisposable>(), container).ConfigureAwait(false);
+                    await MediaResourceCleanup.DisposeAllAsync(new IDisposable?[] { audio, video, router }.OfType<IDisposable>(), container).ConfigureAwait(false);
                 }
             }
             finally { Exit(); }

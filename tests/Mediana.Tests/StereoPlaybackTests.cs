@@ -25,6 +25,29 @@ namespace Mediana.Tests
             .Build();
 
         [Fact]
+        public async Task InterleavesSequentialMonoTracksWhenRightPacketsArriveFirst()
+        {
+            byte[] file = TwoTracks(Samples(2, 0, 8, 64), Samples(2, 8, 8, 64), Samples(1, 0, 16, 192));
+            await using ShortReadSource input = new(file, 29);
+            await using PlaybackSession player = await engine.OpenPlaybackAsync(input, new() { RightAudioStreamIndex = 1 });
+            int samples = 0;
+            await player.AdvanceAsync(TimeSpan.FromSeconds(1), (frame, _) =>
+            {
+                AudioFrame audio = frame.Audio!;
+                ReadOnlySpan<float> pcm = MemoryMarshal.Cast<byte, float>(audio.GetPlane(0).Span);
+                for (int i = 0; i < audio.SamplesPerChannel; i++, samples++)
+                {
+                    Assert.Equal(0.5f, pcm[2 * i]);
+                    Assert.Equal(-0.5f, pcm[2 * i + 1]);
+                }
+                return ValueTask.CompletedTask;
+            });
+            Assert.Equal(16, samples);
+            Assert.True(player.HasEnded);
+            Assert.False(player.CanSeek);
+        }
+
+        [Fact]
         public async Task PairsOnlyOverlappingSamplesAndKeepsTheOtherChannelSilent()
         {
             byte[] file = TwoTracks(Samples(1, 0, 20, 192), Samples(2, 8, 8, 64), Samples(1, 20, 28, 160), Samples(2, 24, 16, 32));
