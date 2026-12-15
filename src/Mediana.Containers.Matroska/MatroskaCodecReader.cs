@@ -35,8 +35,8 @@ namespace Mediana.Containers.Matroska
                 }
                 (MediaKind kind, string codecId, EncodedStreamFormat format, VideoAspectRatioDescription? aspectRatio) = Map(track);
                 bool native = format == MatroskaStreamFormats.StoredFrames;
-                bool mpegHeader = !native && codecId == Mp3FrameHeader.CodecId;
-                int configurationBytes = format.ConfigurationSyntax == "none" ? 0 : mpegHeader ? Mp3FrameHeader.HeaderBytes :
+                bool mpegHeader = UsesMpegAudioHeader(format);
+                int configurationBytes = format.ConfigurationSyntax == "none" ? 0 : mpegHeader ? MatroskaMpegAudioHeader.HeaderBytes :
                     GetConfigurationSize(track.CodecPrivate, source.Length, required: !native && codecId != Ffv1StreamConfiguration.CodecId);
                 if (configurationBytes > maximumConfigurationBytes || configurationBytes > maximumTotalConfigurationBytes - totalBytes)
                 {
@@ -134,7 +134,7 @@ namespace Mediana.Containers.Matroska
             };
             if (((track.CodecId is "V_MPEG4/ISO/AVC" or "V_MPEGH/ISO/HEVC" or "V_MJPEG" or "V_VP8" or "V_VP9" or "V_AV1" or "V_MPEG2" or
                 MatroskaStreamFormats.Ffv1CodecId or MatroskaStreamFormats.VfwCodecId) && track.Type != 1) ||
-                ((track.CodecId is "A_AAC" or "A_MPEG/L3" or "A_AC3" or "A_EAC3" or "A_DTS" or "A_OPUS" or "A_FLAC" or "A_VORBIS" or "A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") && track.Type != 2))
+                ((track.CodecId is "A_AAC" or "A_MPEG/L2" or "A_MPEG/L3" or "A_AC3" or "A_EAC3" or "A_DTS" or "A_OPUS" or "A_FLAC" or "A_VORBIS" or "A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") && track.Type != 2))
             {
                 throw new InvalidDataException("The Matroska codec and track type disagree.");
             }
@@ -170,6 +170,7 @@ namespace Mediana.Containers.Matroska
                 (2, "A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") when GetPcmStorage(track) is PcmSampleBlockFormat storage =>
                     (kind, PcmConfiguration.CodecId, storage, null),
                 (2, "A_AAC") => (kind, AacConfiguration.CodecId, StreamFormats.Aac, null),
+                (2, "A_MPEG/L2") => (kind, Mp2FrameHeader.CodecId, StreamFormats.Mp2, null),
                 (2, "A_MPEG/L3") => (kind, Mp3FrameHeader.CodecId, StreamFormats.Mp3, null),
                 (2, "A_DTS") => (kind, DtsFrameHeader.CodecId, StreamFormats.Dts, null),
                 (2, "A_OPUS") => (kind, OpusConfiguration.CodecId, StreamFormats.Opus, null),
@@ -215,20 +216,15 @@ namespace Mediana.Containers.Matroska
             return (int)(end - value.DataOffset);
         }
 
+        internal static bool UsesMpegAudioHeader(EncodedStreamFormat format) =>
+            format == StreamFormats.Mp2 || format == StreamFormats.Mp3;
+
         internal static MatroskaCodecConfiguration ResolveMpegHeader(EncodedStreamInfo declaration,
             ReadOnlySpan<byte> prefix, int frameBytes)
         {
-            if (prefix.Length < Mp3FrameHeader.HeaderBytes)
-            {
-                throw new InvalidDataException("The first Matroska MP3 frame header is truncated.");
-            }
-            Mp3FrameHeader header = Mp3FrameHeader.Read(prefix);
-            if (header.FrameBytes != frameBytes)
-            {
-                throw new InvalidDataException("A Matroska MP3 frame must contain exactly one complete Layer III frame.");
-            }
+            MatroskaMpegAudioHeader header = MatroskaMpegAudioHeader.Read(declaration.CodecId, prefix, frameBytes);
             EncodedStreamInfo stream = new(declaration.StreamIndex, declaration.Kind, declaration.CodecId,
-                declaration.Format, declaration.TimeBase, prefix);
+                declaration.Format, declaration.TimeBase, prefix[..MatroskaMpegAudioHeader.HeaderBytes]);
             return new(stream, new(header.SamplesPerFrame, new(1, header.SampleRate)), header);
         }
     }
