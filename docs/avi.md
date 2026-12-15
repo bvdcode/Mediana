@@ -150,9 +150,9 @@ units use `H264AnnexBDecoderFactory`. Length-prefixed access units use
 either representation through the same media engine.
 
 Opening reads the AVC configuration and the first slice header of each indexed
-video chunk to establish presentation order. Nearby headers share a bounded
-read-ahead window. Distant headers are read without fetching the intervening
-compressed payload. One frame picture per chunk is supported. H.264 picture order
+video chunk to establish presentation order. The [AVI measurements](performance/results/2026-12-15-avi/README.md)
+compare grouped and separate reads, packet throughput and frame selection.
+One frame picture per chunk is supported. H.264 picture order
 assigns the AVI display intervals to individual pictures. The reader moves DTS
 earlier by the largest positive difference between a picture's decode and display
 slots. Presentation timestamps and decode intervals are preserved. Full remuxing
