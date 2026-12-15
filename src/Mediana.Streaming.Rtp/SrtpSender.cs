@@ -79,7 +79,7 @@ namespace Mediana.Streaming.Rtp
             }
             uint index = controlIndex++;
             int size = length + Profile.RtcpOverhead;
-            BinaryPrimitives.WriteUInt32BigEndian(datagram[length..], index | 0x80000000u);
+            BinaryPrimitives.WriteUInt32BigEndian(datagram[(length + Profile.RtcpIndexOffset)..], index | 0x80000000u);
             control.Protect(datagram[..size], length, 8, index);
             return size;
         }

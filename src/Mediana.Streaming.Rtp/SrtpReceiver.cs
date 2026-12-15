@@ -19,6 +19,9 @@ namespace Mediana.Streaming.Rtp
 
         public SrtpProtectionProfile Profile { get; }
 
+        /// <summary>Number of packets that reached authentication and failed tag verification.</summary>
+        public long AuthenticationFailures { get; private set; }
+
         /// <summary>Use the AES_CM_128_HMAC_SHA1_80 profile.</summary>
         public SrtpReceiver(uint synchronizationSource, ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> masterSalt,
             uint rolloverCounter = 0)
@@ -51,9 +54,13 @@ namespace Mediana.Streaming.Rtp
             }
             ushort sequence = BinaryPrimitives.ReadUInt16BigEndian(packet[2..]);
             long index = mediaIndex.Estimate(sequence, initialRollover);
-            if (remainingMediaPackets == 0 || !mediaIndex.CanAccept(index) ||
-                !media.TryUnprotect(datagram, packet.Length, start, index))
+            if (remainingMediaPackets == 0 || !mediaIndex.CanAccept(index))
             {
+                return false;
+            }
+            if (!media.TryUnprotect(datagram, packet.Length, start, index))
+            {
+                AuthenticationFailures++;
                 return false;
             }
             remainingMediaPackets--;
@@ -70,11 +77,16 @@ namespace Mediana.Streaming.Rtp
             {
                 return false;
             }
-            uint encoded = BinaryPrimitives.ReadUInt32BigEndian(datagram[^Profile.RtcpOverhead..]);
-            uint index = encoded & int.MaxValue;
             int size = datagram.Length - Profile.RtcpOverhead;
-            if (encoded == index || !controlIndex.CanAccept(index) || !control.TryUnprotect(datagram, size, 8, index))
+            uint encoded = BinaryPrimitives.ReadUInt32BigEndian(datagram[(size + Profile.RtcpIndexOffset)..]);
+            uint index = encoded & int.MaxValue;
+            if (encoded == index || !controlIndex.CanAccept(index))
             {
+                return false;
+            }
+            if (!control.TryUnprotect(datagram, size, 8, index))
+            {
+                AuthenticationFailures++;
                 return false;
             }
             length = size;

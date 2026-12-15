@@ -19,15 +19,24 @@ namespace Mediana.Streaming.Rtp
                 throw new ArgumentException($"{profile.Name} requires a {profile.MasterKeyLength}-byte key and a {profile.MasterSaltLength}-byte salt.");
             }
 
+            if (!profile.IsSupported)
+            {
+                throw new PlatformNotSupportedException($"{profile.Name} is unavailable on this platform.");
+            }
+
             using Aes aes = Aes.Create();
             aes.Mode = CipherMode.ECB;
             aes.Padding = PaddingMode.None;
             aes.SetKey(key);
 
             // RFC 3711 §4.3 and RFC 6188. At KDR zero a label and block counter select each PRF block.
-            ReadOnlySpan<byte> labels = key.Length == BlockSize
-                ? [0, 1, 1, 2, 3, 4, 4, 5]
-                : [0, 0, 1, 1, 2, 3, 3, 4, 4, 5];
+            ReadOnlySpan<byte> labels = (profile.UsesGcm, key.Length == BlockSize) switch
+            {
+                (false, true) => [0, 1, 1, 2, 3, 4, 4, 5],
+                (false, false) => [0, 0, 1, 1, 2, 3, 3, 4, 4, 5],
+                (true, true) => [0, 2, 3, 5],
+                (true, false) => [0, 0, 2, 3, 3, 5]
+            };
             Span<byte> material = stackalloc byte[labels.Length * BlockSize];
             material.Clear();
             for (int i = 0; i < labels.Length; i++)
@@ -67,6 +76,10 @@ namespace Mediana.Streaming.Rtp
         {
             ReadOnlySpan<byte> key = material[..profile.MasterKeyLength];
             ReadOnlySpan<byte> salt = material[^BlockSize..][..profile.MasterSaltLength];
+            if (profile.UsesGcm)
+            {
+                return new SrtpAesGcm(key, salt, source, control);
+            }
             return new SrtpAesCm(aes, key, material[^(3 * BlockSize)..][..AuthKeySize], salt, source, control);
         }
 

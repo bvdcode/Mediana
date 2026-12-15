@@ -29,6 +29,12 @@ namespace Mediana.Tests
         [InlineData("AES_256_CM_HMAC_SHA1_32", 32, 14,
             "8060fff0b7e20d38cafebabeb9586a7ac7416a10e428fc89bdcb9246b87b190d",
             "80c80006cafebabef7b317c702dcfcf84ac027c1ef3f766dddbe8ebd8000000148f2ddb78c4a78a2c373")]
+        [InlineData("AEAD_AES_128_GCM", 16, 12,
+            "8060fff0b7e20d38cafebabe2cc828bb63b193d946e6db97373f7d8f02af634d6790758d014a3dee8e183b73",
+            "80c80006cafebabea8939ef6d5912a1b7cec7b238650e654ae89e6958d4bdef345de04a7c77348c06f349e6280000001")]
+        [InlineData("AEAD_AES_256_GCM", 32, 12,
+            "8060fff0b7e20d38cafebabea18ada0a1fdcfe3ac6da37a13ed296964b6e6c0fe8e273bd2e14e70e96986a33",
+            "80c80006cafebabedaf08481c5554bdcaaacdb94f95a63aa8d0d4a1ef4770aa1a3e30e46e7b1c22b95a3005680000001")]
         public void MatchesBothMediaAndControl(string name, int keyBytes, int saltBytes, string media, string control)
         {
             Assert.True(SrtpProtectionProfile.TryParse(name, out SrtpProtectionProfile? profile));
