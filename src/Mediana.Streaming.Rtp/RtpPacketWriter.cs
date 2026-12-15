@@ -9,6 +9,9 @@ namespace Mediana.Streaming.Rtp
     /// The destination includes the fixed RTP header and excludes UDP, IP and transport protection.</summary>
     public class RtpPacketWriter
     {
+        private uint packetCount;
+        private uint octetCount;
+
         public byte PayloadType { get; }
         public uint SynchronizationSource { get; }
         public ushort NextSequence { get; private set; }
@@ -20,6 +23,10 @@ namespace Mediana.Streaming.Rtp
             SynchronizationSource = synchronizationSource;
             NextSequence = initialSequence;
         }
+
+        /// <summary>Provides counters for emitted packets. Both clock readings must represent the same instant.</summary>
+        public RtcpSenderReport CreateSenderReport(ulong ntpTimestamp, uint rtpTimestamp) =>
+            new(SynchronizationSource, ntpTimestamp, rtpTimestamp, packetCount, octetCount);
 
         /// <summary>Write successive packets with the same timestamp until false is returned.
         /// The sequence advances only for emitted datagrams.</summary>
@@ -37,7 +44,7 @@ namespace Mediana.Streaming.Rtp
             {
                 throw new InvalidOperationException("The packetizer reported a payload length outside its destination.");
             }
-            WriteHeader(destination, timestamp, marker);
+            WriteHeader(destination, timestamp, marker, length);
             written = RtpPacket.FixedHeaderBytes + length;
             return true;
         }
@@ -50,17 +57,19 @@ namespace Mediana.Streaming.Rtp
                 throw new ArgumentException("The destination cannot hold the RTP header and payload.", nameof(destination));
             }
             payload.CopyTo(destination[RtpPacket.FixedHeaderBytes..]);
-            WriteHeader(destination, timestamp, marker);
+            WriteHeader(destination, timestamp, marker, payload.Length);
             return RtpPacket.FixedHeaderBytes + payload.Length;
         }
 
-        private void WriteHeader(Span<byte> destination, uint timestamp, bool marker)
+        private void WriteHeader(Span<byte> destination, uint timestamp, bool marker, int payloadBytes)
         {
             destination[0] = 0x80;
             destination[1] = (byte)(PayloadType | (marker ? 128 : 0));
             BinaryPrimitives.WriteUInt16BigEndian(destination[2..], NextSequence);
             BinaryPrimitives.WriteUInt32BigEndian(destination[4..], timestamp);
             BinaryPrimitives.WriteUInt32BigEndian(destination[8..], SynchronizationSource);
+            packetCount = unchecked(packetCount + 1);
+            octetCount = unchecked(octetCount + (uint)payloadBytes);
             NextSequence = unchecked((ushort)(NextSequence + 1));
         }
     }
