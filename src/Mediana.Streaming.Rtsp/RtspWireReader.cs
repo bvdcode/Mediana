@@ -35,6 +35,11 @@ namespace Mediana.Streaming.Rtsp
                 return new RtspRecord(channel, payload);
             }
 
+            return new RtspRecord(await ReadResponseAsync(false, cancellationToken).ConfigureAwait(false));
+        }
+
+        public async ValueTask<RtspMessage> ReadResponseAsync(bool http, CancellationToken cancellationToken)
+        {
             int searchStart = 0;
             int headerLength;
             while (true)
@@ -51,24 +56,27 @@ namespace Mediana.Streaming.Rtsp
             }
 
             string header = Encoding.UTF8.GetString(storage.Span.Slice(start, headerLength));
-            (int status, Dictionary<string, string> headers) = ParseHeader(header);
+            (int status, Dictionary<string, string> headers) = ParseHeader(header, http);
             int bodyStart = headerLength + HeaderEnd.Length;
-            int bodyLength = ParseBodyLength(headers);
+            int bodyLength = http ? 0 : ParseBodyLength(headers);
             await RequireAsync(checked(bodyStart + bodyLength), cancellationToken).ConfigureAwait(false);
             ReadOnlyMemory<byte> body = storage.Memory.Slice(start + bodyStart, bodyLength);
             start += bodyStart + bodyLength;
-            return new RtspRecord(new RtspMessage(status, headers, body));
+            return new(status, headers, body);
         }
 
-        private static (int Status, Dictionary<string, string> Headers) ParseHeader(string header)
+        private static (int Status, Dictionary<string, string> Headers) ParseHeader(string header, bool http)
         {
             string[] lines = header.Split("\r\n");
             ReadOnlySpan<char> statusLine = lines[0];
-            if (!statusLine.StartsWith("RTSP/1.0 ", StringComparison.Ordinal) || statusLine.Length < 12 ||
+            bool supported = http
+                ? statusLine.StartsWith("HTTP/1.0 ", StringComparison.Ordinal) || statusLine.StartsWith("HTTP/1.1 ", StringComparison.Ordinal)
+                : statusLine.StartsWith("RTSP/1.0 ", StringComparison.Ordinal);
+            if (!supported || statusLine.Length < 12 ||
                 !int.TryParse(statusLine.Slice(9, 3), NumberStyles.None, CultureInfo.InvariantCulture, out int status) ||
                 (statusLine.Length > 12 && statusLine[12] != ' '))
             {
-                throw new InvalidDataException("Expected an RTSP/1.0 response.");
+                throw new InvalidDataException(http ? "Expected an HTTP tunnel response." : "Expected an RTSP/1.0 response.");
             }
 
             Dictionary<string, string> headers = new(StringComparer.OrdinalIgnoreCase);

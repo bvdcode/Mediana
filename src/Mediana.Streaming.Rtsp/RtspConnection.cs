@@ -4,8 +4,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Net;
-using System.Net.Security;
-using System.Net.Sockets;
 using System.Text;
 using Mediana.Core.Memory;
 
@@ -13,38 +11,36 @@ namespace Mediana.Streaming.Rtsp
 {
     internal class RtspConnection : IAsyncDisposable
     {
-        private readonly TcpClient client;
-        private readonly Stream stream;
+        private readonly RtspSocket input;
         private readonly RtspWireReader reader;
         private readonly RtspAuthentication? authentication;
+        private RtspHttpTunnel? tunnel;
         private int sequence;
 
-        private RtspConnection(TcpClient client, Stream stream, MediaBufferAllocator allocator, NetworkCredential? credential)
+        private RtspConnection(RtspSocket input, MediaBufferAllocator allocator, NetworkCredential? credential)
         {
-            this.client = client;
+            this.input = input;
             authentication = credential is null ? null : new(credential);
-            this.stream = stream;
-            reader = new(stream, allocator);
+            reader = new(input.Stream, allocator);
         }
+
+        public IPAddress LocalAddress => input.LocalAddress;
+        public IPAddress RemoteAddress => input.RemoteAddress;
 
         public static async ValueTask<RtspConnection> ConnectAsync(Uri address, MediaBufferAllocator allocator,
             RtspReaderOptions options, CancellationToken cancellationToken)
         {
-            SslClientAuthenticationOptions? tls = RtspTls.CreateOptions(address, options);
-            TcpClient client = new();
-            Stream? stream = null;
+            RtspSocket input = await RtspSocket.ConnectAsync(address, options, null, cancellationToken).ConfigureAwait(false);
+            RtspConnection? connection = null;
             bool transferred = false;
             try
             {
-                await client.ConnectAsync(address.IdnHost, GetPort(address), cancellationToken).ConfigureAwait(false);
-                stream = client.GetStream();
-                if (tls is not null)
+                connection = new(input, allocator, options.Credentials);
+                if (options.Transport == RtspTransport.HttpTunnel)
                 {
-                    SslStream secure = new(stream);
-                    stream = secure;
-                    await secure.AuthenticateAsClientAsync(tls, cancellationToken).ConfigureAwait(false);
+                    connection.tunnel = await RtspHttpTunnel.OpenAsync(address, options, input, connection.reader, allocator,
+                        cancellationToken).ConfigureAwait(false);
                 }
-                RtspConnection connection = new(client, stream, allocator, options.Credentials);
                 transferred = true;
                 return connection;
             }
@@ -52,22 +48,11 @@ namespace Mediana.Streaming.Rtsp
             {
                 if (!transferred)
                 {
-                    await CloseAsync(client, stream).ConfigureAwait(false);
+                    connection?.reader.Dispose();
+                    await input.DisposeAsync().ConfigureAwait(false);
                 }
             }
         }
-
-        public IPAddress LocalAddress => NormalizeAddress(((IPEndPoint)client.Client.LocalEndPoint!).Address);
-        public IPAddress RemoteAddress => NormalizeAddress(((IPEndPoint)client.Client.RemoteEndPoint!).Address);
-
-        internal static IPAddress NormalizeAddress(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-
-        public static int GetPort(Uri address) => !address.IsDefaultPort ? address.Port : address.Scheme switch
-        {
-            "rtsp" => 554,
-            "rtsps" => 322,
-            _ => throw new ArgumentException("Unknown RTSP scheme.", nameof(address))
-        };
 
         public async ValueTask<RtspMessage> ExchangeAsync(string method, Uri address, string headers, CancellationToken cancellationToken)
         {
@@ -102,7 +87,7 @@ namespace Mediana.Streaming.Rtsp
             string? authorization = authentication?.Authorize(method, address);
             string authHeader = authorization is null ? string.Empty : $"Authorization: {authorization}\r\n";
             string request = FormattableString.Invariant($"{method} {address.AbsoluteUri} RTSP/1.0\r\nCSeq: {cseq}\r\n{authHeader}{headers}\r\n");
-            await stream.WriteAsync(Encoding.UTF8.GetBytes(request), cancellationToken).ConfigureAwait(false);
+            await WriteAsync(Encoding.UTF8.GetBytes(request), cancellationToken).ConfigureAwait(false);
             return cseq;
         }
 
@@ -111,7 +96,7 @@ namespace Mediana.Streaming.Rtsp
             record.Span[0] = (byte)'$';
             record.Span[1] = channel;
             BinaryPrimitives.WriteUInt16BigEndian(record.Span[2..], checked((ushort)(record.Length - 4)));
-            return stream.WriteAsync(record, cancellationToken);
+            return WriteAsync(record, cancellationToken);
         }
 
         public static int ReadSequence(RtspMessage response) =>
@@ -128,28 +113,30 @@ namespace Mediana.Streaming.Rtsp
 
         public ValueTask<RtspRecord?> ReadAsync(CancellationToken cancellationToken) => reader.ReadAsync(cancellationToken);
 
-        public void Abort() => client.Dispose();
+        private ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken) =>
+            tunnel is null ? input.Stream.WriteAsync(data, cancellationToken) : tunnel.WriteAsync(data, cancellationToken);
 
-        private static async ValueTask CloseAsync(TcpClient client, Stream? stream)
+        public void Abort()
         {
+            input.Abort();
+            tunnel?.Abort();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            reader.Dispose();
             try
             {
-                if (stream is not null)
+                if (tunnel is not null)
                 {
-                    await stream.DisposeAsync().ConfigureAwait(false);
+                    await tunnel.DisposeAsync().ConfigureAwait(false);
                 }
             }
             finally
             {
-                client.Dispose();
+                await input.DisposeAsync().ConfigureAwait(false);
+                GC.SuppressFinalize(this);
             }
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            reader.Dispose();
-            GC.SuppressFinalize(this);
-            return CloseAsync(client, stream);
         }
     }
 }

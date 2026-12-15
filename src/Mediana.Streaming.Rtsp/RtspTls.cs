@@ -19,7 +19,7 @@ namespace Mediana.Streaming.Rtsp
                 }
                 return null;
             }
-            if (options.Transport != RtspTransport.InterleavedTcp)
+            if (!options.Interleaved)
             {
                 throw new NotSupportedException("RTSPS requires interleaved TCP to protect the media and control channels.");
             }

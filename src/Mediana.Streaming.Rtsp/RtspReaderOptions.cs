@@ -9,6 +9,14 @@ namespace Mediana.Streaming.Rtsp
     public class RtspReaderOptions
     {
         public RtspTransport Transport { get; init; } = RtspTransport.InterleavedTcp;
+
+        internal bool Interleaved => Transport switch
+        {
+            RtspTransport.InterleavedTcp or RtspTransport.HttpTunnel => true,
+            RtspTransport.UnicastUdp => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(Transport))
+        };
+
         /// <summary>Send periodic receiver reports and negotiated UDP feedback with a per-session random canonical name.</summary>
         public bool SendReceiverReports { get; init; } = true;
         /// <summary>Optional arrival feedback when the selected AVPF track advertises transport-cc and its RTP extension.</summary>

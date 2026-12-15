@@ -95,14 +95,15 @@ namespace Mediana.Streaming.Rtsp
                 RtspMessage response = await connection.ExchangeAsync("DESCRIBE", address, "Accept: application/sdp\r\n", cancellationToken)
                     .ConfigureAwait(false);
                 RtspSdp sdp = RtspSdp.Parse(response.Body.Span);
-                Uri basis = RtspPresentation.Resolve(address, response.Get("Content-Base") ?? response.Get("Content-Location"), address);
-                RtspPresentation.AddTracks(tracks, sdp, basis, address, options, allocator);
+                RtspPresentation presentation = new(address, options);
+                Uri basis = presentation.Resolve(address, response.Get("Content-Base") ?? response.Get("Content-Location"));
+                presentation.AddTracks(tracks, sdp, basis, allocator);
                 Uri playAddress = sdp.Control is null && tracks.Count == 1 ? tracks[0].Address :
-                    RtspPresentation.Resolve(basis, sdp.Control, address);
+                    presentation.Resolve(basis, sdp.Control);
                 RtspSessionIdentity session = await SetUpAsync(connection, tracks, options, allocator, cancellationToken)
                     .ConfigureAwait(false);
                 RtspMessage play = await connection.ExchangeAsync("PLAY", playAddress, session.Header, cancellationToken).ConfigureAwait(false);
-                RtspPresentation.ReadOrigins(play.Get("RTP-Info"), basis, address, tracks);
+                presentation.ReadOrigins(play.Get("RTP-Info"), basis, tracks);
                 RtspReader reader = new(connection, tracks, playAddress, session, options.SendReceiverReports);
                 transferred = true;
                 return reader;
@@ -128,7 +129,7 @@ namespace Mediana.Streaming.Rtsp
             foreach (RtspTrack track in tracks)
             {
                 string offer;
-                if (options.Transport == RtspTransport.InterleavedTcp)
+                if (options.Interleaved)
                 {
                     int channel = index * 2;
                     if (channel >= byte.MaxValue)
@@ -155,7 +156,7 @@ namespace Mediana.Streaming.Rtsp
                 }
                 RtspTransportParameters selected = new(response.Get("Transport")
                     ?? throw new InvalidDataException("The RTSP SETUP reply has no transport."));
-                if (options.Transport == RtspTransport.InterleavedTcp)
+                if (options.Interleaved)
                 {
                     track.SetInterleaved(selected, response.Get("KeyMgmt"));
                 }

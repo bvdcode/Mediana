@@ -91,7 +91,7 @@ namespace Mediana.Streaming.Rtsp
                 throw new InvalidDataException("The RTSP server changed the requested client ports.");
             }
             if (transport.Get("source") is string source &&
-                (!IPAddress.TryParse(source, out IPAddress? sourceAddress) || !RtspConnection.NormalizeAddress(sourceAddress).Equals(remote)))
+                (!IPAddress.TryParse(source, out IPAddress? sourceAddress) || !RtspSocket.NormalizeAddress(sourceAddress).Equals(remote)))
             {
                 throw new NotSupportedException("The RTSP server advertises a separate RTP source address.");
             }

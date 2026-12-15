@@ -59,9 +59,10 @@ namespace Mediana.Tests
         public static async Task<byte[]?> ServeAsync(Stream stream, RtspTransport transport, string trackName,
             string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken, bool sendGoodbye = false,
             bool announceTimestamp = true, byte[]? initialControl = null, bool expectReport = false,
-            IReadOnlyList<byte[]>? repairs = null)
+            IReadOnlyList<byte[]>? repairs = null, Stream? requestStream = null)
         {
-            using StreamReader requests = new(stream, Encoding.ASCII, leaveOpen: true);
+            requestStream ??= stream;
+            using StreamReader requests = new(requestStream, Encoding.ASCII, leaveOpen: true);
             using UdpClient media = new(new IPEndPoint(IPAddress.Loopback, 0));
             using UdpClient control = new(new IPEndPoint(IPAddress.Loopback, 0));
             int clientMedia = 0;
@@ -160,11 +161,11 @@ namespace Mediana.Tests
                 if (transport == RtspTransport.InterleavedTcp)
                 {
                     byte[] header = new byte[4];
-                    await stream.ReadExactlyAsync(header, cancellationToken);
+                    await requestStream.ReadExactlyAsync(header, cancellationToken);
                     Assert.Equal((byte)'$', header[0]);
                     Assert.Equal(13, header[1]);
                     report = new byte[BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2))];
-                    await stream.ReadExactlyAsync(report, cancellationToken);
+                    await requestStream.ReadExactlyAsync(report, cancellationToken);
                 }
                 else
                 {
