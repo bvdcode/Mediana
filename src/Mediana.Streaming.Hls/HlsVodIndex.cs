@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Containers;
+using Mediana.Containers.MpegTs;
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Execution;
+
+namespace Mediana.Streaming.Hls
+{
+    internal static class HlsVodIndex
+    {
+        public static async ValueTask<HlsVodSegment[]> BuildAsync(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator,
+            HlsVodOptions options, HlsVideoWindow[] windows, Mp4AvcSegment[]? video, EncodedStreamInfo? audio,
+            bool encodeAudio, CancellationToken token)
+        {
+            HlsVodSegment[] result = new HlsVodSegment[windows.Length];
+            int videoIndex = options.VideoStreamIndex;
+            EncodedStreamInfo source = reader.Streams.Single(item => item.StreamIndex == videoIndex);
+            EncodedStreamInfo[] streams = audio is null ? [source] : [source, audio];
+            long audioCount = audio is null ? 0 : reader.GetPacketCount(audio.StreamIndex);
+            if (audio is not null && audioCount == 0) { throw new NotSupportedException("The selected audio track is empty."); }
+            long nextAudio = 0;
+            MediaTimestamp? previousAudio = null;
+            MediaTimestamp? audioEnd = null;
+            MpegTsSegmentTimeline? preceding = null;
+            for (int number = 0; number < windows.Length; number++)
+            {
+                token.ThrowIfCancellationRequested();
+                HlsVideoWindow window = windows[number];
+                bool last = number + 1 == windows.Length;
+                IndexedPacketRange? videoPackets = null;
+                IndexedPacketRange? audioPackets = null;
+                MpegTsSizeEstimator? estimator = null;
+                MediaTimestamp? lastVideo = null;
+                MediaTimestamp boundary = window.End;
+                if (video is not null)
+                {
+                    Mp4AvcSegment group = video[number];
+                    videoPackets = new(group.FirstSample, group.SampleCount);
+                    boundary = group.DecodeEnd;
+                    if (!encodeAudio && reader is IIndexedPacketRangeReader ranges)
+                    {
+                        estimator = new(streams, allocator, options.Transport, indexedSegment: true, preceding);
+                        for (int i = 0; i < group.SampleCount; i++)
+                        {
+                            int index = group.FirstSample + i;
+                            ContainerPacketTiming timing = reader.GetPacketTiming(videoIndex, index, token);
+                            lastVideo = AvcSegmentPlanner.DecodeTime(reader, videoIndex, index, timing, token);
+                            int? bytes = await ranges.GetPacketSizeAsync(videoIndex, index, token).ConfigureAwait(false);
+                            estimator.AddPacket(videoIndex, bytes, lastVideo);
+                        }
+                    }
+                    else if (!encodeAudio)
+                    {
+                        int index = group.FirstSample + group.SampleCount - 1;
+                        lastVideo = AvcSegmentPlanner.DecodeTime(reader, videoIndex, index,
+                            reader.GetPacketTiming(videoIndex, index, token), token);
+                    }
+                }
+                if (audio is not null)
+                {
+                    long first = nextAudio;
+                    while (nextAudio < audioCount)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        int stream = audio.StreamIndex;
+                        ContainerPacketTiming timing = reader.GetPacketTiming(stream, nextAudio, token);
+                        MediaTimestamp dts = AvcSegmentPlanner.DecodeTime(reader, stream, nextAudio, timing, token);
+                        if (!last && dts.CompareTo(boundary) >= 0) { break; }
+                        if (timing.PresentationTime != dts || (previousAudio.HasValue && previousAudio.Value.CompareTo(dts) >= 0))
+                        {
+                            throw new NotSupportedException("Audio copy requires strictly increasing DTS equal to PTS.");
+                        }
+                        if (estimator is not null && reader is IIndexedPacketRangeReader sizes)
+                        {
+                            int? bytes = await sizes.GetPacketSizeAsync(stream, nextAudio, token).ConfigureAwait(false);
+                            estimator.AddPacket(stream, bytes, dts);
+                        }
+                        previousAudio = dts;
+                        if (timing.Duration is MediaDuration duration)
+                        {
+                            TimeBase clock = HlsClock.Transport;
+                            long end = checked(dts.Rescale(clock, TimestampRounding.NearestEven).Value +
+                                new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(clock, TimestampRounding.NearestEven).Value);
+                            audioEnd = new(end, clock);
+                        }
+                        nextAudio++;
+                    }
+                    audioPackets = new(first, nextAudio - first);
+                }
+                MediaTimestamp start = window.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven);
+                long finish = window.End.Rescale(HlsClock.Transport, TimestampRounding.NearestEven).Value;
+                if (last && audioEnd is MediaTimestamp tail) { finish = Math.Max(finish, tail.Value); }
+                if (finish <= start.Value) { throw new NotSupportedException("The segment is below MPEG-TS clock resolution."); }
+                result[number] = new(window, new(checked(finish - start.Value), start.TimeBase), videoPackets,
+                    audioPackets, estimator?.Estimate() ?? default) { Preceding = preceding };
+                if (lastVideo is MediaTimestamp clockTrack)
+                {
+                    MediaTimestamp final = previousAudio is MediaTimestamp end && end.CompareTo(clockTrack) > 0 ? end : clockTrack;
+                    preceding = new(final, clockTrack);
+                }
+            }
+            return result;
+        }
+    }
+}

@@ -11,7 +11,7 @@ namespace Mediana.Streaming.Hls
     {
         public static string Create<T>(IReadOnlyList<T> segments, Func<T, MediaDuration> durationOf,
             Func<int, string> segmentUri, int maximumUriCharacters, bool independent = false, long? targetDurationSeconds = null,
-            string? initializationUri = null)
+            string? initializationUri = null, bool resetTransport = false)
         {
             ArgumentNullException.ThrowIfNull(segmentUri);
             long target = GetTargetDuration(segments, durationOf, targetDurationSeconds);
@@ -34,6 +34,10 @@ namespace Mediana.Streaming.Hls
             }
             for (int number = 0; number < segments.Count; number++)
             {
+                if (resetTransport && number != 0)
+                {
+                    text.Append("#EXT-X-DISCONTINUITY\n");
+                }
                 string uri = segmentUri(number);
                 HlsUri.Validate(uri, maximumUriCharacters);
                 MediaDuration interval = durationOf(segments[number]);

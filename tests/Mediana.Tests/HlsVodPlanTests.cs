@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Codecs.Aac;
+using Mediana.Codecs.H264;
+using Mediana.Containers;
+using Mediana.Containers.Avi;
+using Mediana.Containers.Matroska;
+using Mediana.Containers.Mp4;
+using Mediana.Core.Audio;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
+using Mediana.Streaming.Hls;
+
+namespace Mediana.Tests
+{
+    public class HlsVodPlanTests
+    {
+        [Theory]
+        [InlineData("Avi/h264-annexb.avi", null)]
+        [InlineData("Avi/h264-avcc.avi", null)]
+        [InlineData("Matroska/avc-aac-attachment.mkv", 1)]
+        [InlineData("Mp4/avc-mp3-44.mp4", 1)]
+        [InlineData("Mp4/avc-aac-on-demand.mp4", 1)]
+        public async Task CopiesIndexedPicturesInAnyOrderWithoutReadingOtherWindows(string file, int? audio)
+        {
+            byte[] input = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(input);
+            await using (IIndexedPacketTimingReader reader = Path.GetExtension(file) switch
+            {
+                ".avi" => await AviReader.OpenAsync(source, allocator),
+                ".mkv" => await MatroskaReader.OpenAsync(source, allocator),
+                ".mp4" => await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie }),
+                _ => throw new InvalidOperationException()
+            })
+            {
+                HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, new()
+                {
+                    AudioStreamIndex = audio,
+                    Planning = new() { TargetDuration = new(1, new(1, 1)) }
+                });
+                Assert.True(plan.CopiesVideo);
+                Assert.Equal(audio.HasValue, plan.CopiesAudio);
+                Assert.Equal(reader.GetPacketCount(0), plan.Segments.Sum(item => item.VideoPackets!.Value.PacketCount));
+                if (audio.HasValue)
+                {
+                    Assert.Equal(reader.GetPacketCount(1), plan.Segments.Sum(item => item.AudioPackets!.Value.PacketCount));
+                }
+                source.Reads.Clear();
+                string playlist = plan.CreateMediaPlaylist(i => $"segment/{i}.ts?key=one");
+                Assert.Equal(!audio.HasValue, playlist.Contains("#EXT-X-INDEPENDENT-SEGMENTS", StringComparison.Ordinal));
+                Assert.DoesNotContain("#EXT-X-DISCONTINUITY", playlist);
+                Assert.Contains("segment/0.ts?key=one", playlist);
+                string master = plan.CreateMasterPlaylist("q/main.m3u8");
+                Assert.Contains("BANDWIDTH=", master);
+                Assert.DoesNotContain("AVERAGE-BANDWIDTH=", master);
+                Assert.Contains(plan.Codecs, master);
+                Assert.Empty(source.Reads);
+                byte[]? last = null;
+                foreach (int number in Enumerable.Range(0, plan.Segments.Count).Reverse().Append(plan.Segments.Count - 1))
+                {
+                    source.Reads.Clear();
+                    using MemoryStream output = new();
+                    HlsMediaSegment written = await plan.WriteSegmentAsync(number, output);
+                    HlsVodSegment planned = plan.Segments[number];
+                    Assert.Equal(written.ByteLength, output.Length);
+                    Assert.True(planned.Size.GuaranteesFit(planned.Size.MaximumBytes!.Value));
+                    Assert.InRange(output.Length, 188, planned.Size.MaximumBytes.Value);
+                    Assert.Equal(0, output.Length % 188);
+                    Assert.Equal(0x47, output.GetBuffer()[0]);
+                    Assert.Equal(planned.VideoPackets!.Value.PacketCount + (planned.AudioPackets?.PacketCount ?? 0), source.Reads.Count);
+                    if (number == plan.Segments.Count - 1)
+                    {
+                        if (last is not null) { Assert.Equal(last, output.ToArray()); }
+                        last = output.ToArray();
+                    }
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public async Task EachTrackCanBeEncodedIndependently(bool encodeVideo, bool encodeAudio)
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
+            await using (Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+            {
+                MediaTimeRange presentation = ((IContainerPresentationReader)reader).GetPresentationRange(1)!.Value;
+                VideoFormat video = new(64, 48, VideoPixelFormat.Yuv420P8,
+                    new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left), new(1, 1));
+                AudioFormat audio = new(48000, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, "front-center");
+                HlsVodOptions options = new()
+                {
+                    Planning = new() { TargetDuration = new(1, new(1, 1)) },
+                    VideoEncoding = new(new H264DecoderFactory(), video) { Preparation = new() { MaximumWidth = encodeVideo ? 32 : 64 } },
+                    AudioEncoding = new(1, new AacDecoderFactory(), audio, presentation, new() { BitRate = 64000 }),
+                    AudioMode = encodeAudio ? HlsTrackMode.Encode : HlsTrackMode.Automatic
+                };
+                HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, options);
+                Assert.Equal(!encodeVideo, plan.CopiesVideo);
+                Assert.Equal(!encodeAudio, plan.CopiesAudio);
+                Assert.All(plan.Segments, item => Assert.Null(item.Size.MaximumBytes));
+                Assert.Throws<NotSupportedException>(() => plan.CreateMasterPlaylist("master.m3u8"));
+                Assert.Contains("BANDWIDTH=500000,AVERAGE-BANDWIDTH=400000", plan.CreateMasterPlaylist("vod.m3u8", 500000, 400000));
+                Assert.Contains("#EXT-X-DISCONTINUITY", plan.CreateMediaPlaylist(i => $"{i}.ts"));
+                using MemoryStream first = new();
+                using MemoryStream again = new();
+                int number = plan.Segments.Count - 1;
+                source.Reads.Clear();
+                await plan.WriteSegmentAsync(number, first);
+                Assert.True(source.Reads.Sum(read => read.Length) < source.Length / 2);
+                await plan.WriteSegmentAsync(0, Stream.Null);
+                await plan.WriteSegmentAsync(number, again);
+                Assert.Equal(first.ToArray(), again.ToArray());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+    }
+}

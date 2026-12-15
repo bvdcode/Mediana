@@ -15,7 +15,11 @@ namespace Mediana
         {
             EncodedStreamInfo stream = input.Select(request.InputStreamIndex);
             IndexedPacketRange range = new(0, input.Reader.GetPacketCount(stream.StreamIndex));
-            if ((request.Selection ?? input.Selection) is MediaTimeRange selection)
+            if (request.PlannedRange is IndexedPacketRange planned)
+            {
+                range = planned;
+            }
+            else if ((request.Selection ?? input.Selection) is MediaTimeRange selection)
             {
                 if (input.Reader is not IIndexedPacketTimingReader timing)
                 { throw new NotSupportedException("Interval copy requires indexed packet clocks."); }

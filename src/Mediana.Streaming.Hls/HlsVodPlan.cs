@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Codecs.H264;
+using Mediana.Containers;
+using Mediana.Containers.MpegTs;
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Processing;
+
+namespace Mediana.Streaming.Hls
+{
+    /// <summary>A reusable VOD plan borrowing an immutable indexed reader. Segment writes must not overlap.
+    /// Dispose the reader after the last request. A failed destination must be discarded.</summary>
+    public class HlsVodPlan
+    {
+        private readonly IIndexedPacketTimingReader reader;
+        private readonly MediaBufferAllocator allocator;
+        private readonly MediaEngine engine;
+        private readonly HlsVodOptions options;
+        private readonly HlsEncodedAudioTrack? encodedAudio;
+        private readonly EncodedStreamInfo video;
+        private readonly EncodedStreamInfo? audio;
+        private int busy;
+
+        internal HlsVodPlan(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, MediaEngine engine,
+            HlsVodOptions options, HlsVodSegment[] segments, EncodedStreamInfo video, EncodedStreamInfo? audio,
+            HlsEncodedAudioTrack? encodedAudio, string? videoReason, string? audioReason)
+        {
+            this.reader = reader;
+            this.allocator = allocator;
+            this.engine = engine;
+            this.options = options;
+            this.video = video;
+            this.audio = audio;
+            this.encodedAudio = encodedAudio;
+            Segments = Array.AsReadOnly(segments);
+            VideoCopyRestriction = videoReason;
+            AudioCopyRestriction = audioReason;
+            Codecs = "avc1." + Convert.ToHexString(video.Configuration.Span.Slice(1, 3));
+            if (audio is not null) { Codecs += "," + new HlsAudioTrack(audio).Codecs; }
+            TargetDurationSeconds = HlsVodPlaylist.GetTargetDuration(Segments, static item => item.Duration, null);
+        }
+
+        public IReadOnlyList<HlsVodSegment> Segments { get; }
+        public string? VideoCopyRestriction { get; }
+        public string? AudioCopyRestriction { get; }
+        public bool CopiesVideo => Segments[0].VideoPackets.HasValue;
+        public bool CopiesAudio => audio is not null && encodedAudio is null;
+        public bool IndependentSegments => audio is null;
+        public string Codecs { get; }
+        public long TargetDurationSeconds { get; }
+        private bool ContinuousCopy => CopiesVideo && encodedAudio is null;
+
+        public string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
+            HlsVodPlaylist.Create(Segments, static segment => segment.Duration, segmentUri, maximumUriCharacters,
+                IndependentSegments, TargetDurationSeconds, resetTransport: !ContinuousCopy);
+
+        /// <summary>Use representative complete-transport rates when available. For indexed copy the default
+        /// peak is a conservative bound over RFC 8216 windows. No average is declared without a supplied rate.</summary>
+        public HlsVariant CreateVariant(string playlistUri, long? bandwidth = null, long? averageBandwidth = null,
+            int? displayWidth = null, int? displayHeight = null)
+        {
+            HlsUri.Validate(playlistUri, int.MaxValue);
+            if (bandwidth is <= 0 || averageBandwidth is <= 0 || averageBandwidth > bandwidth)
+            {
+                throw new ArgumentOutOfRangeException(nameof(bandwidth));
+            }
+            long peak = bandwidth ?? EstimatePeakBandwidth();
+            return new(playlistUri, Codecs, peak, averageBandwidth ?? 0, displayWidth, displayHeight)
+            {
+                OmitAverageBandwidth = averageBandwidth is null
+            };
+        }
+
+        public string CreateMasterPlaylist(string playlistUri, long? bandwidth = null, long? averageBandwidth = null,
+            int? displayWidth = null, int? displayHeight = null) =>
+            HlsMasterPlaylist.Create([CreateVariant(playlistUri, bandwidth, averageBandwidth, displayWidth, displayHeight)]);
+
+        private long EstimatePeakBandwidth()
+        {
+            HlsMediaSegment[] bounds = new HlsMediaSegment[Segments.Count];
+            foreach (HlsVodSegment segment in Segments)
+            {
+                long bytes = segment.Size.MaximumBytes ?? throw new NotSupportedException(
+                    "Supply a representative transport bandwidth for an unbounded rendition.");
+                bounds[segment.Number] = new(segment.Number,
+                    segment.Video.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven), segment.Duration, bytes);
+            }
+            return HlsBandwidth.Calculate(bounds, TargetDurationSeconds,
+                new() { PeakMode = HlsPeakBandwidthMode.EstimateShortPresentation }).Peak;
+        }
+
+        public async ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(destination);
+            ArgumentOutOfRangeException.ThrowIfNegative(number);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(number, Segments.Count);
+            if (!destination.CanWrite) { throw new ArgumentException("The segment requires a writable stream.", nameof(destination)); }
+            if (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
+            {
+                throw new InvalidOperationException("VOD segment requests on a shared reader must not overlap.");
+            }
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                HlsVodSegment segment = Segments[number];
+                HlsVideoWindow window = segment.Video;
+                List<MediaTrackRequest> requests = [VideoRequest(segment)];
+                if (segment.AudioPackets is { } range)
+                {
+                    requests.Add(new PacketCopyRequest(audio!.StreamIndex, 1) { PlannedRange = range });
+                }
+                else if (encodedAudio?.CreateRequest(window) is MediaTrackRequest encode)
+                {
+                    requests.Add(encode);
+                }
+                MediaProcessingOptions processing = new() { Selection = new(window.Start, window.End), Input = options.Input };
+                await using MediaProcessingSession session = await engine.OpenProcessingAsync(reader, requests, allocator,
+                    processing, cancellationToken).ConfigureAwait(false);
+                if (!session.Streams[0].Configuration.Span.SequenceEqual(video.Configuration.Span))
+                {
+                    throw new InvalidDataException("The output video configuration differs from the planned rendition.");
+                }
+                IReadOnlyList<EncodedStreamInfo> streams = session.Streams;
+                if (encodedAudio is not null && streams.Count == 1) { streams = [streams[0], encodedAudio.Definition.Stream]; }
+                await using MpegTsWriter writer = ContinuousCopy
+                    ? MpegTsWriter.CreateIndexedSegment(destination, streams, allocator, segment.Preceding, options.Transport)
+                    : MpegTsWriter.Create(destination, streams, allocator, options.Transport);
+                IContainerWriter sink = ContinuousCopy ? new HlsCopySegmentWriter(writer, segment) : writer;
+                await session.WriteAsync(sink, cancellationToken).ConfigureAwait(false);
+                return new(number, window.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),
+                    segment.Duration, writer.BytesWritten);
+            }
+            finally
+            {
+                Volatile.Write(ref busy, 0);
+            }
+        }
+
+        private MediaTrackRequest VideoRequest(HlsVodSegment segment)
+        {
+            if (segment.VideoPackets is { } range)
+            {
+                return new PacketCopyRequest(options.VideoStreamIndex, 0) { PlannedRange = range };
+            }
+            HlsAvcEncoding encoding = options.VideoEncoding!;
+            return new VideoEncodingRequest(options.VideoStreamIndex, 0, new H264EncoderFactory(encoding.Encoder),
+                encoding.Preparation, segment.Video.Start.TimeBase, VideoIntervalAlignment.CompleteFrames)
+            {
+                BufferPreparedFrames = Environment.ProcessorCount > 1,
+                DiscardUnusedPreroll = true
+            };
+        }
+    }
+}
