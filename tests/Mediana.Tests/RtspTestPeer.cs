@@ -13,6 +13,12 @@ namespace Mediana.Tests
 {
     internal static class RtspTestPeer
     {
+        public static RtspReaderOptions ReorderedPlayback(RtspTransport transport) => new()
+        {
+            Transport = transport,
+            UdpReorderDelay = TimeSpan.FromSeconds(2)
+        };
+
         public static Task ServeAsync(TcpListener listener, RtspTransport transport, G726Configuration configuration,
             byte[] coded, CancellationToken cancellationToken)
         {

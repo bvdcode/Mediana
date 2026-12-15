@@ -35,7 +35,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(512 * 1024);
             Uri address = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/audio");
             await using (RtspReader reader = await RtspReader.OpenAsync(address, allocator,
-                new RtspReaderOptions { Transport = transport }, timeout.Token))
+                RtspTestPeer.ReorderedPlayback(transport), timeout.Token))
             {
                 RtpL16Format storage = Assert.IsType<RtpL16Format>(Assert.Single(reader.Streams).Format);
                 Assert.Equal((rate, channels), (storage.SampleRate, storage.ChannelCount));

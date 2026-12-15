@@ -48,7 +48,8 @@ namespace Mediana.Codecs.Hevc.Tests
             Task server = RtspTestPeer.ServeAsync(listener, transport, "video", sdp, packets, timeout.Token, goodbye);
             Uri uri = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/camera");
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
-            await using (RtspReader reader = await RtspReader.OpenAsync(uri, allocator, new() { Transport = transport }, timeout.Token))
+            await using (RtspReader reader = await RtspReader.OpenAsync(uri, allocator,
+                RtspTestPeer.ReorderedPlayback(transport), timeout.Token))
             {
                 EncodedStreamInfo track = Assert.Single(reader.Streams);
                 Assert.Equal("hevc", track.CodecId);

@@ -48,7 +48,7 @@ namespace Mediana.Tests
             Uri uri = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/camera");
             using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             await using (RtspReader reader = await RtspReader.OpenAsync(uri, allocator,
-                new RtspReaderOptions { Transport = transport }, timeout.Token))
+                RtspTestPeer.ReorderedPlayback(transport), timeout.Token))
             {
                 Assert.Equal("vp9", Assert.Single(reader.Streams).CodecId);
                 MediaEngine engine = new MediaEngineBuilder().AddVideoDecoder(new Vp9DecoderFactory()).Build();
