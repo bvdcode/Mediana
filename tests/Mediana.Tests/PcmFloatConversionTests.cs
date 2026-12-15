@@ -46,6 +46,8 @@ namespace Mediana.Tests
                 using AudioFrame input = PcmConversionInput.Frame(allocator, samples, AudioSampleFormat.Float64, 1);
                 long initial = allocator.AllocatedBytes;
                 Assert.Throws<InvalidDataException>(() => AudioSampleConverter.Apply(input, AudioSampleFormat.Float32, AudioStorageLayout.Planar, allocator));
+                byte[] output = new byte[2 * samples.Length * sizeof(float)];
+                Assert.Throws<InvalidDataException>(() => PcmFloatConverter.Interleave(null, 0, input, 0, output, default));
                 Assert.Equal(initial, allocator.AllocatedBytes);
             }
         }
@@ -57,6 +59,10 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(1024 * 1024);
             using (AudioFrame input = PcmConversionInput.Frame(allocator, samples, format, channels))
             {
+                if (channels == 1)
+                {
+                    CheckStereo(input, samples, normalize, allocator);
+                }
                 foreach (AudioStorageLayout layout in Enum.GetValues<AudioStorageLayout>())
                 {
                     using AudioFrame output = AudioSampleConverter.Apply(input, AudioSampleFormat.Float32, layout, allocator);
@@ -76,6 +82,29 @@ namespace Mediana.Tests
                 }
             }
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static void CheckStereo<T>(AudioFrame input, T[] samples, Func<T, double> normalize, MediaBufferAllocator allocator)
+        {
+            int offset = samples.Length > 8 ? 1 : 0;
+            int count = samples.Length - offset;
+            float[] other = Enumerable.Range(0, count + 2).Select(i => (float)i / 16).ToArray();
+            using AudioFrame right = PcmConversionInput.Frame(allocator, other, AudioSampleFormat.Float32, 1);
+            float[] result = new float[2 * count];
+            Span<byte> output = MemoryMarshal.AsBytes(result.AsSpan());
+            PcmFloatConverter.Interleave(input, offset, right, 2, output, default);
+            for (int i = 0; i < count; i++)
+            {
+                float expected = (float)normalize(samples[i + offset]);
+                Assert.Equal(BitConverter.SingleToInt32Bits(expected), BitConverter.SingleToInt32Bits(result[2 * i]));
+                Assert.Equal(other[i + 2], result[2 * i + 1]);
+            }
+            PcmFloatConverter.Interleave(null, 0, input, offset, output, default);
+            for (int i = 0; i < count; i++)
+            {
+                Assert.Equal(0f, result[2 * i]);
+                Assert.Equal((float)normalize(samples[i + offset]), result[2 * i + 1]);
+            }
         }
     }
 }

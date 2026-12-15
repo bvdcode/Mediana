@@ -20,7 +20,26 @@ namespace Mediana.Processing.Audio
             Span<byte> destination, CancellationToken token)
         {
             Span<float> output = MemoryMarshal.Cast<byte, float>(destination);
-            for (int i = 0; i < output.Length / 2; i++)
+            int length = output.Length / 2;
+            int i = 0;
+            if (Vector128.IsHardwareAccelerated && length >= Vector256<float>.Count)
+            {
+                ReadOnlySpan<byte> a = left is null ? default : left.GetPlane(0).Span;
+                ReadOnlySpan<byte> b = right is null ? default : right.GetPlane(0).Span;
+                Vector256<int> order = Vector256.Create(0, 4, 1, 5, 2, 6, 3, 7);
+                for (; i <= length - Vector256<float>.Count; i += Vector256<float>.Count)
+                {
+                    if ((i & (SamplesPerBlock - 1)) == 0)
+                    {
+                        token.ThrowIfCancellationRequested();
+                    }
+                    Vector256<float> l = ReadChannel(a, left?.Format, leftOffset + i);
+                    Vector256<float> r = ReadChannel(b, right?.Format, rightOffset + i);
+                    Vector256.Shuffle(Vector256.Create(l.GetLower(), r.GetLower()), order).CopyTo(output[(2 * i)..]);
+                    Vector256.Shuffle(Vector256.Create(l.GetUpper(), r.GetUpper()), order).CopyTo(output[(2 * i + Vector256<float>.Count)..]);
+                }
+            }
+            for (; i < length; i++)
             {
                 if ((i & (SamplesPerBlock - 1)) == 0)
                 {
@@ -30,6 +49,9 @@ namespace Mediana.Processing.Audio
                 output[2 * i + 1] = MonoSample(right, rightOffset + i);
             }
         }
+
+        private static Vector256<float> ReadChannel(ReadOnlySpan<byte> data, AudioFormat? format, int offset) =>
+            format is null ? Vector256<float>.Zero : ReadEight(data[(offset * format.BytesPerSample)..], format.SampleFormat);
 
         private static float MonoSample(AudioFrame? frame, int sample)
         {
