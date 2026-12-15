@@ -25,12 +25,24 @@ namespace Mediana.Containers.Mxf
             using WritableMediaBuffer scratch = allocator.Allocate(MxfPartitionPack.PrefixBytes);
             MxfKlvReader reader = new(source, scratch.Memory);
             MxfPartitionPack partition = default;
+            bool checkIndex = false;
             bool acceptMetadata = true;
             bool closed = false;
             for (long position = 0; position < length;)
             {
                 token.ThrowIfCancellationRequested();
                 MxfKlvHeader klv = await reader.ReadHeaderAsync(position, length, token).ConfigureAwait(false);
+                if (checkIndex && klv.IsContainerItem)
+                {
+                    checkIndex = false;
+                    MxfBodyPartition? chain = await MxfBodyPartition.ReadChainAsync(
+                        reader, partition, position, length, token).ConfigureAwait(false);
+                    if (chain is not null)
+                    {
+                        await ScanPartitionsAsync(reader, partition.Body, chain, klv, token).ConfigureAwait(false);
+                        return;
+                    }
+                }
                 if (klv.IsPartition)
                 {
                     partition = await reader.ReadPartitionAsync(klv, token).ConfigureAwait(false);
@@ -44,17 +56,8 @@ namespace Mediana.Containers.Mxf
                     }
                     acceptMetadata = !closed || klv.IsClosed;
                     closed |= klv.IsClosed && partition.HeaderBytes != 0;
-                    if (!IsAtom && klv.IsBody && klv.IsClosed && partition.HasBodyStart && partition.HeaderBytes == 0 &&
-                        partition.HasIndexFooter(klv.End, length))
-                    {
-                        MxfBodyPartition? chain = await MxfBodyPartition.ReadChainAsync(
-                            reader, position, klv.End, length, partition, token).ConfigureAwait(false);
-                        if (chain is not null)
-                        {
-                            await ScanPartitionsAsync(reader, partition.Body, chain, token).ConfigureAwait(false);
-                            return;
-                        }
-                    }
+                    checkIndex = !IsAtom && klv.IsClosed && partition.Offset == position && partition.HasBodyStart &&
+                        partition.HasIndexFooter(klv.End, length);
                 }
                 else if (klv.IsPrimer && acceptMetadata)
                 {
@@ -80,13 +83,12 @@ namespace Mediana.Containers.Mxf
         }
 
         private async ValueTask ScanPartitionsAsync(MxfKlvReader reader, uint body, MxfBodyPartition first,
-            CancellationToken token)
+            MxfKlvHeader opening, CancellationToken token)
         {
-            uint index = 0;
-            for (MxfBodyPartition? part = first; part is not null; part = part.Next)
+            uint index = first.Index;
+            for (MxfBodyPartition? part = first.Next; part is not null; part = part.Next)
             {
-                if (part.Index == 0) { continue; }
-                index = part.Index;
+                if (part.Index != 0) { index = part.Index; }
                 while (part.Position < part.End)
                 {
                     token.ThrowIfCancellationRequested();
@@ -111,7 +113,8 @@ namespace Mediana.Containers.Mxf
                 for (long position = part.Position; position < part.End;)
                 {
                     token.ThrowIfCancellationRequested();
-                    MxfKlvHeader klv = await reader.ReadHeaderAsync(position, part.End, token).ConfigureAwait(false);
+                    MxfKlvHeader klv = position == first.Position
+                        ? opening : await reader.ReadHeaderAsync(position, part.End, token).ConfigureAwait(false);
                     if (klv.IsPartition) { throw new InvalidDataException("The MXF partition chain omits a partition."); }
                     if (firstItem && klv.IsContainerItem)
                     {

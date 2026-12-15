@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Mediana.Codecs.H264;
@@ -271,6 +272,34 @@ namespace Mediana.Tests
                 }
                 Assert.Equal("6C11AD3F2D324F6AADEF94E41E3EF71D047CEB93072AF974D280D9F295DD4968",
                     Convert.ToHexString(hash.GetHashAndReset()));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(6, true)]
+        [InlineData(5, false)]
+        public async Task ConstantSizeIndexUsesOnlyCompleteBodyCoverage(int duration, bool indexed)
+        {
+            byte[] data = await InflateAsync("d10.mxf.gz");
+            int field = data.AsSpan().IndexOf(Convert.FromHexString("3F0D000800000000000000003F05000400034000"));
+            Assert.True(field > 0);
+            BinaryPrimitives.WriteInt64BigEndian(data.AsSpan(field + 4), duration);
+            byte[] systemKey = Convert.FromHexString("060E2B34020501010D01030104010100");
+            int last = data.AsSpan().LastIndexOf(systemKey);
+            Assert.True(last > field);
+            await using TrackingRandomAccessSource source = new(data);
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using (IContainerReader reader = await new MxfReaderFactory().OpenAsync(source, allocator))
+            {
+                IIndexedPacketRangeReader ranges = Assert.IsAssignableFrom<IIndexedPacketRangeReader>(reader);
+                Assert.Equal(6, ranges.GetPacketCount(0));
+                Assert.Equal(6, ranges.GetPacketCount(1));
+                Assert.Equal(!indexed, source.Reads.Any(read => read.Offset == last));
+                using MediaPacket sound = await ranges.ReadPacketAtAsync(1, 5);
+                Assert.Equal("FC8106B8031E2BA1B6B20197A78A9C4059B6681E1DA9C8C577EDB09C629F9335",
+                    Convert.ToHexString(SHA256.HashData(sound.Data.Span)));
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }

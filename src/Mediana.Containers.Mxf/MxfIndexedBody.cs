@@ -26,9 +26,11 @@ namespace Mediana.Containers.Mxf
 
         internal static MxfIndexedBody? Create(MxfLocalSet[] segments, ref int segment, MxfBodyPartition part, long start)
         {
+            long completeBody = segments.Length == 1 && part.StreamOffset == 0 && part.Next?.Next is null
+                ? part.End - start : 0;
             while (segment < segments.Length)
             {
-                if (MxfFrameIndex.Read(segments[segment]) is not { } index) { return null; }
+                if (MxfFrameIndex.Read(segments[segment], completeBody) is not { } index) { return null; }
                 long offset = index.UnitOffset(0);
                 if (offset < part.StreamOffset)
                 {
@@ -60,7 +62,7 @@ namespace Mediana.Containers.Mxf
             int first = 1;
             while (true)
             {
-                for (int unit = first; unit < index.Count; unit++)
+                for (long unit = first; unit < index.Count; unit++)
                 {
                     token.ThrowIfCancellationRequested();
                     long start = UnitStart(unit);
@@ -98,7 +100,7 @@ namespace Mediana.Containers.Mxf
             }
         }
 
-        private long UnitStart(int unit)
+        private long UnitStart(long unit)
         {
             long offset = index.UnitOffset(unit);
             if ((ulong)offset > (ulong)(end - origin))

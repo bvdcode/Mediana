@@ -14,35 +14,56 @@ namespace Mediana.Containers.Mxf
         private readonly int entryStride;
         private readonly int deltaStride;
         private readonly int slices;
+        private readonly uint unitBytes;
 
-        private MxfFrameIndex(MxfLocalSet segment)
+        private MxfFrameIndex(MxfLocalSet segment, uint unitBytes, long count)
         {
             Start = segment.Int64(0x3f0c);
-            entries = segment.Batch(0x3f0a, out entryStride);
-            deltas = segment.Batch(0x3f09, out deltaStride);
-            slices = segment.Get(0x3f08, 1)[0];
-            if (deltaStride < DeltaBytes || entryStride < EntryBytes + sizeof(uint) * slices)
+            this.unitBytes = unitBytes;
+            Count = count;
+            if (unitBytes == 0)
             {
-                throw new InvalidDataException("Incomplete MXF frame or delta index entries.");
+                entries = segment.Batch(0x3f0a, out entryStride);
+                slices = segment.Get(0x3f08, 1)[0];
+                if (entryStride < EntryBytes + sizeof(uint) * slices)
+                {
+                    throw new InvalidDataException("Incomplete MXF frame index entries.");
+                }
+            }
+            deltas = segment.Batch(0x3f09, out deltaStride);
+            if (deltaStride < DeltaBytes)
+            {
+                throw new InvalidDataException("Incomplete MXF delta index entries.");
             }
         }
 
         internal long Start { get; }
-        internal int Count => entries.Length / entryStride;
+        internal long Count { get; }
 
-        internal static MxfFrameIndex? Read(MxfLocalSet segment)
+        internal static MxfFrameIndex? Read(MxfLocalSet segment, long completeBodyBytes = 0)
         {
-            if (!segment.Has(0x3f0d) || segment.Has(0x3f05) && segment.UInt32(0x3f05) != 0 ||
-                !segment.Has(0x3f09) || !segment.Has(0x3f0a) || !segment.Has(0x3f08))
+            if (!segment.Has(0x3f0d) || !segment.Has(0x3f09)) { return null; }
+            long count = segment.Int64(0x3f0d);
+            uint size = segment.Has(0x3f05) ? segment.UInt32(0x3f05) : 0;
+            if (size > 0)
             {
-                return null;
+                // ST 377-1 §11.1.9 permits a zero duration for a constant edit unit size.
+                if (completeBodyBytes <= 0 || completeBodyBytes % size != 0 || segment.Int64(0x3f0c) != 0 ||
+                    segment.Has(0x3f0a) || segment.Has(0x3f08) && segment.Get(0x3f08, 1)[0] != 0)
+                {
+                    return null;
+                }
+                long units = completeBodyBytes / size;
+                return count == 0 || count == units ? new(segment, size, units) : null;
             }
-            MxfFrameIndex index = new(segment);
-            return index.Count > 0 && index.Count == segment.Int64(0x3f0d) ? index : null;
+            if (count <= 0 || !segment.Has(0x3f0a) || !segment.Has(0x3f08)) { return null; }
+            MxfFrameIndex index = new(segment, 0, count);
+            return count == index.entries.Length / index.entryStride ? index : null;
         }
 
-        internal long UnitOffset(int unit) =>
-            BinaryPrimitives.ReadInt64BigEndian(entries.Span[(unit * entryStride + 3)..]);
+        internal long UnitOffset(long unit) => unitBytes > 0
+            ? checked(unit * unitBytes)
+            : BinaryPrimitives.ReadInt64BigEndian(entries.Span[checked((int)unit * entryStride + 3)..]);
 
         // ST 377-1 §11.1.4 associates delta entries with elements by their first edit unit keys.
         internal int FindElement(long offset)
@@ -54,7 +75,7 @@ namespace Mediana.Containers.Mxf
             return -1;
         }
 
-        internal long ElementOffset(int unit, int element)
+        internal long ElementOffset(long unit, int element)
         {
             if ((uint)element >= (uint)(deltas.Length / deltaStride))
             {
@@ -69,7 +90,7 @@ namespace Mediana.Containers.Mxf
             long offset = BinaryPrimitives.ReadUInt32BigEndian(delta[2..]);
             if (slice != 0)
             {
-                int position = unit * entryStride + EntryBytes + (slice - 1) * sizeof(uint);
+                int position = checked((int)unit * entryStride + EntryBytes + (slice - 1) * sizeof(uint));
                 offset += BinaryPrimitives.ReadUInt32BigEndian(entries.Span[position..]);
             }
             return offset;

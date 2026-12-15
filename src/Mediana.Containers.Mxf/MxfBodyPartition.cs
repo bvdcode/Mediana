@@ -11,21 +11,21 @@ namespace Mediana.Containers.Mxf
         internal uint Index { get; } = index;
         internal MxfBodyPartition? Next { get; } = next;
 
-        internal static async ValueTask<MxfBodyPartition?> ReadChainAsync(MxfKlvReader reader, long start,
-            long data, long length, MxfPartitionPack first, CancellationToken token)
+        internal static async ValueTask<MxfBodyPartition?> ReadChainAsync(MxfKlvReader reader, MxfPartitionPack first,
+            long data, long length, CancellationToken token)
         {
             long position = first.Footer;
             MxfKlvHeader key = await reader.ReadHeaderAsync(position, length, token, probePartition: true).ConfigureAwait(false);
             if (!key.IsFooter || !key.IsClosed) { return null; }
             MxfPartitionPack footer = await reader.ReadPartitionAsync(key, token).ConfigureAwait(false);
-            if (footer.Index == 0 || footer.Offset != position || footer.HeaderBytes != 0 || footer.Body != 0)
+            if (footer.Index == 0 && first.Index == 0 || footer.Offset != position || footer.HeaderBytes != 0 || footer.Body != 0)
             {
                 return null;
             }
             MxfBodyPartition chain = new(key.End, length, 0, footer.Index, null);
             long previous = footer.Previous;
             long boundary = long.MaxValue;
-            while (previous != start)
+            while (previous != first.Offset)
             {
                 token.ThrowIfCancellationRequested();
                 if (previous < data || previous >= position) { return null; }
