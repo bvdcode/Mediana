@@ -216,12 +216,77 @@ RtpPacketWriter repair = new(rtxType, repairSource, initialRepairSequence) { Tra
   `includeTimestamps: false` for an untimed response. Iterate the borrowed
   statuses while the datagram is alive. The 24-bit reference clock uses 64 ms
   units. Add successive signed deltas in 250 µs units for received packets.
-  Bitrate selection remains under application control.
+  The application can use these measurements directly or pass them to
+  `RtpRateController`.
 
 This is [transport-wide feedback](https://www.ietf.org/archive/id/draft-holmer-rmcat-transport-wide-cc-extensions-01.html)
 (RTPFB format 15) with [RFC 8285](https://www.rfc-editor.org/rfc/rfc8285)
 header extensions and optional [WebRTC feedback requests](https://webrtc.googlesource.com/src/+/refs/heads/main/docs/native-code/rtp-hdrext/transport-wide-cc-02/README.md).
 [RFC 8888](https://www.rfc-editor.org/rfc/rfc8888) defines a separate format 11.
+
+## Adapting a live RTP sender
+
+Use one controller per transport and receiver. Share the transport sequence
+across video, audio and RTX. Choose bit rates in bits per second. Size the
+history for the number of packets in flight, including feedback delay and
+reordering. The history is charged to the media allocator.
+
+```csharp
+using RtpRateController controller = new(250_000, 1_500_000, 3_000_000, 4096, allocator);
+RtpPacer pacer = new(controller.TargetBitRate);
+```
+
+1. Before each send, call `pacer.TryReserve(bytes, now, out TimeSpan delay)`.
+   On false, wait for the delay or a rate change, then retry with a fresh time.
+   The pacer retains fractional credit, with five milliseconds of idle credit
+   by default. Keep packet queuing and send order on a single sending loop.
+2. After each successful send, call
+   `controller.RecordSent(writer.LastTransportSequence.Value, bytes, sentAt)`.
+   Include the same overhead in the recorded and paced byte counts. For a
+   burst, submit a span of `RtpTransmission` values before processing feedback
+   for those packets. Duplicate and expired numbers are ignored.
+3. Pass authenticated feedback from the intended receiver in arrival order.
+   Use the same monotonic clock for sends, feedback and pacing. The controller
+   synchronizes calls by default. Use `singleThreaded: true` only if the
+   application serializes all access, including disposal.
+4. Apply rate changes on the sending loop and between codec calls. This
+   example assumes one video source with rate control enabled, a 120 kbit/s
+   reserve for all other traffic and a budget of 20,000 bits per picture.
+
+```csharp
+if (controller.TryUpdate(feedback, receivedAt, out RtpRateEstimate estimate))
+{
+    pacer.SetBitRate(estimate.TargetBitRate, now);
+    if (RtpVideoTarget.TryAllocate(estimate.TargetBitRate, 120_000, 20_000,
+        new FrameRate(5, 1), sourceFrameRate, out RtpVideoTarget target))
+    {
+        encoder.SetTargetBitRate(target.BitRate);
+        SetCaptureCadence(target.FrameRate);
+    }
+    else
+    {
+        SuspendVideo();
+    }
+}
+```
+
+`SetCaptureCadence` and `SuspendVideo` represent application callbacks. Keep
+the original media clock when adjusting capture cadence. See
+[changing the H.264 target](h264-encoding.md) for buffer and encoder semantics.
+
+The controller compares changes in send and arrival times across packet
+groups. It estimates delivery from distinct timed arrivals, including reordered
+packets. Untimed feedback contributes loss information only. Late arrivals can
+correct losses until the interval closes. The normal interval defaults to
+500 ms. Rapid queue growth together with a sharp throughput drop can trigger
+an earlier reduction. An estimate describes the observations used for the
+decision, which can cover a shorter period than the packet counts.
+
+The sender must handle feedback timeout, peer identity, path changes and
+restarts. Start new transport state when sequence or clock origins change.
+The controller does not run a timer, enqueue packets or change a codec on
+its own. For background see the [GCC design draft](https://www.ietf.org/archive/id/draft-ietf-rmcat-gcc-02.html)
+and [interactive media congestion control requirements](https://www.rfc-editor.org/rfc/rfc8836).
 
 ## Linear PCM over RTP and RTSP
 
