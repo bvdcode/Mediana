@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Streaming.Rtsp;
 
@@ -31,6 +32,8 @@ namespace Mediana.Tests
             await using (RtspReader reader = await RtspReader.OpenAsync(address, allocator, options, timeout.Token))
             {
                 Assert.Single(reader.Streams);
+                using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync(timeout.Token));
+                Assert.Equal(new byte[] { 43, 57 }, packet.Data.ToArray());
                 await server;
             }
             Assert.Equal(0, allocator.AllocatedBytes);
@@ -101,6 +104,13 @@ namespace Mediana.Tests
             Assert.Equal(newNonce, await VerifyAsync("PLAY", basis, 5, "b", 2));
             await RespondAsync(stream, 5, "200 OK", "Session: media\r\n", "", token);
             Assert.Equal(newNonce, await VerifyAsync("OPTIONS", basis, 6, "b", 3));
+            await RespondAsync(stream, 6, "401 Unauthorized", Challenge("c", true), "", token);
+            await VerifyAsync("OPTIONS", basis, 7, "c", 1);
+            await RespondAsync(stream, 7, "200 OK", "Session: media\r\n", "", token);
+            byte[] packet = RtspTestPeer.Packet(0, 0, false, [43, 57]);
+            packet[1] = 0;
+            await stream.WriteAsync(new byte[] { (byte)'$', 0, 0, (byte)packet.Length }, token);
+            await stream.WriteAsync(packet, token);
 
             string Challenge(string nonce, bool stale)
             {

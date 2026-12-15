@@ -72,14 +72,17 @@ namespace Mediana.Streaming.Rtsp
         public async ValueTask<RtspMessage> ExchangeAsync(string method, Uri address, string headers, CancellationToken cancellationToken)
         {
             RtspMessage response = await ExchangeCoreAsync(method, address, headers, cancellationToken).ConfigureAwait(false);
-            if (response.Status == 401 && response.Get("WWW-Authenticate") is string challenge &&
-                authentication?.Challenge(challenge) == true)
+            if (TryAuthenticate(response))
             {
                 response = await ExchangeCoreAsync(method, address, headers, cancellationToken).ConfigureAwait(false);
             }
             EnsureSuccess(response, method);
             return response;
         }
+
+        internal bool TryAuthenticate(RtspMessage response) =>
+            response.Status == 401 && response.Get("WWW-Authenticate") is string challenge &&
+            authentication?.Challenge(challenge) == true;
 
         private async ValueTask<RtspMessage> ExchangeCoreAsync(string method, Uri address, string headers, CancellationToken cancellationToken)
         {

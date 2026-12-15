@@ -17,6 +17,7 @@ namespace Mediana.Streaming.Rtsp
         private readonly Task[] udpWaits;
         private readonly CancellationTokenSource lifetime = new();
         private readonly SemaphoreSlim readGate = new(1);
+        private readonly RtspControlLoop controller;
         private readonly Task controlLoop;
         private readonly byte[] canonicalName;
         private Task<RtspRecord?>? udpControl;
@@ -43,8 +44,8 @@ namespace Mediana.Streaming.Rtsp
             udpWaits = new Task[udpInputs.Length + 1];
             Streams = Array.AsReadOnly(tracks.Select(static track => track.Receiver.Stream).ToArray());
             canonicalName = sendReceiverReports ? RtspControlLoop.CreateCanonicalName() : [];
-            controlLoop = RtspControlLoop.RunAsync(connection, playAddress, session,
-                sendReceiverReports ? this.tracks : [], canonicalName, lifetime.Token);
+            controller = new(connection, playAddress, session, sendReceiverReports ? this.tracks : [], canonicalName);
+            controlLoop = controller.RunAsync(lifetime.Token);
         }
 
         public ContainerInfo Info { get; } = new("rtsp");
@@ -235,7 +236,7 @@ namespace Mediana.Streaming.Rtsp
             }
             if (record.Response is RtspMessage response)
             {
-                RtspConnection.EnsureSuccess(response, "keep-alive");
+                await controller.HandleResponseAsync(response, cancellationToken).ConfigureAwait(false);
             }
             else if (interleaved[record.Channel] is RtspTrack track)
             {
@@ -293,7 +294,7 @@ namespace Mediana.Streaming.Rtsp
                 }
                 if (received.Response is RtspMessage response)
                 {
-                    RtspConnection.EnsureSuccess(response, "keep-alive");
+                    await controller.HandleResponseAsync(response, cancellationToken).ConfigureAwait(false);
                 }
                 return true;
             }
@@ -346,6 +347,7 @@ namespace Mediana.Streaming.Rtsp
             try
             {
                 await controlLoop.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                controller.Dispose();
                 if (udpControl is not null)
                 {
                     await ((Task)udpControl).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
