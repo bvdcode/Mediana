@@ -80,6 +80,33 @@ coding options. Video encoding requires restart inspection and a display transfo
 interval. Encoding needs restart or indexed bounded preroll. Channel conversion
 and explicit silence filling require encoding.
 
+## Enforce segment limits
+
+The target duration is a preference. Use separate bounds for a player or storage
+service that cannot accept an arbitrarily long GOP.
+
+```csharp
+HlsVodOptions constrained = rendition with
+{
+    MaximumSegmentDuration = new(6, new(1, 1)),
+    Transport = rendition.Transport with { MaximumOutputBytes = 32L * 1024 * 1024 },
+    VideoMode = HlsTrackMode.Automatic,
+    VideoEncoding = avcEncoding
+};
+HlsVodPlan bounded = await HlsVodPlanner.CreateAsync(container, constrained, cancellationToken);
+```
+
+The full planner can shorten copied segments at verified restart points. If a
+single GOP cannot meet the duration or guaranteed byte limit, automatic mode
+uses the supplied video encoder for the rendition. Inspect `VideoCopyRestriction`
+for the reason. Explicit copy rejects the request at planning time. Limits apply
+to the whole segment, including the final copied audio tail and transport overhead.
+
+Encoded video cuts follow complete frames. Their byte sizes depend on the
+encoder output. The writer stops before exceeding the byte limit. Write to a
+temporary destination and publish it only on success. To require a proven fit
+before any work on a segment, check `Size.GuaranteesFit` first.
+
 ## Segments and manifests
 
 - Copy uses the same AVC boundary logic as `Mp4AvcSegmentPlan`. A segment begins
@@ -119,12 +146,45 @@ any order. `Reset(precedingTimeline)` reuses parsed framing for another segment.
 It accounts for individual packet sizes, Annex B start codes and AVC parameter
 sets, raw AAC to ADTS expansion, PES headers, TS packing, table repetition, PCR
 gaps and indexed counter alignment. It treats every AVC unit as a potential IDR.
-Missing sizes or clocks and future encoder output produce an unknown bound.
+For AVC copy with AAC encoding the plan also bounds the AAC packet count on the
+shared sample grid and applies the encoder's maximum frame budget. This includes
+silence inserted for gaps. Missing sizes or clocks and future video encoder
+output produce an unknown bound.
 `GuaranteesFit(limit)` returns true only for a known upper bound within the limit.
 A false result leaves the actual fit undecided. Packet validity is checked by
 the writer.
 
 ## Deferred input indexes
+
+For an AVC rendition in Matroska with ordered video Cues and a declared duration,
+build the media playlist from cue times without loading a complete packet index.
+A SeekHead entry for Cues avoids walking the cluster chain. Audio may be copied
+or encoded as AAC using the same options as the full planner.
+
+```csharp
+await using ReadAheadByteSource buffered = new(source, allocator,
+    windowBytes: 64 * 1024, windowCount: 8);
+await using IContainerCueIndex cues = await MatroskaReader.OpenCueIndexAsync(
+    buffered, allocator, videoIndex, cancellationToken: cancellationToken);
+HlsDeferredVodPlan deferred = HlsVodPlanner.CreateDeferred(cues, allocator,
+    rendition with { VideoMode = HlsTrackMode.Copy }, cancellationToken);
+string playlist = deferred.CreateMediaPlaylist(n => $"segments/{n}.ts");
+await deferred.WriteSegmentAsync(requestedNumber, destination, cancellationToken);
+```
+
+`Windows` exposes the schedule. Each request opens its own cluster range with
+audio preroll and interleaving context, checks the selected cues, AVC restart
+points and copy limits before writing, then releases the local packet index.
+The playlist marks transport resets with discontinuities. Cue times can differ
+from recovered packet cadence, changing the number of segments at a target
+boundary. `EstimateSizeAsync` resolves the selected window without muxing.
+`CreateMasterPlaylistAsync` uses a supplied peak bandwidth and resolves the first
+window. Serialize operations and keep the source and cue index open.
+
+Use the full planner for video encoding, incomplete cues or validation of every
+segment before advertising the playlist. Read-ahead is optional. A single window
+starts at the requested offset. Multiple windows cache aligned source ranges,
+trading a caller-selected memory budget for fewer repeated reads across tracks.
 
 For a metadata query or a local video seek use `MatroskaReader.OpenSeekIndexAsync`
 or `AviReader.OpenSeekIndexAsync`. Both return an `IContainerSeekIndex`.
