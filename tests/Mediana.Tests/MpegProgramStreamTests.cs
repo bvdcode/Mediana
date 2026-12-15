@@ -89,6 +89,52 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task BlockedRefillCanBeCancelledWithoutClosingTheProducer()
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mpeg1Video", "ipb.mpg"));
+            using CountingMemoryPool rentals = new();
+            MediaBufferAllocator pool = new(1 << 20, rentals);
+            await using GatedByteSource source = new(bytes);
+            await using IContainerReader reader = await Progressive.OpenAsync(source, pool);
+            source.GateReads = true;
+            using CancellationTokenSource stop = new();
+            Task read = DrainAsync();
+            await source.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await stop.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+            await reader.DisposeAsync();
+            Assert.False(source.IsDisposed);
+            Assert.True(rentals.Rentals > 0);
+            Assert.Equal(rentals.Rentals, rentals.Returns);
+            Assert.Equal(0, pool.AllocatedBytes);
+
+            async Task DrainAsync()
+            {
+                while (await reader.ReadPacketAsync(stop.Token) is MediaPacket packet)
+                {
+                    packet.Dispose();
+                }
+            }
+        }
+
+        [Fact]
+        public async Task RetainedPacketCountsAgainstTheParentBudgetUntilRelease()
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mpeg1Video", "ipb.mpg"));
+            MediaBufferAllocator parent = new(4096);
+            await using ShortReadSource source = new(bytes, 4096);
+            await using IContainerReader reader = await Progressive.OpenAsync(source, parent.CreateScope(long.MaxValue));
+            using MediaPacket first = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+            using MediaPacket second = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+            second.Dispose();
+            await Assert.ThrowsAsync<MediaMemoryLimitException>(() => reader.ReadPacketAsync().AsTask());
+            await reader.DisposeAsync();
+            Assert.Equal(4096, parent.AllocatedBytes);
+            first.Dispose();
+            Assert.Equal(0, parent.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task FailedOpeningReleasesQueuedPacketsAndLeavesTheSourceBorrowed()
         {
             byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mpeg1Video", "ipb.mpg"));

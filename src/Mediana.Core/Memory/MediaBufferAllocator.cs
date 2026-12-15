@@ -88,6 +88,15 @@ namespace Mediana.Core.Memory
         /// <summary>Every byte must be written before publication, including any row and plane padding.</summary>
         internal WritableMediaBuffer AllocateForOverwrite(int length) => Allocate(length, clear: false);
 
+        /// <summary>Short-lived read windows can share storage between refills. Preserve exact-size
+        /// allocation for bounded scopes and respect the caller's pool when one was supplied.</summary>
+        internal WritableMediaBuffer RentInputWindow(int length)
+        {
+            if (HasExplicitLimit) { return AllocateForOverwrite(length); }
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+            return AllocatePooled(length, clear: false);
+        }
+
         private WritableMediaBuffer Allocate(int length, bool clear)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
@@ -115,7 +124,7 @@ namespace Mediana.Core.Memory
             bool created = false;
             try
             {
-                owner = arrays is null ? pool!.Rent(length) : new MediaArrayRental(arrays, length);
+                owner = arrays is null ? (pool ?? MemoryPool<byte>.Shared).Rent(length) : new MediaArrayRental(arrays, length);
                 Memory<byte> rental = owner.Memory;
                 if (rental.Length < length)
                 {

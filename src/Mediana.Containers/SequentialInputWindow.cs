@@ -16,7 +16,7 @@ namespace Mediana.Containers
         private int start;
         private bool ended;
 
-        public long? Length => source.Length;
+        public long? Length { get; } = source.Length;
         public long Position { get; private set; }
         public ReadOnlyMemory<byte> Available => available;
         public MediaBuffer Buffer => buffer ?? throw new InvalidOperationException("The input window is empty.");
@@ -99,7 +99,9 @@ namespace Mediana.Containers
             if (Length is long length) { request = (int)Math.Min(request, length - Position); }
             int count = available.Length;
             if (count == 0) { ReleaseWindow(); }
-            using WritableMediaBuffer writable = allocator.AllocateForOverwrite(request);
+            using WritableMediaBuffer writable = request <= windowBytes
+                ? allocator.RentInputWindow(request)
+                : allocator.AllocateForOverwrite(request);
             available.CopyTo(writable.Memory);
             ReleaseWindow();
             int boundary = -1;

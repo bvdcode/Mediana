@@ -10,9 +10,20 @@ namespace Mediana.Containers.MpegTs
     internal class MpegProgramInput(IByteSource source, MediaBufferAllocator allocator)
         : SequentialInputWindow(source, allocator)
     {
-        public async ValueTask<int> ReadUnitAsync(CancellationToken token)
+        public ValueTask<int> ReadUnitAsync(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            ReadOnlySpan<byte> data = Available.Span;
+            if (data.Length >= 6 && MpegProgramSyntax.ReadId(data) > 0xba)
+            {
+                int length = BinaryPrimitives.ReadUInt16BigEndian(data[4..]);
+                if (length != 0 && length <= data.Length - 6) { return ValueTask.FromResult(length + 6); }
+            }
+            return ReadRemainingAsync(token);
+        }
+
+        private async ValueTask<int> ReadRemainingAsync(CancellationToken token)
+        {
             if (Available.IsEmpty && !await FillAsync(1, token).ConfigureAwait(false)) { return 0; }
             await RequireHeaderAsync(4, token).ConfigureAwait(false);
             int id = MpegProgramSyntax.ReadId(Available.Span);
