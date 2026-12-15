@@ -29,6 +29,24 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task OnlyReplayCursorsKeepTheOpeningLengthAfterCompletion()
+        {
+            await using AppendableByteSource source = new();
+            await using RandomAccessCursorByteSource live = new(source, leaveOpen: true);
+            await using RandomAccessCursorByteSource replay = new(source, leaveOpen: true) { PreserveOpeningLength = true };
+            Assert.Null(live.Length);
+            Assert.Null(replay.Length);
+            source.Append("input"u8);
+            source.Complete();
+            Assert.Equal(5, live.Length);
+            Assert.Null(replay.Length);
+            Assert.Equal(5, await replay.ReadAsync(new byte[8]));
+            replay.Rewind();
+            Assert.Null(replay.Length);
+            Assert.Equal(5, await replay.ReadAsync(new byte[8]));
+        }
+
+        [Fact]
         public async Task InvalidReadDoesNotAdvanceCursor()
         {
             await using InvalidRandomAccessSource source = new(2);

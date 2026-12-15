@@ -36,9 +36,12 @@ namespace Mediana
             return read;
         }
 
+        private static RandomAccessCursorByteSource ReplayCursor(IRandomAccessByteSource source) =>
+            new(source, leaveOpen: true) { PreserveOpeningLength = true };
+
         public static IByteSource Replay(IByteSource source, MediaBuffer prefix, int prefixLength) =>
             source is IRandomAccessByteSource randomAccess
-                ? new RandomAccessCursorByteSource(randomAccess, leaveOpen: true)
+                ? ReplayCursor(randomAccess)
                 : new PrefixByteSource(source, prefix, prefixLength, leaveOpen: true);
 
         public static async ValueTask<(int Read, IByteSource Replay)> ReadAfterId3Async(IByteSource source,
@@ -100,7 +103,7 @@ namespace Mediana
                 while (Id3TagHeader.HasSignature(prefix.Span[..read]));
                 if (source is IRandomAccessByteSource indexed)
                 {
-                    return (read, new RandomAccessCursorByteSource(indexed, leaveOpen: true));
+                    return (read, ReplayCursor(indexed));
                 }
                 using MediaBuffer complete = buffered!.Publish();
                 return (read, new PrefixByteSource(source, complete, offset + read, leaveOpen: true));
