@@ -13,6 +13,40 @@ namespace Mediana.Tests
 {
     public class H264ConfigurationTests
     {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(58)]
+        [InlineData(59)]
+        [InlineData(60)]
+        [InlineData(61)]
+        [InlineData(62)]
+        [InlineData(63)]
+        [InlineData(4155)]
+        public async Task IndexRecognizesAnnexBStartCodesAcrossBufferBoundaries(int padding)
+        {
+            const string file = "avc-aac.mp4";
+            byte[] configuration = await ReadConfigurationAsync(file);
+            (H264Configuration expectedConfiguration, byte[] nal) = await H264TestInput.ReadSliceAsync(Mp4TestData.PathFor(file), 1);
+            byte[] packet = [.. new byte[padding], 0, 0, 0, 1, .. nal];
+            H264ConfigurationRecord record = new(configuration, configuration.Length, configuration.Length);
+            AvcParameterSets parameters = new(default);
+            parameters.Add(record.ReadNal());
+            Assert.Equal(1, record.ReadPictureCount());
+            parameters.Add(record.ReadNal());
+            using AvcHeaderProbe probe = new(ReadAsync, new(1 << 20));
+            H264SliceTiming actual = await probe.ReadAsync(0, packet.Length, true, parameters, default);
+            H264BitReader bits = H264Nal.Payload(nal, H264Nal.Type(nal));
+            H264SliceHeader expected = H264SliceHeaderReader.Read(ref bits, expectedConfiguration, nal[0]);
+            Assert.Equal(new H264SliceTiming(expected), actual);
+
+            async ValueTask ReadAsync(long offset, Memory<byte> destination, CancellationToken token)
+            {
+                await Task.Yield();
+                token.ThrowIfCancellationRequested();
+                packet.AsMemory(checked((int)offset), destination.Length).CopyTo(destination);
+            }
+        }
+
         [Fact]
         public async Task RepeatedOpeningParameterSetsReuseOnlyTheActiveConfiguration()
         {

@@ -21,38 +21,53 @@ namespace Mediana.Formats.Video
             AvcParameterSets parameters, CancellationToken token)
         {
             end = checked(offset + length);
-            if (first)
+            if (first && parameters.LengthSize != 0)
             {
                 ReadOnlyMemory<byte> prefix = await PeekAsync(offset, FramingPrefixBytes, token).ConfigureAwait(false);
                 parameters.SelectPacketFraming(prefix.Span, length);
             }
             int lengthSize = parameters.LengthSize;
             long position = offset;
+            bool requireLeadingZeros = true;
             while (position < end)
             {
                 token.ThrowIfCancellationRequested();
-                long nalStart;
+                int request = lengthSize == 0 && position != offset ? ReadAheadBytes : HeaderBytes;
+                ReadOnlyMemory<byte> bytes = await PeekAsync(position, request, token,
+                    minimum: Math.Max(lengthSize, StartCodeBytes)).ConfigureAwait(false);
+                int prefix = lengthSize;
                 int nalLength;
                 if (lengthSize == 0)
                 {
-                    nalStart = await FindAnnexBUnitAsync(position, requireLeadingZeros: position == offset, token).ConfigureAwait(false);
-                    if (nalStart == end) { break; }
-                    nalLength = (int)(end - nalStart);
+                    prefix = FindAnnexBPrefix(bytes.Span, requireLeadingZeros);
+                    if (prefix == 0)
+                    {
+                        if (position + bytes.Length == end) { break; }
+                        position += bytes.Length - (StartCodeBytes - 1);
+                        continue;
+                    }
+                    requireLeadingZeros = false;
+                    nalLength = (int)(end - position - prefix);
+                    if (nalLength == 0) { break; }
                 }
                 else
                 {
-                    ReadOnlyMemory<byte> size = await PeekAsync(position, lengthSize, token).ConfigureAwait(false);
-                    if (size.Length != lengthSize) { break; }
-                    nalStart = position + lengthSize;
-                    uint unitLength = H264NalReader.ReadLength(size.Span, lengthSize);
-                    if (unitLength == 0 || unitLength > end - nalStart)
+                    if (bytes.Length < lengthSize) { break; }
+                    uint unitLength = H264NalReader.ReadLength(bytes.Span, lengthSize);
+                    if (unitLength == 0 || unitLength > end - position - lengthSize)
                     {
                         throw new InvalidDataException("The AVC NAL unit exceeds its packet.");
                     }
                     nalLength = (int)unitLength;
                 }
 
-                ReadOnlyMemory<byte> header = await PeekAsync(nalStart, Math.Min(nalLength, HeaderBytes), token, reusePartial: true).ConfigureAwait(false);
+                long nalStart = position + prefix;
+                int headerLength = Math.Min(nalLength, HeaderBytes);
+                ReadOnlyMemory<byte> header = bytes.Slice(prefix, Math.Min(bytes.Length - prefix, headerLength));
+                if (header.Length < Math.Min(headerLength, StartCodeBytes))
+                {
+                    header = await PeekAsync(nalStart, headerLength, token).ConfigureAwait(false);
+                }
                 int type = H264Nal.Type(header.Span);
                 if (type is 1 or 5)
                 {
@@ -78,6 +93,17 @@ namespace Mediana.Formats.Video
                 if (position == end) { break; }
             }
             throw new InvalidDataException("The AVC packet does not contain a complete opening slice header.");
+        }
+
+        private static int FindAnnexBPrefix(ReadOnlySpan<byte> bytes, bool requireLeadingZeros)
+        {
+            int code = bytes.IndexOf(H264NalReader.StartCode);
+            int leading = code >= 0 ? code : Math.Max(0, bytes.Length - (StartCodeBytes - 1));
+            if (requireLeadingZeros && bytes[..leading].IndexOfAnyExcept((byte)0) >= 0)
+            {
+                throw new InvalidDataException("The AVC packet does not begin with an Annex B start code.");
+            }
+            return code < 0 ? 0 : code + StartCodeBytes;
         }
 
         private async ValueTask<H264SliceTiming> ReadLongSliceAsync(long start, int read, int length, bool annexB, int type,
@@ -127,7 +153,7 @@ namespace Mediana.Formats.Video
                 return start + length;
             }
 
-            ReadOnlyMemory<byte> bytes = await PeekAsync(start, HeaderBytes, token, reusePartial: true).ConfigureAwait(false);
+            ReadOnlyMemory<byte> bytes = await PeekAsync(start, HeaderBytes, token, minimum: StartCodeBytes).ConfigureAwait(false);
             int prefix = bytes.Span.IndexOf(H264NalReader.StartCode);
             while (prefix < 0 && start + bytes.Length != end && bytes.Length < limit + StartCodeBytes)
             {
@@ -144,48 +170,17 @@ namespace Mediana.Formats.Video
             return start + count;
         }
 
-        private async ValueTask<long> FindAnnexBUnitAsync(long position, bool requireLeadingZeros, CancellationToken token)
-        {
-            int request = requireLeadingZeros ? HeaderBytes : ReadAheadBytes;
-            while (position < end)
-            {
-                ReadOnlyMemory<byte> bytes = await PeekAsync(position, request, token, reusePartial: true).ConfigureAwait(false);
-                int prefix = bytes.Span.IndexOf(H264NalReader.StartCode);
-                if (prefix >= 0)
-                {
-                    if (requireLeadingZeros && bytes.Span[..prefix].IndexOfAnyExcept((byte)0) >= 0)
-                    {
-                        throw new InvalidDataException("The AVC packet does not begin with an Annex B start code.");
-                    }
-                    return position + prefix + StartCodeBytes;
-                }
-
-                if (position + bytes.Length == end)
-                {
-                    break;
-                }
-                int advance = bytes.Length - (StartCodeBytes - 1);
-                if (requireLeadingZeros && bytes.Span[..advance].IndexOfAnyExcept((byte)0) >= 0)
-                {
-                    throw new InvalidDataException("The AVC packet does not begin with an Annex B start code.");
-                }
-                position += advance;
-                request = ReadAheadBytes;
-            }
-            return end;
-        }
-
         protected ReadOnlySpan<byte> WindowAt(long start) => buffer.Span[(int)(start - window)..];
 
         protected bool Contains(long position, int length) =>
             position >= window && position - window <= available - length;
 
-        private async ValueTask<ReadOnlyMemory<byte>> PeekAsync(long position, int requested, CancellationToken token, bool reusePartial = false)
+        private async ValueTask<ReadOnlyMemory<byte>> PeekAsync(long position, int requested, CancellationToken token,
+            int minimum = int.MaxValue)
         {
             int length = (int)Math.Min(requested, end - position);
             long offset = position - window;
-            if (offset >= 0 && offset < available &&
-                (available - offset >= length || reusePartial && available - offset >= StartCodeBytes))
+            if (offset >= 0 && available - offset >= Math.Min(minimum, length))
             {
                 return buffer.Memory.Slice((int)offset, Math.Min(length, available - (int)offset));
             }
