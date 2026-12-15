@@ -82,6 +82,37 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task UnretainedViewsReuseOneRentalUntilAPacketIsKept()
+        {
+            await using ShortReadSource source = new(await ProgramAsync(), 173);
+            using CountingMemoryPool rentals = new(0xcd);
+            MediaBufferAllocator allocator = new(1 << 20, rentals);
+            await using ContainerSession session = await Engine.OpenContainerAsync(source, allocator, new());
+            int count = 0;
+            Assert.False(await session.VisitPacketsAsync(_ => ++count < 5));
+            int initial = rentals.Rentals;
+            int position = source.Position;
+            MediaPacket? saved = null;
+            Assert.False(await session.VisitPacketsAsync(view =>
+            {
+                if (++count < 9) { return true; }
+                saved = view.Retain();
+                return false;
+            }));
+            using MediaPacket retained = Assert.IsType<MediaPacket>(saved);
+            byte[] copy = retained.Data.ToArray();
+            Assert.True(source.Position > position + 4096);
+            Assert.Equal(initial, rentals.Rentals);
+            Assert.True(await session.VisitPacketsAsync(_ => true));
+            Assert.Equal(initial + 1, rentals.Rentals);
+            await session.DisposeAsync();
+            Assert.Equal(copy, retained.Data.ToArray());
+            Assert.Equal(1, rentals.Rentals - rentals.Returns);
+            retained.Dispose();
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task CancellationDuringARefillDoesNotLeakTheInputWindow()
         {
             await using GatedByteSource source = new(await ProgramAsync()) { Length = null };

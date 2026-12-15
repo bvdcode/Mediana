@@ -11,7 +11,8 @@ namespace Mediana.Containers
     internal class SequentialInputWindow(IByteSource source, MediaBufferAllocator allocator) : IRandomAccessByteSource
     {
         private readonly int windowBytes = allocator.HasExplicitLimit ? 4096 : 32768;
-        private MediaBuffer? buffer;
+        private WritableMediaBuffer? writable;
+        private MediaBuffer? published;
         private ReadOnlyMemory<byte> available;
         private int start;
         private bool ended;
@@ -19,7 +20,17 @@ namespace Mediana.Containers
         public long? Length { get; } = source.Length;
         public long Position { get; private set; }
         public ReadOnlyMemory<byte> Available => available;
-        public MediaBuffer Buffer => buffer ?? throw new InvalidOperationException("The input window is empty.");
+        public MediaBuffer Buffer
+        {
+            get
+            {
+                if (published is not null) { return published; }
+                if (writable is null) { throw new InvalidOperationException("The input window is empty."); }
+                published = writable.Publish(start + available.Length);
+                writable = null;
+                return published;
+            }
+        }
         public int Start => start;
 
         public void Advance(int count)
@@ -98,56 +109,83 @@ namespace Mediana.Containers
             token.ThrowIfCancellationRequested();
             if (Length is long length) { request = (int)Math.Min(request, length - Position); }
             int count = available.Length;
-            if (count == 0) { ReleaseWindow(); }
-            using WritableMediaBuffer writable = request <= windowBytes
-                ? allocator.RentInputWindow(request)
-                : allocator.AllocateForOverwrite(request);
-            available.CopyTo(writable.Memory);
-            ReleaseWindow();
-            int boundary = -1;
-            while (count < minimum && count < request)
+            Memory<byte> destination = PrepareWindow(request);
+            try
             {
-                int read = source is IRandomAccessByteSource random
-                    ? await random.ReadAtAsync(checked(Position + count), writable.Memory[count..], token).ConfigureAwait(false)
-                    : await source.ReadAsync(writable.Memory[count..], token).ConfigureAwait(false);
-                token.ThrowIfCancellationRequested();
-                if ((uint)read > (uint)(request - count))
+                int boundary = -1;
+                while (count < minimum && count < request)
                 {
-                    throw new InvalidDataException("The byte source returned an invalid length.");
-                }
-                if (read == 0)
-                {
-                    if (Length.HasValue) { throw new EndOfStreamException("The input ended before its declared length."); }
-                    ended = true;
-                    break;
-                }
-                int scan = count - overlap;
-                count += read;
-                if (find is not null)
-                {
-                    int index = find(writable.Span[scan..count]);
-                    if (index >= 0)
+                    int read = source is IRandomAccessByteSource random
+                        ? await random.ReadAtAsync(checked(Position + count), destination[count..], token).ConfigureAwait(false)
+                        : await source.ReadAsync(destination[count..], token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    if ((uint)read > (uint)(request - count))
                     {
-                        boundary = scan + index;
+                        throw new InvalidDataException("The byte source returned an invalid length.");
+                    }
+                    if (read == 0)
+                    {
+                        if (Length.HasValue) { throw new EndOfStreamException("The input ended before its declared length."); }
+                        ended = true;
                         break;
                     }
-                    overlap = Math.Min(delimiterLength - 1, count - scan);
+                    int scan = count - overlap;
+                    count += read;
+                    if (find is not null)
+                    {
+                        int index = find(destination.Span[scan..count]);
+                        if (index >= 0)
+                        {
+                            boundary = scan + index;
+                            break;
+                        }
+                        overlap = Math.Min(delimiterLength - 1, count - scan);
+                    }
                 }
-            }
-            if (count != 0)
-            {
-                buffer = writable.Publish(count);
-                available = buffer.Memory;
+                available = destination[..count];
                 start = 0;
+                return boundary;
             }
-            return boundary;
+            finally
+            {
+                if (available.IsEmpty) { ReleaseWindow(); }
+            }
+        }
+
+        private Memory<byte> PrepareWindow(int request)
+        {
+            // Only unpublished windows are exclusive. Published slices may outlive this reader.
+            if (writable is not null && writable.Memory.Length == windowBytes && request <= windowBytes)
+            {
+                Memory<byte> destination = writable.Memory[..request];
+                available.CopyTo(destination);
+                available = default;
+                return destination;
+            }
+            if (available.IsEmpty) { ReleaseWindow(); }
+            WritableMediaBuffer next = request <= windowBytes
+                ? allocator.RentInputWindow(request)
+                : allocator.AllocateForOverwrite(request);
+            try
+            {
+                available.CopyTo(next.Memory);
+                ReleaseWindow();
+                writable = next;
+                return next.Memory;
+            }
+            finally
+            {
+                if (writable != next) { next.Dispose(); }
+            }
         }
 
         private void ReleaseWindow()
         {
-            buffer?.Dispose();
-            buffer = null;
             available = default;
+            published?.Dispose();
+            published = null;
+            writable?.Dispose();
+            writable = null;
         }
 
         public ValueTask<int> ReadAtAsync(long offset, Memory<byte> destination, CancellationToken cancellationToken = default)
