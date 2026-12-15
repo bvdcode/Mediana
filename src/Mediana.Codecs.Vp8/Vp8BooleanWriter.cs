@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-namespace Mediana.Codecs.Webp
+namespace Mediana.Codecs.Vp8
 {
-    internal class Vp8BooleanWriter(WebpByteBuffer destination)
+    internal class Vp8BooleanWriter(Vp8PartitionBuffer destination)
     {
         private uint range = 255;
         private uint lower;

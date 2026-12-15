@@ -80,9 +80,7 @@ namespace Mediana.Codecs.Vp8
                 IntraProbability = Control.Literal(8); LastProbability = Control.Literal(8); GoldenProbability = Control.Literal(8);
                 if (Control.Read()) { for (int i = 0; i < 4; i++) { LumaProbabilities[i] = (byte)Control.Literal(8); } }
                 if (Control.Read()) { for (int i = 0; i < 3; i++) { ChromaProbabilities[i] = (byte)Control.Literal(8); } }
-                ReadOnlySpan<byte> motionUpdates =
-                [237, 246, 253, 253, 254, 254, 254, 254, 254, 254, 254, 254, 254, 254, 250, 250, 252, 254, 254,
-                 231, 243, 245, 253, 254, 254, 254, 254, 254, 254, 254, 254, 254, 254, 251, 251, 254, 254, 254];
+                ReadOnlySpan<byte> motionUpdates = Vp8CodingState.MotionUpdates;
                 for (int i = 0; i < MotionProbabilities.Length; i++)
                 {
                     if (Control.Read(motionUpdates[i])) { int value = Control.Literal(7); MotionProbabilities[i] = (byte)(value == 0 ? 1 : value * 2); }

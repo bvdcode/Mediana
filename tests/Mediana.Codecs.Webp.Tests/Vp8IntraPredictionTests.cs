@@ -38,7 +38,7 @@ namespace Mediana.Tests
         {
             ReadOnlySpan<sbyte> tree = [0, 2, -1, 4, -2, 6, 8, 12, -3, 10, -5, -6, -4, 14, -7, 16, -8, -9];
             MediaBufferAllocator allocator = new(1024 * 1024);
-            using WebpByteBuffer buffer = new(allocator);
+            using Vp8PartitionBuffer buffer = new(allocator);
             Vp8BooleanWriter writer = new(buffer);
             for (int above = 0; above < 10; above++)
             {

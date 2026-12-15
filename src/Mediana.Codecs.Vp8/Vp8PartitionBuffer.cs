@@ -3,9 +3,9 @@
 
 using Mediana.Core.Memory;
 
-namespace Mediana.Codecs.Webp
+namespace Mediana.Codecs.Vp8
 {
-    internal class WebpByteBuffer(MediaBufferAllocator allocator) : IDisposable
+    internal class Vp8PartitionBuffer(MediaBufferAllocator allocator) : IDisposable
     {
         private const int BlockSize = 4096;
         private readonly List<WritableMediaBuffer> blocks = [];

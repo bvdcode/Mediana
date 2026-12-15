@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Codecs.Webp;
+using Mediana.Codecs.Vp8;
 using Mediana.Core.Memory;
 
 namespace Mediana.Tests
@@ -23,7 +23,7 @@ namespace Mediana.Tests
             Random random = new(71361);
             int[] probabilities = new int[40000];
             bool[] values = new bool[probabilities.Length];
-            using (WebpByteBuffer storage = new(allocator))
+            using (Vp8PartitionBuffer storage = new(allocator))
             {
                 Vp8BooleanWriter writer = new(storage);
                 for (int index = 0; index < values.Length; index++)

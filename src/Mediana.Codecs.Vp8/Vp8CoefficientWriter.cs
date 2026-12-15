@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Codecs.Vp8;
-
-namespace Mediana.Codecs.Webp
+namespace Mediana.Codecs.Vp8
 {
     internal static class Vp8CoefficientWriter
     {
@@ -14,10 +12,11 @@ namespace Mediana.Codecs.Webp
 
         internal static bool Write(Vp8BooleanWriter writer, ReadOnlySpan<short> coefficients, int plane, int context)
         {
+            int first = plane == 0 ? 1 : 0;
             int last = 15;
-            while (last >= 0 && coefficients[Vp8ProbabilityTables.Zigzag[last]] == 0) { last--; }
+            while (last >= first && coefficients[Vp8ProbabilityTables.Zigzag[last]] == 0) { last--; }
             bool precedingZero = false;
-            for (int position = 0; position < 16; position++)
+            for (int position = first; position < 16; position++)
             {
                 ReadOnlySpan<byte> probabilities = Vp8ProbabilityTables.Coefficients.Slice(
                     ((plane * 8 + Vp8ProbabilityTables.Bands[position]) * 3 + context) * 11, 11);
@@ -51,7 +50,7 @@ namespace Mediana.Codecs.Webp
                 precedingZero = value == 0;
                 context = Math.Min(magnitude, 2);
             }
-            return last >= 0;
+            return last >= first;
         }
 
         private static void WriteToken(Vp8BooleanWriter writer, int token, ReadOnlySpan<byte> probabilities, bool skipEnd)
