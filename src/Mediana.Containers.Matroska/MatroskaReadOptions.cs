@@ -8,6 +8,8 @@ namespace Mediana.Containers.Matroska
     public record MatroskaReadOptions
     {
         public MediaValidationMode ValidationMode { get; init; }
+        /// <summary>Use stored-order reading without building an index even for a seekable source opened by the factory.</summary>
+        public bool Sequential { get; init; }
 
         public int MaxHeaderBytes { get; init; } = int.MaxValue;
         /// <summary>Aggregate Info/Tracks payloads and attachment declarations, excluding FileData bytes.</summary>

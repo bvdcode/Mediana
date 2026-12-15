@@ -26,9 +26,9 @@ namespace Mediana.Containers.Matroska
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(source);
-            if (source is not IRandomAccessByteSource random)
+            if (options.Sequential || source is not IRandomAccessByteSource random || source.Length is null)
             {
-                throw new NotSupportedException("Matroska indexing requires a known-length random access source.");
+                return await MatroskaSequentialReader.OpenAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
             }
             return await MatroskaReader.OpenAsync(random, allocator, options, cancellationToken).ConfigureAwait(false);
         }

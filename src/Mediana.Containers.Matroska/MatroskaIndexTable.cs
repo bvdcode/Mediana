@@ -18,10 +18,17 @@ namespace Mediana.Containers.Matroska
         private readonly int pageShift = BitOperations.Log2((uint)Math.Max(1,
             (budget.HasExplicitLimit ? CompactPageBytes : LargePageBytes) / EntryBytes));
         private readonly List<WritableMediaBuffer> pages = [];
+        private int highWaterMark;
         private int usedInLastPage;
         private bool disposed;
 
         public int Count { get; private set; }
+
+        public void Rewind()
+        {
+            highWaterMark = Math.Max(highWaterMark, Count);
+            Count = 0;
+        }
 
         public void Add(T value)
         {
@@ -29,6 +36,12 @@ namespace Mediana.Containers.Matroska
             if (Count == int.MaxValue)
             {
                 throw new NotSupportedException("The Matroska index table has too many entries.");
+            }
+            if (Count < highWaterMark)
+            {
+                int next = Count++;
+                Entry(next) = value;
+                return;
             }
             if (pages.Count == 0 || usedInLastPage == pages[^1].Memory.Length / EntryBytes)
             {

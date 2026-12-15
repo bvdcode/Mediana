@@ -91,6 +91,10 @@ namespace Mediana.Containers.Matroska
                 flags = buffered.Span[width + 2];
                 Consume(width + 3);
                 cacheCount -= cacheOffset;
+                if ((flags & 6) == 0)
+                {
+                    cacheCount = Math.Min(cacheCount, prefixBytes);
+                }
                 buffered.Slice(cacheOffset, cacheCount).CopyTo(storage.Memory);
                 cacheOffset = 0;
             }

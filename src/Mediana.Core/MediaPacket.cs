@@ -14,6 +14,12 @@ namespace Mediana.Core
 
         public MediaPacket(int streamIndex, MediaBuffer buffer, MediaTimestamp? presentationTime = null,
             MediaTimestamp? decodeTime = null, MediaDuration? duration = null, bool? isKeyFrame = null, IReadOnlyList<MediaPacketSideData>? sideData = null)
+            : this(streamIndex, buffer, 0, buffer?.Memory.Length ?? 0, presentationTime, decodeTime, duration, isKeyFrame, sideData)
+        {
+        }
+
+        internal MediaPacket(int streamIndex, MediaBuffer buffer, int offset, int length, MediaTimestamp? presentationTime,
+            MediaTimestamp? decodeTime, MediaDuration? duration, bool? isKeyFrame, IReadOnlyList<MediaPacketSideData>? sideData)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
             ArgumentNullException.ThrowIfNull(buffer);
@@ -23,7 +29,7 @@ namespace Mediana.Core
             DecodeTime = decodeTime;
             Duration = duration;
             IsKeyFrame = isKeyFrame;
-            this.buffer = buffer.Retain();
+            this.buffer = buffer.Slice(offset, length);
             this.sideData = RetainSideData(this.buffer, sideData);
         }
 
