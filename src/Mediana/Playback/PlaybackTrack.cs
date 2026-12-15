@@ -113,6 +113,10 @@ namespace Mediana
             if (!ended)
             {
                 await pipeline.SeekAsync(minimum.Value, token).ConfigureAwait(false);
+                if (Stream.Kind == MediaKind.Video)
+                {
+                    pipeline.DiscardVideoPrerollBefore(minimum.Value);
+                }
             }
         }
 

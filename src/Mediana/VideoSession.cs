@@ -38,7 +38,7 @@ namespace Mediana
             {
                 while (true)
                 {
-                    VideoFrame? frame = await state.ReadCoreAsync(cancellationToken).ConfigureAwait(false);
+                    VideoFrame? frame = await state.ReadCoreAsync(cancellationToken, target).ConfigureAwait(false);
                     if (frame is null)
                     {
                         return null;

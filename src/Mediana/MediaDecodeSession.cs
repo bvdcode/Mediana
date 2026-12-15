@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
+using Mediana.Core.Timing;
 
 namespace Mediana
 {
@@ -44,7 +45,7 @@ namespace Mediana
             }
         }
 
-        public async ValueTask<TFrame?> ReadCoreAsync(CancellationToken cancellationToken)
+        public async ValueTask<TFrame?> ReadCoreAsync(CancellationToken cancellationToken, MediaTimestamp? minimum = null)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (faulted)
@@ -55,6 +56,10 @@ namespace Mediana
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (minimum is MediaTimestamp start)
+                {
+                    pipeline.DiscardVideoPrerollBefore(start);
+                }
                 TFrame? frame = await pipeline.ReadAsync(cancellationToken).ConfigureAwait(false);
                 succeeded = true;
                 return frame;

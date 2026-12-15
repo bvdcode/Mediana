@@ -205,6 +205,47 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task TargetedReadsCanOmitNonReferencePrerollButPlainReadsKeepIt()
+        {
+            byte[] bytes = await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4");
+            Mp4TestData.SetUInt32(bytes, "elst", 12, 4096 + 512);
+            await using TrackingRandomAccessSource input = new(bytes);
+            MediaTimestamp target = Milliseconds(1600);
+            await using VideoSession plain = await engine.OpenVideoAsync(input, aligned);
+            await plain.SeekAsync(target);
+            List<string> pictures = [];
+            for (int index = 0; index < 9; index++)
+            {
+                using VideoFrame? frame = await plain.ReadFrameAsync();
+                Assert.NotNull(frame);
+                Assert.Equal(Milliseconds(index * 200), frame.Timestamp);
+                pictures.Add(Hash(frame));
+            }
+
+            await using VideoSession selection = await engine.OpenVideoAsync(input, aligned with { MaxFrameReads = 7 });
+            await selection.SeekAsync(target);
+            using VideoFrame? selected = await selection.ReadFrameAtOrAfterAsync(target);
+            Assert.NotNull(selected);
+            Assert.Equal(target, selected.Timestamp);
+            Assert.Equal(pictures[^1], Hash(selected));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await selection.ReadFrameAsync());
+
+            await using PlaybackSession player = await engine.OpenPlaybackAsync(input, new() { EnableAudio = false }, aligned);
+            await player.SeekAsync(TimeSpan.FromMilliseconds(1500));
+            List<string> presented = [];
+            await player.AdvanceAsync(TimeSpan.FromMilliseconds(100), (frame, _) =>
+            {
+                VideoFrame picture = Assert.IsType<VideoFrame>(frame.Video);
+                Assert.Equal(Milliseconds(1500), picture.Timestamp);
+                MediaDuration duration = picture.Duration!.Value;
+                Assert.Equal(Milliseconds(100), new(duration.Value, duration.TimeBase));
+                presented.Add(Hash(picture));
+                return ValueTask.CompletedTask;
+            });
+            Assert.Equal(pictures[7], Assert.Single(presented));
+        }
+
+        [Fact]
         public async Task EditBetweenComplementaryFieldsAlignsToTheNextCompleteFrame()
         {
             byte[] bytes = await Mp4TestData.ReadAsync("avc-paff-b-cabac.mp4");

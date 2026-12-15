@@ -37,6 +37,16 @@ namespace Mediana
         public virtual ValueTask SeekAsync(MediaTimestamp target, CancellationToken token) =>
             Pipeline.SeekAsync(target, token);
 
+        public void DiscardVideoPrerollBefore(MediaTimestamp start)
+        {
+            if (Pipeline.HasPendingRestart && GetPrerollBoundary(start) is MediaTimestamp boundary)
+            {
+                Pipeline.SetVideoPresentationStart(boundary);
+            }
+        }
+
+        protected virtual MediaTimestamp? GetPrerollBoundary(MediaTimestamp start) => start;
+
         public void Dispose()
         {
             Pipeline.Dispose();

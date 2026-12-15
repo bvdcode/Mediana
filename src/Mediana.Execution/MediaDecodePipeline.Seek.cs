@@ -13,6 +13,8 @@ namespace Mediana.Execution
         public bool CanSeek => reader is IndexedPacketReader indexed &&
             (randomAccessInspector is not null || (indexed.SupportsPreroll && decoder is IPacketPrerollDecoder));
 
+        internal bool HasPendingRestart => pendingPacket is not null;
+
         internal MediaTimestamp? FindIndexedFrameTime(MediaTimestamp start, CancellationToken token)
         {
             if (decoder is not IIndexedVideoOpeningDecoder { HasOneFramePerPacket: true } ||

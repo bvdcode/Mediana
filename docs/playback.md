@@ -71,3 +71,8 @@ the decoder supplies the first picture instead. Indexed video still requires
 a validated restart point for preroll. An edit
 with no included picture produces no video. The option leaves packet timestamps
 and tracks without a declared presentation interval unchanged.
+
+After a seek, `ReadFrameAtOrAfterAsync` and clocked playback can skip reconstruction
+of non-reference H.264 B pictures whose indexed display intervals end by the
+requested time. Playback retains the picture covering that time. Calling
+`ReadFrameAsync` directly after the seek still returns available preroll.

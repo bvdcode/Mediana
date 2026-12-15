@@ -110,6 +110,16 @@ namespace Mediana
         private MediaDuration GetShift(MediaTimestamp first) =>
             new MediaTimeRange(range.Start.ReduceClock(), first.ReduceClock()).Duration;
 
+        protected override MediaTimestamp? GetPrerollBoundary(MediaTimestamp start)
+        {
+            if (ended || shift is not MediaDuration offset ||
+                start.CompareTo(range.Start) <= 0 || start.CompareTo(range.End) >= 0)
+            {
+                return null;
+            }
+            return PlaybackClock.Add(start, offset);
+        }
+
         private async ValueTask RestartAsync(MediaTimestamp target, CancellationToken token)
         {
             await base.SeekAsync(target, token).ConfigureAwait(false);
