@@ -15,6 +15,7 @@ namespace Mediana.Streaming.Rtp
         private const double LossHold = 0.02;
         private const double LossDecrease = 0.10;
         private const double QueueDecrease = 0.85;
+        private const double DeliveryDeficit = 0.95;
         private const double GrowthPerSecond = 1.08;
         private const double DeliveryHeadroom = 1.5;
         private readonly Lock gate = new();
@@ -29,6 +30,7 @@ namespace Mediana.Streaming.Rtp
         private long lastReduction;
         private uint generation = 1;
         private int target;
+        private bool previousDeficit;
 
         public int TargetBitRate => Volatile.Read(ref target);
 
@@ -166,7 +168,10 @@ namespace Mediana.Streaming.Rtp
             {
                 next *= 1 - 0.5 * loss;
             }
-            if (estimate.QueueGrowth > TimeSpan.Zero && estimate.DeliveryBitRate is int delivered)
+            bool deficit = loss >= LossHold && estimate.DeliveryBitRate < target * DeliveryDeficit;
+            bool persistentDeficit = previousDeficit && deficit;
+            previousDeficit = deficit;
+            if ((estimate.QueueGrowth > TimeSpan.Zero || persistentDeficit) && estimate.DeliveryBitRate is int delivered)
             {
                 next = Math.Min(next, Math.Min(target, delivered) * QueueDecrease);
             }

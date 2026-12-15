@@ -85,6 +85,52 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void ReorderingCountsAllDeliveredBytesEvenWhenTransitSamplesAreOutOfOrder()
+        {
+            using RtpRateController sender = new(10000, 800000, 1600000, 6, new(2048));
+            for (ushort i = 0; i < 5; i++)
+            {
+                sender.RecordSent(i, 1000, TimeSpan.FromMilliseconds(i * 10));
+            }
+            RtcpTransportFeedback feedback = Report([RtcpTransportStatus.WithDelta(0, 0),
+                RtcpTransportStatus.WithDelta(1, 80), RtcpTransportStatus.WithDelta(2, -40),
+                RtcpTransportStatus.WithDelta(3, 80), RtcpTransportStatus.WithDelta(4, 40)]);
+            Assert.True(sender.TryUpdate(feedback, TimeSpan.FromMilliseconds(500), out RtpRateEstimate estimate));
+            Assert.Equal(800000, estimate.DeliveryBitRate);
+            Assert.Equal(5, estimate.ReceivedPackets);
+            Assert.Equal(0, estimate.LostPackets);
+        }
+
+        [Fact]
+        public void PersistentLossAtFlatDelayDrainsASaturatedQueue()
+        {
+            using RtpRateController sender = new(60000, 880000, 1600000, 64, new(4096));
+            for (int index = 0; index < 2; index++)
+            {
+                RtcpTransportStatus[] statuses = new RtcpTransportStatus[50];
+                for (int i = 0; i < statuses.Length; ++i)
+                {
+                    ushort sequence = (ushort)(index * statuses.Length + i);
+                    sender.RecordSent(sequence, 1000, TimeSpan.FromMilliseconds(index * 500 + i * 10));
+                    statuses[i] = i is 10 or 30 ? RtcpTransportStatus.Missing(sequence) :
+                        RtcpTransportStatus.WithDelta(sequence, (short)(i is 11 or 31 ? 80 : 40));
+                }
+                Assert.True(sender.TryUpdate(Report(statuses), TimeSpan.FromMilliseconds((index + 1) * 500),
+                    out RtpRateEstimate estimate));
+                Assert.Equal(TimeSpan.Zero, estimate.QueueGrowth);
+                Assert.Equal(0.04, estimate.LossFraction);
+                if (index == 0)
+                {
+                    Assert.Equal(880000, estimate.TargetBitRate);
+                }
+                else
+                {
+                    Assert.InRange(estimate.TargetBitRate, 650000, 660000);
+                }
+            }
+        }
+
+        [Fact]
         public void OverlapRepairsOneMissingStatusWithoutCountingTheSamePacketTwice()
         {
             using RtpRateController sender = new(1000, 8000, 16000, 10, new(4096));

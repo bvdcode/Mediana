@@ -14,7 +14,10 @@ namespace Mediana.Streaming.Rtp
         private long groupStart;
         private long latestSent;
         private long latestArrival;
-        private long bytesAfterFirst;
+        private long deliveredBytes;
+        private long firstBytes;
+        private long earliest;
+        private long latest;
         private bool started;
         private int groups;
         private double sumSend;
@@ -39,8 +42,10 @@ namespace Mediana.Streaming.Rtp
             {
                 return;
             }
+            deliveredBytes += bytes;
             if (!started)
             {
+                firstBytes = bytes;
                 started = true;
                 firstSent = sentTicks;
                 firstArrival = arrival;
@@ -49,6 +54,12 @@ namespace Mediana.Streaming.Rtp
             long sent = sentTicks - firstSent;
             // The 24-bit clock and the 8-bit subinterval form one wrapping 32-bit clock.
             long arrived = unchecked((int)(arrival - firstArrival)) * ArrivalTicks;
+            if (arrived < earliest)
+            {
+                earliest = arrived;
+                firstBytes = bytes;
+            }
+            latest = Math.Max(latest, arrived);
             if (arrived < latestArrival || sent < latestSent)
             {
                 return;
@@ -60,7 +71,6 @@ namespace Mediana.Streaming.Rtp
             }
             latestSent = sent;
             latestArrival = arrived;
-            bytesAfterFirst += bytes;
         }
 
         private void FinishGroup()
@@ -75,8 +85,8 @@ namespace Mediana.Streaming.Rtp
             groups++;
         }
 
-        public int? DeliveryBitRate => latestArrival > 0
-            ? (int)Math.Min(int.MaxValue, bytesAfterFirst * (8.0 * TimeSpan.TicksPerSecond) / latestArrival)
+        public int? DeliveryBitRate => latest > earliest
+            ? (int)Math.Min(int.MaxValue, (deliveredBytes - firstBytes) * (8.0 * TimeSpan.TicksPerSecond) / (latest - earliest))
             : null;
 
         /// <summary>Least-squares change in transit time across packet groups. Ignore slopes
