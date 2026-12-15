@@ -21,6 +21,10 @@ namespace Mediana.Containers.Mp4
             while (sample < beforeSample)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (decodeTime - table.DecodeTimeLeadTicks > target)
+                {
+                    break;
+                }
                 uint duration = table.Timing.UInt32(timingRun, 4);
                 long composition = table.Composition is null ? 0 : table.SignedComposition
                     ? table.Composition.Int32(compositionRun, 4) : table.Composition.UInt32(compositionRun, 4);

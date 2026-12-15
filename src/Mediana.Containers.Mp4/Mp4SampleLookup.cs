@@ -16,17 +16,28 @@ namespace Mediana.Containers.Mp4
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, table.SampleCount);
             cancellationToken.ThrowIfCancellationRequested();
-            if (index == 0 && sample != 0)
+            if (index == sample)
             {
-                cursor = table.CreateCursor();
-                sample = 0;
+                return cursor.Current;
             }
             if (index == sample + 1)
             {
                 cursor.Advance(cursor.Current);
-                sample = index;
             }
-            return index == sample ? cursor.Current : table.Locate(index, cancellationToken);
+            else if (cursor is Mp4TrackCursor track)
+            {
+                track.Seek(index, cancellationToken);
+            }
+            else if (index == 0)
+            {
+                cursor = table.CreateCursor();
+            }
+            else
+            {
+                return table.Locate(index, cancellationToken);
+            }
+            sample = index;
+            return cursor.Current;
         }
     }
 }

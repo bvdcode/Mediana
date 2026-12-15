@@ -12,6 +12,36 @@ namespace Mediana.Tests
     public class Mp4SeekPointTests
     {
         [Theory]
+        [InlineData("Mp4", "avc-aac-on-demand.mp4")]
+        [InlineData("Mp4", "avc-timecode.mov")]
+        [InlineData("FrameRate", "frame-rate-vfr.mp4")]
+        public async Task ConsecutiveLookupsAfterEachJumpMatchTheUninterruptedIndex(string group, string file)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", group, file);
+            await using TrackingRandomAccessSource source = new(await File.ReadAllBytesAsync(path));
+            await using Mp4Reader reader = await Mp4Reader.OpenAsync(source, new MediaBufferAllocator(4 * 1024 * 1024));
+            source.Reads.Clear();
+            for (int stream = 0; stream < reader.Tracks.Count; stream++)
+            {
+                int count = reader.Tracks[stream].SampleCount;
+                Mp4SampleInfo[] reference = Enumerable.Range(0, count).Select(i => reader.GetSampleInfo(stream, i)).ToArray();
+                for (int start = count - 1; start >= 0; start--)
+                {
+                    int end = Math.Min(count, start + 16);
+                    for (int index = start; index < end; index++)
+                    {
+                        Assert.Equal(reference[index], reader.GetSampleInfo(stream, index));
+                        Assert.Equal(reference[index].PresentationTime, reader.GetPacketTiming(stream, index).PresentationTime);
+                    }
+                }
+            }
+            Assert.Empty(source.Reads);
+            using MediaPacket? first = await reader.ReadPacketAsync();
+            Assert.NotNull(first);
+            Assert.Equal(reader.GetSampleInfo(first.StreamIndex, 0).DecodeTime, first.DecodeTime);
+        }
+
+        [Theory]
         [InlineData("avc-aac.mp4", Mp4TimestampMode.Media)]
         [InlineData("avc-aac.mp4", Mp4TimestampMode.LinearMovie)]
         [InlineData("avc-tail.mov", Mp4TimestampMode.LinearMovie)]

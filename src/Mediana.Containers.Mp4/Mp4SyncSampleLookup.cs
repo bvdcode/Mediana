@@ -11,13 +11,18 @@ namespace Mediana.Containers.Mp4
             {
                 return sample;
             }
+            int count = CountBefore(sync, checked(sample + 1));
+            return count == 0 ? -1 : checked((int)sync.UInt32(count - 1) - 1);
+        }
+
+        public static int CountBefore(Mp4Table sync, int sample)
+        {
             int low = 0;
             int high = sync.Count;
-            uint number = (uint)sample + 1;
             while (low < high)
             {
                 int middle = low + (high - low) / 2;
-                if (sync.UInt32(middle) <= number)
+                if (sync.UInt32(middle) <= sample)
                 {
                     low = middle + 1;
                 }
@@ -26,7 +31,7 @@ namespace Mediana.Containers.Mp4
                     high = middle;
                 }
             }
-            return low == 0 ? -1 : checked((int)sync.UInt32(low - 1) - 1);
+            return low;
         }
     }
 }
