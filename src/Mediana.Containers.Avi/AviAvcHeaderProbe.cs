@@ -14,10 +14,9 @@ namespace Mediana.Containers.Avi
         private static int PrefixLength(in AviPacketEntry entry) =>
             Math.Min(entry.Length, entry.KeyFrame ? HeaderBytes : InitialSliceBytes);
 
-        public async ValueTask<H264SliceTiming> ReadAsync(AviPacketIndex packets, long packetIndex,
-            AvcParameterSets parameters, CancellationToken token)
+        public async ValueTask PrepareChunkAsync(AviPacketIndex packets, long packetIndex,
+            AviPacketEntry entry, CancellationToken token)
         {
-            AviPacketEntry entry = packets[packetIndex];
             long start = entry.Offset - AviChunk.HeaderBytes;
             int prefixLength = AviChunk.HeaderBytes + PrefixLength(entry);
             if (!Contains(start, prefixLength))
@@ -33,7 +32,6 @@ namespace Mediana.Containers.Avi
             {
                 throw new InvalidDataException("The AVI AVC index disagrees with its data chunk.");
             }
-            return await ReadAsync(entry.Offset, entry.Length, packetIndex == 0, parameters, token).ConfigureAwait(false);
         }
 
         private static int WindowLength(AviPacketIndex packets, long index, long start,

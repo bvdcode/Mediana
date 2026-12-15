@@ -26,10 +26,11 @@ namespace Mediana.Containers.Avi
                 for (int offset = 0; offset < bytes; offset += 16)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    uint id = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[offset..]);
-                    uint flags = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(offset + 4)..]);
-                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(offset + 8)..]);
-                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(offset + 12)..]);
+                    ReadOnlySpan<byte> entry = entries.Span.Slice(offset, 16);
+                    uint id = BinaryPrimitives.ReadUInt32LittleEndian(entry);
+                    uint flags = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]);
+                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]);
                     if ((flags & IndexList) != 0) { continue; }
                     int streamIndex = StreamIndex(id);
                     AviTrack track = Track(streamIndex);
@@ -79,9 +80,10 @@ namespace Mediana.Containers.Avi
                 await source.ReadExactlyAtAsync(chunk.Data + 24 + position * 16, entries.Memory[..(batch * 16)], cancellationToken).ConfigureAwait(false);
                 for (int index = 0; index < batch; index++)
                 {
-                    ulong address = BinaryPrimitives.ReadUInt64LittleEndian(entries.Span[(index * 16)..]);
-                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 16 + 8)..]);
-                    uint duration = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 16 + 12)..]);
+                    ReadOnlySpan<byte> entry = entries.Span.Slice(index * 16, 16);
+                    ulong address = BinaryPrimitives.ReadUInt64LittleEndian(entry);
+                    uint size = BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+                    uint duration = BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]);
                     if (address > long.MaxValue || size < 32) { throw new InvalidDataException("An AVI super index contains an invalid sub-index extent."); }
                     AviChunk child = await ReadChunkAsync((long)address, sourceLength, cancellationToken).ConfigureAwait(false);
                     if (child.Length + 8L != size || !IsStandardIndexId(child.Id, track.Stream.StreamIndex))
@@ -133,8 +135,9 @@ namespace Mediana.Containers.Avi
                 for (int index = 0; index < batch; index++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 8)..]);
-                    uint packedSize = BinaryPrimitives.ReadUInt32LittleEndian(entries.Span[(index * 8 + 4)..]);
+                    ReadOnlySpan<byte> entry = entries.Span.Slice(index * 8, 8);
+                    uint relative = BinaryPrimitives.ReadUInt32LittleEndian(entry);
+                    uint packedSize = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]);
                     uint size = packedSize & 0x7fffffff;
                     if (relative > long.MaxValue - (long)baseOffset) { throw new InvalidDataException("An AVI index packet address overflows."); }
                     long data = (long)baseOffset + relative;

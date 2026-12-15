@@ -24,8 +24,10 @@ namespace Mediana.Containers.Avi
             {
                 token.ThrowIfCancellationRequested();
                 AviPacketEntry packet = packets[index];
+                await probe.PrepareChunkAsync(packets, index, packet, token).ConfigureAwait(false);
                 parameters.BeginPacket();
-                H264SliceTiming picture = await probe.ReadAsync(packets, index, parameters, token).ConfigureAwait(false);
+                H264SliceTiming picture = await probe.ReadAsync(packet.Offset, packet.Length, index == 0,
+                    parameters, token).ConfigureAwait(false);
                 if (picture.Layout.IsField)
                 {
                     throw new NotSupportedException("AVI AVC timing requires one frame picture per chunk.");
@@ -36,7 +38,11 @@ namespace Mediana.Containers.Avi
                     track.SetRepresentation(format, parameters.SaveOpening());
                 }
 
-                packets.Replace(index, packet with { KeyFrame = picture.IsIdr && parameters.CanRestart(picture) });
+                bool keyFrame = picture.IsIdr && parameters.CanRestart(picture);
+                if (packet.KeyFrame != keyFrame)
+                {
+                    packets.Replace(index, packet with { KeyFrame = keyFrame });
+                }
                 order.Add(index, picture);
             }
             order.Complete();
@@ -47,7 +53,7 @@ namespace Mediana.Containers.Avi
         {
             AviPacketIndex packets = track.Packets;
             AviPacketEntry picture = packets[index];
-            AviPacketEntry slot = packets[presentationIndex];
+            AviPacketEntry slot = index == presentationIndex ? picture : packets[presentationIndex];
             track.DecodeTimeLead = Math.Max(track.DecodeTimeLead, checked(picture.Time - slot.Time));
             packets.Replace(index, picture with { PresentationTime = slot.Time, PresentationDuration = slot.Duration });
         }

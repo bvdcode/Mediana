@@ -62,15 +62,20 @@ namespace Mediana.Containers.Avi
             }
             if (size != 0)
             {
-                if (Packets.Count != 0 && offset - 8 < Packets[Packets.Count - 1].Offset + Packets[Packets.Count - 1].Length)
+                if (Packets.Count != 0)
                 {
-                    throw new InvalidDataException("AVI packet index entries must not overlap or move backwards within a stream.");
+                    AviPacketEntry previous = Packets[Packets.Count - 1];
+                    if (offset - AviChunk.HeaderBytes < previous.Offset + previous.Length)
+                    {
+                        throw new InvalidDataException("AVI packet index entries must not overlap or move backwards within a stream.");
+                    }
                 }
-                if (IsIntraVideo && duration != 1)
+                bool intra = IsIntraVideo;
+                if (intra && duration != 1)
                 {
                     throw new NotSupportedException("An intra-frame AVI packet must contain one complete picture.");
                 }
-                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || IsIntraVideo, offset, (int)size));
+                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || intra, offset, (int)size));
                 PayloadBytes = checked(PayloadBytes + size);
             }
             else if (Stream.Kind == MediaKind.Video && Packets.Count != 0 && duration != 0)
