@@ -17,7 +17,9 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaSequentialDocument document;
         private readonly MediaBufferAllocator allocator;
         private readonly MatroskaReadOptions options;
-        private readonly MatroskaBlockReader blocks;
+        private readonly MatroskaBlockFraming framing;
+        private readonly int prefixBytes;
+        private MatroskaBlockReader? blocks;
         private readonly MatroskaBlockRules rules;
         private readonly MatroskaIndexTable<MatroskaAudioFrameTiming> lace;
         private readonly MatroskaSequentialTrack[] tracks;
@@ -50,7 +52,6 @@ namespace Mediana.Containers.Matroska
             tracks = new MatroskaSequentialTrack[declarations.Count];
             streams = new EncodedStreamInfo[tracks.Length];
             unresolved = 0;
-            int prefix = 0;
             for (int i = 0; i < tracks.Length; i++)
             {
                 token.ThrowIfCancellationRequested();
@@ -65,12 +66,14 @@ namespace Mediana.Containers.Matroska
                     unresolved++;
                 }
                 streams[i] = configurations[i].Stream;
-                prefix = Math.Max(prefix, tracks[i].Audio?.PrefixBytes ?? 0);
+                prefixBytes = Math.Max(prefixBytes, tracks[i].Audio?.PrefixBytes ?? 0);
             }
             Info = MatroskaReader.CreateInfo(info, declarations, null, document.Header.DocumentType);
             Streams = Array.AsReadOnly(streams);
-            blocks = new(input, allocator, options.IndexOptions, prefix);
+            framing = new(options.MaxBlockHeaderBytes, options.MaxFrameBytes, options.ValidationMode);
         }
+
+        private MatroskaBlockReader Blocks => blocks ??= new(input, allocator, options.IndexOptions, prefixBytes);
 
         public ContainerInfo Info { get; }
         public IReadOnlyList<EncodedStreamInfo> Streams { get; }
@@ -222,7 +225,7 @@ namespace Mediana.Containers.Matroska
                 }
                 MatroskaSequentialTrack active = current!;
                 EncodedStreamInfo stream = active.Configuration.Stream;
-                MatroskaFrameRange frame = header.FrameCount == 1 ? singleFrame : blocks.GetFrame(frameIndex);
+                MatroskaFrameRange frame = header.FrameCount == 1 ? singleFrame : Blocks.GetFrame(frameIndex);
                 int relative = checked((int)(frame.Offset - input.Position));
                 MatroskaAudioFrameTiming? audio = null;
                 if (active.Audio is MatroskaAudioTimingBuilder builder)
@@ -268,24 +271,24 @@ namespace Mediana.Containers.Matroska
             }
             if (block.Id == 0xA3)
             {
-                if (input.Available.Length < MatroskaBlockReader.MaximumUnlacedHeaderBytes && input.Available.Length < size)
+                if (input.Available.Length < MatroskaBlockFraming.MaximumUnlacedHeaderBytes && input.Available.Length < size)
                 {
-                    await input.RequireAsync(Math.Min(MatroskaBlockReader.MaximumUnlacedHeaderBytes, size), token).ConfigureAwait(false);
+                    await input.RequireAsync(Math.Min(MatroskaBlockFraming.MaximumUnlacedHeaderBytes, size), token).ConfigureAwait(false);
                 }
                 if (size < 4 || EbmlInteger.GetWidth(input.Available.Span[0]) > 8)
                 {
                     throw new InvalidDataException("The Matroska SimpleBlock header is invalid.");
                 }
-                if (!blocks.TryReadSingleFrame(block, input.Available.Span, out header))
+                if (!framing.TryReadSingleFrame(block, input.Available.Span, out header))
                 {
                     await input.RequireAsync(size, token).ConfigureAwait(false);
-                    header = await blocks.ReadAsync(block, token, input.Available).ConfigureAwait(false);
+                    header = await Blocks.ReadAsync(block, token, input.Available).ConfigureAwait(false);
                 }
             }
             else
             {
                 await input.RequireAsync(size, token).ConfigureAwait(false);
-                group = await MatroskaBlockGroupReader.ReadAsync(document.Metadata, blocks, block, token).ConfigureAwait(false);
+                group = await MatroskaBlockGroupReader.ReadAsync(document.Metadata, Blocks, block, token).ConfigureAwait(false);
                 header = group.Header;
             }
             SelectTrack(block);
@@ -296,7 +299,7 @@ namespace Mediana.Containers.Matroska
             long? padding = header.IsSimpleBlock ? null : group.Extensions.DiscardPaddingNanoseconds;
             if (current!.Audio is MatroskaAudioTimingBuilder builder && (header.FrameCount > 1 || padding is not (null or 0)))
             {
-                await builder.AddBlockAsync(blocks, header.FrameCount, padding, token).ConfigureAwait(false);
+                await builder.AddBlockAsync(Blocks, header.FrameCount, padding, token).ConfigureAwait(false);
             }
         }
 
@@ -383,7 +386,7 @@ namespace Mediana.Containers.Matroska
                     DisposePackets(prefetched);
                     prefetched = null;
                 }
-                blocks.Dispose();
+                blocks?.Dispose();
                 document.Dispose();
                 additions?.Dispose();
                 lace.Dispose();

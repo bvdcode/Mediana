@@ -7,7 +7,8 @@ namespace Mediana.Containers.Matroska
 {
     internal class MatroskaAudioTimeline(MatroskaCodecConfiguration configuration, MatroskaTrackClock clock)
     {
-        private readonly bool nativeSamples = MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format);
+        private readonly bool sampleClock = configuration.FrameDuration.HasValue ||
+            MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format);
         private MediaTimestamp? next;
         private MediaTimestamp? independent;
 
@@ -23,14 +24,14 @@ namespace Mediana.Containers.Matroska
             if (!audio.IsDependent && audio.Samples != 0)
             {
                 long durationTicks;
-                if (nativeSamples)
+                if (sampleClock)
                 {
                     timestamp = Align(timestamp, audio.SampleRate);
                     durationTicks = (long)audio.Samples * (timestamp.TimeBase.Denominator / audio.SampleRate);
                 }
                 else
                 {
-                    MediaDuration period = configuration.FrameDuration ?? duration!.Value;
+                    MediaDuration period = duration!.Value;
                     MediaTimestamp length = new MediaTimestamp(period.Value, period.TimeBase).ReduceClock();
                     int durationClock = length.TimeBase.Denominator;
                     int rate = audio.SampleRate % durationClock == 0 ? audio.SampleRate : durationClock;

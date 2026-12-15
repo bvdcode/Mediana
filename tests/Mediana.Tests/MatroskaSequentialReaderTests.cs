@@ -95,7 +95,7 @@ namespace Mediana.Tests
                 Field(0x1654AE6B, [.. NativeTrack(7), .. NativeTrack(2), .. NativeTrack(1)]),
                 Cluster(Unsigned(0xE7, 0), Block(track: 2), Block(track: 7), Block(track: 1)));
 
-            MediaBufferAllocator allocator = new(12288);
+            MediaBufferAllocator allocator = new(8192);
             await using EbmlElementTestSource source = new(CreateDocument()) { Length = null, MaximumRead = 3 };
             IReadOnlyList<EncodedStreamInfo> streams;
             await using (MatroskaSequentialReader reader = await MatroskaSequentialReader.OpenAsync(source, allocator))
