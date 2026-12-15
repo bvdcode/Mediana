@@ -14,6 +14,34 @@ namespace Mediana.Tests
         [Fact]
         public void PagedStoragePreservesTenThousandValuesAcrossGrowthBoundaries() => MatroskaIndexTableTestInput.VerifyPages();
 
+        [Fact]
+        public void RewoundPagesCanGrowIntoTheLastPartialPageWithoutExceedingTheBudget()
+        {
+            const int capacity = 12;
+            MediaBufferAllocator allocator = new(4096);
+            MatroskaIndexBudget budget = new(allocator, capacity * sizeof(long));
+            using (MatroskaIndexTable<long> table = new(budget))
+            {
+                foreach (int size in new[] { 5, 2, 7, 9, 1, capacity, 4, capacity })
+                {
+                    table.Rewind();
+                    for (int i = 0; i < size; i++)
+                    {
+                        table.Add(size * 100L + i);
+                    }
+                    Assert.Equal(size, table.Count);
+                    for (int i = 0; i < size; i++)
+                    {
+                        Assert.Equal(size * 100L + i, table.Get(i));
+                    }
+                }
+                Assert.Equal(0, budget.RemainingBytes);
+                Assert.Throws<NotSupportedException>(() => table.Add(0));
+                Assert.Equal(capacity, table.Count);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(false, false)]
         [InlineData(true, false)]

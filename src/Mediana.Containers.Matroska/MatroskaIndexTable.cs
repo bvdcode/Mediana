@@ -20,6 +20,7 @@ namespace Mediana.Containers.Matroska
         private readonly List<WritableMediaBuffer> pages = [];
         private int highWaterMark;
         private int usedInLastPage;
+        private int lastPageCapacity;
         private bool disposed;
 
         public int Count { get; private set; }
@@ -43,33 +44,39 @@ namespace Mediana.Containers.Matroska
                 Entry(next) = value;
                 return;
             }
-            if (pages.Count == 0 || usedInLastPage == pages[^1].Memory.Length / EntryBytes)
+            if (usedInLastPage == lastPageCapacity)
             {
-                int requested = 1 << Math.Min(pages.Count, pageShift);
-                int capacity = Math.Min(requested, budget.RemainingBytes / EntryBytes);
-                if (capacity == 0)
-                {
-                    throw new NotSupportedException("The Matroska packet index exceeds its configured byte limit.");
-                }
-                WritableMediaBuffer page = budget.Allocate(capacity * EntryBytes);
-                bool stored = false;
-                try
-                {
-                    pages.Add(page);
-                    stored = true;
-                }
-                finally
-                {
-                    if (!stored)
-                    {
-                        page.Dispose();
-                    }
-                }
-                usedInLastPage = 0;
+                AddPage();
             }
-            MemoryMarshal.Cast<byte, T>(pages[^1].Memory.Span)[usedInLastPage] = value;
+            MemoryMarshal.Cast<byte, T>(pages[^1].Span)[usedInLastPage] = value;
             usedInLastPage++;
             Count++;
+        }
+
+        private void AddPage()
+        {
+            int requested = 1 << Math.Min(pages.Count, pageShift);
+            int capacity = Math.Min(requested, budget.RemainingBytes / EntryBytes);
+            if (capacity == 0)
+            {
+                throw new NotSupportedException("The Matroska packet index exceeds its configured byte limit.");
+            }
+            WritableMediaBuffer page = budget.Allocate(capacity * EntryBytes);
+            bool stored = false;
+            try
+            {
+                pages.Add(page);
+                stored = true;
+            }
+            finally
+            {
+                if (!stored)
+                {
+                    page.Dispose();
+                }
+            }
+            lastPageCapacity = capacity;
+            usedInLastPage = 0;
         }
 
         public T Get(int index) => Entry(index);
@@ -95,7 +102,7 @@ namespace Mediana.Containers.Matroska
                 page = pageShift + 1 + (tail >> pageShift);
                 offset = tail & ((1 << pageShift) - 1);
             }
-            return ref MemoryMarshal.Cast<byte, T>(pages[page].Memory.Span)[offset];
+            return ref MemoryMarshal.Cast<byte, T>(pages[page].Span)[offset];
         }
 
         public void Dispose()
