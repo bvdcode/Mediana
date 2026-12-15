@@ -12,6 +12,7 @@ namespace Mediana.Streaming.Rtp
     {
         private ReadOnlyMemory<byte> current;
         private int offset;
+        private bool readFailed;
 
         public bool TryWritePayload(Span<byte> destination, out int written, out bool marker)
         {
@@ -36,18 +37,19 @@ namespace Mediana.Streaming.Rtp
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool TryReadUnit()
         {
+            if (readFailed)
+            {
+                throw new InvalidDataException("An invalid NAL unit interrupted the access unit.");
+            }
             if (source.IsComplete)
             {
                 return false;
             }
-            TSource next = source;
-            if (!next.TryRead(out ReadOnlyMemory<byte> unit))
-            {
-                return false;
-            }
-            source = next;
+            readFailed = true;
+            bool available = source.TryRead(out ReadOnlyMemory<byte> unit);
+            readFailed = false;
             current = unit;
-            return true;
+            return available;
         }
 
         private int WriteFragment(Span<byte> destination)
