@@ -25,7 +25,12 @@ namespace Mediana.Containers.Matroska
             {
                 return metadata;
             }
-            if (tracks[stream].Type != 2 || tracks[stream].Audio is not MatroskaAudioSettings audio ||
+            return GetDeclaredAudioMetadata(tracks[stream]);
+        }
+
+        internal static AudioStreamMetadata? GetDeclaredAudioMetadata(MatroskaTrack track)
+        {
+            if (track.Type != 2 || track.Audio is not MatroskaAudioSettings audio ||
                 audio.OutputSamplingFrequency is < 1 or > int.MaxValue ||
                 audio.OutputSamplingFrequency != Math.Truncate(audio.OutputSamplingFrequency) || audio.Channels > int.MaxValue)
             {

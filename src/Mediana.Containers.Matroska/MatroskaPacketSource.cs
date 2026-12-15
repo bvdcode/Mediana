@@ -204,20 +204,8 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private string? UnsupportedPacketSemantics(MatroskaIndexedBlock block, MatroskaBlockExtensions? extra)
-        {
-            EncodedStreamInfo stream = configurations[block.StreamIndex].Stream;
-            if (((block.Flags & 8) != 0 && stream.CodecId is not ("vp8" or "vp9")) || extra?.CodecState is not null)
-            {
-                return "Matroska invisible frames and codec state require additional packet semantics.";
-            }
-            if (extra?.DiscardPaddingNanoseconds is long padding && padding != 0 &&
-                !MatroskaAudioPacketSamples.SupportsPadding(stream.Format, padding))
-            {
-                return "The Matroska packet uses an unsupported discard padding mode.";
-            }
-            return null;
-        }
+        private string? UnsupportedPacketSemantics(MatroskaIndexedBlock block, MatroskaBlockExtensions? extra) =>
+            MatroskaBlockRules.UnsupportedPacketSemantics(configurations[block.StreamIndex].Stream, block.Flags, extra);
 
         public ContainerPacketTiming GetPacketTiming(int streamIndex, long packetIndex, CancellationToken token)
         {

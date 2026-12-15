@@ -196,8 +196,8 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private static ContainerInfo CreateInfo(MatroskaSegmentMetadata metadata, IReadOnlyList<MatroskaTrackInfo> tracks,
-            MatroskaPacketIndex index, string documentType)
+        internal static ContainerInfo CreateInfo(MatroskaSegmentMetadata metadata, IReadOnlyList<MatroskaTrackInfo> tracks,
+            MatroskaPacketIndex? index, string documentType)
         {
             MatroskaSegmentInfo info = metadata.Info;
             MediaDuration? declared = info.Duration is double ticks ? MatroskaTrackClock.GetSegmentDuration(ticks, info.TimestampScale) : null;
@@ -214,12 +214,17 @@ namespace Mediana.Containers.Matroska
                 MatroskaTrackInfo track = tracks[stream];
                 MediaTag[] tags = track.Labels.Name is string name ?
                     [new("matroska", "Name", name, sourcePath: "Segment/Tracks/TrackEntry")] : [];
-                long count = index.GetPacketCount(stream);
-                MediaDuration? duration = count == 0 ? new(0, MatroskaTrackClock.TimeBase) : null;
+                ContainerPacketIndexInfo? packetIndex = null;
+                if (index is not null)
+                {
+                    long count = index.GetPacketCount(stream);
+                    MediaDuration? duration = count == 0 ? new(0, MatroskaTrackClock.TimeBase) : null;
+                    packetIndex = new(count, index.GetPayloadBytes(stream), duration);
+                }
                 FrameRate? nominalRate = track.Stream.Kind == Core.MediaKind.Video &&
                     track.Timing.DefaultDurationNanoseconds is ulong period && period != 0
                     ? new(1_000_000_000, period) : null;
-                streams[stream] = new(stream, null, tags, new(count, index.GetPayloadBytes(stream), duration),
+                streams[stream] = new(stream, null, tags, packetIndex,
                     track.Labels.LanguageBcp47 ?? track.Labels.Language, null, null, nominalRate, ReadPcmBitRate(track));
             }
             return new(documentType, declared, metadata.Tags, streams, dates);
