@@ -26,7 +26,9 @@ namespace Mediana
         protected abstract (MediaTimestamp Start, MediaDuration Duration) Timing(TFrame frame);
         protected abstract TFrame? Clip(TFrame frame, MediaTimestamp start, MediaTimestamp end, CancellationToken token);
 
-        public async ValueTask PrepareAsync(CancellationToken token)
+        public ValueTask PrepareAsync(CancellationToken token) => PrepareAsync(null, token);
+
+        protected async ValueTask PrepareAsync(MediaTimestamp? firstStart, CancellationToken token)
         {
             while (pending is null && !ended)
             {
@@ -61,7 +63,7 @@ namespace Mediana
                     }
                     MediaTimestamp first = minimum is MediaTimestamp from && start.CompareTo(from) < 0 ? from : start;
                     MediaTimestamp after = range is MediaTimeRange until && end.CompareTo(until.End) > 0 ? until.End : end;
-                    if (first.CompareTo(after) >= 0)
+                    if (first.CompareTo(after) >= 0 || firstStart is MediaTimestamp required && first.CompareTo(required) < 0)
                     {
                         continue;
                     }
@@ -106,20 +108,28 @@ namespace Mediana
             Next = null;
         }
 
-        public async ValueTask SeekAsync(MediaTimestamp target, CancellationToken token)
+        public ValueTask SeekAsync(MediaTimestamp target, CancellationToken token) =>
+            RestartAsync(target, target, token);
+
+        protected async ValueTask RestartAsync(MediaTimestamp target, MediaTimestamp lowerBound, CancellationToken token,
+            bool keepPreroll = false)
         {
             Finish();
-            minimum = range is MediaTimeRange declared && declared.Start.CompareTo(target) > 0 ? declared.Start : target;
-            ended = range is MediaTimeRange limit && minimum.Value.CompareTo(limit.End) >= 0;
+            minimum = ClampToStart(lowerBound);
+            MediaTimestamp restart = ClampToStart(target);
+            ended = range is MediaTimeRange limit && restart.CompareTo(limit.End) >= 0;
             if (!ended)
             {
-                await pipeline.SeekAsync(minimum.Value, token).ConfigureAwait(false);
-                if (Stream.Kind == MediaKind.Video)
+                await pipeline.SeekAsync(restart, token).ConfigureAwait(false);
+                if (!keepPreroll && Stream.Kind == MediaKind.Video)
                 {
-                    pipeline.DiscardVideoPrerollBefore(minimum.Value);
+                    pipeline.DiscardVideoPrerollBefore(restart);
                 }
             }
         }
+
+        private MediaTimestamp ClampToStart(MediaTimestamp time) =>
+            range is MediaTimeRange declared && declared.Start.CompareTo(time) > 0 ? declared.Start : time;
 
         public void Dispose()
         {

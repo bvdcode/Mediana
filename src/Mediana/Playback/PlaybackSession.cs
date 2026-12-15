@@ -10,7 +10,7 @@ namespace Mediana
     /// <summary>Single-consumer playback on an application-supplied clock. Calls must not overlap.
     /// A callback borrows the frame until it returns. Retain the audio or video to use it later.
     /// A failed or cancelled advance or seek requires disposal. Source ownership stays with the caller.</summary>
-    public class PlaybackSession : IAsyncDisposable
+    public partial class PlaybackSession : IAsyncDisposable
     {
         private readonly MediaEngine engine;
         private readonly ContainerSession container;
@@ -131,44 +131,6 @@ namespace Mediana
                     await video.PrepareAsync(token).ConfigureAwait(false);
                 }
             }
-        }
-
-        /// <summary>Repositions relative to the original presentation origin. The next advance delivers the
-        /// picture covering the target and audio beginning at the first sample on or after it.</summary>
-        public async ValueTask SeekAsync(TimeSpan position, CancellationToken cancellationToken = default)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThan(position, TimeSpan.Zero);
-            Enter();
-            try
-            {
-                RequireActive();
-                if (!CanSeek) { throw new NotSupportedException("One or more playback tracks cannot seek."); }
-                faulted = true;
-                if (Origin is null) { await PrepareAsync(cancellationToken).ConfigureAwait(false); }
-                await SeekCoreAsync(position, cancellationToken).ConfigureAwait(false);
-                faulted = false;
-            }
-            finally { Exit(); }
-        }
-
-        public ValueTask RewindAsync(CancellationToken cancellationToken = default) => SeekAsync(TimeSpan.Zero, cancellationToken);
-
-        private async ValueTask SeekCoreAsync(TimeSpan position, CancellationToken token)
-        {
-            token.ThrowIfCancellationRequested();
-            if (Origin is not MediaTimestamp origin || Duration is TimeSpan length && position >= length)
-            {
-                video?.Finish();
-                audio?.Finish();
-                Position = Duration ?? TimeSpan.Zero;
-                HasEnded = true;
-                return;
-            }
-            MediaTimestamp target = PlaybackClock.Add(origin, new MediaDuration(position.Ticks, TimeBase.TimeSpanTicks));
-            if (video is not null) { await video.SeekAsync(target, token).ConfigureAwait(false); }
-            if (audio is not null) { await audio.SeekAsync(target, token).ConfigureAwait(false); }
-            Position = position;
-            HasEnded = false;
         }
 
         /// <summary>Switches to another indexed audio stream at the current position. Null mutes audio when video is selected.
