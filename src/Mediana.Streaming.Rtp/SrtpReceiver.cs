@@ -5,7 +5,7 @@ using System.Buffers.Binary;
 
 namespace Mediana.Streaming.Rtp
 {
-    /// <summary>Receives AES_CM_128_HMAC_SHA1_80 on one SSRC. Use serially with a dedicated inbound key.
+    /// <summary>Receives SRTP and SRTCP on one SSRC. Use serially with a dedicated inbound key.
     /// A successful call decrypts in place. Replayed and unauthenticated packets leave the window unchanged.</summary>
     public class SrtpReceiver : IDisposable
     {
@@ -14,24 +14,36 @@ namespace Mediana.Streaming.Rtp
         private readonly uint source;
         private readonly uint initialRollover;
         private SrtpPacketIndex mediaIndex;
+        private long remainingMediaPackets;
         private SrtpPacketIndex controlIndex;
 
+        public SrtpProtectionProfile Profile { get; }
+
+        /// <summary>Use the AES_CM_128_HMAC_SHA1_80 profile.</summary>
         public SrtpReceiver(uint synchronizationSource, ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> masterSalt,
             uint rolloverCounter = 0)
+            : this(SrtpProtectionProfile.Aes128CmSha1Tag80, synchronizationSource, masterKey, masterSalt, rolloverCounter)
         {
+        }
+
+        public SrtpReceiver(SrtpProtectionProfile profile, uint synchronizationSource, ReadOnlySpan<byte> masterKey,
+            ReadOnlySpan<byte> masterSalt, uint rolloverCounter = 0)
+        {
+            Profile = profile;
             source = synchronizationSource;
             initialRollover = rolloverCounter;
-            (media, control) = SrtpCipher.Create(masterKey, masterSalt, source);
+            (media, control) = SrtpCipher.Create(profile, masterKey, masterSalt, source);
+            remainingMediaPackets = profile.RtpKeyLifetime;
         }
 
         public bool TryUnprotectRtp(Span<byte> datagram, out int length)
         {
             length = 0;
-            if (datagram.Length < RtpPacket.FixedHeaderBytes + SrtpCipher.TagLength)
+            if (datagram.Length < RtpPacket.FixedHeaderBytes + Profile.RtpOverhead)
             {
                 return false;
             }
-            Span<byte> packet = datagram[..^SrtpCipher.TagLength];
+            Span<byte> packet = datagram[..^Profile.RtpOverhead];
             if (!RtpPacket.TryGetHeader(packet, out int start, out _) ||
                 BinaryPrimitives.ReadUInt32BigEndian(packet[8..]) != source)
             {
@@ -39,11 +51,12 @@ namespace Mediana.Streaming.Rtp
             }
             ushort sequence = BinaryPrimitives.ReadUInt16BigEndian(packet[2..]);
             long index = mediaIndex.Estimate(sequence, initialRollover);
-            if (!mediaIndex.CanAccept(index) || !media.Verify(datagram, (uint)(index >> 16)))
+            if (remainingMediaPackets == 0 || !mediaIndex.CanAccept(index) ||
+                !media.TryUnprotect(datagram, packet.Length, start, index))
             {
                 return false;
             }
-            media.Transform(packet[start..], index);
+            remainingMediaPackets--;
             mediaIndex.Record(index);
             length = packet.Length;
             return true;
@@ -52,19 +65,19 @@ namespace Mediana.Streaming.Rtp
         public bool TryUnprotectRtcp(Span<byte> datagram, out int length)
         {
             length = 0;
-            if (datagram.Length < 8 + SrtpSender.RtcpOverhead || datagram[0] >> 6 != 2 ||
+            if (datagram.Length < 8 + Profile.RtcpOverhead || datagram[0] >> 6 != 2 ||
                 BinaryPrimitives.ReadUInt32BigEndian(datagram[4..]) != source)
             {
                 return false;
             }
-            uint encoded = BinaryPrimitives.ReadUInt32BigEndian(datagram[^SrtpSender.RtcpOverhead..]);
+            uint encoded = BinaryPrimitives.ReadUInt32BigEndian(datagram[^Profile.RtcpOverhead..]);
             uint index = encoded & int.MaxValue;
-            if (encoded == index || !controlIndex.CanAccept(index) || !control.Verify(datagram, null))
+            int size = datagram.Length - Profile.RtcpOverhead;
+            if (encoded == index || !controlIndex.CanAccept(index) || !control.TryUnprotect(datagram, size, 8, index))
             {
                 return false;
             }
-            length = datagram.Length - SrtpSender.RtcpOverhead;
-            control.Transform(datagram[8..length], index);
+            length = size;
             controlIndex.Record(index);
             return true;
         }
