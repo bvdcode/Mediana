@@ -94,8 +94,41 @@ An `RTP/SAVP` track requires TLS and per-track MIKEY key transport through
 the SDP media description or SETUP response. The reader accepts one SSRC
 per track, AES_CM_128_HMAC_SHA1_80 and no master key identifier. It protects
 receiver reports with the outbound traffic key. A failed secure negotiation
-stops the session. HTTP tunneling and DTLS key negotiation are outside this
-reader's scope.
+stops the session. DTLS key negotiation is outside this reader's scope.
+
+## RTSP through HTTP or HTTPS
+
+For a camera that supports QuickTime RTSP tunneling, keep the camera's
+`rtsp` or `rtsps` address and select `RtspTransport.HttpTunnel`. The port
+in the address is the camera's HTTP or HTTPS port. An omitted port uses
+80 for `rtsp` and 443 for `rtsps`.
+
+```csharp
+using Mediana.Streaming.Rtsp;
+
+RtspReaderOptions options = new()
+{
+    Transport = RtspTransport.HttpTunnel,
+    Credentials = credential
+};
+await using RtspReader reader = await RtspReader.OpenAsync(
+    new Uri("rtsps://camera.example:8443/live?channel=2"), allocator, options, cancellationToken);
+```
+
+The GET connection carries RTSP replies, RTP and RTCP. A second connection
+to the same IP address carries requests and reports in a streaming POST.
+Both use the same escaped path and query. HTTPS checks both certificates
+using the [RTSPS trust settings](#rtsp-cameras-over-tls). The reader
+ignores alternate server addresses and does not follow HTTP redirects.
+
+Credentials apply to RTSP challenges inside the tunnel. The HTTP endpoint
+must accept a paired GET and POST without a separate HTTP login. It must
+return an unencoded, unchunked stream and support interleaved TCP.
+Opening a tunnel never negotiates UDP. Use the same packet, audio, video
+and live playback APIs as for a direct connection.
+
+See [camera interoperability and startup measurements](performance/results/2026-12-15-rtsp-tunnel/README.md)
+for direct and tunneled connections.
 
 ## Protecting individual RTP and RTCP packets
 
@@ -695,6 +728,10 @@ Async reads wait for new data, return null for an absent track or after
 drain, and propagate input and decoder failures after pending data.
 Cancelling a wait leaves reception running. Dispose the session to stop
 reception and release untaken data. The reader must support cancellation.
+
+When there is no render tick, await `ReadLatestAsync` to avoid waking
+the client between frames. See the [video display measurements](performance/results/2026-12-15-rtsp-tunnel/README.md#video-display)
+for CPU costs and first-frame latency.
 
 - Video defaults to the first video track. Enable audio explicitly. Set
   `VideoStreamIndex` or `AudioStreamIndex` to select a particular track.
