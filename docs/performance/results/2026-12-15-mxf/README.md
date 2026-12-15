@@ -1,5 +1,7 @@
 # MXF packet reading
 
+[Paired mono playback and PCM interleaving](stereo-playback.md)
+
 [AVC opening and frame selection in MXF and AVI](avc-opening.md)
 
 [Subsequent AVC index measurements for MXF and AVI](avc-index.md)
