@@ -13,21 +13,29 @@ namespace Mediana.Streaming.Rtp
         private readonly RtpPayloadAssembly assembly = new(allocator);
         private int fragment = -1;
         private int previousLength;
-        private bool hasFrame;
+        private int fragmentLayer = -1;
+        private bool skipFragment;
+        private RtpAv1Sequence sequence;
 
-        public bool InFragment => fragment >= 0;
+        public bool InFragment => fragment >= 0 || skipFragment;
 
         public void Append(ref RtpAv1PayloadReader packet)
         {
             int layer = -1;
             while (packet.TryRead(out ReadOnlySpan<byte> element, out bool continues))
             {
+                if (skipFragment || (!InFragment && ((element[0] >> 3) & 15) is 2 or 8))
+                {
+                    skipFragment = continues;
+                    continue;
+                }
                 bool buffered = InFragment;
                 if (continues || buffered)
                 {
                     if (!buffered)
                     {
                         fragment = assembly.Length;
+                        fragmentLayer = layer;
                     }
                     element.CopyTo(assembly.Reserve(element.Length, previousLength));
                     if (continues)
@@ -43,30 +51,21 @@ namespace Mediana.Streaming.Rtp
 
         private void AppendObu(ReadOnlySpan<byte> element, ref int layer)
         {
-            int type = (element[0] >> 3) & 15;
-            if (type is 2 or 8)
-            {
-                if (InFragment)
-                {
-                    assembly.Truncate(fragment);
-                }
-                return;
-            }
             Av1ObuReader reader = new(element, allowImplicitFinalSize: true);
-            if (!reader.TryRead(out _, out ReadOnlySpan<byte> body) || reader.ByteOffset != element.Length)
+            if (!reader.TryRead(out int type, out ReadOnlySpan<byte> body) || reader.ByteOffset != element.Length)
             {
                 throw new InvalidDataException("The AV1 OBU size disagrees with the RTP element length.");
             }
             if (reader.HasExtension)
             {
                 int nextLayer = element[1];
-                if (layer >= 0 && layer != nextLayer)
+                if ((layer >= 0 && layer != nextLayer) || (InFragment && fragmentLayer >= 0 && fragmentLayer != nextLayer))
                 {
                     throw new InvalidDataException("An AV1 RTP packet mixes layers.");
                 }
                 layer = nextLayer;
             }
-            hasFrame |= type is 3 or 6;
+            sequence.Observe(type, body);
             int extra = (element[0] & 2) == 0 ? Av1ObuSize.Width(body.Length) : 0;
             if (!InFragment)
             {
@@ -86,19 +85,19 @@ namespace Mediana.Streaming.Rtp
 
         public MediaPacket? Finish(int streamIndex, MediaTimestamp time, bool needsKeyFrame)
         {
-            if (InFragment || !hasFrame)
+            if (InFragment || !sequence.HasFrame)
             {
                 Clear();
                 return null;
             }
-            bool keyFrame = RtpAv1Sequence.StartsWithKeyFrame(new(assembly.Data));
+            bool keyFrame = sequence.IsKeyFrame;
             if (needsKeyFrame && !keyFrame)
             {
                 Clear();
                 return null;
             }
             previousLength = assembly.Length;
-            hasFrame = false;
+            sequence = default;
             using WritableMediaBuffer buffer = assembly.Detach();
             return new MediaPacket(streamIndex, buffer, previousLength, time, isKeyFrame: keyFrame);
         }
@@ -106,8 +105,9 @@ namespace Mediana.Streaming.Rtp
         public void Clear()
         {
             assembly.Clear();
+            skipFragment = false;
             fragment = -1;
-            hasFrame = false;
+            sequence = default;
         }
 
         public void Dispose()

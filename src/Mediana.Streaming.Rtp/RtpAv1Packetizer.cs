@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using Mediana.Formats.Video;
 
 namespace Mediana.Streaming.Rtp
@@ -18,6 +19,7 @@ namespace Mediana.Streaming.Rtp
 
         /// <summary>Use an in-band sequence header for a new coded video sequence. The optional flag
         /// overrides detection from the sequence and first frame headers.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public RtpAv1Packetizer(ReadOnlySpan<byte> temporalUnit, bool? startsCodedVideoSequence = null)
         {
             if (temporalUnit.IsEmpty)
@@ -25,11 +27,13 @@ namespace Mediana.Streaming.Rtp
                 throw new ArgumentException("An AV1 temporal unit cannot be empty.", nameof(temporalUnit));
             }
             reader = new(temporalUnit, allowImplicitFinalSize: true);
-            startsSequence = startsCodedVideoSequence ?? RtpAv1Sequence.StartsWithKeyFrame(reader);
             ReadNext();
+            startsSequence = startsCodedVideoSequence ?? (available && header >> 3 is not (3 or 6) &&
+                RtpAv1Sequence.StartsWithKeyFrame(header >> 3, body, reader));
         }
 
         /// <summary>Writes a payload without its RTP header. Use one 90 kHz timestamp for the whole temporal unit.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TryWritePayload(scoped Span<byte> destination, out int written, out bool marker)
         {
             written = 0;
@@ -72,6 +76,7 @@ namespace Mediana.Streaming.Rtp
         private readonly int HeaderBytes => continuation ? 0 : layer < 0 ? 1 : 2;
         private readonly int MinimumBytes => Math.Max(1, HeaderBytes);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int WriteElement(scoped Span<byte> destination, int number, int packetLayer, out bool more)
         {
             int prefix = HeaderBytes;
@@ -91,6 +96,11 @@ namespace Mediana.Streaming.Rtp
                 data = body[..(length - prefix)];
                 body = body[data.Length..];
                 continuation = true;
+            }
+            else if (reader.IsComplete)
+            {
+                continuation = false;
+                available = false;
             }
             else
             {
@@ -123,9 +133,11 @@ namespace Mediana.Streaming.Rtp
             return size;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ReadNext()
         {
             continuation = false;
+            available = false;
             int offset = reader.ByteOffset;
             while (reader.TryRead(out int type, out body))
             {
@@ -148,7 +160,6 @@ namespace Mediana.Streaming.Rtp
                 available = true;
                 return;
             }
-            available = false;
         }
     }
 }

@@ -37,6 +37,7 @@ namespace Mediana.Tests
         [InlineData("0A0100320130", "200208003030")]
         [InlineData("12000A0100420111320110", "280208003010")]
         [InlineData("0A01003010", "280208003010")]
+        [InlineData("0A0118320100", "280208183000")]
         public void CompactLengthsAndSequenceFlagsMatchTheCodedPictures(string input, string expected)
         {
             RtpAv1Packetizer sender = new(Convert.FromHexString(input));
@@ -110,6 +111,60 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void FragmentedTileListsAndTemporalDelimitersDoNotConsumeThePictureBudget()
+        {
+            MediaBufferAllocator allocator = new(1024);
+            using (RtpTrackReceiver receiver = Create(allocator))
+            {
+                Push(receiver, 1, 42, false, [0x38, 1, 0x10, 2, 8, 0, 0x40]);
+                Push(receiver, 2, 42, false, [0x50, 0x40, .. new byte[2048]]);
+                Push(receiver, 3, 42, true, [0xa0, 1, 0, 0x30, 0x10]);
+                using MediaPacket output = Assert.IsType<MediaPacket>(receiver.Read());
+                Assert.Equal("0A0100320110", Convert.ToHexString(output.Data.Span));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void ExtensionSplitAcrossPacketsMustMatchTheLayerOfTheFirstFragment()
+        {
+            MediaBufferAllocator allocator = new(4096);
+            using (RtpTrackReceiver receiver = Create(allocator))
+            {
+                Push(receiver, 0, 1, false, [0x60, 3, 0x2c, 0, 1, 0x34]);
+                Assert.Throws<InvalidDataException>(() => Push(receiver, 1, 1, true, [0x90, 8, 0x10]));
+                Assert.Null(receiver.Read());
+                Push(receiver, 2, 2, true, [0x28, 2, 8, 0, 0x30, 0x10]);
+                using MediaPacket output = Assert.IsType<MediaPacket>(receiver.Read());
+                Assert.True(output.IsKeyFrame);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void FourOrMoreElementsKeepExplicitLengthsAcrossLeb128Boundaries()
+        {
+            byte[] unit = [10, 1, 0, 42, 1, 3, 42, 1, 4, 50, 0x80, 0x80, 1, 0x10, .. new byte[16383]];
+            foreach (int limit in new[] { 138, 139, 140, 141, 142, 16396, 16397, 16398, 16399 })
+            {
+                using RtpTrackReceiver receiver = Create(new(128 * 1024));
+                RtpAv1Packetizer sender = new(unit);
+                byte[] payload = new byte[limit];
+                ushort sequence = 0;
+                while (sender.TryWritePayload(payload, out int written, out bool marker))
+                {
+                    if (sequence == 0)
+                    {
+                        Assert.Equal(0, payload[0] & 0x30);
+                    }
+                    Assert.True(receiver.Push(new(96, marker, sequence++, 0, 7, payload.AsMemory(0, written))));
+                }
+                using MediaPacket output = Assert.IsType<MediaPacket>(receiver.Read());
+                Assert.Equal(unit, output.Data.ToArray());
+            }
+        }
+
+        [Fact]
         public void TimestampChangesAndEndOfInputDrainUnmarkedPicturesInOrder()
         {
             using RtpTrackReceiver receiver = Create(new(8192));
@@ -127,6 +182,22 @@ namespace Mediana.Tests
             using MediaPacket final = Assert.IsType<MediaPacket>(receiver.Read());
             Assert.Equal(180, final.PresentationTime!.Value.Value);
             Assert.Null(receiver.Read());
+        }
+
+        [Fact]
+        public void AFailedFragmentRentalDoesNotPublishThePrefixOrConsumeTheNextSequence()
+        {
+            MediaBufferAllocator allocator = new(1024);
+            using (RtpTrackReceiver receiver = Create(allocator))
+            {
+                Push(receiver, 0, 0, false, [0x68, 2, 8, 0, 0x30, 0x10]);
+                Assert.Throws<MediaMemoryLimitException>(() => Push(receiver, 1, 0, true, [0x90, .. new byte[2048]]));
+                Assert.Null(receiver.Read());
+                Push(receiver, 2, 1, true, [0x28, 2, 8, 0, 0x30, 0x10]);
+                using MediaPacket output = Assert.IsType<MediaPacket>(receiver.Read());
+                Assert.Equal("0A0100320110", Convert.ToHexString(output.Data.Span));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
         }
 
         [Fact]

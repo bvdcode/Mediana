@@ -59,13 +59,6 @@ namespace Mediana.Streaming.Rtp
             return result;
         }
 
-        public void Truncate(int length)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(length);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(length, Length);
-            Length = length;
-        }
-
         public void Clear() => Length = 0;
 
         public void Dispose()
