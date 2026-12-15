@@ -1,5 +1,12 @@
 # AVI
 
+For declarations and isolated video seeks, [open a deferred index](hls-vod.md#deferred-input-indexes)
+with `AviReader.OpenSeekIndexAsync`. The first window loads packet addresses from
+`idx1` or OpenDML tables. Missing tracks and video or fixed-size tracks shorter
+than their declared duration are rebuilt from movie chunk headers. AVC windows
+inspect restart points and cache verified presentation slots. A codec requiring
+a continuous clock can require indexing the full selected track.
+
 `Mediana.Containers.Avi` reads known-length random-access RIFF/AVI sources and
 OpenDML `AVIX` continuations. `AviReaderFactory` identifies content by its RIFF
 signature; filenames do not select the reader. Register the factory with

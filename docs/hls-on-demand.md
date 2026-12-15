@@ -1,5 +1,7 @@
 # Indexed HLS fragments
 
+For MPEG-TS with track-by-track copy and encoding, see [indexed VOD planning](hls-vod.md).
+
 `Mp4FragmentHlsSession` generates fMP4 HLS segments from a non-fragmented MP4/MOV
 source. Opening reads the container index and required codec configuration, without
 remuxing the preceding media. Segment planning uses container sync declarations;

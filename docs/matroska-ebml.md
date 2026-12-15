@@ -1,5 +1,13 @@
 # Matroska reader and writer
 
+For declarations and isolated video seeks, [open a deferred index](hls-vod.md#deferred-input-indexes)
+with `MatroskaReader.OpenSeekIndexAsync`. It retains top-level cluster boundaries and
+uses [Cues](https://www.rfc-editor.org/rfc/rfc9559#section-22) when available.
+Without a usable entry, the directory searches and caches cluster timestamps.
+Video windows expand to cover missing preroll or an incomplete interval.
+A non-unit track time scale requires full indexing. Unknown-size clusters and
+checksum verification can require additional reads during opening.
+
 Register `MatroskaReaderFactory` with `MediaEngineBuilder` to read a Matroska or WebM
 Segment. For known-length random-access sources the factory opens `MatroskaReader`
 and builds an index for seeking and packet ranges. For a sequential source or a

@@ -21,6 +21,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Deferred MKV and AVI video seeks, HLS VOD | Complete packet indexes and FFmpeg playback | [Opening cost, request count, memory and segment validation](results/2026-12-15-hls-seek/README.md) |
 | Growing MPEG-PS downloads | PLMpegSharp, FFmpeg and earlier Mediana | [Replay during loading, block sizes and retained memory](results/2026-12-15-growing-input/README.md) |
 | Short sequential MPEG-PS reads | PLMpegSharp, FFmpeg and earlier Mediana | [Read sizes, delayed input and packet timing in JIT and Native AOT](results/2026-12-15-ps-short-reads/README.md) |
 | Sequential MPEG-PS packet inspection | PLMpegSharp, FFmpeg and earlier Mediana | [Scoped views, packet ownership and short reads](results/2026-12-15-pes-reads/README.md) |
