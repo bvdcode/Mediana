@@ -21,6 +21,32 @@ foreach (VideoFrame frame in frames)
 encoder.CompleteInput();
 ```
 
+For [camera input](video-guide.md#camera-buffers-and-display-output),
+configure the shared preparation once. NV12 and NV21 preserve the
+original YUV samples. The RGB option below selects a limited-range BT.601
+matrix for opaque full-range RGB. Select a matrix appropriate for your source.
+
+```csharp
+VideoPreparationOptions options = new()
+{
+    OutputPixelFormat = VideoPixelFormat.Yuv420P8,
+    RgbConversion = new() { Matrix = MatrixCoefficients.Bt601, Range = ColorRange.Limited }
+};
+using VideoPreparation preparation = new(cameraFormat, VideoDisplayMatrix.Identity, allocator, options);
+using Vp8Encoder encoder = new Vp8EncoderFactory().Create(preparation.OutputFormat, timeBase, allocator);
+foreach (VideoFrame frame in frames)
+{
+    using VideoFrame prepared = preparation.Apply(frame, cancellationToken);
+    encoder.TrySend(prepared, cancellationToken);
+    using MediaPacket packet = encoder.Receive(cancellationToken).Value;
+    WriteFrame(packet);
+}
+encoder.CompleteInput();
+```
+
+The [camera input measurements](performance/results/2026-12-15-camera-input/README.md)
+separate conversion time from complete frame preparation and encoding.
+
 The quantizer index ranges from 0 to 127. Lower values usually retain more
 detail. Index 0 still uses lossy quantization. The key frame interval
 counts frames. A value of 1 makes every picture independent.

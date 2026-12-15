@@ -246,9 +246,45 @@ complete picture reconstruction and uses each slice's filter settings.
 [Complete HD verification and CPU/memory measurements](real-hd.md) cover a
 full original 720p movie, every decoded picture, MPEG-TS copying and VOD HLS.
 
+## Camera buffers and display output
+
+A `VideoFrame` describes visible rows using each plane's byte offset,
+stride, active bytes per row and height. The planes may have independent
+padding. `VideoFormat.CreateTightLayout()` gives the layout for adjacent
+planes without padding. A pair of chroma samples covers two columns and two
+rows of progressive video. Round both chroma dimensions up independently.
+For example, a 641×359 NV12 frame has 641 luma bytes per row and 642 bytes
+per chroma row across 180 chroma rows.
+
+| Input or output | Components | Planar counterpart |
+| --- | --- | --- |
+| `Nv12` | Y, interleaved Cb/Cr | `Yuv420P8` |
+| `Nv21` | Y, interleaved Cr/Cb | `Yuv420P8` |
+| `P010` | Y, interleaved Cb/Cr, ten high bits of little-endian words | `Yuv420P10` |
+| `P016` | Y, interleaved Cb/Cr, little-endian words | `Yuv420P16` |
+
+`Yuv420Repack` converts either way at the same precision. It preserves
+the sample values, timing, fields, color metadata and pixel aspect ratio.
+P010 padding bits are ignored on input and cleared on output. Planar
+words store unsigned samples in the low bits in native byte order.
+
+```csharp
+Yuv420Repack unpack = new(nv12Format, VideoPixelFormat.Yuv420P8, allocator);
+using VideoFrame planar = unpack.Apply(frame, cancellationToken);
+Yuv420Repack pack = new(planar.Format, VideoPixelFormat.Nv12, allocator);
+pack.Write(planar, destination, cancellationToken);
+```
+
+Reuse each converter for frames of the configured format. `Apply` borrows
+the input and returns an owned frame. `Write` fills separate caller-owned
+storage in the tight output layout. A failed or cancelled write can leave
+partial data. `VideoPreparation` automatically unpacks two-plane frames
+before field reconstruction, display orientation and scaling.
+
 Use `PackedRgbWriter.Write` from Mediana.Processing to fill a display buffer
-with a positive byte stride. The writer accepts straight RGBA32 or eight-bit
-planar YCbCr without alpha. It preserves the transfer function and primaries.
+with a positive byte stride. The writer accepts the packed RGB orders below,
+NV12, NV21 and eight-bit planar YCbCr without alpha. It preserves the
+transfer function and primaries.
 For YCbCr it replicates each chroma sample across its sampling block in the
 same field and applies the resolved matrix and range. Supported matrices are
 BT.601, BT.709, FCC, SMPTE 240M and BT.2020 non-constant luminance.
@@ -260,7 +296,8 @@ PackedRgbWriter.Write(frame, destination, stride, PackedRgbLayout.Bgra32);
 
 RGB24 and BGR24 discard alpha. RGBA, BGRA, ARGB and ABGR write straight
 alpha, with 255 for opaque video. Use RGBX, BGRX, XRGB or XBGR to preserve
-the fourth component already in the destination. Row padding is untouched.
+the X byte already in the destination. Input X bytes are ignored. Row
+padding is untouched.
 For color-managed output, convert to sRGB first and pack the resulting RGBA frame.
 
 `SrgbConverter.Apply` from Mediana.Processing converts supported planar YUV, GBR and

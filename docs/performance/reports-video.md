@@ -4,6 +4,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Packed RGB and NV12 to I420, BGR and VP8 | SIPSorcery 10.0.22 and earlier Mediana | [Frame preparation, quality, CPU, memory and packet checks](results/2026-12-15-camera-input/README.md) |
 | VP8 encoding of progressive I420 sequences | SIPSorcery.VP8 10.0.22 | [Matched quality, payload bytes, CPU time, allocations and two independent decode checks](results/2026-12-15-vp8-encode/README.md) |
 | DNxHD and DNxHR in FATE, FFmpeg Samples and Xiph | FFmpeg 6.1.1 | [Decode-only CPU and RSS, native sample comparisons and complete frame clocks](results/2026-12-14-vc3/README.md) |
 | FFVHUFF AVI on FATE and Xiph | FFmpeg 6.1.1 and earlier Mediana | [Decode-only runs, frame hashes, clocks and CPU profiles](results/2026-12-12-ffvhuff-avi/README.md) |

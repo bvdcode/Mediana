@@ -81,9 +81,14 @@ and the optional `SourcePresentation`. Read and decode failures propagate.
 `VideoPreparation` in `Mediana.Processing` shares native-YUV preparation between file
 encoding, complete HLS rendition packages and independently requested AVC HLS windows.
 
-Opaque straight RGBA8 input can be prepared for video encoding by explicitly
-setting `VideoPreparationOptions.RgbConversion`. `RgbaToYuv420` preserves the
-source primaries/transfer and converts stored RGB samples to the selected matrix
+[Two-plane camera frames](video-guide.md#camera-buffers-and-display-output)
+are unpacked at their original precision. For RGB input, set
+`VideoPreparationOptions.RgbConversion`. Supported formats include RGB24,
+BGR24, RGBA32, BGRA32, ARGB32, ABGR32, RGBX32, BGRX32, XRGB32, XBGR32
+and planar integer GBR. Packed alpha must be opaque and X bytes are ignored.
+`RgbaToYuv420.Apply` returns an owned frame. `Write` accepts a separate
+caller buffer for tightly packed Y, Cb and Cr planes. Both preserve the
+source primaries and transfer function and convert stored RGB samples to the selected matrix
 and range. Chroma cells are averaged before rounding, including odd image edges.
 Transparency requires explicit compositing before conversion. Without this option,
 video preparation does not implicitly discard alpha or select a YUV color matrix.
