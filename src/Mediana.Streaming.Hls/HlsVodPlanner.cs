@@ -17,8 +17,28 @@ namespace Mediana.Streaming.Hls
     /// The plan borrows the reader and allocator. Keep the source immutable and do not overlap reader operations.</summary>
     public static class HlsVodPlanner
     {
-        public static async ValueTask<HlsVodPlan> CreateAsync(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator,
-            HlsVodOptions? options = null, CancellationToken cancellationToken = default)
+        /// <summary>Borrow the session's index and allocator. Each write re-enters the session without moving its cursor.</summary>
+        public static Task<HlsVodPlan> CreateAsync(ContainerSession container, HlsVodOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(container);
+            return container.UseIndexedReaderAsync(reader =>
+            {
+                if (reader is not IIndexedPacketTimingReader timing)
+                {
+                    throw new NotSupportedException("VOD planning requires indexed packet timing.");
+                }
+                return CreateCoreAsync(timing, container.Allocator, options ?? new() { Input = container.Options },
+                    container, cancellationToken).AsTask();
+            });
+        }
+
+        public static ValueTask<HlsVodPlan> CreateAsync(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator,
+            HlsVodOptions? options = null, CancellationToken cancellationToken = default) =>
+            CreateCoreAsync(reader, allocator, options, null, cancellationToken);
+
+        private static async ValueTask<HlsVodPlan> CreateCoreAsync(IIndexedPacketTimingReader reader,
+            MediaBufferAllocator allocator, HlsVodOptions? options, ContainerSession? container, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -114,7 +134,7 @@ namespace Mediana.Streaming.Hls
             HlsVodSegment[] segments = await HlsVodIndex.BuildAsync(reader, allocator, options, windows, copies,
                 encodedAudio is null ? audio : null, encodedAudio is not null, cancellationToken).ConfigureAwait(false);
             return new(reader, allocator, engine.Build(), options, segments, outputVideo, outputAudio, encodedAudio,
-                videoReason, audioReason);
+                videoReason, audioReason, container);
         }
 
         private static EncodedStreamInfo Select(IIndexedPacketTimingReader reader, int index, MediaKind kind) =>

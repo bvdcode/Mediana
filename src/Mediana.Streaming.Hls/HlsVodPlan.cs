@@ -16,6 +16,7 @@ namespace Mediana.Streaming.Hls
     public class HlsVodPlan
     {
         private readonly IIndexedPacketTimingReader reader;
+        private readonly ContainerSession? container;
         private readonly MediaBufferAllocator allocator;
         private readonly MediaEngine engine;
         private readonly HlsVodOptions options;
@@ -26,9 +27,10 @@ namespace Mediana.Streaming.Hls
 
         internal HlsVodPlan(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, MediaEngine engine,
             HlsVodOptions options, HlsVodSegment[] segments, EncodedStreamInfo video, EncodedStreamInfo? audio,
-            HlsEncodedAudioTrack? encodedAudio, string? videoReason, string? audioReason)
+            HlsEncodedAudioTrack? encodedAudio, string? videoReason, string? audioReason, ContainerSession? container)
         {
             this.reader = reader;
+            this.container = container;
             this.allocator = allocator;
             this.engine = engine;
             this.options = options;
@@ -63,11 +65,15 @@ namespace Mediana.Streaming.Hls
             int? displayWidth = null, int? displayHeight = null)
         {
             HlsUri.Validate(playlistUri, int.MaxValue);
-            if (bandwidth is <= 0 || averageBandwidth is <= 0 || averageBandwidth > bandwidth)
+            if (bandwidth is <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(bandwidth));
             }
             long peak = bandwidth ?? EstimatePeakBandwidth();
+            if (averageBandwidth is <= 0 || averageBandwidth > peak)
+            {
+                throw new ArgumentOutOfRangeException(nameof(averageBandwidth));
+            }
             return new(playlistUri, Codecs, peak, averageBandwidth ?? 0, displayWidth, displayHeight)
             {
                 OmitAverageBandwidth = averageBandwidth is null
@@ -106,38 +112,55 @@ namespace Mediana.Streaming.Hls
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                HlsVodSegment segment = Segments[number];
-                HlsVideoWindow window = segment.Video;
-                List<MediaTrackRequest> requests = [VideoRequest(segment)];
-                if (segment.AudioPackets is { } range)
+                if (container is null)
                 {
-                    requests.Add(new PacketCopyRequest(audio!.StreamIndex, 1) { PlannedRange = range });
+                    return await WriteCoreAsync(number, destination, cancellationToken).ConfigureAwait(false);
                 }
-                else if (encodedAudio?.CreateRequest(window) is MediaTrackRequest encode)
+                return await container.UseIndexedReaderAsync(current =>
                 {
-                    requests.Add(encode);
-                }
-                MediaProcessingOptions processing = new() { Selection = new(window.Start, window.End), Input = options.Input };
-                await using MediaProcessingSession session = await engine.OpenProcessingAsync(reader, requests, allocator,
-                    processing, cancellationToken).ConfigureAwait(false);
-                if (!session.Streams[0].Configuration.Span.SequenceEqual(video.Configuration.Span))
-                {
-                    throw new InvalidDataException("The output video configuration differs from the planned rendition.");
-                }
-                IReadOnlyList<EncodedStreamInfo> streams = session.Streams;
-                if (encodedAudio is not null && streams.Count == 1) { streams = [streams[0], encodedAudio.Definition.Stream]; }
-                await using MpegTsWriter writer = ContinuousCopy
-                    ? MpegTsWriter.CreateIndexedSegment(destination, streams, allocator, segment.Preceding, options.Transport)
-                    : MpegTsWriter.Create(destination, streams, allocator, options.Transport);
-                IContainerWriter sink = ContinuousCopy ? new HlsCopySegmentWriter(writer, segment) : writer;
-                await session.WriteAsync(sink, cancellationToken).ConfigureAwait(false);
-                return new(number, window.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),
-                    segment.Duration, writer.BytesWritten);
+                    if (!ReferenceEquals(reader, current))
+                    {
+                        throw new InvalidOperationException("The session no longer owns the planned index.");
+                    }
+                    return WriteCoreAsync(number, destination, cancellationToken).AsTask();
+                }).ConfigureAwait(false);
             }
             finally
             {
                 Volatile.Write(ref busy, 0);
             }
+        }
+
+        private async ValueTask<HlsMediaSegment> WriteCoreAsync(int number, Stream destination,
+            CancellationToken cancellationToken)
+        {
+            HlsVodSegment segment = Segments[number];
+            HlsVideoWindow window = segment.Video;
+            List<MediaTrackRequest> requests = [VideoRequest(segment)];
+            if (segment.AudioPackets is { } range)
+            {
+                requests.Add(new PacketCopyRequest(audio!.StreamIndex, 1) { PlannedRange = range });
+            }
+            else if (encodedAudio?.CreateRequest(window) is MediaTrackRequest encode)
+            {
+                requests.Add(encode);
+            }
+            MediaProcessingOptions processing = new() { Selection = new(window.Start, window.End), Input = options.Input };
+            await using MediaProcessingSession session = await engine.OpenProcessingAsync(reader, requests, allocator,
+                processing, cancellationToken).ConfigureAwait(false);
+            if (!session.Streams[0].Configuration.Span.SequenceEqual(video.Configuration.Span))
+            {
+                throw new InvalidDataException("The output video configuration differs from the planned rendition.");
+            }
+            IReadOnlyList<EncodedStreamInfo> streams = session.Streams;
+            if (encodedAudio is not null && streams.Count == 1) { streams = [streams[0], encodedAudio.Definition.Stream]; }
+            await using MpegTsWriter writer = ContinuousCopy
+                ? MpegTsWriter.CreateIndexedSegment(destination, streams, allocator, segment.Preceding, options.Transport)
+                : MpegTsWriter.Create(destination, streams, allocator, options.Transport);
+            IContainerWriter sink = ContinuousCopy ? new HlsCopySegmentWriter(writer, segment) : writer;
+            await session.WriteAsync(sink, cancellationToken).ConfigureAwait(false);
+            return new(number, window.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),
+                segment.Duration, writer.BytesWritten);
         }
 
         private MediaTrackRequest VideoRequest(HlsVodSegment segment)

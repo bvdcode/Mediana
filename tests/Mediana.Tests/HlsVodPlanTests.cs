@@ -7,6 +7,7 @@ using Mediana.Containers;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
+using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -17,6 +18,35 @@ namespace Mediana.Tests
 {
     public class HlsVodPlanTests
     {
+        [Fact]
+        public async Task ProbedContainerKeepsItsCursorAndLifetimeWhenPlanningAndServing()
+        {
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+                .AddContainer(new MatroskaReaderFactory())
+                .Build();
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
+            HlsVodPlan plan;
+            await using (ContainerSession container = await engine.OpenContainerAsync(source, allocator, new()))
+            {
+                plan = await HlsVodPlanner.CreateAsync(container, new()
+                {
+                    AudioStreamIndex = 1,
+                    Planning = new() { TargetDuration = new(2, new(1, 1)) }
+                });
+                Assert.True(plan.Segments.Count > 1);
+                await plan.WriteSegmentAsync(plan.Segments.Count - 1, Stream.Null);
+                using MediaPacket initial = Assert.IsType<MediaPacket>(await container.ReadPacketAsync());
+                await using Mp4Reader reference = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie });
+                using MediaPacket expected = Assert.IsType<MediaPacket>(await reference.ReadPacketAsync());
+                Assert.Equal(expected.Data.ToArray(), initial.Data.ToArray());
+                Assert.Equal(expected.PresentationTime, initial.PresentationTime);
+            }
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => plan.WriteSegmentAsync(0, Stream.Null).AsTask());
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData("Avi/h264-annexb.avi", null)]
         [InlineData("Avi/h264-avcc.avi", null)]
