@@ -17,20 +17,9 @@ namespace Mediana.Codecs.H264
         private static int ReadSignedUnitOrMagnitude(ref H264BitReader bits, ref int range, ref ulong distance,
             ref H264CabacContext context)
         {
-            int packed = context.Packed;
-            uint decision = H264CabacDecisionTable.Read(packed, range);
-            int lpsRange = (byte)decision;
-            ulong lpsWidth = (ulong)lpsRange << FractionBits;
-            int mpsRange = range - lpsRange;
-            int lpsMask = (int)(unchecked((long)(distance - 1 - lpsWidth)) >> 63);
-            int mpsShift = 1 ^ (mpsRange >> 8);
-            int lpsShift = (int)(decision >> 24);
-            int shift = mpsShift + (lpsMask & (lpsShift - mpsShift));
-            context = new((byte)(decision >> (8 + (lpsMask & 8))));
-            int selected = (mpsRange & ~lpsMask) | (lpsRange & lpsMask);
-            ulong remaining = distance - (lpsWidth & (ulong)~(long)lpsMask);
+            bool greater = SelectInterval(range, distance, ref context, out int selected, out ulong remaining, out int shift);
             range = selected << shift;
-            if (((packed ^ lpsMask) & 1) != 0)
+            if (greater)
             {
                 distance = remaining << shift;
                 RefillIfNeeded(ref bits, range, ref distance);
