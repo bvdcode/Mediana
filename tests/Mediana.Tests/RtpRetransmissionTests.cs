@@ -77,20 +77,62 @@ namespace Mediana.Tests
                 Assert.False(history.Store(first, zero));
                 byte[] result = new byte[16];
                 Assert.Throws<ArgumentException>(() => history.Write(65534, zero, new byte[12], out _));
-                Assert.Equal(RtpResendResult.Written, history.Write(65534, zero, result, out int size));
+                Assert.Equal(RtpResendResult.Success, history.Write(65534, zero, result, out int size));
                 Assert.Equal(RtspTestPeer.Packet(0, 0, false, [0]), result[..size]);
                 Assert.Equal(RtpResendResult.RecentlySent, history.Write(65534, second / 8, result, out _));
                 Assert.Equal(RtpResendResult.BudgetExhausted, history.Write(65534, second / 4, result, out _));
                 Assert.True(history.Store(RtspTestPeer.Packet(2, 320, false, [2]), second / 2));
                 Assert.Equal(RtpResendResult.Unavailable, history.Write(65535, second / 2, result, out _));
-                Assert.Equal(RtpResendResult.Written, history.Write(65534, second / 2, result, out _));
+                Assert.Equal(RtpResendResult.Success, history.Write(65534, second / 2, result, out _));
                 Assert.True(history.Store(RtspTestPeer.Packet(3, 480, false, [3]), second / 2));
                 Assert.Equal(RtpResendResult.Unavailable, history.Write(65534, second / 2, result, out _));
-                Assert.Equal(RtpResendResult.Written, history.Write(0, second, result, out _));
+                Assert.Equal(RtpResendResult.Success, history.Write(0, second, result, out _));
                 Assert.Equal(2, result[12]);
                 Assert.Equal(RtpResendResult.Unavailable, history.Write(1, second * 2, result, out _));
             }
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void ImmutableHistoryReservesSlotsAndSuppliesPlainOrRtxBytesUntilEviction()
+        {
+            MediaBufferAllocator parent = new(4096);
+            MediaBufferAllocator allocator = parent.CreateScope(1024);
+            TimeSpan now = TimeSpan.Zero;
+            TimeSpan second = TimeSpan.FromSeconds(1);
+            Assert.Throws<MediaMemoryLimitException>(() =>
+                RtpRetransmissionBuffer.ForImmutablePackets(42, 8, 128, second, now, allocator));
+            Assert.Equal(0, parent.AllocatedBytes);
+            byte[] a = RtspTestPeer.Packet(0, 0, false, [1]);
+            byte[] b = RtspTestPeer.Packet(1, 160, true, [2]);
+            RtpRetransmissionBuffer history = RtpRetransmissionBuffer.ForImmutablePackets(42, 3, 128, second, now, allocator);
+            ReadOnlyMemory<byte> claimed;
+            using (history)
+            {
+                long reservation = allocator.AllocatedBytes;
+                Assert.True(reservation > 3 * 128);
+                Assert.Equal(reservation, parent.AllocatedBytes);
+                Assert.Throws<InvalidOperationException>(() => history.Store(a, now));
+                Assert.True(history.StoreImmutable(a, now));
+                Assert.True(history.StoreImmutable(b, now));
+                Assert.False(history.StoreImmutable(a, now));
+                Assert.Throws<ArgumentOutOfRangeException>(() => history.StoreImmutable(new byte[129], now));
+                byte[] wire = new byte[130];
+                Assert.Equal(RtpResendResult.Success, history.ClaimImmutable(65534, now, out claimed));
+                Assert.Equal((ReadOnlyMemory<byte>)a, claimed);
+                Assert.Equal(RtpResendResult.Success, history.Write(65535, now, wire, out int length, new(97, 64, 3)));
+                Assert.True(RtpPacket.TryParse(wire.AsMemory(0, length), out RtpPacket packet));
+                Assert.Equal(64u, packet.SynchronizationSource);
+                Assert.Equal("FFFF02", Convert.ToHexString(packet.Payload.Span));
+                Assert.True(history.StoreImmutable(RtspTestPeer.Packet(7, 0, false, [3]), now));
+                Assert.Equal(RtpResendResult.Unavailable, history.Write(65535, now, wire, out _));
+                Assert.Equal(reservation, allocator.AllocatedBytes);
+            }
+            history.Dispose();
+            Assert.True(claimed.Span.SequenceEqual(a));
+            Assert.Throws<ObjectDisposedException>(() => history.StoreImmutable(b, now));
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Equal(0, parent.AllocatedBytes);
         }
 
         [Fact]

@@ -6,7 +6,7 @@ namespace Mediana.Streaming.Rtp
     public enum RtpResendResult
     {
         Unavailable,
-        Written,
+        Success,
         RecentlySent,
         BudgetExhausted
     }

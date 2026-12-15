@@ -5,6 +5,7 @@ namespace Mediana.Streaming.Rtp
 {
     internal struct RtpHistoryEntry
     {
+        public byte[]? Packet;
         public long Sent;
         public long LastResend;
         public int Length;
