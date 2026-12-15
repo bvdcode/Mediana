@@ -18,6 +18,7 @@ namespace Mediana.Containers.Adts
         }
 
         public string ImplementationId => "adts.managed";
+        public bool SupportsLeadingId3v2 => true;
         public int ProbeLength => AdtsFrameHeader.ByteLength;
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.Length >= ProbeLength && AdtsFrameHeader.HasSync(prefix);
 

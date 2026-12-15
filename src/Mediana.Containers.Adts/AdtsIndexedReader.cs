@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Containers.Id3;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -13,24 +14,36 @@ namespace Mediana.Containers.Adts
     /// <summary>Indexes frame headers without reading compressed payloads. Borrows a complete immutable random-access source.
     /// Reads preserve the source cursor; indexed reads also preserve the reader cursor.
     /// Transport packets preserve all raw blocks; optional single-block projection retains protection as side data.</summary>
-    public partial class AdtsIndexedReader : IIndexedPrerollReader, IIndexedPacketTimingReader, IIndexedPresentationTimingReader
+    public partial class AdtsIndexedReader : IIndexedPrerollReader, IIndexedPacketTimingReader, IIndexedPresentationTimingReader, IAdtsPictureReader
     {
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
         private readonly List<AdtsFrameLocation> locations;
         private readonly AdtsPacketFraming framing;
+        private readonly Id3Tag? leadingTag;
         private int cursor;
         private bool disposed;
         private int busy;
 
+        Id3Tag? IAdtsPictureReader.LeadingTag
+        {
+            get
+            {
+                RequireActive();
+                return leadingTag;
+            }
+        }
+
         private AdtsIndexedReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            AdtsFrameHeader first, List<AdtsFrameLocation> locations, AdtsPacketFraming framing)
+            AdtsFrameHeader first, List<AdtsFrameLocation> locations, AdtsPacketFraming framing,
+            Id3Tag? leadingTag, Id3v1Metadata? trailer)
         {
             this.source = source;
             this.allocator = allocator;
             this.locations = locations;
             this.framing = framing;
             FirstFrame = first;
+            this.leadingTag = leadingTag;
             TimeBase clock = new(1, first.SampleRate);
             MediaDuration duration = new(locations[^1].SampleOffset
                 + locations[^1].RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, clock);
@@ -46,7 +59,8 @@ namespace Mediana.Containers.Adts
                     payload += AdtsFrameHeader.ByteLength + (location.HasCrc ? 2 * location.RawDataBlockCount : 0);
                 }
             }
-            Info = new("adts", null, [], [new(0, packetIndex: new(locations.Count, payload, duration))], null, null, duration);
+            Info = new("adts", null, AdtsMetadata.Tags(leadingTag, trailer),
+                [new(0, packetIndex: new(locations.Count, payload, duration))], null, null, duration);
         }
 
         public AdtsFrameHeader FirstFrame { get; }
@@ -68,20 +82,43 @@ namespace Mediana.Containers.Adts
             if (length < AdtsFrameHeader.ByteLength) { throw new InvalidDataException("The ADTS source is empty or truncated."); }
             cancellationToken.ThrowIfCancellationRequested();
             using WritableMediaBuffer scratch = allocator.Allocate(AdtsFrameHeader.ByteLength);
-            List<AdtsFrameLocation> locations = [];
-            AdtsFrameHeader first = default;
-            long position = 0;
-            long samples = 0;
-            while (position < length)
+            await source.ReadExactlyAtAsync(0, scratch.Memory, cancellationToken).ConfigureAwait(false);
+            Id3Tag? leading = null;
+            bool complete = false;
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (length - position < AdtsFrameHeader.ByteLength)
+                if (Id3TagHeader.HasSignature(scratch.Memory.Span))
                 {
-                    throw new InvalidDataException("The final ADTS header is truncated.");
+                    await using RandomAccessCursorByteSource cursor = new(source, AdtsFrameHeader.ByteLength, leaveOpen: true);
+                    leading = await AdtsMetadata.ReadLeadingAsync(cursor, scratch.Memory, allocator, options, cancellationToken)
+                        .ConfigureAwait(false);
                 }
-                await source.ReadExactlyAtAsync(position, scratch.Memory, cancellationToken).ConfigureAwait(false);
-                AdtsFrameHeader header = AdtsFrameHeader.Read(scratch.Memory.Span);
-                if (locations.Count == 0) { first = header; }
+                AdtsIndexedReader reader = await IndexAsync(source, allocator, options, length, leading, scratch.Memory,
+                    cancellationToken).ConfigureAwait(false);
+                complete = true;
+                return reader;
+            }
+            finally
+            {
+                if (!complete)
+                {
+                    leading?.Dispose();
+                }
+            }
+        }
+
+        private static async ValueTask<AdtsIndexedReader> IndexAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            AdtsReaderOptions options, long length, Id3Tag? leading, Memory<byte> scratch, CancellationToken token)
+        {
+            List<AdtsFrameLocation> locations = [];
+            long position = leading?.EncodedBytes ?? 0;
+            long samples = 0;
+            Id3v1Metadata? trailer = null;
+            AdtsFrameHeader first = AdtsFrameHeader.Read(scratch.Span);
+            AdtsFrameHeader header = first;
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
                 AdtsFrameValidation.RequireConfiguration(first, header, options.PacketFraming);
                 if (header.FrameBytes > length - position)
                 {
@@ -90,10 +127,27 @@ namespace Mediana.Containers.Adts
                 locations.Add(new(position + header.HeaderBytes, header.FrameBytes - header.HeaderBytes,
                     header.HasCrc, header.RawDataBlockCount, samples));
                 samples = checked(samples + header.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame);
-                position = checked(position + header.FrameBytes);
+                position += header.FrameBytes;
+                if (position == length)
+                {
+                    break;
+                }
+                if (length - position < AdtsFrameHeader.ByteLength)
+                {
+                    throw new InvalidDataException("The final ADTS header is truncated.");
+                }
+                await source.ReadExactlyAtAsync(position, scratch, token).ConfigureAwait(false);
+                if (length - position == Id3v1Metadata.EncodedBytes && Id3v1Metadata.HasSignature(scratch.Span))
+                {
+                    await using RandomAccessCursorByteSource cursor = new(source, position + AdtsFrameHeader.ByteLength, leaveOpen: true);
+                    trailer = await AdtsMetadata.ReadTrailerAsync(cursor, scratch, allocator,
+                        options.MaxMetadataBytes - (leading?.EncodedBytes ?? 0), token).ConfigureAwait(false);
+                    break;
+                }
+                header = AdtsFrameHeader.Read(scratch.Span);
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            return new(source, allocator, first, locations, options.PacketFraming);
+            token.ThrowIfCancellationRequested();
+            return new(source, allocator, first, locations, options.PacketFraming, leading, trailer);
         }
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
@@ -172,7 +226,13 @@ namespace Mediana.Containers.Adts
         public ValueTask DisposeAsync()
         {
             Enter();
-            try { disposed = true; locations.Clear(); locations.Capacity = 0; }
+            try
+            {
+                disposed = true;
+                leadingTag?.Dispose();
+                locations.Clear();
+                locations.Capacity = 0;
+            }
             finally { Exit(); }
             GC.SuppressFinalize(this);
             return ValueTask.CompletedTask;

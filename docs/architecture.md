@@ -176,8 +176,8 @@ structural scanning; that cost belongs to opening the container. Image readers m
 retains its own parsing-work limits. A successful probe describes declared metadata
 and does not guarantee support for every encoded feature.
 
-MP3 and native FLAC share the ID3 tag reader. When a reader accepts leading
-ID3v2, container probing uses the tag length and optional footer to locate the
+MP3, native FLAC and ADTS share the ID3 tag reader. When a reader accepts leading
+ID3v2, container probing uses each tag length and optional footer to locate the
 media signature. The selected reader receives the complete input, including
 ID3 text and pictures. Random access reads the signature at its offset.
 Sequential probing buffers the prefix for replay within the probe and memory
