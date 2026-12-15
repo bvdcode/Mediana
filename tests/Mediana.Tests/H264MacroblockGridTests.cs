@@ -118,7 +118,15 @@ namespace Mediana.Tests
                             {
                                 expected = null;
                             }
-                            Assert.Equal(expected, grid.Neighbour(current, dx, dy, width, height, 0));
+                            Assert.Equal(expected, grid.Neighbour(current, dx, dy, width, height, 0, null, default, out bool field));
+                            if (expected is H264NeighbourLocation source)
+                            {
+                                (int currentX, int currentY) = grid.Position(current);
+                                (int sourceX, int sourceY) = grid.Position(source.Address);
+                                Assert.Equal(grid.IsField(source.Address), field);
+                                Assert.Equal((sourceY - currentY) / 16,
+                                    grid.NeighbourRowOffset(current, source.Address, (sourceX - currentX) / 16));
+                            }
                             if (expected is H264NeighbourLocation mapped && owners[mapped.Address] != owners[current])
                             {
                                 expected = null;

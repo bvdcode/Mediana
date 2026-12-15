@@ -127,8 +127,13 @@ namespace Mediana.Codecs.H264
         }
 
         public H264NeighbourLocation? Neighbour(int current, int x, int y, int width, int height, int firstMacroblock,
-            bool? currentPairField = null, ReadOnlySpan<int> owners = default)
+            bool? currentPairField = null, ReadOnlySpan<int> owners = default) =>
+            Neighbour(current, x, y, width, height, firstMacroblock, currentPairField, owners, out _);
+
+        internal H264NeighbourLocation? Neighbour(int current, int x, int y, int width, int height, int firstMacroblock,
+            bool? currentPairField, ReadOnlySpan<int> owners, out bool neighbourField)
         {
+            neighbourField = layout.IsField;
             ValidateAddress(current);
             if (x < -1 || x >= width * 2 || y < -1 || y >= height || (x >= width && y >= 0))
             {
@@ -181,8 +186,22 @@ namespace Mediana.Codecs.H264
             {
                 return new(candidate, x, y);
             }
-            H264NeighbourLocation location = PairSample(candidate, x, y, height, candidate == origin ? field : IsField(candidate));
+            neighbourField = candidate == origin ? field : IsField(candidate);
+            H264NeighbourLocation location = PairSample(candidate, x, y, height, neighbourField);
             return location.Address > current || !SameSlice(owners, current, location.Address) ? null : location;
+        }
+
+        internal int NeighbourRowOffset(int current, int neighbour, int columnOffset)
+        {
+            if (!layout.MacroblockAdaptiveFrameField)
+            {
+                return neighbour == current + columnOffset ? 0 : -1;
+            }
+
+            // Only the current or preceding pair row can contribute a prediction sample.
+            int pair = (current & ~1) + 2 * columnOffset;
+            int parityOffset = (neighbour & 1) - (current & 1);
+            return (neighbour & ~1) == pair ? parityOffset : parityOffset - 2;
         }
 
         private static bool SameSlice(ReadOnlySpan<int> owners, int a, int b) => owners.IsEmpty || owners[a] == owners[b];

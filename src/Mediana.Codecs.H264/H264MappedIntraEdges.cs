@@ -61,31 +61,46 @@ namespace Mediana.Codecs.H264
                 return false;
             }
 
-            // Each aligned prediction edge fits one macroblock. A mixed left edge can alternate fields on every row.
+            if (length == 1)
+            {
+                return true;
+            }
             if (vertical && mixed)
             {
-                for (int row = 1; row < length; row++)
-                {
-                    if (!TryLocate(nx, ny + row, out _, out _))
-                    {
-                        return false;
-                    }
-                }
-            }
-            else
-            {
-                int group = (vertical ? height : width) >> 2;
-                int step = vertical ? modeStride : 1;
-                for (int index = group; index < length; index += group)
-                {
-                    block += step;
-                    if (!Available(block))
-                    {
-                        return false;
-                    }
-                }
+                return CanReadMixedLeft(ny, length);
             }
 
+            int group = (vertical ? height : width) >> 2;
+            int step = vertical ? modeStride : 1;
+            for (int index = group; index < length; index += group)
+            {
+                block += step;
+                if (!Available(block))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private bool CanReadMixedLeft(int start, int length)
+        {
+            // A field steps two frame rows at a time. A frame alternates between two field modes.
+            int rowsPerMode = field ? height >> 3 : height >> 1;
+            int end = start + length;
+            int row = start;
+            while (row < end)
+            {
+                if (row != start && !TryLocate(-1, row, out _, out _))
+                {
+                    return false;
+                }
+                if (!field && row + 1 < end && !TryLocate(-1, row + 1, out _, out _))
+                {
+                    return false;
+                }
+                row += rowsPerMode - (row & (rowsPerMode - 1));
+            }
             return true;
         }
 
@@ -140,15 +155,16 @@ namespace Mediana.Codecs.H264
             if ((uint)nx >= (uint)width || (uint)ny >= (uint)height)
             {
                 if (picture.Grid.Neighbour(address, nx, ny, width, height, picture.FirstMacroblock,
-                    picture.Layout.MacroblockAdaptiveFrameField ? field : null, picture.SliceOwners)
+                    picture.Layout.MacroblockAdaptiveFrameField ? field : null, picture.SliceOwners, out bool neighbourField)
                     is not H264NeighbourLocation neighbour || (excludeSwitching && picture.IsSwitchingIntra(neighbour.Address)))
                 {
                     block = 0;
                     return false;
                 }
-                (int x, int y) = picture.Grid.Position(neighbour.Address);
-                origin = picture.BlockIndex(0, x, y);
-                mixed = nx < 0 && picture.Grid.IsField(neighbour.Address) != field;
+                int column = nx < 0 ? -1 : nx >= width ? 1 : 0;
+                int row = picture.Grid.NeighbourRowOffset(address, neighbour.Address, column);
+                origin += 4 * (row * modeStride + column);
+                mixed = nx < 0 && picture.Layout.MacroblockAdaptiveFrameField && neighbourField != field;
                 nx = neighbour.X;
                 ny = neighbour.Y;
             }
