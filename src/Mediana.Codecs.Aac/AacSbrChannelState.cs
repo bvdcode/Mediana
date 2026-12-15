@@ -56,7 +56,7 @@ namespace Mediana.Codecs.Aac
             AacSbrHighFrequency.Generate(low, high, data, element.Tables, patches, chirp, previousFiltering);
             AacSbrHeader header = element.Header ?? throw new InvalidOperationException("The SBR header is missing.");
             adjustment.Process(high, data, header, element.Tables, patches, history[..HistoryLength], history[HistoryLength..], element.FrequencyReset);
-            Span<Complex> subbands = stackalloc Complex[64];
+            Span<Complex> localBands = stackalloc Complex[64];
             Span<double> samples = stackalloc double[64];
             Span<Complex> psInput = stackalloc Complex[stereoReconstruction ? 38 * 64 : 0];
             for (int slot = 0; slot < 32; slot++)
@@ -64,28 +64,19 @@ namespace Mediana.Codecs.Aac
                 cancellationToken.ThrowIfCancellationRequested();
                 int crossover = slot < data.Grid.Borders[0] * 2 ? previousCrossover : element.Tables.CrossoverBand;
                 int stop = slot < data.Grid.Borders[0] * 2 ? previousStop : element.Tables.StopBand;
-                subbands.Clear();
+                Span<Complex> subbands = stereoReconstruction ? psInput.Slice(slot * 64, 64) : localBands;
+                subbands[stop..].Clear();
                 low.Slice((slot + 2) * 32, crossover).CopyTo(subbands);
                 high.Slice((slot + 2) * 64 + crossover, stop - crossover).CopyTo(subbands[crossover..]);
                 if (stereoReconstruction)
                 {
-                    subbands.CopyTo(psInput.Slice(slot * 64, 64));
                     continue;
                 }
                 int bands = qmf.SynthesisBands;
                 qmf.Synthesize(subbands[..bands], samples[..bands]);
-                for (int index = 0; index < bands; index++)
-                {
-                    float value = (float)samples[index];
-                    if (!float.IsFinite(value))
-                    {
-                        throw new InvalidDataException("SBR synthesis produced a nonfinite PCM sample.");
-                    }
-                    if (!output.IsEmpty)
-                    {
-                        output[(slot * bands + index) * channelCount + channelIndex] = value;
-                    }
-                }
+                int length = bands * channelCount;
+                Span<float> destination = output.IsEmpty ? [] : output.Slice(slot * length, length);
+                AacPcmWriter.WriteChannel(samples[..bands], destination, channelIndex, channelCount);
             }
             if (stereoReconstruction)
             {

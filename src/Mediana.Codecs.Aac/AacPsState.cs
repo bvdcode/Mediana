@@ -124,12 +124,13 @@ namespace Mediana.Codecs.Aac
                     }
                     while (band < map.Length && map[band] == group);
                 }
+                Span<float> destination = output.IsEmpty ? [] : output.Slice(slot * left.SynthesisBands * 2, left.SynthesisBands * 2);
                 AacPsHybrid.Synthesize(leftHybrid, bands, qmf);
                 left.Synthesize(qmf[..left.SynthesisBands], pcm[..left.SynthesisBands]);
-                Write(pcm[..left.SynthesisBands], output, slot, 0);
+                AacPcmWriter.WriteChannel(pcm[..left.SynthesisBands], destination, 0, 2);
                 AacPsHybrid.Synthesize(rightHybrid, bands, qmf);
                 right.Synthesize(qmf[..right.SynthesisBands], pcm[..right.SynthesisBands]);
-                Write(pcm[..right.SynthesisBands], output, slot, 1);
+                AacPcmWriter.WriteChannel(pcm[..right.SynthesisBands], destination, 1, 2);
             }
             target.CopyTo(previous);
             for (int slot = 0; slot < 6; slot++)
@@ -197,22 +198,6 @@ namespace Mediana.Codecs.Aac
         {
             Complex value = previous[index] + AacComplex.Scale(target[index] - previous[index], fraction);
             return conjugate ? Complex.Conjugate(value) : value;
-        }
-
-        private static void Write(ReadOnlySpan<double> samples, Span<float> output, int slot, int channel)
-        {
-            for (int index = 0; index < samples.Length; index++)
-            {
-                float value = (float)samples[index];
-                if (!float.IsFinite(value))
-                {
-                    throw new InvalidDataException("PS synthesis produced a nonfinite PCM sample.");
-                }
-                if (!output.IsEmpty)
-                {
-                    output[(slot * samples.Length + index) * 2 + channel] = value;
-                }
-            }
         }
     }
 }
