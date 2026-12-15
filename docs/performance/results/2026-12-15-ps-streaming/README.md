@@ -36,6 +36,8 @@ Warm JIT playback took 23.2–70.0 ms forward and 23.1–70.8 ms indexed. Forwar
 
 ## Packet reading without decoding
 
+The [subsequent packet view comparison](../2026-12-15-pes-reads/README.md) measures scoped access alongside the owned packets used here.
+
 Read through EOF. The prior and current random-access runs use progressive opening. Forward input exposes no length or range reads. Each column gives median warm JIT microseconds / allocated KiB per file. All builds returned equal counts and equal concatenated elementary payloads per track. PLMpegSharp borrows the current packet until the next decode. Mediana supplies an independently disposable packet that can survive a refill or reader disposal.
 
 | Input | Read cap | Previous random | Current random | Current forward | PLMpegSharp Demux |

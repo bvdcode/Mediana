@@ -4,6 +4,7 @@
 
 Open container sessions, decode or encode video, and export frames. See [streaming and transport](streaming-guide.md) for remuxing and segment output.
 
+- [Inspecting sequential packets](#inspecting-sequential-packets)
 - [Reading MP4/MOV](#reading-mp4mov)
 - [Reading MPEG-TS, MPEG-PS and ASF](#reading-mpeg-ts-mpeg-ps-and-asf)
 - [Decoding H.264](#decoding-h264)
@@ -11,6 +12,44 @@ Open container sessions, decode or encode video, and export frames. See [streami
 - [Encoding H.264](#encoding-h264)
 - [H.264 benchmarks](#h264-benchmarks)
 - [Inspecting streams and metadata](#inspecting-streams-and-metadata)
+
+## Inspecting sequential packets
+
+Use `ContainerSession.VisitPacketsAsync` to inspect encoded bytes and timestamps
+without decoding. The callback runs synchronously for each packet, while input
+reads can wait for more data. For example, this reads up to the first packet
+on a selected stream that has a presentation timestamp.
+
+```csharp
+await using ContainerSession session = await engine.OpenContainerAsync(source, cancellationToken: token);
+MediaPacket? selected = null;
+bool ended = await session.VisitPacketsAsync(packet =>
+{
+    if (packet.StreamIndex != streamIndex || packet.PresentationTime is null)
+    {
+        return true;
+    }
+    selected = packet.Retain();
+    return false;
+}, token);
+using MediaPacket? match = selected;
+```
+
+The method returns `true` at EOF. Returning `false` from the callback stops
+after the current packet. The next visit or `ReadPacketAsync` resumes at the
+following packet. Both share `MaxPacketReads`, including EOF checks.
+Dispose the session after a read failure, cancellation or callback exception.
+Do not reenter the session during a visit.
+
+`MediaPacketView` in `Mediana.Containers` exposes borrowed spans through
+`Data` and `GetSideData(index, out kind)`. A retained `MediaPacket` keeps
+its payload and side data alive without copying, even after session disposal.
+Its backing storage stays charged to the original memory budget until released.
+Keep individual leases short when scanning large streams.
+
+Progressive MPEG-PS can visit payloads directly in the input buffer after
+track discovery. Other readers use the same callback with a packet owned
+for the duration of the call. See [packet reading measurements](performance/results/2026-12-15-pes-reads/README.md).
 
 ## Reading MP4/MOV
 
