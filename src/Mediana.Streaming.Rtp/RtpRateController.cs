@@ -18,7 +18,7 @@ namespace Mediana.Streaming.Rtp
         private const double DeliveryDeficit = 0.95;
         private const double GrowthPerSecond = 1.08;
         private const double DeliveryHeadroom = 1.5;
-        private readonly Lock gate = new();
+        private readonly Lock? gate;
         private readonly WritableMediaBuffer history;
         private readonly int minimum;
         private readonly int maximum;
@@ -36,9 +36,10 @@ namespace Mediana.Streaming.Rtp
         public int TargetBitRate => Volatile.Read(ref target);
 
         /// <summary>Rates in bits per second. History covers transport numbers including gaps.
-        /// The default update interval is half a second. Rapid queue growth can trigger an earlier reduction.</summary>
+        /// The default update interval is half a second. Rapid queue growth can trigger an earlier reduction.
+        /// Set singleThreaded only when all calls including disposal are serialized by the caller.</summary>
         public RtpRateController(int minimumBitRate, int initialBitRate, int maximumBitRate,
-            int historyPackets, MediaBufferAllocator allocator, TimeSpan? updateInterval = null)
+            int historyPackets, MediaBufferAllocator allocator, TimeSpan? updateInterval = null, bool singleThreaded = false)
         {
             ArgumentNullException.ThrowIfNull(allocator);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumBitRate);
@@ -48,11 +49,14 @@ namespace Mediana.Streaming.Rtp
             ArgumentOutOfRangeException.ThrowIfGreaterThan(historyPackets, RtpTransportRecorder.MaxHistoryPackets);
             interval = updateInterval ?? TimeSpan.FromMilliseconds(500);
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero, nameof(updateInterval));
+            gate = singleThreaded ? null : new Lock();
             minimum = minimumBitRate;
             target = initialBitRate;
             maximum = maximumBitRate;
             history = allocator.Allocate(historyPackets * Unsafe.SizeOf<RtpSentPacket>());
         }
+
+        private Lock.Scope Enter() => gate is null ? default : gate.EnterScope();
 
         private Span<RtpSentPacket> Packets => MemoryMarshal.Cast<byte, RtpSentPacket>(history.Span);
 
@@ -65,7 +69,7 @@ namespace Mediana.Streaming.Rtp
         {
             RtpTransmission packet = new(sequence, bytes, sentAt);
             packet.Validate();
-            lock (gate)
+            using (Enter())
             {
                 return Store(Packets, packet);
             }
@@ -79,7 +83,7 @@ namespace Mediana.Streaming.Rtp
             {
                 transmission.Validate();
             }
-            lock (gate)
+            using (Enter())
             {
                 Span<RtpSentPacket> packets = Packets;
                 int stored = 0;
@@ -129,7 +133,7 @@ namespace Mediana.Streaming.Rtp
         public bool TryUpdate(RtcpTransportFeedback report, TimeSpan receivedAt, out RtpRateEstimate estimate)
         {
             estimate = default;
-            lock (gate)
+            using (Enter())
             {
                 Span<RtpSentPacket> packets = Packets;
                 ArgumentOutOfRangeException.ThrowIfLessThan(receivedAt.Ticks, lastFeedback, nameof(receivedAt));
@@ -243,7 +247,7 @@ namespace Mediana.Streaming.Rtp
 
         public void Dispose()
         {
-            lock (gate)
+            using (Enter())
             {
                 history.Dispose();
             }

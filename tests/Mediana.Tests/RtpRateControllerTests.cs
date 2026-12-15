@@ -209,6 +209,25 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task ConcurrentSourcesCanRecordDisjointSequences()
+        {
+            using RtpRateController sender = new(60000, 800000, 1000000, 100, new(8192));
+            await Parallel.ForAsync(0, 100, (int i, CancellationToken _) =>
+            {
+                Assert.True(sender.RecordSent((ushort)(65500 + i), 1000, TimeSpan.FromMilliseconds(i)));
+                return ValueTask.CompletedTask;
+            });
+            RtcpTransportStatus[] statuses = new RtcpTransportStatus[100];
+            for (int i = 0; i < statuses.Length; ++i)
+            {
+                statuses[i] = RtcpTransportStatus.WithDelta((ushort)(65500 + i), 4);
+            }
+            Assert.True(sender.TryUpdate(Report(statuses), TimeSpan.FromSeconds(1), out RtpRateEstimate estimate));
+            Assert.Equal(100, estimate.ReceivedPackets);
+            Assert.Equal(8000000, estimate.DeliveryBitRate);
+        }
+
+        [Fact]
         public void InvalidBurstDoesNotCommitAPrefix()
         {
             using RtpRateController sender = new(1, 2, 3, 7, new(4096));
@@ -217,14 +236,16 @@ namespace Mediana.Tests
             Assert.True(sender.RecordSent(7, 120, default));
         }
 
-        [Fact]
-        public void HistoryRespectsBudgetClockAndDisposal()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HistoryRespectsBudgetClockAndDisposal(bool serial)
         {
             MediaBufferAllocator allocator = new(1024);
             Assert.Throws<MediaMemoryLimitException>(() => new RtpRateController(1, 2, 3, 300, allocator));
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.Throws<ArgumentOutOfRangeException>(() => new RtpRateController(1, 3, 2, 4, allocator));
-            using RtpRateController sender = new(1, 2, 3, 4, allocator);
+            using RtpRateController sender = new(1, 2, 3, 4, allocator, singleThreaded: serial);
             Assert.True(allocator.AllocatedBytes > 0);
             sender.RecordSent(3, 12, TimeSpan.Zero);
             Assert.False(sender.TryUpdate(Report([RtcpTransportStatus.WithDelta(3, 1)]), TimeSpan.FromTicks(1), out _));
