@@ -108,15 +108,22 @@ namespace Mediana.Codecs.Aac
                 AacPsDecorrelator.Process(mono, diffuse, decorrelation, transients, clock, bands);
                 clock = (clock + 1) % 420;
                 double fraction = (double)(slot - start + 1) / (end - start);
-                for (int band = 0; band < map.Length; band++)
+                int band = 0;
+                while (band < map.Length)
                 {
-                    int parameter = AacPsDecorrelator.ParameterIndex(map[band]);
-                    Complex h11 = Interpolate(previous, target, parameter, fraction, map[band] < 0);
-                    Complex h12 = Interpolate(previous, target, AacPsMixing.MaximumBands + parameter, fraction, map[band] < 0);
-                    Complex h21 = Interpolate(previous, target, 2 * AacPsMixing.MaximumBands + parameter, fraction, map[band] < 0);
-                    Complex h22 = Interpolate(previous, target, 3 * AacPsMixing.MaximumBands + parameter, fraction, map[band] < 0);
-                    leftHybrid[band] = h11 * mono[band] + h21 * diffuse[band];
-                    rightHybrid[band] = h12 * mono[band] + h22 * diffuse[band];
+                    sbyte group = map[band];
+                    int parameter = AacPsDecorrelator.ParameterIndex(group);
+                    Complex h11 = Interpolate(previous, target, parameter, fraction, group < 0);
+                    Complex h12 = Interpolate(previous, target, AacPsMixing.MaximumBands + parameter, fraction, group < 0);
+                    Complex h21 = Interpolate(previous, target, 2 * AacPsMixing.MaximumBands + parameter, fraction, group < 0);
+                    Complex h22 = Interpolate(previous, target, 3 * AacPsMixing.MaximumBands + parameter, fraction, group < 0);
+                    do
+                    {
+                        leftHybrid[band] = AacComplex.Multiply(h11, mono[band]) + AacComplex.Multiply(h21, diffuse[band]);
+                        rightHybrid[band] = AacComplex.Multiply(h12, mono[band]) + AacComplex.Multiply(h22, diffuse[band]);
+                        band++;
+                    }
+                    while (band < map.Length && map[band] == group);
                 }
                 AacPsHybrid.Synthesize(leftHybrid, bands, qmf);
                 left.Synthesize(qmf[..left.SynthesisBands], pcm[..left.SynthesisBands]);
@@ -189,7 +196,7 @@ namespace Mediana.Codecs.Aac
         private static Complex Interpolate(ReadOnlySpan<Complex> previous, ReadOnlySpan<Complex> target,
             int index, double fraction, bool conjugate)
         {
-            Complex value = previous[index] + (target[index] - previous[index]) * fraction;
+            Complex value = previous[index] + AacComplex.Scale(target[index] - previous[index], fraction);
             return conjugate ? Complex.Conjugate(value) : value;
         }
 

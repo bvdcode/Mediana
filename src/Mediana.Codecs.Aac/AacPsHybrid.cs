@@ -100,7 +100,7 @@ namespace Mediana.Codecs.Aac
                 {
                     int time = slot + tap - 6;
                     Complex sample = time < 0 ? history[(time + 6) * 5 + band] : input[time * 64 + band];
-                    sum += sample * kernel[split * 13 + tap];
+                    sum += AacComplex.Multiply(sample, kernel[split * 13 + tap]);
                 }
                 output[split] = sum;
             }

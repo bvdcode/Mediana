@@ -61,15 +61,15 @@ namespace Mediana.Codecs.Aac
                 if (band < allpass)
                 {
                     int index = band * 14 + clock % 2;
-                    sample = state[index] * rotations[band * 4];
+                    sample = AacComplex.Multiply(state[index], rotations[band * 4]);
                     state[index] = input[band];
                     double decay = Math.Max(0, 1 - 0.05 * Math.Max(0, band - decayCutoff));
                     for (int link = 0; link < 3; link++)
                     {
                         index = DelaySamples + band * 15 + link * 5 + clock % lengths[link];
                         double coefficient = coefficients[link] * decay;
-                        Complex next = state[index] * rotations[band * 4 + link + 1] - coefficient * sample;
-                        state[index] = sample + coefficient * next;
+                        Complex next = AacComplex.Multiply(state[index], rotations[band * 4 + link + 1]) - AacComplex.Scale(sample, coefficient);
+                        state[index] = sample + AacComplex.Scale(next, coefficient);
                         sample = next;
                     }
                 }
@@ -80,7 +80,7 @@ namespace Mediana.Codecs.Aac
                     sample = state[index];
                     state[index] = input[band];
                 }
-                output[band] = sample * power[ParameterIndex(map[band])];
+                output[band] = AacComplex.Scale(sample, power[ParameterIndex(map[band])]);
             }
         }
 
