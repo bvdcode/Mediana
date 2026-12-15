@@ -229,7 +229,7 @@ Invalid settings fail creation before media allocation.
 The packet budget starts full and refills from exact differences between input
 PTS values, including variable cadence and gaps. Fractional bits carry between
 frames without per-frame rounding loss; a gap cannot refill beyond capacity.
-For every consecutive group of returned packets, the contract is:
+For every consecutive group of returned packets at a constant target:
 
 ```text
 sum(packet bytes * 8) <= capacity bits + BitRate * (last PTS - first PTS)
@@ -242,6 +242,17 @@ measured complete transport sizes. A full initial buffer permits an initial burs
 short-file mean rate can therefore exceed `BitRate`. There is no filler or minimum
 rate, so easily compressed input can remain below the nominal target. This packet
 envelope does not claim full Annex C HRD conformance or supply HRD timing messages.
+
+For a running encoder with rate control enabled, call
+`encoder.SetTargetBitRate(bitsPerSecond)` between codec calls. A client using
+`IMediaEncoder<VideoFrame>` can check for `IEncoderBitRateControl` with a
+non-null `TargetBitRate`. The new rate applies to the refill interval from
+the preceding picture to the next input and to subsequent spending targets.
+Capacity changes in proportion to the new rate at the same buffer duration.
+The controller preserves the fraction of available credit, reference pictures,
+timestamps, pending output and quantizer history. The stream declaration stays
+unchanged. Invalid changes leave the previous target in effect. `Reset()`
+restores the initial rate and a full buffer.
 
 The controller estimates I and P costs separately from completed pictures,
 normalizes them by a six-step quantizer scale and smooths each cost over successive

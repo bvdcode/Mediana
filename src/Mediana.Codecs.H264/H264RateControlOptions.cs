@@ -9,18 +9,19 @@ namespace Mediana.Codecs.H264
         public int BitRate { get; init; } = 2000000;
         public TimeSpan BufferDuration { get; init; } = TimeSpan.FromSeconds(2);
 
-        internal int BufferBits => (int)((Int128)BitRate * BufferDuration.Ticks / TimeSpan.TicksPerSecond);
+        internal void Validate() => GetBufferBits(BitRate);
 
-        internal void Validate()
+        internal int GetBufferBits(int bitsPerSecond)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(BitRate);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(BitRate, H264EncoderConfiguration.MaximumBitsPerSecond);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitsPerSecond);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(bitsPerSecond, H264EncoderConfiguration.MaximumBitsPerSecond);
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(BufferDuration, TimeSpan.Zero);
-            Int128 bits = (Int128)BitRate * BufferDuration.Ticks / TimeSpan.TicksPerSecond;
+            Int128 bits = (Int128)bitsPerSecond * BufferDuration.Ticks / TimeSpan.TicksPerSecond;
             if (bits < 64 || bits > H264EncoderConfiguration.MaximumCpbBits)
             {
                 throw new ArgumentOutOfRangeException(nameof(BufferDuration), "The H.264 packet buffer must contain 64 through 62500000 bits.");
             }
+            return (int)bits;
         }
     }
 }

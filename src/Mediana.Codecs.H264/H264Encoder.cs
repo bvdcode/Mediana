@@ -12,7 +12,7 @@ namespace Mediana.Codecs.H264
 {
     /// <summary>Progressive AVC encoding with bounded reference storage. Supports Constrained Baseline CAVLC and Main or High CABAC.
     /// Borrows input frames; returns owned length-prefixed AVC packets. Calls and disposal must not overlap.</summary>
-    public partial class H264Encoder : IIndependentVideoEncoder
+    public partial class H264Encoder : IIndependentVideoEncoder, IEncoderBitRateControl
     {
         private readonly MediaBufferAllocator allocator;
         private readonly H264EncoderOptions options;
@@ -21,7 +21,6 @@ namespace Mediana.Codecs.H264
         private readonly H264SequenceParameterSet sequence;
         private readonly H264PictureParameterSet parameters;
         private readonly H264LevelBudget levelBudget;
-        private readonly H264RateController? rateController;
         private H264TemporalQuantization? temporalQuantization;
         private MediaPacket? pending;
         private MediaTimestamp? previousTimestamp;
@@ -55,6 +54,7 @@ namespace Mediana.Codecs.H264
         }
 
         public EncodedStreamInfo Stream { get; }
+
         /// <summary>Duration subtracted from the decode timeline to allow reordered pictures without changing presentation times.</summary>
         public MediaDuration DecodeTimeLead { get; }
 
