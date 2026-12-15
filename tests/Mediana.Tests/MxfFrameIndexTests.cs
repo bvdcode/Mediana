@@ -57,6 +57,48 @@ namespace Mediana.Tests
             Assert.Equal(0, budget.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(0, 0)]
+        [InlineData(15, 1)]
+        [InlineData(16, 0x80)]
+        [InlineData(18, 2)]
+        public async Task IndexedAvcRequiresTheExpectedKeyAndLengthBeforeTheSoundElement(int offset, byte value)
+        {
+            byte[] data = await ReadAsync();
+            int key = SecondPictureKey(data);
+            data[key + offset] = value;
+            await using TrackingRandomAccessSource source = new(data, 7);
+            MediaBufferAllocator budget = new(1 << 20);
+            await Assert.ThrowsAsync<InvalidDataException>(() => new MxfReaderFactory().OpenAsync(source, budget).AsTask());
+            Assert.Equal(0, budget.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task IndexedAvcUsesTheActualBerWidthForTheSliceAndThePacketRange()
+        {
+            byte[] data = await ReadAsync();
+            int key = SecondPictureKey(data);
+            int length = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(key + 18));
+            byte[] expected = data.AsSpan(key + 20, length).ToArray();
+            data[key + 16] = 0x88;
+            BinaryPrimitives.WriteUInt64BigEndian(data.AsSpan(key + 17), (ulong)length);
+            expected.CopyTo(data, key + 25);
+            await using TrackingRandomAccessSource source = new(data, 7);
+            await using IContainerReader reader = await new MxfReaderFactory().OpenAsync(source, new(1 << 20));
+            IIndexedPacketRangeReader packets = Assert.IsAssignableFrom<IIndexedPacketRangeReader>(reader);
+            Assert.Equal(25, packets.GetPacketCount(0));
+            using MediaPacket packet = await packets.ReadPacketAtAsync(0, 1);
+            Assert.Equal(expected, packet.Data.ToArray());
+            await CheckLastUnitAsync(reader, data);
+        }
+
+        private static int SecondPictureKey(ReadOnlySpan<byte> data)
+        {
+            byte[] picture = Convert.FromHexString("060E2B34010201010D01030115010500");
+            int afterFirst = Find(data, picture) + picture.Length;
+            return afterFirst + Find(data[afterFirst..], picture);
+        }
+
         [Fact]
         public async Task CancellationDuringDirectPacketLookupReturnsAllPages()
         {

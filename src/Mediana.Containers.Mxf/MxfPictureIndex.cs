@@ -11,17 +11,18 @@ namespace Mediana.Containers.Mxf
     internal class MxfPictureIndex(PagedIndex<MxfPacket> packets)
     {
         private long delay;
+        internal long PayloadBytes { get; private set; }
 
         internal async ValueTask<(byte[] Configuration, long Delay)> BuildAsync(MxfTrackSource track,
-            MxfEssence essence, IRandomAccessByteSource source, MediaBufferAllocator allocator, bool atom, CancellationToken token)
+            IRandomAccessByteSource source, MediaBufferAllocator allocator, bool atom, CancellationToken token)
         {
-            bool avc = essence.Codec == "h264";
+            MxfEssence essence = track.Essence;
             bool clip = atom && track.Elements.Count == 1;
             if (clip)
             {
                 SplitClip(track, essence.IsIntra, token);
             }
-            else
+            else if (!essence.IsAvc)
             {
                 for (long i = 0; i < track.Elements.Count; i++)
                 {
@@ -29,9 +30,9 @@ namespace Mediana.Containers.Mxf
                     Append(track.Elements[i], essence.IsIntra);
                 }
             }
-            if (avc)
+            if (essence.IsAvc)
             {
-                byte[] opening = await ReadAvcAsync(source, allocator, token).ConfigureAwait(false);
+                byte[] opening = await ReadAvcAsync(track, clip, source, allocator, token).ConfigureAwait(false);
                 return (opening, delay);
             }
             if (!essence.IsIntra)
@@ -48,6 +49,7 @@ namespace Mediana.Containers.Mxf
                 throw new InvalidDataException("Invalid MXF picture length.");
             }
             packets.Add(new(extent.Offset, (int)extent.Length, intra ? packets.Count : -1, 1, intra));
+            PayloadBytes = checked(PayloadBytes + extent.Length);
         }
 
         private void SplitClip(MxfTrackSource track, bool intra, CancellationToken token)
@@ -135,26 +137,38 @@ namespace Mediana.Containers.Mxf
             }
         }
 
-        private async ValueTask<byte[]> ReadAvcAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            CancellationToken token)
+        private async ValueTask<byte[]> ReadAvcAsync(MxfTrackSource track, bool clip, IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, CancellationToken token)
         {
-            using AvcHeaderProbe probe = new(source.ReadExactlyAtAsync, allocator);
+            using MxfAvcHeaderProbe probe = new(source, allocator);
             AvcParameterSets parameters = new(default);
             AvcPresentationIndex order = new(Publish);
             byte[] opening = [];
-            for (long i = 0; i < packets.Count; i++)
+            long count = clip ? packets.Count : track.Elements.Count;
+            for (long element = 0; element < count; element++)
             {
                 token.ThrowIfCancellationRequested();
-                MxfPacket packet = packets[i];
+                long packetIndex = clip ? element : packets.Count;
+                if (!clip)
+                {
+                    MxfExtent extent = track.Elements[element];
+                    if (extent.IncludesKey)
+                    {
+                        extent = await probe.ReadElementAsync(extent, track.TrackNumber, token).ConfigureAwait(false);
+                        if (extent.Length == 0) { continue; }
+                    }
+                    Append(extent, false);
+                }
+                MxfPacket packet = packets[packetIndex];
                 parameters.BeginPacket();
-                H264SliceTiming picture = await probe.ReadAsync(packet.Offset, packet.Length, i == 0, parameters, token).ConfigureAwait(false);
+                H264SliceTiming picture = await probe.ReadAsync(packet.Offset, packet.Length, packetIndex == 0, parameters, token).ConfigureAwait(false);
                 if (picture.Layout.IsField)
                 {
                     throw new NotSupportedException("MXF AVC indexing requires complete frame pictures.");
                 }
-                if (i == 0) { opening = parameters.SaveOpening(); }
-                packets.Replace(i, packet with { Key = picture.IsIdr && parameters.CanRestart(picture) });
-                order.Add(i, picture);
+                if (packetIndex == 0) { opening = parameters.SaveOpening(); }
+                packets.Replace(packetIndex, packet with { Key = picture.IsIdr && parameters.CanRestart(picture) });
+                order.Add(packetIndex, picture);
             }
             order.Complete();
             return opening;

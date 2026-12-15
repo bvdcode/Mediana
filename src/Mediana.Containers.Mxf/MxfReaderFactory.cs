@@ -3,7 +3,6 @@
 
 using Mediana.Core;
 using Mediana.Core.Memory;
-using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.IO;
 
@@ -28,7 +27,6 @@ namespace Mediana.Containers.Mxf
             using MxfDirectory directory = new(random, allocator);
             await directory.ScanAsync(length, cancellationToken).ConfigureAwait(false);
             List<MxfTrack> tracks = [];
-            List<MediaTag> tags = [];
             List<EncodedStreamInfo> streams = [];
             List<ContainerStreamInfo> descriptions = [];
             bool opened = false;
@@ -36,10 +34,10 @@ namespace Mediana.Containers.Mxf
             {
                 MediaDuration? declared = null;
                 MediaDuration? indexed = null;
-                foreach (MxfTrackSource item in MxfTrackSource.Read(directory, tags))
+                foreach (MxfTrackSource item in directory.ResolveTracks())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    MxfTrack track = new(tracks.Count, MxfEssence.Read(item), allocator);
+                    MxfTrack track = new(tracks.Count, item.Essence, allocator);
                     tracks.Add(track);
                     streams.Add(await track.BuildAsync(random, item, directory.IsAtom, cancellationToken).ConfigureAwait(false));
                     descriptions.Add(track.Describe(item.Declared));
@@ -50,7 +48,7 @@ namespace Mediana.Containers.Mxf
                 {
                     throw new NotSupportedException("MXF contains no local picture or sound tracks.");
                 }
-                ContainerInfo info = new("mxf", declared, tags, descriptions, null, null, indexed);
+                ContainerInfo info = new("mxf", declared, directory.Metadata, descriptions, null, null, indexed);
                 MxfReader reader = new(random, allocator, tracks.ToArray(), streams.AsReadOnly(), info);
                 opened = true;
                 return reader;

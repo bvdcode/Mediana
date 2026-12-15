@@ -7,8 +7,6 @@ namespace Mediana.Containers.Mxf
 {
     internal class MxfKlvReader(IRandomAccessByteSource source, Memory<byte> header)
     {
-        internal const int MinimumHeaderBytes = 17;
-        private const int TypicalKlvHeaderBytes = 20;
         private ReadOnlyMemory<byte> window;
         private long windowStart;
 
@@ -37,11 +35,11 @@ namespace Mediana.Containers.Mxf
         internal async ValueTask<MxfKlvHeader> ReadHeaderAsync(long position, long length, CancellationToken token,
             bool probePartition = false)
         {
-            if (length - position < MinimumHeaderBytes)
+            if (length - position < MxfKlvHeader.MinimumHeaderBytes)
             {
                 throw new InvalidDataException("Truncated MXF KLV header.");
             }
-            int prefix = (int)Math.Min(length - position, TypicalKlvHeaderBytes);
+            int prefix = (int)Math.Min(length - position, MxfKlvHeader.TypicalHeaderBytes);
             ReadOnlyMemory<byte> key = Cached(position, prefix);
             if (key.IsEmpty)
             {
@@ -54,34 +52,18 @@ namespace Mediana.Containers.Mxf
             {
                 throw new InvalidDataException("Missing MXF header partition.");
             }
-            position += MinimumHeaderBytes;
-            ulong size = key.Span[16];
-            if (size >= 128)
+            int required = MxfKlvHeader.HeaderSize(key.Span[16]);
+            if (required > length - position)
             {
-                int width = (int)(size & 127);
-                if (width is 0 or > 8 || width > length - position)
-                {
-                    throw new InvalidDataException("Invalid MXF BER length.");
-                }
-                if (width > prefix - MinimumHeaderBytes)
-                {
-                    int extra = width + MinimumHeaderBytes - prefix;
-                    await source.ReadExactlyAtAsync(position - MinimumHeaderBytes + prefix, header.Slice(prefix, extra), token).ConfigureAwait(false);
-                    key.Span.CopyTo(header.Span);
-                    key = header[..(prefix + extra)];
-                }
-                size = 0;
-                foreach (byte octet in key.Span.Slice(MinimumHeaderBytes, width))
-                {
-                    size = (size << 8) | octet;
-                }
-                position += width;
+                throw new InvalidDataException("Invalid MXF BER length.");
             }
-            if (size > (ulong)(length - position))
+            if (required > prefix)
             {
-                throw new InvalidDataException("The MXF KLV value exceeds the file.");
+                await source.ReadExactlyAtAsync(position + prefix, header[prefix..required], token).ConfigureAwait(false);
+                key.Span.CopyTo(header.Span);
+                key = header[..required];
             }
-            return packet with { Offset = position, Size = (long)size };
+            return packet.WithValue(key.Span[..required], position, length);
         }
     }
 }

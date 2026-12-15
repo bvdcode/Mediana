@@ -5,7 +5,7 @@ namespace Mediana.Containers.Mxf
 {
     internal class MxfIndexedBody
     {
-        private readonly List<(int Delta, uint Number, PagedIndex<MxfExtent> Extents)> elements = [];
+        private readonly List<(int Delta, uint Number, MxfElementIndex Extents)> elements = [];
         private readonly MxfLocalSet[] segments;
         private readonly long origin;
         private readonly long end;
@@ -47,7 +47,7 @@ namespace Mediana.Containers.Mxf
             return null;
         }
 
-        internal bool Map(long start, uint number, PagedIndex<MxfExtent> extents)
+        internal bool Map(long start, uint number, MxfElementIndex extents)
         {
             int delta = index.FindElement(start - origin - index.UnitOffset(0));
             if (delta < 0) { return false; }
@@ -74,18 +74,27 @@ namespace Mediana.Containers.Mxf
                     }
                     for (int i = 0; i < elements.Count; i++)
                     {
-                        (int delta, uint number, PagedIndex<MxfExtent> extents) = elements[i];
+                        (int delta, uint number, MxfElementIndex extents) = elements[i];
                         long relative = index.ElementOffset(unit, delta);
                         if (relative >= limit - start || start + relative < position)
                         {
                             throw new InvalidDataException("The MXF delta index points outside its edit unit or overlaps another element.");
                         }
-                        MxfKlvHeader klv = await reader.ReadHeaderAsync(start + relative, limit, token).ConfigureAwait(false);
-                        if (!klv.IsEssence || klv.Item != number)
+                        long key = start + relative;
+                        if (extents.ProbeAvc && (i + 1 < elements.Count || unit + 1 < index.Count))
                         {
-                            throw new InvalidDataException("The MXF index does not point to the expected essence element.");
+                            long boundary = i + 1 < elements.Count ? index.ElementOffset(unit, elements[i + 1].Delta) : limit - start;
+                            if (boundary > limit - start)
+                            {
+                                throw new InvalidDataException("The MXF element boundary lies outside its edit unit.");
+                            }
+                            position = start + boundary;
+                            extents.Add(MxfExtent.Indexed(key, position));
+                            continue;
                         }
-                        if (klv.Size > 0) { extents.Add(new(klv.Offset, klv.Size)); }
+                        MxfKlvHeader klv = await reader.ReadHeaderAsync(key, limit, token).ConfigureAwait(false);
+                        MxfExtent payload = klv.Essence(number);
+                        if (payload.Length > 0) { extents.Add(payload); }
                         position = klv.End;
                     }
                 }

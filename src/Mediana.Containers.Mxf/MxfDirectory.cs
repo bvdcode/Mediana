@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
 using Mediana.IO;
 
 namespace Mediana.Containers.Mxf
@@ -9,11 +10,22 @@ namespace Mediana.Containers.Mxf
     internal class MxfDirectory(IRandomAccessByteSource source, MediaBufferAllocator allocator) : IDisposable
     {
         private const int MetadataReadAhead = 64 * 1024;
-        private readonly Dictionary<(uint Body, uint Number), PagedIndex<MxfExtent>> elements = [];
+        private readonly Dictionary<(uint Body, uint Number), MxfElementIndex> elements = [];
         private readonly Dictionary<Guid, MxfLocalSet> sets = [];
         private readonly List<MxfLocalSet> indexes = [];
         private readonly HashSet<ushort> tags = [];
         private readonly List<WritableMediaBuffer> storage = [];
+
+        private MxfTrackSource[]? tracks;
+        internal List<MediaTag> Metadata { get; } = [];
+
+        internal IReadOnlyList<MxfTrackSource> ResolveTracks()
+        {
+            if (tracks is not null) { return tracks; }
+            Metadata.Clear();
+            tracks = MxfTrackSource.Read(this, Metadata).ToArray();
+            return tracks;
+        }
 
         internal bool IsAtom { get; private set; }
 
@@ -125,7 +137,7 @@ namespace Mediana.Containers.Mxf
                     token.ThrowIfCancellationRequested();
                     if (klv.IsEssence)
                     {
-                        PagedIndex<MxfExtent>? extents = klv.Size == 0 ? null : AddElement(body, klv);
+                        MxfElementIndex? extents = klv.Size == 0 ? null : AddElement(body, klv);
                         if (extents is null || indexed is not null && !indexed.Map(position, klv.Item, extents))
                         {
                             indexed = null;
@@ -136,6 +148,7 @@ namespace Mediana.Containers.Mxf
                     {
                         if (position == indexed.SecondUnit)
                         {
+                            ResolveTracks();
                             position = await indexed.ReadRemainingAsync(reader, token).ConfigureAwait(false);
                         }
                         indexed = null;
@@ -147,12 +160,13 @@ namespace Mediana.Containers.Mxf
             }
         }
 
-        private PagedIndex<MxfExtent> AddElement(uint body, MxfKlvHeader klv)
+        private MxfElementIndex AddElement(uint body, MxfKlvHeader klv)
         {
-            if (!elements.TryGetValue((body, klv.Item), out PagedIndex<MxfExtent>? extents))
+            if (!elements.TryGetValue((body, klv.Item), out MxfElementIndex? extents))
             {
                 extents = new(allocator);
                 elements.Add((body, klv.Item), extents);
+                tracks = null;
             }
             extents.Add(new(klv.Offset, klv.Size));
             return extents;
@@ -197,7 +211,7 @@ namespace Mediana.Containers.Mxf
         internal MxfLocalSet Resolve(Guid id) => sets.TryGetValue(id, out MxfLocalSet? set)
             ? set : throw new InvalidDataException("Unresolved MXF metadata reference.");
 
-        internal PagedIndex<MxfExtent>? Find(uint body, uint number) => elements.GetValueOrDefault((body, number));
+        internal MxfElementIndex? Find(uint body, uint number) => elements.GetValueOrDefault((body, number));
 
         internal IEnumerable<MxfLocalSet> Indexes(uint body, uint index) => indexes
             .Where(set => set.UInt32(0x3f07) == body && set.UInt32(0x3f06) == index)
@@ -205,7 +219,7 @@ namespace Mediana.Containers.Mxf
 
         public void Dispose()
         {
-            foreach (PagedIndex<MxfExtent> extents in elements.Values) { extents.Dispose(); }
+            foreach (MxfElementIndex extents in elements.Values) { extents.Dispose(); }
             foreach (WritableMediaBuffer buffer in storage) { buffer.Dispose(); }
         }
     }

@@ -15,12 +15,13 @@ namespace Mediana.Containers.Mxf
     internal record MxfEssence(string Codec, EncodedStreamFormat Format, TimeBase Clock,
         StreamMetadata? Metadata, bool IsIntra = false, bool IsD10Sound = false)
     {
-        internal static MxfEssence Read(MxfTrackSource track)
+        internal bool IsAvc => Format == StreamFormats.AvcAnnexBAccessUnit;
+
+        internal static MxfEssence Read(MxfLocalSet descriptor, TimeBase clock, uint trackNumber)
         {
-            MxfLocalSet descriptor = track.Descriptor;
             if (descriptor.Has(0x3d07))
             {
-                return Sound(descriptor, track.TrackNumber);
+                return Sound(descriptor, trackNumber);
             }
             ReadOnlySpan<byte> label = descriptor.Get(0x3201, 16);
             if ((BinaryPrimitives.ReadUInt64BigEndian(label) >> 8) != 0x060e2b34040101)
@@ -31,16 +32,16 @@ namespace Mediana.Containers.Mxf
             VideoStreamMetadata? metadata = PictureMetadata(descriptor);
             return coding switch
             {
-                0x040102020131 or 0x040102020132 => new("h264", StreamFormats.AvcAnnexBAccessUnit, track.Clock, metadata),
+                0x040102020131 or 0x040102020132 => new("h264", StreamFormats.AvcAnnexBAccessUnit, clock, metadata),
                 0x040102020101 or 0x040102020102 or 0x040102020103 or 0x040102020104 or 0x040102020105 =>
-                    new("mpeg2video", StreamFormats.Mpeg2Picture, track.Clock, metadata,
-                        track.TrackNumber >> 24 == 5 || label[14] is 0x10 or 0x02),
-                0x040102020306 or 0x0e0402010211 => new(ProResFrameHeader.CodecId, StreamFormats.ProRes, track.Clock, metadata, true),
-                0x040102020302 or 0x0e0402010204 => new(Vc3CodingUnitHeader.CodecId, StreamFormats.Vc3, track.Clock, metadata, true),
+                    new("mpeg2video", StreamFormats.Mpeg2Picture, clock, metadata,
+                        trackNumber >> 24 == 5 || label[14] is 0x10 or 0x02),
+                0x040102020306 or 0x0e0402010211 => new(ProResFrameHeader.CodecId, StreamFormats.ProRes, clock, metadata, true),
+                0x040102020302 or 0x0e0402010204 => new(Vc3CodingUnitHeader.CodecId, StreamFormats.Vc3, clock, metadata, true),
                 0x040102020301 => new("jpeg2000", new("none", "jpeg2000.codestream", EncodedPacketBoundary.AccessUnit),
-                    track.Clock, metadata, true),
-                _ when coding >> 8 == 0x0401020202 => new(DvFrameHeader.CodecId, StreamFormats.Dv, track.Clock, metadata, true),
-                _ when coding >> 8 == 0x0401020271 => new(Vc3CodingUnitHeader.CodecId, StreamFormats.Vc3, track.Clock, metadata, true),
+                    clock, metadata, true),
+                _ when coding >> 8 == 0x0401020202 => new(DvFrameHeader.CodecId, StreamFormats.Dv, clock, metadata, true),
+                _ when coding >> 8 == 0x0401020271 => new(Vc3CodingUnitHeader.CodecId, StreamFormats.Vc3, clock, metadata, true),
                 _ => throw new NotSupportedException($"Unsupported MXF picture coding label {Convert.ToHexString(label)}.")
             };
         }

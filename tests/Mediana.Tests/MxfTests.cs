@@ -171,6 +171,11 @@ namespace Mediana.Tests
             Assert.Equal(5, await packets.ReadPacketPrefixAtAsync(0, 1, prefix));
             Assert.Equal(new byte[] { 0, 0, 0, 1, 0x41 }, prefix);
             long start = source.Reads[^1].Offset;
+            const int KlvHeaderBytes = 20;
+            (long offset, int bytes) = Assert.Single(source.Reads.Take(openingReads),
+                read => read.Offset < start + prefix.Length && read.Offset + read.Length > start - KlvHeaderBytes);
+            Assert.Equal(start - KlvHeaderBytes, offset);
+            Assert.True(bytes >= KlvHeaderBytes + prefix.Length);
             int length = Assert.IsType<int>(await packets.GetPacketSizeAsync(0, 1));
             Assert.DoesNotContain(source.Reads.Take(openingReads),
                 read => read.Offset < start + length && read.Offset + read.Length > start + length / 2);
