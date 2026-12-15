@@ -9,6 +9,7 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
+using Mediana.IO;
 using static Mediana.Tests.MatroskaIndexTestData;
 using static Mediana.Tests.MatroskaMetadataTestData;
 using static Mediana.Tests.MatroskaReaderTestData;
@@ -24,8 +25,7 @@ namespace Mediana.Tests
             Mp2FrameHeader header = Mp2FrameHeader.Read(audio);
             int bytes = header.FrameBytes;
             Assert.Equal(bytes, Mp2FrameHeader.Read(audio.AsSpan(bytes)).FrameBytes);
-            byte[] track = Field(0xAE, [.. Unsigned(0xD7, 1), .. Unsigned(0x73C5, 17), .. Unsigned(0x83, 2),
-                .. Field(0x86, "A_MPEG/L2"u8), .. Field(0xE1, [.. Float(0xB5, header.SampleRate), .. Unsigned(0x9F, (ulong)header.ChannelCount)])]);
+            byte[] track = MpegTrack(1, "A_MPEG/L2"u8, header.SampleRate, header.ChannelCount);
             byte[] file = Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, track),
                 Cluster(Unsigned(0xE7, 0), Block(flags: 0x84, payload: [1, .. audio.AsSpan(0, 2 * bytes)])));
             MediaBufferAllocator allocator = new(256 * 1024);
@@ -49,6 +49,15 @@ namespace Mediana.Tests
                 using AudioFrame first = Assert.IsType<AudioFrame>(await session.ReadFrameAsync());
                 using AudioFrame expected = Assert.IsType<AudioFrame>(await session.ReadFrameAsync());
                 Assert.Equal(Mp2FrameHeader.SamplesPerFrame, first.SamplesPerChannel);
+                await using StreamByteSource pipe = new(new MemoryStream(file));
+                await using AudioSession linear = await engine.OpenAudioAsync(pipe);
+                using AudioFrame a = Assert.IsType<AudioFrame>(await linear.ReadFrameAsync());
+                using AudioFrame b = Assert.IsType<AudioFrame>(await linear.ReadFrameAsync());
+                Assert.Equal(first.GetPlane(0).ToArray(), a.GetPlane(0).ToArray());
+                Assert.Equal(expected.GetPlane(0).ToArray(), b.GetPlane(0).ToArray());
+                Assert.Equal(second, b.Timestamp);
+                Assert.Null(await linear.ReadFrameAsync());
+
                 await session.SeekAsync(second);
                 using AudioFrame actual = Assert.IsType<AudioFrame>(await session.ReadFrameAsync());
                 Assert.Equal(second, actual.Timestamp);
@@ -56,5 +65,66 @@ namespace Mediana.Tests
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
+
+        [Fact]
+        public async Task FirstHeadersPreserveEarlierPacketsAndDoNotRequireTheEntireSource()
+        {
+            byte[] mp2 = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp2", "joint.mp2"));
+            byte[] mp3 = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp3", "crc-48000-2.mp3"));
+            int size = Mp2FrameHeader.Read(mp2).FrameBytes;
+            byte[] first = mp2[..size];
+            byte[] second = mp2[size..(2 * size)];
+            byte[] third = mp3[..Mp3FrameHeader.Read(mp3.AsSpan(0, Mp3FrameHeader.HeaderBytes)).FrameBytes];
+            byte[] tail = Block(track: 5, payload: new byte[65536]);
+            byte[] file = Document(Field(0x1549A966, InfoFields),
+                Field(0x1654AE6B, [.. NativeTrack(), .. MpegTrack(4, "A_MPEG/L2"u8, 48000, 2), .. MpegTrack(7, "A_MPEG/L3"u8, 48000, 2)]),
+                Cluster(Unsigned(0xE7, 0), Block(track: 5), Block(track: 4, flags: 0x84, payload: [1, .. first, .. second]),
+                    Block(track: 7, payload: third), tail));
+            MediaBufferAllocator allocator = new(256 * 1024);
+            await using EbmlElementTestSource source = new(file) { Length = null, MaximumRead = 11 };
+            await using (MatroskaSequentialReader reader = await MatroskaSequentialReader.OpenAsync(source, allocator))
+            {
+                Assert.True(source.BytesRead < file.Length - 65536);
+                Assert.Equal(first[..Mp2FrameHeader.HeaderBytes], reader.Streams[1].Configuration.ToArray());
+                Assert.Equal(third[..Mp3FrameHeader.HeaderBytes], reader.Streams[2].Configuration.ToArray());
+                long before = source.BytesRead;
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await reader.ReadPacketAsync(new CancellationToken(true)));
+                foreach ((int index, byte[] payload) in new[] { (0, new byte[] { 0xAB }), (1, first), (1, second), (2, third) })
+                {
+                    using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                    Assert.Equal(index, packet.StreamIndex);
+                    Assert.Equal(payload, packet.Data.ToArray());
+                }
+                Assert.Equal(before, source.BytesRead);
+                using MediaPacket last = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Equal(65536, last.Data.Length);
+                Assert.Null(await reader.ReadPacketAsync());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+            await using (MatroskaSequentialReader unopened = await MatroskaSequentialReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(3, unopened.Streams.Count);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task FirstFrameFailureAndBudgetExhaustionReleaseQueuedPackets()
+        {
+            byte[] file = Document(Field(0x1549A966, InfoFields),
+                Field(0x1654AE6B, [.. NativeTrack(), .. MpegTrack(1, "A_MPEG/L2"u8, 48000, 2)]),
+                Cluster(Unsigned(0xE7, 0), Block(track: 5, payload: new byte[8192]), Block(track: 1, payload: [0])));
+            await using EbmlElementTestSource source = new(file) { Length = null };
+            MediaBufferAllocator allocator = new(65536);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await MatroskaSequentialReader.OpenAsync(source, allocator));
+            Assert.Equal(0, allocator.AllocatedBytes);
+            MediaBufferAllocator small = new(12288);
+            await Assert.ThrowsAsync<MediaMemoryLimitException>(async () => await MatroskaSequentialReader.OpenAsync(source, small));
+            Assert.Equal(0, small.AllocatedBytes);
+        }
+
+        private static byte[] MpegTrack(ulong number, ReadOnlySpan<byte> codec, int sampleRate, int channels) =>
+            Field(0xAE, [.. Unsigned(0xD7, number), .. Unsigned(0x73C5, number + 16), .. Unsigned(0x83, 2),
+                .. Field(0x86, codec), .. Field(0xE1, [.. Float(0xB5, sampleRate), .. Unsigned(0x9F, (ulong)channels)])]);
     }
 }

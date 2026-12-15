@@ -37,9 +37,15 @@ extent is an error. A failed read that has started consuming bytes is terminal.
 Opening metadata covers declarations preceding the first Cluster. The reader
 does not expose attachments, update tags between clusters or accept repeated
 Info and Tracks. One segment is read. A block must fit in an addressable buffer.
-Complete media checksum verification and the first-frame configuration for
-MPEG Layer II and III require indexed opening. Metadata checksums are checked
-during parsing in both modes.
+Complete media checksum verification requires indexed opening. Both modes
+check metadata checksums during parsing.
+
+For MPEG Layer II or III the sequential reader reads through the first audio
+frame of each such track to determine its configuration. It retains the
+intervening packets in storage order and delivers them once, including any
+MP3 discard padding. Retained windows count against the buffer budget. A late
+first frame can increase opening latency and memory use. An empty MPEG audio
+track cannot supply a configuration.
 
 Sequential packets preserve storage order and use the block clock, track
 scale, codec delay and known frame periods. Audio uses sample counts and

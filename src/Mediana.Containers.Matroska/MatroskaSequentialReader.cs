@@ -21,6 +21,8 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaBlockRules rules;
         private readonly MatroskaIndexTable<MatroskaAudioFrameTiming> lace;
         private readonly MatroskaSequentialTrack[] tracks;
+        private readonly EncodedStreamInfo[] streams;
+        private Queue<MediaPacket>? prefetched;
         private readonly Dictionary<ulong, MatroskaSequentialTrack>? byNumber;
         private MatroskaBlockAdditionsReader? additions;
         private MatroskaSequentialTrack? current;
@@ -37,7 +39,7 @@ namespace Mediana.Containers.Matroska
 
         private MatroskaSequentialReader(MatroskaSequentialInput input, MediaBufferAllocator allocator, MatroskaReadOptions options,
             MatroskaSequentialDocument document, MatroskaSegmentMetadata info, IReadOnlyList<MatroskaTrack> declarations,
-            MatroskaCodecConfiguration[] configurations, CancellationToken token)
+            MatroskaCodecConfiguration[] configurations, CancellationToken token, out int unresolved)
         {
             this.input = input;
             this.allocator = allocator;
@@ -46,7 +48,8 @@ namespace Mediana.Containers.Matroska
             rules = new(options.IndexOptions);
             lace = new(new(allocator, options.MaxIndexBytes));
             tracks = new MatroskaSequentialTrack[declarations.Count];
-            EncodedStreamInfo[] streams = new EncodedStreamInfo[tracks.Length];
+            streams = new EncodedStreamInfo[tracks.Length];
+            unresolved = 0;
             int prefix = 0;
             for (int i = 0; i < tracks.Length; i++)
             {
@@ -56,6 +59,10 @@ namespace Mediana.Containers.Matroska
                 if (track.Number != (ulong)i + 1)
                 {
                     (byNumber ??= []).Add(track.Number, tracks[i]);
+                }
+                if (tracks[i].NeedsFirstFrame)
+                {
+                    unresolved++;
                 }
                 streams[i] = configurations[i].Stream;
                 prefix = Math.Max(prefix, tracks[i].Audio?.PrefixBytes ?? 0);
@@ -82,13 +89,18 @@ namespace Mediana.Containers.Matroska
             }
             MatroskaSequentialInput input = new(source, allocator);
             MatroskaSequentialDocument? document = null;
+            MatroskaSequentialReader? reader = null;
             bool success = false;
             try
             {
                 document = await MatroskaSequentialDocument.OpenAsync(input, allocator, options, cancellationToken).ConfigureAwait(false);
                 (MatroskaSegmentMetadata info, IReadOnlyList<MatroskaTrack> tracks, MatroskaCodecConfiguration[] configurations) =
                     await document.ReadDeclarationsAsync(allocator, cancellationToken).ConfigureAwait(false);
-                MatroskaSequentialReader reader = new(input, allocator, options, document, info, tracks, configurations, cancellationToken);
+                reader = new(input, allocator, options, document, info, tracks, configurations, cancellationToken, out int unresolved);
+                if (unresolved != 0)
+                {
+                    await reader.ResolveHeadersAsync(unresolved, cancellationToken).ConfigureAwait(false);
+                }
                 success = true;
                 return reader;
             }
@@ -96,9 +108,54 @@ namespace Mediana.Containers.Matroska
             {
                 if (!success)
                 {
-                    document?.Dispose();
-                    await input.DisposeAsync().ConfigureAwait(false);
+                    if (reader is not null)
+                    {
+                        await reader.DisposeAsync().ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        document?.Dispose();
+                        await input.DisposeAsync().ConfigureAwait(false);
+                    }
                 }
+            }
+        }
+
+        private async ValueTask ResolveHeadersAsync(int unresolved, CancellationToken token)
+        {
+            Queue<MediaPacket> packets = new();
+            try
+            {
+                while (unresolved > 0)
+                {
+                    packets.EnsureCapacity(checked(packets.Count + 1));
+                    MediaPacket packet = await ReadPacketAsync(token).ConfigureAwait(false)
+                        ?? throw new InvalidDataException("A Matroska MPEG audio track has no first frame.");
+                    packets.Enqueue(packet);
+                    int index = packet.StreamIndex;
+                    MatroskaCodecConfiguration configuration = tracks[index].Configuration;
+                    if (configuration.MpegAudioHeader.HasValue && streams[index].Configuration.IsEmpty)
+                    {
+                        streams[index] = configuration.Stream;
+                        unresolved--;
+                    }
+                }
+                prefetched = packets;
+            }
+            finally
+            {
+                if (prefetched is null)
+                {
+                    DisposePackets(packets);
+                }
+            }
+        }
+
+        private static void DisposePackets(Queue<MediaPacket> packets)
+        {
+            while (packets.TryDequeue(out MediaPacket? packet))
+            {
+                packet.Dispose();
             }
         }
 
@@ -128,6 +185,14 @@ namespace Mediana.Containers.Matroska
                 if (faulted)
                 {
                     throw new InvalidOperationException("A previous Matroska read failed after stream consumption began.");
+                }
+                if (prefetched is not null && prefetched.TryDequeue(out MediaPacket? queued))
+                {
+                    if (prefetched.Count == 0)
+                    {
+                        prefetched = null;
+                    }
+                    return queued;
                 }
                 if (ended)
                 {
@@ -164,6 +229,10 @@ namespace Mediana.Containers.Matroska
                 {
                     audio = lace.Count > 0 ? lace.Get(frameIndex) :
                         builder.ReadSingleFrame(input.Available.Span.Slice(relative, frame.Length));
+                    if (builder.Configuration.MpegAudioHeader.HasValue)
+                    {
+                        active.ValidateMpegFrame(input.Available.Span.Slice(relative, frame.Length));
+                    }
                 }
                 else if (header.IsInvisible || MatroskaVideoVisibility.PrefixBytes(stream.CodecId) > 0)
                 {
@@ -172,8 +241,9 @@ namespace Mediana.Containers.Matroska
                 }
                 MatroskaPacketTiming timing = active.GetTiming(document.Timestamp, header, group, frameIndex, audio);
                 int offset = input.Start + relative;
-                MediaPacket packet = !header.IsSimpleBlock && frameIndex == 0 && group.Extensions.BlockAdditions is EbmlElement extra
-                    ? await ReadWithAdditionsAsync(active, offset, frame.Length, timing, extra, cancellationToken).ConfigureAwait(false)
+                EbmlElement? extra = !header.IsSimpleBlock && frameIndex == 0 ? group.Extensions.BlockAdditions : null;
+                MediaPacket packet = extra.HasValue || audio is { DiscardedSamples: not 0 }
+                    ? await ReadWithSideDataAsync(active, offset, frame.Length, timing, extra, audio, cancellationToken).ConfigureAwait(false)
                     : CreatePacket(stream.StreamIndex, offset, frame.Length, timing, null);
                 if (++frameIndex == header.FrameCount)
                 {
@@ -259,22 +329,29 @@ namespace Mediana.Containers.Matroska
                 StoredPresentationNanoseconds = timing.StoredPresentationNanoseconds
             };
 
-        private async ValueTask<MediaPacket> ReadWithAdditionsAsync(MatroskaSequentialTrack active, int offset, int length,
-            MatroskaPacketTiming timing, EbmlElement extra, CancellationToken token)
+        private async ValueTask<MediaPacket> ReadWithSideDataAsync(MatroskaSequentialTrack active, int offset, int length,
+            MatroskaPacketTiming timing, EbmlElement? extra, MatroskaAudioFrameTiming? audio, CancellationToken token)
         {
-            additions ??= new(input, allocator, options.MaxFrameBytes, options.MetadataLimits, document.Header.MaximumSizeWidth);
             List<MediaPacketSideData> data = [];
             try
             {
-                MatroskaTrack track = active.Track;
-                bool implicitAllowed = document.Header.DocumentType == "webm" && options.ValidationMode.AllowsRecovery() &&
-                    track.CodecId == "V_VP9" && track.MaximumBlockAdditionId == 0;
-                bool recovered = await additions.ReadAsync(extra, active.AdditionLimit, track.Video?.AlphaMode == 1,
-                    implicitAllowed, data, token).ConfigureAwait(false);
-                if (recovered && !active.ReportedImplicitAddition)
+                if (extra is EbmlElement element)
                 {
-                    options.WarningHandler?.Invoke($"Accepted WebM ITU-T T.35 BlockAddID 4 on track {track.Number} without a positive MaxBlockAdditionID.");
-                    active.ReportedImplicitAddition = true;
+                    additions ??= new(input, allocator, options.MaxFrameBytes, options.MetadataLimits, document.Header.MaximumSizeWidth);
+                    MatroskaTrack track = active.Track;
+                    bool implicitAllowed = document.Header.DocumentType == "webm" && options.ValidationMode.AllowsRecovery() &&
+                        track.CodecId == "V_VP9" && track.MaximumBlockAdditionId == 0;
+                    bool recovered = await additions.ReadAsync(element, active.AdditionLimit, track.Video?.AlphaMode == 1,
+                        implicitAllowed, data, token).ConfigureAwait(false);
+                    if (recovered && !active.ReportedImplicitAddition)
+                    {
+                        options.WarningHandler?.Invoke($"Accepted WebM ITU-T T.35 BlockAddID 4 on track {track.Number} without a positive MaxBlockAdditionID.");
+                        active.ReportedImplicitAddition = true;
+                    }
+                }
+                if (audio?.CreatePadding(active.Configuration.Stream.Format, allocator) is MediaPacketSideData padding)
+                {
+                    data.Add(padding);
                 }
                 return CreatePacket(active.Configuration.Stream.StreamIndex, offset, length, timing, data);
             }
@@ -301,6 +378,11 @@ namespace Mediana.Containers.Matroska
             try
             {
                 disposed = true;
+                if (prefetched is not null)
+                {
+                    DisposePackets(prefetched);
+                    prefetched = null;
+                }
                 blocks.Dispose();
                 document.Dispose();
                 additions?.Dispose();

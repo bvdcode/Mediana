@@ -2,10 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
-using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
-using Mediana.Formats;
 using Mediana.IO;
 
 namespace Mediana.Containers.Matroska
@@ -138,7 +136,7 @@ namespace Mediana.Containers.Matroska
                     writable.Memory.Span[..frame.Length], tracks[block.StreamIndex]);
             }
             using MediaPacketSideData? padding = extra?.DiscardPaddingNanoseconds is not (null or 0)
-                ? CreateAudioPadding(packetIndex, block.StreamIndex) : null;
+                ? audioTiming?.Get(block.StreamIndex, packetIndex)?.CreatePadding(configuration.Stream.Format, allocator) : null;
             if (frameIndex == 0 && extra?.BlockAdditions is EbmlElement additions)
             {
                 return await ReadWithAdditionsAsync(block.StreamIndex, writable, frame.Length, timing, additions, padding, token).ConfigureAwait(false);
@@ -148,17 +146,6 @@ namespace Mediana.Containers.Matroska
             {
                 StoredPresentationNanoseconds = timing.StoredPresentationNanoseconds
             };
-        }
-
-        private MediaPacketSideData? CreateAudioPadding(long packetIndex, int streamIndex)
-        {
-            if (configurations[streamIndex].Stream.Format != StreamFormats.Mp3 ||
-                audioTiming?.Get(streamIndex, packetIndex) is not MatroskaAudioFrameTiming audio ||
-                audio.DiscardedSamples == 0)
-            {
-                return null;
-            }
-            return new AudioPacketPadding(audio.DiscardedSamples).CreateSideData(allocator);
         }
 
         private async ValueTask<MediaPacket> ReadWithAdditionsAsync(int streamIndex, WritableMediaBuffer payload, int length,

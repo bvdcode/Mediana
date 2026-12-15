@@ -9,8 +9,8 @@ namespace Mediana.Containers.Matroska
     internal class MatroskaSequentialTrack
     {
         private readonly MatroskaTrackClock clock;
-        private readonly MediaDuration? period;
-        private readonly MatroskaAudioTimeline? timeline;
+        private readonly MediaDuration? defaultPeriod;
+        private MatroskaAudioTimeline? timeline;
         private long packets;
 
         public MatroskaSequentialTrack(MatroskaTrack track, MatroskaCodecConfiguration configuration,
@@ -20,25 +20,35 @@ namespace Mediana.Containers.Matroska
             Configuration = configuration;
             AdditionLimit = track.MaximumBlockAdditionId;
             clock = new(scale, track.Timing);
-            period = configuration.GetPeriod(track.Timing);
-            if (MatroskaCodecReader.UsesMpegAudioHeader(configuration.Stream.Format))
-            {
-                throw new NotSupportedException("Matroska MPEG audio requires indexed opening to establish the first frame configuration.");
-            }
+            defaultPeriod = configuration.GetPeriod(track.Timing);
             if (MatroskaAudioTimingBuilder.RequiresTiming(configuration))
             {
                 Audio = new(configuration, track, lace, token);
-                timeline = new(configuration, clock);
+                if (!MatroskaCodecReader.UsesMpegAudioHeader(configuration.Stream.Format))
+                {
+                    timeline = new(configuration, clock);
+                }
             }
         }
 
         public MatroskaTrack Track { get; }
-        public MatroskaCodecConfiguration Configuration { get; }
+        public MatroskaCodecConfiguration Configuration { get; private set; }
+        public bool NeedsFirstFrame => Audio is not null && timeline is null;
         public MatroskaAudioTimingBuilder? Audio { get; }
         public ulong AdditionLimit { get; private set; }
         public bool ReportedImplicitAddition { get; set; }
 
         public AudioStreamMetadata? Metadata => Audio?.Metadata ?? MatroskaPacketSource.GetDeclaredAudioMetadata(Track);
+
+        public void ValidateMpegFrame(ReadOnlySpan<byte> frame)
+        {
+            if (timeline is null)
+            {
+                Configuration = Audio!.Configuration;
+                timeline = new(Configuration, clock);
+            }
+            Configuration.ValidatePacket(frame);
+        }
 
         public void BeginBlock(MatroskaBlockRules rules, in MatroskaBlockHeader header, in MatroskaBlockGroup group)
         {
@@ -63,7 +73,7 @@ namespace Mediana.Containers.Matroska
             int frameIndex, in MatroskaAudioFrameTiming? audio)
         {
             MatroskaPacketTiming timing = MatroskaPacketTiming.Create(clock, timestamp, header.RelativeTimestamp, frameIndex,
-                header.FrameCount, header.IsKeyFrame ?? !group.HasReferences, Configuration, period,
+                header.FrameCount, header.IsKeyFrame ?? !group.HasReferences, Configuration, Configuration.FrameDuration ?? defaultPeriod,
                 header.IsSimpleBlock ? null : group.Extensions, audio);
             if (audio is MatroskaAudioFrameTiming samples)
             {

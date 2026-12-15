@@ -30,6 +30,8 @@ namespace Mediana.Tests
         [InlineData("Matroska", "mpeg2-pcm.mkv")]
         [InlineData("Matroska", "movie-two-audio.mkv")]
         [InlineData("Matroska", "flac-offset.mka")]
+        [InlineData("Matroska", "mp3-low-rate.mka")]
+        [InlineData("Matroska", "mp3-padding.mka")]
         [InlineData("Matroska", "opus-mono.webm")]
         [InlineData("Matroska", "vorbis-mono.webm")]
         [InlineData("Vp8", "motion.webm")]
@@ -50,6 +52,10 @@ namespace Mediana.Tests
                 Assert.Equal(indexed.Info.FormatId, reader.Info.FormatId);
                 Assert.Equal(indexed.Info.DeclaredDuration, reader.Info.DeclaredDuration);
                 Assert.Equal(indexed.Streams.Count, reader.Streams.Count);
+                for (int i = 0; i < indexed.Streams.Count; i++)
+                {
+                    Assert.True(indexed.Streams[i].Configuration.Span.SequenceEqual(reader.Streams[i].Configuration.Span));
+                }
                 Assert.All(reader.Info.StreamInfo!.Values, stream => Assert.Null(stream.PacketIndex));
                 while (await indexed.ReadPacketAsync() is MediaPacket expected)
                 {
