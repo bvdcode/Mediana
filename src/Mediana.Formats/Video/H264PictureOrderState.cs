@@ -29,7 +29,7 @@ namespace Mediana.Formats.Video
                 throw new NotSupportedException("H.264 picture ordering must begin with an IDR picture.");
             }
             int maximumNumber = 1 << sequence.FrameNumberBits;
-            bool fieldPicture = header.Layout.IsField;
+            bool fieldPicture = header.IsField;
             bool reference = header.ReferenceIndicator != 0;
             bool reset = header.ResetsReferences;
             bool pairCandidate = !PreviousFieldPaired && H264FieldPairing.IsCandidate(PreviousStructure,

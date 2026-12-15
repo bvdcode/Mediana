@@ -163,7 +163,7 @@ namespace Mediana.Containers.Mxf
                 MxfPacket packet = packets[packetIndex];
                 parameters.BeginPacket();
                 H264SliceTiming picture = await probe.ReadAsync(packet.Offset, packet.Length, packetIndex == 0, parameters, token).ConfigureAwait(false);
-                if (picture.Layout.IsField)
+                if (picture.IsField)
                 {
                     throw new NotSupportedException("MXF AVC indexing requires complete frame pictures.");
                 }

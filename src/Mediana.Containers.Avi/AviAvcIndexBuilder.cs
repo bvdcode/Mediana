@@ -28,7 +28,7 @@ namespace Mediana.Containers.Avi
                 parameters.BeginPacket();
                 H264SliceTiming picture = await probe.ReadAsync(packet.Offset, packet.Length, index == 0,
                     parameters, token).ConfigureAwait(false);
-                if (picture.Layout.IsField)
+                if (picture.IsField)
                 {
                     throw new NotSupportedException("AVI AVC timing requires one frame picture per chunk.");
                 }

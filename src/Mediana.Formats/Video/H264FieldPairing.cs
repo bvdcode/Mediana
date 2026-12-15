@@ -14,7 +14,7 @@ namespace Mediana.Formats.Video
 
         public static bool IsCandidate(H264PictureStructure previousStructure, int previousFrameNumber,
             bool previousReference, in H264SliceTiming next) =>
-            previousStructure != H264PictureStructure.Frame && next.Layout.IsField &&
+            previousStructure != H264PictureStructure.Frame && next.IsField &&
             previousStructure != next.Structure && previousFrameNumber == next.FrameNumber &&
             previousReference == (next.ReferenceIndicator != 0) && !next.IsIdr;
 
