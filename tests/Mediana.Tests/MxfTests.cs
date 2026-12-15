@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Mpeg2;
@@ -10,10 +11,12 @@ using Mediana.Codecs.Pcm;
 using Mediana.Containers;
 using Mediana.Containers.Mxf;
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
+using Mediana.Execution;
 using Mediana.IO;
 
 namespace Mediana.Tests
@@ -325,6 +328,68 @@ namespace Mediana.Tests
             byte[] bytes = new byte[17];
             Assert.Equal(17, await ranges.ReadPacketRangeAtAsync(1, 0, 27, bytes));
             Assert.True(packet.Data.Span.Slice(27, 17).SequenceEqual(bytes));
+        }
+
+        [Fact]
+        public async Task MonoPairPreservesLeftRightSampleOrderAcrossSeekAndTrackSwitches()
+        {
+            await using TrackingRandomAccessSource source = new(await InflateAsync("pair.mxf.gz"));
+            await using PlaybackSession player = await Engine().OpenPlaybackAsync(source, new() { RightAudioStreamIndex = 2 });
+            Assert.Equal(1, player.AudioStream!.StreamIndex);
+            Assert.Equal(2, player.RightAudioStream!.StreamIndex);
+            int pictures = 0;
+            int sample = 0;
+            bool swapped = false;
+            await player.AdvanceAsync(TimeSpan.FromSeconds(1), Check);
+            Assert.Equal(7680, sample);
+            Assert.Equal(4, pictures);
+            Assert.True(player.HasEnded);
+            Assert.Equal(TimeSpan.FromMilliseconds(160), player.Duration);
+            await player.SeekAsync(TimeSpan.FromTicks(250001));
+            sample = 1201;
+            await player.AdvanceAsync(TimeSpan.FromMilliseconds(1), Check);
+            Assert.Equal(1920, sample);
+            await player.SelectStereoAudioAsync(2, 1);
+            swapped = true;
+            sample = 1249;
+            await player.AdvanceAsync(TimeSpan.FromMilliseconds(1), Check);
+            Assert.Equal(1920, sample);
+            await player.SelectAudioStreamAsync(2);
+            Assert.Null(player.RightAudioStream);
+            int mono = 0;
+            await player.AdvanceAsync(TimeSpan.FromSeconds(1), (frame, _) =>
+            {
+                if (frame.Audio is AudioFrame audio)
+                {
+                    Assert.Single(audio.Format.Channels);
+                    mono += audio.SamplesPerChannel;
+                }
+                return ValueTask.CompletedTask;
+            });
+            Assert.Equal(7680 - 1297, mono);
+            await player.DisposeAsync();
+            Assert.Equal(0, player.AllocatedBufferBytes);
+
+            ValueTask Check(DecodedMediaFrame frame, CancellationToken token)
+            {
+                if (frame.Audio is not AudioFrame audio)
+                {
+                    pictures++;
+                    return ValueTask.CompletedTask;
+                }
+                Assert.Equal(player.AudioStream!.StreamIndex, frame.StreamIndex);
+                Assert.Equal(AudioSampleFormat.Float32, audio.Format.SampleFormat);
+                Assert.Equal(AudioStorageLayout.Interleaved, audio.Format.Layout);
+                Assert.Equal(["front-left", "front-right"], audio.Format.Channels);
+                Assert.Equal(0, new MediaTimestamp(sample, new(1, 48000)).CompareTo(audio.Timestamp!.Value));
+                ReadOnlySpan<float> values = MemoryMarshal.Cast<byte, float>(audio.GetPlane(0).Span);
+                for (int index = 0; index < audio.SamplesPerChannel; index++, sample++)
+                {
+                    Assert.Equal((sample % 257 - 128) / 256f, values[index * 2 + (swapped ? 1 : 0)]);
+                    Assert.Equal((126 - sample % 251) / 256f, values[index * 2 + (swapped ? 0 : 1)]);
+                }
+                return ValueTask.CompletedTask;
+            }
         }
 
         private static async Task<byte[]> InflateAsync(string name)

@@ -48,13 +48,17 @@ namespace Mediana
             {
                 throw new NotSupportedException("No enabled audio or video track is present.");
             }
-            if (video is not null && audio is not null && !owner.CanReadPacketsAt)
+            if (options.RightAudioStreamIndex.HasValue && audio is null)
+            {
+                throw new ArgumentException("Stereo playback requires two audio tracks.", nameof(options));
+            }
+            if (audio is not null && (video is not null || options.RightAudioStreamIndex.HasValue) && !owner.CanReadPacketsAt)
             {
                 throw new NotSupportedException("Synchronized playback requires independent indexed track cursors.");
             }
             MediaReadBudget budget = new(owner.Options.MaxPacketReads, owner.Options.MaxFrameReads);
             PlaybackVideoTrack? pictures = null;
-            PlaybackAudioTrack? sound = null;
+            IPlaybackAudio? sound = null;
             try
             {
                 if (video is not null)
@@ -66,7 +70,7 @@ namespace Mediana
                 }
                 if (audio is not null)
                 {
-                    sound = OpenPlaybackAudio(owner, audio, budget, token);
+                    sound = OpenPlaybackAudio(owner, audio, options.RightAudioStreamIndex, budget, token);
                 }
                 PlaybackSession session = new(this, owner, budget, pictures, sound, options);
                 if (options.Loop && !session.CanSeek)
@@ -83,8 +87,34 @@ namespace Mediana
             }
         }
 
-        internal PlaybackAudioTrack OpenPlaybackAudio(ContainerSession owner, EncodedStreamInfo stream, MediaReadBudget budget,
-            CancellationToken token)
+        internal IPlaybackAudio OpenPlaybackAudio(ContainerSession owner, EncodedStreamInfo stream, int? rightIndex,
+            MediaReadBudget budget, CancellationToken token)
+        {
+            if (rightIndex is null)
+            {
+                return OpenAudioTrack(owner, stream, budget, token);
+            }
+            if (rightIndex == stream.StreamIndex)
+            {
+                throw new ArgumentException("Stereo playback requires distinct audio streams.", nameof(rightIndex));
+            }
+            EncodedStreamInfo right = SelectPlaybackStream(owner, MediaKind.Audio, rightIndex)!;
+            PlaybackAudioTrack left = OpenAudioTrack(owner, stream, budget, token);
+            PlaybackAudioTrack? other = null;
+            try
+            {
+                other = OpenAudioTrack(owner, right, budget, token);
+                return new StereoPlaybackTrack(left, other, owner.Allocator);
+            }
+            catch (Exception error)
+            {
+                MediaResourceCleanup.DisposeAll(new IDisposable?[] { left, other }.OfType<IDisposable>(), error);
+                throw;
+            }
+        }
+
+        private PlaybackAudioTrack OpenAudioTrack(ContainerSession owner, EncodedStreamInfo stream,
+            MediaReadBudget budget, CancellationToken token)
         {
             MediaTimeRange? range = owner.GetPresentationRange(stream.StreamIndex, token);
             return new(stream, range, budget, CreateTrackDecoder(stream, audioDecoders, owner.Reader, owner.Allocator, budget), owner.Allocator);

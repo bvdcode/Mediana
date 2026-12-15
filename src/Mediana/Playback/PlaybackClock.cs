@@ -7,6 +7,13 @@ namespace Mediana
 {
     internal static class PlaybackClock
     {
+        internal static MediaTimestamp? Earliest(MediaTimestamp? left, MediaTimestamp? right)
+        {
+            if (left is null) { return right; }
+            if (right is null) { return left; }
+            return left.Value.CompareTo(right.Value) <= 0 ? left : right;
+        }
+
         public static TimeSpan At(MediaTimestamp timestamp) =>
             TimeSpan.FromTicks(timestamp.Rescale(TimeBase.TimeSpanTicks, TimestampRounding.NearestEven).Value);
 

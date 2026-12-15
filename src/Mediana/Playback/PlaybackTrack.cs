@@ -20,6 +20,7 @@ namespace Mediana
         public MediaTimestamp? Start { get; private set; } = range?.Start;
         public MediaTimestamp? End { get; private set; } = range?.End;
         public bool EndKnown => range.HasValue || ended;
+        internal TFrame? Pending => pending;
         public TimeSpan? Next { get; private set; }
 
         protected abstract (MediaTimestamp Start, MediaDuration Duration) Timing(TFrame frame);

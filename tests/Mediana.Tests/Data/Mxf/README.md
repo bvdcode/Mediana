@@ -34,3 +34,11 @@ ffmpeg -f lavfi -i testsrc=size=64x48:rate=25:duration=23 -map 0:v -threads 1 -g
 ffmpeg -v error -i parts.mxf -map 0 -c copy -f streamhash -hash sha256 -
 gzip -n parts.mxf
 ```
+
+The stereo playback fixture has two independent 48 kHz mono tracks. Each
+channel has a distinct ramp that can be checked at every sample after a seek.
+
+```sh
+ffmpeg -f lavfi -i "color=size=64x48:rate=25:duration=0.16" -f lavfi -i "aevalsrc='(mod(n,257)-128)/256':s=48000:d=0.16" -f lavfi -i "aevalsrc='(126-mod(n,251))/256':s=48000:d=0.16" -map 0:v -map 1:a -map 2:a -c:v mpeg2video -bf 0 -g 1 -threads 1 -pix_fmt yuv420p -c:a pcm_s16le -ar 48000 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -f mxf pair.mxf
+gzip -n pair.mxf
+```

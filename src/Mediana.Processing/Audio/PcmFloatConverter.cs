@@ -16,6 +16,31 @@ namespace Mediana.Processing.Audio
         private const float Scale16 = 1f / 32768;
         private const float Scale32 = 1f / 2147483648;
 
+        internal static void Interleave(AudioFrame? left, int leftOffset, AudioFrame? right, int rightOffset,
+            Span<byte> destination, CancellationToken token)
+        {
+            Span<float> output = MemoryMarshal.Cast<byte, float>(destination);
+            for (int i = 0; i < output.Length / 2; i++)
+            {
+                if ((i & (SamplesPerBlock - 1)) == 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+                output[2 * i] = MonoSample(left, leftOffset + i);
+                output[2 * i + 1] = MonoSample(right, rightOffset + i);
+            }
+        }
+
+        private static float MonoSample(AudioFrame? frame, int sample)
+        {
+            float value = frame is null ? 0 : (float)PcmSampleAccess.Read(frame, sample, 0);
+            if (!float.IsFinite(value))
+            {
+                throw new InvalidDataException("The PCM sample exceeds finite float32 storage.");
+            }
+            return value;
+        }
+
         public static void Convert(ReadOnlySpan<byte> input, AudioFormat format, Span<float> output, int planes, CancellationToken token)
         {
             int length = output.Length / planes;

@@ -43,6 +43,28 @@ Use the delta between consecutive clock readings, including elapsed time spent i
 - When `CanSeek` is true, `SeekAsync(position)` restarts decoding with the required preroll. The next advance presents the picture covering the target and audio from the first sample at or after it. Seeking to a known end stops playback. `RewindAsync()` returns to the start. With `Loop = true`, an advance reaching the end carries remaining time into the next pass and increments `LoopCount`.
 - To change soundtracks, pass an indexed, seekable audio stream index from `Streams` to `SelectAudioStreamAsync`. Pass null to mute when video is active. The video cursor and original clock stay in place. Flush any queued device audio when switching and both output queues when seeking.
 
+## Stereo from two mono tracks
+
+For a recording with separate left and right channels, select the two indexed
+mono streams explicitly. Use container stream indices. The tracks can have
+different packet sizes or sample formats but must share a constant sample rate.
+
+```csharp
+PlaybackOptions options = new() { AudioStreamIndex = 1, RightAudioStreamIndex = 2 };
+await using PlaybackSession player = await engine.OpenPlaybackAsync(input, options);
+```
+
+Each audio callback receives interleaved float32 samples in left, right order.
+The frame carries the left stream index. `AudioStream` and `RightAudioStream`
+identify the two sources. Presentation timestamps align the channels. If only
+one track has samples at a given time, the other channel is silent. When both
+tracks have a gap, playback advances to the next timestamp. Decoder and I/O
+errors propagate to the caller.
+
+To change the pair, call `SelectStereoAudioAsync(leftStreamIndex, rightStreamIndex)`.
+`SelectAudioStreamAsync(index)` returns to a single track in its native decoded
+format. Both operations preserve the current playback position.
+
 ## Video edits between frames
 
 For an MP4 cut between two presentation timestamps, the default player shows
