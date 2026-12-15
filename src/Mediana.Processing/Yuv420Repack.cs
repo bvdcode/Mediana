@@ -61,23 +61,27 @@ namespace Mediana.Processing
 
         private void Convert(VideoFrame input, Span<byte> output, PlaneLayout[] planes, CancellationToken token)
         {
-            for (int y = 0; y < planes[0].Height; y++)
+            int batch = RowsPerBatch(input, token);
+            ReadOnlySpan<byte> data = input.Data.Span;
+            for (int y = 0; y < planes[0].Height; y += batch)
             {
                 token.ThrowIfCancellationRequested();
-                ReadOnlySpan<byte> source = input.GetRow(0, y);
-                Span<byte> target = Row(output, planes[0], y);
+                int rows = Math.Min(batch, planes[0].Height - y);
+                ReadOnlySpan<byte> source = Rows(data, input.Planes[0], y, rows);
+                Span<byte> target = Rows(output, planes[0], y, rows);
                 if (!wide || shift == 0 && BitConverter.IsLittleEndian) { source.CopyTo(target); }
                 else if (split) { UnpackWords(source, target, 2); }
                 else { PackWords(source, target, 2); }
             }
-            for (int y = 0; y < planes[1].Height; y++)
+            for (int y = 0; y < planes[1].Height; y += batch)
             {
                 token.ThrowIfCancellationRequested();
+                int rows = Math.Min(batch, planes[1].Height - y);
                 if (split)
                 {
-                    ReadOnlySpan<byte> pairs = input.GetRow(1, y);
-                    Span<byte> a = Row(output, planes[first], y);
-                    Span<byte> b = Row(output, planes[second], y);
+                    ReadOnlySpan<byte> pairs = Rows(data, input.Planes[1], y, rows);
+                    Span<byte> a = Rows(output, planes[first], y, rows);
+                    Span<byte> b = Rows(output, planes[second], y, rows);
                     if (wide)
                     {
                         UnpackWords(pairs, a, 4);
@@ -87,9 +91,9 @@ namespace Mediana.Processing
                 }
                 else
                 {
-                    Span<byte> pairs = Row(output, planes[1], y);
-                    ReadOnlySpan<byte> a = input.GetRow(first, y);
-                    ReadOnlySpan<byte> b = input.GetRow(second, y);
+                    Span<byte> pairs = Rows(output, planes[1], y, rows);
+                    ReadOnlySpan<byte> a = Rows(data, input.Planes[first], y, rows);
+                    ReadOnlySpan<byte> b = Rows(data, input.Planes[second], y, rows);
                     if (wide)
                     {
                         PackWords(a, pairs, 4);
@@ -100,8 +104,24 @@ namespace Mediana.Processing
             }
         }
 
-        private static Span<byte> Row(Span<byte> output, PlaneLayout plane, int y) =>
-            output.Slice(plane.Offset + y * plane.Stride, plane.RowBytes);
+        private static int RowsPerBatch(VideoFrame input, CancellationToken token)
+        {
+            int maxRowBytes = 0;
+            for (int i = 0; i < input.Planes.Count; i++)
+            {
+                PlaneLayout plane = input.Planes[i];
+                if (plane.Stride != plane.RowBytes) { return 1; }
+                maxRowBytes = Math.Max(maxRowBytes, plane.RowBytes);
+            }
+            const int CancellationCheckBytes = 64 * 1024;
+            return token.CanBeCanceled ? Math.Max(1, CancellationCheckBytes / maxRowBytes) : input.Format.Height;
+        }
+
+        private static ReadOnlySpan<byte> Rows(ReadOnlySpan<byte> source, PlaneLayout plane, int y, int count) =>
+            source.Slice(plane.Offset + y * plane.Stride, plane.RowBytes * count);
+
+        private static Span<byte> Rows(Span<byte> output, PlaneLayout plane, int y, int count) =>
+            output.Slice(plane.Offset + y * plane.Stride, plane.RowBytes * count);
 
         private void UnpackWords(ReadOnlySpan<byte> source, Span<byte> target, int step)
         {

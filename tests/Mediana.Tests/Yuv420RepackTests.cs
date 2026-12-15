@@ -83,6 +83,34 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void ContiguousPlanesWithIndependentOffsetsMatchCancellableBatches()
+        {
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            VideoFormat format = new(321, 437, VideoPixelFormat.Nv21);
+            PlaneLayout[] planes = format.CreateTightLayout();
+            planes[0] = planes[0] with { Offset = 5 };
+            planes[1] = planes[1] with { Offset = planes[1].Offset + 27 };
+            using WritableMediaBuffer source = allocator.Allocate(checked((int)planes[^1].EndOffset));
+            new Random(781).NextBytes(source.Span);
+            using MediaBuffer data = source.Publish();
+            using VideoFrame frame = new(format, data, planes);
+            Yuv420Repack split = new(format, VideoPixelFormat.Yuv420P8, allocator);
+            using CancellationTokenSource cancellation = new();
+            using VideoFrame one = split.Apply(frame);
+            using VideoFrame batches = split.Apply(frame, cancellation.Token);
+            Assert.True(one.Data.Span.SequenceEqual(batches.Data.Span));
+            Yuv420Repack join = new(one.Format, format.PixelFormat, allocator);
+            using VideoFrame result = join.Apply(batches, cancellation.Token);
+            for (int plane = 0; plane < 2; plane++)
+            {
+                for (int y = 0; y < planes[plane].Height; y++)
+                {
+                    Assert.True(frame.GetRow(plane, y).SequenceEqual(result.GetRow(plane, y)));
+                }
+            }
+        }
+
+        [Fact]
         public void CallerStorageRequiresNoLeaseAndFailedConversionsReturnTheirBuffer()
         {
             MediaBufferAllocator allocator = new(4096);
