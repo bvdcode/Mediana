@@ -130,6 +130,10 @@ and live playback APIs as for a direct connection.
 See [camera interoperability and startup measurements](performance/results/2026-12-15-rtsp-tunnel/README.md)
 for direct and tunneled connections.
 
+For a framework-dependent .NET client that needs a fast first picture,
+try [publishing with ReadyToRun](performance/results/2026-12-15-live-start/README.md#video-startup).
+It reduces compilation during startup and increases the application size.
+
 ## Protecting individual RTP and RTCP packets
 
 `Mediana.Streaming.Rtp` exposes `SrtpSender` and `SrtpReceiver` independently
@@ -732,6 +736,12 @@ reception and release untaken data. The reader must support cancellation.
 When there is no render tick, await `ReadLatestAsync` to avoid waking
 the client between frames. See the [video display measurements](performance/results/2026-12-15-rtsp-tunnel/README.md#video-display)
 for CPU costs and first-frame latency.
+
+When only an audio track is selected, `OpenLivePlayback` reads from the
+container as the decoder requests packets. Other tracks still count toward
+the input read budget. The [audio measurements](performance/results/2026-12-15-live-start/README.md#audio-only-live-decoding)
+cover both single-CPU and two-CPU clients. Video and reconnecting sessions
+keep separate packet reception and decoding.
 
 - Video defaults to the first video track. Enable audio explicitly. Set
   `VideoStreamIndex` or `AudioStreamIndex` to select a particular track.
