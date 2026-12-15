@@ -26,6 +26,13 @@ namespace Mediana.Containers.MpegTs
 
         public string ImplementationId => "mpegps.managed";
         public int ProbeLength => 5;
+        int IContainerReaderFactory.PreferredSequentialReadSize => mode switch
+        {
+            MpegSystemsReadMode.Complete => ProbeLength,
+            MpegSystemsReadMode.Progressive => SequentialInputWindow.DefaultWindowBytes,
+            _ => throw new InvalidOperationException("Invalid MPEG program stream read mode.")
+        };
+
         public bool CanRead(ReadOnlySpan<byte> prefix) =>
             prefix.Length >= ProbeLength && prefix[..4].SequenceEqual(new byte[] { 0, 0, 1, 0xba }) &&
             ((prefix[4] & 0xc0) == 0x40 || (prefix[4] & 0xf0) == 0x20);

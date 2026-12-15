@@ -12,11 +12,15 @@ namespace Mediana
         public static ValueTask<int> ReadAsync(IByteSource source, Memory<byte> destination, CancellationToken cancellationToken) =>
             ReadAtOffsetAsync(source, destination, 0, cancellationToken);
 
+        public static ValueTask<int> ReadPrefixAsync(IByteSource source, Memory<byte> destination, int required, CancellationToken token) =>
+            ReadAtOffsetAsync(source, destination, 0, token, required);
+
         private static async ValueTask<int> ReadAtOffsetAsync(IByteSource source, Memory<byte> destination, long offset,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, int? minimum = null)
         {
             int read = 0;
-            while (read < destination.Length)
+            int required = minimum ?? destination.Length;
+            while (read < required)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int count = source is IRandomAccessByteSource randomSource

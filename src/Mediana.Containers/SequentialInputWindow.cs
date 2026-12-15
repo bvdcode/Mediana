@@ -10,7 +10,14 @@ namespace Mediana.Containers
     /// Nested parsers can address the current window by its original file offsets.</summary>
     internal class SequentialInputWindow(IByteSource source, MediaBufferAllocator allocator) : IRandomAccessByteSource
     {
-        private readonly int windowBytes = allocator.HasExplicitLimit ? 4096 : 32768;
+        internal const int DefaultWindowBytes = 32 * 1024;
+        private readonly int windowBytes = allocator.HasExplicitLimit ? 4096 : DefaultWindowBytes;
+
+        internal static WritableMediaBuffer AllocateProbe(MediaBufferAllocator allocator, int required, int preferred) =>
+            preferred > required && !allocator.HasExplicitLimit && allocator.CanPreallocate(preferred)
+                ? allocator.RentInputWindow(preferred)
+                : allocator.Allocate(required);
+
         private WritableMediaBuffer? writable;
         private MediaBuffer? published;
         private ReadOnlyMemory<byte> available;

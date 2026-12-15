@@ -12,6 +12,10 @@ namespace Mediana.Containers
         int ProbeLength { get; }
         bool CanRead(ReadOnlySpan<byte> prefix);
 
+        /// <summary>Suggested capacity of the first forward-only read. Opening can reuse bytes beyond
+        /// the signature without waiting for them. All registered readers must allow read-ahead.</summary>
+        int PreferredSequentialReadSize => ProbeLength;
+
         /// <summary>Indicates that the reader accepts a leading ID3v2 tag. Recognition can inspect
         /// the signature after the tag; opening still receives the complete input.</summary>
         bool SupportsLeadingId3v2 => false;

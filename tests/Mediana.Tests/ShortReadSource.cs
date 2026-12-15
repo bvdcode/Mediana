@@ -8,6 +8,8 @@ namespace Mediana.Tests
     internal class ShortReadSource(byte[] data, int maxRead = 1) : IByteSource
     {
         public int Position { get; private set; }
+        public int ReadCount { get; private set; }
+        public int FirstRequest { get; private set; }
         public long? Length => null;
         public bool IsDisposed { get; private set; }
 
@@ -15,6 +17,7 @@ namespace Mediana.Tests
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
             cancellationToken.ThrowIfCancellationRequested();
+            if (++ReadCount == 1) { FirstRequest = destination.Length; }
             if (Position == data.Length || destination.IsEmpty)
             {
                 return ValueTask.FromResult(0);

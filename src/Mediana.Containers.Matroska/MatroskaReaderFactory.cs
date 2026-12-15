@@ -18,6 +18,7 @@ namespace Mediana.Containers.Matroska
 
         public string ImplementationId => "matroska.managed";
         public int ProbeLength => 4;
+        int IContainerReaderFactory.PreferredSequentialReadSize => SequentialInputWindow.DefaultWindowBytes;
         private static ReadOnlySpan<byte> Signature => [0x1A, 0x45, 0xDF, 0xA3];
         /// <summary>Recognizes the EBML signature. Opening validates the complete document header and Matroska or WebM DocType.</summary>
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.StartsWith(Signature);

@@ -49,13 +49,24 @@ namespace Mediana
             {
                 throw new NotSupportedException("No container readers are registered.");
             }
-            int probeLength = containers.Max(item => item.ProbeLength);
+            int probeLength = 0;
+            int preferred = source is IRandomAccessByteSource
+                ? 0
+                : Math.Min(options.MaxProbeBytes, SequentialInputWindow.DefaultWindowBytes);
+            foreach (IContainerReaderFactory factory in containers)
+            {
+                probeLength = Math.Max(probeLength, factory.ProbeLength);
+                if (preferred > probeLength)
+                {
+                    preferred = factory.SupportsLeadingId3v2 ? 0 : Math.Min(preferred, factory.PreferredSequentialReadSize);
+                }
+            }
             if (probeLength > options.MaxProbeBytes)
             {
                 throw new NotSupportedException("Registered container probing exceeds the configured probe limit.");
             }
             (MediaBuffer signature, int read, IByteSource replay, bool leadingId3) =
-                await OpenProbeInputAsync(source, allocator, probeLength, options.MaxProbeBytes, cancellationToken).ConfigureAwait(false);
+                await OpenProbeInputAsync(source, allocator, probeLength, options.MaxProbeBytes, cancellationToken, preferred).ConfigureAwait(false);
             using MediaBuffer prefix = signature;
             IContainerReader? reader = null;
             bool transferred = false;
@@ -91,10 +102,11 @@ namespace Mediana
         }
 
         private async ValueTask<(MediaBuffer Signature, int Read, IByteSource Replay, bool LeadingId3)> OpenProbeInputAsync(
-            IByteSource source, MediaBufferAllocator allocator, int probeLength, int maxProbeBytes, CancellationToken cancellationToken)
+            IByteSource source, MediaBufferAllocator allocator, int probeLength, int maxProbeBytes,
+            CancellationToken cancellationToken, int preferred = 0)
         {
-            using WritableMediaBuffer writable = allocator.Allocate(probeLength);
-            int read = await MediaInputProbe.ReadAsync(source, writable.Memory, cancellationToken).ConfigureAwait(false);
+            using WritableMediaBuffer writable = SequentialInputWindow.AllocateProbe(allocator, probeLength, preferred);
+            int read = await MediaInputProbe.ReadPrefixAsync(source, writable.Memory, probeLength, cancellationToken).ConfigureAwait(false);
             bool tagged = Id3TagHeader.HasSignature(writable.Memory.Span[..read]) &&
                 containers.Any(factory => factory.SupportsLeadingId3v2);
             IByteSource? extendedReplay = null;
@@ -105,7 +117,7 @@ namespace Mediana
             }
             using MediaBuffer prefix = writable.Publish();
             IByteSource replay = extendedReplay ?? MediaInputProbe.Replay(source, prefix, read);
-            return (prefix.Retain(), read, replay, tagged);
+            return (prefix.Retain(), Math.Min(probeLength, read), replay, tagged);
         }
 
         private IContainerReaderFactory? FindContainer(ReadOnlySpan<byte> prefix, bool leadingId3)
