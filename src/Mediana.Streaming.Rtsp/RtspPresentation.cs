@@ -13,7 +13,8 @@ namespace Mediana.Streaming.Rtsp
             [
                 new RtpAudioDepacketizerFactory(), new RtpAacDepacketizerFactory(),
                 new RtpH264DepacketizerFactory(), new RtpHevcDepacketizerFactory(),
-                new RtpJpegDepacketizerFactory(), new RtpVp8DepacketizerFactory(), new RtpVp9DepacketizerFactory()
+                new RtpJpegDepacketizerFactory(), new RtpVp8DepacketizerFactory(), new RtpVp9DepacketizerFactory(),
+                new RtpAv1DepacketizerFactory()
             ];
 
         public static void ValidateAddress(Uri address)
