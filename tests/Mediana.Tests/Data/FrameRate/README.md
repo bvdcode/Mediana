@@ -69,3 +69,14 @@ it does not clip a last frame's duration to the requested end.
 Format references: [sample timing](https://developer.apple.com/documentation/quicktime-file-format/time-to-sample_atom),
 [constant video timing](https://developer.apple.com/documentation/quicktime-file-format/creating_video_tracks_at_30_frames_per_second),
 [variable video timing](https://developer.apple.com/documentation/quicktime-file-format/video_variable_frame_rate_indication).
+
+With `MediaOpenOptions.AlignVideoToFirstFrame` and the linear movie clock,
+`VideoEditAlignmentTests` checks the 18 visible pictures of `frame-rate-edited.mp4`.
+The reference uses FFmpeg 6.1.1 with the edit list enabled. The first command gives
+the presentation times on the track clock. The second hashes the complete
+sequence of visible YUV rows in display order.
+
+```sh
+ffmpeg -v error -threads 1 -copyts -i frame-rate-edited.mp4 -map 0:v:0 -fps_mode passthrough -enc_time_base demux -f framehash -hash sha256 -
+ffmpeg -v error -threads 1 -copyts -i frame-rate-edited.mp4 -map 0:v:0 -fps_mode passthrough -enc_time_base demux -f rawvideo - | sha256sum
+```

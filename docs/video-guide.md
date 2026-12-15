@@ -314,6 +314,9 @@ it does not clamp the first remaining PTS to zero or clip encoded samples to the
 edit interval. For an edit beginning between picture boundaries, a selected
 picture can therefore start after time zero. The [preview references](../tests/Mediana.Tests/Data/FrameRate/README.md)
 check this distinction separately from the selected picture's pixels.
+To align decoded video to the first picture inside the edit, set
+[`MediaOpenOptions.AlignVideoToFirstFrame`](playback.md#video-edits-between-frames).
+The packet timeline stays intact.
 
 With a supported decoded frame and an allocation budget:
 
