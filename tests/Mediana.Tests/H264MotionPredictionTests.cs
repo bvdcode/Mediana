@@ -63,6 +63,19 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void IdenticalSkipNeighboursOnlyDetermineTheMedianWhenTheyMatchReferenceZero()
+        {
+            using H264Picture picture = CreatePicture();
+            picture.SetMotion(H264ReferenceList.L0, 32, 12, 4, 4, 0, -8, 11);
+            for (int reference = 0; reference <= 1; reference++)
+            {
+                picture.SetMotion(H264ReferenceList.L0, 12, 16, 4, 4, reference, 6, -3);
+                picture.SetMotion(H264ReferenceList.L0, 16, 12, 4, 4, reference, 6, -3);
+                Assert.Equal(reference == 0 ? (6, -3) : (-8, 11), H264MotionPrediction.Skip(picture, 16, 16));
+            }
+        }
+
+        [Fact]
         public void AdaptiveSkipKeepsTheWidenedVerticalPredictorInCodingPictures()
         {
             H264SequenceParameterSet sequence = new()

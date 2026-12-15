@@ -102,23 +102,31 @@ namespace Mediana.Codecs.H264
                 c = raster.At(x - 1, y - 1);
             }
             (int X, int Y) predicted = Predict(a, b, c, 16, 16, 0, 0);
-            bool skipAtOrigin = !a.Available || !b.Available ||
-                (a.ReferenceIndex == 0 && a.X == 0 && a.Y == 0) ||
-                (b.ReferenceIndex == 0 && b.X == 0 && b.Y == 0);
+            bool skipAtOrigin = ForcesZeroSkip(a) || ForcesZeroSkip(b);
             return (predicted, skipAtOrigin ? (0, 0) : predicted);
         }
 
         public static (int X, int Y) Skip(H264Picture picture, int x, int y)
         {
             H264MotionSample a = picture.NeighbourMotionAt(H264ReferenceList.L0, x, y, x - 1, y);
-            H264MotionSample b = picture.NeighbourMotionAt(H264ReferenceList.L0, x, y, x, y - 1);
-            if (!a.Available || !b.Available || (a.ReferenceIndex == 0 && a.X == 0 && a.Y == 0) ||
-                (b.ReferenceIndex == 0 && b.X == 0 && b.Y == 0))
+            if (ForcesZeroSkip(a))
             {
                 return (0, 0);
             }
+            H264MotionSample b = picture.NeighbourMotionAt(H264ReferenceList.L0, x, y, x, y - 1);
+            if (ForcesZeroSkip(b))
+            {
+                return (0, 0);
+            }
+            if (a.ReferenceIndex == 0 && b.ReferenceIndex == 0 && a.X == b.X && a.Y == b.Y)
+            {
+                return (a.X, a.Y);
+            }
             return Predict(a, b, TopRight(picture, H264ReferenceList.L0, x, y, 16), 16, 16, 0, 0);
         }
+
+        private static bool ForcesZeroSkip(H264MotionSample sample) =>
+            !sample.Available || (sample.ReferenceIndex == 0 && sample.X == 0 && sample.Y == 0);
 
         private static int Median(int a, int b, int c) => Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
     }
