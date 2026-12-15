@@ -8,7 +8,7 @@ using Mediana.Formats.Video;
 namespace Mediana.Streaming.Rtp
 {
     /// <summary>Fragments one borrowed VP9 access unit into single-spatial-layer RFC 9628 payloads.</summary>
-    public ref struct RtpVp9Packetizer
+    public ref struct RtpVp9Packetizer : IRtpVideoPacketizer
     {
         private const byte Start = 0x08;
         private const byte End = 0x04;

@@ -6,7 +6,7 @@ using Mediana.Formats.Video;
 namespace Mediana.Streaming.Rtp
 {
     /// <summary>Fragments a borrowed VP8 frame into RFC 7741 payloads without partition splitting metadata.</summary>
-    public ref struct RtpVp8Packetizer
+    public ref struct RtpVp8Packetizer : IRtpVideoPacketizer
     {
         private ReadOnlySpan<byte> remaining;
         private readonly ushort? pictureId;

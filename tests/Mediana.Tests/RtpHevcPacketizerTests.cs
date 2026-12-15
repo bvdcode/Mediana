@@ -50,9 +50,11 @@ namespace Mediana.Tests
         [InlineData("03620105")]
         [InlineData("020201")]
         [InlineData("03260080")]
+        [InlineData("0326018003600105")]
         public void InvalidInputIsRejectedBeforeTransmission(string hex)
         {
             RtpHevcPacketizer sender = new(Convert.FromHexString(hex), 1);
+            Assert.Throws<InvalidDataException>(() => sender.TryWritePayload(new byte[128], out _, out _));
             Assert.Throws<InvalidDataException>(() => sender.TryWritePayload(new byte[128], out _, out _));
         }
     }
