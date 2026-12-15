@@ -12,7 +12,7 @@ namespace Mediana.Tests
         public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool GateReads { get; set; }
         public bool IsDisposed { get; private set; }
-        public long? Length => data.Length;
+        public long? Length { get; init; } = data.Length;
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
         {

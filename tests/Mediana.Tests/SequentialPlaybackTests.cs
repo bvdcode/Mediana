@@ -55,6 +55,34 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task ProducerCanPauseAndResumeAfterTheFirstPicture()
+        {
+            await using GatedByteSource source = new(await ProgramAsync()) { Length = null };
+            await using PlaybackSession player = await Progressive.OpenPlaybackAsync(source,
+                inputOptions: new() { BufferBudgetBytes = 1 << 20 });
+            int frames = 0;
+            int samples = 0;
+            Task playback = player.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) =>
+            {
+                if (frame.Video is not null)
+                {
+                    frames++;
+                    source.GateReads = true;
+                }
+                samples += frame.Audio?.SamplesPerChannel ?? 0;
+                return ValueTask.CompletedTask;
+            }).AsTask();
+            await source.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.InRange(frames, 1, 29);
+            Assert.False(playback.IsCompleted);
+            source.Continue.SetResult();
+            await playback.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(player.HasEnded);
+            Assert.Equal(30, frames);
+            Assert.Equal(46 * 1152, samples);
+        }
+
+        [Fact]
         public async Task SharedReadLimitCountsTheSinglePassIncludingOneEof()
         {
             byte[] bytes = await ProgramAsync();
