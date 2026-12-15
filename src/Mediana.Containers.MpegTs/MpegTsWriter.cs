@@ -295,6 +295,10 @@ namespace Mediana.Containers.MpegTs
 
         private async ValueTask WriteScratchAsync(CancellationToken cancellationToken)
         {
+            if (options.MaximumOutputBytes is long limit && BytesWritten > limit - MpegTsPacket.Size)
+            {
+                throw new InvalidDataException("The next transport packet would exceed the MPEG-TS output byte limit.");
+            }
             await destination.WriteAsync(scratch.Memory[..MpegTsPacket.Size], cancellationToken).ConfigureAwait(false);
             BytesWritten = checked(BytesWritten + MpegTsPacket.Size);
         }

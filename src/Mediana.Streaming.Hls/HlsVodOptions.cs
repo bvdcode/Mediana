@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Containers.MpegTs;
+using Mediana.Core.Timing;
 
 namespace Mediana.Streaming.Hls
 {
@@ -10,6 +11,9 @@ namespace Mediana.Streaming.Hls
     public record HlsVodOptions
     {
         public HlsPlanningOptions Planning { get; init; } = new();
+        /// <summary>Hard duration limit, including a copied audio tail. May require a shorter interval or video encoding.</summary>
+        public MediaDuration? MaximumSegmentDuration { get; init; }
+        /// <summary>MaximumOutputBytes applies independently to every segment. Copy requires a proven fit.</summary>
         public MpegTsWriteOptions Transport { get; init; } = new();
         public int VideoStreamIndex { get; init; }
         public int? AudioStreamIndex { get; init; }
