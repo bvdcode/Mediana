@@ -1,5 +1,7 @@
 # MXF packet reading
 
+[Subsequent AVC index measurements for MXF and AVI](avc-index.md)
+
 [MXF API](../../../mxf.md) · [Generated inputs](../../../../tests/Mediana.Tests/Data/Mxf/README.md)
 
 .NET 11 Linux x64 Release Native AOT on a Core i5-12450H, affinity to
