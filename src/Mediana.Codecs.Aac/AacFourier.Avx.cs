@@ -11,6 +11,18 @@ namespace Mediana.Codecs.Aac
 {
     internal static partial class AacFourier
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void StorePairAvx(Span<Vector256<double>> target, ReadOnlySpan<int> reversed, int index,
+            Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d)
+        {
+            int first = reversed[index] / 2;
+            int second = reversed[index + 1] / 2;
+            target[first] = Avx.Permute2x128(a, b, 0x20);
+            target[first + 1] = Avx.Permute2x128(c, d, 0x20);
+            target[second] = Avx.Permute2x128(a, b, 0x31);
+            target[second + 1] = Avx.Permute2x128(c, d, 0x31);
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void TransformRadixFourAvx(Span<Complex> values, ReadOnlySpan<Complex> stage, int quarter)
         {

@@ -3,11 +3,12 @@
 
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.Aac
 {
-    internal class AacSbrQmf : IDisposable
+    internal partial class AacSbrQmf : IDisposable
     {
         private const int AnalysisLength = 320;
         private static readonly double[] HalfRateWindow = CreateHalfRateWindow();
@@ -44,6 +45,11 @@ namespace Mediana.Codecs.Aac
             }
             Span<double> history = MemoryMarshal.Cast<byte, double>(storage.Memory.Span)[..AnalysisLength];
             history[..288].CopyTo(history[32..]);
+            if (Avx2.IsSupported)
+            {
+                AnalyzeAvx(input, output, history);
+                return;
+            }
             for (int index = 0; index < 32; index++)
             {
                 history[31 - index] = input[index] * 32768;
@@ -82,6 +88,36 @@ namespace Mediana.Codecs.Aac
             }
             Span<double> history = MemoryMarshal.Cast<byte, double>(storage.Memory.Span)[AnalysisLength..];
             history[..(18 * bands)].CopyTo(history[(2 * bands)..]);
+            if (Avx2.IsSupported)
+            {
+                ModulateAvx(input, history);
+            }
+            else
+            {
+                Modulate(input, history);
+            }
+            ReadOnlySpan<double> window = bands == 64 ? AacSbrTables.QmfWindow : HalfRateWindow;
+            ReadOnlySpan<Vector<double>> weights = MemoryMarshal.Cast<double, Vector<double>>(window);
+            ReadOnlySpan<Vector<double>> samples = MemoryMarshal.Cast<double, Vector<double>>(history);
+            Span<Vector<double>> destination = MemoryMarshal.Cast<double, Vector<double>>(output);
+            int stride = destination.Length;
+            for (int index = 0; index < stride; index++)
+            {
+                Vector<double> sum = Vector<double>.Zero;
+                for (int block = 0; block < 5; block++)
+                {
+                    int start = block * 4 * stride + index;
+                    int tap = block * 2 * stride + index;
+                    sum += samples[start] * weights[tap];
+                    sum += samples[start + 3 * stride] * weights[tap + stride];
+                }
+                destination[index] = sum * (1.0 / 32768);
+            }
+        }
+
+        private void Modulate(ReadOnlySpan<Complex> input, Span<double> history)
+        {
+            int bands = SynthesisBands;
             Span<Complex> work = stackalloc Complex[128];
             work = work[..(2 * bands)];
             // The second half of the spectrum is zero. Bit reversal places these zeros in every odd slot.
@@ -103,23 +139,6 @@ namespace Mediana.Codecs.Aac
                 Complex value = work[index];
                 Complex factor = synthesisPostRotation[index];
                 history[index] = (value.Real * factor.Real + value.Imaginary * factor.Imaginary) / 32;
-            }
-            ReadOnlySpan<double> window = bands == 64 ? AacSbrTables.QmfWindow : HalfRateWindow;
-            ReadOnlySpan<Vector<double>> weights = MemoryMarshal.Cast<double, Vector<double>>(window);
-            ReadOnlySpan<Vector<double>> samples = MemoryMarshal.Cast<double, Vector<double>>(history);
-            Span<Vector<double>> destination = MemoryMarshal.Cast<double, Vector<double>>(output);
-            int stride = destination.Length;
-            for (int index = 0; index < stride; index++)
-            {
-                Vector<double> sum = Vector<double>.Zero;
-                for (int block = 0; block < 5; block++)
-                {
-                    int start = block * 4 * stride + index;
-                    int tap = block * 2 * stride + index;
-                    sum += samples[start] * weights[tap];
-                    sum += samples[start + 3 * stride] * weights[tap + stride];
-                }
-                destination[index] = sum * (1.0 / 32768);
             }
         }
 
