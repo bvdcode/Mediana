@@ -1,5 +1,7 @@
 # MXF packet reading
 
+[AVC opening and frame selection in MXF and AVI](avc-opening.md)
+
 [Subsequent AVC index measurements for MXF and AVI](avc-index.md)
 
 [OP1a partition indexing, delayed reads and packet throughput](indexed-body.md)
