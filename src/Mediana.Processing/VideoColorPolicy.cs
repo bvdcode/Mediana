@@ -8,12 +8,15 @@ namespace Mediana.Processing
     /// <summary>Applies an explicitly selected color interpretation and reports changed labels without modifying source metadata.</summary>
     public static class VideoColorPolicy
     {
-        /// <summary>Interprets missing chroma siting for planar YUV without replacing colorimetry or requiring SDR input.</summary>
+        private static bool IsYuv(VideoPixelFormat pixels) =>
+            pixels is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Yuv } || Yuv420Repack.GetPlanarFormat(pixels) is not null;
+
+        /// <summary>Interprets missing chroma siting for YUV without replacing colorimetry or requiring SDR input.</summary>
         public static VideoColorInfo ResolveChromaLocation(VideoFormat format)
         {
             ArgumentNullException.ThrowIfNull(format);
             VideoColorInfo declared = format.GetColorInterpretation();
-            if (format.PixelFormat is not PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Yuv })
+            if (!IsYuv(format.PixelFormat))
             {
                 return declared;
             }
@@ -34,8 +37,7 @@ namespace Mediana.Processing
                 }
                 return declared with { FieldChromaLocations = fields };
             }
-            if (declared.ChromaLocation == ChromaLocation.Unspecified &&
-                format.PixelFormat is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Yuv })
+            if (declared.ChromaLocation == ChromaLocation.Unspecified)
             {
                 return declared with { ChromaLocation = ChromaLocation.Left };
             }
@@ -47,7 +49,7 @@ namespace Mediana.Processing
         public static VideoColorInfo ResolveForEncoding(VideoFormat format)
         {
             ArgumentNullException.ThrowIfNull(format);
-            if (format.PixelFormat is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Yuv })
+            if (IsYuv(format.PixelFormat))
             {
                 VideoColorInfo color = ResolveChromaLocation(format);
                 return color.Range == ColorRange.Unspecified ? color with { Range = ColorRange.Limited } : color;

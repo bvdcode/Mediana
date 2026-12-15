@@ -89,6 +89,14 @@ namespace Mediana.Core.Video
         public static VideoPixelFormat Cmyk32 { get; } = new("cmyk32", new VideoPlaneFormat(1, 1, 4));
         /// <summary>Native-endian IEEE float32 red, green, blue and premultiplied alpha. RGB retains negative and HDR values.</summary>
         public static VideoPixelFormat RgbaFloat32Premultiplied { get; } = new("rgba-float32-premultiplied", new VideoPlaneFormat(1, 1, 16));
+        /// <summary>Eight-bit Y followed by interleaved Cb, Cr pairs at half resolution in each direction.</summary>
+        public static VideoPixelFormat Nv12 { get; } = new("nv12", new VideoPlaneFormat(1, 1, 1), new VideoPlaneFormat(2, 2, 2));
+        /// <summary>Eight-bit Y followed by interleaved Cr, Cb pairs at half resolution in each direction.</summary>
+        public static VideoPixelFormat Nv21 { get; } = new("nv21", new VideoPlaneFormat(1, 1, 1), new VideoPlaneFormat(2, 2, 2));
+        /// <summary>Y and interleaved Cb, Cr in 4:2:0. Samples occupy the high ten bits of little-endian words.</summary>
+        public static VideoPixelFormat P010 { get; } = new("p010", new VideoPlaneFormat(1, 1, 2), new VideoPlaneFormat(2, 2, 4));
+        /// <summary>Y and interleaved Cb, Cr in 4:2:0, stored as little-endian 16-bit words.</summary>
+        public static VideoPixelFormat P016 { get; } = new("p016", new VideoPlaneFormat(1, 1, 2), new VideoPlaneFormat(2, 2, 4));
         public static VideoPixelFormat Yuv420P8 { get; } =
             new PlanarVideoPixelFormat("yuv420p8", PlanarColorModel.Yuv, 8, 2, 2);
         /// <summary>8-bit planar YUV 4:2:0 with a full-resolution straight alpha plane.</summary>

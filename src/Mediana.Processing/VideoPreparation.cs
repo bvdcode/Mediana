@@ -14,6 +14,7 @@ namespace Mediana.Processing
     {
         private readonly Yuv420FrameTransform transform;
         private readonly VideoFormat? interpretedInput;
+        private readonly Yuv420Repack? repack;
         private readonly VideoFieldPreparation? fields;
         private readonly RgbaToYuv420? rgb;
         private readonly Yuv420AreaResizer? resizer;
@@ -46,6 +47,12 @@ namespace Mediana.Processing
                     interpretation, inputFormat.SampleAspectRatio, null, inputFormat.ScanMode, inputFormat.FullFrameHeight);
             }
             VideoFormat planar = interpretedInput ?? inputFormat;
+            if (Yuv420Repack.GetPlanarFormat(planar.PixelFormat) is VideoPixelFormat unpacked)
+            {
+                repack = new(planar, unpacked, allocator);
+                planar = repack.OutputFormat;
+            }
+            VideoPixelFormat sourcePixels = planar.PixelFormat;
             if (planar.ScanMode != VideoScanMode.Progressive && options.InterlacedField is VideoFieldSelection selection)
             {
                 fields = new(planar, selection, allocator, options.WarningHandler);
@@ -58,7 +65,7 @@ namespace Mediana.Processing
             }
             transform = new(planar, sourceDisplayMatrix, options.OutputPixelFormat ?? DefaultOutput(planar.PixelFormat), allocator);
             if (options.WarningHandler is not null &&
-                inputFormat.PixelFormat is PlanarVideoPixelFormat source &&
+                sourcePixels is PlanarVideoPixelFormat source &&
                 transform.OutputFormat.PixelFormat is PlanarVideoPixelFormat output &&
                 (source.BitDepth > output.BitDepth || source.ChromaBitDepth > output.ChromaBitDepth))
             {
@@ -118,11 +125,16 @@ namespace Mediana.Processing
                 ArgumentNullException.ThrowIfNull(input);
                 cancellationToken.ThrowIfCancellationRequested();
                 using VideoFrame? interpreted = Interpret(input);
+                VideoFrame source = interpreted ?? input;
+                using VideoFrame? unpacked = repack?.Apply(source, cancellationToken);
+                source = unpacked ?? source;
                 using VideoFrame? progressive = fields is { RequiresInterpolation: true } preparation
-                    ? preparation.Apply(interpreted ?? input, cancellationToken) : null;
-                using VideoFrame? converted = rgb?.Apply(progressive ?? interpreted ?? input, cancellationToken);
-                if (resizer is null) { return transform.Apply(converted ?? progressive ?? interpreted ?? input, cancellationToken); }
-                using VideoFrame transformed = transform.Apply(converted ?? progressive ?? interpreted ?? input, cancellationToken);
+                    ? preparation.Apply(source, cancellationToken) : null;
+                source = progressive ?? source;
+                using VideoFrame? converted = rgb?.Apply(source, cancellationToken);
+                source = converted ?? source;
+                if (resizer is null) { return transform.Apply(source, cancellationToken); }
+                using VideoFrame transformed = transform.Apply(source, cancellationToken);
                 return resizer.ResizeOrRetain(transformed, cancellationToken);
             }
             finally { Volatile.Write(ref busy, 0); }
