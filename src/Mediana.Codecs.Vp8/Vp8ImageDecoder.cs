@@ -11,9 +11,7 @@ namespace Mediana.Codecs.Vp8
     {
         private static ReadOnlySpan<sbyte> BlockTree => [0, 2, -1, 4, -2, 6, 8, 12, -3, 10, -5, -6, -4, 14, -7, 16, -8, -9];
         private static ReadOnlySpan<sbyte> LumaTree => [-4, 2, 4, 6, 0, -1, -2, -3];
-        private static ReadOnlySpan<byte> LumaProbabilities => [145, 156, 163, 128];
         private static ReadOnlySpan<sbyte> ChromaTree => [0, 2, -1, 4, -2, -3];
-        private static ReadOnlySpan<byte> ChromaProbabilities => [142, 114, 183];
         internal static void Decode(ReadOnlyMemory<byte> encoded, Span<byte> planes, int width, int height, MediaBufferWorkspace workspace, CancellationToken token)
         {
             Vp8FrameHeader header = new(encoded, token);
@@ -72,7 +70,7 @@ namespace Mediana.Codecs.Vp8
                     }
                     else
                     {
-                        mode = header.KeyFrame ? header.Control.Tree(LumaTree, LumaProbabilities)
+                        mode = header.KeyFrame ? header.Control.Tree(LumaTree, Vp8CodingState.KeyLuma)
                             : header.Control.Tree([0, 2, 4, 6, -1, -2, -3, -4], header.LumaProbabilities);
                         block.Mode = mode;
                     }
@@ -95,7 +93,7 @@ namespace Mediana.Codecs.Vp8
                         byte blockMode = mode switch { 0 => 0, 1 => 2, 2 => 3, 3 => 1, _ => throw new InvalidDataException("Invalid VP8 luma mode.") };
                         aboveModes.Slice(column * 4, 4).Fill(blockMode); leftModes.Fill(blockMode);
                     }
-                    if (!inter) { chromaMode = header.Control.Tree(ChromaTree, header.KeyFrame ? ChromaProbabilities : header.ChromaProbabilities); }
+                    if (!inter) { chromaMode = header.Control.Tree(ChromaTree, header.KeyFrame ? Vp8CodingState.KeyChroma : header.ChromaProbabilities); }
                     currentRow[column + 1] = block;
                     int q = header.Quantizers[segment];
                     Span<byte> above = aboveContexts.Slice(column * 9, 9);
@@ -124,7 +122,7 @@ namespace Mediana.Codecs.Vp8
                         any = nonzero;
                         if (nonzero)
                         {
-                            Vp8CoefficientReader.Walsh(walsh, dcValues);
+                            Vp8Transform.InverseWalsh(walsh, dcValues);
                         }
                         else
                         {
@@ -132,7 +130,7 @@ namespace Mediana.Codecs.Vp8
                         }
                         if (!inter)
                         {
-                            byte corner = Neighbors(yPlane, stride, column * 16, row * 16, 16, top, left);
+                            byte corner = Vp8ChromaPrediction.Neighbors(yPlane, stride, column * 16, row * 16, 16, top, left);
                             Vp8ChromaPrediction.Predict((Vp8ChromaMode)mode, top, left, corner, row != 0, column != 0, prediction, 16);
                             for (int line = 0; line < 16; line++) { prediction.Slice(line * 16, 16).CopyTo(yPlane.Slice((row * 16 + line) * stride + column * 16, 16)); }
                         }
@@ -147,7 +145,7 @@ namespace Mediana.Codecs.Vp8
                         int ac = plane == 0 ? Ac(q) : Ac(q + header.Deltas[4]);
                         if (plane != 0 && !inter)
                         {
-                            byte corner = Neighbors(pixels, planeStride, column * size, row * size, size, top[..size], left[..size]);
+                            byte corner = Vp8ChromaPrediction.Neighbors(pixels, planeStride, column * size, row * size, size, top[..size], left[..size]);
                             Vp8ChromaPrediction.Predict((Vp8ChromaMode)chromaMode, top[..size], left[..size], corner, row != 0, column != 0, prediction[..64]);
                             for (int line = 0; line < size; line++) { prediction.Slice(line * size, size).CopyTo(pixels.Slice((row * size + line) * planeStride + column * size, size)); }
                         }
@@ -180,7 +178,7 @@ namespace Mediana.Codecs.Vp8
                                 }
                                 else if (plane == 0 && blocks)
                                 {
-                                    byte corner = Neighbors(pixels, planeStride, px, py, 4, top[..4], left[..4]);
+                                    byte corner = Vp8ChromaPrediction.Neighbors(pixels, planeStride, px, py, 4, top[..4], left[..4]);
                                     for (int index = 4; index < 8; index++)
                                     {
                                         int aboveY = bx == 3 ? row * 16 - 1 : py - 1;
@@ -253,15 +251,6 @@ namespace Mediana.Codecs.Vp8
             return any;
         }
 
-        private static byte Neighbors(ReadOnlySpan<byte> pixels, int stride, int x, int y, int size, Span<byte> top, Span<byte> left)
-        {
-            for (int index = 0; index < size; index++)
-            {
-                top[index] = y == 0 ? (byte)127 : pixels[(y - 1) * stride + x + index];
-                left[index] = x == 0 ? (byte)129 : pixels[(y + index) * stride + x - 1];
-            }
-            return y == 0 ? (byte)127 : x == 0 ? (byte)129 : pixels[(y - 1) * stride + x - 1];
-        }
         private static int Dc(int q) => Vp8ProbabilityTables.DcQuantizers[Math.Clamp(q, 0, 127)];
         private static int Ac(int q) => Vp8ProbabilityTables.AcQuantizers[Math.Clamp(q, 0, 127)];
     }

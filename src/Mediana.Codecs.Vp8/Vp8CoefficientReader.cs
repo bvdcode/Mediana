@@ -33,21 +33,5 @@ namespace Mediana.Codecs.Vp8
             }
             return nonzeroEnd;
         }
-        internal static void Walsh(ReadOnlySpan<int> input, Span<int> output)
-        {
-            Span<int> temporary = stackalloc int[16];
-            for (int x = 0; x < 4; x++)
-            {
-                int a = input[x] + input[x + 12], b = input[x + 4] + input[x + 8], c = input[x + 4] - input[x + 8], d = input[x] - input[x + 12];
-                temporary[x] = a + b; temporary[x + 4] = c + d; temporary[x + 8] = a - b; temporary[x + 12] = d - c;
-            }
-            for (int y = 0; y < 4; y++)
-            {
-                int offset = y * 4, a = temporary[offset] + temporary[offset + 3], b = temporary[offset + 1] + temporary[offset + 2];
-                int c = temporary[offset + 1] - temporary[offset + 2], d = temporary[offset] - temporary[offset + 3];
-                output[offset] = (a + b + 3) >> 3; output[offset + 1] = (c + d + 3) >> 3;
-                output[offset + 2] = (a - b + 3) >> 3; output[offset + 3] = (d - c + 3) >> 3;
-            }
-        }
     }
 }

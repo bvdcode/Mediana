@@ -6,6 +6,8 @@ namespace Mediana.Codecs.Vp8
     internal class Vp8CodingState
     {
         internal readonly byte[] Coefficients = Vp8ProbabilityTables.Coefficients.ToArray();
+        internal static ReadOnlySpan<byte> KeyLuma => [145, 156, 163, 128];
+        internal static ReadOnlySpan<byte> KeyChroma => [142, 114, 183];
         internal static ReadOnlySpan<byte> DefaultLuma => [112, 86, 140, 37];
         internal static ReadOnlySpan<byte> DefaultChroma => [162, 101, 204];
         internal static ReadOnlySpan<byte> DefaultMotion =>

@@ -72,7 +72,7 @@ namespace Mediana.Codecs.Webp
                         if (plane == 1)
                         {
                             Vp8ChromaMode chromaMode = Vp8ChromaModeEncoder.Select(source[256..], reconstruction, x / 2, y == 0, chromaPrediction);
-                            Vp8ChromaModeEncoder.Write(modes, chromaMode);
+                            Vp8IntraSearch.WriteChroma(modes, chromaMode, keyFrame: true);
                         }
                         int columns = plane == 0 ? 4 : 2;
                         int sourceStride = columns * 4;
