@@ -45,8 +45,10 @@ namespace Mediana.Containers.Avi
         private void Publish(long index, long presentationIndex)
         {
             AviPacketIndex packets = track.Packets;
+            AviPacketEntry picture = packets[index];
             AviPacketEntry slot = packets[presentationIndex];
-            packets.Replace(index, packets[index] with { PresentationTime = slot.Time, PresentationDuration = slot.Duration });
+            track.DecodeTimeLead = Math.Max(track.DecodeTimeLead, checked(picture.Time - slot.Time));
+            packets.Replace(index, picture with { PresentationTime = slot.Time, PresentationDuration = slot.Duration });
         }
     }
 }

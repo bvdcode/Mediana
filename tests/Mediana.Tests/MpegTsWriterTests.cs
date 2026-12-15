@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.H264;
+using Mediana.Containers;
 using Mediana.Containers.Avi;
 using Mediana.Containers.MpegTs;
 using Mediana.Containers.Mp4;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Execution;
 using Mediana.IO;
 
 using Mediana.Formats;
@@ -30,30 +33,62 @@ namespace Mediana.Tests
             await MpegTsTestInput.VerifyAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp4"), file,
                 Mp4TimestampMode.LinearMovie);
 
-        [Fact]
-        public async Task AnnexBAccessUnitsFromAviPreserveCodedSlicesAndTimestamps()
+        [Theory]
+        [InlineData("h264-annexb.avi", "avc.annex-b")]
+        [InlineData("h264-avcc.avi", "avc.length-prefixed")]
+        public async Task ReorderedAviCopiesCodedSlicesAndTimestampsToWholeAndSegmentedTransport(string file, string framing)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Avi", "h264-annexb.avi");
+            const int FramesPerGroup = 12;
+            TimeBase clock = new(1, FramesPerGroup);
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Avi", file);
             MediaBufferAllocator allocator = new(4 * 1024 * 1024);
-            using MemoryStream destination = new();
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new AviReaderFactory())
+                .AddVideoDecoder(new H264AnnexBDecoderFactory()).AddVideoDecoder(new H264DecoderFactory())
+                .AddContainerWriter(new MpegTsWriterFactory()).Build();
             await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
             await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
             {
                 EncodedStreamInfo stream = Assert.Single(reader.Streams);
-                Assert.Equal(StreamFormats.AvcAnnexBAccessUnit, stream.Format);
+                Assert.Equal(framing, stream.Format.PacketFraming);
+                Assert.Equal(4 * FramesPerGroup, reader.GetPacketCount(0));
                 List<(int Stream, byte[] Data, long Pts, long Dts)> expected = [];
-                await using (MpegTsWriter writer = MpegTsWriter.Create(destination, reader.Streams, allocator))
+                long decodeLead = 0;
+                for (int index = 0; index < reader.GetPacketCount(0); index++)
                 {
-                    for (int index = 0; index < 2; index++)
-                    {
-                        using MediaPacket input = await reader.ReadPacketAtAsync(stream.StreamIndex, index);
-                        expected.Add((input.StreamIndex, input.Data.ToArray(), MpegTsTestInput.Ticks(input.PresentationTime),
-                            MpegTsTestInput.Ticks(input.DecodeTime)));
-                        await writer.WritePacketAsync(input);
-                    }
-                    await writer.CompleteAsync();
+                    using MediaPacket packet = await reader.ReadPacketAtAsync(0, index);
+                    MediaTimestamp pts = Assert.IsType<MediaTimestamp>(packet.PresentationTime);
+                    MediaTimestamp dts = Assert.IsType<MediaTimestamp>(packet.DecodeTime);
+                    Assert.Equal(reader.GetPacketTiming(0, index).DecodeTime, dts);
+                    Assert.Equal(reader.GetDecodeTime(0, index), dts);
+                    Assert.True(pts.CompareTo(dts) >= 0);
+                    decodeLead = Math.Max(decodeLead, index - pts.Rescale(clock, TimestampRounding.NearestEven).Value);
+                    expected.Add((packet.StreamIndex, packet.Data.ToArray(), MpegTsTestInput.Ticks(pts), MpegTsTestInput.Ticks(dts)));
                 }
-                MpegTsTestInput.Verify(destination.ToArray(), reader.Streams, expected);
+                Assert.True(decodeLead > 0);
+                for (int index = 0; index < expected.Count; index++)
+                {
+                    Assert.Equal(MpegTsTestInput.Ticks(new(index - decodeLead, clock)), expected[index].Dts);
+                }
+                Assert.Equal(Enumerable.Range(0, expected.Count).Select(tick => MpegTsTestInput.Ticks(new(tick, clock))),
+                    expected.Select(packet => packet.Pts).Order());
+
+                using MemoryStream whole = new();
+                MediaOperationProgress copied = await engine.RemuxAsync(source, whole, "mpegts", allocator);
+                Assert.Equal(expected.Count, copied.Packets);
+                MpegTsTestInput.Verify(whole.ToArray(), reader.Streams, expected);
+
+                foreach (int segment in new[] { 2, 0, 3, 1 })
+                {
+                    int first = segment * FramesPerGroup;
+                    MediaTimeRange window = new(new(first, clock), new(first + FramesPerGroup, clock));
+                    PacketCopyRequest request = new(0, 0, PacketCopyAlignment.PresentationStarts);
+                    await using MediaProcessingSession session = await engine.OpenProcessingAsync(reader, [request], allocator,
+                        new() { Selection = window });
+                    using MemoryStream destination = new();
+                    await using IContainerWriter writer = engine.CreateContainerWriter("mpegts", destination, session.Streams, allocator);
+                    await session.WriteAsync(writer);
+                    MpegTsTestInput.Verify(destination.ToArray(), session.Streams, expected.GetRange(first, FramesPerGroup));
+                }
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }

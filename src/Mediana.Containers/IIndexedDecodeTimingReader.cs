@@ -5,7 +5,7 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Containers
 {
-    /// <summary>Provides a decode clock for indexed copy when the container stores presentation times only.
+    /// <summary>Provides a decode clock for indexed packet copy.
     /// Queries preserve packet cursors and do not read encoded payloads.</summary>
     public interface IIndexedDecodeTimingReader : IIndexedContainerReader
     {
