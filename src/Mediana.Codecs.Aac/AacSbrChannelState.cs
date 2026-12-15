@@ -29,7 +29,6 @@ namespace Mediana.Codecs.Aac
             bool succeeded = false;
             try
             {
-                storage.Memory.Span.Clear();
                 qmf = new AacSbrQmf(allocator, synthesisBands);
                 succeeded = true;
             }

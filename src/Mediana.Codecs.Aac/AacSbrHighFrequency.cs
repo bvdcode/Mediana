@@ -10,7 +10,67 @@ namespace Mediana.Codecs.Aac
         public static void Generate(ReadOnlySpan<Complex> low, Span<Complex> high, AacSbrChannelData data,
             AacSbrFrequencyTables tables, AacSbrPatches patches, Span<double> chirp, Span<int> previousFiltering)
         {
-            for (int band = 0; band < tables.NoiseCount; band++)
+            UpdateChirp(data, tables.NoiseCount, chirp, previousFiltering);
+            Span<Complex> first = stackalloc Complex[32];
+            Span<Complex> second = stackalloc Complex[32];
+            uint predicted = 0;
+            int noiseBand = 0;
+            int start = data.Grid.Borders[0] * 2 + 2;
+            int end = data.Grid.Borders[^1] * 2 + 2;
+            for (int band = tables.CrossoverBand; band < tables.StopBand; band++)
+            {
+                while (band >= tables.Noise[noiseBand + 1])
+                {
+                    noiseBand++;
+                }
+                int source = patches.SourceBands[band];
+                if (source < 0)
+                {
+                    for (int slot = start; slot < end; slot++)
+                    {
+                        high[slot * 64 + band] = Complex.Zero;
+                    }
+                    continue;
+                }
+                double gain = chirp[noiseBand];
+                if (gain == 0)
+                {
+                    int limit = tables.Noise[noiseBand + 1];
+                    int width = 1;
+                    while (band + width < limit && patches.SourceBands[band + width] == source + width)
+                    {
+                        width++;
+                    }
+                    for (int slot = start; slot < end; slot++)
+                    {
+                        low.Slice(slot * 32 + source, width).CopyTo(high[(slot * 64 + band)..]);
+                    }
+                    band += width - 1;
+                    continue;
+                }
+                uint mask = 1u << source;
+                if ((predicted & mask) == 0)
+                {
+                    Predict(low, source, out first[source], out second[source]);
+                    predicted |= mask;
+                }
+                Complex a = AacComplex.Scale(first[source], gain);
+                Complex b = AacComplex.Scale(second[source], gain * gain);
+                Complex older = low[(start - 2) * 32 + source];
+                Complex previous = low[(start - 1) * 32 + source];
+                for (int slot = start; slot < end; slot++)
+                {
+                    Complex current = low[slot * 32 + source];
+                    high[slot * 64 + band] = current + AacComplex.Multiply(a, previous) + AacComplex.Multiply(b, older);
+                    older = previous;
+                    previous = current;
+                }
+            }
+        }
+
+        private static void UpdateChirp(AacSbrChannelData data, int noiseCount, Span<double> chirp, Span<int> previousFiltering)
+        {
+            for (int band = 0; band < noiseCount; band++)
             {
                 int mode = data.InverseFiltering[band];
                 double next = mode switch
@@ -26,30 +86,6 @@ namespace Mediana.Codecs.Aac
                 chirp[band] = next < 0.015625 ? 0 : Math.Min(next, 0.99609375);
                 previousFiltering[band] = mode;
             }
-            Span<Complex> first = stackalloc Complex[32];
-            Span<Complex> second = stackalloc Complex[32];
-            for (int source = 0; source < tables.StartBand; source++)
-            {
-                Predict(low, source, out first[source], out second[source]);
-            }
-            int noiseBand = 0;
-            int start = data.Grid.Borders[0] * 2 + 2;
-            int end = data.Grid.Borders[^1] * 2 + 2;
-            for (int band = tables.CrossoverBand; band < tables.StopBand; band++)
-            {
-                while (band >= tables.Noise[noiseBand + 1])
-                {
-                    noiseBand++;
-                }
-                int source = patches.SourceBands[band];
-                Complex a = source < 0 ? Complex.Zero : AacComplex.Scale(first[source], chirp[noiseBand]);
-                Complex b = source < 0 ? Complex.Zero : AacComplex.Scale(second[source], chirp[noiseBand] * chirp[noiseBand]);
-                for (int slot = start; slot < end; slot++)
-                {
-                    high[slot * 64 + band] = source < 0 ? Complex.Zero : low[slot * 32 + source] +
-                        AacComplex.Multiply(a, low[(slot - 1) * 32 + source]) + AacComplex.Multiply(b, low[(slot - 2) * 32 + source]);
-                }
-            }
         }
 
         private static void Predict(ReadOnlySpan<Complex> samples, int band, out Complex first, out Complex second)
@@ -59,16 +95,22 @@ namespace Mediana.Codecs.Aac
             Complex r12 = Complex.Zero;
             double r11 = 0;
             double r22 = 0;
+            Complex older = samples[band];
+            Complex previous = samples[32 + band];
+            Complex product = AacComplex.Multiply(previous, Complex.Conjugate(older));
+            double energy = older.Real * older.Real + older.Imaginary * older.Imaginary;
             for (int slot = 2; slot < 40; slot++)
             {
                 Complex current = samples[slot * 32 + band];
-                Complex previous = samples[(slot - 1) * 32 + band];
-                Complex older = samples[(slot - 2) * 32 + band];
-                r01 += AacComplex.Multiply(current, Complex.Conjugate(previous));
+                r12 += product;
+                r22 += energy;
+                product = AacComplex.Multiply(current, Complex.Conjugate(previous));
+                energy = previous.Real * previous.Real + previous.Imaginary * previous.Imaginary;
+                r01 += product;
                 r02 += AacComplex.Multiply(current, Complex.Conjugate(older));
-                r12 += AacComplex.Multiply(previous, Complex.Conjugate(older));
-                r11 += previous.Real * previous.Real + previous.Imaginary * previous.Imaginary;
-                r22 += older.Real * older.Real + older.Imaginary * older.Imaginary;
+                r11 += energy;
+                older = previous;
+                previous = current;
             }
             double determinant = r11 * r22 - (r12.Real * r12.Real + r12.Imaginary * r12.Imaginary) / 1.000001;
             second = determinant == 0 ? Complex.Zero : (AacComplex.Multiply(r01, r12) - AacComplex.Scale(r02, r11)) / determinant;
