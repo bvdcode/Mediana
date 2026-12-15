@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace Mediana.Streaming.Rtp
 {
@@ -26,6 +27,7 @@ namespace Mediana.Streaming.Rtp
 
         public RtcpTransportStatus Current { get; private set; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool MoveNext()
         {
             if (remaining == 0)

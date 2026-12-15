@@ -64,6 +64,7 @@ namespace Mediana.Streaming.Rtp
 
         private Span<RtpSentPacket> Packets => MemoryMarshal.Cast<byte, RtpSentPacket>(history.Span);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private long Extend(ushort sequence) => highest < 0 ? (1L << 16) + sequence :
             highest + unchecked((short)(sequence - highest));
 

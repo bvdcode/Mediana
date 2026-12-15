@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Streaming.Rtp
 {
     internal struct RtpDeliveryWindow
@@ -40,6 +42,7 @@ namespace Mediana.Streaming.Rtp
 
         public void ReportLoss() => Lost++;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Receive(long sentTicks, int bytes, uint arrival, bool timed, bool recovered)
         {
             if (recovered)
@@ -82,6 +85,7 @@ namespace Mediana.Streaming.Rtp
             latestArrival = arrived;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void FinishGroup()
         {
             double send = latestSent;
