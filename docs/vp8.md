@@ -6,8 +6,8 @@
 (`VideoPixelFormat.Yuv420P8`). Plane offsets, distinct strides and odd
 dimensions are supported. Each accepted picture produces a visible
 `StreamFormats.Vp8` packet with its original timestamp and duration.
-The packet contains a coded frame suitable for [RTP](live-media.md#vp8-over-rtp-and-rtsp).
-Container headers and RTP payload descriptors belong to the next stage.
+Pass packets to [WebM or Matroska recording](matroska-ebml.md#webm-and-matroska-recording)
+or [RTP](live-media.md#vp8-over-rtp-and-rtsp).
 
 ```csharp
 Vp8EncoderFactory factory = new(quantizerIndex: 32, keyFrameInterval: 30);
