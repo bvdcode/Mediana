@@ -1,4 +1,4 @@
-# Live camera input
+# Live media
 
 ## Motion JPEG over HTTP
 
@@ -94,6 +94,52 @@ and advance the RTP timestamp by the returned samples per channel, modulo
 
 For raw PCM outside RTP, `Mediana.Formats.Audio.Pcm16` converts signed
 samples to and from big-endian or little-endian bytes in caller-owned spans.
+
+## Sending RTP datagrams
+
+`RtpPacketWriter` writes a fixed RTP v2 header and a payload directly into
+one caller-owned buffer. Keep a writer for the lifetime of a synchronization
+source (SSRC). Choose a random initial sequence number, SSRC and timestamp
+offset for a new source. Use the payload type negotiated for that stream.
+
+For H.264 in MP4, read the length field width once from the track's AVC
+configuration. Supply the SPS and PPS in SDP (`sprop-parameter-sets`) or
+in-band. For complete Annex B access units use `lengthSize = 0`.
+
+```csharp
+using Mediana.Formats.Video;
+using Mediana.Streaming.Rtp;
+
+int lengthSize = H264Nal.ReadAvcLengthSize(stream.Configuration.Span);
+RtpPacketWriter writer = new(payloadType, ssrc, initialSequence);
+byte[] datagram = new byte[1200];
+
+void SendAccessUnit(ReadOnlyMemory<byte> data, uint timestamp90k)
+{
+    RtpH264Packetizer sender = new(data, lengthSize, RtpH264PacketizationMode.NonInterleaved);
+    while (writer.TryWriteVideo(ref sender, timestamp90k, datagram, out int written))
+    {
+        SendDatagram(datagram.AsSpan(0, written));
+    }
+}
+```
+
+Pass access units in decoding order. Use each picture's presentation time
+in the 90 kHz RTP clock, including the initial offset and wrapping at 32 bits.
+Keep the input alive until the loop finishes and complete each send before
+reusing the buffer. Size it for the full RTP datagram, leaving space on the
+network path for transport, IP and any protection overhead.
+
+For H.264 with SDP `packetization-mode=1`, the sender can combine small NAL
+units into STAP-A and split large ones into FU-A. Use `aggregate: false` to
+disable STAP-A. If the parameter is absent or zero, select
+`RtpH264PacketizationMode.SingleNalUnit`. Every NAL must then fit in one
+packet. An undersized buffer can be retried with more space without consuming
+a sequence number.
+
+The same writer accepts `RtpHevcPacketizer`, `RtpVp8Packetizer` and
+`RtpVp9Packetizer`. For an already prepared payload, use `WritePacket`
+with the appropriate RTP clock and marker bit for the negotiated codec.
 
 ## HEVC over RTP and RTSP
 
