@@ -198,6 +198,11 @@ uses `1 / sample rate`, independently of the AVI byte or frame clock. Reservoir
 back references determine the packet's restart indication; a container index
 flag does not establish independent MP3 decoding.
 
+Indexed MP3 seeks select the frame at the requested audio time and read only
+the preceding packets needed to restore the bit reservoir and synthesis history.
+The decoder emits PCM starting at the selected packet. Use a sample window for
+an exact interval within that packet.
+
 The independent MJPEG/MP3 fixture matches every FFprobe packet hash. Structural
 tests cover chunk sizes from one byte to the complete audio stream. HLS exports
 have been independently decoded both with MP3 stream copy and with AAC encoding.
