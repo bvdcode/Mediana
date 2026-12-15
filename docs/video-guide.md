@@ -60,6 +60,15 @@ Progressive MPEG-PS can visit payloads directly in the input buffer after
 track discovery. Other readers use the same callback with a packet owned
 for the duration of the call. See [packet reading measurements](performance/results/2026-12-15-pes-reads/README.md).
 
+On forward-only input, progressive MPEG-PS and Matroska allow container detection
+to reuse the first read of up to 32 KiB. A short read only needs to satisfy the
+signature size. The reader receives the full prefix, including bytes after the
+signature. This requires every registered container reader to opt in through
+`IContainerReaderFactory.PreferredSequentialReadSize`. The smallest preference
+and `MaxProbeBytes` bound the read. Random access, explicit memory budgets,
+custom pools, leading ID3 support and combined image detection keep the
+signature-sized request. See [short read and first packet timings](performance/results/2026-12-15-ps-short-reads/README.md).
+
 ## Reading MP4/MOV
 
 Install the optional Mediana.Containers.Mp4 package to read supported files directly:
