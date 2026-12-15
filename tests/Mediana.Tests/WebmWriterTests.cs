@@ -81,21 +81,29 @@ namespace Mediana.Tests
         }
 
         [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public async Task InterleavedCameraRecordingCanBeReopenedAndSought(bool indexed)
+        [InlineData("webm", true)]
+        [InlineData("webm", false)]
+        [InlineData("matroska", true)]
+        [InlineData("matroska", false)]
+        public async Task InterleavedCameraRecordingCanBeReopenedAndSought(string container, bool indexed)
         {
             MediaBufferAllocator allocator = new(8 * 1024 * 1024);
             using MemoryStream file = new();
             using MpegTsTestOutput pipe = new();
             Stream destination = indexed ? file : pipe;
             MediaEngine engine = Engine();
-            await RecordAsync(engine, destination, allocator);
+            await RecordAsync(engine, destination, allocator, container);
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.True(destination.CanWrite);
             byte[] bytes = (indexed ? file : pipe.Bytes).ToArray();
             Assert.Equal(indexed, bytes.AsSpan().IndexOf(new byte[] { 0x1C, 0x53, 0xBB, 0x6B }) >= 0);
             await using RandomAccessStreamByteSource source = new(new MemoryStream(bytes));
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(container, reader.Info.FormatId);
+                Assert.Equal(indexed, reader.Info.DeclaredDuration.HasValue);
+                Assert.Equal(12, reader.GetPacketCount(0));
+            }
             await VerifyAudioAsync(engine, source, 1, 65760);
             await using VideoSession video = await engine.OpenVideoAsync(source, 0);
             List<byte[]> pictures = [];
@@ -142,18 +150,18 @@ namespace Mediana.Tests
         {
             MediaBufferAllocator allocator = new(8 * 1024 * 1024);
             using MpegTsTestOutput pipe = new() { FailOnWrite = 3 };
-            await Assert.ThrowsAsync<IOException>(() => RecordAsync(Engine(), pipe, allocator));
+            await Assert.ThrowsAsync<IOException>(() => RecordAsync(Engine(), pipe, allocator, "webm"));
             Assert.Equal(0, allocator.AllocatedBytes);
             Assert.False(pipe.WasDisposed);
         }
 
-        private static async Task RecordAsync(MediaEngine engine, Stream destination, MediaBufferAllocator allocator)
+        private static async Task RecordAsync(MediaEngine engine, Stream destination, MediaBufferAllocator allocator, string container)
         {
             await using RandomAccessStreamByteSource source = Open("Ogg", "opus-stereo.ogg");
             await using OggReader audio = await OggReader.OpenAsync(source, allocator);
             VideoFormat format = new(64, 48, VideoPixelFormat.Yuv420P8, sampleAspectRatio: new(4, 3));
             using Vp8Encoder encoder = new Vp8EncoderFactory(32, 4).Create(format, VideoClock, allocator, 7);
-            await using IContainerWriter writer = engine.CreateContainerWriter("webm", destination, [encoder.Stream, audio.Streams[0]], allocator);
+            await using IContainerWriter writer = engine.CreateContainerWriter(container, destination, [encoder.Stream, audio.Streams[0]], allocator);
             int frame = 0;
             while (await audio.ReadPacketAsync() is MediaPacket packet)
             {
@@ -189,7 +197,8 @@ namespace Mediana.Tests
             new(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", folder, name)));
 
         private static MediaEngine Engine() => new MediaEngineBuilder().AddContainer(new MatroskaReaderFactory())
-            .AddContainer(new OggReaderFactory()).AddContainerWriter(new WebmWriterFactory()).AddVideoDecoder(new Vp8DecoderFactory())
+            .AddContainer(new OggReaderFactory()).AddContainerWriter(new WebmWriterFactory()).AddContainerWriter(new MatroskaWriterFactory())
+            .AddVideoDecoder(new Vp8DecoderFactory())
             .AddAudioDecoder(new OpusDecoderFactory()).AddAudioDecoder(new VorbisDecoderFactory()).Build();
     }
 }

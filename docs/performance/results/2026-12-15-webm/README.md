@@ -69,7 +69,10 @@ WebM writer was found in ManagedCodecs.Containers 0.19.0.
   planes under libvpx and libvpx-vp9. All 120 picture hashes and timestamps from
   [the FATE VP8 alpha recording](https://fate-suite.ffmpeg.org/vp8_alpha/vp8_video_with_alpha.webm)
   also matched after copying. Both recording modes were checked.
-- A Linux x64 Native AOT consumer produced the same 15 outputs byte for byte
+- Copying the [Ogg recordings](../../../../tests/Mediana.Containers.Ogg.Tests/Data)
+  to audio-only WebM preserved both stereo channels exactly under FFmpeg.
+  The Opus sample has 65,760 samples per channel. The Vorbis sample has 60,417.
+- A Linux x64 Native AOT consumer produced the same 17 outputs byte for byte
   as the JIT consumer. Both used managed Mediana codecs and containers.
   FFmpeg, FFprobe and libvpx ran separately for verification.
 

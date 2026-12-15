@@ -4,7 +4,7 @@ mp4-fragmented,Multimedia containers,MP4 / ISO BMFF,Fragmented files,container,.
 mov,Multimedia containers,QuickTime,Movie files,container,.mov .qt,A,quicktime,Indexed PCM and G.711 reading and DNxHD/DNxHR decoding. ProRes 422 Standard movie writing. [VC-3 API](../vc3.md).
 3gp,Multimedia containers,3GPP,3GP / 3G2 files,container,.3gp .3g2,B,iso-bmff;discovery,Validate their brands and track mappings independently of MP4.
 matroska-indexed,Multimedia containers,Matroska,Indexed file presentation,container,.mkv .mka .mks,A,matroska,Indexed coded packets with native BlockAdditional side data and track mappings. FFV1 input in native and Video for Windows mappings. Indexed and forward-only output for FFV1 v3 and WebM codecs. [API](../matroska-ebml.md).
-matroska-live,Multimedia containers,Matroska,Live / unknown-size stream,container,.mkv,B,matroska,
+matroska-live,Multimedia containers,Matroska,Live / unknown-size stream,container,.mkv,B,matroska,Forward-only output with interleaved tracks and open clusters. [Recording API](../matroska-ebml.md#webm-and-matroska-recording).
 webm-file,Multimedia containers,WebM,File presentation,container,.webm,A,webm,VP8 / VP9 including alpha and AV1 with Opus or Vorbis. [File recording](../matroska-ebml.md#webm-and-matroska-recording).
 webm-live,Multimedia containers,WebM,Incremental / live presentation,container,.webm,B,webm,Forward-only output with open Segment and Cluster sizes. [Recording API](../matroska-ebml.md#webm-and-matroska-recording).
 ogg,Multimedia containers,Ogg,Single and multiplexed logical streams,container,.ogg .oga .ogv .opus .spx,A,ogg,"The indexed reader exposes Theora, Opus, Vorbis and FLAC packets, codec headers and granule timing."
