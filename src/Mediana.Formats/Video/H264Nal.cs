@@ -5,6 +5,13 @@ namespace Mediana.Formats.Video
 {
     public static class H264Nal
     {
+        /// <summary>Reads the NAL length field width in bytes from the header of an AVC configuration record (avcC).</summary>
+        public static int ReadAvcLengthSize(ReadOnlySpan<byte> configuration)
+        {
+            H264ConfigurationRecord header = new(configuration, int.MaxValue, ushort.MaxValue);
+            return header.LengthSize;
+        }
+
         public static int Type(ReadOnlySpan<byte> nal)
         {
             if (nal.IsEmpty || (nal[0] & 0x80) != 0 || (nal[0] & 31) == 0)

@@ -7,9 +7,29 @@ namespace Mediana.Streaming.Rtp
 {
     internal readonly record struct RtpJpegFrameHeader(int Width, int Height, byte Sampling, byte Quality, ushort RestartInterval)
     {
+        private const int HeaderLength = 8;
+        private const int RestartLength = 4;
+        internal const int MaximumScanLength = 1 << 24;
+        internal const int MaximumDimension = byte.MaxValue * 8;
+
+        internal int Length => RestartInterval == 0 ? HeaderLength : HeaderLength + RestartLength;
+
+        internal uint Parameters
+        {
+            get
+            {
+                int type = Sampling - 0x21;
+                if (RestartInterval != 0)
+                {
+                    type |= 64;
+                }
+                return (uint)((type << 24) | (Quality << 16) | (((Width + 7) / 8) << 8) | ((Height + 7) / 8));
+            }
+        }
+
         public static RtpJpegFrameHeader Read(ReadOnlySpan<byte> data, out int fragmentOffset, out int headerBytes)
         {
-            if (data.Length < 8)
+            if (data.Length < HeaderLength)
             {
                 throw new InvalidDataException("The RTP/JPEG header is truncated.");
             }
@@ -26,15 +46,15 @@ namespace Mediana.Streaming.Rtp
                 throw new InvalidDataException("The RTP/JPEG quality value is reserved.");
             }
             ushort interval = 0;
-            headerBytes = 8;
+            headerBytes = HeaderLength;
             if (data[4] >= 64)
             {
-                headerBytes += 4;
+                headerBytes += RestartLength;
                 if (data.Length < headerBytes)
                 {
                     throw new InvalidDataException("The RTP/JPEG restart header is truncated.");
                 }
-                interval = BinaryPrimitives.ReadUInt16BigEndian(data[8..]);
+                interval = BinaryPrimitives.ReadUInt16BigEndian(data[HeaderLength..]);
                 if (interval == 0)
                 {
                     throw new InvalidDataException("The RTP/JPEG restart interval is zero.");

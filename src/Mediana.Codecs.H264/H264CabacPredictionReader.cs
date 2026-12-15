@@ -21,42 +21,41 @@ namespace Mediana.Codecs.H264
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 
-        public int ReadReference(ref H264BitReader bits, H264ReferenceList list, int x, int y, int width, int height, int maximum)
+        public int ReadReference(ref H264BitReader bits, H264ReferenceList list, scoped in H264MotionRegion region, int maximum)
         {
-            int context = ReferenceCondition(list, x, y, x - 1, y) + 2 * ReferenceCondition(list, x, y, x, y - 1);
+            int context = ReferenceCondition(list, region.Left) + 2 * ReferenceCondition(list, region.Top);
             int reference = H264CabacMacroblockSyntax.ReadReference(ref bits, reader, context, maximum);
             if (target.HasBidirectionalMotion && reference > 0)
             {
                 Span<byte> conditions = window.ReferenceContextIndices(list);
-                for (int row = y; row < y + height; row += 4)
+                for (int row = region.Y; row < region.Y + region.Height; row += 4)
                 {
-                    conditions.Slice(window.BlockIndex(x, row), width / 4).Fill((byte)reference);
+                    conditions.Slice(window.BlockIndex(region.X, row), region.Width / 4).Fill((byte)reference);
                 }
             }
             return reference;
         }
 
-        public (int X, int Y) ReadMotionDifference(ref H264BitReader bits, H264ReferenceList list, int x, int y, int width, int height)
+        public (int X, int Y) ReadMotionDifference(ref H264BitReader bits, H264ReferenceList list, scoped in H264MotionRegion region)
         {
             Span<short> motionX = window.MotionX(list);
             Span<short> motionY = window.MotionY(list);
-            (int leftX, int leftY) = DifferencesAt(x, y, x - 1, y, motionX, motionY);
-            (int topX, int topY) = DifferencesAt(x, y, x, y - 1, motionX, motionY);
+            (int leftX, int leftY) = DifferencesAt(region.Left, motionX, motionY);
+            (int topX, int topY) = DifferencesAt(region.Top, motionX, motionY);
             int dx = H264CabacMacroblockSyntax.ReadMotionDifference(ref bits, reader, false, leftX + topX);
             int dy = H264CabacMacroblockSyntax.ReadMotionDifference(ref bits, reader, true, leftY + topY);
-            for (int row = y; row < y + height; row += 4)
+            for (int row = region.Y; row < region.Y + region.Height; row += 4)
             {
-                int start = window.BlockIndex(x, row);
-                motionX.Slice(start, width / 4).Fill((short)dx);
-                motionY.Slice(start, width / 4).Fill((short)dy);
+                int start = window.BlockIndex(region.X, row);
+                motionX.Slice(start, region.Width / 4).Fill((short)dx);
+                motionY.Slice(start, region.Width / 4).Fill((short)dy);
             }
             return (dx, dy);
         }
 
-        private (int X, int Y) DifferencesAt(int currentX, int currentY, int x, int y,
+        private (int X, int Y) DifferencesAt(H264MotionLocation neighbour,
             ReadOnlySpan<short> motionX, ReadOnlySpan<short> motionY)
         {
-            H264MotionLocation neighbour = target.LocateMotion(currentX, currentY, x, y);
             if (!neighbour.Available)
             {
                 return (0, 0);
@@ -65,9 +64,8 @@ namespace Mediana.Codecs.H264
             return (Math.Abs((int)motionX[index]), neighbour.ScaleVertical(Math.Abs((int)motionY[index])));
         }
 
-        private int ReferenceCondition(H264ReferenceList list, int currentX, int currentY, int x, int y)
+        private int ReferenceCondition(H264ReferenceList list, H264MotionLocation neighbour)
         {
-            H264MotionLocation neighbour = target.LocateMotion(currentX, currentY, x, y);
             if (!neighbour.Available)
             {
                 return 0;

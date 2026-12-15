@@ -11,15 +11,23 @@ namespace Mediana.Codecs.H264
         public void WriteStationarySkip(H264Picture reference, int x, int y, int blocks = 1)
         {
             MarkStationarySkip(x, y, blocks, 0, -1);
-            for (int plane = 0; plane < PlaneCount; plane++)
+            CopyAlignedBlocks(reference, x, y, blocks);
+        }
+
+        internal void CopyAlignedBlocks(H264Picture reference, int x, int y, int blocks)
+        {
+            H264MacroblockRows rows = H264MacroblockRows.At(this, x, y);
+            int bytes = blocks * 16 * SampleBytes;
+            H264BlockRows.Copy(reference.ReadPlane(0)[rows.Luma..], rows.LumaStride, Plane(0)[rows.Luma..],
+                rows.LumaStride, bytes, 16);
+            if (HasChroma)
             {
-                int horizontal = HorizontalScale(plane);
-                int vertical = VerticalScale(plane);
-                (int start, int step) = SampleLocation(plane, x / horizontal, y / vertical);
-                int stride = step * SampleBytes;
-                int offset = start * SampleBytes;
-                H264BlockRows.Copy(reference.ReadPlane(plane)[offset..], stride, Plane(plane)[offset..], stride,
-                    16 / horizontal * SampleBytes * blocks, 16 / vertical);
+                bytes /= ChromaHorizontalScale;
+                for (int plane = 1; plane <= 2; plane++)
+                {
+                    H264BlockRows.Copy(reference.ReadPlane(plane)[rows.Chroma..], rows.ChromaStride, Plane(plane)[rows.Chroma..],
+                        rows.ChromaStride, bytes, ChromaMacroblockHeight);
+                }
             }
         }
 
@@ -67,15 +75,22 @@ namespace Mediana.Codecs.H264
 
         public void WriteInterPrediction(int x, int y, ReadOnlySpan<byte> prediction)
         {
-            int offset = 0;
-            for (int plane = 0; plane < PlaneCount; plane++)
+            H264MacroblockRows rows = H264MacroblockRows.At(this, x, y);
+            int bytes = 16 * SampleBytes;
+            H264BlockRows.Copy(prediction, bytes, Plane(0)[rows.Luma..], rows.LumaStride, bytes, 16);
+            ClearBlockCounts(0, x, y, 16, 16);
+            if (HasChroma)
             {
-                int horizontal = HorizontalScale(plane);
-                int vertical = VerticalScale(plane);
-                int width = 16 / horizontal;
-                int height = 16 / vertical;
-                WritePredictionPlane(plane, x / horizontal, y / vertical, width, height, prediction[offset..], width);
-                offset += width * height * SampleBytes;
+                int width = 16 / ChromaHorizontalScale;
+                bytes = width * SampleBytes;
+                int offset = LumaMacroblockBytes;
+                for (int plane = 1; plane <= 2; plane++)
+                {
+                    H264BlockRows.Copy(prediction[offset..], bytes, Plane(plane)[rows.Chroma..],
+                        rows.ChromaStride, bytes, ChromaMacroblockHeight);
+                    ClearBlockCounts(plane, x / ChromaHorizontalScale, y / ChromaVerticalScale, width, ChromaMacroblockHeight);
+                    offset += ChromaMacroblockBytes;
+                }
             }
             MarkReconstructed(BlockIndex(0, x, y), Width / 4, 4);
         }

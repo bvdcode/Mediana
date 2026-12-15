@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
-using Mediana.Execution;
+using Mediana.Core.Timing;
 
 namespace Mediana
 {
@@ -11,21 +11,18 @@ namespace Mediana
     internal partial class MediaDecodeSession<TFrame> : IAsyncDisposable where TFrame : class, IDisposable
     {
         private readonly ContainerSession container;
-        private readonly MediaDecodePipeline<TFrame> pipeline;
+        private readonly DecodedFrameReader<TFrame> pipeline;
         private readonly bool ownsContainer;
         private readonly IDisposable? ownedStorage;
-        private readonly long? maxFrameReads;
-        private long frameReads;
         private bool disposed;
         private bool faulted;
         private int busy;
 
-        internal MediaDecodeSession(ContainerSession container, MediaDecodePipeline<TFrame> pipeline,
-            long? maxFrameReads, EncodedStreamInfo stream, bool ownsContainer = true, IDisposable? ownedStorage = null)
+        internal MediaDecodeSession(ContainerSession container, DecodedFrameReader<TFrame> pipeline,
+            EncodedStreamInfo stream, bool ownsContainer = true, IDisposable? ownedStorage = null)
         {
             this.container = container;
             this.pipeline = pipeline;
-            this.maxFrameReads = maxFrameReads;
             this.ownsContainer = ownsContainer;
             this.ownedStorage = ownedStorage;
             Stream = stream;
@@ -48,7 +45,7 @@ namespace Mediana
             }
         }
 
-        public async ValueTask<TFrame?> ReadCoreAsync(CancellationToken cancellationToken)
+        public async ValueTask<TFrame?> ReadCoreAsync(CancellationToken cancellationToken, MediaTimestamp? minimum = null)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (faulted)
@@ -59,13 +56,9 @@ namespace Mediana
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (maxFrameReads is long limit)
+                if (minimum is MediaTimestamp start)
                 {
-                    if (frameReads == limit)
-                    {
-                        throw new InvalidOperationException($"The configured session limit of {limit} frame reads has been reached.");
-                    }
-                    frameReads++;
+                    pipeline.DiscardVideoPrerollBefore(start);
                 }
                 TFrame? frame = await pipeline.ReadAsync(cancellationToken).ConfigureAwait(false);
                 succeeded = true;

@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Formats.Video;
-
-namespace Mediana.Containers.Avi
+namespace Mediana.Formats.Video
 {
-    internal class AviAvcParameterSets
+    internal class AvcParameterSets
     {
-        private const int AviNalLengthBytes = 4;
+        private const int DefaultNalLengthBytes = 4;
         private static H264HeaderLimits Limits { get; } = H264HeaderLimits.Default;
         private readonly Dictionary<int, byte[]> sequences = [];
         private readonly Dictionary<int, byte[]> pictures = [];
         private H264Configuration? opening;
         private H264Configuration? restart;
 
-        public AviAvcParameterSets(ReadOnlyMemory<byte> extra)
+        public AvcParameterSets(ReadOnlyMemory<byte> extra)
         {
             Configuration = H264Configuration.EmptyAnnexB;
             if (extra.IsEmpty) { return; }
@@ -27,13 +25,13 @@ namespace Mediana.Containers.Avi
                 for (int index = 0; index < pictureCount; index++) { Add(record.ReadNal()); }
                 if (record.ReadSequenceExtensionCount() != 0)
                 {
-                    throw new NotSupportedException("The AVI AVC configuration does not support sequence parameter set extensions.");
+                    throw new NotSupportedException("The AVC configuration does not support sequence parameter set extensions.");
                 }
                 record.Finish();
             }
             else
             {
-                LengthSize = H264NalReader.StartsWithAnnexB(extra.Span) ? 0 : AviNalLengthBytes;
+                LengthSize = H264NalReader.StartsWithAnnexB(extra.Span) ? 0 : DefaultNalLengthBytes;
                 H264NalReader units = new(extra, LengthSize, int.MaxValue);
                 while (units.TryRead(out ReadOnlyMemory<byte> nal)) { Add(nal.Span); }
             }
@@ -63,16 +61,23 @@ namespace Mediana.Containers.Avi
             int type = H264Nal.Type(nal);
             if (type is not (7 or 8))
             {
-                throw new InvalidDataException("The AVI AVC configuration contains a NAL unit other than SPS or PPS.");
+                throw new InvalidDataException("The AVC configuration contains a NAL unit other than SPS or PPS.");
             }
             H264Configuration previous = Configuration;
+            Dictionary<int, byte[]> sets = type == 7 ? sequences : pictures;
+            if (ReferenceEquals(previous, opening) && ReferenceEquals(restart, opening))
+            {
+                foreach (byte[] original in sets.Values)
+                {
+                    if (nal.SequenceEqual(original)) { return; }
+                }
+            }
             Configuration = previous.WithParameterSet(nal, Limits);
             if (opening is null)
             {
                 H264BitReader bits = H264Nal.Payload(nal, type);
                 if (type == 7) { bits.ReadBits(24); }
                 int id = bits.ReadUe(type == 7 ? 31 : 255);
-                Dictionary<int, byte[]> sets = type == 7 ? sequences : pictures;
                 sets[id] = nal.ToArray();
             }
             else if (ReferenceEquals(restart, previous))
@@ -92,11 +97,11 @@ namespace Mediana.Containers.Avi
         public byte[] SaveOpening()
         {
             opening = restart = Configuration;
-            return H264ConfigurationRecord.Write(LengthSize == 0 ? AviNalLengthBytes : LengthSize,
+            return H264ConfigurationRecord.Write(LengthSize == 0 ? DefaultNalLengthBytes : LengthSize,
                 sequences.Values, pictures.Values);
         }
 
-        public bool CanRestart(H264SliceHeader picture) => restart is not null &&
+        public bool CanRestart(in H264SliceTiming picture) => restart is not null &&
             restart.Pictures.TryGetValue(picture.Picture.Id, out H264PictureParameterSet? parameters) &&
             parameters == picture.Picture &&
             restart.Sequences.TryGetValue(parameters.SequenceId, out H264SequenceParameterSet? sequence) &&

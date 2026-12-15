@@ -3,7 +3,7 @@
 
 namespace Mediana.Formats.Video
 {
-    internal record H264PictureOrderState
+    internal readonly record struct H264PictureOrderState
     {
         private H264SequenceParameterSet? Sequence { get; init; }
         private int PreviousFrameNumber { get; init; }
@@ -18,7 +18,10 @@ namespace Mediana.Formats.Video
 
         public H264PictureOrderState Advance(H264SliceHeader header) => Advance(header, out _);
 
-        public H264PictureOrderState Advance(H264SliceHeader header, out H264FrameNumberGap gap)
+        public H264PictureOrderState Advance(H264SliceHeader header, out H264FrameNumberGap gap) =>
+            Advance(new H264SliceTiming(header), out gap);
+
+        public H264PictureOrderState Advance(in H264SliceTiming header, out H264FrameNumberGap gap)
         {
             H264SequenceParameterSet sequence = header.Sequence;
             if (!header.IsIdr && Sequence != sequence)
@@ -28,7 +31,7 @@ namespace Mediana.Formats.Video
             int maximumNumber = 1 << sequence.FrameNumberBits;
             bool fieldPicture = header.Layout.IsField;
             bool reference = header.ReferenceIndicator != 0;
-            bool reset = header.MemoryOperations.Any(operation => operation.Operation == 5);
+            bool reset = header.ResetsReferences;
             bool pairCandidate = !PreviousFieldPaired && H264FieldPairing.IsCandidate(PreviousStructure,
                 PreviousFrameNumber, PreviousWasReference, header);
             bool complementaryField = pairCandidate && !reset;
@@ -96,7 +99,7 @@ namespace Mediana.Formats.Video
             };
         }
 
-        private H264FrameNumberGap FindGap(H264SliceHeader header, int maximum, bool complementaryReference)
+        private H264FrameNumberGap FindGap(in H264SliceTiming header, int maximum, bool complementaryReference)
         {
             int expected = (PreviousReferenceFrameNumber + 1) % maximum;
             if (header.IsIdr || header.FrameNumber == expected || complementaryReference)
@@ -111,7 +114,7 @@ namespace Mediana.Formats.Video
             return new(expected, count, OffsetAfterPrevious(expected, maximum));
         }
 
-        private long ReadFrameOffset(H264SliceHeader header, int maximum, H264FrameNumberGap gap)
+        private long ReadFrameOffset(in H264SliceTiming header, int maximum, H264FrameNumberGap gap)
         {
             if (header.IsIdr || header.Sequence.PictureOrderType == 0)
             {

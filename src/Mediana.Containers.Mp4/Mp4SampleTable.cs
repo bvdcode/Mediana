@@ -87,7 +87,7 @@ namespace Mediana.Containers.Mp4
         public IMp4SampleCursor CreateCursor() => new Mp4TrackCursor(this);
 
         public Mp4SampleLocation Locate(int sample, CancellationToken cancellationToken) =>
-            Mp4SampleLocator.Find(this, sample, cancellationToken);
+            new Mp4TrackPosition(this, sample, cancellationToken).Current;
 
         public int? FindSeekSample(Int128 target, int beforeSample, CancellationToken cancellationToken) =>
             Mp4SeekPointLookup.Find(this, target, beforeSample, cancellationToken);

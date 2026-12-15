@@ -34,11 +34,15 @@ namespace Mediana.Execution
 
         public ContainerInfo Info => source.Info;
         public long Count { get; }
+        public bool HasPresentationTiming => presentationTiming is not null;
         public bool SupportsPreroll => source is IIndexedPrerollReader;
         public IReadOnlyList<EncodedStreamInfo> Streams => source.Streams;
 
         public ContainerSeekPoint? FindSeekPoint(MediaTimestamp target, long beforePacketIndex, CancellationToken cancellationToken) =>
             source.FindSeekPoint(streamIndex, target, beforePacketIndex, cancellationToken);
+
+        public MediaTimestamp? FindPacketTimeAtOrAfter(MediaTimestamp start, CancellationToken token) =>
+            (source as IIndexedPresentationSearch)?.FindPacketTimeAtOrAfter(streamIndex, start, token);
 
         private IIndexedPrerollReader Preroll => source as IIndexedPrerollReader
             ?? throw new NotSupportedException("The indexed reader does not provide codec preroll positioning.");

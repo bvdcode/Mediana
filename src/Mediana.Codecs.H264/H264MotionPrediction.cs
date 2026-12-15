@@ -8,10 +8,17 @@ namespace Mediana.Codecs.H264
         public static (int X, int Y) Predict(H264Picture picture, H264ReferenceList list,
             int x, int y, int width, int height, int reference, int partition)
         {
-            H264MotionSample a = picture.NeighbourMotionAt(list, x, y, x - 1, y);
-            H264MotionSample b = picture.NeighbourMotionAt(list, x, y, x, y - 1);
-            H264MotionSample c = TopRight(picture, list, x, y, width);
-            return Predict(a, b, c, width, height, reference, partition);
+            H264MotionRegion region = H264MotionRegion.Locate(picture, x, y, width, height);
+            return Predict(picture, list, region, reference, partition);
+        }
+
+        internal static (int X, int Y) Predict(H264Picture picture, H264ReferenceList list,
+            scoped in H264MotionRegion region, int reference, int partition)
+        {
+            H264MotionSample a = picture.NeighbourMotionAt(list, region.Left);
+            H264MotionSample b = picture.NeighbourMotionAt(list, region.Top);
+            H264MotionSample c = TopRight(picture, list, region.X, region.Y, region.Width);
+            return Predict(a, b, c, region.Width, region.Height, reference, partition);
         }
 
         public static H264DirectMotion SpatialDirect(H264Picture picture, int x, int y)
@@ -102,23 +109,31 @@ namespace Mediana.Codecs.H264
                 c = raster.At(x - 1, y - 1);
             }
             (int X, int Y) predicted = Predict(a, b, c, 16, 16, 0, 0);
-            bool skipAtOrigin = !a.Available || !b.Available ||
-                (a.ReferenceIndex == 0 && a.X == 0 && a.Y == 0) ||
-                (b.ReferenceIndex == 0 && b.X == 0 && b.Y == 0);
+            bool skipAtOrigin = ForcesZeroSkip(a) || ForcesZeroSkip(b);
             return (predicted, skipAtOrigin ? (0, 0) : predicted);
         }
 
         public static (int X, int Y) Skip(H264Picture picture, int x, int y)
         {
             H264MotionSample a = picture.NeighbourMotionAt(H264ReferenceList.L0, x, y, x - 1, y);
-            H264MotionSample b = picture.NeighbourMotionAt(H264ReferenceList.L0, x, y, x, y - 1);
-            if (!a.Available || !b.Available || (a.ReferenceIndex == 0 && a.X == 0 && a.Y == 0) ||
-                (b.ReferenceIndex == 0 && b.X == 0 && b.Y == 0))
+            if (ForcesZeroSkip(a))
             {
                 return (0, 0);
             }
+            H264MotionSample b = picture.NeighbourMotionAt(H264ReferenceList.L0, x, y, x, y - 1);
+            if (ForcesZeroSkip(b))
+            {
+                return (0, 0);
+            }
+            if (a.ReferenceIndex == 0 && b.ReferenceIndex == 0 && a.X == b.X && a.Y == b.Y)
+            {
+                return (a.X, a.Y);
+            }
             return Predict(a, b, TopRight(picture, H264ReferenceList.L0, x, y, 16), 16, 16, 0, 0);
         }
+
+        private static bool ForcesZeroSkip(H264MotionSample sample) =>
+            !sample.Available || (sample.ReferenceIndex == 0 && sample.X == 0 && sample.Y == 0);
 
         private static int Median(int a, int b, int c) => Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
     }

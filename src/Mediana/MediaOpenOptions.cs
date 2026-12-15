@@ -5,6 +5,11 @@ namespace Mediana
 {
     public record MediaOpenOptions
     {
+        /// <summary>For VideoSession and PlaybackSession, present only video frames starting inside
+        /// the container's declared interval and align the first to its start. Preserves initial track
+        /// delays, relative frame spacing and audio timing. Has no effect without a presentation interval.</summary>
+        public bool AlignVideoToFirstFrame { get; init; }
+
         public long BufferBudgetBytes { get; init; } = long.MaxValue;
         /// <summary>Maximum complete encoded input retained when inspecting an image or document.</summary>
         public int MaxImageInputBytes { get; init; } = Array.MaxLength;

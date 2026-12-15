@@ -13,10 +13,10 @@ namespace Mediana.Codecs.H264
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 
-        public int ReadReference(ref H264BitReader bits, H264ReferenceList list, int x, int y, int width, int height, int maximum) =>
+        public int ReadReference(ref H264BitReader bits, H264ReferenceList list, scoped in H264MotionRegion region, int maximum) =>
             maximum == 1 ? 1 - (int)bits.ReadBits(1) : bits.ReadUe(maximum);
 
-        public (int X, int Y) ReadMotionDifference(ref H264BitReader bits, H264ReferenceList list, int x, int y, int width, int height) =>
+        public (int X, int Y) ReadMotionDifference(ref H264BitReader bits, H264ReferenceList list, scoped in H264MotionRegion region) =>
             (bits.ReadSe(short.MinValue, short.MaxValue), bits.ReadSe(short.MinValue, short.MaxValue));
     }
 }

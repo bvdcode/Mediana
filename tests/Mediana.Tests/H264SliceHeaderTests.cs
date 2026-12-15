@@ -36,6 +36,35 @@ namespace Mediana.Tests
             Assert.True(bits.MoreRbspData());
         }
 
+        [Theory]
+        [InlineData("avc-tail.mov", 0)]
+        [InlineData("avc-tail.mov", 4)]
+        [InlineData("avc-aac.mp4", 0)]
+        [InlineData("avc-aac.mp4", 1)]
+        [InlineData("avc-aac.mp4", 2)]
+        public async Task TimingConsumesAndValidatesTheSameHeaderAsDecoding(string file, int packet)
+        {
+            (H264Configuration configuration, byte[] nal) = await H264TestInput.ReadSliceAsync(Mp4TestData.PathFor(file), packet);
+            H264BitReader bits = H264Nal.Payload(nal, H264Nal.Type(nal));
+            H264BitReader timingBits = bits;
+            H264SliceHeader header = H264SliceHeaderReader.Read(ref bits, configuration, nal[0]);
+            H264SliceTiming timing = H264SliceHeaderReader.ReadTiming(ref timingBits, configuration, nal[0]);
+            Assert.Equal(new H264SliceTiming(header), timing);
+            Assert.Equal(bits.BitPosition, timingBits.BitPosition);
+
+            for (int length = 1; length <= bits.BitPosition / 8; length++)
+            {
+                byte[] truncated = nal[..length];
+                Assert.Throws<InvalidDataException>(() => ReadTiming(truncated, configuration));
+            }
+        }
+
+        private static void ReadTiming(byte[] nal, H264Configuration configuration)
+        {
+            H264BitReader bits = H264Nal.Payload(nal, H264Nal.Type(nal));
+            H264SliceHeaderReader.ReadTiming(ref bits, configuration, nal[0]);
+        }
+
         [Fact]
         public async Task TruncatedHeadersFailWithoutReadingBeyondTheNal()
         {

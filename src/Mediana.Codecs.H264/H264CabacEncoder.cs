@@ -58,15 +58,15 @@ namespace Mediana.Codecs.H264
             EnsureActive();
             int packed = context.Packed;
             int currentRange = range;
-            uint decision = H264CabacDecisionTable.Read(packed, currentRange);
+            ulong decision = H264CabacDecisionTable.Read(packed);
             int leastProbableMask = -(((value ? 1 : 0) ^ packed) & 1);
-            int leastRange = (byte)decision;
+            int leastRange = H264CabacDecisionTable.LeastRange(decision, currentRange);
             int mostRange = currentRange - leastRange;
             // The most probable interval has width 128 to 510 and needs at most one shift.
             int mostShift = 1 ^ (mostRange >> 8);
-            int leastShift = (int)(decision >> 24);
+            int leastShift = H264CabacDecisionTable.LeastShift(decision, currentRange);
             int shift = mostShift + (leastProbableMask & (leastShift - mostShift));
-            context = new((byte)(decision >> (8 + (leastProbableMask & 8))));
+            context = H264CabacDecisionTable.Next(decision, leastProbableMask);
             range = (mostRange + (leastProbableMask & (leastRange - mostRange))) << shift;
             low = (low + (uint)(leastProbableMask & mostRange)) << shift;
             Advance(shift);

@@ -40,13 +40,14 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 | `Mediana.Containers.Mp3` | MPEG Layer III frames, ID3 text and original pictures, Xing/Info and coded timing |
 | `Mediana.Containers.Mp4` | MP4/MOV/M4A metadata and packet reading, original cover art, classic MP4 writing for AVC, HEVC, AV1, AAC and ALAC, and fragmented MP4 writing for AVC, HEVC, AV1 and AAC |
 | `Mediana.Containers.MpegTs` | MPEG-TS, MPEG-PS and MPEG-2 elementary video input, plus a single-program AVC/AAC/MP3 transport-stream writer |
+| `Mediana.Containers.Mxf` | [MXF OP1a and OP-Atom indexed picture and PCM reading, material timecode and D-10 audio](mxf.md) |
 | `Mediana.Containers.Ogg` | Ogg Theora, Opus, Vorbis and FLAC packet reading, comments, granule clocks, indexed seek and streaming FLAC writing. [API](ogg-reading.md) |
 | `Mediana.Containers.G729` | G.729 G.192 BIT reading and forward-only writing with exact sample timestamps |
 | `Mediana.Containers.Wave` | Sequential RIFF/WAVE integer/float PCM, G.711 A-law and μ-law, G.722, IMA ADPCM and Microsoft ADPCM reading |
 | `Mediana.Streaming.Hls` | MP4 stream-copy HLS, streaming AVC variants, continuous AAC/MP3 audio playlists and measured transport output |
 | `Mediana.Streaming.Http` | [Motion JPEG over HTTP and multipart response streams](live-media.md) |
-| `Mediana.Streaming.Rtp` | RTP packet parsing, VP8 payload fragmentation and media depacketization |
-| `Mediana.Streaming.Rtsp` | Live RTSP input over interleaved TCP or UDP |
+| `Mediana.Streaming.Rtp` | RTP packetization, media depacketization, reception statistics and RTCP reports |
+| `Mediana.Streaming.Rtsp` | Live RTSP input over interleaved TCP or UDP with RTCP clock mapping and receiver reports |
 
 ## Audio codecs
 

@@ -19,40 +19,56 @@ namespace Mediana.Codecs.H264
             }
 
             int first = y / 4 * stride + x / 4;
-            if ((flags[current] & H264MacroblockFlags.StationarySkip) != 0)
+            int leftFirst = first - 4;
+            // The two fields occupy consecutive logical macroblock rows in the motion grid.
+            int topFirst = first - (field ? 8 : 4) * stride;
+            bool stationary = (flags[current] & H264MacroblockFlags.StationarySkip) != 0;
+            uint inter = stationary ? AllEdges : ReadInterMask(first);
+            uint residual = stationary || inter == 0 ? 0 : ReadResidualMask(current, first);
+            uint verticalMotion = FillAdaptiveMasks(left, leftFirst, field, true, edgeStep, stationary,
+                H264DeblockingGrid.Transpose(inter), H264DeblockingGrid.Transpose(residual), vertical);
+            uint horizontalMotion = FillAdaptiveMasks(top, topFirst, field, false, edgeStep, stationary,
+                inter, residual, horizontal);
+            uint motion = verticalMotion | horizontalMotion;
+            if (motion == 0)
             {
-                FillStationaryBorder(current, left, first, first - 4, field, true, vertical);
-                FillStationaryBorder(current, top, first, first - (field ? 8 : 4) * stride, field, false, horizontal);
                 return;
             }
-            uint inter = ReadInterMask(first);
-            uint residual = inter == 0 ? 0 : ReadResidualMask(current, first);
-            // The mode grid stores the two fields in consecutive logical macroblock rows.
-            FillAdaptiveMasks(current, left, first, first - 4, field, true, edgeStep,
-                H264DeblockingGrid.Transpose(inter), H264DeblockingGrid.Transpose(residual), vertical);
-            FillAdaptiveMasks(current, top, first, first - (field ? 8 : 4) * stride, field, false,
-                edgeStep, inter, residual, horizontal);
+
+            H264PictureReferences? slice = CapturedReferences(current);
+            bool uniform = stationary || ((motion & ~BorderEdge) != 0 && IsUniformPrediction(first));
+            if (uniform)
+            {
+                verticalMotion &= BorderEdge;
+                horizontalMotion &= BorderEdge;
+                if ((verticalMotion | horizontalMotion) == 0)
+                {
+                    // Without a border comparison the shared references still need validation.
+                    _ = AdaptivePredictionStrength(first, first, current, current, field, slice, slice);
+                    return;
+                }
+            }
+            if (verticalMotion != 0)
+            {
+                FillAdaptiveMotion(current, left, first, leftFirst, field, true, verticalMotion, uniform, slice, vertical);
+            }
+            if (horizontalMotion != 0)
+            {
+                FillAdaptiveMotion(current, top, first, topFirst, field, false, horizontalMotion, uniform, slice, horizontal);
+            }
         }
 
-        private readonly void FillStationaryBorder(int current, int previous, int first, int previousFirst,
-            bool field, bool vertical, scoped Span<byte> strengths)
+        private readonly uint FillAdaptiveMasks(int previous, int previousFirst, bool field, bool vertical, int edgeStep,
+            bool stationary, uint inter, uint residual, scoped Span<byte> strengths)
         {
-            strengths.Clear();
-            if (previous < 0)
+            if (stationary && (previous < 0 || (flags[previous] & H264MacroblockFlags.StationarySkip) != 0))
             {
-                return;
+                strengths.Clear();
+                return previous < 0 ? 0 : BorderEdge;
             }
-            if ((flags[previous] & H264MacroblockFlags.StationarySkip) != 0)
-            {
-                // Even zero vectors can reference different pictures across a slice boundary.
-                int p = previousFirst + 3 * (vertical ? 1 : stride);
-                int strength = AdaptivePredictionStrength(p, first, previous, current, field,
-                    CapturedReferences(previous), CapturedReferences(current));
-                strengths[..4].Fill((byte)strength);
-                return;
-            }
-
-            FillAdaptiveMasks(current, previous, first, previousFirst, field, vertical, 4, AllEdges, 0, strengths, stationary: true);
+            uint motion = FillBoundaryMasks(previous, previousFirst, inter, residual, vertical,
+                previous < 0 ? edgeStep : 0, edgeStep, field && !vertical, strengths);
+            return stationary ? motion & BorderEdge : motion;
         }
 
         private readonly void FillScalarDirection(int current, int previous, bool field, bool vertical,
@@ -79,30 +95,19 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private readonly void FillAdaptiveMasks(int current, int previous, int first, int previousFirst, bool field,
-            bool vertical, int edgeStep, uint inter, uint residual, scoped Span<byte> strengths, bool stationary = false)
+        private readonly void FillAdaptiveMotion(int current, int previous, int first, int previousFirst, bool field,
+            bool vertical, uint motionEdges, bool uniform, H264PictureReferences? currentSlice, scoped Span<byte> strengths)
         {
-            int firstEdge = previous < 0 ? edgeStep : 0;
-            uint motionEdges = FillBoundaryMasks(previous, previousFirst, inter, residual, vertical,
-                firstEdge, edgeStep, field && !vertical, strengths);
-            if (stationary)
-            {
-                motionEdges &= BorderEdge;
-            }
-            if (motionEdges == 0)
-            {
-                return;
-            }
-            H264PictureReferences? currentSlice = CapturedReferences(current);
             H264PictureReferences? previousSlice = (motionEdges & BorderEdge) != 0 ? CapturedReferences(previous) : null;
             int offset = vertical ? 1 : stride;
-            uint interior = motionEdges & ~BorderEdge;
-            if (interior != 0 && IsUniformPrediction(first))
+            if (uniform && motionEdges == BorderEdge &&
+                ((flags[previous] & H264MacroblockFlags.StationarySkip) != 0 || IsUniformPrediction(previousFirst)))
             {
-                int position = EdgePosition(first, BitOperations.TrailingZeroCount(interior), vertical);
-                // Validate the shared references before skipping identical interior predictions.
-                _ = AdaptivePredictionStrength(position - offset, position, current, current, field, currentSlice, currentSlice);
-                motionEdges &= BorderEdge;
+                // Zero vectors may still refer to different pictures across a slice boundary.
+                int strength = AdaptivePredictionStrength(previousFirst + 3 * offset, first, previous, current,
+                    field, previousSlice, currentSlice);
+                strengths[..4].Fill((byte)strength);
+                return;
             }
             while (motionEdges != 0)
             {

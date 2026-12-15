@@ -42,3 +42,37 @@ Use the delta between consecutive clock readings, including elapsed time spent i
 - `Position` is relative to `Origin`, the earliest selected presentation start. The origin may become known only when the first frames arrive. Frames keep source timestamps, clipped to presentation and seek boundaries. Duration may be unknown until the tracks drain.
 - When `CanSeek` is true, `SeekAsync(position)` restarts decoding with the required preroll. The next advance presents the picture covering the target and audio from the first sample at or after it. Seeking to a known end stops playback. `RewindAsync()` returns to the start. With `Loop = true`, an advance reaching the end carries remaining time into the next pass and increments `LoopCount`.
 - To change soundtracks, pass an indexed, seekable audio stream index from `Streams` to `SelectAudioStreamAsync`. Pass null to mute when video is active. The video cursor and original clock stay in place. Flush any queued device audio when switching and both output queues when seeking.
+
+## Video edits between frames
+
+For an MP4 cut between two presentation timestamps, the default player shows
+the remainder of the picture covering the cut. A raw `VideoSession` returns all
+decoded frames, including preroll. To start both APIs with the first picture
+whose timestamp falls inside the edit, use the same input option.
+
+```csharp
+MediaOpenOptions inputOptions = new() { AlignVideoToFirstFrame = true };
+await using PlaybackSession player = await engine.OpenPlaybackAsync(input, inputOptions: inputOptions);
+```
+
+For direct reads, pass `inputOptions` to `engine.OpenVideoAsync(input, inputOptions)`.
+With an existing index, pass the option when opening the container. Use
+`Mp4TimestampMode.LinearMovie` on the MP4 reader to place both tracks on the
+movie clock.
+
+The selection uses the original start-inclusive, end-exclusive interval.
+The first included picture moves to the declared start, and all later pictures
+move by the same amount. Initial track delays and the spacing of variable-rate
+frames are preserved. Audio keeps its own timing. Seeking uses the adjusted video
+clock. For frame-only H.264 in MP4 with an `avc1` sample entry, the first seek
+uses the packet index to determine the shift without decoding the opening group.
+When packets can represent separate fields or change configuration in-band,
+the decoder supplies the first picture instead. Indexed video still requires
+a validated restart point for preroll. An edit
+with no included picture produces no video. The option leaves packet timestamps
+and tracks without a declared presentation interval unchanged.
+
+After a seek, `ReadFrameAtOrAfterAsync` and clocked playback can skip reconstruction
+of non-reference H.264 B pictures whose indexed display intervals end by the
+requested time. Playback retains the picture covering that time. Calling
+`ReadFrameAsync` directly after the seek still returns available preroll.

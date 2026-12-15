@@ -19,6 +19,14 @@ namespace Mediana.Codecs.H264
                 2 => picture.LumaMacroblockBytes + picture.ChromaMacroblockBytes,
                 _ => throw new ArgumentOutOfRangeException(nameof(plane))
             };
+            if (width == 16 && height == 16 && ((x | y) & 15) == 0)
+            {
+                rows = plane == 0 ? 16 : picture.ChromaMacroblockHeight;
+                stride = 16 / picture.HorizontalScale(plane) * picture.SampleBytes;
+                rowBytes = stride;
+                destination = prediction.Slice(planeOffset, plane == 0 ? picture.LumaMacroblockBytes : picture.ChromaMacroblockBytes);
+                return;
+            }
             int horizontalScale = picture.HorizontalScale(plane);
             int verticalScale = picture.VerticalScale(plane);
             stride = 16 / horizontalScale * picture.SampleBytes;

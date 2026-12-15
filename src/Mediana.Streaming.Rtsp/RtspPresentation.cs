@@ -13,7 +13,8 @@ namespace Mediana.Streaming.Rtsp
             [
                 new RtpAudioDepacketizerFactory(), new RtpAacDepacketizerFactory(),
                 new RtpH264DepacketizerFactory(), new RtpHevcDepacketizerFactory(),
-                new RtpJpegDepacketizerFactory(), new RtpVp8DepacketizerFactory(), new RtpVp9DepacketizerFactory()
+                new RtpJpegDepacketizerFactory(), new RtpVp8DepacketizerFactory(), new RtpVp9DepacketizerFactory(),
+                new RtpAv1DepacketizerFactory()
             ];
 
         public static void ValidateAddress(Uri address)
@@ -48,6 +49,10 @@ namespace Mediana.Streaming.Rtsp
                 }
                 foreach (RtpPayloadDescription payload in track.GetMappings())
                 {
+                    if (payload.Encoding.Equals("rtx", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     IRtpDepacketizer? depacketizer = CreateDepacketizer(options.Depacketizers, payload, track.Index, allocator)
                         ?? CreateDepacketizer(builtInDepacketizers, payload, track.Index, allocator);
                     if (depacketizer is null)
@@ -58,7 +63,9 @@ namespace Mediana.Streaming.Rtsp
                     try
                     {
                         Uri uri = Resolve(basis, track.Control, server);
-                        tracks.Add(new(uri, new RtpTrackReceiver(payload.PayloadType, depacketizer)));
+                        tracks.Add(new(uri, new RtpTrackReceiver(payload.PayloadType, depacketizer), payload.ClockRate,
+                            track.Profile, track.CreateFeedback(payload, options),
+                            track.CreateTransportFeedback(payload.PayloadType, options, allocator)));
                         added = true;
                     }
                     finally

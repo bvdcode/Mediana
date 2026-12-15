@@ -7,6 +7,29 @@ namespace Mediana.Tests
 {
     public class H264CabacDecoderTests
     {
+        [Fact]
+        public void PackedDecisionsMatchEveryNormalizedRangeAndBothTransitions()
+        {
+            for (int packed = 0; packed < 128; packed++)
+            {
+                H264CabacContext context = new((byte)packed);
+                ulong decision = H264CabacDecisionTable.Read(packed);
+                Assert.Equal(context.NextMostProbable().Packed, H264CabacDecisionTable.Next(decision, 0).Packed);
+                Assert.Equal(context.NextLeastProbable().Packed, H264CabacDecisionTable.Next(decision, -1).Packed);
+                for (int range = 256; range <= 510; range++)
+                {
+                    int width = H264CabacTables.LpsRange(context.State, range);
+                    Assert.Equal(width, H264CabacDecisionTable.LeastRange(decision, range));
+                    int shift = 0;
+                    while ((width << shift) < 256)
+                    {
+                        shift++;
+                    }
+                    Assert.Equal(shift, H264CabacDecisionTable.LeastShift(decision, range));
+                }
+            }
+        }
+
         [Theory]
         [InlineData(4)]
         [InlineData(16)]

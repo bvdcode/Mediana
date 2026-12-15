@@ -27,6 +27,6 @@
 | <a id="m2ts"></a>`m2ts` | MPEG-TS — 192-byte source packets | .m2ts .mts | R □ · W □ | B | [mpeg-systems](sources.md#mpeg-systems), [discovery](sources.md#discovery) | — |
 | <a id="mpeg-ts-204"></a>`mpeg-ts-204` | MPEG-TS — 204-byte protected packets | .ts | R □ · W □ | C | [mpeg-systems](sources.md#mpeg-systems) | — |
 | <a id="mpeg-ps"></a>`mpeg-ps` | MPEG Program Stream — MPEG-1 / MPEG-2 systems | .mpg .mpeg .vob | R ◐ · W □ | B | Indexes MPEG-1/2 pictures and Layer II audio frames for seeking and transcoding. Other mapped streams expose PES payloads. [mpeg-systems](sources.md#mpeg-systems) | [MPEG-1, MPEG-2 and MPEG-4 Visual decoding performance (3)](../performance/video-mpeg.md#mpeg2-decode-video) |
-| <a id="mxf-op1a"></a>`mxf-op1a` | MXF — OP1a interleaved essence | .mxf | R □ · W □ | B | Essence mappings require their own codec and metadata fixtures. [mxf](sources.md#mxf) | — |
-| <a id="mxf-opatom"></a>`mxf-opatom` | MXF — OP-Atom essence | .mxf | R □ · W □ | C | [mxf](sources.md#mxf) | — |
+| <a id="mxf-op1a"></a>`mxf-op1a` | MXF — OP1a interleaved essence | .mxf | R ◐ · W □ | B | Essence mappings require their own codec and metadata fixtures. [mxf](sources.md#mxf) | — |
+| <a id="mxf-opatom"></a>`mxf-opatom` | MXF — OP-Atom essence | .mxf | R ◐ · W □ | C | [mxf](sources.md#mxf) | — |
 | <a id="gxf"></a>`gxf` | GXF — Broadcast exchange | .gxf | R □ · W □ | C | [discovery](sources.md#discovery) | — |

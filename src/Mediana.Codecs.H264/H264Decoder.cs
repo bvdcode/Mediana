@@ -33,6 +33,8 @@ namespace Mediana.Codecs.H264
         private bool disposed;
         private int busy;
 
+        public bool HasOneFramePerPacket { get; init; }
+
         int IIndexedVideoOpeningDecoder.OpeningLookaheadPackets => frames.HasReady ? 0 : frames.OpeningLookaheadPackets;
 
         void IIndexedVideoOpeningDecoder.ReleaseOpeningFrame() => frames.ReleaseOpeningFrame();

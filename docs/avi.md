@@ -145,9 +145,11 @@ either representation through the same media engine.
 Opening reads the AVC configuration and the first slice header of each indexed
 video chunk to establish presentation order. Nearby headers share a bounded
 read-ahead window. Distant headers are read without fetching the intervening
-compressed payload. One frame picture per chunk is supported. The AVI sample clock supplies display intervals, while H.264 picture
-order assigns those intervals to individual pictures. AVI packet clocks remain
-available in decode order. Keyframe selection uses IDR pictures validated
+compressed payload. One frame picture per chunk is supported. H.264 picture order
+assigns the AVI display intervals to individual pictures. The reader moves DTS
+earlier by the largest positive difference between a picture's decode and display
+slots. Presentation timestamps and decode intervals are preserved. Full remuxing
+interleaves the indexed tracks by DTS. Keyframe selection uses IDR pictures validated
 against opening SPS/PPS and parameter sets carried by the restart packet.
 The indexed source supports elapsed previews and on-demand HLS transcoding.
 For a selected random access candidate, length prefixes let the inspector skip

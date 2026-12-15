@@ -7,19 +7,29 @@ namespace Mediana.Codecs.H264
 {
     internal class H264RateController(H264RateControlOptions options, TimeBase timeBase, int initialQuantizer)
     {
-        private readonly H264BitCredit credit = new(options.BitRate, options.BufferBits, timeBase);
+        private readonly H264BitCredit credit = new(options.BitRate, options.GetBufferBits(options.BitRate), timeBase);
         private readonly int initial = initialQuantizer;
         private long intraCost;
         private long interCost;
         private int intraQuantizer = initialQuantizer;
         private int interQuantizer = initialQuantizer;
 
+        public int BitRate => credit.BitRate;
+
+        public void SetBitRate(int bitsPerSecond)
+        {
+            if (bitsPerSecond != BitRate)
+            {
+                credit.ChangeRate(bitsPerSecond, options.GetBufferBits(bitsPerSecond));
+            }
+        }
+
         public H264FrameRateBudget Prepare(MediaTimestamp timestamp, long duration, bool keyFrame)
         {
             Int128 available = credit.Available(timestamp.Value);
             Int128 capacity = credit.Capacity;
             int maximumBytes = (int)(available / timeBase.Denominator / 8);
-            Int128 nominal = Int128.Min(capacity, (Int128)options.BitRate * duration * timeBase.Numerator);
+            Int128 nominal = Int128.Min(capacity, (Int128)BitRate * duration * timeBase.Numerator);
             Int128 spending = nominal + (available - capacity / 2) * nominal / capacity;
             if (keyFrame)
             {
@@ -63,6 +73,7 @@ namespace Mediana.Codecs.H264
 
         public void Reset()
         {
+            SetBitRate(options.BitRate);
             credit.Reset();
             intraCost = 0;
             interCost = 0;

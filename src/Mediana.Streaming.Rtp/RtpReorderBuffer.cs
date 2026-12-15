@@ -15,6 +15,7 @@ namespace Mediana.Streaming.Rtp
         private readonly TimeSpan delay;
         private readonly MediaBufferAllocator allocator;
         private readonly TimeProvider clock;
+        private ushort furthestQueued;
         private bool draining;
         private bool disposed;
 
@@ -37,6 +38,9 @@ namespace Mediana.Streaming.Rtp
             this.clock = clock;
         }
 
+        /// <summary>Identifies the source even while the first packet waits for an earlier sequence.</summary>
+        public uint? SynchronizationSource => receiver.SynchronizationSource ?? arrivals.First?.Value.Packet.SynchronizationSource;
+
         public bool Push(RtpPacket packet)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -44,7 +48,8 @@ namespace Mediana.Streaming.Rtp
             {
                 throw new InvalidOperationException("RTP input is complete.");
             }
-            if (!receiver.Accepts(packet) || (queued.Count != 0 && queued.ContainsKey(packet.Sequence)))
+            if (!receiver.Accepts(packet) || (queued.Count != 0 &&
+                (SynchronizationSource != packet.SynchronizationSource || queued.ContainsKey(packet.Sequence))))
             {
                 return false;
             }
@@ -74,6 +79,10 @@ namespace Mediana.Streaming.Rtp
                 LinkedListNode<RtpBufferedPacket> node = new(new(copy, saved, arrival));
                 queued.Add(packet.Sequence, node);
                 arrivals.AddLast(node);
+                if (queued.Count == 1 || unchecked((short)(packet.Sequence - furthestQueued)) > 0)
+                {
+                    furthestQueued = packet.Sequence;
+                }
                 added = true;
                 return false;
             }
@@ -84,6 +93,63 @@ namespace Mediana.Streaming.Rtp
                     saved.Dispose();
                 }
             }
+        }
+
+        /// <summary>Checks whether a sequence can still repair a gap before a buffered datagram.</summary>
+        public bool IsMissing(ushort sequence)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return TryGetRepairWindow(out ushort expected, out _) &&
+                unchecked((ushort)(sequence - expected)) < unchecked((ushort)(furthestQueued - expected)) &&
+                !queued.ContainsKey(sequence);
+        }
+
+        private bool TryGetRepairWindow(out ushort expected, out long now)
+        {
+            expected = default;
+            now = default;
+            if (draining || arrivals.First is not { } oldest || receiver.ExpectedSequence is not ushort next)
+            {
+                return false;
+            }
+            expected = next;
+            now = clock.GetTimestamp();
+            return clock.GetElapsedTime(oldest.Value.Arrival, now) < delay;
+        }
+
+        /// <summary>Fills the destination with the earliest missing sequences before queued packets
+        /// that have waited at least minimumAge. A late original or repair removes its sequence from the next snapshot.</summary>
+        public int GetPendingNacks(Span<RtcpNack> destination, TimeSpan minimumAge = default)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfLessThan(minimumAge, TimeSpan.Zero);
+            if (destination.IsEmpty || !TryGetRepairWindow(out ushort expected, out long now))
+            {
+                return 0;
+            }
+            int furthest = unchecked((ushort)(furthestQueued - expected));
+            if (minimumAge > TimeSpan.Zero)
+            {
+                furthest = 0;
+                foreach (RtpBufferedPacket buffered in arrivals)
+                {
+                    if (clock.GetElapsedTime(buffered.Arrival, now) < minimumAge)
+                    {
+                        break;
+                    }
+                    furthest = Math.Max(furthest, unchecked((ushort)(buffered.Packet.Sequence - expected)));
+                }
+            }
+            int count = 0;
+            for (int i = 0; i < furthest; i++)
+            {
+                ushort sequence = unchecked((ushort)(expected + i));
+                if (!queued.ContainsKey(sequence) && !RtcpNack.TryAppend(sequence, destination, ref count))
+                {
+                    break;
+                }
+            }
+            return count;
         }
 
         public TimeSpan? TimeUntilReady()

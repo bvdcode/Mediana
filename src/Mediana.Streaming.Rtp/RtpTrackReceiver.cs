@@ -15,6 +15,7 @@ namespace Mediana.Streaming.Rtp
         private uint? lastTimestamp;
         private ushort? lastSequence;
         private long position;
+        private long origin = -1;
         private bool completed;
         private bool disposed;
 
@@ -29,6 +30,16 @@ namespace Mediana.Streaming.Rtp
         public EncodedStreamInfo Stream => depacketizer.Stream;
         public uint? SynchronizationSource => sender;
         public ushort? ExpectedSequence => lastSequence is ushort last ? unchecked((ushort)(last + 1)) : null;
+
+        /// <summary>RTP clock value corresponding to media time zero, once signalled or received.</summary>
+        public uint? TimestampOrigin
+        {
+            get
+            {
+                long value = Volatile.Read(ref origin);
+                return value < 0 ? null : (uint)value;
+            }
+        }
 
         public bool Accepts(RtpPacket packet) => packet.PayloadType == payloadType &&
             (sender is not uint source || source == packet.SynchronizationSource);
@@ -46,7 +57,11 @@ namespace Mediana.Streaming.Rtp
             {
                 throw new InvalidOperationException("RTP media has already started.");
             }
-            lastTimestamp = timestamp ?? lastTimestamp;
+            if (timestamp is uint ticks)
+            {
+                lastTimestamp = ticks;
+                Volatile.Write(ref origin, ticks);
+            }
             if (sequence is ushort firstSequence)
             {
                 lastSequence = unchecked((ushort)(firstSequence - 1));
@@ -72,6 +87,10 @@ namespace Mediana.Streaming.Rtp
             }
             long next = lastTimestamp is uint last ? checked(position + unchecked((int)(packet.Timestamp - last))) : 0;
             depacketizer.Push(packet, new MediaTimestamp(next, Stream.TimeBase), steps - 1);
+            if (lastTimestamp is null)
+            {
+                Volatile.Write(ref origin, packet.Timestamp);
+            }
             sender = packet.SynchronizationSource;
             position = next;
             lastSequence = packet.Sequence;

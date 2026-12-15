@@ -30,8 +30,7 @@ namespace Mediana
                 if (continuation is null) { input.Resources.Own(pipeline); }
                 else { continuation.Decoder = pipeline; }
                 if (input.Selection is MediaTimeRange requested) { await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false); }
-                if (request.DiscardUnusedPreroll && input.Reader is IIndexedPresentationTimingReader &&
-                    selection is MediaTimeRange presentationRange)
+                if (request.DiscardUnusedPreroll && selection is MediaTimeRange presentationRange)
                 {
                     pipeline.SetVideoPresentationStart(presentationRange.Start);
                 }

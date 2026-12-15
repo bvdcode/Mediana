@@ -11,7 +11,8 @@ namespace Mediana.Containers.Avi
 {
     /// <summary>Indexed RIFF/AVI and OpenDML reader. Borrows the source and allocator.
     /// Packet access validates the addressed chunk before publishing its payload.</summary>
-    public partial class AviReader : IIndexedPacketTimingReader, IIndexedPresentationTimingReader, IIndexedPacketRangeReader
+    public partial class AviReader : IIndexedPacketTimingReader, IIndexedPresentationTimingReader, IIndexedPacketRangeReader,
+        IIndexedDecodeTimingReader
     {
         private const uint Riff = 0x46464952;
         private const uint List = 0x5453494c;
@@ -77,11 +78,22 @@ namespace Mediana.Containers.Avi
             cancellationToken.ThrowIfCancellationRequested();
             AviTrack track = Track(streamIndex);
             AviPacketEntry entry = track.Packets[packetIndex];
-            MediaTimestamp time = new(entry.Time, track.Stream.TimeBase);
+            MediaTimestamp time = DecodeTime(track, entry);
             MediaTimestamp? presentation = entry.PresentationTime is long ticks ? new(ticks, track.PresentationClock) : null;
             if (track.PresentsInPacketOrder) { presentation = time; }
             return new(presentation, time, new(entry.Duration, track.Stream.TimeBase), entry.KeyFrame);
         }
+
+        public MediaTimestamp? GetDecodeTime(int streamIndex, long packetIndex, CancellationToken cancellationToken = default)
+        {
+            EnsureReadable();
+            cancellationToken.ThrowIfCancellationRequested();
+            AviTrack track = Track(streamIndex);
+            return DecodeTime(track, track.Packets[packetIndex]);
+        }
+
+        private static MediaTimestamp DecodeTime(AviTrack track, AviPacketEntry entry) =>
+            new(checked(entry.Time - track.DecodeTimeLead), track.Stream.TimeBase);
 
         public MediaDuration? GetPresentationDuration(int streamIndex, long packetIndex, CancellationToken cancellationToken = default)
         {

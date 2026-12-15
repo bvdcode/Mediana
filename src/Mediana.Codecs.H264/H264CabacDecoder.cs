@@ -78,20 +78,30 @@ namespace Mediana.Codecs.H264
         private static bool ReadActiveBin(ref H264BitReader bits, ref int range, ref ulong distance,
             ref H264CabacContext context)
         {
+            bool value = SelectInterval(range, distance, ref context, out int selected, out ulong remaining, out int shift);
+            range = selected << shift;
+            distance = remaining << shift;
+            RefillIfNeeded(ref bits, range, ref distance);
+            return value;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool SelectInterval(int range, ulong distance, ref H264CabacContext context,
+            out int selected, out ulong remaining, out int shift)
+        {
             int packed = context.Packed;
-            uint decision = H264CabacDecisionTable.Read(packed, range);
-            int lpsRange = (byte)decision;
+            ulong decision = H264CabacDecisionTable.Read(packed);
+            int lpsRange = H264CabacDecisionTable.LeastRange(decision, range);
             ulong lpsWidth = (ulong)lpsRange << FractionBits;
             int mpsRange = range - lpsRange;
             long lpsMask = unchecked((long)(distance - 1 - lpsWidth)) >> 63;
             // The normative MPS interval is at least 128, so it needs at most one shift.
             int mpsShift = 1 ^ (mpsRange >> 8);
-            int lpsShift = (int)(decision >> 24);
-            int shift = mpsShift + ((int)lpsMask & (lpsShift - mpsShift));
-            context = new((byte)(decision >> (8 + ((int)lpsMask & 8))));
-            range = ((mpsRange & ~(int)lpsMask) | (lpsRange & (int)lpsMask)) << shift;
-            distance = (distance - (lpsWidth & ~(ulong)lpsMask)) << shift;
-            RefillIfNeeded(ref bits, range, ref distance);
+            int lpsShift = H264CabacDecisionTable.LeastShift(decision, range);
+            shift = (mpsShift & ~(int)lpsMask) | (lpsShift & (int)lpsMask);
+            context = H264CabacDecisionTable.Next(decision, (int)lpsMask);
+            selected = (mpsRange & ~(int)lpsMask) | (lpsRange & (int)lpsMask);
+            remaining = distance - (lpsWidth & ~(ulong)lpsMask);
             return ((packed ^ lpsMask) & 1) != 0;
         }
 

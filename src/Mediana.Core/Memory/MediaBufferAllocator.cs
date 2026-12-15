@@ -140,8 +140,9 @@ namespace Mediana.Core.Memory
             }
         }
 
-        private void Reserve(int length)
+        internal void Reserve(int length)
         {
+            ArgumentOutOfRangeException.ThrowIfNegative(length);
             while (true)
             {
                 long current = AllocatedBytes;

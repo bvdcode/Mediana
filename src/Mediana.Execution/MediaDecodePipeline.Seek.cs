@@ -13,6 +13,23 @@ namespace Mediana.Execution
         public bool CanSeek => reader is IndexedPacketReader indexed &&
             (randomAccessInspector is not null || (indexed.SupportsPreroll && decoder is IPacketPrerollDecoder));
 
+        internal bool HasPendingRestart => pendingPacket is not null;
+
+        internal MediaTimestamp? FindIndexedFrameTime(MediaTimestamp start, CancellationToken token)
+        {
+            if (decoder is not IIndexedVideoOpeningDecoder { HasOneFramePerPacket: true } ||
+                reader is not IndexedPacketReader indexed)
+            {
+                return null;
+            }
+            MediaTimestamp? time = indexed.FindPacketTimeAtOrAfter(start, token);
+            if (time is MediaTimestamp found && found.CompareTo(start) < 0)
+            {
+                throw new InvalidDataException("The indexed frame time precedes the requested presentation time.");
+            }
+            return time;
+        }
+
         /// <summary>Restarts at a container candidate at or before target using codec inspection or required preroll,
         /// or at the first packet when target precedes its PTS. Preroll output is suppressed by the decoder;
         /// other frames before target remain available. Read budgets remain cumulative across seeks.</summary>

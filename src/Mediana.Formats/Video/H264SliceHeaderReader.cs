@@ -8,6 +8,17 @@ namespace Mediana.Formats.Video
         public static H264SliceHeader Read(ref H264BitReader bits, H264Configuration configuration, byte nalHeader,
             int maxReferenceOperations = int.MaxValue, H264SequenceParameterSet? auxiliarySequence = null)
         {
+            ReadCore(ref bits, configuration, nalHeader, maxReferenceOperations, auxiliarySequence, decode: true,
+                out H264SliceHeader? header);
+            return header ?? throw new InvalidOperationException("The AVC decoder requires a complete slice header.");
+        }
+
+        public static H264SliceTiming ReadTiming(ref H264BitReader bits, H264Configuration configuration, byte nalHeader) =>
+            ReadCore(ref bits, configuration, nalHeader, int.MaxValue, null, decode: false, out _);
+
+        private static H264SliceTiming ReadCore(ref H264BitReader bits, H264Configuration configuration, byte nalHeader,
+            int maxReferenceOperations, H264SequenceParameterSet? auxiliarySequence, bool decode, out H264SliceHeader? header)
+        {
             int nalType = nalHeader & 31;
             int referenceIndicator = (nalHeader >> 5) & 3;
             bool idr = nalType == 5;
@@ -89,17 +100,21 @@ namespace Mediana.Formats.Video
                     activeReferencesL1 = H264ReferenceSyntax.ReadActiveCount(ref bits, picture.DefaultReferencesL1,
                         overrideReferences, layout.IsField);
                 }
-                modifications = H264ReferenceSyntax.ReadModifications(ref bits, activeReferencesL0, layout.MaximumPictureNumber, layout.IsField);
+                modifications = H264ReferenceSyntax.ReadModifications(ref bits, activeReferencesL0,
+                    layout.MaximumPictureNumber, layout.IsField, decode);
                 if (kind == H264SliceKind.B)
                 {
-                    modificationsL1 = H264ReferenceSyntax.ReadModifications(ref bits, activeReferencesL1, layout.MaximumPictureNumber, layout.IsField);
+                    modificationsL1 = H264ReferenceSyntax.ReadModifications(ref bits, activeReferencesL1,
+                        layout.MaximumPictureNumber, layout.IsField, decode);
                 }
                 if ((kind is H264SliceKind.P or H264SliceKind.Sp && picture.WeightedPrediction)
                     || (kind == H264SliceKind.B && picture.WeightedBiPrediction == 1))
                 {
-                    (weights, weightsL1) = H264WeightTable.Read(ref bits, activeReferencesL0, activeReferencesL1, sequence.ChromaArrayType != 0);
+                    (weights, weightsL1) = H264WeightTable.Read(ref bits, activeReferencesL0, activeReferencesL1,
+                        sequence.ChromaArrayType != 0, decode);
                 }
             }
+            bool resetsReferences = false;
             bool noPriorOutput = false;
             bool longTermReference = false;
             bool adaptiveMarking = false;
@@ -116,7 +131,8 @@ namespace Mediana.Formats.Video
                     adaptiveMarking = bits.ReadFlag();
                     if (adaptiveMarking)
                     {
-                        operations = H264ReferenceSyntax.ReadMarking(ref bits, layout.MaximumPictureNumber, maxReferenceOperations, layout.IsField);
+                        operations = H264ReferenceSyntax.ReadMarking(ref bits, layout.MaximumPictureNumber, maxReferenceOperations,
+                            out resetsReferences, layout.IsField, decode);
                     }
                 }
             }
@@ -144,21 +160,15 @@ namespace Mediana.Formats.Video
                 betaOffset = bits.ReadSe(-6, 6) * 2;
             }
             int sliceGroupChangeCycle = picture.SliceGroups?.ReadChangeCycle(ref bits, sequence) ?? 0;
-            return new H264SliceHeader(sequence, picture, structure)
+            H264SliceTiming timing = new(sequence, picture, structure, idr, referenceIndicator, firstMacroblock,
+                frameNumber, orderLsb, deltaBottom, delta0, delta1, noPriorOutput, resetsReferences);
+            header = decode ? new H264SliceHeader(timing)
             {
                 Kind = kind,
                 AllSlicesSameKind = sliceType >= 5,
-                IsIdr = idr,
-                ReferenceIndicator = referenceIndicator,
                 ColourPlaneId = colourPlaneId,
-                FirstMacroblock = firstMacroblock,
                 SliceGroupChangeCycle = sliceGroupChangeCycle,
-                FrameNumber = frameNumber,
                 IdrPictureId = idrPictureId,
-                PictureOrderLsb = orderLsb,
-                DeltaPictureOrderBottom = deltaBottom,
-                DeltaPictureOrder0 = delta0,
-                DeltaPictureOrder1 = delta1,
                 DirectSpatialMotionPrediction = directSpatialMotionPrediction,
                 ActiveReferencesL0 = activeReferencesL0,
                 ActiveReferencesL1 = activeReferencesL1,
@@ -166,7 +176,6 @@ namespace Mediana.Formats.Video
                 ReferenceModificationsL1 = modificationsL1,
                 Weights = weights,
                 WeightsL1 = weightsL1,
-                NoOutputOfPriorPictures = noPriorOutput,
                 LongTermReference = longTermReference,
                 AdaptiveMarking = adaptiveMarking,
                 MemoryOperations = operations,
@@ -177,7 +186,8 @@ namespace Mediana.Formats.Video
                 DeblockingIdc = disableDeblocking,
                 AlphaOffset = alphaOffset,
                 BetaOffset = betaOffset
-            };
+            } : null;
+            return timing;
         }
 
         private static (int Lsb, int DeltaBottom, int Delta0, int Delta1) ReadPictureOrder(ref H264BitReader bits,

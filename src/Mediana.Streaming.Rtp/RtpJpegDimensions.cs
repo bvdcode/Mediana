@@ -7,6 +7,21 @@ namespace Mediana.Streaming.Rtp
 {
     internal static class RtpJpegDimensions
     {
+        public static (int Width, int Height) Resolve(RtpJpegFrameHeader frame, (int Width, int Height)? extension,
+            int? declaredWidth, int? declaredHeight)
+        {
+            int width = extension?.Width ?? declaredWidth ?? 0;
+            int height = extension?.Height ?? declaredHeight ?? 0;
+            if (MatchesBlocks(frame.Width, width) && MatchesBlocks(frame.Height, height))
+            {
+                return (width, height);
+            }
+            return (frame.Width == 0 ? width : frame.Width, frame.Height == 0 ? height : frame.Height);
+        }
+
+        private static bool MatchesBlocks(int padded, int exact) =>
+            exact > 0 && (padded == 0 || padded - exact is >= 0 and < 8);
+
         public static (int Width, int Height)? Read(RtpPacket packet)
         {
             if (packet.HeaderExtensionProfile is not (0xffd8 or 0xffff))

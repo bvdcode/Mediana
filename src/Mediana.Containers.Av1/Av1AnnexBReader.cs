@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Memory;
+using Mediana.Formats.Video;
 using Mediana.IO;
 
 namespace Mediana.Containers.Av1
@@ -52,12 +53,12 @@ namespace Mediana.Containers.Av1
             {
                 ReadOnlySpan<byte> prefix = Prefix;
                 int buffered = prefix.Length;
-                if (Av1ObuFraming.TryReadLength(ref prefix, out int length))
+                if (Av1ObuSize.TryReadLength(ref prefix, out int length))
                 {
                     Advance(buffered - prefix.Length);
                     return length;
                 }
-                if (buffered >= Av1ObuFraming.MaximumLengthBytes)
+                if (buffered >= Av1ObuSize.MaximumBytes)
                 {
                     throw new InvalidDataException("The AV1 Annex B temporal unit length is invalid.");
                 }

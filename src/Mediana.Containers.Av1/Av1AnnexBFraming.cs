@@ -9,13 +9,13 @@ namespace Mediana.Containers.Av1
     {
         internal static bool HasOpeningSequence(ReadOnlySpan<byte> prefix)
         {
-            if (!Av1ObuFraming.TryReadLength(ref prefix, out int temporalBytes) || temporalBytes == 0)
+            if (!Av1ObuSize.TryReadLength(ref prefix, out int temporalBytes) || temporalBytes == 0)
             {
                 return false;
             }
             prefix = prefix[..Math.Min(prefix.Length, temporalBytes)];
             int before = prefix.Length;
-            if (!Av1ObuFraming.TryReadLength(ref prefix, out int frameBytes) || frameBytes > temporalBytes - (before - prefix.Length))
+            if (!Av1ObuSize.TryReadLength(ref prefix, out int frameBytes) || frameBytes > temporalBytes - (before - prefix.Length))
             {
                 return false;
             }
@@ -67,7 +67,7 @@ namespace Mediana.Containers.Av1
                         if (firstPacketBytes == 0) { firstPacketBytes = written; }
                     }
                     frameStart = false;
-                    written += WriteSizedObu(obu, payload, temporalUnit[written..]);
+                    written += Av1ObuSize.WriteSizedObu(obu, payload, temporalUnit[written..]);
                 }
             }
             return written;
@@ -98,7 +98,7 @@ namespace Mediana.Containers.Av1
         private static bool TryTakeObu(ref ReadOnlySpan<byte> input, out ReadOnlySpan<byte> obu)
         {
             obu = default;
-            if (!Av1ObuFraming.TryReadLength(ref input, out int length) || length == 0 || length > input.Length)
+            if (!Av1ObuSize.TryReadLength(ref input, out int length) || length == 0 || length > input.Length)
             {
                 return false;
             }
@@ -120,36 +120,7 @@ namespace Mediana.Containers.Av1
             int headerBytes = (obu[0] & 4) == 0 ? 1 : 2;
             if (obu.Length < headerBytes || headerBytes == 2 && (obu[1] & 7) != 0) { return false; }
             payload = obu[headerBytes..];
-            return (obu[0] & 2) == 0 || (Av1ObuFraming.TryReadLength(ref payload, out int length) && length == payload.Length);
-        }
-
-        private static int WriteSizedObu(ReadOnlySpan<byte> obu, ReadOnlySpan<byte> payload, Span<byte> destination)
-        {
-            byte header = obu[0];
-            if ((header & 2) != 0)
-            {
-                obu.CopyTo(destination);
-                return obu.Length;
-            }
-            int headerBytes = (header & 4) == 0 ? 1 : 2;
-            byte extension = headerBytes == 2 ? obu[1] : (byte)0;
-            Span<byte> length = stackalloc byte[5];
-            int size = payload.Length;
-            int lengthBytes = 0;
-            do
-            {
-                byte part = (byte)(size & 127);
-                size >>= 7;
-                length[lengthBytes++] = size == 0 ? part : (byte)(part | 128);
-            }
-            while (size != 0);
-            int prefixBytes = headerBytes + lengthBytes;
-            // Move the payload before writing the header because input and output overlap.
-            payload.CopyTo(destination[prefixBytes..]);
-            destination[0] = (byte)(header | 2);
-            if (headerBytes == 2) { destination[1] = extension; }
-            length[..lengthBytes].CopyTo(destination[headerBytes..]);
-            return prefixBytes + payload.Length;
+            return (obu[0] & 2) == 0 || (Av1ObuSize.TryReadLength(ref payload, out int length) && length == payload.Length);
         }
     }
 }

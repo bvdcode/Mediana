@@ -10,7 +10,17 @@ namespace Mediana.Codecs.H264
         private Int128 credit = (Int128)capacityBits * timeBase.Denominator;
         private long? previous;
 
-        public Int128 Capacity { get; } = (Int128)capacityBits * timeBase.Denominator;
+        public int BitRate { get; private set; } = bitRate;
+        public Int128 Capacity { get; private set; } = (Int128)capacityBits * timeBase.Denominator;
+
+        /// <summary>Keep the same fraction of the buffer available, including fractional refill.</summary>
+        public void ChangeRate(int bitsPerSecond, int bufferBits)
+        {
+            Int128 capacity = (Int128)bufferBits * timeBase.Denominator;
+            credit = credit * capacity / Capacity;
+            Capacity = capacity;
+            BitRate = bitsPerSecond;
+        }
 
         /// <summary>Available bits multiplied by the clock denominator, retaining fractional refill.</summary>
         public Int128 Available(long timestamp)
@@ -24,7 +34,7 @@ namespace Mediana.Codecs.H264
             {
                 throw new ArgumentOutOfRangeException(nameof(timestamp), "A bit budget cannot move backwards in time.");
             }
-            return Int128.Min(Capacity, credit + elapsed * timeBase.Numerator * bitRate);
+            return Int128.Min(Capacity, credit + elapsed * timeBase.Numerator * BitRate);
         }
 
         public void Commit(long timestamp, int bytes)

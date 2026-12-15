@@ -106,6 +106,51 @@ namespace Mediana.Tests
             }
         }
 
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(1, true)]
+        [InlineData(2, false)]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        [InlineData(3, true)]
+        public void MixedChromaEdgesCheckAllContributingModes(int chroma, bool field)
+        {
+            H264SequenceParameterSet sequence = new()
+            {
+                WidthInMbs = 2,
+                HeightInMapUnits = 1,
+                MbAdaptiveFrameField = true,
+                ChromaFormat = chroma
+            };
+            using H264Picture picture = new(sequence, new MediaBufferAllocator(65536), H264SliceKind.P);
+            picture.Grid.SetFieldPair(0, !field);
+            picture.Grid.SetFieldPair(2, field);
+            picture.Modes.Clear();
+            int width = 16 / picture.HorizontalScale(1);
+            int height = picture.ChromaMacroblockHeight;
+            for (int parity = 0; parity < 2; parity++)
+            {
+                H264MappedIntraEdges edges = new(picture, 1, width, parity * height, true);
+                for (int start = 0; start < height; start++)
+                {
+                    int contributing = 0;
+                    for (int row = start; row < height; row++)
+                    {
+                        int physical = field ? 2 * row + parity : row + parity * height;
+                        H264NeighbourLocation source = picture.Grid.SampleLocation(width - 1, physical, width, height)!.Value;
+                        contributing |= 1 << (source.Address * 4 + source.Y * 4 / height);
+                        for (int mode = 0; mode < 8; mode++)
+                        {
+                            int block = picture.BlockIndex(0, 15, mode * 4);
+                            picture.Modes[block] = H264Picture.InterMode;
+                            Assert.Equal((contributing & (1 << mode)) == 0, edges.CanRead(-1, start, row - start + 1));
+                            picture.Modes[block] = 0;
+                        }
+                    }
+                }
+            }
+        }
+
         [Fact]
         public void PredictedFirstTraversalPreservesScalarMinimumAndEveryTie()
         {

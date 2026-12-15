@@ -26,7 +26,11 @@ namespace Mediana.Codecs.H264
 
         public H264MotionSample NeighbourMotionAt(H264ReferenceList list, int currentX, int currentY, int x, int y)
         {
-            H264MotionLocation location = LocateMotion(currentX, currentY, x, y);
+            return NeighbourMotionAt(list, LocateMotion(currentX, currentY, x, y));
+        }
+
+        internal H264MotionSample NeighbourMotionAt(H264ReferenceList list, H264MotionLocation location)
+        {
             int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
             return location.Scale(ReadMotion(MotionStorage(list), index));
         }
@@ -54,13 +58,13 @@ namespace Mediana.Codecs.H264
             {
                 return new(x, y, field, field);
             }
-            if (Grid.Neighbour(current, localX, localY, 16, 16, FirstMacroblock, field, SliceOwners)
+            if (Grid.Neighbour(current, localX, localY, 16, 16, FirstMacroblock, field, SliceOwners, out bool neighbourField)
                 is not H264NeighbourLocation neighbour)
             {
                 return H264MotionLocation.Unavailable;
             }
-            (int originX, int originY) = Grid.Position(neighbour.Address);
-            return new(originX + neighbour.X, originY + neighbour.Y, field, Grid.IsField(neighbour.Address));
+            int row = Grid.NeighbourRowOffset(current, neighbour.Address, localX >> 4);
+            return new(x, (currentY & ~15) + 16 * row + neighbour.Y, field, neighbourField);
         }
 
         internal H264RasterMotion ReadRasterMotion()

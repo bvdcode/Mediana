@@ -1,4 +1,4 @@
-# Live camera input
+# Live media
 
 ## Motion JPEG over HTTP
 
@@ -58,6 +58,243 @@ of asynchronous reads for timeouts to interrupt stalled input.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
 
+## RTCP reports and sender clocks
+
+`RtspReader` tracks each selected RTP source and sends compound receiver
+reports over the negotiated RTCP port or interleaved channel. The reports
+use a random canonical name shared by tracks in one presentation. Set
+`RtspReaderOptions.SendReceiverReports` to `false` for passive reception.
+Local statistics and incoming sender reports remain available in that mode.
+
+```csharp
+using Mediana.Core;
+using Mediana.Streaming.Rtsp;
+
+await using RtspReader reader = await RtspReader.OpenAsync(address, allocator,
+    cancellationToken: cancellationToken);
+while (await reader.ReadPacketAsync(cancellationToken) is MediaPacket packet)
+{
+    using (packet)
+    {
+        if (reader.GetReceptionInfo(packet.StreamIndex) is { } info &&
+            packet.PresentationTime is { } pts &&
+            info.TryGetNtpTimestamp(pts, out ulong ntp))
+        {
+            ObserveClock(packet.StreamIndex, info.CanonicalName, ntp, info.Reception);
+        }
+        Consume(packet);
+    }
+}
+```
+
+A snapshot leaves the reporting interval open. The cumulative loss counter
+includes duplicates and late arrivals, so it can be negative. Jitter measures
+the variation in arrival times at the reader in RTP clock ticks, before UDP
+reordering. A sender report associates one RTP timestamp with the sender's
+64-bit NTP clock (32 bits of seconds and 32 fractional bits). With a common
+sender clock, audio and video can be compared even when their RTP rates and
+origins differ. Use timestamps within half a wrap of the latest report.
+A missing or zero reference clock makes `TryGetNtpTimestamp` return false.
+Packet timestamps and playback scheduling remain unchanged.
+
+For direct RTP use, call `RtcpReceptionStatistics.RecordPacket` for each
+arrival from the selected SSRC in arrival order, including duplicates.
+Scale the local monotonic time to the RTP clock rate. Pass matching sender
+reports to `RecordSenderReport`. At each reporting interval,
+`TryTakeReport` returns a reception block if any packets arrived.
+`RtcpPackets.WriteReceiverReport` accepts an empty span for a quiet interval.
+
+A sender can capture its emitted payload counters with
+`RtpPacketWriter.CreateSenderReport(ntpTimestamp, rtpTimestamp)`. Supply clock
+readings for the same instant. `RtcpPackets.WriteSenderReport` writes that
+report and an SDES canonical name to a caller-owned buffer. Both writers
+accept up to 31 reception blocks per report. Iterate a compound datagram
+with `RtcpPacket.TryRead`, advancing by `packet.Length` after each success.
+See [RFC 3550 sections 6.4 and 6.5](https://www.rfc-editor.org/rfc/rfc3550#section-6.4)
+and [RFC 7022](https://www.rfc-editor.org/rfc/rfc7022).
+
+## RTP loss recovery
+
+For unicast UDP, `RtspReader` requests missing packets when the server offers
+`RTP/AVPF` and Generic NACK for the selected payload type or for `*`.
+A track advertising only `nack pli` allows picture loss indications, which
+do not request individual packets. Interleaved TCP uses reliable delivery.
+
+```csharp
+await using RtspReader camera = await RtspReader.OpenAsync(address, allocator,
+    new RtspReaderOptions
+    {
+        Transport = RtspTransport.UnicastUdp,
+        UdpReorderDelay = TimeSpan.FromMilliseconds(80),
+        UdpNackDelay = TimeSpan.FromMilliseconds(10)
+    }, cancellationToken);
+```
+
+`UdpReorderDelay` bounds the wait for a late original or a repair. The first
+gap starts a timer. After `UdpNackDelay` (by default a quarter of the reorder
+window), a compound receiver report requests the gaps still visible.
+One early report replaces the next regular report. Further early feedback
+waits for a regular report. The reader continues past unresolved gaps when
+the window expires. A NACK delay at least as long as the window disables
+requests. `SendReceiverReports = false` also disables outgoing feedback.
+
+The reader accepts original packets and negotiated RTX on the same media
+port. The RTX payload mapping must specify the selected payload type in
+`apt` and match its RTP clock. An SDP `ssrc-group:FID` pair identifies the
+repair source. Without that association, a repair for an outstanding request
+establishes the RTX source. `GetReceptionInfo` reports original and RTX wire
+statistics separately in `Reception` and `Retransmission`. A repaired frame
+can therefore coexist with a nonzero loss count on the original source.
+
+### Direct RTP and RTCP
+
+- Use `RtpReorderBuffer.GetPendingNacks` for missing sequences in a reorder
+  queue or `RtcpNack.Pack` for a list in transmission order. Write a Generic
+  NACK with `RtcpFeedback.WriteNack`. Append feedback to a compound report
+  unless the session allows reduced-size RTCP.
+- Call `RtcpPacket.TryGetFeedback` on each packet in a received compound.
+  Check the negotiated feedback type and target source before acting.
+  `LostSequences` iterates the requested sequence numbers across wraparound.
+- Store sent datagrams in a per-source `RtpRetransmissionBuffer` in sending
+  order. The constructor reserves packet storage and index capacity against
+  the allocator. `Store` copies a transient datagram so the sender can reuse
+  its output buffer. For exact-length arrays that stay immutable, use
+  `ForImmutablePackets`, `StoreImmutable` and `ClaimImmutable` for direct
+  resending. A claim keeps the returned array alive independently of eviction.
+- `Write` copies the original datagram to the destination. With a separate
+  `RtpPacketWriter` for RTX, it wraps a plaintext original using the RTX
+  sequence space. Protect the new packet after wrapping when transport
+  protection is required. Both paths enforce retention, the minimum retry
+  interval and a byte budget replenished by outgoing media.
+- `WritePictureLossIndication` and `WriteFullIntraRequest` support explicit
+  picture feedback. A FIR may target multiple senders. Use the same command
+  sequence number for repeats. The caller controls the encoder response.
+
+See [RFC 4585](https://www.rfc-editor.org/rfc/rfc4585),
+[RFC 4588](https://www.rfc-editor.org/rfc/rfc4588) and
+[RFC 5104](https://www.rfc-editor.org/rfc/rfc5104#section-4.3.1).
+
+## Transport-wide arrival feedback
+
+To report packet arrivals during RTSP reads, pass these options to
+`RtspReader.OpenAsync`. The history size counts transport sequence positions,
+including gaps. The allocator reserves storage when the first extension arrives.
+
+```csharp
+RtspReaderOptions options = new()
+{
+    Transport = RtspTransport.UnicastUdp,
+    TransportFeedback = new(historyPackets: 2048, interval: TimeSpan.FromMilliseconds(100))
+};
+```
+
+Reports require `RTP/AVPF`, `a=rtcp-fb` with `transport-cc` for the selected
+payload or wildcard, and a matching `a=extmap` allowing the server to send
+the extension. The original extension uses the configured interval.
+The `transport-wide-cc-02` extension triggers a report only when the sender
+requests one. Setting `SendReceiverReports = false` disables both modes.
+
+For direct RTP, share one `RtpTransportSequenceWriter` across all media and
+RTX writers on the same transport. Use the negotiated extension ID.
+
+```csharp
+RtpTransportSequenceWriter transport = new(extensionId, initialTransportSequence);
+RtpPacketWriter video = new(videoType, videoSource, initialVideoSequence) { Transport = transport };
+RtpPacketWriter repair = new(rtxType, repairSource, initialRepairSequence) { Transport = transport };
+```
+
+- With `-02`, set `video.NextFeedbackRequest = new(128, includeTimestamps: true)`
+  to request the last 128 positions through the next emitted media packet.
+  Reserve `video.HeaderBytes` before sizing the payload. RTX receives a fresh
+  transport sequence and clears the original feedback request.
+- Record packets in arrival order with `RtpTransportRecorder.Record` before
+  playout reordering. Use a common monotonic clock. Call `TryWriteFeedback`
+  until it returns false, immediately after a request in on-request mode.
+  Each call fits a complete report in the supplied span. Append it last
+  in a compound RTCP packet. `UnavailableCount` tracks history lost to eviction.
+- Use `RtcpPacket.TryGetTransportFeedback` on each RTCP packet. Pass
+  `includeTimestamps: false` for an untimed response. Iterate the borrowed
+  statuses while the datagram is alive. The 24-bit reference clock uses 64 ms
+  units. Add successive signed deltas in 250 µs units for received packets.
+  The application can use these measurements directly or pass them to
+  `RtpRateController`.
+
+This is [transport-wide feedback](https://www.ietf.org/archive/id/draft-holmer-rmcat-transport-wide-cc-extensions-01.html)
+(RTPFB format 15) with [RFC 8285](https://www.rfc-editor.org/rfc/rfc8285)
+header extensions and optional [WebRTC feedback requests](https://webrtc.googlesource.com/src/+/refs/heads/main/docs/native-code/rtp-hdrext/transport-wide-cc-02/README.md).
+[RFC 8888](https://www.rfc-editor.org/rfc/rfc8888) defines a separate format 11.
+
+## Adapting a live RTP sender
+
+Use one controller per transport and receiver. Share the transport sequence
+across video, audio and RTX. Choose bit rates in bits per second. Size the
+history for the number of packets in flight, including feedback delay and
+reordering. The history is charged to the media allocator.
+
+```csharp
+using RtpRateController controller = new(250_000, 1_500_000, 3_000_000, 4096, allocator);
+RtpPacer pacer = new(controller.TargetBitRate);
+```
+
+1. Before each send, call `pacer.TryReserve(bytes, now, out TimeSpan delay)`.
+   On false, wait for the delay or a rate change, then retry with a fresh time.
+   The pacer retains fractional credit, with five milliseconds of idle credit
+   by default. Keep packet queuing and send order on a single sending loop.
+2. After each successful send, call
+   `controller.RecordSent(writer.LastTransportSequence.Value, bytes, sentAt)`.
+   Include the same overhead in the recorded and paced byte counts. For a
+   burst, submit a span of `RtpTransmission` values before processing feedback
+   for those packets. Duplicate and expired numbers are ignored.
+3. Pass authenticated feedback from the intended receiver in arrival order.
+   Use the same monotonic clock for sends, feedback and pacing. The controller
+   synchronizes calls by default. Use `singleThreaded: true` only if the
+   application serializes all access, including disposal.
+4. Apply rate changes on the sending loop and between codec calls. This
+   example assumes one video source with rate control enabled, a 120 kbit/s
+   reserve for all other traffic and a budget of 20,000 bits per picture.
+
+```csharp
+if (controller.TryUpdate(feedback, receivedAt, out RtpRateEstimate estimate))
+{
+    pacer.SetBitRate(estimate.TargetBitRate, now);
+    if (RtpVideoTarget.TryAllocate(estimate.TargetBitRate, 120_000, 20_000,
+        new FrameRate(5, 1), sourceFrameRate, out RtpVideoTarget target))
+    {
+        encoder.SetTargetBitRate(target.BitRate);
+        SetCaptureCadence(target.FrameRate);
+    }
+    else
+    {
+        SuspendVideo();
+    }
+}
+```
+
+`SetCaptureCadence` and `SuspendVideo` represent application callbacks. Keep
+the original media clock when adjusting capture cadence. See
+[changing the H.264 target](h264-encoding.md) for buffer and encoder semantics.
+
+The controller compares changes in send and arrival times across packet
+groups. It estimates delivery from distinct timed arrivals, including reordered
+packets. Untimed feedback contributes loss information only. Late arrivals can
+correct losses until the interval closes. The normal interval defaults to
+500 ms. A sharp throughput drop together with rapid queue growth or severe
+packet loss can trigger an earlier reduction. This check spans multiple
+reports when a single report covers too few packet groups. When both the
+target and the measured delivery rate
+clear the last congestion rate, a stable queue and low loss allow faster
+recovery. The controller then checks feedback at intervals of up to 200 ms
+when reports are available. Each increase is capped at 8%. A weak source
+or untimed reports cannot confirm recovery. An estimate describes the
+observations used for the decision, which can cover a shorter period than
+the packet counts.
+
+The sender must handle feedback timeout, peer identity, path changes and
+restarts. Start new transport state when sequence or clock origins change.
+The controller does not run a timer, enqueue packets or change a codec on
+its own. For background see the [GCC design draft](https://www.ietf.org/archive/id/draft-ietf-rmcat-gcc-02.html)
+and [interactive media congestion control requirements](https://www.rfc-editor.org/rfc/rfc8836).
+
 ## Linear PCM over RTP and RTSP
 
 `RtspReader` accepts L16 over interleaved TCP and unicast UDP. Static RTP/AVP
@@ -94,6 +331,92 @@ and advance the RTP timestamp by the returned samples per channel, modulo
 
 For raw PCM outside RTP, `Mediana.Formats.Audio.Pcm16` converts signed
 samples to and from big-endian or little-endian bytes in caller-owned spans.
+
+## Sending RTP datagrams
+
+`RtpPacketWriter` writes a fixed RTP v2 header and a payload directly into
+one caller-owned buffer. Keep a writer for the lifetime of a synchronization
+source (SSRC). Choose a random initial sequence number, SSRC and timestamp
+offset for a new source. Use the payload type negotiated for that stream.
+
+For H.264 in MP4, read the length field width once from the track's AVC
+configuration. Supply the SPS and PPS in SDP (`sprop-parameter-sets`) or
+in-band. For complete Annex B access units use `lengthSize = 0`.
+
+```csharp
+using Mediana.Formats.Video;
+using Mediana.Streaming.Rtp;
+
+int lengthSize = H264Nal.ReadAvcLengthSize(stream.Configuration.Span);
+RtpPacketWriter writer = new(payloadType, ssrc, initialSequence);
+byte[] datagram = new byte[1200];
+
+void SendAccessUnit(ReadOnlyMemory<byte> data, uint timestamp90k)
+{
+    RtpH264Packetizer sender = new(data, lengthSize, RtpH264PacketizationMode.NonInterleaved);
+    while (writer.TryWriteVideo(ref sender, timestamp90k, datagram, out int written))
+    {
+        SendDatagram(datagram.AsSpan(0, written));
+    }
+}
+```
+
+Pass access units in decoding order. Use each picture's presentation time
+in the 90 kHz RTP clock, including the initial offset and wrapping at 32 bits.
+Keep the input alive until the loop finishes and complete each send before
+reusing the buffer. Size it for the full RTP datagram, leaving space on the
+network path for transport, IP and any protection overhead.
+
+For H.264 with SDP `packetization-mode=1`, the sender can combine small NAL
+units into STAP-A and split large ones into FU-A. Use `aggregate: false` to
+disable STAP-A. If the parameter is absent or zero, select
+`RtpH264PacketizationMode.SingleNalUnit`. Every NAL must then fit in one
+packet. An undersized buffer can be retried with more space without consuming
+a sequence number.
+
+The same writer accepts `RtpHevcPacketizer`, `RtpVp8Packetizer`,
+`RtpVp9Packetizer`, `RtpAv1Packetizer` and `RtpJpegPacketizer`. For an already
+prepared payload, use `WritePacket` with the appropriate RTP clock and marker
+bit for the negotiated codec.
+
+## Motion JPEG over RTP and RTSP
+
+For [RFC 2435](https://www.rfc-editor.org/rfc/rfc2435.html), use a
+`JPEG/90000` track (static RTP/AVP payload type 26). Pass one complete
+picture from `MjpegEncoderFactory` or another sequential JPEG encoder.
+Reuse the writer across pictures and the datagram buffer across packets.
+
+```csharp
+RtpPacketWriter writer = new(26, ssrc, initialSequence);
+byte[] datagram = new byte[1200];
+
+void SendJpeg(ReadOnlySpan<byte> jpeg, uint timestamp90k)
+{
+    RtpJpegPacketizer picture = new(jpeg);
+    while (writer.TryWriteVideo(ref picture, timestamp90k, datagram, out int length))
+    {
+        SendDatagram(datagram.AsSpan(0, length));
+    }
+}
+```
+
+Types 0 and 1 carry 8-bit YCbCr 4:2:2 and 4:2:0 with standard Huffman
+coding in one interleaved scan. Leave `OptimizeHuffmanTables` disabled.
+Types 64 and 65 also carry a restart interval. The sender includes both
+quantization tables in the first packet of each picture (Q=255). It copies
+the compressed scan directly. Application metadata, including EXIF rotation
+and ICC profiles, does not travel in these payloads. Use separate storage
+for the input and output. Discard a failed picture and advance the timestamp
+before sending its successor.
+
+The payload signals dimensions in eight-pixel blocks up to 2040 pixels per
+axis. To preserve partial blocks, signal the exact `Width` and `Height` of
+the packetizer through SDP or `RtpPayloadDescription`. The receiver uses
+those dimensions when both match the transmitted block counts.
+
+For ordered RTP use `RtpJpegDepacketizerFactory` with `RtpTrackReceiver`.
+For an RTSP camera use `RtspReader`. Register `MjpegDecoderFactory` for
+playback. Each intact picture is independently decodable after packet loss.
 
 ## HEVC over RTP and RTSP
 
@@ -222,6 +545,36 @@ Each picture has its own marker and optional 15-bit ID. All pictures in the
 access unit share the timestamp. Advance the RTP sequence for each payload
 and consume the bytes before reusing the buffer. The application supplies
 the RTP header and transport.
+
+## AV1 over RTP and RTSP
+
+`RtspReader` accepts `AV1/90000` over interleaved TCP and unicast UDP.
+Register `Av1DecoderFactory` with the media engine. For ordered RTP packets,
+create a receiver with `RtpAv1DepacketizerFactory` and `RtpTrackReceiver`.
+It publishes `StreamFormats.Av1InBand` packets with sized OBUs. A marker,
+a timestamp change or end of input closes a temporal unit. Drain `Read()`
+until it returns null after each push and after `CompleteInput()`. If a
+timestamp change closes an unmarked unit, the same push may also complete
+the next unit.
+
+Supply one low-overhead temporal unit at a time to the sender. Include the
+sequence header in-band at the start of each coded video sequence. A receiver
+joining the stream or recovering after loss waits for a sequence header and
+a shown key frame. All packets of a temporal unit share its 90 kHz timestamp.
+
+```csharp
+RtpAv1Packetizer sender = new(packet.Data.Span);
+while (writer.TryWriteVideo(ref sender, timestamp90k, datagram, out int written))
+{
+    SendDatagram(datagram.AsSpan(0, written));
+}
+```
+
+The sender omits temporal delimiters, tile lists and in-band OBU sizes from
+the RTP payload. It keeps distinct spatial and temporal layer IDs in separate
+packets. The receiver supports both explicitly sized and implicit final
+elements, including fragmented OBUs, as described in the
+[AOMedia AV1 RTP specification](https://aomediacodec.github.io/av1-rtp-spec/).
 
 ## Live playback
 

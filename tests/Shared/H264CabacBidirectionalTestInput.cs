@@ -88,19 +88,22 @@ namespace Mediana.Tests
                 H264BitReader bits = new(writer.ToEbsp());
                 H264CabacReader reader = new(ref bits, header);
                 using H264CabacPredictionReader prediction = new(reader, target, allocator);
-                if (prediction.ReadMotionDifference(ref bits, H264ReferenceList.L0, 0, 0, 16, 16) != (40, -3)
-                    || prediction.ReadMotionDifference(ref bits, H264ReferenceList.L1, 0, 0, 16, 16) != (-4, 50)
-                    || prediction.ReadMotionDifference(ref bits, H264ReferenceList.L0, 16, 0, 16, 16) != (2, 1)
-                    || prediction.ReadMotionDifference(ref bits, H264ReferenceList.L1, 16, 0, 16, 16) != (1, -2)
-                    || prediction.ReadReference(ref bits, H264ReferenceList.L0, 0, 0, 16, 16, 1) != 1
-                    || prediction.ReadReference(ref bits, H264ReferenceList.L1, 0, 0, 16, 16, 1) != 0
-                    || prediction.ReadReference(ref bits, H264ReferenceList.L0, 16, 0, 16, 16, 1) != 0
-                    || prediction.ReadReference(ref bits, H264ReferenceList.L1, 16, 0, 16, 16, 1) != 1)
+                H264MotionRegion first = H264MotionRegion.Locate(target, 0, 0, 16, 16);
+                H264MotionRegion second = H264MotionRegion.Locate(target, 16, 0, 16, 16);
+                H264MotionRegion third = H264MotionRegion.Locate(target, 32, 0, 16, 16);
+                if (prediction.ReadMotionDifference(ref bits, H264ReferenceList.L0, first) != (40, -3)
+                    || prediction.ReadMotionDifference(ref bits, H264ReferenceList.L1, first) != (-4, 50)
+                    || prediction.ReadMotionDifference(ref bits, H264ReferenceList.L0, second) != (2, 1)
+                    || prediction.ReadMotionDifference(ref bits, H264ReferenceList.L1, second) != (1, -2)
+                    || prediction.ReadReference(ref bits, H264ReferenceList.L0, first, 1) != 1
+                    || prediction.ReadReference(ref bits, H264ReferenceList.L1, first, 1) != 0
+                    || prediction.ReadReference(ref bits, H264ReferenceList.L0, second, 1) != 0
+                    || prediction.ReadReference(ref bits, H264ReferenceList.L1, second, 1) != 1)
                 {
                     throw new InvalidDataException("The CABAC B motion or reference contexts share state between lists.");
                 }
                 target.SetMotion(H264ReferenceList.L0, 16, 0, 16, 16, 1, 100, 100);
-                if (prediction.ReadReference(ref bits, H264ReferenceList.L0, 32, 0, 16, 16, 1) != 0 || !reader.Termination(ref bits))
+                if (prediction.ReadReference(ref bits, H264ReferenceList.L0, third, 1) != 0 || !reader.Termination(ref bits))
                 {
                     throw new InvalidDataException("Inferred direct references changed the CABAC syntax context.");
                 }

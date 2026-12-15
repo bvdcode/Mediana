@@ -17,6 +17,7 @@ namespace Mediana.Containers.Avi
         private bool IsIntraVideo => Stream.CodecId is "mjpeg" or DvFrameHeader.CodecId or HuffYuvConfiguration.CodecId or
             UtVideoConfiguration.CodecId or LagarithConfiguration.CodecId or FfvHuffConfiguration.CodecId;
         public TimeBase PresentationClock { get; set; } = stream.TimeBase;
+        public long DecodeTimeLead { get; set; }
         public void SetConfiguration(ReadOnlySpan<byte> configuration) => SetRepresentation(Stream.Format, configuration);
 
         public void SetRepresentation(EncodedStreamFormat format, ReadOnlySpan<byte> configuration)

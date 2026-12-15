@@ -5,7 +5,8 @@ namespace Mediana.Formats.Video
 {
     internal record H264WeightTable(int LumaDenominator, int ChromaDenominator, IReadOnlyList<H264PredictionWeight> Entries)
     {
-        public static (H264WeightTable L0, H264WeightTable? L1) Read(ref H264BitReader bits, int referencesL0, int referencesL1, bool hasChroma = true)
+        public static (H264WeightTable? L0, H264WeightTable? L1) Read(ref H264BitReader bits, int referencesL0,
+            int referencesL1, bool hasChroma = true, bool retain = true)
         {
             if (referencesL0 is < 1 or > 32 || referencesL1 is < 0 or > 32)
             {
@@ -13,14 +14,16 @@ namespace Mediana.Formats.Video
             }
             int lumaDenominator = bits.ReadUe(7);
             int chromaDenominator = hasChroma ? bits.ReadUe(7) : 0;
-            H264WeightTable l0 = ReadEntries(ref bits, referencesL0, lumaDenominator, chromaDenominator, hasChroma);
-            H264WeightTable? l1 = referencesL1 == 0 ? null : ReadEntries(ref bits, referencesL1, lumaDenominator, chromaDenominator, hasChroma);
+            H264WeightTable? l0 = ReadEntries(ref bits, referencesL0, lumaDenominator, chromaDenominator, hasChroma, retain);
+            H264WeightTable? l1 = referencesL1 == 0 ? null
+                : ReadEntries(ref bits, referencesL1, lumaDenominator, chromaDenominator, hasChroma, retain);
             return (l0, l1);
         }
 
-        private static H264WeightTable ReadEntries(ref H264BitReader bits, int referenceCount, int lumaDenominator, int chromaDenominator, bool hasChroma)
+        private static H264WeightTable? ReadEntries(ref H264BitReader bits, int referenceCount, int lumaDenominator,
+            int chromaDenominator, bool hasChroma, bool retain)
         {
-            H264PredictionWeight[] weights = new H264PredictionWeight[referenceCount];
+            H264PredictionWeight[]? weights = retain ? new H264PredictionWeight[referenceCount] : null;
             for (int index = 0; index < referenceCount; index++)
             {
                 int lumaWeight = 1 << lumaDenominator;
@@ -41,9 +44,12 @@ namespace Mediana.Formats.Video
                     crWeight = bits.ReadSe(-128, 127);
                     crOffset = bits.ReadSe(-128, 127);
                 }
-                weights[index] = new H264PredictionWeight(lumaWeight, lumaOffset, cbWeight, cbOffset, crWeight, crOffset);
+                if (weights is not null)
+                {
+                    weights[index] = new H264PredictionWeight(lumaWeight, lumaOffset, cbWeight, cbOffset, crWeight, crOffset);
+                }
             }
-            return new H264WeightTable(lumaDenominator, chromaDenominator, Array.AsReadOnly(weights));
+            return weights is null ? null : new H264WeightTable(lumaDenominator, chromaDenominator, Array.AsReadOnly(weights));
         }
     }
 }

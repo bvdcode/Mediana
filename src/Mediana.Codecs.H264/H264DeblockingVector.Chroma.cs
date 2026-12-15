@@ -10,6 +10,22 @@ namespace Mediana.Codecs.H264
 {
     internal static partial class H264DeblockingVector
     {
+        internal static void Chroma16Vertical(Span<byte> pixels, int position, int stride, uint groups,
+            in H264DeblockingThresholds thresholds)
+        {
+            // Each 4:2:2 vertical strength covers two pairs of chroma samples.
+            Vector128<byte> packed = Vector128.CreateScalar(groups).AsByte();
+            Vector128<uint> pairs = Sse2.UnpackLow(packed, packed).AsUInt32();
+            if ((groups & 0xffff) != 0)
+            {
+                Chroma8(pixels, position, stride, true, pairs.GetElement(0), thresholds);
+            }
+            if ((groups >> 16) != 0)
+            {
+                Chroma8(pixels, position + 8 * stride, stride, true, pairs.GetElement(1), thresholds);
+            }
+        }
+
         internal static void Chroma8(Span<byte> pixels, int position, int stride, bool vertical, uint groups,
             in H264DeblockingThresholds thresholds)
         {

@@ -59,18 +59,22 @@ namespace Mediana.Codecs.H264
 
         public bool InferFieldPair(int address, int firstMacroblock, ReadOnlySpan<int> owners = default)
         {
+            (int left, int top) = PairNeighbours(address, firstMacroblock, owners);
+            return left >= 0 ? IsField(left) : top >= 0 && IsField(top);
+        }
+
+        internal (int Left, int Top) PairNeighbours(int address, int firstMacroblock, ReadOnlySpan<int> owners = default)
+        {
             ValidateAddress(address);
             if (!layout.MacroblockAdaptiveFrameField || (address & 1) != 0)
             {
                 throw new ArgumentException("Field-pair inference requires an MBAFF pair address.", nameof(address));
             }
             int left = address - 2;
-            if (address / 2 % columns != 0 && left >= firstMacroblock && SameSlice(owners, address, left))
-            {
-                return IsField(left);
-            }
             int top = address - columns * 2;
-            return top >= firstMacroblock && SameSlice(owners, address, top) && IsField(top);
+            bool hasLeft = left >= firstMacroblock && address / 2 % columns != 0 && SameSlice(owners, address, left);
+            bool hasTop = top >= firstMacroblock && SameSlice(owners, address, top);
+            return (hasLeft ? left : -1, hasTop ? top : -1);
         }
 
         public (int X, int Y) Position(int address)
@@ -127,8 +131,13 @@ namespace Mediana.Codecs.H264
         }
 
         public H264NeighbourLocation? Neighbour(int current, int x, int y, int width, int height, int firstMacroblock,
-            bool? currentPairField = null, ReadOnlySpan<int> owners = default)
+            bool? currentPairField = null, ReadOnlySpan<int> owners = default) =>
+            Neighbour(current, x, y, width, height, firstMacroblock, currentPairField, owners, out _);
+
+        internal H264NeighbourLocation? Neighbour(int current, int x, int y, int width, int height, int firstMacroblock,
+            bool? currentPairField, ReadOnlySpan<int> owners, out bool neighbourField)
         {
+            neighbourField = layout.IsField;
             ValidateAddress(current);
             if (x < -1 || x >= width * 2 || y < -1 || y >= height || (x >= width && y >= 0))
             {
@@ -181,8 +190,22 @@ namespace Mediana.Codecs.H264
             {
                 return new(candidate, x, y);
             }
-            H264NeighbourLocation location = PairSample(candidate, x, y, height, candidate == origin ? field : IsField(candidate));
+            neighbourField = candidate == origin ? field : IsField(candidate);
+            H264NeighbourLocation location = PairSample(candidate, x, y, height, neighbourField);
             return location.Address > current || !SameSlice(owners, current, location.Address) ? null : location;
+        }
+
+        internal int NeighbourRowOffset(int current, int neighbour, int columnOffset)
+        {
+            if (!layout.MacroblockAdaptiveFrameField)
+            {
+                return neighbour == current + columnOffset ? 0 : -1;
+            }
+
+            // Only the current or preceding pair row can contribute a prediction sample.
+            int pair = (current & ~1) + 2 * columnOffset;
+            int parityOffset = (neighbour & 1) - (current & 1);
+            return (neighbour & ~1) == pair ? parityOffset : parityOffset - 2;
         }
 
         private static bool SameSlice(ReadOnlySpan<int> owners, int a, int b) => owners.IsEmpty || owners[a] == owners[b];

@@ -3,12 +3,11 @@
 
 using Mediana.Core;
 using Mediana.Core.Timing;
-using Mediana.Execution;
 
 namespace Mediana
 {
-    internal abstract class PlaybackTrack<TFrame>(EncodedStreamInfo stream, MediaTimeRange? range, MediaReadBudget budget,
-        MediaDecodePipeline<TFrame> pipeline) : IDisposable where TFrame : class, IDisposable
+    internal abstract class PlaybackTrack<TFrame>(EncodedStreamInfo stream, MediaTimeRange? range,
+        DecodedFrameReader<TFrame> pipeline) : IDisposable where TFrame : class, IDisposable
     {
         private MediaTimestamp? minimum = range?.Start;
         private MediaTimestamp? previous;
@@ -31,7 +30,6 @@ namespace Mediana
             while (pending is null && !ended)
             {
                 token.ThrowIfCancellationRequested();
-                budget.CountFrameRead();
                 TFrame? frame = await pipeline.ReadAsync(token).ConfigureAwait(false);
                 if (frame is null)
                 {
@@ -115,6 +113,10 @@ namespace Mediana
             if (!ended)
             {
                 await pipeline.SeekAsync(minimum.Value, token).ConfigureAwait(false);
+                if (Stream.Kind == MediaKind.Video)
+                {
+                    pipeline.DiscardVideoPrerollBefore(minimum.Value);
+                }
             }
         }
 

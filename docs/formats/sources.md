@@ -26,7 +26,7 @@ Discovery entries identify targets; they do not establish conformance requiremen
 <a id="mpeg-systems"></a>
 - **mpeg-systems** — [ITU-T H.222.0 / ISO/IEC 13818-1](https://www.itu.int/rec/T-REC-H.222.0).
 <a id="mxf"></a>
-- **mxf** — [SMPTE standards library](https://www.smpte.org/standards/document-library), ST 377-1 MXF and its operational patterns/mappings; discovery until a specific mapping is selected.
+- **mxf** — [SMPTE ST 377-1](https://pub.smpte.org/pub/st377-1/) for partition packs, header metadata and edit-unit indexing, ST 379-1 for generic container essence. [Supported mappings](../mxf.md).
 <a id="asf"></a>
 - **asf** — [Microsoft ASF structure and specification references](https://learn.microsoft.com/en-us/windows/desktop/medfound/asf-file-structure).
 <a id="flv"></a>

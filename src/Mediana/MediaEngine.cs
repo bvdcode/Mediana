@@ -160,7 +160,11 @@ namespace Mediana
                 IRandomAccessInspector? inspector = reader is IIndexedContainerReader && decoderFactory is IRandomAccessDecoderFactory randomAccessFactory
                     ? randomAccessFactory.CreateRandomAccessInspector(stream) : null;
                 pipeline = new MediaDecodePipeline<TFrame>(reader, decoder, stream.StreamIndex, options.MaxPacketReads, inspector);
-                MediaDecodeSession<TFrame> session = new(container, pipeline, options.MaxFrameReads, stream, ownsContainer, ownedStorage);
+                MediaReadBudget? budget = options.MaxFrameReads is long limit ? new(maximumFrames: limit) : null;
+                DecodedFrameReader<TFrame> frames = DecodedFrameReader<TFrame>.Create(pipeline, budget,
+                    options.AlignVideoToFirstFrame && stream.Kind == MediaKind.Video
+                        ? (reader as IContainerPresentationReader)?.GetPresentationRange(stream.StreamIndex, cancellationToken) : null);
+                MediaDecodeSession<TFrame> session = new(container, frames, stream, ownsContainer, ownedStorage);
                 cancellationToken.ThrowIfCancellationRequested();
                 transferred = true;
                 return session;

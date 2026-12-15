@@ -10,6 +10,7 @@ namespace Mediana.Formats.Video
         private int offset;
 
         public readonly int ByteOffset => offset;
+        internal readonly bool IsComplete => offset == data.Length;
         public bool HasExtension { get; private set; }
         public int TemporalId { get; private set; }
         public int SpatialId { get; private set; }
@@ -61,7 +62,7 @@ namespace Mediana.Formats.Video
             }
             else
             {
-                uint size = ReadSize();
+                uint size = offset < data.Length && data[offset] < 128 ? data[offset++] : ReadSize();
                 complete = size <= (uint)(data.Length - offset);
                 if (!complete && !allowTruncatedPayload)
                 {

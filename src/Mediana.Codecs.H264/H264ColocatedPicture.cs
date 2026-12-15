@@ -29,6 +29,22 @@ namespace Mediana.Codecs.H264
             && !target.Layout.MacroblockAdaptiveFrameField && !picture.Layout.MacroblockAdaptiveFrameField
             && target.Width == picture.Width && target.Height == picture.Height;
 
+        public bool CanUseUniformSpatialMotion(int x, int y)
+        {
+            if (SharesFrameGrid)
+            {
+                return true;
+            }
+            if (!target.Layout.MacroblockAdaptiveFrameField || !picture.Layout.MacroblockAdaptiveFrameField ||
+                target.Width != picture.Width || target.Height != picture.Height)
+            {
+                return false;
+            }
+            // Every subpartition maps into the same pair, even when its field mode differs.
+            _ = picture.Grid.IsField(target.Grid.Address(x, y));
+            return true;
+        }
+
         public H264ColocatedBlock MapBlock(int x, int y)
         {
             if (picture.Layout.MacroblockAdaptiveFrameField)

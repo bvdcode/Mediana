@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -87,6 +88,14 @@ namespace Mediana.Streaming.Rtsp
             string request = FormattableString.Invariant($"{method} {address.AbsoluteUri} RTSP/1.0\r\nCSeq: {cseq}\r\n{authentication}{headers}\r\n");
             await stream.WriteAsync(Encoding.ASCII.GetBytes(request), cancellationToken).ConfigureAwait(false);
             return cseq;
+        }
+
+        public ValueTask SendInterleavedAsync(byte channel, Memory<byte> record, CancellationToken cancellationToken)
+        {
+            record.Span[0] = (byte)'$';
+            record.Span[1] = channel;
+            BinaryPrimitives.WriteUInt16BigEndian(record.Span[2..], checked((ushort)(record.Length - 4)));
+            return stream.WriteAsync(record, cancellationToken);
         }
 
         public static int ReadSequence(RtspMessage response) =>

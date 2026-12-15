@@ -18,13 +18,50 @@ namespace Mediana.Tests
             picture.Grid.SetFieldPair(0, false);
             using H264CabacMacroblockState state = new(picture, allocator);
             state.Types[0] = H264CabacMacroblockState.Skipped;
-            Assert.Equal(2, state.SkipContext(3, currentPairField: false));
+            Assert.Equal(2, state.PairContext(2).LowerSkip(state));
             picture.Grid.SetFieldPair(2, true);
             Assert.Equal(0, state.Left(3));
             Assert.Equal(-1, state.Top(3));
             Assert.Equal(0, state.SkipContext(3));
-            Assert.Equal(2, state.SkipContext(3, currentPairField: false));
+            Assert.Equal(2, state.PairContext(2).LowerSkip(state));
             Assert.Equal(0, state.SkipContext(3));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        [InlineData(4)]
+        [InlineData(6)]
+        public void ProvisionalPairContextsMatchSampleNeighboursForEveryMode(int first)
+        {
+            H264SequenceParameterSet sequence = new() { WidthInMbs = 2, HeightInMapUnits = 2, MbAdaptiveFrameField = true };
+            MediaBufferAllocator allocator = new(65536);
+            for (int fields = 0; fields < 16; fields++)
+            {
+                using H264Picture picture = new(sequence, allocator, H264SliceKind.P);
+                H264MacroblockGrid grid = picture.Grid;
+                using H264CabacMacroblockState state = new(picture, allocator, first);
+                for (int pair = 0; pair < 4; pair++)
+                {
+                    grid.SetFieldPair(pair * 2, (fields & (1 << pair)) != 0);
+                }
+                for (int address = first; address < 8; address += 2)
+                {
+                    H264CabacPairContext context = state.PairContext(address);
+                    bool inferred = grid.InferFieldPair(address, first);
+                    int leftFlag = address % 4 != 0 && address - 2 >= first && grid.IsField(address - 2) ? 1 : 0;
+                    int topFlag = address - 4 >= first && grid.IsField(address - 4) ? 1 : 0;
+                    Assert.Equal(70 + leftFlag + topFlag, context.FieldContext);
+                    Assert.Equal(inferred, context.InferredField);
+                    Assert.Equal(Neighbour(address, -1, 0), context.UpperLeft);
+                    Assert.Equal(Neighbour(address, 0, -1), context.UpperTop);
+                    Assert.Equal(Neighbour(address + 1, -1, 0), context.LowerLeft);
+                    Assert.Equal(Neighbour(address + 1, 0, -1), context.LowerTop);
+
+                    int Neighbour(int current, int x, int y) =>
+                        grid.Neighbour(current, x, y, 16, 16, first, inferred)?.Address ?? -1;
+                }
+            }
         }
 
         [Theory]

@@ -51,6 +51,8 @@ namespace Mediana.Tests
             Assert.Equal((1620, 1080), (plan.Width, plan.Height));
 
             await using AviReader reader = await AviReader.OpenAsync(source, allocator);
+            ContainerPacketTiming keyFrameTiming = reader.GetPacketTiming(0, 0);
+            Assert.Equal(keyFrameTiming.PresentationTime, keyFrameTiming.DecodeTime);
             await using AvcHlsTranscodeSession hls = AvcHlsTranscodeSession.Create(reader, 0, annexB, format, new MediaDuration(1, Clock),
                 allocator, preparation: new()
                 {
