@@ -9,6 +9,29 @@ namespace Mediana.Tests
     public class RandomAccessIoTests
     {
         [Fact]
+        public async Task MemoryReadsStayWithinTheBorrowedSliceAndRespectSequentialPosition()
+        {
+            byte[] data = [99, 10, 20, 30, 88];
+            ReadOnlyMemoryByteSource source = new(data.AsMemory(1, 3));
+            Assert.Equal(3, source.Length);
+            byte[] destination = new byte[2];
+            Assert.Equal(2, await source.ReadAsync(destination));
+            Assert.Equal(new byte[] { 10, 20 }, destination);
+            Assert.Equal(1, await source.ReadAtAsync(2, destination));
+            Assert.Equal(new byte[] { 30, 20 }, destination);
+            Assert.Equal(0, await source.ReadAtAsync(long.MaxValue, destination));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => source.ReadAtAsync(-1, destination).AsTask());
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.ReadAsync(destination, new CancellationToken(true)).AsTask());
+            Assert.Equal(2, await source.ReadAtAsync(0, destination));
+            Assert.Equal(1, await source.ReadAsync(destination));
+            Assert.Equal(new byte[] { 30, 20 }, destination);
+            Assert.Equal(0, await source.ReadAsync(destination));
+            await source.DisposeAsync();
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => source.ReadAtAsync(0, destination).AsTask());
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => source.ReadAsync(destination).AsTask());
+        }
+
+        [Fact]
         public async Task OffsetsUseInitialPositionAndPreserveSequentialCursor()
         {
             using MemoryStream stream = new([99, 98, 10, 20, 30, 40]);

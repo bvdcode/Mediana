@@ -176,6 +176,12 @@ structural scanning; that cost belongs to opening the container. Image readers m
 retains its own parsing-work limits. A successful probe describes declared metadata
 and does not guarantee support for every encoded feature.
 
+For media already in memory, `ReadOnlyMemoryByteSource` borrows a
+`ReadOnlyMemory<byte>` region until disposal. Keep that region unchanged.
+Offset zero is the start of the region, including when it is a slice. Range
+reads preserve the sequential cursor. Packets retain their own storage as
+they do with stream inputs.
+
 MP3, native FLAC and ADTS share the ID3 tag reader. When a reader accepts leading
 ID3v2, container probing uses each tag length and optional footer to locate the
 media signature. The selected reader receives the complete input, including
