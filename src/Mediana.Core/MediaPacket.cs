@@ -23,26 +23,20 @@ namespace Mediana.Core
             DecodeTime = decodeTime;
             Duration = duration;
             IsKeyFrame = isKeyFrame;
-            MediaBuffer payload = buffer.Retain();
-            bool succeeded = false;
-            try
-            {
-                this.sideData = RetainSideData(sideData);
-                this.buffer = payload;
-                succeeded = true;
-            }
-            finally
-            {
-                if (!succeeded)
-                {
-                    payload.Dispose();
-                }
-            }
+            this.buffer = buffer.Retain();
+            this.sideData = RetainSideData(this.buffer, sideData);
         }
 
         /// <summary>Transfers the written prefix directly from an exclusive producer.</summary>
         internal MediaPacket(int streamIndex, WritableMediaBuffer buffer, int payloadLength,
             MediaTimestamp presentationTime, bool isKeyFrame, MediaTimestamp? decodeTime = null, MediaDuration? duration = null)
+            : this(streamIndex, buffer, payloadLength, presentationTime, isKeyFrame, decodeTime, duration, null)
+        {
+        }
+
+        internal MediaPacket(int streamIndex, WritableMediaBuffer buffer, int payloadLength,
+            MediaTimestamp? presentationTime, bool isKeyFrame, MediaTimestamp? decodeTime = null, MediaDuration? duration = null,
+            IReadOnlyList<MediaPacketSideData>? sideData = null)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
             ValidateTiming(presentationTime, decodeTime, duration);
@@ -52,6 +46,7 @@ namespace Mediana.Core
             Duration = duration;
             IsKeyFrame = isKeyFrame;
             this.buffer = buffer.Publish(payloadLength);
+            this.sideData = RetainSideData(this.buffer, sideData);
         }
 
         private static void ValidateTiming(MediaTimestamp? presentationTime,
@@ -122,20 +117,26 @@ namespace Mediana.Core
             return sideData![index];
         }
 
-        private static MediaPacketSideData[]? RetainSideData(IReadOnlyList<MediaPacketSideData>? source)
+        private static MediaPacketSideData[]? RetainSideData(MediaBuffer payload, IReadOnlyList<MediaPacketSideData>? source)
         {
-            int count = source?.Count ?? 0;
-            if (count == 0)
+            if (source is null)
             {
                 return null;
             }
-            MediaPacketSideData[] retained = new MediaPacketSideData[count];
+            MediaPacketSideData[]? retained = null;
             bool succeeded = false;
             try
             {
+                int count = source.Count;
+                if (count == 0)
+                {
+                    succeeded = true;
+                    return null;
+                }
+                retained = new MediaPacketSideData[count];
                 for (int index = 0; index < count; index++)
                 {
-                    MediaPacketSideData current = source![index];
+                    MediaPacketSideData current = source[index];
                     ArgumentNullException.ThrowIfNull(current);
                     for (int previous = 0; previous < index; previous++)
                     {
@@ -153,7 +154,8 @@ namespace Mediana.Core
             {
                 if (!succeeded)
                 {
-                    DisposeSideData(retained);
+                    try { DisposeSideData(retained); }
+                    finally { payload.Dispose(); }
                 }
             }
         }

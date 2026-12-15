@@ -137,7 +137,7 @@ namespace Mediana.Containers.Matroska
                 packetIndex ??= index.GetPacketIndex(address);
             }
             MatroskaPacketTiming timing = GetTiming(address, packetIndex);
-            using WritableMediaBuffer writable = allocator.Allocate(Math.Max(1, frame.Length));
+            using WritableMediaBuffer writable = allocator.AllocateForOverwrite(Math.Max(1, frame.Length));
             await source.ReadExactlyAtAsync(frame.Offset, writable.Memory[..frame.Length], token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             configuration.ValidatePacket(writable.Memory.Span[..frame.Length]);
@@ -146,16 +146,14 @@ namespace Mediana.Containers.Matroska
                 audioTiming.ValidatePacket(block.StreamIndex, packetIndex!.Value,
                     writable.Memory.Span[..frame.Length], tracks[block.StreamIndex]);
             }
-            using MediaBuffer buffer = writable.Publish();
-            using MediaBuffer payload = buffer.Slice(0, frame.Length);
             using MediaPacketSideData? padding = extra?.DiscardPaddingNanoseconds is not (null or 0)
                 ? CreateAudioPadding(packetIndex, block.StreamIndex) : null;
-            if (address.FrameIndex != 0 || extra?.BlockAdditions is not EbmlElement additions)
+            if (address.FrameIndex == 0 && extra?.BlockAdditions is EbmlElement additions)
             {
-                return new(block.StreamIndex, payload, timing.PresentationTime, duration: timing.Duration,
-                    isKeyFrame: timing.IsKeyFrame, sideData: padding is null ? null : [padding]);
+                return await ReadWithAdditionsAsync(block.StreamIndex, writable, frame.Length, timing, additions, padding, token).ConfigureAwait(false);
             }
-            return await ReadWithAdditionsAsync(block.StreamIndex, payload, timing, additions, padding, token).ConfigureAwait(false);
+            return new(block.StreamIndex, writable, frame.Length, timing.PresentationTime, timing.IsKeyFrame,
+                duration: timing.Duration, sideData: padding is null ? null : [padding]);
         }
 
         private MediaPacketSideData? CreateAudioPadding(long? packetIndex, int streamIndex)
@@ -169,7 +167,7 @@ namespace Mediana.Containers.Matroska
             return new AudioPacketPadding(audio.DiscardedSamples).CreateSideData(allocator);
         }
 
-        private async ValueTask<MediaPacket> ReadWithAdditionsAsync(int streamIndex, MediaBuffer payload,
+        private async ValueTask<MediaPacket> ReadWithAdditionsAsync(int streamIndex, WritableMediaBuffer payload, int length,
             MatroskaPacketTiming timing, EbmlElement additions, MediaPacketSideData? padding, CancellationToken token)
         {
             additionsReader ??= new(source, allocator, maximumFrameBytes, metadataLimits, maximumSizeWidth);
@@ -190,8 +188,8 @@ namespace Mediana.Containers.Matroska
                 {
                     sideData.Add(padding.Retain());
                 }
-                MediaPacket packet = new(streamIndex, payload, timing.PresentationTime, duration: timing.Duration,
-                    isKeyFrame: timing.IsKeyFrame, sideData: sideData);
+                MediaPacket packet = new(streamIndex, payload, length, timing.PresentationTime, timing.IsKeyFrame,
+                    duration: timing.Duration, sideData: sideData);
                 succeeded = true;
                 return packet;
             }
