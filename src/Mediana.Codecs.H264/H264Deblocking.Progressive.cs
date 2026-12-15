@@ -130,6 +130,10 @@ namespace Mediana.Codecs.H264
                 {
                     H264DeblockingVector.Chroma8(pixels, position, stride, vertical, groups, threshold);
                 }
+                else if (chroma && vertical && segmentLength == 4 && Ssse3.IsSupported)
+                {
+                    H264DeblockingVector.Chroma16Vertical(pixels, position, stride, groups, threshold);
+                }
                 else
                 {
                     H264DeblockingFilter.Apply(pixels, position, stride, vertical, chroma, segmentLength, strength, threshold);

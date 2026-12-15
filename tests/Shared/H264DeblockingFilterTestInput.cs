@@ -119,7 +119,7 @@ namespace Mediana.Tests
             Span<byte> pixels = actual.AsSpan(13, size);
             byte[] expected = (byte[])actual.Clone();
             byte[]? weak = !chroma && Sse2.IsSupported && !strengths.Contains((byte)4) ? (byte[])actual.Clone() : null;
-            byte[]? packedChroma = chroma && segmentLength == 2 && Ssse3.IsSupported ? (byte[])actual.Clone() : null;
+            byte[]? packedChroma = chroma && Ssse3.IsSupported ? (byte[])actual.Clone() : null;
             int branches = 0;
             for (int index = 0; index < length; index++)
             {
@@ -142,8 +142,15 @@ namespace Mediana.Tests
             }
             if (packedChroma is not null)
             {
-                H264DeblockingVector.Chroma8(packedChroma.AsSpan(13, size), start, stride, vertical,
-                    BinaryPrimitives.ReadUInt32LittleEndian(strengths), limits);
+                uint groups = BinaryPrimitives.ReadUInt32LittleEndian(strengths);
+                if (vertical && segmentLength == 4)
+                {
+                    H264DeblockingVector.Chroma16Vertical(packedChroma.AsSpan(13, size), start, stride, groups, limits);
+                }
+                else
+                {
+                    H264DeblockingVector.Chroma8(packedChroma.AsSpan(13, size), start, stride, vertical, groups, limits);
+                }
                 if (!packedChroma.AsSpan().SequenceEqual(expected))
                 {
                     throw new InvalidDataException("Packed chroma filtering differs from the independent equations.");
