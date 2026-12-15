@@ -37,7 +37,7 @@ namespace Mediana.Containers.Matroska
                     }
                     else
                     {
-                        MatroskaPacketTiming timing = GetTiming(block, address.FrameIndex, index.GetExtensions(block), packet);
+                        MatroskaPacketTiming timing = GetTiming(block, address.FrameIndex, index.GetExtensions(block), packet, audio);
                         timestamp = timing.PresentationTime!.Value;
                         duration = timing.Duration;
                     }

@@ -35,9 +35,8 @@ namespace Mediana.Containers.Matroska
             entries.Set(position, audio with { PresentationTime = timestamp });
         }
 
-        public void ValidatePacket(int stream, long packet, ReadOnlySpan<byte> data, MatroskaTrack track)
+        public static void ValidatePacket(in MatroskaAudioFrameTiming timing, ReadOnlySpan<byte> data, MatroskaTrack track)
         {
-            MatroskaAudioFrameTiming timing = storage[stream]!.Get(checked((int)packet));
             switch (track.CodecId)
             {
                 case "A_DTS":
