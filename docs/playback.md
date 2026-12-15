@@ -40,7 +40,8 @@ Use the delta between consecutive clock readings, including elapsed time spent i
 - The source overload uses the shared byte pool. The live capacity of rentals counts towards `MediaOpenOptions.BufferBudgetBytes`. For a custom allocator or an existing index, pass an open `ContainerSession` to `engine.OpenPlayback(container, options)` before reading any packets. A successful transfer gives the player ownership. Packet and frame budgets include lookahead, decoder warm-up, rewinds and track changes.
 - Each enabled kind defaults to its first available stream. Use `VideoStreamIndex` and `AudioStreamIndex` to select tracks or disable a kind with `EnableVideo` or `EnableAudio`. Both indexed and sequential readers support simultaneous playback. Frames need ordered timestamps and positive durations.
 - `Position` is relative to `Origin`, the earliest selected presentation start. The origin may become known only when the first frames arrive. Frames keep source timestamps, clipped to presentation and seek boundaries. Pass duration may be unknown until the tracks drain.
-- When `CanSeek` is true, `SeekAsync(position)` restarts decoding with the required preroll. The next advance presents the picture covering the target and audio from the first sample at or after it. Seeking to a known end stops playback. `RewindAsync()` returns to the start. With `Loop = true`, an advance reaching the end carries remaining time into the next pass and increments `LoopCount`.
+- When `CanSeek` is true, `SeekAsync(position)` restarts decoding with the required preroll. The next advance presents the picture covering the target and audio from the first sample at or after it. Seeking to a known end stops playback.
+- When `CanRewind` is true, `RewindAsync()` returns to the start. With `Loop = true`, an advance reaching the end carries remaining time into the next pass and increments `LoopCount`.
 - To change soundtracks, pass an indexed, seekable audio stream index from `Streams` to `SelectAudioStreamAsync`. Pass null to mute when video is active. The video cursor and original clock stay in place. Flush any queued device audio when switching and both output queues when seeking.
 
 ## Play while data arrives
@@ -79,9 +80,58 @@ stored block timestamps. For example, a picture at 42 ms on a millisecond
 clock stays at 42 ms. An index can validate the whole track and recover a
 regular 24000/1001 fps cadence, placing the same picture at 41.708 ms.
 
-Choose tracks at open time. A forward-only session has `CanSeek == false`.
-Use an indexed reader for track switching, seeking or looping. See the
+Choose tracks at open time. Track switching and nonzero time seeks require
+an index. A forward-only stream cannot rewind. See the
 [streaming measurements](performance/results/2026-12-15-ps-streaming/README.md).
+
+## Replay a download
+
+Use `AppendableByteSource` to read a growing download and return to its beginning.
+The producer calls `Append(chunk.Span)` as each chunk arrives. After the final
+chunk, call `Complete()`. On a failed download, call `Complete(error)` instead.
+Readers can drain the buffered prefix before they encounter the error.
+Opening and advancing may wait for more bytes, so keep the producer running
+independently of the reader.
+
+The following consumer uses the progressive MPEG-PS engine above. Keep the source
+alive until both the producer and consumer finish.
+
+```csharp
+static async Task ReplayAsync(MediaEngine engine, AppendableByteSource input,
+    Func<DecodedMediaFrame, CancellationToken, ValueTask> present, CancellationToken token)
+{
+    await using PlaybackSession player = await engine.OpenPlaybackAsync(input,
+        cancellationToken: token);
+    TimeSpan preview = TimeSpan.FromMilliseconds(250);
+    await player.AdvanceAsync(preview, present, token);
+    if (player.CanRewind)
+    {
+        await player.RewindAsync(token);
+        await player.AdvanceAsync(preview, present, token);
+    }
+}
+```
+
+`CanRewind` allows `RewindAsync()`, `SeekAsync(TimeSpan.Zero)` and looping
+even when `CanSeek` is false. Progressive playback reopens the reader on the
+same bytes and recreates the selected decoders. Indexed playback uses its
+existing seek path. Both keep the original read budgets. After a rewind,
+discard any audio or pictures queued for the previous pass.
+
+The source retains **all** appended bytes until disposal. `BufferedLength`
+counts the available prefix. `Length` becomes known after successful completion.
+One reader can run concurrently with a producer. A read beyond the available
+prefix waits for data, completion or cancellation. Source reads and range
+reads share that single-reader contract.
+
+The default source rents 64 KiB blocks from the shared pool. Supply a
+`MediaBufferAllocator` and optionally a smaller `blockSize` to bound retained
+capacity. A failed reservation leaves the prefix unchanged. The source has
+its own budget unless you pass the same allocator to
+`engine.OpenContainerAsync(input, allocator, options, token)` and transfer
+the resulting session to `engine.OpenPlayback(container)`. For long streams
+that never replay, use `StreamByteSource` to avoid retaining the download. See the
+[replay and memory measurements](performance/results/2026-12-15-growing-input/README.md).
 
 ## Show one frame and continue playing
 

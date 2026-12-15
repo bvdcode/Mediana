@@ -21,6 +21,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Growing MPEG-PS downloads | PLMpegSharp, FFmpeg and earlier Mediana | [Replay during loading, block sizes and retained memory](results/2026-12-15-growing-input/README.md) |
 | Sequential MPEG-PS packet inspection | PLMpegSharp, FFmpeg and earlier Mediana | [Scoped views, packet ownership and short reads](results/2026-12-15-pes-reads/README.md) |
 | Forward MPEG-PS playback | PLMpegSharp, FFmpeg and earlier Mediana | [Startup bytes and clocked playback](results/2026-12-15-ps-streaming/README.md) |
 | Clocked playback, frame selection and track switching | PLMpegSharp, FFmpeg and earlier Mediana | [Variable timing, seek accuracy, cold startup and memory](results/2026-12-15-playback-controls/README.md) |

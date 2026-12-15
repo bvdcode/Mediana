@@ -47,6 +47,14 @@ its payload and side data alive without copying, even after session disposal.
 Its backing storage stays charged to the original memory budget until released.
 Keep individual leases short when scanning large streams.
 
+When `session.CanRewind` is true, `await session.RewindAsync(token)` reopens the
+original reader from the source origin. Returned packets remain valid.
+The session keeps its read budget and can rebuild an index. Prefer indexed
+reads for individual packets. A [retained download](playback.md#replay-a-download)
+can replay before the final byte arrives. Its session keeps the length known at
+opening, including an unknown length, so that progressive framing survives
+completion. To get a Matroska index, open a new session on the completed source.
+
 Progressive MPEG-PS can visit payloads directly in the input buffer after
 track discovery. Other readers use the same callback with a packet owned
 for the duration of the call. See [packet reading measurements](performance/results/2026-12-15-pes-reads/README.md).
