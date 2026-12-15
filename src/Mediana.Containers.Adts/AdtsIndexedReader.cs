@@ -14,7 +14,8 @@ namespace Mediana.Containers.Adts
     /// <summary>Indexes frame headers without reading compressed payloads. Borrows a complete immutable random-access source.
     /// Reads preserve the source cursor; indexed reads also preserve the reader cursor.
     /// Transport packets preserve all raw blocks; optional single-block projection retains protection as side data.</summary>
-    public partial class AdtsIndexedReader : IIndexedPrerollReader, IIndexedPacketTimingReader, IIndexedPresentationTimingReader, IAdtsPictureReader
+    public partial class AdtsIndexedReader : IIndexedPrerollReader, IIndexedPacketTimingReader,
+        IIndexedPresentationTimingReader, IIndexedPacketRangeReader, IAdtsPictureReader
     {
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
@@ -36,7 +37,7 @@ namespace Mediana.Containers.Adts
 
         private AdtsIndexedReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
             AdtsFrameHeader first, List<AdtsFrameLocation> locations, AdtsPacketFraming framing,
-            Id3Tag? leadingTag, Id3v1Metadata? trailer)
+            Id3Tag? leadingTag, Id3v1Metadata? trailer, long payload, long blockCount)
         {
             this.source = source;
             this.allocator = allocator;
@@ -45,20 +46,10 @@ namespace Mediana.Containers.Adts
             FirstFrame = first;
             this.leadingTag = leadingTag;
             TimeBase clock = new(1, first.SampleRate);
-            MediaDuration duration = new(locations[^1].SampleOffset
-                + locations[^1].RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, clock);
+            MediaDuration duration = new(blockCount * AdtsFrameValidation.SamplesPerFrame, clock);
             Streams = Array.AsReadOnly(new[] { new EncodedStreamInfo(0, MediaKind.Audio, AacConfiguration.CodecId,
                 AdtsPacketFactory.GetFormat(framing), clock, first.ToAudioSpecificConfig(),
                 codedDuration: duration) });
-            long payload = 0;
-            foreach (AdtsFrameLocation location in locations)
-            {
-                payload += location.ByteLength;
-                if (framing == AdtsPacketFraming.TransportFrame)
-                {
-                    payload += AdtsFrameHeader.ByteLength + (location.HasCrc ? 2 * location.RawDataBlockCount : 0);
-                }
-            }
             Info = new("adts", null, AdtsMetadata.Tags(leadingTag, trailer),
                 [new(0, packetIndex: new(locations.Count, payload, duration))], null, null, duration);
         }
@@ -112,7 +103,9 @@ namespace Mediana.Containers.Adts
         {
             List<AdtsFrameLocation> locations = [];
             long position = leading?.EncodedBytes ?? 0;
-            long samples = 0;
+            long blocks = 0;
+            long payload = 0;
+            bool raw = options.PacketFraming == AdtsPacketFraming.RawAccessUnit;
             Id3v1Metadata? trailer = null;
             AdtsFrameHeader first = AdtsFrameHeader.Read(scratch.Span);
             AdtsFrameHeader header = first;
@@ -124,9 +117,11 @@ namespace Mediana.Containers.Adts
                 {
                     throw new InvalidDataException("The ADTS frame extends beyond the source.");
                 }
-                locations.Add(new(position + header.HeaderBytes, header.FrameBytes - header.HeaderBytes,
-                    header.HasCrc, header.RawDataBlockCount, samples));
-                samples = checked(samples + header.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame);
+                int skip = raw ? header.HeaderBytes : 0;
+                int size = header.FrameBytes - skip;
+                locations.Add(new(position + skip, size, blocks, header));
+                blocks += header.RawDataBlockCount;
+                payload += size;
                 position += header.FrameBytes;
                 if (position == length)
                 {
@@ -147,7 +142,7 @@ namespace Mediana.Containers.Adts
                 header = AdtsFrameHeader.Read(scratch.Span);
             }
             token.ThrowIfCancellationRequested();
-            return new(source, allocator, first, locations, options.PacketFraming, leading, trailer);
+            return new(source, allocator, first, locations, options.PacketFraming, leading, trailer, payload, blocks);
         }
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
@@ -180,17 +175,14 @@ namespace Mediana.Containers.Adts
         private async ValueTask<MediaPacket> ReadCoreAsync(int index, CancellationToken token)
         {
             AdtsFrameLocation location = locations[index];
-            int prefixBytes = framing switch
-            {
-                AdtsPacketFraming.TransportFrame => AdtsFrameHeader.ByteLength + (location.HasCrc ? 2 * location.RawDataBlockCount : 0),
-                AdtsPacketFraming.RawAccessUnit => location.HasCrc ? AdtsPacketProtection.PrefixByteLength : 0,
-                _ => throw new ArgumentOutOfRangeException(nameof(framing))
-            };
+            int prefixBytes = framing == AdtsPacketFraming.RawAccessUnit && location.HasCrc
+                ? AdtsPacketProtection.PrefixByteLength : 0;
             using WritableMediaBuffer writable = allocator.Allocate(location.ByteLength + prefixBytes);
             await source.ReadExactlyAtAsync(location.Offset - prefixBytes, writable.Memory, token).ConfigureAwait(false);
             using MediaBuffer buffer = writable.Publish();
-            MediaTimestamp timestamp = Timestamp(index);
-            return AdtsPacketFactory.Create(buffer, location.HasCrc, timestamp, Duration(index), framing);
+            MediaTimestamp timestamp = new(location.SampleOffset, Streams[0].TimeBase);
+            MediaDuration duration = new(location.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, timestamp.TimeBase);
+            return AdtsPacketFactory.Create(buffer, location.HasCrc, timestamp, duration, framing);
         }
 
         private MediaTimestamp Timestamp(int index) => new(locations[index].SampleOffset, Streams[0].TimeBase);

@@ -23,8 +23,12 @@ applies per text field.
 After leading tags, sequential opening reads seven header bytes. For complete random-access
 sources, the factory selects `AdtsIndexedReader`, which reads each seven-byte header
 and skips the compressed payload and optional CRC words. Its index retains payload
-positions and lengths. Indexed packet reads preserve both sequential cursors;
-clock and seek-point queries perform no source reads. Decoder preroll uses the
+positions, lengths and block timing in 16 bytes per frame before collection
+overhead. `IIndexedPacketRangeReader` reads only the requested bytes of the
+logical packet. Raw access units exclude protection side data. Transport
+frames include the original headers. Range reads preserve both cursors and
+do not validate the full payload. Size, clock and seek-point queries perform
+no source reads. Decoder preroll uses the
 existing packet-history contract. The total coded duration is exposed after
 indexing; it is not reported as a container-declared duration.
 

@@ -13,6 +13,40 @@ namespace Mediana.Tests
     {
         private static byte[] Input => Convert.FromHexString("FFF15080013FFC1122FFF05080017FFC12343344FFF15080013FFC5566FFF05080017FFC56787788");
 
+        [Theory]
+        [InlineData(AdtsPacketFraming.RawAccessUnit, 18, 2)]
+        [InlineData(AdtsPacketFraming.TransportFrame, 9, 11)]
+        public async Task RangesReadOnlyLogicalPacketBytesAndPreserveBothCursors(AdtsPacketFraming framing, int start, int size)
+        {
+            byte[] input = Input;
+            await using AdtsReadTrackingSource source = new(input);
+            MediaBufferAllocator allocator = new(4096);
+            await using AdtsIndexedReader reader = await AdtsIndexedReader.OpenAsync(source, allocator,
+                new AdtsReaderOptions { PacketFraming = framing });
+            IIndexedPacketRangeReader ranges = reader;
+            source.Reads.Clear();
+            byte[] destination = [0xcc, 0xcc, 0xcc];
+            Assert.Equal(size, await ranges.GetPacketSizeAsync(0, 1));
+            Assert.Equal(0, await ranges.ReadPacketRangeAtAsync(0, 1, size, destination));
+            Assert.Equal(0, await ranges.ReadPacketRangeAtAsync(0, 1, 0, Memory<byte>.Empty));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                ranges.ReadPacketRangeAtAsync(0, 1, size + 1, destination).AsTask());
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                ranges.ReadPacketRangeAtAsync(0, 1, 0, destination, new CancellationToken(true)).AsTask());
+            Assert.Empty(source.Reads);
+            Assert.Equal(1, await ranges.ReadPacketRangeAtAsync(0, 1, size - 1, destination));
+            Assert.Equal(new byte[] { 0x44, 0xcc, 0xcc }, destination);
+            Assert.Equal(((long)start + size - 1, 1), Assert.Single(source.Reads));
+            source.Reads.Clear();
+            Assert.Equal(2, await ranges.ReadPacketPrefixAtAsync(0, 1, destination.AsMemory(0, 2)));
+            Assert.Equal(input[start..(start + 2)], destination[..2]);
+            Assert.Equal(new long[] { start, start + 1 }, source.Reads.Select(read => read.Offset));
+            Assert.Equal(0, source.Position);
+            Assert.Equal(0, allocator.AllocatedBytes);
+            using MediaPacket? first = await reader.ReadPacketAsync();
+            Assert.Equal(0, first!.PresentationTime!.Value.Value);
+        }
+
         [Fact]
         public async Task OpeningReadsEveryHeaderAndNoCompressedPayloadOrCrc()
         {
