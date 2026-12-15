@@ -86,8 +86,6 @@ namespace Mediana.Streaming.Rtp
             ArgumentOutOfRangeException.ThrowIfGreaterThan(referenceTime, MaxReferenceTime);
             ArgumentOutOfRangeException.ThrowIfLessThan(statuses.Length, 1, nameof(statuses));
             ArgumentOutOfRangeException.ThrowIfGreaterThan(statuses.Length, ushort.MaxValue, nameof(statuses));
-            int offset = HeaderBytes;
-            int deltaBytes = 0;
             for (int i = 0; i < statuses.Length; i++)
             {
                 RtcpTransportStatus status = statuses[i];
@@ -96,20 +94,56 @@ namespace Mediana.Streaming.Rtp
                 {
                     throw new ArgumentException("Transport feedback requires consecutive sequences and one timing mode.", nameof(statuses));
                 }
-                deltaBytes += status.Symbol;
             }
+            int length = WritePrefix(sender, media, referenceTime, feedbackCount, statuses, destination,
+                includeTimestamps, out int consumed);
+            ArgumentOutOfRangeException.ThrowIfLessThan(consumed, statuses.Length, nameof(destination));
+            return length;
+        }
 
-            for (int i = 0; i < statuses.Length;)
+        internal static int WritePrefix(uint sender, uint media, uint referenceTime, byte feedbackCount,
+            ReadOnlySpan<RtcpTransportStatus> statuses, Span<byte> destination, bool includeTimestamps, out int consumed)
+        {
+            int capacity = destination.Length & ~3;
+            ArgumentOutOfRangeException.ThrowIfLessThan(capacity, HeaderBytes + 4, nameof(destination));
+            int offset = HeaderBytes;
+            int deltaBytes = 0;
+            consumed = 0;
+            while (consumed < statuses.Length)
             {
-                ushort chunk = RtcpTransportChunk.Encode(statuses[i..], out int count);
-                ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, offset + 2, nameof(destination));
+                int available = capacity - offset - sizeof(ushort) - deltaBytes;
+                if (available < 0)
+                {
+                    break;
+                }
+                ReadOnlySpan<RtcpTransportStatus> rest = statuses[consumed..];
+                ushort chunk = RtcpTransportChunk.Encode(rest, out int count);
+                if (includeTimestamps)
+                {
+                    RtcpTransportChunk.TryMeasure(chunk, count, out _, out int size);
+                    if (size > available)
+                    {
+                        size = 0;
+                        int fits = 0;
+                        while (fits < count && size + rest[fits].Symbol <= available)
+                        {
+                            size += rest[fits++].Symbol;
+                        }
+                        if (fits == 0)
+                        {
+                            break;
+                        }
+                        chunk = RtcpTransportChunk.Encode(rest[..fits], out count);
+                    }
+                    deltaBytes += size;
+                }
                 BinaryPrimitives.WriteUInt16BigEndian(destination[offset..], chunk);
                 offset += sizeof(ushort);
-                i += count;
+                consumed += count;
             }
-            int end = includeTimestamps ? offset + deltaBytes : offset;
+            statuses = statuses[..consumed];
+            int end = offset + deltaBytes;
             int length = (end + 3) & ~3;
-            ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
             RtcpPackets.WriteHeader(destination[..length], RtcpFeedback.Transport, Format, sender);
             BinaryPrimitives.WriteUInt32BigEndian(destination[8..], media);
             BinaryPrimitives.WriteUInt16BigEndian(destination[12..], statuses[0].Sequence);
