@@ -21,6 +21,34 @@ namespace Mediana.Tests
 {
     public class MatroskaMp2Tests
     {
+        [Theory]
+        [InlineData(2, 88)]
+        [InlineData(27, 1152)]
+        public async Task MillisecondBlockEndFallsOnTheLayerTwoSampleGrid(int milliseconds, int samples)
+        {
+            byte[] audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp2", "joint.mp2"));
+            audio[2] &= 0xF3;
+            Mp2FrameHeader header = Mp2FrameHeader.Read(audio);
+            Assert.Equal(44100, header.SampleRate);
+            byte[] track = MpegTrack(1, "A_MPEG/L2"u8, header.SampleRate, header.ChannelCount);
+            byte[] group = Field(0xA0, [.. Block(0xA1, flags: 0, payload: audio[..header.FrameBytes]),
+                .. Unsigned(0x9B, (ulong)milliseconds)]);
+            byte[] file = Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, track), Cluster(Unsigned(0xE7, 0), group));
+            MediaBufferAllocator allocator = new(256 * 1024);
+            await using ReadOnlyMemoryByteSource source = new(file);
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator))
+            {
+                Assert.Equal(new MediaDuration(samples, new(1, 44100)), reader.GetPacketTiming(0, 0).Duration);
+            }
+            await using StreamByteSource pipe = new(new MemoryStream(file));
+            await using (MatroskaSequentialReader reader = await MatroskaSequentialReader.OpenAsync(pipe, allocator))
+            {
+                using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Equal(new MediaDuration(samples, new(1, 44100)), packet.Duration);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Fact]
         public async Task IndexedHlsPreservesLacedLayerTwoPacketsAcrossOutOfOrderRequests()
         {
