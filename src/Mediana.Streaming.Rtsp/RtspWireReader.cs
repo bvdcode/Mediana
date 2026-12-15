@@ -50,7 +50,7 @@ namespace Mediana.Streaming.Rtsp
                 await RequireAsync(checked(available + 1), cancellationToken).ConfigureAwait(false);
             }
 
-            string header = Encoding.ASCII.GetString(storage.Span.Slice(start, headerLength));
+            string header = Encoding.UTF8.GetString(storage.Span.Slice(start, headerLength));
             (int status, Dictionary<string, string> headers) = ParseHeader(header);
             int bodyStart = headerLength + HeaderEnd.Length;
             int bodyLength = ParseBodyLength(headers);

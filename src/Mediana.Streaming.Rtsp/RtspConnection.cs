@@ -16,14 +16,13 @@ namespace Mediana.Streaming.Rtsp
         private readonly TcpClient client;
         private readonly Stream stream;
         private readonly RtspWireReader reader;
-        private readonly NetworkCredential? credential;
+        private readonly RtspAuthentication? authentication;
         private int sequence;
-        private string? authorization;
 
         private RtspConnection(TcpClient client, Stream stream, MediaBufferAllocator allocator, NetworkCredential? credential)
         {
             this.client = client;
-            this.credential = credential;
+            authentication = credential is null ? null : new(credential);
             this.stream = stream;
             reader = new(stream, allocator);
         }
@@ -73,11 +72,9 @@ namespace Mediana.Streaming.Rtsp
         public async ValueTask<RtspMessage> ExchangeAsync(string method, Uri address, string headers, CancellationToken cancellationToken)
         {
             RtspMessage response = await ExchangeCoreAsync(method, address, headers, cancellationToken).ConfigureAwait(false);
-            if (response.Status == 401 && authorization is null && credential is not null &&
-                response.Get("WWW-Authenticate") is string challenge &&
-                challenge.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+            if (response.Status == 401 && response.Get("WWW-Authenticate") is string challenge &&
+                authentication?.Challenge(challenge) == true)
             {
-                authorization = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{credential.UserName}:{credential.Password}"));
                 response = await ExchangeCoreAsync(method, address, headers, cancellationToken).ConfigureAwait(false);
             }
             EnsureSuccess(response, method);
@@ -99,9 +96,10 @@ namespace Mediana.Streaming.Rtsp
         public async ValueTask<int> SendAsync(string method, Uri address, string headers, CancellationToken cancellationToken)
         {
             int cseq = Interlocked.Increment(ref sequence);
-            string authentication = authorization is null ? string.Empty : $"Authorization: {authorization}\r\n";
-            string request = FormattableString.Invariant($"{method} {address.AbsoluteUri} RTSP/1.0\r\nCSeq: {cseq}\r\n{authentication}{headers}\r\n");
-            await stream.WriteAsync(Encoding.ASCII.GetBytes(request), cancellationToken).ConfigureAwait(false);
+            string? authorization = authentication?.Authorize(method, address);
+            string authHeader = authorization is null ? string.Empty : $"Authorization: {authorization}\r\n";
+            string request = FormattableString.Invariant($"{method} {address.AbsoluteUri} RTSP/1.0\r\nCSeq: {cseq}\r\n{authHeader}{headers}\r\n");
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(request), cancellationToken).ConfigureAwait(false);
             return cseq;
         }
 
