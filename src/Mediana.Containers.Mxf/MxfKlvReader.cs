@@ -35,7 +35,7 @@ namespace Mediana.Containers.Mxf
         }
 
         internal async ValueTask<MxfKlvHeader> ReadHeaderAsync(long position, long length, CancellationToken token,
-            bool probeFooter = false)
+            bool probePartition = false)
         {
             if (length - position < MinimumHeaderBytes)
             {
@@ -49,7 +49,7 @@ namespace Mediana.Containers.Mxf
                 key = header[..prefix];
             }
             MxfKlvHeader packet = MxfKlvHeader.ReadKey(key.Span);
-            if (probeFooter && !packet.IsFooter) { return packet; }
+            if (probePartition && !packet.IsPartition) { return packet; }
             if (position == 0 && !packet.IsHeader)
             {
                 throw new InvalidDataException("Missing MXF header partition.");

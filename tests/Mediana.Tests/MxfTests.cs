@@ -249,6 +249,33 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task LinkedBodyPartitionsUseStreamOffsetsAcrossSuccessiveIndexes()
+        {
+            byte[] data = await InflateAsync("parts.mxf.gz");
+            await using TrackingRandomAccessSource source = new(data);
+            MediaBufferAllocator allocator = new(1 << 20);
+            await using (IContainerReader reader = await new MxfReaderFactory().OpenAsync(source, allocator))
+            {
+                IIndexedPacketTimingReader index = Assert.IsAssignableFrom<IIndexedPacketTimingReader>(reader);
+                Assert.Equal(575, index.GetPacketCount(0));
+                Assert.InRange(source.Reads.Count, 1, 1250);
+                foreach (int first in new[] { 0, 275, 550 })
+                {
+                    Assert.Equal(first, index.FindSeekPoint(0, new(first, Clock), 575)?.PacketIndex);
+                    Assert.True(index.GetPacketTiming(0, first).IsKeyFrame);
+                }
+                using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                while (await reader.ReadPacketAsync() is { } packet)
+                {
+                    using (packet) { hash.AppendData(packet.Data.Span); }
+                }
+                Assert.Equal("6C11AD3F2D324F6AADEF94E41E3EF71D047CEB93072AF974D280D9F295DD4968",
+                    Convert.ToHexString(hash.GetHashAndReset()));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task D10SoundExposesSelectedChannelsAndUnalignedRangesAsPcm()
         {
             await using TrackingRandomAccessSource source = new(await InflateAsync("d10.mxf.gz"));

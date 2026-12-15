@@ -24,3 +24,13 @@ tolerance as the existing 4:2:2 tests. H.264 and audio comparisons are exact.
 
 The audio decoder test also checks 24-bit PCM expanded to signed 32-bit
 samples with `ffmpeg -v error -i input.mxf -map 0:a -c:a pcm_s32le -f s32le - | sha256sum`.
+
+The interleaved AVC fixture contains 575 pictures in three body partitions.
+Each index segment begins in the partition after the pictures it describes.
+Random access points at edit units 275 and 550 exercise both boundaries.
+
+```sh
+ffmpeg -f lavfi -i testsrc=size=64x48:rate=25:duration=23 -map 0:v -threads 1 -g 25 -bf 2 -sc_threshold 0 -pix_fmt yuv420p -fflags +bitexact -flags:v +bitexact -c:v libx264 -f mxf parts.mxf
+ffmpeg -v error -i parts.mxf -map 0 -c copy -f streamhash -hash sha256 -
+gzip -n parts.mxf
+```

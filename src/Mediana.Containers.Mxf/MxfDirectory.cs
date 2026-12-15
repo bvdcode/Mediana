@@ -25,23 +25,14 @@ namespace Mediana.Containers.Mxf
             using WritableMediaBuffer scratch = allocator.Allocate(MxfPartitionPack.PrefixBytes);
             MxfKlvReader reader = new(source, scratch.Memory);
             MxfPartitionPack partition = default;
-            uint index = 0;
-            MxfIndexedBody? indexed = null;
             bool acceptMetadata = true;
             bool closed = false;
             for (long position = 0; position < length;)
             {
                 token.ThrowIfCancellationRequested();
                 MxfKlvHeader klv = await reader.ReadHeaderAsync(position, length, token).ConfigureAwait(false);
-                if (index != 0 && klv.IsContainerItem)
-                {
-                    indexed = MxfIndexedBody.Create(Indexes(partition.Body, index).ToArray(), position, length);
-                    index = 0;
-                }
                 if (klv.IsPartition)
                 {
-                    indexed = null;
-                    index = 0;
                     partition = await reader.ReadPartitionAsync(klv, token).ConfigureAwait(false);
                     if (klv.IsHeader)
                     {
@@ -56,8 +47,13 @@ namespace Mediana.Containers.Mxf
                     if (!IsAtom && klv.IsBody && klv.IsClosed && partition.HasBodyStart && partition.HeaderBytes == 0 &&
                         partition.HasIndexFooter(klv.End, length))
                     {
-                        index = await ReadFooterIndexAsync(reader, position, partition.Footer, length, token).ConfigureAwait(false);
-                        if (index != 0) { length = partition.Footer; }
+                        MxfBodyPartition? chain = await MxfBodyPartition.ReadChainAsync(
+                            reader, position, klv.End, length, partition, token).ConfigureAwait(false);
+                        if (chain is not null)
+                        {
+                            await ScanPartitionsAsync(reader, partition.Body, chain, token).ConfigureAwait(false);
+                            return;
+                        }
                     }
                 }
                 else if (klv.IsPrimer && acceptMetadata)
@@ -71,30 +67,74 @@ namespace Mediana.Containers.Mxf
                         reader.SetMetadataWindow(klv.End, window);
                     }
                 }
-                else if (klv.IsEssence)
+                else if (klv.IsEssence && klv.Size > 0)
                 {
-                    if (klv.Size == 0)
-                    {
-                        indexed = null;
-                    }
-                    else
-                    {
-                        PagedIndex<MxfExtent> extents = AddElement(partition.Body, klv);
-                        if (indexed is not null && !indexed.Map(position, klv.Item, extents)) { indexed = null; }
-                    }
+                    AddElement(partition.Body, klv);
                 }
                 else if (klv.IsIndex || klv.IsMetadata && acceptMetadata)
                 {
                     await ReadLocalSetAsync(reader, klv, token).ConfigureAwait(false);
                 }
                 position = klv.End;
-                if (indexed is not null && position >= indexed.SecondUnit)
+            }
+        }
+
+        private async ValueTask ScanPartitionsAsync(MxfKlvReader reader, uint body, MxfBodyPartition first,
+            CancellationToken token)
+        {
+            uint index = 0;
+            for (MxfBodyPartition? part = first; part is not null; part = part.Next)
+            {
+                if (part.Index == 0) { continue; }
+                index = part.Index;
+                while (part.Position < part.End)
                 {
-                    if (position == indexed.SecondUnit)
+                    token.ThrowIfCancellationRequested();
+                    MxfKlvHeader klv = await reader.ReadHeaderAsync(part.Position, part.End, token).ConfigureAwait(false);
+                    if (klv.IsContainerItem)
                     {
-                        position = await indexed.ReadRemainingAsync(reader, token).ConfigureAwait(false);
+                        if (part.Next is null) { throw new InvalidDataException("Unexpected essence in the MXF footer."); }
+                        break;
                     }
-                    indexed = null;
+                    if (klv.IsPartition) { throw new InvalidDataException("The MXF partition chain omits a partition."); }
+                    if (klv.IsIndex) { await ReadLocalSetAsync(reader, klv, token).ConfigureAwait(false); }
+                    part.Position = klv.End;
+                }
+            }
+
+            MxfLocalSet[] segments = Indexes(body, index).ToArray();
+            int segment = 0;
+            for (MxfBodyPartition? part = first; part?.Next is not null; part = part.Next)
+            {
+                MxfIndexedBody? indexed = null;
+                bool firstItem = true;
+                for (long position = part.Position; position < part.End;)
+                {
+                    token.ThrowIfCancellationRequested();
+                    MxfKlvHeader klv = await reader.ReadHeaderAsync(position, part.End, token).ConfigureAwait(false);
+                    if (klv.IsPartition) { throw new InvalidDataException("The MXF partition chain omits a partition."); }
+                    if (firstItem && klv.IsContainerItem)
+                    {
+                        indexed = MxfIndexedBody.Create(segments, ref segment, part, position);
+                        firstItem = false;
+                    }
+                    if (klv.IsEssence)
+                    {
+                        PagedIndex<MxfExtent>? extents = klv.Size == 0 ? null : AddElement(body, klv);
+                        if (extents is null || indexed is not null && !indexed.Map(position, klv.Item, extents))
+                        {
+                            indexed = null;
+                        }
+                    }
+                    position = klv.End;
+                    if (indexed is not null && position >= indexed.SecondUnit)
+                    {
+                        if (position == indexed.SecondUnit)
+                        {
+                            position = await indexed.ReadRemainingAsync(reader, token).ConfigureAwait(false);
+                        }
+                        indexed = null;
+                    }
                 }
             }
         }
@@ -108,31 +148,6 @@ namespace Mediana.Containers.Mxf
             }
             extents.Add(new(klv.Offset, klv.Size));
             return extents;
-        }
-
-        private async ValueTask<uint> ReadFooterIndexAsync(MxfKlvReader reader, long body, long footer,
-            long length, CancellationToken token)
-        {
-            MxfKlvHeader pack = await reader.ReadHeaderAsync(footer, length, token, probeFooter: true).ConfigureAwait(false);
-            if (!pack.IsFooter || !pack.IsClosed) { return 0; }
-            MxfPartitionPack partition = await reader.ReadPartitionAsync(pack, token).ConfigureAwait(false);
-            if (partition.Index == 0 || partition.Offset != footer || partition.Previous != body ||
-                partition.HeaderBytes != 0 || partition.Body != 0)
-            {
-                return 0;
-            }
-            for (long position = pack.End; position < length;)
-            {
-                token.ThrowIfCancellationRequested();
-                MxfKlvHeader klv = await reader.ReadHeaderAsync(position, length, token).ConfigureAwait(false);
-                if (klv.IsPartition || klv.IsEssence)
-                {
-                    throw new InvalidDataException("Unexpected partition or essence in the MXF footer.");
-                }
-                if (klv.IsIndex) { await ReadLocalSetAsync(reader, klv, token).ConfigureAwait(false); }
-                position = klv.End;
-            }
-            return partition.Index;
         }
 
         private async ValueTask ReadLocalSetAsync(MxfKlvReader reader, MxfKlvHeader klv, CancellationToken token)

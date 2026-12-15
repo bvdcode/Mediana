@@ -11,11 +11,11 @@ namespace Mediana.Containers.Mxf
         private readonly long end;
         private MxfFrameIndex index;
         private int segment;
-        private long units;
 
-        private MxfIndexedBody(MxfLocalSet[] segments, MxfFrameIndex index, long origin, long end)
+        private MxfIndexedBody(MxfLocalSet[] segments, int segment, MxfFrameIndex index, long origin, long end)
         {
             this.segments = segments;
+            this.segment = segment;
             this.index = index;
             this.origin = origin;
             this.end = end;
@@ -24,19 +24,30 @@ namespace Mediana.Containers.Mxf
 
         internal long SecondUnit { get; }
 
-        internal static MxfIndexedBody? Create(MxfLocalSet[] segments, long origin, long end)
+        internal static MxfIndexedBody? Create(MxfLocalSet[] segments, ref int segment, MxfBodyPartition part, long start)
         {
-            if (segments.Length == 0 || MxfFrameIndex.Read(segments[0], 0) is not { Count: > 1 } index ||
-                index.UnitOffset(0) != 0 || index.UnitOffset(1) <= 0 || index.UnitOffset(1) >= end - origin)
+            while (segment < segments.Length)
             {
-                return null;
+                if (MxfFrameIndex.Read(segments[segment]) is not { } index) { return null; }
+                long offset = index.UnitOffset(0);
+                if (offset < part.StreamOffset)
+                {
+                    segment++;
+                    continue;
+                }
+                if (offset != part.StreamOffset || offset > start || index.Count < 2 || index.UnitOffset(1) <= offset ||
+                    index.UnitOffset(1) - offset >= part.End - start)
+                {
+                    return null;
+                }
+                return new(segments, segment, index, start - offset, part.End);
             }
-            return new(segments, index, origin, end);
+            return null;
         }
 
         internal bool Map(long start, uint number, PagedIndex<MxfExtent> extents)
         {
-            int delta = index.FindElement(start - origin);
+            int delta = index.FindElement(start - origin - index.UnitOffset(0));
             if (delta < 0) { return false; }
             elements.Add((delta, number, extents));
             return true;
@@ -53,6 +64,7 @@ namespace Mediana.Containers.Mxf
                 {
                     token.ThrowIfCancellationRequested();
                     long start = UnitStart(unit);
+                    if (start == end) { return position; }
                     long limit = unit + 1 < index.Count ? UnitStart(unit + 1) : end;
                     if (start < position || limit <= start)
                     {
@@ -75,9 +87,9 @@ namespace Mediana.Containers.Mxf
                         position = klv.End;
                     }
                 }
-                units += index.Count;
                 segment++;
-                if (segment >= segments.Length || MxfFrameIndex.Read(segments[segment], units) is not { } next)
+                if (segment >= segments.Length || MxfFrameIndex.Read(segments[segment]) is not { } next ||
+                    next.Start - index.Count != index.Start || next.UnitOffset(0) >= end - origin)
                 {
                     return position;
                 }
@@ -89,7 +101,7 @@ namespace Mediana.Containers.Mxf
         private long UnitStart(int unit)
         {
             long offset = index.UnitOffset(unit);
-            if ((ulong)offset >= (ulong)(end - origin))
+            if ((ulong)offset > (ulong)(end - origin))
             {
                 throw new InvalidDataException("The MXF edit unit lies outside its body partition.");
             }

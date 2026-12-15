@@ -17,6 +17,7 @@ namespace Mediana.Containers.Mxf
 
         private MxfFrameIndex(MxfLocalSet segment)
         {
+            Start = segment.Int64(0x3f0c);
             entries = segment.Batch(0x3f0a, out entryStride);
             deltas = segment.Batch(0x3f09, out deltaStride);
             slices = segment.Get(0x3f08, 1)[0];
@@ -26,11 +27,12 @@ namespace Mediana.Containers.Mxf
             }
         }
 
+        internal long Start { get; }
         internal int Count => entries.Length / entryStride;
 
-        internal static MxfFrameIndex? Read(MxfLocalSet segment, long firstUnit)
+        internal static MxfFrameIndex? Read(MxfLocalSet segment)
         {
-            if (segment.Int64(0x3f0c) != firstUnit || segment.UInt32(0x3f05) != 0 ||
+            if (!segment.Has(0x3f0d) || segment.Has(0x3f05) && segment.UInt32(0x3f05) != 0 ||
                 !segment.Has(0x3f09) || !segment.Has(0x3f0a) || !segment.Has(0x3f08))
             {
                 return null;
