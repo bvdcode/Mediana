@@ -23,6 +23,14 @@ namespace Mediana.Containers.Matroska
             return offset;
         }
 
+        public int BeginOpenMaster(uint id)
+        {
+            WriteId(id);
+            int offset = output.Length;
+            BinaryPrimitives.WriteUInt64BigEndian(output.Append(MasterSizeWidth, InitialCapacity), (1UL << 57) - 1);
+            return offset;
+        }
+
         public void EndMaster(int offset)
             => WriteSize(output.Written.Slice(offset, MasterSizeWidth), (ulong)(Position - offset - MasterSizeWidth));
 
@@ -84,7 +92,7 @@ namespace Mediana.Containers.Matroska
 
         private void WriteId(uint id) => WriteInteger(output.Append(UnsignedWidth(id), InitialCapacity), id);
 
-        private static int SizeWidth(ulong value)
+        internal static int SizeWidth(ulong value)
         {
             if (value >= (1UL << 56) - 1)
             {

@@ -160,7 +160,7 @@ namespace Mediana.Tests
             return (double)error / count;
         }
 
-        private static VideoFrame Picture(VideoFormat format, int index)
+        internal static VideoFrame Picture(VideoFormat format, int index)
         {
             int stride = format.Width + 13;
             int chroma = (format.Width + 1) / 2;
