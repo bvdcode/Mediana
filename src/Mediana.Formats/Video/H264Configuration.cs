@@ -20,6 +20,37 @@ namespace Mediana.Formats.Video
         private IReadOnlyDictionary<int, int> PictureLengths { get; init; } = new Dictionary<int, int>();
         private IReadOnlyDictionary<int, int> ExtensionLengths { get; init; } = new Dictionary<int, int>();
         private int ConfigurationBytes { get; init; } = 7;
+        private readonly (H264PictureParameterSet Picture, H264SequenceParameterSet Sequence)? single =
+            BindSinglePicture(sequences, pictures);
+
+        private static (H264PictureParameterSet, H264SequenceParameterSet)? BindSinglePicture(
+            IReadOnlyDictionary<int, H264SequenceParameterSet> sequences, IReadOnlyDictionary<int, H264PictureParameterSet> pictures)
+        {
+            if (pictures is Dictionary<int, H264PictureParameterSet> { Count: 1 } entries)
+            {
+                foreach ((int id, H264PictureParameterSet picture) in entries)
+                {
+                    if (picture.Id == id && sequences.TryGetValue(picture.SequenceId, out H264SequenceParameterSet? sequence))
+                    {
+                        return (picture, sequence);
+                    }
+                }
+            }
+            return null;
+        }
+
+        internal (H264PictureParameterSet Picture, H264SequenceParameterSet Sequence) ResolveSliceParameters(int id)
+        {
+            if (single is { } parameters && parameters.Picture.Id == id)
+            {
+                return parameters;
+            }
+            if (!Pictures.TryGetValue(id, out H264PictureParameterSet? picture))
+            {
+                throw new InvalidDataException("The H.264 slice references an unknown picture parameter set.");
+            }
+            return (picture, Sequences[picture.SequenceId]);
+        }
 
         public H264Configuration WithLengthSize(int lengthSize) => new(lengthSize, Sequences, Pictures)
         {

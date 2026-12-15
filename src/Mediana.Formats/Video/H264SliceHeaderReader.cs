@@ -42,11 +42,7 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("An H.264 IDR slice must be an I slice.");
             }
             int pictureId = bits.ReadUe(255, "pic_parameter_set_id");
-            if (!configuration.Pictures.TryGetValue(pictureId, out H264PictureParameterSet? picture))
-            {
-                throw new InvalidDataException("The H.264 slice references an unknown picture parameter set.");
-            }
-            H264SequenceParameterSet sequence = configuration.Sequences[picture.SequenceId];
+            (H264PictureParameterSet picture, H264SequenceParameterSet sequence) = configuration.ResolveSliceParameters(pictureId);
             if (auxiliarySequence is not null)
             {
                 if (sequence.Id != auxiliarySequence.Id)
