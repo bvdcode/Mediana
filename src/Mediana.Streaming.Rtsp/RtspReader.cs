@@ -140,8 +140,9 @@ namespace Mediana.Streaming.Rtsp
                 {
                     offer = track.OpenSockets(connection.LocalAddress, cancellationToken);
                 }
+                string keys = track.PrepareKeys();
                 RtspMessage response = await connection.ExchangeAsync("SETUP", track.Address,
-                    session.Header + "Transport: " + offer + "\r\n", cancellationToken).ConfigureAwait(false);
+                    session.Header + keys + "Transport: " + offer + "\r\n", cancellationToken).ConfigureAwait(false);
                 if (response.Get("Session") is string sessionHeader)
                 {
                     RtspSessionIdentity negotiated = RtspSessionIdentity.Parse(sessionHeader);
@@ -155,7 +156,7 @@ namespace Mediana.Streaming.Rtsp
                     ?? throw new InvalidDataException("The RTSP SETUP reply has no transport."));
                 if (options.Transport == RtspTransport.InterleavedTcp)
                 {
-                    track.SetInterleaved(selected);
+                    track.SetInterleaved(selected, response.Get("KeyMgmt"));
                 }
                 else
                 {
@@ -238,7 +239,12 @@ namespace Mediana.Streaming.Rtsp
             }
             else if (interleaved[record.Channel] is RtspTrack track)
             {
-                Accept(track, record.Channel == track.ControlChannel, record.Payload);
+                bool control = record.Channel == track.ControlChannel;
+                Memory<byte> payload = record.Payload;
+                if (track.TryUnprotect(control, ref payload))
+                {
+                    Accept(track, control, payload);
+                }
             }
             return true;
         }

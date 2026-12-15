@@ -3,10 +3,10 @@
 
 namespace Mediana.Streaming.Rtsp
 {
-    internal readonly record struct RtspRecord(byte Channel, ReadOnlyMemory<byte> Payload, RtspMessage? Response)
+    internal readonly record struct RtspRecord(byte Channel, Memory<byte> Payload, RtspMessage? Response)
     {
         public RtspRecord(RtspMessage response) : this(0, default, response) { }
 
-        public RtspRecord(byte channel, ReadOnlyMemory<byte> payload) : this(channel, payload, null) { }
+        public RtspRecord(byte channel, Memory<byte> payload) : this(channel, payload, null) { }
     }
 }

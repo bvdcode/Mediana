@@ -4,6 +4,7 @@
 using System.Buffers.Text;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Mediana.Streaming.Rtp;
 
 namespace Mediana.Streaming.Rtsp
 {
@@ -29,7 +30,7 @@ namespace Mediana.Streaming.Rtsp
                 byte[] buffer = [];
                 if (tracks.Length != 0)
                 {
-                    buffer = new byte[InterleavedHeaderBytes + CompoundBytes];
+                    buffer = new byte[InterleavedHeaderBytes + CompoundBytes + SrtpSender.RtcpOverhead];
                     for (int i = 0; i < tracks.Length; i++)
                     {
                         deadlines[i] = ReportInterval(initial: true);

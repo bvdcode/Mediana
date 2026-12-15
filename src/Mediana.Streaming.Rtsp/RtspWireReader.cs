@@ -30,7 +30,7 @@ namespace Mediana.Streaming.Rtsp
                 byte channel = storage.Span[start + 1];
                 int length = BinaryPrimitives.ReadUInt16BigEndian(storage.Span[(start + 2)..]);
                 await RequireAsync(4 + length, cancellationToken).ConfigureAwait(false);
-                ReadOnlyMemory<byte> payload = storage.Memory.Slice(start + 4, length);
+                Memory<byte> payload = storage.Memory.Slice(start + 4, length);
                 start += 4 + length;
                 return new RtspRecord(channel, payload);
             }

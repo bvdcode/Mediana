@@ -14,7 +14,7 @@ using Mediana.Streaming.Rtsp;
 
 namespace Mediana.Tests
 {
-    public class RtspTlsTests
+    public partial class RtspTlsTests
     {
         [Fact]
         public async Task TrustedCameraStreamsInterleavedMediaAndGoodbyeOverTls()

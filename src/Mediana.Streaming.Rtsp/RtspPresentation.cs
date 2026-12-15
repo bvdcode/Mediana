@@ -64,7 +64,7 @@ namespace Mediana.Streaming.Rtsp
                     {
                         Uri uri = Resolve(basis, track.Control, server);
                         tracks.Add(new(uri, new RtpTrackReceiver(payload.PayloadType, depacketizer), payload.ClockRate,
-                            track.Profile, track.CreateFeedback(payload, options),
+                            track.Profile, track.MikeyOffer, track.CreateFeedback(payload, options),
                             track.CreateTransportFeedback(payload.PayloadType, options, allocator)));
                         added = true;
                     }
