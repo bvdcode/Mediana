@@ -56,6 +56,7 @@ namespace Mediana.Streaming.Rtp
                 Receiver => 8 + count * RtcpReceptionReport.Bytes,
                 Description => 4 + count * 8,
                 Goodbye => 4 + count * 4,
+                RtcpFeedback.Transport or RtcpFeedback.Payload => 12,
                 _ => 4
             };
             if (bytes < minimum)
@@ -65,6 +66,8 @@ namespace Mediana.Streaming.Rtp
             packet = new(datagram[..bytes], length);
             return true;
         }
+
+        public bool TryGetFeedback(out RtcpFeedback feedback) => RtcpFeedback.TryRead(data, out feedback);
 
         public bool TryGetSenderReport(out RtcpSenderReport report)
         {

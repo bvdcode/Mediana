@@ -66,7 +66,7 @@ namespace Mediana.Streaming.Rtp
             return total;
         }
 
-        private static void WriteHeader(Span<byte> data, byte type, int count, uint source)
+        internal static void WriteHeader(Span<byte> data, byte type, int count, uint source)
         {
             data[0] = (byte)(0x80 | count);
             data[1] = type;
