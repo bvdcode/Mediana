@@ -7,6 +7,8 @@ namespace Mediana.Codecs.Vp8
 {
     internal static class Vp8Residual
     {
+        // A wider zero bin discourages isolated ±1 tokens in low-energy residuals.
+        internal const float ZeroBin = 0.75f;
         internal const int SampleCount = 16 * 16 + 2 * 8 * 8;
         internal const int LevelCount = 16 + SampleCount;
 
@@ -56,7 +58,7 @@ namespace Mediana.Codecs.Vp8
                 Gather(prediction[offset..], stride, block);
                 Span<short> quantized = levels.Slice(index * 16, 16);
                 Span<int> coefficients = reconstructed.Slice(index * 16, 16);
-                Vp8Transform.Quantize(source, offset, stride, block, index < 16 ? 1 : Math.Min(dc, 132), ac, quantized, coefficients);
+                Vp8Transform.Quantize(source, offset, stride, block, index < 16 ? 1 : Math.Min(dc, 132), ac, quantized, coefficients, ZeroBin);
                 if (index < 16)
                 {
                     lumaDc[index] = coefficients[0];

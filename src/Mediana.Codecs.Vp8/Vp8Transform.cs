@@ -9,7 +9,7 @@ namespace Mediana.Codecs.Vp8
         internal const float Sine = 0.541196100f;
 
         internal static void Quantize(ReadOnlySpan<byte> source, int offset, int stride, ReadOnlySpan<byte> prediction,
-            int dc, int ac, Span<short> quantized, Span<int> dequantized)
+            int dc, int ac, Span<short> quantized, Span<int> dequantized, float zeroBin = 0.5f)
         {
             Span<float> horizontal = stackalloc float[16];
             Span<float> transformed = stackalloc float[16];
@@ -30,7 +30,8 @@ namespace Mediana.Codecs.Vp8
             for (int index = 0; index < 16; index++)
             {
                 int step = index == 0 ? dc : ac;
-                int value = (int)MathF.Round(transformed[index] / (2 * step), MidpointRounding.AwayFromZero);
+                float scaled = transformed[index] / (2 * step);
+                int value = MathF.Abs(scaled) < zeroBin ? 0 : (int)MathF.Round(scaled, MidpointRounding.AwayFromZero);
                 quantized[index] = checked((short)value);
                 dequantized[index] = value * step;
             }

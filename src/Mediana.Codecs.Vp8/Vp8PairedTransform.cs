@@ -62,8 +62,11 @@ namespace Mediana.Codecs.Vp8
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<int> Round(Vector256<float> value) =>
-            Avx.ConvertToVector256Int32WithTruncation(Vector256.Round(value, MidpointRounding.AwayFromZero));
+        private static Vector256<int> Round(Vector256<float> value)
+        {
+            Vector256<float> nonzero = Vector256.GreaterThanOrEqual(Vector256.Abs(value), Vector256.Create(Vp8Residual.ZeroBin));
+            return Avx.ConvertToVector256Int32WithTruncation(Vector256.Round(value, MidpointRounding.AwayFromZero) & nonzero);
+        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Store(ref int destination, nuint start, Vector256<int> a, Vector256<int> b, Vector256<int> c, Vector256<int> d)
