@@ -82,7 +82,7 @@ namespace Mediana.Containers.Matroska
         }
 
         private static async ValueTask<MatroskaDocument> ReadSegmentAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, MatroskaReadOptions options, MatroskaClusterDirectory? directory, CancellationToken token)
+            MediaBufferAllocator allocator, MatroskaReadOptions options, MatroskaClusterDirectory? directory, CancellationToken token, bool cuesOnly = false)
         {
             MatroskaHeader header = await MatroskaHeaderReader.ReadAsync(source, allocator, options.MaxHeaderBytes, token).ConfigureAwait(false);
             MatroskaElementBudget elementBudget = new(options.MaxElements);
@@ -100,6 +100,8 @@ namespace Mediana.Containers.Matroska
             MatroskaPacketIndexBuilder? builder = null;
             MatroskaCodecConfiguration[]? configurations = null;
             long? earlyCluster = null;
+            long? cueOffset = null;
+            bool readCues = false;
             try
             {
                 long offset = segment.DataOffset;
@@ -113,6 +115,9 @@ namespace Mediana.Containers.Matroska
                     }
                     switch (child.Id)
                     {
+                        case 0x114D9B74 when cuesOnly && cueOffset is null:
+                            cueOffset = await LocateCuesAsync(metadata, segment, child, token).ConfigureAwait(false);
+                            break;
                         case 0x1549A966:
                             if (infoElement is EbmlElement originalInfo)
                             {
@@ -149,11 +154,25 @@ namespace Mediana.Containers.Matroska
                         case 0x1C53BB6B when directory is not null:
                             await directory.ReadCuesAsync(source, allocator, segment, child, header.MaximumSizeWidth,
                                 options, elementBudget, token).ConfigureAwait(false);
+                            readCues = true;
                             break;
                         case 0x1F43B675:
                             if (directory is not null)
                             {
                                 directory.Add(offset, child);
+                                if (cuesOnly && !readCues && cueOffset is long target && target > offset &&
+                                    target < (segment.EndOffset ?? source.Length) && info is not null && tracks is not null &&
+                                    !options.VerifyMediaChecksums)
+                                {
+                                    EbmlElement? located = await segments.ReadChildAsync(segment, target, token).ConfigureAwait(false);
+                                    if (located is not { Id: 0x1C53BB6B } cues)
+                                    {
+                                        throw new InvalidDataException("The Matroska SeekHead does not point to Cues.");
+                                    }
+                                    await directory.ReadCuesAsync(source, allocator, segment, cues, header.MaximumSizeWidth,
+                                        options, elementBudget, token).ConfigureAwait(false);
+                                    readCues = true;
+                                }
                                 break;
                             }
                             if (builder is null)
@@ -185,6 +204,8 @@ namespace Mediana.Containers.Matroska
                             await MatroskaTagsReader.ReadSegmentTagsAsync(metadata, child, segmentTags, token).ConfigureAwait(false);
                             break;
                     }
+                    if (cuesOnly && readCues && directory!.Count != 0 && info is not null && tracks is not null &&
+                        !options.VerifyMediaChecksums) { break; }
                     offset = child.EndOffset!.Value;
                 }
                 long padding = await segments.VerifyDocumentEndAsync(segment, token, options.AllowTrailingZeroPadding).ConfigureAwait(false);

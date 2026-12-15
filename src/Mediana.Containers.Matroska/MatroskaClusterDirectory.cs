@@ -23,6 +23,29 @@ namespace Mediana.Containers.Matroska
         public EbmlElement this[int index] => clusters.Get(index).Cluster;
         public void Add(long offset, EbmlElement cluster) => clusters.Add((offset, cluster, null));
 
+        public long FirstCluster => clusters.Get(0).Offset;
+        public (ulong Time, ulong Track, long Offset) GetCue(int index) => cues.Get(index);
+
+        public int SelectTrack(ulong track, long end, CancellationToken token)
+        {
+            if (Count == 0) { throw new NotSupportedException("The Matroska segment has no clusters."); }
+            int count = 0;
+            for (int i = 0; i < cues.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                (ulong time, ulong number, long offset) = cues.Get(i);
+                if (number != track) { continue; }
+                if (!ordered || offset < FirstCluster || offset >= end ||
+                    count > 0 && (time <= cues.Get(count - 1).Time || offset < cues.Get(count - 1).Offset))
+                {
+                    throw new InvalidDataException("Deferred indexing requires ordered video cues within the Matroska segment.");
+                }
+                cues.Set(count++, (time, number, offset));
+            }
+            if (count == 0) { throw new NotSupportedException("The selected video track has no Matroska cues."); }
+            return count;
+        }
+
         public async ValueTask ReadCuesAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
             EbmlElement segment, EbmlElement element, int width, MatroskaReadOptions options,
             MatroskaElementBudget budget, CancellationToken token)

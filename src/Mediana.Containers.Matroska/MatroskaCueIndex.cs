@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.IO;
+
+namespace Mediana.Containers.Matroska
+{
+    internal class MatroskaCueIndex : IContainerCueIndex
+    {
+        private readonly IRandomAccessByteSource source;
+        private readonly MediaBufferAllocator allocator;
+        private readonly MatroskaReadOptions options;
+        private readonly MatroskaDocument document;
+        private readonly MatroskaClusterDirectory directory;
+        private readonly MatroskaTrackClock clock;
+        private bool disposed;
+
+        public MatroskaCueIndex(IRandomAccessByteSource source, MediaBufferAllocator allocator, int videoStreamIndex,
+            MatroskaReadOptions options, MatroskaDocument document, MatroskaClusterDirectory directory, CancellationToken token)
+        {
+            this.source = source;
+            this.allocator = allocator;
+            this.options = options;
+            this.document = document;
+            this.directory = directory;
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(videoStreamIndex, document.Tracks.Count);
+            MatroskaTrack track = document.Tracks[videoStreamIndex];
+            MatroskaSegmentInfo info = document.Metadata.Info;
+            if (track.Type != 1 || track.Timing.TimestampScale != 1 || info.Duration is not double ticks)
+            {
+                throw new NotSupportedException("Deferred cues require a video track on the segment clock and a declared duration.");
+            }
+            VideoStreamIndex = videoStreamIndex;
+            clock = new(info.TimestampScale, track.Timing);
+            Count = directory.SelectTrack(track.Number, document.Segment.EndOffset ?? source.Length!.Value, token);
+            MediaDuration duration = MatroskaTrackClock.GetSegmentDuration(ticks, info.TimestampScale);
+            End = new(duration.Value, duration.TimeBase);
+            if (End.CompareTo(GetTime(Count - 1)) <= 0)
+            {
+                throw new InvalidDataException("The Matroska duration must extend beyond the last video cue.");
+            }
+            Streams = Array.AsReadOnly(document.Configurations.Select(item => item.Stream).ToArray());
+        }
+
+        public IReadOnlyList<EncodedStreamInfo> Streams { get; }
+        public int VideoStreamIndex { get; }
+        public int Count { get; }
+        public MediaTimestamp End { get; }
+
+        public MediaTimestamp GetTime(int cue)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(cue);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(cue, Count);
+            return clock.GetPresentationTime(directory.GetCue(cue).Time, 0);
+        }
+
+        public async ValueTask<ContainerCueWindow> OpenWindowAsync(int first, int exclusive,
+            CancellationToken cancellationToken = default)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(first);
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(exclusive, first);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(exclusive, Count);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Keep the previous restart for audio preroll, and the cluster at the far cut for interleaving.
+            long start = first == 0 ? directory.FirstCluster : directory.GetCue(first - 1).Offset;
+            long? end = document.Segment.EndOffset;
+            if (exclusive < Count)
+            {
+                long last = directory.GetCue(exclusive).Offset;
+                for (int i = exclusive + 1; i < Count; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    long offset = directory.GetCue(i).Offset;
+                    if (offset > last)
+                    {
+                        end = offset;
+                        break;
+                    }
+                }
+            }
+            MatroskaCodecConfiguration[] configurations = document.Configurations.ToArray();
+            MatroskaElementBudget budget = new(options.MaxElements);
+            int width = document.Header.MaximumSizeWidth;
+            using MatroskaSegmentReader segments = new(source, allocator, width, budget);
+            using MatroskaPacketIndexBuilder builder = new(source, allocator, document.Tracks, options.IndexOptions,
+                options.MetadataLimits, width, budget, configurations, cancellationToken);
+            await builder.ReadClustersAsync(segments, document.Segment with { EndOffset = end }, start, cancellationToken)
+                .ConfigureAwait(false);
+            MatroskaReader reader = MatroskaReader.CreateIndexed(source, allocator, options, document,
+                builder.Complete(cancellationToken), configurations, cancellationToken);
+            bool transferred = false;
+            try
+            {
+                int from = reader.LocateCuePacket(VideoStreamIndex, GetTime(first), cancellationToken);
+                int to = exclusive == Count ? checked((int)reader.GetPacketCount(VideoStreamIndex))
+                    : reader.LocateCuePacket(VideoStreamIndex, GetTime(exclusive), cancellationToken);
+                if (to <= from || first == 0 && from != 0)
+                {
+                    throw new InvalidDataException("The Matroska video cues do not cover the requested packet range.");
+                }
+                transferred = true;
+                return new(reader, from, to - from);
+            }
+            finally
+            {
+                if (!transferred) { await reader.DisposeAsync().ConfigureAwait(false); }
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            disposed = true;
+            directory.Dispose();
+            GC.SuppressFinalize(this);
+            return ValueTask.CompletedTask;
+        }
+    }
+}
