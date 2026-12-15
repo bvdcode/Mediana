@@ -186,7 +186,7 @@ namespace Mediana.Codecs.Aac
                         noise += weights[index] * noiseHistory[offset];
                     }
                 }
-                Complex value = samples[band] * gain;
+                Complex value = AacComplex.Scale(samples[band], gain);
                 noiseIndex = (noiseIndex + 1) & 511;
                 if (sine[band] != 0)
                 {
@@ -203,7 +203,7 @@ namespace Mediana.Codecs.Aac
                 }
                 else if (!attack)
                 {
-                    value += new Complex(random[noiseIndex * 2], random[noiseIndex * 2 + 1]) * noise;
+                    value += new Complex(random[noiseIndex * 2] * noise, random[noiseIndex * 2 + 1] * noise);
                 }
                 samples[band] = value;
             }
