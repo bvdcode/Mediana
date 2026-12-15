@@ -58,6 +58,12 @@ namespace Mediana.Containers.MpegTs
         private MpegSystemsPacket AddPayload(long position, MpegPesHeader header, MpegPayloadRange[] ranges,
             int length, bool? randomAccess)
         {
+            (MediaTimestamp? presentation, MediaTimestamp? decode) = AddTiming(header, length);
+            return new(Stream.StreamIndex, position, ranges, length, presentation, decode, randomAccess);
+        }
+
+        public (MediaTimestamp? Presentation, MediaTimestamp? Decode) AddTiming(MpegPesHeader header, int length)
+        {
             long? decode = Expand(header.Dts, reference);
             long? presentation = Expand(header.Pts, decode ?? reference);
             reference = decode ?? presentation ?? reference;
@@ -67,9 +73,7 @@ namespace Mediana.Containers.MpegTs
             }
             packetCount++;
             payloadBytes = checked(payloadBytes + length);
-            return new(Stream.StreamIndex, position, ranges, length,
-                presentation is long pts ? new(pts, Clock) : null,
-                decode is long dts ? new(dts, Clock) : null, randomAccess);
+            return (presentation is long pts ? new(pts, Clock) : null, decode is long dts ? new(dts, Clock) : null);
         }
 
         public void ReadPacketMetadata(ReadOnlySpan<byte> opening)

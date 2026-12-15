@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+namespace Mediana.Containers.MpegTs
+{
+    internal static class MpegProgramSyntax
+    {
+        public static byte ReadId(ReadOnlySpan<byte> header)
+        {
+            if (header[0] != 0 || header[1] != 0 || header[2] != 1 || header[3] < 0xb9)
+            {
+                throw new InvalidDataException("Invalid MPEG program stream start code.");
+            }
+            return header[3];
+        }
+
+        public static int FindPacketStart(ReadOnlySpan<byte> data)
+        {
+            int cursor = 0;
+            while (cursor <= data.Length - 4)
+            {
+                int next = data[cursor..^1].IndexOf((ReadOnlySpan<byte>)[0, 0, 1]);
+                if (next < 0) { break; }
+                cursor += next;
+                if (data[cursor + 3] >= 0xb9) { return cursor; }
+                cursor += 3;
+            }
+            return -1;
+        }
+
+        public static int ReadPackLength(ReadOnlySpan<byte> pack)
+        {
+            if (pack.Length >= 12 && (pack[4] & 0xf0) == 0x20) { return 12; }
+            if (pack.Length >= 14 && (pack[4] & 0xc0) == 0x40)
+            {
+                int length = 14 + (pack[13] & 7);
+                if (length <= pack.Length) { return length; }
+            }
+            throw new InvalidDataException("Invalid MPEG program stream pack header.");
+        }
+    }
+}
