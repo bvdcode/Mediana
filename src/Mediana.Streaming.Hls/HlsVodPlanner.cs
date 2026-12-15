@@ -47,6 +47,7 @@ namespace Mediana.Streaming.Hls
             ArgumentNullException.ThrowIfNull(options.Transport);
             ArgumentNullException.ThrowIfNull(options.Input);
             options.Planning.Validate();
+            options.Input.Validate();
             cancellationToken.ThrowIfCancellationRequested();
             EncodedStreamInfo video = Select(reader, options.VideoStreamIndex, MediaKind.Video);
             int? audioIndex = options.AudioStreamIndex ?? options.AudioEncoding?.SourceStreamIndex;
@@ -55,17 +56,7 @@ namespace Mediana.Streaming.Hls
                 throw new ArgumentException("The AAC decoder must address the selected audio stream.", nameof(options));
             }
             EncodedStreamInfo? audio = audioIndex is int index ? Select(reader, index, MediaKind.Audio) : null;
-            string? videoReason = MpegTsWriter.GetUnsupportedReason(video, allocator, options.Transport);
-            if (options.VideoEncoding is HlsAvcEncoding encoding)
-            {
-                VideoFormat format = encoding.InputFormat;
-                if (format.Width > encoding.Preparation.MaximumWidth || format.Height > encoding.Preparation.MaximumHeight ||
-                    encoding.Preparation.SourceColorInterpretation is not null ||
-                    encoding.Preparation.OutputPixelFormat is VideoPixelFormat pixel && !pixel.Equals(format.PixelFormat))
-                {
-                    videoReason = "The requested video preparation requires encoding.";
-                }
-            }
+            string? videoReason = VideoRestriction(video, allocator, options);
             Mp4AvcSegment[]? copies = null;
             if (ShouldCopy(options.VideoMode, videoReason))
             {
@@ -109,6 +100,7 @@ namespace Mediana.Streaming.Hls
                     allocator, settings.Preparation);
                 using H264Encoder encoder = H264Encoder.Create(prepared.OutputFormat, windows[0].Start.TimeBase, allocator, settings.Encoder);
                 outputVideo = encoder.Stream;
+                RequireTransport(outputVideo, allocator, options);
             }
 
             HlsEncodedAudioTrack? encodedAudio = null;
@@ -116,8 +108,7 @@ namespace Mediana.Streaming.Hls
             EncodedStreamInfo? outputAudio = audio;
             if (audio is not null)
             {
-                audioReason = options.RequireAac && audio.CodecId != "aac" ? "The rendition requires AAC."
-                    : MpegTsWriter.GetUnsupportedReason(audio, allocator, options.Transport);
+                audioReason = AudioRestriction(audio, allocator, options);
                 if (!ShouldCopy(options.AudioMode, audioReason))
                 {
                     HlsAacEncoding settings = options.AudioEncoding ?? throw new NotSupportedException(
@@ -125,6 +116,7 @@ namespace Mediana.Streaming.Hls
                     engine.AddAudioDecoder(settings.Decoder);
                     encodedAudio = new(reader, settings, new(windows[0].Start, windows[^1].End), allocator, 1, 2);
                     outputAudio = encodedAudio.Definition.Stream;
+                    RequireTransport(outputAudio, allocator, options);
                 }
             }
             else if (options.AudioMode != HlsTrackMode.Automatic)
@@ -135,6 +127,47 @@ namespace Mediana.Streaming.Hls
                 encodedAudio is null ? audio : null, encodedAudio is not null, cancellationToken).ConfigureAwait(false);
             return new(reader, allocator, engine.Build(), options, segments, outputVideo, outputAudio, encodedAudio,
                 videoReason, audioReason, container);
+        }
+
+        private static void RequireTransport(EncodedStreamInfo output, MediaBufferAllocator allocator, HlsVodOptions options)
+        {
+            if (MpegTsWriter.GetUnsupportedReason(output, allocator, options.Transport) is string reason)
+            {
+                throw new NotSupportedException(reason);
+            }
+        }
+
+        private static string? VideoRestriction(EncodedStreamInfo video, MediaBufferAllocator allocator, HlsVodOptions options)
+        {
+            if (video.DisplayMatrix is VideoDisplayMatrix matrix && matrix != VideoDisplayMatrix.Identity)
+            {
+                return "MPEG-TS copy cannot apply the video display transform.";
+            }
+            if (options.VideoEncoding is HlsAvcEncoding encoding)
+            {
+                VideoFormat format = encoding.InputFormat;
+                VideoPreparationOptions settings = encoding.Preparation;
+                if (format.Width > settings.MaximumWidth || format.Height > settings.MaximumHeight ||
+                    settings.FitEvenDimensions && ((format.Width | format.Height) & 1) != 0 ||
+                    settings.SourceColorInterpretation is not null ||
+                    settings.InterlacedField.HasValue && format.ScanMode != VideoScanMode.Progressive ||
+                    settings.OutputPixelFormat is VideoPixelFormat pixel && pixel != format.PixelFormat)
+                {
+                    return "The requested video preparation requires encoding.";
+                }
+            }
+            return MpegTsWriter.GetUnsupportedReason(video, allocator, options.Transport);
+        }
+
+        private static string? AudioRestriction(EncodedStreamInfo audio, MediaBufferAllocator allocator, HlsVodOptions options)
+        {
+            if (options.RequireAac && audio.CodecId != "aac") { return "The rendition requires AAC."; }
+            if (options.AudioEncoding is HlsAacEncoding settings &&
+                (settings.FillGapsWithSilence || settings.Channels is int channels && channels != settings.InputFormat.Channels.Count))
+            {
+                return "The requested audio preparation requires encoding.";
+            }
+            return MpegTsWriter.GetUnsupportedReason(audio, allocator, options.Transport);
         }
 
         private static EncodedStreamInfo Select(IIndexedPacketTimingReader reader, int index, MediaKind kind) =>

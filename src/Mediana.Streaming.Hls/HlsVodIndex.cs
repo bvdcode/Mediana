@@ -98,7 +98,8 @@ namespace Mediana.Streaming.Hls
                 if (last && audioEnd is MediaTimestamp tail) { finish = Math.Max(finish, tail.Value); }
                 if (finish <= start.Value) { throw new NotSupportedException("The segment is below MPEG-TS clock resolution."); }
                 result[number] = new(window, new(checked(finish - start.Value), start.TimeBase), videoPackets,
-                    audioPackets, estimator?.Estimate() ?? default) { Preceding = preceding };
+                    audioPackets, estimator?.Estimate() ?? default)
+                { Preceding = preceding };
                 if (lastVideo is MediaTimestamp clockTrack)
                 {
                     MediaTimestamp final = previousAudio is MediaTimestamp end && end.CompareTo(clockTrack) > 0 ? end : clockTrack;

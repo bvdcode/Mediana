@@ -3,6 +3,7 @@
 
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
+using Mediana.Codecs.Mp3;
 using Mediana.Containers;
 using Mediana.Containers.Avi;
 using Mediana.Containers.Matroska;
@@ -107,6 +108,35 @@ namespace Mediana.Tests
                         last = output.ToArray();
                     }
                 }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(true, null)]
+        [InlineData(false, 1)]
+        public async Task AudioRestrictionsOnlyConvertTheSelectedSoundTrack(bool requireAac, int? channels)
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("avc-mp3-44.mp4"));
+            await using (Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+            {
+                MediaTimeRange range = ((IContainerPresentationReader)reader).GetPresentationRange(1)!.Value;
+                AudioFormat pcm = new(44100, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, "front-left", "front-right");
+                HlsVodOptions options = new()
+                {
+                    RequireAac = requireAac,
+                    AudioEncoding = new(1, new Mp3DecoderFactory(), pcm, range, new() { BitRate = 64000 }, channels),
+                    Planning = new() { TargetDuration = new(2, new(1, 1)) }
+                };
+                await Assert.ThrowsAsync<NotSupportedException>(() =>
+                    HlsVodPlanner.CreateAsync(reader, allocator, options with { AudioMode = HlsTrackMode.Copy }).AsTask());
+                HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, options);
+                Assert.True(plan.CopiesVideo);
+                Assert.False(plan.CopiesAudio);
+                Assert.NotNull(plan.AudioCopyRestriction);
+                Assert.Contains("mp4a.40.2", plan.Codecs);
+                await plan.WriteSegmentAsync(plan.Segments.Count - 1, Stream.Null);
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
