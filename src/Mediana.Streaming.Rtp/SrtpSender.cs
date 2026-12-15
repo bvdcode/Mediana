@@ -24,7 +24,7 @@ namespace Mediana.Streaming.Rtp
         {
             source = synchronizationSource;
             initialRollover = rolloverCounter;
-            (media, control) = SrtpCipher.Create(masterKey, masterSalt);
+            (media, control) = SrtpCipher.Create(masterKey, masterSalt, source);
         }
 
         /// <summary>Protect an RTP packet in increasing sequence order. Return the new datagram length.</summary>
@@ -45,7 +45,7 @@ namespace Mediana.Streaming.Rtp
             }
             previous = index;
             mediaIndex.Record(index);
-            media.Transform(packet[start..], source, index);
+            media.Transform(packet[start..], index);
             media.Authenticate(packet, (uint)(index >> 16), datagram[length..]);
             return length + RtpOverhead;
         }
@@ -63,7 +63,7 @@ namespace Mediana.Streaming.Rtp
                 throw new InvalidOperationException("The SRTCP index is exhausted. A new key is required.");
             }
             uint index = controlIndex++;
-            control.Transform(datagram[8..length], source, index);
+            control.Transform(datagram[8..length], index);
             BinaryPrimitives.WriteUInt32BigEndian(datagram[length..], index | 0x80000000u);
             length += sizeof(uint);
             control.Authenticate(datagram[..length], null, datagram[length..]);

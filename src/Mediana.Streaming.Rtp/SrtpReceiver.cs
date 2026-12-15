@@ -21,7 +21,7 @@ namespace Mediana.Streaming.Rtp
         {
             source = synchronizationSource;
             initialRollover = rolloverCounter;
-            (media, control) = SrtpCipher.Create(masterKey, masterSalt);
+            (media, control) = SrtpCipher.Create(masterKey, masterSalt, source);
         }
 
         public bool TryUnprotectRtp(Span<byte> datagram, out int length)
@@ -43,7 +43,7 @@ namespace Mediana.Streaming.Rtp
             {
                 return false;
             }
-            media.Transform(packet[start..], source, index);
+            media.Transform(packet[start..], index);
             mediaIndex.Record(index);
             length = packet.Length;
             return true;
@@ -64,7 +64,7 @@ namespace Mediana.Streaming.Rtp
                 return false;
             }
             length = datagram.Length - SrtpSender.RtcpOverhead;
-            control.Transform(datagram[8..length], source, index);
+            control.Transform(datagram[8..length], index);
             controlIndex.Record(index);
             return true;
         }

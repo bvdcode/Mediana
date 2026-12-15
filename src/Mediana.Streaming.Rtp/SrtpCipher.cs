@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using System.Security.Cryptography;
 
 namespace Mediana.Streaming.Rtp
@@ -14,16 +15,22 @@ namespace Mediana.Streaming.Rtp
         private const int BlockSize = 16;
         private const int SaltSize = 14;
         private const int AuthKeySize = 20;
+        private const int ShortPacketBytes = 4 * BlockSize;
+        private const int PacketsPerBatch = 16;
+        private const int CombinedMacBytes = 256;
         private readonly ICryptoTransform encrypt;
         private readonly IncrementalHash mac;
-        private readonly byte[] salt;
+        private readonly byte[] counterBase = new byte[BlockSize];
         private readonly byte[] counters = new byte[128 * BlockSize];
+        private long batchStart = -1;
         private bool disposed;
 
-        private SrtpCipher(Aes aes, ReadOnlySpan<byte> session)
+        private SrtpCipher(Aes aes, ReadOnlySpan<byte> session, uint source)
         {
             aes.SetKey(session[..BlockSize]);
-            salt = session.Slice(3 * BlockSize, SaltSize).ToArray();
+            session.Slice(3 * BlockSize, SaltSize).CopyTo(counterBase);
+            uint high = BinaryPrimitives.ReadUInt32BigEndian(counterBase.AsSpan(4)) ^ source;
+            BinaryPrimitives.WriteUInt32BigEndian(counterBase.AsSpan(4), high);
             mac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA1, session.Slice(BlockSize, AuthKeySize));
             bool initialized = false;
             try
@@ -40,7 +47,7 @@ namespace Mediana.Streaming.Rtp
             }
         }
 
-        internal static (SrtpCipher Media, SrtpCipher Control) Create(ReadOnlySpan<byte> key, ReadOnlySpan<byte> salt)
+        internal static (SrtpCipher Media, SrtpCipher Control) Create(ReadOnlySpan<byte> key, ReadOnlySpan<byte> salt, uint source)
         {
             if (key.Length != BlockSize || salt.Length != SaltSize)
             {
@@ -70,8 +77,8 @@ namespace Mediana.Streaming.Rtp
             try
             {
                 aes.EncryptEcb(material, material, PaddingMode.None);
-                media = new(aes, material);
-                SrtpCipher control = new(aes, material[(4 * BlockSize)..]);
+                media = new(aes, material, source);
+                SrtpCipher control = new(aes, material[(4 * BlockSize)..], source);
                 initialized = true;
                 return (media, control);
             }
@@ -88,12 +95,22 @@ namespace Mediana.Streaming.Rtp
         internal void Authenticate(ReadOnlySpan<byte> packet, uint? rollover, Span<byte> tag)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            mac.AppendData(packet);
-            if (rollover is uint counter)
+            if (rollover is uint counter && packet.Length <= CombinedMacBytes - sizeof(uint))
             {
-                Span<byte> roc = stackalloc byte[4];
-                BinaryPrimitives.WriteUInt32BigEndian(roc, counter);
-                mac.AppendData(roc);
+                Span<byte> combined = stackalloc byte[CombinedMacBytes];
+                packet.CopyTo(combined);
+                BinaryPrimitives.WriteUInt32BigEndian(combined[packet.Length..], counter);
+                mac.AppendData(combined[..(packet.Length + sizeof(uint))]);
+            }
+            else
+            {
+                mac.AppendData(packet);
+                if (rollover is uint value)
+                {
+                    Span<byte> roc = stackalloc byte[sizeof(uint)];
+                    BinaryPrimitives.WriteUInt32BigEndian(roc, value);
+                    mac.AppendData(roc);
+                }
             }
             Span<byte> full = stackalloc byte[AuthKeySize];
             mac.GetHashAndReset(full);
@@ -107,29 +124,59 @@ namespace Mediana.Streaming.Rtp
             return CryptographicOperations.FixedTimeEquals(packet[^TagLength..], expected);
         }
 
-        internal void Transform(Span<byte> body, uint source, long index)
+        internal void Transform(Span<byte> body, long index)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(body.Length, BlockSize * (1 << 16));
-            Span<byte> iv = stackalloc byte[BlockSize];
-            salt.CopyTo(iv);
-            uint high = BinaryPrimitives.ReadUInt32BigEndian(iv[4..]) ^ source;
-            BinaryPrimitives.WriteUInt32BigEndian(iv[4..], high);
-            iv[14..].Clear();
-            ulong low = BinaryPrimitives.ReadUInt64BigEndian(iv[8..]) ^ ((ulong)index << 16);
+            if (body.IsEmpty)
+            {
+                return;
+            }
+            if (body.Length <= ShortPacketBytes)
+            {
+                long first = index & -PacketsPerBatch;
+                if (batchStart != first)
+                {
+                    PrepareBatch(first);
+                }
+                Xor(body, counters.AsSpan((int)(index - first) * ShortPacketBytes));
+                return;
+            }
+
+            batchStart = -1;
             int counter = 0;
             while (!body.IsEmpty)
             {
                 int count = Math.Min(body.Length, counters.Length);
                 int bytes = (count + BlockSize - 1) & -BlockSize;
-                for (int i = 0; i < bytes; i += BlockSize)
-                {
-                    iv[..8].CopyTo(counters.AsSpan(i));
-                    BinaryPrimitives.WriteUInt64BigEndian(counters.AsSpan(i + 8), low | (uint)counter++);
-                }
+                FillCounters(counters.AsSpan(0, bytes), index, counter);
                 encrypt.TransformBlock(counters, 0, bytes, counters, 0);
                 Xor(body[..count], counters);
+                counter += bytes / BlockSize;
                 body = body[count..];
+            }
+        }
+
+        // The SSRC and key are fixed for this context. One AES call covers adjacent packet indices.
+        private void PrepareBatch(long first)
+        {
+            batchStart = -1;
+            for (int i = 0; i < PacketsPerBatch; i++)
+            {
+                FillCounters(counters.AsSpan(i * ShortPacketBytes, ShortPacketBytes), first + i, 0);
+            }
+            encrypt.TransformBlock(counters, 0, ShortPacketBytes * PacketsPerBatch, counters, 0);
+            batchStart = first;
+        }
+
+        private void FillCounters(Span<byte> blocks, long index, int counter)
+        {
+            ReadOnlySpan<byte> prefix = counterBase.AsSpan(0, 8);
+            ulong low = BinaryPrimitives.ReadUInt64BigEndian(counterBase.AsSpan(8)) ^ ((ulong)index << 16);
+            for (int i = 0; i < blocks.Length; i += BlockSize)
+            {
+                prefix.CopyTo(blocks[i..]);
+                BinaryPrimitives.WriteUInt64BigEndian(blocks[(i + 8)..], low | (uint)counter++);
             }
         }
 
@@ -143,6 +190,11 @@ namespace Mediana.Streaming.Rtp
                     (new Vector<byte>(bytes[i..]) ^ new Vector<byte>(mask[i..])).CopyTo(bytes[i..]);
                 }
             }
+            if (Vector128.IsHardwareAccelerated && i <= bytes.Length - Vector128<byte>.Count)
+            {
+                (Vector128.Create<byte>(bytes[i..]) ^ Vector128.Create(mask[i..])).CopyTo(bytes[i..]);
+                i += Vector128<byte>.Count;
+            }
             for (; i < bytes.Length; i++)
             {
                 bytes[i] ^= mask[i];
@@ -154,7 +206,7 @@ namespace Mediana.Streaming.Rtp
             if (!disposed)
             {
                 disposed = true;
-                CryptographicOperations.ZeroMemory(salt);
+                CryptographicOperations.ZeroMemory(counterBase);
                 CryptographicOperations.ZeroMemory(counters);
                 mac.Dispose();
                 encrypt.Dispose();

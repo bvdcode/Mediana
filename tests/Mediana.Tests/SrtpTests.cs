@@ -104,6 +104,28 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void MixedPacketSizesAndReorderingDoNotChangeTheKeystream()
+        {
+            using SrtpSender sender = new(Source, Key, Salt);
+            using SrtpReceiver receiver = new(Source, Key, Salt);
+            int[] lengths = [32, 76, 77, 13, 252, 253, 32, 2061, 56, 12, 76, 32];
+            byte[][] clear = new byte[lengths.Length][];
+            byte[][] packets = new byte[lengths.Length][];
+            for (int i = 0; i < lengths.Length; i++)
+            {
+                byte[] packet = CreatePacket(unchecked((ushort)(65530 + i)), lengths[i]);
+                clear[i] = packet[..lengths[i]];
+                sender.ProtectRtp(packet, lengths[i]);
+                packets[i] = packet;
+            }
+            foreach (int i in new[] { 0, 3, 1, 2, 6, 8, 4, 5, 11, 7, 9, 10 })
+            {
+                Assert.True(receiver.TryUnprotectRtp(packets[i], out int length));
+                Assert.Equal(clear[i], packets[i][..length]);
+            }
+        }
+
+        [Fact]
         public void RejectsKeyExhaustionReuseAndWrongSource()
         {
             using SrtpSender sender = new(Source, Key, Salt, uint.MaxValue);
