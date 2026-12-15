@@ -11,10 +11,11 @@ namespace Mediana.Containers.Avi
     internal class AviTrack(EncodedStreamInfo stream, uint sampleSize, uint start, uint length, AviPacketIndex packets) : IDisposable
     {
         public EncodedStreamInfo Stream { get; private set; } = stream;
-        public bool PresentsInPacketOrder => Stream.Kind == MediaKind.Audio ||
-            IsIntraVideo || Stream.CodecId is "vp8" or "vp9" or MicrosoftMpeg4Configuration.Version3CodecId or
+        public bool HasPresentationSlots { get; } = stream.Kind == MediaKind.Audio ||
+            IsIntraVideo(stream.CodecId) || stream.CodecId is "h264" or "vp8" or "vp9" or MicrosoftMpeg4Configuration.Version3CodecId or
                 MicrosoftMpeg4Configuration.Wmv2CodecId or Ffv1StreamConfiguration.CodecId;
-        private bool IsIntraVideo => Stream.CodecId is "mjpeg" or DvFrameHeader.CodecId or HuffYuvConfiguration.CodecId or
+        private bool Intra { get; } = IsIntraVideo(stream.CodecId);
+        private static bool IsIntraVideo(string codec) => codec is "mjpeg" or DvFrameHeader.CodecId or HuffYuvConfiguration.CodecId or
             UtVideoConfiguration.CodecId or LagarithConfiguration.CodecId or FfvHuffConfiguration.CodecId;
         public TimeBase PresentationClock { get; set; } = stream.TimeBase;
         public long DecodeTimeLead { get; set; }
@@ -70,12 +71,11 @@ namespace Mediana.Containers.Avi
                         throw new InvalidDataException("AVI packet index entries must not overlap or move backwards within a stream.");
                     }
                 }
-                bool intra = IsIntraVideo;
-                if (intra && duration != 1)
+                if (Intra && duration != 1)
                 {
                     throw new NotSupportedException("An intra-frame AVI packet must contain one complete picture.");
                 }
-                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || intra));
+                Packets.Add(new(offset, Time, duration, (int)size, chunkId, keyFrame || Intra));
                 PayloadBytes = checked(PayloadBytes + size);
             }
             else if (Stream.Kind == MediaKind.Video && Packets.Count != 0 && duration != 0)

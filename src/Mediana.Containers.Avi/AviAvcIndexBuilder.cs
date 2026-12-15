@@ -18,7 +18,7 @@ namespace Mediana.Containers.Avi
             if (packets.Count == 0) { return; }
             AvcParameterSets parameters = new(track.Stream.Configuration);
             using AviAvcHeaderProbe probe = new(source, allocator, coalesceHeaders);
-            AvcPresentationIndex order = new(Publish);
+            AvcPresentationIndex order = new(Remap);
 
             for (long index = 0; index < packets.Count; index++)
             {
@@ -49,11 +49,11 @@ namespace Mediana.Containers.Avi
             track.ChunkHeadersVerified = true;
         }
 
-        private void Publish(long index, long presentationIndex)
+        private void Remap(long index, long presentationIndex)
         {
             AviPacketIndex packets = track.Packets;
             AviPacketEntry picture = packets[index];
-            AviPacketEntry slot = index == presentationIndex ? picture : packets[presentationIndex];
+            AviPacketEntry slot = packets[presentationIndex];
             track.DecodeTimeLead = Math.Max(track.DecodeTimeLead, checked(picture.Time - slot.Time));
             packets.Replace(index, picture with { PresentationTime = slot.Time, PresentationDuration = slot.Duration });
         }

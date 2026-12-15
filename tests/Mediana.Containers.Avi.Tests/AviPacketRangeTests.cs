@@ -7,12 +7,45 @@ using Mediana.Codecs;
 using Mediana.Codecs.H264;
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Core.Timing;
 using Mediana.Execution;
 
 namespace Mediana.Containers.Avi.Tests
 {
     public class AviPacketRangeTests
     {
+        [Theory]
+        [InlineData("h264-annexb.avi")]
+        [InlineData("h264-avcc.avi")]
+        public async Task UnmovedPicturesKeepTheirDisplayTimeWhenBFramesShiftTheDecodeClock(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            int header = bytes.AsSpan().IndexOf("strh"u8);
+            const int start = 7;
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(header + 8 + 28), start);
+            await using AviTestSource source = new(bytes);
+            await using AviReader reader = await AviReader.OpenAsync(source, new MediaBufferAllocator(1024 * 1024));
+            TimeBase clock = new(1, 12);
+            int[] presentation =
+            [
+                0, 3, 1, 2, 6, 4, 5, 9, 7, 8, 11, 10,
+                12, 14, 13, 17, 15, 16, 19, 18, 22, 20, 21, 23,
+                24, 27, 25, 26, 30, 28, 29, 33, 31, 32, 35, 34,
+                36, 38, 37, 41, 39, 40, 42, 43, 46, 44, 45, 47
+            ];
+            Assert.Equal(presentation.Length, reader.GetPacketCount(0));
+            for (int i = 0; i < presentation.Length; i++)
+            {
+                ContainerPacketTiming timing = reader.GetPacketTiming(0, i);
+                Assert.Equal(new MediaTimestamp(start + presentation[i], clock), timing.PresentationTime);
+                Assert.Equal(new MediaTimestamp(start + i - 1, clock), timing.DecodeTime);
+                Assert.Equal(new MediaDuration(1, clock), reader.GetPresentationDuration(0, i));
+                using MediaPacket packet = await reader.ReadPacketAtAsync(0, i);
+                Assert.Equal(timing.PresentationTime, packet.PresentationTime);
+                Assert.Equal(timing.DecodeTime, packet.DecodeTime);
+            }
+        }
+
         [Fact]
         public async Task ReorderedVideoIndexFitsOneSixteenKiBPoolPage()
         {

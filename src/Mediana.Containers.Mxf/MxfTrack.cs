@@ -27,8 +27,8 @@ namespace Mediana.Containers.Mxf
                 IndexAudio(track.Elements, pcm, atom, token);
                 return new(index, MediaKind.Audio, essence.Codec, pcm, essence.Clock, codedDuration: Duration);
             }
-            MxfPictureIndex builder = new(Packets);
-            (byte[] configuration, delay) = await builder.BuildAsync(track, source, allocator, atom, token).ConfigureAwait(false);
+            MxfPictureIndex builder = new(Packets, track);
+            (byte[] configuration, delay) = await builder.BuildAsync(source, allocator, atom, token).ConfigureAwait(false);
             Duration = new(Packets.Count, essence.Clock);
             PayloadBytes = builder.PayloadBytes;
             return new(index, MediaKind.Video, essence.Codec, essence.Format, essence.Clock, configuration,

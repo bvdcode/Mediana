@@ -3,7 +3,8 @@
 
 namespace Mediana.Formats.Video
 {
-    internal class AvcPresentationIndex(Action<long, long> publish)
+    /// <summary>Validates every picture in display order and reports only non-identity slot mappings.</summary>
+    internal class AvcPresentationIndex(Action<long, long> remap)
     {
         private readonly PriorityQueue<long, int> pending = new();
         private int? previousOrder;
@@ -30,6 +31,11 @@ namespace Mediana.Formats.Video
                 limitedSequence = picture.Sequence;
                 reorderFrames = H264PictureBufferLimits.Read(limitedSequence).ReorderFrames;
             }
+            if (reorderFrames == 0 && pending.Count == 0)
+            {
+                Present(index, order.Current.Value);
+                return;
+            }
             pending.Enqueue(index, order.Current.Value);
             while (pending.Count > reorderFrames) { PublishNext(); }
         }
@@ -45,12 +51,21 @@ namespace Mediana.Formats.Video
             {
                 throw new InvalidOperationException("An AVC presentation slot has no pending picture.");
             }
+            Present(index, order);
+        }
+
+        private void Present(long index, int order)
+        {
             if (previousOrder is int previous && order <= previous)
             {
                 throw new InvalidDataException("The AVC picture order disagrees with the declared reorder depth.");
             }
             previousOrder = order;
-            publish(index, presentationIndex++);
+            if (index != presentationIndex)
+            {
+                remap(index, presentationIndex);
+            }
+            presentationIndex++;
         }
     }
 }

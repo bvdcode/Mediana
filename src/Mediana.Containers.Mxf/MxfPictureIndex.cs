@@ -8,51 +8,52 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Mxf
 {
-    internal class MxfPictureIndex(PagedIndex<MxfPacket> packets)
+    internal class MxfPictureIndex(PagedIndex<MxfPacket> packets, MxfTrackSource track)
     {
+        private readonly bool useTemporalOffsets = !track.Essence.IsIntra && !track.Essence.IsAvc;
         private long delay;
         internal long PayloadBytes { get; private set; }
 
-        internal async ValueTask<(byte[] Configuration, long Delay)> BuildAsync(MxfTrackSource track,
+        internal async ValueTask<(byte[] Configuration, long Delay)> BuildAsync(
             IRandomAccessByteSource source, MediaBufferAllocator allocator, bool atom, CancellationToken token)
         {
-            MxfEssence essence = track.Essence;
             bool clip = atom && track.Elements.Count == 1;
             if (clip)
             {
-                SplitClip(track, essence.IsIntra, token);
+                SplitClip(token);
             }
-            else if (!essence.IsAvc)
+            else if (!track.Essence.IsAvc)
             {
                 for (long i = 0; i < track.Elements.Count; i++)
                 {
                     token.ThrowIfCancellationRequested();
-                    Append(track.Elements[i], essence.IsIntra);
+                    Append(track.Elements[i]);
                 }
             }
-            if (essence.IsAvc)
+            if (track.Essence.IsAvc)
             {
-                byte[] opening = await ReadAvcAsync(track, clip, source, allocator, token).ConfigureAwait(false);
+                byte[] opening = await ReadAvcAsync(clip, source, allocator, token).ConfigureAwait(false);
                 return (opening, delay);
             }
-            if (!essence.IsIntra)
+            if (useTemporalOffsets)
             {
-                ApplyTemporalOffsets(track, token);
+                ApplyTemporalOffsets(token);
             }
             return ([], delay);
         }
 
-        private void Append(MxfExtent extent, bool intra)
+        private void Append(MxfExtent extent)
         {
             if (extent.Length is <= 0 or > int.MaxValue)
             {
                 throw new InvalidDataException("Invalid MXF picture length.");
             }
-            packets.Add(new(extent.Offset, (int)extent.Length, intra ? packets.Count : -1, 1, intra));
+            long presentation = useTemporalOffsets ? -1 : packets.Count;
+            packets.Add(new(extent.Offset, (int)extent.Length, presentation, 1, track.Essence.IsIntra));
             PayloadBytes = checked(PayloadBytes + extent.Length);
         }
 
-        private void SplitClip(MxfTrackSource track, bool intra, CancellationToken token)
+        private void SplitClip(CancellationToken token)
         {
             MxfExtent clip = track.Elements[0];
             long previous = -1;
@@ -69,7 +70,7 @@ namespace Mediana.Containers.Mxf
                     for (long offset = 0; offset < clip.Length; offset += size)
                     {
                         token.ThrowIfCancellationRequested();
-                        Append(new(clip.Offset + offset, size), intra);
+                        Append(new(clip.Offset + offset, size));
                     }
                     return;
                 }
@@ -81,7 +82,7 @@ namespace Mediana.Containers.Mxf
                     {
                         throw new InvalidDataException("Invalid MXF clip edit unit offset.");
                     }
-                    if (previous >= 0) { Append(new(clip.Offset + previous, next - previous), intra); }
+                    if (previous >= 0) { Append(new(clip.Offset + previous, next - previous)); }
                     previous = next;
                 }
             }
@@ -93,7 +94,7 @@ namespace Mediana.Containers.Mxf
                 }
                 previous = 0;
             }
-            if (previous < clip.Length) { Append(new(clip.Offset + previous, clip.Length - previous), intra); }
+            if (previous < clip.Length) { Append(new(clip.Offset + previous, clip.Length - previous)); }
         }
 
         private static ReadOnlySpan<byte> Entries(MxfLocalSet segment, out int stride)
@@ -106,7 +107,7 @@ namespace Mediana.Containers.Mxf
             return entries.Span;
         }
 
-        private void ApplyTemporalOffsets(MxfTrackSource track, CancellationToken token)
+        private void ApplyTemporalOffsets(CancellationToken token)
         {
             long position = 0;
             foreach (MxfLocalSet segment in track.Indexes)
@@ -137,7 +138,7 @@ namespace Mediana.Containers.Mxf
             }
         }
 
-        private async ValueTask<byte[]> ReadAvcAsync(MxfTrackSource track, bool clip, IRandomAccessByteSource source,
+        private async ValueTask<byte[]> ReadAvcAsync(bool clip, IRandomAccessByteSource source,
             MediaBufferAllocator allocator, CancellationToken token)
         {
             using MxfAvcHeaderProbe probe = new(source, allocator);
@@ -157,7 +158,7 @@ namespace Mediana.Containers.Mxf
                         extent = await probe.ReadElementAsync(extent, track.TrackNumber, token).ConfigureAwait(false);
                         if (extent.Length == 0) { continue; }
                     }
-                    Append(extent, false);
+                    Append(extent);
                 }
                 MxfPacket packet = packets[packetIndex];
                 parameters.BeginPacket();
@@ -167,7 +168,11 @@ namespace Mediana.Containers.Mxf
                     throw new NotSupportedException("MXF AVC indexing requires complete frame pictures.");
                 }
                 if (packetIndex == 0) { opening = parameters.SaveOpening(); }
-                packets.Replace(packetIndex, packet with { Key = picture.IsIdr && parameters.CanRestart(picture) });
+                bool key = picture.IsIdr && parameters.CanRestart(picture);
+                if (key != packet.Key)
+                {
+                    packets.Replace(packetIndex, packet with { Key = key });
+                }
                 order.Add(packetIndex, picture);
             }
             order.Complete();

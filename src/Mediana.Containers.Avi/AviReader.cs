@@ -83,9 +83,9 @@ namespace Mediana.Containers.Avi
         private static ContainerPacketTiming PacketTiming(AviTrack track, in AviPacketEntry entry)
         {
             MediaTimestamp time = DecodeTime(track, entry);
-            MediaTimestamp? presentation = entry.PresentationTime is long ticks
-                ? new(ticks, track.PresentationClock)
-                : track.PresentsInPacketOrder ? time : null;
+            MediaTimestamp? presentation = entry.PresentationTime is not null || track.HasPresentationSlots
+                ? PresentationTime(track, entry)
+                : null;
             return new(presentation, time, new(entry.Duration, track.Stream.TimeBase), entry.KeyFrame);
         }
 
@@ -168,7 +168,7 @@ namespace Mediana.Containers.Avi
             return low;
         }
 
-        private static MediaTimestamp PresentationTime(AviTrack track, AviPacketEntry entry) =>
+        private static MediaTimestamp PresentationTime(AviTrack track, in AviPacketEntry entry) =>
             entry.PresentationTime is long ticks ? new(ticks, track.PresentationClock) : new(entry.Time, track.Stream.TimeBase);
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
