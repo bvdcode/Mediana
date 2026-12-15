@@ -2,7 +2,7 @@
 
 `Mediana.Containers.Matroska` provides `MatroskaReader` and
 `MatroskaReaderFactory` for one known-length, random-access Matroska Segment.
-Register the factory with `MediaEngineBuilder`; supported AVC, AAC and MP3 tracks
+Register the factory with `MediaEngineBuilder`; supported AVC, AAC, MP2 and MP3 tracks
 use the existing decoder modules. The CLI registers the reader for content-based
 probing, complete audio decoding and timestamped video previews.
 
@@ -118,9 +118,9 @@ and explains differing stream counts for the attached PNG reference.
 Codec mapping follows the official
 [Matroska codec mappings](https://www.matroska.org/technical/codec_specs.html).
 AVC retains its AVCDecoderConfigurationRecord and length-prefixed pictures; AAC
-retains AudioSpecificConfig and raw data blocks. MP3 has no native initialization;
-the common MPEG audio frame-header configuration is derived from the first frame,
-and native CodecPrivate is ignored for that mapping. Required Audio/Video masters,
+retains AudioSpecificConfig and raw data blocks. MP2 and MP3 have no native initialization.
+The reader derives the MPEG audio configuration from the first frame and exposes
+sample-count timing for each packet, including frames within a lace. Required Audio/Video masters,
 configuration extents and independent per-track and cumulative configuration byte
 limits are checked. Configuration snapshots survive source and workspace lifetimes.
 Container code depends on Formats and Core contracts, without decoder references.

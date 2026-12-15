@@ -16,6 +16,7 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaAudioSettings settings;
         private readonly MatroskaAudioPacketSamples? clock;
         private readonly MatroskaAc3Programme? programme;
+        private readonly bool usesMpegAudioHeader;
         private AudioStreamMetadata? dtsMetadata;
 
         public MatroskaAudioTimingBuilder(MatroskaCodecConfiguration configuration, MatroskaTrack track,
@@ -25,6 +26,7 @@ namespace Mediana.Containers.Matroska
             Configuration = configuration;
             settings = track.Audio!.Value;
             EncodedStreamInfo stream = configuration.Stream;
+            usesMpegAudioHeader = MatroskaCodecReader.UsesMpegAudioHeader(stream.Format);
             if (MatroskaAudioPacketSamples.HasNativeSampleCounts(stream.Format))
             {
                 clock = new(stream, track, token);
@@ -39,9 +41,9 @@ namespace Mediana.Containers.Matroska
             {
                 PrefixBytes = DtsFrameHeader.MaximumHeaderBytes;
             }
-            else if (stream.Format == StreamFormats.Mp3)
+            else if (usesMpegAudioHeader)
             {
-                PrefixBytes = Mp3FrameHeader.HeaderBytes;
+                PrefixBytes = MatroskaMpegAudioHeader.HeaderBytes;
             }
         }
 
@@ -50,7 +52,7 @@ namespace Mediana.Containers.Matroska
 
         public static bool RequiresTiming(MatroskaCodecConfiguration configuration) =>
             configuration.Stream.Kind == MediaKind.Audio && (configuration.FrameDuration is not null ||
-                configuration.Stream.Format == StreamFormats.Mp3 || configuration.Stream.Format == StreamFormats.Ac3 ||
+                MatroskaCodecReader.UsesMpegAudioHeader(configuration.Stream.Format) || configuration.Stream.Format == StreamFormats.Ac3 ||
                 configuration.Stream.Format == StreamFormats.Eac3Syncframe || configuration.Stream.Format == StreamFormats.Dts ||
                 MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format));
 
@@ -124,7 +126,7 @@ namespace Mediana.Containers.Matroska
             {
                 return ReadDtsFrame(prefix, frameBytes);
             }
-            if (Configuration.Stream.Format == StreamFormats.Mp3 && Configuration.MpegAudioHeader is null)
+            if (usesMpegAudioHeader && Configuration.MpegAudioHeader is null)
             {
                 Configuration = MatroskaCodecReader.ResolveMpegHeader(Configuration.Stream, prefix, frameBytes);
             }
@@ -181,9 +183,9 @@ namespace Mediana.Containers.Matroska
 
         public AudioStreamMetadata? Complete()
         {
-            if (Configuration.Stream.Format == StreamFormats.Mp3 && Configuration.MpegAudioHeader is null)
+            if (usesMpegAudioHeader && Configuration.MpegAudioHeader is null)
             {
-                throw new NotSupportedException("Matroska MP3 configuration requires a first frame.");
+                throw new NotSupportedException("Matroska MPEG audio configuration requires a first frame.");
             }
             programme?.Complete();
             return clock?.Metadata ?? programme?.Metadata ?? dtsMetadata;
