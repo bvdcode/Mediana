@@ -61,12 +61,43 @@ namespace Mediana.Streaming.Rtp
             return RtpPacket.FixedHeaderBytes + payload.Length;
         }
 
+        /// <summary>Wraps a plaintext RTP datagram in RFC 4588 RTX. Use a separate writer for the
+        /// retransmission stream. The original and destination may start at the same address.</summary>
+        public int WriteRetransmission(ReadOnlySpan<byte> original, Span<byte> destination)
+        {
+            if (!RtpPacket.TryGetLayout(original, out int header, out int end, out _) ||
+                (original[1] & 127) == PayloadType)
+            {
+                throw new ArgumentException("RTX requires a valid RTP packet with a distinct payload type.", nameof(original));
+            }
+            int length = checked(end + sizeof(ushort));
+            ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, length, nameof(destination));
+            if (original.Overlaps(destination, out int offset) && offset != 0)
+            {
+                throw new ArgumentException("Overlapping RTP buffers must share a start address.", nameof(destination));
+            }
+
+            ushort sequence = BinaryPrimitives.ReadUInt16BigEndian(original[2..]);
+            original[header..end].CopyTo(destination[(header + sizeof(ushort))..]);
+            original[..header].CopyTo(destination);
+            destination[0] &= 0xdf;
+            destination[1] = (byte)(PayloadType | (original[1] & 128));
+            BinaryPrimitives.WriteUInt16BigEndian(destination[header..], sequence);
+            StampPacket(destination, length - header);
+            return length;
+        }
+
         private void WriteHeader(Span<byte> destination, uint timestamp, bool marker, int payloadBytes)
         {
             destination[0] = 0x80;
             destination[1] = (byte)(PayloadType | (marker ? 128 : 0));
-            BinaryPrimitives.WriteUInt16BigEndian(destination[2..], NextSequence);
             BinaryPrimitives.WriteUInt32BigEndian(destination[4..], timestamp);
+            StampPacket(destination, payloadBytes);
+        }
+
+        private void StampPacket(Span<byte> destination, int payloadBytes)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(destination[2..], NextSequence);
             BinaryPrimitives.WriteUInt32BigEndian(destination[8..], SynchronizationSource);
             packetCount = unchecked(packetCount + 1);
             octetCount = unchecked(octetCount + (uint)payloadBytes);
