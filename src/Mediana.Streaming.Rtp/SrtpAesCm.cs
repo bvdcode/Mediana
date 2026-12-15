@@ -2,37 +2,30 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Binary;
-using System.Numerics;
-using System.Runtime.Intrinsics;
 using System.Security.Cryptography;
 
 namespace Mediana.Streaming.Rtp
 {
-    internal class SrtpAesCm : SrtpCipher
+    internal class SrtpAesCm : SrtpHmac
     {
-        private readonly bool control;
         private const int ShortPacketBytes = 4 * BlockSize;
         private const int PacketsPerBatch = 16;
-        private const int CombinedMacBytes = 256;
         private readonly ICryptoTransform encrypt;
-        private readonly IncrementalHash mac;
         private readonly byte[] counterBase = new byte[BlockSize];
         private readonly byte[] counters = new byte[128 * BlockSize];
         private long batchStart = -1;
-        private bool disposed;
 
         internal SrtpAesCm(Aes aes, ReadOnlySpan<byte> key, ReadOnlySpan<byte> authentication,
             ReadOnlySpan<byte> salt, uint source, bool control)
+            : base(authentication, control)
         {
-            this.control = control;
-            aes.SetKey(key);
-            salt.CopyTo(counterBase);
-            uint high = BinaryPrimitives.ReadUInt32BigEndian(counterBase.AsSpan(4)) ^ source;
-            BinaryPrimitives.WriteUInt32BigEndian(counterBase.AsSpan(4), high);
-            mac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA1, authentication);
             bool initialized = false;
             try
             {
+                aes.SetKey(key);
+                salt.CopyTo(counterBase);
+                uint high = BinaryPrimitives.ReadUInt32BigEndian(counterBase.AsSpan(4)) ^ source;
+                BinaryPrimitives.WriteUInt32BigEndian(counterBase.AsSpan(4), high);
                 encrypt = aes.CreateEncryptor();
                 initialized = true;
             }
@@ -40,60 +33,13 @@ namespace Mediana.Streaming.Rtp
             {
                 if (!initialized)
                 {
-                    mac.Dispose();
+                    Dispose();
                 }
             }
         }
 
-        internal override void Protect(Span<byte> datagram, int length, int headerLength, long index)
+        protected override void Transform(ReadOnlySpan<byte> header, Span<byte> body, long index)
         {
-            Transform(datagram[headerLength..length], index);
-            int authenticated = control ? length + sizeof(uint) : length;
-            Authenticate(datagram[..authenticated], control ? null : (uint)(index >> 16), datagram[authenticated..]);
-        }
-
-        internal override bool TryUnprotect(Span<byte> datagram, int length, int headerLength, long index)
-        {
-            int authenticated = control ? length + sizeof(uint) : length;
-            Span<byte> expected = stackalloc byte[AuthKeySize];
-            expected = expected[..(datagram.Length - authenticated)];
-            Authenticate(datagram[..authenticated], control ? null : (uint)(index >> 16), expected);
-            if (!CryptographicOperations.FixedTimeEquals(datagram[authenticated..], expected))
-            {
-                return false;
-            }
-            Transform(datagram[headerLength..length], index);
-            return true;
-        }
-
-        private void Authenticate(ReadOnlySpan<byte> packet, uint? rollover, Span<byte> tag)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            if (rollover is uint counter && packet.Length <= CombinedMacBytes - sizeof(uint))
-            {
-                Span<byte> combined = stackalloc byte[CombinedMacBytes];
-                packet.CopyTo(combined);
-                BinaryPrimitives.WriteUInt32BigEndian(combined[packet.Length..], counter);
-                mac.AppendData(combined[..(packet.Length + sizeof(uint))]);
-            }
-            else
-            {
-                mac.AppendData(packet);
-                if (rollover is uint value)
-                {
-                    Span<byte> roc = stackalloc byte[sizeof(uint)];
-                    BinaryPrimitives.WriteUInt32BigEndian(roc, value);
-                    mac.AppendData(roc);
-                }
-            }
-            Span<byte> full = stackalloc byte[AuthKeySize];
-            mac.GetHashAndReset(full);
-            full[..tag.Length].CopyTo(tag);
-        }
-
-        private void Transform(Span<byte> body, long index)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(body.Length, BlockSize * (1 << 16));
             if (body.IsEmpty)
             {
@@ -147,38 +93,11 @@ namespace Mediana.Streaming.Rtp
             }
         }
 
-        private static void Xor(Span<byte> bytes, ReadOnlySpan<byte> mask)
+        protected override void Release()
         {
-            int i = 0;
-            if (Vector.IsHardwareAccelerated)
-            {
-                for (; i <= bytes.Length - Vector<byte>.Count; i += Vector<byte>.Count)
-                {
-                    (new Vector<byte>(bytes[i..]) ^ new Vector<byte>(mask[i..])).CopyTo(bytes[i..]);
-                }
-            }
-            if (Vector128.IsHardwareAccelerated && i <= bytes.Length - Vector128<byte>.Count)
-            {
-                (Vector128.Create<byte>(bytes[i..]) ^ Vector128.Create(mask[i..])).CopyTo(bytes[i..]);
-                i += Vector128<byte>.Count;
-            }
-            for (; i < bytes.Length; i++)
-            {
-                bytes[i] ^= mask[i];
-            }
-        }
-
-        public override void Dispose()
-        {
-            if (!disposed)
-            {
-                disposed = true;
-                CryptographicOperations.ZeroMemory(counterBase);
-                CryptographicOperations.ZeroMemory(counters);
-                mac.Dispose();
-                encrypt.Dispose();
-            }
-            GC.SuppressFinalize(this);
+            CryptographicOperations.ZeroMemory(counterBase);
+            CryptographicOperations.ZeroMemory(counters);
+            encrypt?.Dispose();
         }
     }
 }

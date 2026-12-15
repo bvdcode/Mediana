@@ -19,19 +19,21 @@ namespace Mediana.Streaming.Rtp
         public static SrtpProtectionProfile Aes256CmSha1Tag80 { get; } = new("AES_256_CM_HMAC_SHA1_80", 32, DefaultTagLength);
         public static SrtpProtectionProfile Aes256CmSha1Tag32 { get; } = new("AES_256_CM_HMAC_SHA1_32", 32, ShortTagLength);
 
+        public static SrtpProtectionProfile F8Sha1Tag80 { get; } = new("F8_128_HMAC_SHA1_80", 16, DefaultTagLength, SrtpCipherMode.F8);
         public static SrtpProtectionProfile AeadAes128Gcm { get; } = new("AEAD_AES_128_GCM", 16);
         public static SrtpProtectionProfile AeadAes256Gcm { get; } = new("AEAD_AES_256_GCM", 32);
 
         private static readonly SrtpProtectionProfile[] Profiles =
         [
             Aes128CmSha1Tag80, Aes128CmSha1Tag32, Aes192CmSha1Tag80, Aes192CmSha1Tag32, Aes256CmSha1Tag80, Aes256CmSha1Tag32,
-            AeadAes128Gcm, AeadAes256Gcm
+            F8Sha1Tag80, AeadAes128Gcm, AeadAes256Gcm
         ];
 
-        private SrtpProtectionProfile(string name, int keyLength, int tagLength)
+        private SrtpProtectionProfile(string name, int keyLength, int tagLength, SrtpCipherMode mode = SrtpCipherMode.Counter)
         {
             Name = name;
             MasterKeyLength = keyLength;
+            Mode = mode;
             MasterSaltLength = 14;
             RtpOverhead = tagLength;
             RtcpOverhead = sizeof(uint) + DefaultTagLength;
@@ -47,7 +49,7 @@ namespace Mediana.Streaming.Rtp
             RtcpOverhead = sizeof(uint) + SrtpAesGcm.TagLength;
             RtcpIndexOffset = SrtpAesGcm.TagLength;
             RtpKeyLifetime = 1L << 48;
-            UsesGcm = true;
+            Mode = SrtpCipherMode.Gcm;
         }
 
         public string Name { get; }
@@ -55,10 +57,10 @@ namespace Mediana.Streaming.Rtp
         public int MasterSaltLength { get; }
         public int RtpOverhead { get; }
         public int RtcpOverhead { get; }
-        public bool IsSupported => !UsesGcm || AesGcm.IsSupported;
+        public bool IsSupported => !OperatingSystem.IsBrowser() && (Mode != SrtpCipherMode.Gcm || AesGcm.IsSupported);
         internal long RtpKeyLifetime { get; }
         internal int RtcpIndexOffset { get; }
-        internal bool UsesGcm { get; }
+        internal SrtpCipherMode Mode { get; }
 
         /// <summary>Looks up a registered SDP crypto-suite name without choosing a substitute.</summary>
         public static bool TryParse(ReadOnlySpan<char> name, [NotNullWhen(true)] out SrtpProtectionProfile? profile)

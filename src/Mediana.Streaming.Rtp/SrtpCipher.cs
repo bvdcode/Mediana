@@ -30,7 +30,7 @@ namespace Mediana.Streaming.Rtp
             aes.SetKey(key);
 
             // RFC 3711 §4.3 and RFC 6188. At KDR zero a label and block counter select each PRF block.
-            ReadOnlySpan<byte> labels = (profile.UsesGcm, key.Length == BlockSize) switch
+            ReadOnlySpan<byte> labels = (profile.Mode == SrtpCipherMode.Gcm, key.Length == BlockSize) switch
             {
                 (false, true) => [0, 1, 1, 2, 3, 4, 4, 5],
                 (false, false) => [0, 0, 1, 1, 2, 3, 3, 4, 4, 5],
@@ -76,11 +76,13 @@ namespace Mediana.Streaming.Rtp
         {
             ReadOnlySpan<byte> key = material[..profile.MasterKeyLength];
             ReadOnlySpan<byte> salt = material[^BlockSize..][..profile.MasterSaltLength];
-            if (profile.UsesGcm)
+            return profile.Mode switch
             {
-                return new SrtpAesGcm(key, salt, source, control);
-            }
-            return new SrtpAesCm(aes, key, material[^(3 * BlockSize)..][..AuthKeySize], salt, source, control);
+                SrtpCipherMode.Counter => new SrtpAesCm(aes, key, material[^(3 * BlockSize)..][..AuthKeySize], salt, source, control),
+                SrtpCipherMode.F8 => new SrtpAesF8(aes, key, material[^(3 * BlockSize)..][..AuthKeySize], salt, control),
+                SrtpCipherMode.Gcm => new SrtpAesGcm(key, salt, source, control),
+                _ => throw new ArgumentOutOfRangeException(nameof(profile))
+            };
         }
 
         internal abstract void Protect(Span<byte> datagram, int length, int headerLength, long index);

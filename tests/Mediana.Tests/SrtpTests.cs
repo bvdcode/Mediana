@@ -103,12 +103,15 @@ namespace Mediana.Tests
             Assert.Equal(payload, parsed.Payload.Length);
         }
 
-        [Fact]
-        public void MixedPacketSizesAndReorderingDoNotChangeTheKeystream()
+        [Theory]
+        [InlineData("AES_CM_128_HMAC_SHA1_80")]
+        [InlineData("F8_128_HMAC_SHA1_80")]
+        public void MixedPacketSizesAndReorderingDoNotChangeTheKeystream(string suite)
         {
-            using SrtpSender sender = new(Source, Key, Salt);
-            using SrtpReceiver receiver = new(Source, Key, Salt);
-            int[] lengths = [32, 76, 77, 13, 252, 253, 32, 2061, 56, 12, 76, 32];
+            Assert.True(SrtpProtectionProfile.TryParse(suite, out SrtpProtectionProfile? profile));
+            using SrtpSender sender = new(profile, Source, Key, Salt);
+            using SrtpReceiver receiver = new(profile, Source, Key, Salt);
+            int[] lengths = [32, 76, 77, 13, 252, 253, 32, 2061, 56, 12, 76, 32, 64000, 4096];
             byte[][] clear = new byte[lengths.Length][];
             byte[][] packets = new byte[lengths.Length][];
             for (int i = 0; i < lengths.Length; i++)
@@ -118,7 +121,7 @@ namespace Mediana.Tests
                 sender.ProtectRtp(packet, lengths[i]);
                 packets[i] = packet;
             }
-            foreach (int i in new[] { 0, 3, 1, 2, 6, 8, 4, 5, 11, 7, 9, 10 })
+            foreach (int i in new[] { 0, 3, 1, 2, 6, 8, 4, 5, 11, 7, 9, 10, 13, 12 })
             {
                 Assert.True(receiver.TryUnprotectRtp(packets[i], out int length));
                 Assert.Equal(clear[i], packets[i][..length]);
