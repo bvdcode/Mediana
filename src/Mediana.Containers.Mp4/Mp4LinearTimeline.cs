@@ -51,12 +51,16 @@ namespace Mediana.Containers.Mp4
 
         public MediaDuration MapDuration(long value) => new(checked(value * Scale), TimeBase);
 
-        public Int128 UnmapFloor(MediaTimestamp target)
+        public Int128 UnmapFloor(MediaTimestamp target) => Unmap(target, 1);
+
+        public Int128 UnmapCeiling(MediaTimestamp target) => -Unmap(target, -1);
+
+        private Int128 Unmap(MediaTimestamp target, int sign)
         {
             target.TimeBase.Validate();
             Int128 numerator = (Int128)target.Value * target.TimeBase.Numerator * TimeBase.Denominator;
             Int128 denominator = (Int128)target.TimeBase.Denominator * TimeBase.Numerator;
-            return FloorDivide(FloorDivide(numerator, denominator) - Offset, Scale);
+            return FloorDivide(FloorDivide(sign * numerator, denominator) - sign * Offset, Scale);
         }
 
         private static Int128 FloorDivide(Int128 numerator, Int128 denominator)
