@@ -22,6 +22,7 @@ namespace Mediana.Containers.Matroska
                 MediaTimestamp? next = null;
                 MediaTimestamp? independent = null;
                 MatroskaCodecConfiguration configuration = configurations[stream];
+                bool nativeSamples = MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format);
                 int previousBlock = -1;
                 long count = index.GetPacketCount(stream);
                 for (long packet = 0; packet < count; packet++)
@@ -39,18 +40,22 @@ namespace Mediana.Containers.Matroska
                     }
                     if (!audio.IsDependent && audio.Samples != 0)
                     {
-                        MediaDuration period = MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format)
-                            ? new(audio.Samples, new(1, audio.SampleRate))
-                            : configuration.FrameDuration ?? timing.Duration!.Value;
-                        MediaTimestamp length = new MediaTimestamp(period.Value, period.TimeBase).ReduceClock();
-                        int durationClock = length.TimeBase.Denominator;
-                        int rate = audio.SampleRate % durationClock == 0 ? audio.SampleRate : durationClock;
-                        if (timestamp.TimeBase.Numerator != 1 || timestamp.TimeBase.Denominator % rate != 0)
+                        long durationTicks;
+                        if (nativeSamples)
                         {
-                            timestamp = timestamp.AlignToTickRate(rate);
+                            timestamp = Align(timestamp, audio.SampleRate);
+                            durationTicks = (long)audio.Samples * (timestamp.TimeBase.Denominator / audio.SampleRate);
+                        }
+                        else
+                        {
+                            MediaDuration period = configuration.FrameDuration ?? timing.Duration!.Value;
+                            MediaTimestamp length = new MediaTimestamp(period.Value, period.TimeBase).ReduceClock();
+                            int durationClock = length.TimeBase.Denominator;
+                            int rate = audio.SampleRate % durationClock == 0 ? audio.SampleRate : durationClock;
+                            timestamp = Align(timestamp, rate);
+                            durationTicks = length.Rescale(timestamp.TimeBase, TimestampRounding.TowardZero).Value;
                         }
                         independent = timestamp;
-                        long durationTicks = length.Rescale(timestamp.TimeBase, TimestampRounding.TowardZero).Value;
                         next = new(checked(timestamp.Value + durationTicks), timestamp.TimeBase);
                     }
                     audioTiming.SetPresentationTime(stream, packet, timestamp);
@@ -58,5 +63,9 @@ namespace Mediana.Containers.Matroska
                 }
             }
         }
+
+        private static MediaTimestamp Align(MediaTimestamp timestamp, int rate) =>
+            timestamp.TimeBase.Numerator == 1 && timestamp.TimeBase.Denominator % rate == 0
+                ? timestamp : timestamp.AlignToTickRate(rate);
     }
 }

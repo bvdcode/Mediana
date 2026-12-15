@@ -93,7 +93,7 @@ namespace Mediana.Containers.Matroska
             if (unitTrackScale)
             {
                 Int128 ticks = (Int128)clusterTimestamp + relativeTimestamp;
-                if (ticks > Int128.MaxValue / segmentScale)
+                if (ticks > long.MaxValue && ticks > Int128.MaxValue / segmentScale)
                 {
                     throw OutOfRange();
                 }
@@ -102,13 +102,13 @@ namespace Mediana.Containers.Matroska
                 {
                     throw OutOfRange();
                 }
-                Int128 numerator = whole;
-                Int128 denominator = 1;
-                if (contiguousOffset is MediaDuration offset)
+                if (contiguousOffset is not MediaDuration offset)
                 {
-                    denominator = offset.TimeBase.Denominator;
-                    numerator = whole * denominator + (Int128)offset.Value * offset.TimeBase.Numerator * NanosecondsPerSecond;
+                    if (whole < long.MinValue) { throw OutOfRange(); }
+                    return new((long)whole, TimeBase);
                 }
+                Int128 denominator = offset.TimeBase.Denominator;
+                Int128 numerator = whole * denominator + (Int128)offset.Value * offset.TimeBase.Numerator * NanosecondsPerSecond;
                 return new(Round(numerator, denominator), TimeBase);
             }
             BigInteger wholeNs = (BigInteger)clusterTimestamp * segmentScale - codecDelay;
