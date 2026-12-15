@@ -14,9 +14,10 @@ namespace Mediana.Streaming.Rtp
     {
         private const double LossHold = 0.02;
         private const double LossDecrease = 0.10;
-        private const double QueueDecrease = 0.85;
-        private const double DeliveryDeficit = 0.95;
-        private const double GrowthPerSecond = 1.08;
+        private const double BackoffFactor = 0.85;
+        private const double DeliveryMargin = 0.95;
+        private const double MaximumGrowth = 1.08;
+        private const long RecoveryIntervalTicks = TimeSpan.TicksPerMillisecond * 200;
         private const double DeliveryHeadroom = 1.5;
         private readonly Lock? gate;
         private readonly WritableMediaBuffer history;
@@ -31,12 +32,15 @@ namespace Mediana.Streaming.Rtp
         private long lastReduction;
         private uint generation = 1;
         private int target;
+        private int congestionRate;
+        private bool recovering;
         private bool previousDeficit;
 
         public int TargetBitRate => Volatile.Read(ref target);
 
         /// <summary>Rates in bits per second. History covers transport numbers including gaps.
-        /// The default update interval is half a second. Rapid queue growth can trigger an earlier reduction.
+        /// The default update interval is half a second. A rapid drop or confirmed recovery
+        /// of delivery capacity can trigger earlier estimates.
         /// Set singleThreaded only when all calls including disposal are serialized by the caller.</summary>
         public RtpRateController(int minimumBitRate, int initialBitRate, int maximumBitRate,
             int historyPackets, MediaBufferAllocator allocator, TimeSpan? updateInterval = null, bool singleThreaded = false)
@@ -149,7 +153,7 @@ namespace Mediana.Streaming.Rtp
                 {
                     return false;
                 }
-                if (elapsed >= interval.Ticks)
+                if (elapsed >= interval.Ticks || (recovering && elapsed >= RecoveryIntervalTicks))
                 {
                     estimate = new(target, window.DeliveryBitRate, window.Finish(), window.Received, window.Lost);
                 }
@@ -222,21 +226,24 @@ namespace Mediana.Streaming.Rtp
         {
             double loss = estimate.LossFraction;
             double next = target;
+            recovering = false;
             if (loss > LossDecrease)
             {
                 next *= 1 - 0.5 * loss;
             }
-            bool deficit = loss >= LossHold && estimate.DeliveryBitRate < target * DeliveryDeficit;
+            bool deficit = loss >= LossHold && estimate.DeliveryBitRate < target * DeliveryMargin;
             bool persistentDeficit = previousDeficit && deficit;
             previousDeficit = deficit;
             if ((estimate.QueueGrowth > TimeSpan.Zero || persistentDeficit) && estimate.DeliveryBitRate is int delivered)
             {
-                next = Math.Min(next, Math.Min(target, delivered) * QueueDecrease);
+                congestionRate = Math.Min(target, delivered);
+                next = Math.Min(next, congestionRate * BackoffFactor);
             }
             else if (loss < LossHold && !(estimate.QueueGrowth < TimeSpan.Zero))
             {
-                double seconds = Math.Min(1, (double)elapsed / TimeSpan.TicksPerSecond);
-                next *= Math.Pow(GrowthPerSecond, seconds);
+                recovering = IsRecoveryConfirmed(estimate);
+                long growthPeriod = recovering ? RecoveryIntervalTicks : TimeSpan.TicksPerSecond;
+                next *= Math.Pow(MaximumGrowth, Math.Min(1, (double)elapsed / growthPeriod));
                 if (estimate.DeliveryBitRate is int measured)
                 {
                     next = Math.Min(next, Math.Max(target, measured * DeliveryHeadroom));
@@ -244,6 +251,11 @@ namespace Mediana.Streaming.Rtp
             }
             return (int)Math.Clamp(Math.Round(next), minimum, maximum);
         }
+
+        private bool IsRecoveryConfirmed(RtpRateEstimate estimate) =>
+            congestionRate > 0 && estimate.QueueGrowth == TimeSpan.Zero &&
+            estimate.DeliveryBitRate is int delivered && delivered >= target * BackoffFactor &&
+            Math.Min(target, delivered) * DeliveryMargin > congestionRate;
 
         public void Dispose()
         {

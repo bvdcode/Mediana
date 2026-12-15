@@ -59,6 +59,48 @@ namespace Mediana.Tests
         }
 
         [Theory]
+        [InlineData(550, true, true)]
+        [InlineData(500, true, false)]
+        [InlineData(550, false, false)]
+        public void OnlyConfirmedDeliveryAboveCongestionRateEnablesFasterUpdates(int bytes, bool timed, bool recovery)
+        {
+            using RtpRateController sender = new(60000, 800000, 1000000, 64, new(4096));
+            ushort sequence = 65520;
+            int clock = 0;
+
+            bool Advance(int duration, int size, short spacing, bool timestamps = true)
+            {
+                RtcpTransportStatus[] statuses = new RtcpTransportStatus[10];
+                for (int i = 0; i < statuses.Length; i++, sequence++)
+                {
+                    Assert.True(sender.RecordSent(sequence, size, TimeSpan.FromMilliseconds(clock + 10 * i)));
+                    statuses[i] = timestamps ? RtcpTransportStatus.WithDelta(sequence, spacing) :
+                        RtcpTransportStatus.WithoutTime(sequence);
+                }
+                clock += duration;
+                return sender.TryUpdate(Report(statuses, timestamps), TimeSpan.FromMilliseconds(clock), out _);
+            }
+
+            Assert.True(Advance(500, 1000, 80));
+            Assert.Equal(340000, sender.TargetBitRate);
+            for (int i = 0; i < 6; ++i)
+            {
+                Assert.True(Advance(500, 500, 40));
+            }
+            int before = sender.TargetBitRate;
+            Assert.InRange(before, 428000, 429000);
+            Assert.True(Advance(500, bytes, 40, timed));
+            double factor = recovery ? 1.08 : Math.Sqrt(1.08);
+            Assert.Equal((int)Math.Round(before * factor), sender.TargetBitRate);
+            Assert.Equal(recovery, Advance(200, 550, 80));
+            if (recovery)
+            {
+                Assert.Equal(187000, sender.TargetBitRate);
+                Assert.False(Advance(200, 250, 40));
+            }
+        }
+
+        [Theory]
         [InlineData(0, 830000)]
         [InlineData(2, 800000)]
         [InlineData(10, 800000)]
