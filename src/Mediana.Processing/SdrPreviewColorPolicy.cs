@@ -52,8 +52,7 @@ namespace Mediana.Processing
 
         private static VideoColorInfo SelectDefaults(VideoFormat format, VideoColorInfo declared)
         {
-            if ((format.PixelFormat == VideoPixelFormat.Rgba32) ||
-                format.PixelFormat is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Gbr })
+            if (RgbBytePacking.IsRgb(format.PixelFormat))
             {
                 return VideoColorInfo.Srgb;
             }

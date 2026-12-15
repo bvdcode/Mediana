@@ -58,7 +58,7 @@ namespace Mediana.Processing
                 fields = new(planar, selection, allocator, options.WarningHandler);
                 planar = fields.OutputFormat;
             }
-            if ((inputFormat.PixelFormat == VideoPixelFormat.Rgba32 || inputFormat.PixelFormat is PlanarVideoPixelFormat { ColorModel: PlanarColorModel.Gbr }) && options.RgbConversion is not null)
+            if (options.RgbConversion is not null && RgbBytePacking.IsRgb(planar.PixelFormat))
             {
                 rgb = new(planar, options.RgbConversion, allocator);
                 planar = rgb.OutputFormat;
