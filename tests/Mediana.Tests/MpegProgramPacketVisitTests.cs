@@ -82,6 +82,32 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task UnboundedViewsExpandBothClocksAcrossAnUntimedPacketAndWrap()
+        {
+            const long wrap = 1L << 33;
+            byte[] first = new byte[19];
+            byte[] last = new byte[14];
+            Assert.Equal(first.Length, MpegTsPes.Write(first, 0xe0, 1, wrap + 2, wrap - 1, true));
+            Assert.Equal(last.Length, MpegTsPes.Write(last, 0xe0, 1, wrap + 3, wrap + 3, true));
+            byte[] bytes = [
+                0, 0, 1, 0xba, 0x21, 0, 1, 0, 1, 0x80, 0x0d, 0xd3,
+                .. first, 11, 0, 0, 1, 0xe0, 0, 2, 15, 22, .. last, 33, 0, 0, 1, 0xb9];
+            await using ShortReadSource source = new(bytes, 1);
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(
+                new MpegPsReaderFactory(MpegSystemsReadMode.Progressive) { StreamDiscoveryBytes = 0 }).Build();
+            await using ContainerSession session = await engine.OpenContainerAsync(source);
+            List<(byte Payload, long? Pts, long? Dts)> actual = [];
+            Assert.True(await session.VisitPacketsAsync(view =>
+            {
+                Assert.Equal(1, view.Data.Length);
+                actual.Add((view.Data[0], view.PresentationTime?.Value, view.DecodeTime?.Value));
+                return true;
+            }));
+            List<(byte, long?, long?)> expected = [(11, wrap + 2, wrap - 1), (22, null, null), (33, wrap + 3, wrap + 3)];
+            Assert.Equal(expected, actual);
+        }
+
+        [Fact]
         public async Task UnretainedViewsReuseOneRentalUntilAPacketIsKept()
         {
             await using ShortReadSource source = new(await ProgramAsync(), 173);

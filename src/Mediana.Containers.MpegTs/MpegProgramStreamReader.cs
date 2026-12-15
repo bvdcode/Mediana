@@ -91,7 +91,7 @@ namespace Mediana.Containers.MpegTs
             if (stream is not { Selected: true } || data.Length == skip) { return null; }
             MpegSystemsTrack track = stream.Description;
             int length = data.Length - skip;
-            (MediaTimestamp? presentation, MediaTimestamp? decode) = track.AddTiming(header, length);
+            (MediaTimestamp? presentation, MediaTimestamp? decode) = track.ResolveTiming(header);
             packet = new(track.Stream.StreamIndex, input, header.HeaderLength + skip, length, presentation, decode);
             return track;
         }

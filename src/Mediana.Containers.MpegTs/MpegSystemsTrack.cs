@@ -59,22 +59,24 @@ namespace Mediana.Containers.MpegTs
         private MpegSystemsPacket AddPayload(long position, MpegPesHeader header, MpegPayloadRange[] ranges,
             int length, bool? randomAccess)
         {
-            (MediaTimestamp? presentation, MediaTimestamp? decode) = AddTiming(header, length);
+            packetCount++;
+            payloadBytes = checked(payloadBytes + length);
+            (MediaTimestamp? presentation, MediaTimestamp? decode) = ResolveTiming(header);
             return new(Stream.StreamIndex, position, ranges, length, presentation, decode, randomAccess);
         }
 
-        public (MediaTimestamp? Presentation, MediaTimestamp? Decode) AddTiming(MpegPesHeader header, int length)
+        public (MediaTimestamp? Presentation, MediaTimestamp? Decode) ResolveTiming(in MpegPesHeader header)
         {
-            long? decode = Expand(header.Dts, reference);
-            long? presentation = Expand(header.Pts, decode ?? reference);
-            reference = decode ?? presentation ?? reference;
-            if (presentation is long time && (firstPresentation is null || time < firstPresentation.Value))
+            if (header.Pts is not long pts) { return default; }
+            long dts = header.Dts ?? pts;
+            long decode = Expand(dts, reference);
+            long presentation = dts == pts ? decode : Expand(pts, decode);
+            reference = decode;
+            if (firstPresentation is null || presentation < firstPresentation.Value)
             {
-                firstPresentation = time;
+                firstPresentation = presentation;
             }
-            packetCount++;
-            payloadBytes = checked(payloadBytes + length);
-            return (presentation is long pts ? new(pts, Clock) : null, decode is long dts ? new(dts, Clock) : null);
+            return (new(presentation, Clock), new(decode, Clock));
         }
 
         public void ReadPacketMetadata(ReadOnlySpan<byte> opening)
@@ -246,9 +248,9 @@ namespace Mediana.Containers.MpegTs
                 language, null, null, nominalFrameRate);
         }
 
-        private static long? Expand(long? raw, long? previous)
+        private static long Expand(long value, long? previous)
         {
-            if (raw is not long value || previous is not long anchor) { return raw; }
+            if (previous is not long anchor) { return value; }
             const long wrap = 1L << 33;
             long candidate = (anchor & ~(wrap - 1)) | value;
             long delta = candidate - anchor;
