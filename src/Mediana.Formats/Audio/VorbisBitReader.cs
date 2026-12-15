@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Formats.Audio
 {
     internal ref struct VorbisBitReader(ReadOnlySpan<byte> data)
@@ -9,23 +12,36 @@ namespace Mediana.Formats.Audio
         private long position;
         public readonly long Remaining => (long)bytes.Length * 8 - position;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly bool TryPeek(int count, out uint value)
         {
-            if (count is < 0 or > 32) { throw new ArgumentOutOfRangeException(nameof(count)); }
-            value = 0;
-            if (count > Remaining) { return false; }
-            if (count == 0) { return true; }
-            int start = (int)(position >> 3), shift = (int)(position & 7);
-            ulong packed;
-            if (bytes.Length - start >= sizeof(ulong))
+            int start = (int)(position >> 3);
+            if (count is > 0 and <= 32 && bytes.Length - start >= sizeof(ulong))
             {
-                packed = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes[start..]);
+                ulong packed = BinaryPrimitives.ReadUInt64LittleEndian(bytes[start..]);
+                value = (uint)(packed >> (int)(position & 7)) & (uint.MaxValue >> (32 - count));
+                return true;
             }
-            else
+            return TryPeekTail(start, count, out value);
+        }
+
+        private readonly bool TryPeekTail(int start, int count, out uint value)
+        {
+            if (count is < 0 or > 32)
             {
-                packed = 0;
-                int needed = (shift + count + 7) / 8;
-                for (int index = 0; index < needed; index++) { packed |= (ulong)bytes[start + index] << (8 * index); }
+                throw new ArgumentOutOfRangeException(nameof(count));
+            }
+            value = 0;
+            if (count > Remaining || count == 0)
+            {
+                return count == 0;
+            }
+            int shift = (int)(position & 7);
+            int needed = (shift + count + 7) / 8;
+            ulong packed = 0;
+            for (int index = 0; index < needed; index++)
+            {
+                packed |= (ulong)bytes[start + index] << (8 * index);
             }
             value = (uint)(packed >> shift) & (uint.MaxValue >> (32 - count));
             return true;
