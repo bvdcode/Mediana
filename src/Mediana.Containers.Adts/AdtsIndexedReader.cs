@@ -177,12 +177,11 @@ namespace Mediana.Containers.Adts
             AdtsFrameLocation location = locations[index];
             int prefixBytes = framing == AdtsPacketFraming.RawAccessUnit && location.HasCrc
                 ? AdtsPacketProtection.PrefixByteLength : 0;
-            using WritableMediaBuffer writable = allocator.Allocate(location.ByteLength + prefixBytes);
+            using WritableMediaBuffer writable = allocator.AllocateForOverwrite(location.ByteLength + prefixBytes);
             await source.ReadExactlyAtAsync(location.Offset - prefixBytes, writable.Memory, token).ConfigureAwait(false);
-            using MediaBuffer buffer = writable.Publish();
             MediaTimestamp timestamp = new(location.SampleOffset, Streams[0].TimeBase);
             MediaDuration duration = new(location.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, timestamp.TimeBase);
-            return AdtsPacketFactory.Create(buffer, location.HasCrc, timestamp, duration, framing);
+            return AdtsPacketFactory.Create(writable, location.HasCrc, timestamp, duration, framing);
         }
 
         private MediaTimestamp Timestamp(int index) => new(locations[index].SampleOffset, Streams[0].TimeBase);

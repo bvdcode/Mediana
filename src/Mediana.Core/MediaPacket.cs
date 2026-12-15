@@ -41,7 +41,7 @@ namespace Mediana.Core
         }
 
         internal MediaPacket(int streamIndex, WritableMediaBuffer buffer, int payloadLength,
-            MediaTimestamp? presentationTime, bool isKeyFrame, MediaTimestamp? decodeTime = null, MediaDuration? duration = null,
+            MediaTimestamp? presentationTime, bool? isKeyFrame, MediaTimestamp? decodeTime = null, MediaDuration? duration = null,
             IReadOnlyList<MediaPacketSideData>? sideData = null)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);

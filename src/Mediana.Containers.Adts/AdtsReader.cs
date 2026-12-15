@@ -44,7 +44,7 @@ namespace Mediana.Containers.Adts
             this.allocator = allocator;
             framing = options.PacketFraming;
             maxMetadataBytes = options.MaxMetadataBytes;
-            scratch = allocator.Allocate(AdtsFrameHeader.ByteLength + 2);
+            scratch = allocator.Allocate(AdtsFrameHeader.ByteLength);
         }
 
         public AdtsFrameHeader FirstFrame { get; private set; }
@@ -99,30 +99,14 @@ namespace Mediana.Containers.Adts
                 AdtsFrameHeader? header = next ?? await ReadHeaderAsync(cancellationToken).ConfigureAwait(false);
                 if (header is null) { ended = true; success = true; return null; }
                 AdtsFrameValidation.RequireConfiguration(FirstFrame, header.Value, framing);
-                int allocationBytes = framing switch
-                {
-                    AdtsPacketFraming.TransportFrame => header.Value.FrameBytes,
-                    AdtsPacketFraming.RawAccessUnit => header.Value.FrameBytes - header.Value.HeaderBytes
-                        + (header.Value.HasCrc ? AdtsPacketProtection.PrefixByteLength : 0),
-                    _ => throw new ArgumentOutOfRangeException(nameof(framing))
-                };
-                using WritableMediaBuffer writable = allocator.Allocate(allocationBytes);
-                int prefixBytes = 0;
-                if (framing == AdtsPacketFraming.TransportFrame)
-                {
-                    scratch.Memory[..AdtsFrameHeader.ByteLength].CopyTo(writable.Memory);
-                    prefixBytes = AdtsFrameHeader.ByteLength;
-                }
-                else if (header.Value.HasCrc)
-                {
-                    scratch.Memory[..AdtsFrameHeader.ByteLength].CopyTo(writable.Memory);
-                    await source.ReadExactlyAsync(writable.Memory.Slice(AdtsFrameHeader.ByteLength, 2), cancellationToken).ConfigureAwait(false);
-                    prefixBytes = AdtsPacketProtection.PrefixByteLength;
-                }
+                bool includeHeader = framing == AdtsPacketFraming.TransportFrame || header.Value.HasCrc;
+                int allocationBytes = header.Value.FrameBytes - (includeHeader ? 0 : header.Value.HeaderBytes);
+                using WritableMediaBuffer writable = allocator.AllocateForOverwrite(allocationBytes);
+                int prefixBytes = includeHeader ? AdtsFrameHeader.ByteLength : 0;
+                scratch.Memory[..prefixBytes].CopyTo(writable.Memory);
                 await source.ReadExactlyAsync(writable.Memory[prefixBytes..], cancellationToken).ConfigureAwait(false);
                 MediaTimestamp timestamp = new(checked(rawDataBlocks * AdtsFrameValidation.SamplesPerFrame), Streams[0].TimeBase);
-                using MediaBuffer buffer = writable.Publish();
-                MediaPacket packet = AdtsPacketFactory.Create(buffer, header.Value.HasCrc, timestamp,
+                MediaPacket packet = AdtsPacketFactory.Create(writable, header.Value.HasCrc, timestamp,
                     new MediaDuration(header.Value.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, timestamp.TimeBase), framing);
                 next = null;
                 rawDataBlocks += header.Value.RawDataBlockCount;

@@ -22,7 +22,7 @@ namespace Mediana.Tests
             MediaPacket retained;
             await using (AdtsReader reader = await AdtsReader.OpenAsync(source, allocator, new AdtsReaderOptions { PacketFraming = AdtsPacketFraming.RawAccessUnit }))
             {
-                Assert.Equal(9, allocator.AllocatedBytes);
+                Assert.Equal(AdtsFrameHeader.ByteLength, allocator.AllocatedBytes);
                 Assert.Null(reader.CodedDuration);
                 Assert.Equal("adts", reader.Info.FormatId);
                 EncodedStreamInfo stream = Assert.Single(reader.Streams);

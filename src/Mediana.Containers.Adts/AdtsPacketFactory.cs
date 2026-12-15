@@ -18,18 +18,18 @@ namespace Mediana.Containers.Adts
             _ => throw new ArgumentOutOfRangeException(nameof(framing))
         };
 
-        public static MediaPacket Create(MediaBuffer buffer, bool hasCrc, MediaTimestamp timestamp, MediaDuration duration,
+        public static MediaPacket Create(WritableMediaBuffer writable, bool hasCrc, MediaTimestamp timestamp, MediaDuration duration,
             AdtsPacketFraming framing)
         {
-            if (framing == AdtsPacketFraming.TransportFrame)
+            if (framing == AdtsPacketFraming.TransportFrame && hasCrc)
             {
-                _ = new AdtsFrameLayout(buffer.Memory.Span);
-                return new(0, buffer, timestamp, timestamp, duration);
+                _ = new AdtsFrameLayout(writable.Span);
             }
-            if (!hasCrc)
+            if (framing == AdtsPacketFraming.TransportFrame || !hasCrc)
             {
-                return new(0, buffer, timestamp, timestamp, duration);
+                return new(0, writable, writable.Memory.Length, timestamp, null, timestamp, duration);
             }
+            using MediaBuffer buffer = writable.Publish();
             using MediaBuffer payload = buffer.Slice(AdtsPacketProtection.PrefixByteLength,
                 buffer.Memory.Length - AdtsPacketProtection.PrefixByteLength);
             using MediaBuffer prefix = buffer.Slice(0, AdtsPacketProtection.PrefixByteLength);

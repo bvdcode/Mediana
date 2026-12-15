@@ -145,7 +145,17 @@ namespace Mediana.Tests
         {
             byte[] input = await ReadFixtureAsync("tone-2");
             int frameBytes = AdtsFrameHeader.Read(input).FrameBytes;
-            MediaBufferAllocator allocator = new(frameBytes + 8);
+            int required = frameBytes + AdtsFrameHeader.ByteLength;
+            MediaBufferAllocator exact = new(required);
+            await using (ShortReadSource source = new(input))
+            await using (AdtsReader reader = await AdtsReader.OpenAsync(source, exact, new AdtsReaderOptions { PacketFraming = AdtsPacketFraming.RawAccessUnit }))
+            {
+                using MediaPacket? packet = await reader.ReadPacketAsync();
+                Assert.NotNull(packet);
+                Assert.Equal(required, exact.AllocatedBytes);
+            }
+            Assert.Equal(0, exact.AllocatedBytes);
+            MediaBufferAllocator allocator = new(required - 1);
             await using (ShortReadSource source = new(input))
             await using (AdtsReader reader = await AdtsReader.OpenAsync(source, allocator, new AdtsReaderOptions { PacketFraming = AdtsPacketFraming.RawAccessUnit }))
             {
