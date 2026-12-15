@@ -40,8 +40,8 @@ namespace Mediana.Containers.Matroska
                 {
                     pts = exact.PresentationTime;
                 }
-                bool packetPadding = configuration.Stream.Format == StreamFormats.Mp3 &&
-                    extra?.DiscardPaddingNanoseconds is not (null or 0);
+                bool packetPadding = extra?.DiscardPaddingNanoseconds is not (null or 0) &&
+                    configuration.Stream.Format == StreamFormats.Mp3;
                 duration = new(packetPadding ? exact.Samples : exact.PresentedSamples, new(1, exact.SampleRate));
                 if (extra?.DurationTicks is ulong declared && exact.IsFinalFrameSetInBlock &&
                     !MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format) &&

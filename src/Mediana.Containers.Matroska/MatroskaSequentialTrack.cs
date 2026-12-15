@@ -40,22 +40,31 @@ namespace Mediana.Containers.Matroska
 
         public AudioStreamMetadata? Metadata => Audio?.Metadata ?? MatroskaPacketSource.GetDeclaredAudioMetadata(Track);
 
-        public void BeginBlock(MatroskaBlockRules rules, in MatroskaBlockGroup group)
+        public void BeginBlock(MatroskaBlockRules rules, in MatroskaBlockHeader header, in MatroskaBlockGroup group)
         {
-            AdditionLimit = rules.Validate(Track, packets, AdditionLimit, group.Header, group.Extensions);
-            if (MatroskaBlockRules.UnsupportedPacketSemantics(Configuration.Stream, group.Header.Flags, group.Extensions) is string reason)
+            if (header.IsSimpleBlock)
+            {
+                rules.ValidateFrameCount(Track, packets, header);
+            }
+            else
+            {
+                AdditionLimit = rules.Validate(Track, packets, AdditionLimit, header, group.Extensions);
+            }
+            if ((!header.IsSimpleBlock || header.IsInvisible) &&
+                MatroskaBlockRules.UnsupportedPacketSemantics(Configuration.Stream, header.Flags,
+                    header.IsSimpleBlock ? null : group.Extensions) is string reason)
             {
                 throw new NotSupportedException(reason);
             }
-            packets = checked(packets + group.Header.FrameCount);
+            packets += header.FrameCount;
         }
 
-        public MatroskaPacketTiming GetTiming(ulong timestamp, in MatroskaBlockGroup group,
+        public MatroskaPacketTiming GetTiming(ulong timestamp, in MatroskaBlockHeader header, in MatroskaBlockGroup group,
             int frameIndex, in MatroskaAudioFrameTiming? audio)
         {
-            MatroskaBlockHeader header = group.Header;
             MatroskaPacketTiming timing = MatroskaPacketTiming.Create(clock, timestamp, header.RelativeTimestamp, frameIndex,
-                header.FrameCount, header.IsKeyFrame ?? !group.HasReferences, Configuration, period, group.Extensions, audio);
+                header.FrameCount, header.IsKeyFrame ?? !group.HasReferences, Configuration, period,
+                header.IsSimpleBlock ? null : group.Extensions, audio);
             if (audio is MatroskaAudioFrameTiming samples)
             {
                 MediaTimestamp pts = timeline!.Advance(timing.PresentationTime!.Value, timing.Duration, samples, frameIndex != 0);

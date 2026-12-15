@@ -11,8 +11,7 @@ namespace Mediana.Containers.Matroska
         private int misplacedKeyFrameFlags;
         private int recoveredAlphaAdditionLimits;
 
-        public ulong Validate(MatroskaTrack track, long packetCount, ulong additionLimit, in MatroskaBlockHeader header,
-            in MatroskaBlockExtensions extra)
+        public void ValidateFrameCount(MatroskaTrack track, long packetCount, in MatroskaBlockHeader header)
         {
             if (header.FrameCount > options.MaximumPacketsPerTrack - packetCount)
             {
@@ -22,6 +21,12 @@ namespace Mediana.Containers.Matroska
             {
                 throw new InvalidDataException("A Matroska block uses lacing forbidden by its track.");
             }
+        }
+
+        public ulong Validate(MatroskaTrack track, long packetCount, ulong additionLimit, in MatroskaBlockHeader header,
+            in MatroskaBlockExtensions extra)
+        {
+            ValidateFrameCount(track, packetCount, header);
             if (!header.IsSimpleBlock && (header.Flags & 0x80) != 0)
             {
                 misplacedKeyFrameFlags++;

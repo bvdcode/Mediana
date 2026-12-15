@@ -26,6 +26,7 @@ namespace Mediana.Tests
         [InlineData("Matroska", "aac-lace-group-ebml.mka")]
         [InlineData("Matroska", "avc-aac-attachment.mkv")]
         [InlineData("Matroska", "mpeg2-pcm.mkv")]
+        [InlineData("Matroska", "movie-two-audio.mkv")]
         [InlineData("Matroska", "flac-offset.mka")]
         [InlineData("Matroska", "opus-mono.webm")]
         [InlineData("Matroska", "vorbis-mono.webm")]
@@ -127,6 +128,45 @@ namespace Mediana.Tests
             using MediaPacket first = Assert.IsType<MediaPacket>(await session.ReadPacketAsync());
             Assert.Equal(0, stream.Position);
             Assert.Equal(0xAB, first.Data.Span[0]);
+        }
+
+        [Fact]
+        public async Task LargePacketSpanningMultipleWindowsSurvivesReaderDisposal()
+        {
+            byte[] payload = new byte[135_007];
+            new Random(13).NextBytes(payload);
+            byte[] bytes = Document(Field(0x1549A966, InfoFields), Tracks,
+                Cluster(Unsigned(0xE7, 0), Block(track: 5, payload: payload), Block(track: 5, timestamp: 1)));
+            MediaBufferAllocator allocator = new(524288);
+            await using EbmlElementTestSource input = new(bytes) { Length = null, MaximumRead = 121 };
+            MediaPacket retained;
+            await using (MatroskaSequentialReader reader = await MatroskaSequentialReader.OpenAsync(input, allocator))
+            {
+                retained = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                using MediaPacket second = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Equal(0xAB, second.Data.Span[0]);
+                Assert.Null(await reader.ReadPacketAsync());
+            }
+            using (retained)
+            {
+                Assert.True(payload.AsSpan().SequenceEqual(retained.Data.Span));
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task ReservedFlagsAndMissingClusterClockAreRejectedBeforeReturningData()
+        {
+            byte[][] clusters = [Cluster(Unsigned(0xE7, 0), Block(track: 5, flags: 0x40)), Cluster(Block(track: 5))];
+            MediaBufferAllocator allocator = new(32768);
+            foreach (byte[] cluster in clusters)
+            {
+                byte[] bytes = Document(Field(0x1549A966, InfoFields), Tracks, cluster);
+                await using StreamByteSource input = new(new MemoryStream(bytes));
+                await using MatroskaSequentialReader reader = await MatroskaSequentialReader.OpenAsync(input, allocator);
+                await Assert.ThrowsAsync<InvalidDataException>(async () => await reader.ReadPacketAsync());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
         }
 
         [Fact]

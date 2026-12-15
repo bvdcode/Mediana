@@ -14,6 +14,7 @@ namespace Mediana.Containers.Matroska
     {
         private const int CacheBytes = 256;
         private const int ShortBlockHeaderBytes = 4;
+        internal const int MaximumUnlacedHeaderBytes = 8 + 3;
         private const int SimpleBlockIdAndSizeBytes = 1 + 3;
         private const int FrameEntryBytes = sizeof(long) + sizeof(int);
         private const int MaximumFrames = 256;
@@ -80,42 +81,23 @@ namespace Mediana.Containers.Matroska
             position = blockStart;
             cacheOffset = 0;
             cacheCount = (int)Math.Min(Math.Min(buffered.Length, CacheBytes), blockEnd - position);
-            int width = cacheCount == 0 ? 0 : EbmlInteger.GetWidth(buffered.Span[0]);
-            EbmlVint track;
-            short timestamp;
-            byte flags;
-            if (width is > 0 and <= 8 && cacheCount >= width + 3)
+            if (TryReadSingleFrame(block, buffered.Span[..cacheCount], out MatroskaBlockHeader single))
             {
-                track = EbmlInteger.ReadVint(buffered.Span);
-                timestamp = BinaryPrimitives.ReadInt16BigEndian(buffered.Span[width..]);
-                flags = buffered.Span[width + 2];
-                Consume(width + 3);
-                cacheCount -= cacheOffset;
-                if ((flags & 6) == 0)
-                {
-                    cacheCount = Math.Min(cacheCount, prefixBytes);
-                }
-                buffered.Slice(cacheOffset, cacheCount).CopyTo(storage.Memory);
-                cacheOffset = 0;
+                position = single.PayloadOffset;
+                int bytes = (int)(position - blockStart);
+                cacheCount = Math.Min(cacheCount - bytes, prefixBytes);
+                buffered.Slice(bytes, cacheCount).CopyTo(storage.Memory);
+                frameCount = 1;
+                ready = true;
+                return single;
             }
-            else
-            {
-                buffered[..cacheCount].CopyTo(storage.Memory);
-                track = await ReadVintAsync(cancellationToken).ConfigureAwait(false);
-                await EnsureAsync(3, cancellationToken, 3 + prefixBytes).ConfigureAwait(false);
-                timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span[cacheOffset..]);
-                flags = storage.Memory.Span[cacheOffset + 2];
-                Consume(3);
-            }
-            if (track.Value == 0)
-            {
-                throw new InvalidDataException("A Matroska block track number cannot be zero.");
-            }
-            int reservedMask = simple ? 0x70 : groupReservedFlags;
-            if ((flags & reservedMask) != 0)
-            {
-                throw new InvalidDataException("Reserved Matroska block flag bits must be zero.");
-            }
+            buffered[..cacheCount].CopyTo(storage.Memory);
+            EbmlVint track = await ReadVintAsync(cancellationToken).ConfigureAwait(false);
+            await EnsureAsync(3, cancellationToken, 3 + prefixBytes).ConfigureAwait(false);
+            short timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span[cacheOffset..]);
+            byte flags = storage.Memory.Span[cacheOffset + 2];
+            Consume(3);
+            ValidateHeader(track.Value, flags, simple);
             MatroskaLacingMode lacing = (MatroskaLacingMode)((flags >> 1) & 3);
             frameCount = 1;
             if (lacing == MatroskaLacingMode.None)
@@ -177,6 +159,47 @@ namespace Mediana.Containers.Matroska
             cancellationToken.ThrowIfCancellationRequested();
             ready = true;
             return new(track.Value, timestamp, flags, lacing, frameCount, position, simple);
+        }
+
+        public bool TryReadSingleFrame(EbmlElement block, ReadOnlySpan<byte> prefix, out MatroskaBlockHeader header)
+        {
+            header = default;
+            if (prefix.IsEmpty)
+            {
+                return false;
+            }
+            int width = EbmlInteger.GetWidth(prefix[0]);
+            int bytes = width + 3;
+            if (width > 8 || bytes > prefix.Length || bytes > block.DataSize || (prefix[bytes - 1] & 6) != 0)
+            {
+                return false;
+            }
+            if (bytes > maximumHeaderBytes)
+            {
+                throw new NotSupportedException("The Matroska block header exceeds the configured byte limit.");
+            }
+            EbmlVint track = EbmlInteger.ReadVint(prefix);
+            byte flags = prefix[bytes - 1];
+            bool simple = block.Id == 0xA3;
+            ValidateHeader(track.Value, flags, simple);
+            long offset = block.DataOffset + bytes;
+            ValidateLength(block.EndOffset!.Value - offset);
+            header = new(track.Value, BinaryPrimitives.ReadInt16BigEndian(prefix[width..]), flags,
+                MatroskaLacingMode.None, 1, offset, simple);
+            return true;
+        }
+
+        private void ValidateHeader(ulong trackNumber, byte flags, bool simple)
+        {
+            if (trackNumber == 0)
+            {
+                throw new InvalidDataException("A Matroska block track number cannot be zero.");
+            }
+            int reservedMask = simple ? 0x70 : groupReservedFlags;
+            if ((flags & reservedMask) != 0)
+            {
+                throw new InvalidDataException("Reserved Matroska block flag bits must be zero.");
+            }
         }
 
         public MatroskaFrameRange GetFrame(int index)

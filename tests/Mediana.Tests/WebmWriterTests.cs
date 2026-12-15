@@ -104,6 +104,10 @@ namespace Mediana.Tests
                 Assert.Equal(indexed, reader.Info.DeclaredDuration.HasValue);
                 Assert.Equal(12, reader.GetPacketCount(0));
             }
+            await using (StreamByteSource forward = new(new MemoryStream(bytes)))
+            {
+                await VerifyAudioAsync(engine, forward, 1, 65760);
+            }
             await VerifyAudioAsync(engine, source, 1, 65760);
             await using VideoSession video = await engine.OpenVideoAsync(source, 0);
             List<byte[]> pictures = [];
