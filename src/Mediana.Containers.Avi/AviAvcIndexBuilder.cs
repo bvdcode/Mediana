@@ -11,19 +11,13 @@ namespace Mediana.Containers.Avi
 {
     internal class AviAvcIndexBuilder(IRandomAccessByteSource source, MediaBufferAllocator allocator, AviTrack track)
     {
-        private readonly PriorityQueue<long, int> pending = new();
-        private int? previousOrder;
-        private long presentationIndex;
-
         public async ValueTask BuildAsync(CancellationToken token)
         {
             AviPacketIndex packets = track.Packets;
             if (packets.Count == 0) { return; }
-            AviAvcParameterSets parameters = new(track.Stream.Configuration);
+            AvcParameterSets parameters = new(track.Stream.Configuration);
             using AviAvcHeaderProbe probe = new(source, allocator);
-            H264PictureOrderState order = new();
-            H264SequenceParameterSet? limitedSequence = null;
-            int reorderFrames = 0;
+            AvcPresentationIndex order = new(Publish);
 
             for (long index = 0; index < packets.Count; index++)
             {
@@ -41,42 +35,17 @@ namespace Mediana.Containers.Avi
                     track.SetRepresentation(format, parameters.SaveOpening());
                 }
 
-                bool reset = H264FieldPairing.ResetsReferences(picture);
-                if (picture.IsIdr || reset)
-                {
-                    if (picture.IsIdr && picture.NoOutputOfPriorPictures && pending.Count != 0)
-                    {
-                        throw new NotSupportedException("The AVI AVC stream suppresses pictures from its preceding sequence.");
-                    }
-                    while (pending.Count > 0) { PublishNext(packets); }
-                    previousOrder = null;
-                }
-                order = order.Advance(picture);
-                if (limitedSequence != picture.Sequence)
-                {
-                    limitedSequence = picture.Sequence;
-                    reorderFrames = H264PictureBufferLimits.Read(limitedSequence).ReorderFrames;
-                }
                 packets.Replace(index, packet with { KeyFrame = picture.IsIdr && parameters.CanRestart(picture) });
-                pending.Enqueue(index, order.Current.Value);
-                while (pending.Count > reorderFrames) { PublishNext(packets); }
+                order.Add(index, picture);
             }
-            while (pending.Count > 0) { PublishNext(packets); }
+            order.Complete();
             track.ChunkHeadersVerified = true;
         }
 
-        private void PublishNext(AviPacketIndex packets)
+        private void Publish(long index, long presentationIndex)
         {
-            if (!pending.TryDequeue(out long index, out int order))
-            {
-                throw new InvalidOperationException("An AVI AVC presentation slot has no pending picture.");
-            }
-            if (previousOrder is int previous && order <= previous)
-            {
-                throw new InvalidDataException("The AVI AVC picture order disagrees with the declared reorder depth.");
-            }
-            previousOrder = order;
-            AviPacketEntry slot = packets[presentationIndex++];
+            AviPacketIndex packets = track.Packets;
+            AviPacketEntry slot = packets[presentationIndex];
             packets.Replace(index, packets[index] with { PresentationTime = slot.Time, PresentationDuration = slot.Duration });
         }
     }
