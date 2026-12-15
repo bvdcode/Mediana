@@ -21,7 +21,7 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaBlockRules rules;
         private readonly MatroskaIndexTable<MatroskaAudioFrameTiming> lace;
         private readonly MatroskaSequentialTrack[] tracks;
-        private readonly Dictionary<ulong, MatroskaSequentialTrack> byNumber;
+        private readonly Dictionary<ulong, MatroskaSequentialTrack>? byNumber;
         private MatroskaBlockAdditionsReader? additions;
         private MatroskaSequentialTrack? current;
         private MatroskaBlockHeader header;
@@ -46,20 +46,22 @@ namespace Mediana.Containers.Matroska
             rules = new(options.IndexOptions);
             lace = new(new(allocator, options.MaxIndexBytes));
             tracks = new MatroskaSequentialTrack[declarations.Count];
-            byNumber = new(tracks.Length);
-            MatroskaTrackInfo[] descriptions = new MatroskaTrackInfo[tracks.Length];
+            EncodedStreamInfo[] streams = new EncodedStreamInfo[tracks.Length];
             int prefix = 0;
             for (int i = 0; i < tracks.Length; i++)
             {
                 token.ThrowIfCancellationRequested();
                 MatroskaTrack track = declarations[i];
                 tracks[i] = new(track, configurations[i], info.Info.TimestampScale, lace, token);
-                byNumber.Add(track.Number, tracks[i]);
-                descriptions[i] = new(track, configurations[i].Stream);
+                if (track.Number != (ulong)i + 1)
+                {
+                    (byNumber ??= []).Add(track.Number, tracks[i]);
+                }
+                streams[i] = configurations[i].Stream;
                 prefix = Math.Max(prefix, tracks[i].Audio?.PrefixBytes ?? 0);
             }
-            Info = MatroskaReader.CreateInfo(info, descriptions, null, document.Header.DocumentType);
-            Streams = Array.AsReadOnly(configurations.Select(item => item.Stream).ToArray());
+            Info = MatroskaReader.CreateInfo(info, declarations, null, document.Header.DocumentType);
+            Streams = Array.AsReadOnly(streams);
             blocks = new(input, allocator, options.IndexOptions, prefix);
         }
 
@@ -230,7 +232,12 @@ namespace Mediana.Containers.Matroska
 
         private void SelectTrack(EbmlElement block)
         {
-            if (!byNumber.TryGetValue(header.TrackNumber, out current))
+            ulong number = header.TrackNumber;
+            if (number - 1 < (ulong)tracks.Length && tracks[(int)number - 1].Track.Number == number)
+            {
+                current = tracks[(int)number - 1];
+            }
+            else if (byNumber is null || !byNumber.TryGetValue(number, out current))
             {
                 throw new InvalidDataException("A Matroska block references an undeclared track number.");
             }

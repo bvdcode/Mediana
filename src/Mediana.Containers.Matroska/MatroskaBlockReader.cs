@@ -54,7 +54,7 @@ namespace Mediana.Containers.Matroska
             ArgumentOutOfRangeException.ThrowIfGreaterThan(prefixBytes, CacheBytes - ShortBlockHeaderBytes);
             this.prefixBytes = prefixBytes;
             groupReservedFlags = validationMode.AllowsRecovery() ? 0x70 : 0xF0;
-            storage = allocator.Allocate(CacheBytes + MaximumFrames * FrameEntryBytes + prefixBytes);
+            storage = allocator.AllocateForOverwrite(CacheBytes + MaximumFrames * FrameEntryBytes + prefixBytes);
         }
 
         public int HeaderWindowBytes => SimpleBlockIdAndSizeBytes + ShortBlockHeaderBytes + prefixBytes;

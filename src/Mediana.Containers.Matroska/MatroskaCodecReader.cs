@@ -48,11 +48,21 @@ namespace Mediana.Containers.Matroska
                     configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, []), null);
                     continue;
                 }
-                using WritableMediaBuffer bytes = allocator.Allocate(configurationBytes);
-                await source.ReadExactlyAtAsync(track.CodecPrivate!.Value.DataOffset, bytes.Memory, token).ConfigureAwait(false);
-                token.ThrowIfCancellationRequested();
+                EbmlElement element = track.CodecPrivate!.Value;
+                using WritableMediaBuffer? temporary = source is MatroskaSequentialInput ? null : allocator.AllocateForOverwrite(configurationBytes);
+                ReadOnlyMemory<byte> bytes;
+                if (source is MatroskaSequentialInput window)
+                {
+                    bytes = window.GetPayload(element);
+                }
+                else
+                {
+                    await source.ReadExactlyAtAsync(element.DataOffset, temporary!.Memory, token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    bytes = temporary.Memory;
+                }
                 MediaDuration? duration = null;
-                ReadOnlySpan<byte> normalized = bytes.Memory.Span;
+                ReadOnlySpan<byte> normalized = bytes.Span;
                 uint? fourCc = null;
                 if (native && MatroskaVideoMapping.MapBitmapVideo(track, normalized) is { } bitmap)
                 {
@@ -68,23 +78,23 @@ namespace Mediana.Containers.Matroska
                     switch (codecId)
                     {
                         case "h264":
-                            if (bytes.Memory.Length < 7 || bytes.Memory.Span[0] != 1)
+                            if (bytes.Length < 7 || bytes.Span[0] != 1)
                             {
                                 throw new InvalidDataException("Matroska AVC requires an AVCDecoderConfigurationRecord.");
                             }
                             break;
                         case AacConfiguration.CodecId:
-                            AacConfiguration? aac = AacConfiguration.ReadAudioSpecificConfig(bytes.Memory.Span, out _);
+                            AacConfiguration? aac = AacConfiguration.ReadAudioSpecificConfig(bytes.Span, out _);
                             if (aac is not null)
                             {
                                 duration = new(aac.SamplesPerFrame, new TimeBase(1, aac.SampleRate));
                             }
                             break;
                         case HevcDecoderConfiguration.CodecId:
-                            HevcDecoderConfiguration.Read(bytes.Memory);
+                            HevcDecoderConfiguration.Read(bytes);
                             break;
                         case Av1CodecConfigurationRecord.CodecId:
-                            Av1CodecConfigurationRecord.Read(bytes.Memory.Span);
+                            Av1CodecConfigurationRecord.Read(bytes.Span);
                             break;
                         case "mjpeg":
                         case "vp8":

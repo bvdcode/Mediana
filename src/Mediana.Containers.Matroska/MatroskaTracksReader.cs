@@ -14,7 +14,7 @@ namespace Mediana.Containers.Matroska
         {
             reader.ValidateMaster(master, 0x1654AE6B);
             List<MatroskaTrack> tracks = [];
-            HashSet<ulong> numbers = [];
+            HashSet<ulong>? numbers = null;
             long offset = master.DataOffset;
             while (await reader.ReadChildAsync(master, offset, token).ConfigureAwait(false) is EbmlElement child)
             {
@@ -25,7 +25,7 @@ namespace Mediana.Containers.Matroska
                 }
                 reader.ReserveTrack();
                 MatroskaTrack track = await ReadEntryAsync(reader, child, token).ConfigureAwait(false);
-                if (!numbers.Add(track.Number))
+                if (tracks.Count != 0 && !(numbers ??= [tracks[0].Number]).Add(track.Number))
                 {
                     throw new InvalidDataException("Matroska track numbers must be distinct.");
                 }

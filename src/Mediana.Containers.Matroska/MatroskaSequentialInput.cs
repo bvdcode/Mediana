@@ -24,6 +24,16 @@ namespace Mediana.Containers.Matroska
         public MediaBuffer Buffer => buffer ?? throw new InvalidOperationException("The Matroska input window is empty.");
         public int Start => start;
 
+        /// <summary>Borrowed until the next cursor advance or refill.</summary>
+        public ReadOnlyMemory<byte> GetPayload(EbmlElement element) =>
+            GetRange(element.DataOffset, element.EndOffset!.Value);
+
+        public ReadOnlyMemory<byte> GetRange(long offset, long end) =>
+            available.Slice(checked((int)(offset - Position)), checked((int)(end - offset)));
+
+        public EbmlElement? ReadChild(long offset, long end) => offset == end ? null :
+            EbmlElement.ReadHeader(available.Span[checked((int)(offset - Position))..], offset, end, maximumSizeWidth: MaximumSizeWidth);
+
         public bool TryPeekHeader(long? boundary, out EbmlElement element)
         {
             if (available.Length >= HeaderBytes)

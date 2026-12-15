@@ -27,7 +27,8 @@ namespace Mediana.Containers.Matroska
             segmentScale = timestampScale;
             codecDelay = timing.CodecDelayNanoseconds;
             unitTrackScale = timing.TimestampScale == 1;
-            (trackTickNumerator, trackTickDenominator) = ScaleFloat(timing.TimestampScale, timestampScale);
+            (trackTickNumerator, trackTickDenominator) = unitTrackScale
+                ? (timestampScale, BigInteger.One) : ScaleFloat(timing.TimestampScale, timestampScale);
         }
 
         public static MediaDuration GetSegmentDuration(double ticks, ulong timestampScale)
@@ -36,6 +37,15 @@ namespace Mediana.Containers.Matroska
             if (!double.IsFinite(ticks) || ticks <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(ticks));
+            }
+            if (ticks < (double)long.MaxValue && double.IsInteger(ticks))
+            {
+                UInt128 whole = (UInt128)(ulong)ticks * timestampScale;
+                if (whole > long.MaxValue)
+                {
+                    throw OutOfRange();
+                }
+                return new((long)whole, TimeBase);
             }
             (BigInteger numerator, BigInteger denominator) = ScaleFloat(ticks, timestampScale);
             return new(Round(numerator, denominator), TimeBase);

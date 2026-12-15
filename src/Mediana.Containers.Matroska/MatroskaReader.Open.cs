@@ -29,7 +29,7 @@ namespace Mediana.Containers.Matroska
             {
                 IReadOnlyList<MatroskaTrackInfo> descriptions = Array.AsReadOnly(tracks.Select((track, stream) =>
                     new MatroskaTrackInfo(track, configurations[stream].Stream)).ToArray());
-                ContainerInfo commonInfo = CreateInfo(metadata, descriptions, index, header.DocumentType);
+                ContainerInfo commonInfo = CreateInfo(metadata, tracks, index, header.DocumentType);
                 packets = new(source, allocator, index, tracks, configurations, info.TimestampScale,
                     options.IndexOptions, options.MetadataLimits, header.MaximumSizeWidth, header.DocumentType);
                 packets.InitializePresentation(cancellationToken);
@@ -196,7 +196,7 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        internal static ContainerInfo CreateInfo(MatroskaSegmentMetadata metadata, IReadOnlyList<MatroskaTrackInfo> tracks,
+        internal static ContainerInfo CreateInfo(MatroskaSegmentMetadata metadata, IReadOnlyList<MatroskaTrack> tracks,
             MatroskaPacketIndex? index, string documentType)
         {
             MatroskaSegmentInfo info = metadata.Info;
@@ -211,7 +211,7 @@ namespace Mediana.Containers.Matroska
             ContainerStreamInfo[] streams = new ContainerStreamInfo[tracks.Count];
             for (int stream = 0; stream < tracks.Count; stream++)
             {
-                MatroskaTrackInfo track = tracks[stream];
+                MatroskaTrack track = tracks[stream];
                 MediaTag[] tags = track.Labels.Name is string name ?
                     [new("matroska", "Name", name, sourcePath: "Segment/Tracks/TrackEntry")] : [];
                 ContainerPacketIndexInfo? packetIndex = null;
@@ -221,7 +221,7 @@ namespace Mediana.Containers.Matroska
                     MediaDuration? duration = count == 0 ? new(0, MatroskaTrackClock.TimeBase) : null;
                     packetIndex = new(count, index.GetPayloadBytes(stream), duration);
                 }
-                FrameRate? nominalRate = track.Stream.Kind == Core.MediaKind.Video &&
+                FrameRate? nominalRate = track.Type == 1 &&
                     track.Timing.DefaultDurationNanoseconds is ulong period && period != 0
                     ? new(1_000_000_000, period) : null;
                 streams[stream] = new(stream, null, tags, packetIndex,
@@ -230,7 +230,7 @@ namespace Mediana.Containers.Matroska
             return new(documentType, declared, metadata.Tags, streams, dates);
         }
 
-        private static long? ReadPcmBitRate(MatroskaTrackInfo track)
+        private static long? ReadPcmBitRate(MatroskaTrack track)
         {
             if (track.CodecId is not ("A_PCM/INT/LIT" or "A_PCM/INT/BIG" or "A_PCM/FLOAT/IEEE") ||
                 track.Audio is not MatroskaAudioSettings audio || audio.BitDepth is not (8 or 16 or 24 or 32 or 64) ||

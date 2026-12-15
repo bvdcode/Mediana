@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Codecs.Opus;
 using Mediana.Codecs.Vorbis;
 using Mediana.Codecs.Vp8;
@@ -10,6 +11,7 @@ using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
+using Mediana.Formats;
 using Mediana.IO;
 using static Mediana.Tests.MatroskaIndexTestData;
 using static Mediana.Tests.MatroskaMetadataTestData;
@@ -75,6 +77,42 @@ namespace Mediana.Tests
                 Assert.Equal(bytes.Length, input.BytesRead);
             }
             Assert.False(input.IsDisposed);
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task BufferedMetadataValidatesCrcAndOwnsConfigurationsForSparseTrackNumbers()
+        {
+            byte[] checksum = new byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(checksum, IeeeCrc32.Compute(InfoFields));
+            byte[] CreateDocument() => Document(Field(0x1549A966, [.. Field(0xBF, checksum), .. InfoFields]),
+                Field(0x1654AE6B, [.. NativeTrack(7), .. NativeTrack(2), .. NativeTrack(1)]),
+                Cluster(Unsigned(0xE7, 0), Block(track: 2), Block(track: 7), Block(track: 1)));
+
+            MediaBufferAllocator allocator = new(12288);
+            await using EbmlElementTestSource source = new(CreateDocument()) { Length = null, MaximumRead = 3 };
+            IReadOnlyList<EncodedStreamInfo> streams;
+            await using (MatroskaSequentialReader reader = await MatroskaSequentialReader.OpenAsync(source, allocator))
+            {
+                streams = reader.Streams;
+                foreach (int index in new[] { 1, 0, 2 })
+                {
+                    using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                    Assert.Equal(index, packet.StreamIndex);
+                }
+                Assert.Null(await reader.ReadPacketAsync());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+            using (WritableMediaBuffer recycled = allocator.Allocate(4096))
+            {
+                recycled.Memory.Span.Fill(0xFF);
+                Assert.All(streams, stream => Assert.Equal(new byte[] { 10, 20 }, stream.Configuration.ToArray()));
+            }
+
+            checksum[0] ^= 1;
+            await using EbmlElementTestSource corrupt = new(CreateDocument()) { Length = null };
+            await Assert.ThrowsAsync<InvalidDataException>(async () =>
+                await MatroskaSequentialReader.OpenAsync(corrupt, allocator));
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
