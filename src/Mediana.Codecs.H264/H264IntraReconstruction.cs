@@ -64,11 +64,10 @@ namespace Mediana.Codecs.H264
                 H264IntraChromaAcReconstruction.Read(ref bits, reader, target, picture, x, y, qp);
                 return;
             }
-            bool localCavlc = typeof(TReader) == typeof(H264CavlcResidualReader) &&
-                H264CavlcResidualReader.SupportsRaster420(target);
-            if (mode == 0 && pattern <= 1 && (target.SupportsPackedByteChroma || localCavlc))
+            if (mode == 0 && pattern <= 1)
             {
-                Span<int> dc = pattern == 0 ? [] : stackalloc int[8];
+                int blocks = target.ChromaMacroblockSamples / 16;
+                Span<int> dc = pattern == 0 ? [] : stackalloc int[2 * blocks];
                 if (pattern == 1)
                 {
                     H264Residuals.ReadChromaDc(ref bits, reader, target, picture, x, y, qp, intra: true, dc);

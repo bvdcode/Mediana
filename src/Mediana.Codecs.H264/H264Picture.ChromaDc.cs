@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
@@ -9,29 +10,56 @@ namespace Mediana.Codecs.H264
     {
         internal void WriteIntraChromaDc(int x, int y, bool constrained, ReadOnlySpan<int> dc)
         {
-            (bool hasTop, bool hasLeft) = ChromaDcNeighbours(x, y, constrained);
-            Span<byte> left = hasLeft ? stackalloc byte[8] : [];
-            int stride = Stride(1);
-            int start = y * stride + x;
+            int height = ChromaMacroblockHeight;
+            H264ChromaDcEdges edges;
+            if (Layout.MacroblockAdaptiveFrameField)
+            {
+                edges = H264ChromaDcEdges.Mapped(this, 1, x, y, height, constrained);
+            }
+            else
+            {
+                (bool top, bool left) = ChromaDcNeighbours(x, y, constrained);
+                int stride = Stride(1);
+                edges = new(y * stride + x, stride, top, top, left ? -1 : 0);
+            }
+
+            int blocks = height / 2;
             for (int plane = 1; plane <= 2; plane++)
             {
                 Span<byte> pixels = Plane(plane);
-                ReadOnlySpan<byte> top = hasTop ? pixels.Slice(start - stride, 8) : [];
-                if (hasLeft)
+                ReadOnlySpan<int> levels = dc.IsEmpty ? [] : dc.Slice((plane - 1) * blocks, blocks);
+                if (SampleBytes == 1)
                 {
-                    for (int row = 0; row < 8; row++)
-                    {
-                        left[row] = pixels[start + row * stride - 1];
-                    }
+                    edges.Write<byte>(pixels, pixels[edges.Position..], edges.Pitch, height, levels, MaximumSample);
                 }
-                H264ChromaDcReconstruction.WriteConstants(top, left, dc.IsEmpty ? [] : dc.Slice((plane - 1) * 4, 4),
-                    pixels[start..], stride);
-                ClearBlockCounts(plane, x, y, 8, 8);
+                else
+                {
+                    Span<ushort> samples = MemoryMarshal.Cast<byte, ushort>(pixels);
+                    edges.Write<ushort>(samples, samples[edges.Position..], edges.Pitch, height, levels, MaximumSample);
+                }
+                ClearBlockCounts(plane, x, y, 8, height);
             }
         }
 
-        internal (bool HasTop, bool HasLeft) ChromaDcNeighbours(int x, int y, bool constrained) =>
-            (IsAvailable(x * 2, y * 2 - 1, constrained), IsAvailable(x * 2 - 1, y * 2, constrained));
+        private void PredictMappedChromaDc<TSample>(int firstPlane, int planeCount, int x, int y, Span<TSample> output,
+            int height, bool constrained) where TSample : unmanaged, IBinaryInteger<TSample>
+        {
+            H264ChromaDcEdges edges = H264ChromaDcEdges.Mapped(this, firstPlane, x, y, height, constrained);
+            for (int index = 0; index < planeCount; index++)
+            {
+                ReadOnlySpan<TSample> pixels = MemoryMarshal.Cast<byte, TSample>(Plane(firstPlane + index));
+                edges.Write(pixels, output[(index * height * 8)..], 8, height, [], MaximumSample);
+            }
+        }
+
+        internal (bool HasTop, bool HasLeft) ChromaDcNeighbours(int x, int y, bool constrained)
+        {
+            int lumaX = x * 2;
+            int lumaY = y * ChromaVerticalScale;
+            bool allowSwitching = constrained && HasSwitchingIntra && IsSwitchingIntra(Grid.Address(lumaX, lumaY));
+            return (IsAvailable(lumaX, lumaY - 1, constrained, allowSwitching),
+                IsAvailable(lumaX - 1, lumaY, constrained, allowSwitching));
+        }
 
         internal void WritePairedChromaDc(int x, int y, ReadOnlySpan<byte> prediction, ReadOnlySpan<int> dc)
         {
