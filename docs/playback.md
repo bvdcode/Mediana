@@ -39,9 +39,66 @@ Use the delta between consecutive clock readings, including elapsed time spent i
 - The session borrows the source. A callback borrows each frame until it returns. To queue a frame, retain its audio or video and dispose that lease when done. Await callbacks and serialize all calls, including disposal. Dispose the session after a callback, read or seek fails.
 - The source overload uses the shared byte pool. The live capacity of rentals counts towards `MediaOpenOptions.BufferBudgetBytes`. For a custom allocator or an existing index, pass an open `ContainerSession` to `engine.OpenPlayback(container, options)` before reading any packets. A successful transfer gives the player ownership. Packet and frame budgets include lookahead, decoder warm-up, rewinds and track changes.
 - Each enabled kind defaults to its first available stream. Use `VideoStreamIndex` and `AudioStreamIndex` to select tracks or disable a kind with `EnableVideo` or `EnableAudio`. Playing both requires independent indexed cursors. Single-track playback also accepts sequential sources. Frames need ordered timestamps and positive durations.
-- `Position` is relative to `Origin`, the earliest selected presentation start. The origin may become known only when the first frames arrive. Frames keep source timestamps, clipped to presentation and seek boundaries. Duration may be unknown until the tracks drain.
+- `Position` is relative to `Origin`, the earliest selected presentation start. The origin may become known only when the first frames arrive. Frames keep source timestamps, clipped to presentation and seek boundaries. Pass duration may be unknown until the tracks drain.
 - When `CanSeek` is true, `SeekAsync(position)` restarts decoding with the required preroll. The next advance presents the picture covering the target and audio from the first sample at or after it. Seeking to a known end stops playback. `RewindAsync()` returns to the start. With `Loop = true`, an advance reaching the end carries remaining time into the next pass and increments `LoopCount`.
 - To change soundtracks, pass an indexed, seekable audio stream index from `Streams` to `SelectAudioStreamAsync`. Pass null to mute when video is active. The video cursor and original clock stay in place. Flush any queued device audio when switching and both output queues when seeking.
+
+## Show one frame and continue playing
+
+Use `SeekFrameAsync` to display a picture immediately while paused. The
+returned frame belongs to the caller. Its presentation timestamp sets the
+audio cursor and the new `Position`. The next advance presents subsequent
+pictures without repeating this one.
+
+```csharp
+using Mediana.Core.Video;
+
+static async Task ShowAsync(PlaybackSession player, TimeSpan target,
+    Func<VideoFrame, Task> display, CancellationToken token)
+{
+    using VideoFrame? picture = await player.SeekFrameAsync(target,
+        PlaybackFrameSelection.PreviousRandomAccess, token);
+    if (picture is not null)
+    {
+        await display(picture);
+    }
+}
+```
+
+| Operation | Picture at a request between frames | Playback resumes from |
+| --- | --- | --- |
+| `SeekAsync` | The next advance delivers the picture covering the request, clipped at the request | Requested position |
+| `SeekFrameAsync` with `AtOrAfter` (default) | First picture starting at or after the request | Selected picture time |
+| `SeekFrameAsync` with `PreviousRandomAccess` | First visible picture from the preceding codec-verified restart, or the first visible picture at the start | Selected picture time |
+
+Both frame selections require an active video track and seekable cursors.
+An editor can use `PreviousRandomAccess` while dragging, then `AtOrAfter`
+on release. If no picture is available, the method returns null and seeks
+remaining audio to the request. A request at or past a known end stops the
+session. Flush any queued output when seeking.
+
+Playback positions use the nearest `TimeSpan` tick with ties rounded to even.
+Frame selection compares positions on that clock. The returned picture retains
+its original presentation precision, including edits. Audio resumes with the
+first sample at or after the selected picture's precise timestamp.
+
+## Change tracks and timing
+
+- Call `SelectVideoStreamAsync(index)` with a seekable video stream from
+  `Streams`. Use null to turn off video while keeping audio. At least one
+  track must remain enabled. The replacement uses the same index, budget,
+  original clock and edit settings. Discard previously queued video and
+  check the new frame format. Queued audio continues without a restart.
+- Set `player.AudioLead` between calls to change when subsequent PCM blocks
+  are delivered. Positive values queue ahead, zero follows the picture clock
+  and negative values delay output. Already delivered samples are never
+  replayed. A delay extends `Duration` when the audio tail ends after video.
+  Timestamps are unchanged. Use the presentation position when seeking.
+- Set `player.Loop` before reaching the end of a seekable session. Changing
+  the flag leaves the current pass and `LoopCount` intact. Call
+  `RewindAsync` to start an already ended session again.
+
+See [playback and seek measurements](performance/results/2026-12-15-playback-controls/README.md).
 
 ## Stereo from two mono tracks
 
