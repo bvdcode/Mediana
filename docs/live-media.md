@@ -137,8 +137,8 @@ disable STAP-A. If the parameter is absent or zero, select
 packet. An undersized buffer can be retried with more space without consuming
 a sequence number.
 
-The same writer accepts `RtpHevcPacketizer`, `RtpVp8Packetizer` and
-`RtpVp9Packetizer`. For an already prepared payload, use `WritePacket`
+The same writer accepts `RtpHevcPacketizer`, `RtpVp8Packetizer`,
+`RtpVp9Packetizer` and `RtpAv1Packetizer`. For an already prepared payload, use `WritePacket`
 with the appropriate RTP clock and marker bit for the negotiated codec.
 
 ## HEVC over RTP and RTSP
@@ -268,6 +268,36 @@ Each picture has its own marker and optional 15-bit ID. All pictures in the
 access unit share the timestamp. Advance the RTP sequence for each payload
 and consume the bytes before reusing the buffer. The application supplies
 the RTP header and transport.
+
+## AV1 over RTP and RTSP
+
+`RtspReader` accepts `AV1/90000` over interleaved TCP and unicast UDP.
+Register `Av1DecoderFactory` with the media engine. For ordered RTP packets,
+create a receiver with `RtpAv1DepacketizerFactory` and `RtpTrackReceiver`.
+It publishes `StreamFormats.Av1InBand` packets with sized OBUs. A marker,
+a timestamp change or end of input closes a temporal unit. Drain `Read()`
+until it returns null after each push and after `CompleteInput()`. If a
+timestamp change closes an unmarked unit, the same push may also complete
+the next unit.
+
+Supply one low-overhead temporal unit at a time to the sender. Include the
+sequence header in-band at the start of each coded video sequence. A receiver
+joining the stream or recovering after loss waits for a sequence header and
+a shown key frame. All packets of a temporal unit share its 90 kHz timestamp.
+
+```csharp
+RtpAv1Packetizer sender = new(packet.Data.Span);
+while (writer.TryWriteVideo(ref sender, timestamp90k, datagram, out int written))
+{
+    SendDatagram(datagram.AsSpan(0, written));
+}
+```
+
+The sender omits temporal delimiters, tile lists and in-band OBU sizes from
+the RTP payload. It keeps distinct spatial and temporal layer IDs in separate
+packets. The receiver supports both explicitly sized and implicit final
+elements, including fragmented OBUs, as described in the
+[AOMedia AV1 RTP specification](https://aomediacodec.github.io/av1-rtp-spec/).
 
 ## Live playback
 
