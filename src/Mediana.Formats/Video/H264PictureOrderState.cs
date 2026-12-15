@@ -3,7 +3,7 @@
 
 namespace Mediana.Formats.Video
 {
-    internal record H264PictureOrderState
+    internal readonly record struct H264PictureOrderState
     {
         private H264SequenceParameterSet? Sequence { get; init; }
         private int PreviousFrameNumber { get; init; }

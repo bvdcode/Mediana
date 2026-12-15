@@ -64,13 +64,20 @@ namespace Mediana.Formats.Video
                 throw new InvalidDataException("The AVC configuration contains a NAL unit other than SPS or PPS.");
             }
             H264Configuration previous = Configuration;
+            Dictionary<int, byte[]> sets = type == 7 ? sequences : pictures;
+            if (ReferenceEquals(previous, opening) && ReferenceEquals(restart, opening))
+            {
+                foreach (byte[] original in sets.Values)
+                {
+                    if (nal.SequenceEqual(original)) { return; }
+                }
+            }
             Configuration = previous.WithParameterSet(nal, Limits);
             if (opening is null)
             {
                 H264BitReader bits = H264Nal.Payload(nal, type);
                 if (type == 7) { bits.ReadBits(24); }
                 int id = bits.ReadUe(type == 7 ? 31 : 255);
-                Dictionary<int, byte[]> sets = type == 7 ? sequences : pictures;
                 sets[id] = nal.ToArray();
             }
             else if (ReferenceEquals(restart, previous))

@@ -13,6 +13,35 @@ namespace Mediana.Tests
 {
     public class H264ConfigurationTests
     {
+        [Fact]
+        public async Task RepeatedOpeningParameterSetsReuseOnlyTheActiveConfiguration()
+        {
+            byte[] bytes = await ReadConfigurationAsync("avc-aac.mp4");
+            H264ConfigurationRecord record = new(bytes, bytes.Length, bytes.Length);
+            Assert.Equal(1, record.SequenceCount);
+            byte[] sequence = record.ReadNal().ToArray();
+            Assert.Equal(1, record.ReadPictureCount());
+            byte[] picture = record.ReadNal().ToArray();
+            AvcParameterSets parameters = new(bytes);
+            parameters.SaveOpening();
+            H264Configuration opening = parameters.Configuration;
+            parameters.BeginPacket();
+            parameters.Add(sequence);
+            parameters.Add(picture);
+            Assert.Same(opening, parameters.Configuration);
+
+            byte[] replacement = sequence.ToArray();
+            replacement[3] = 31;
+            Assert.NotEqual(sequence[3], replacement[3]);
+            parameters.Add(replacement);
+            Assert.NotSame(opening, parameters.Configuration);
+            parameters.BeginPacket();
+            parameters.Add(sequence);
+            parameters.Add(picture);
+            Assert.Equal(Assert.Single(opening.Sequences.Values), Assert.Single(parameters.Configuration.Sequences.Values));
+            Assert.Equal(Assert.Single(opening.Pictures.Values), Assert.Single(parameters.Configuration.Pictures.Values));
+        }
+
         [Theory]
         [InlineData("avc-tail.mov", 66, 80, 48, false)]
         [InlineData("avc-aac.mp4", 100, 64, 48, true)]
