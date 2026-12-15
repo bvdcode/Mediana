@@ -57,22 +57,21 @@ namespace Mediana.Codecs.H264
         internal static void WriteStrip(H264Picture target, int x, int y, int blocks, H264Picture first,
             H264Picture? second, int futureWeight)
         {
+            if (second is null)
+            {
+                target.CopyAlignedBlocks(first, x, y, blocks);
+                return;
+            }
+            H264MacroblockRows rows = H264MacroblockRows.At(target, x, y);
             for (int plane = 0; plane < target.PlaneCount; plane++)
             {
-                int horizontal = target.HorizontalScale(plane);
-                int vertical = target.VerticalScale(plane);
-                (int start, int stride) = target.SampleLocation(plane, x / horizontal, y / vertical);
-                int offset = start * target.SampleBytes;
-                int width = 16 / horizontal * blocks;
-                int height = 16 / vertical;
+                int offset = plane == 0 ? rows.Luma : rows.Chroma;
+                int stride = (plane == 0 ? rows.LumaStride : rows.ChromaStride) / target.SampleBytes;
+                int width = 16 / target.HorizontalScale(plane) * blocks;
+                int height = plane == 0 ? 16 : target.ChromaMacroblockHeight;
                 ReadOnlySpan<byte> left = first.ReadPlane(plane)[offset..];
                 Span<byte> destination = target.Plane(plane)[offset..];
-                if (second is null)
-                {
-                    int pitch = stride * target.SampleBytes;
-                    H264BlockRows.Copy(left, pitch, destination, pitch, width * target.SampleBytes, height);
-                }
-                else if (target.SampleBytes == 2)
+                if (target.SampleBytes == 2)
                 {
                     BlendRows(MemoryMarshal.Cast<byte, ushort>(left), MemoryMarshal.Cast<byte, ushort>(second.ReadPlane(plane)[offset..]),
                         MemoryMarshal.Cast<byte, ushort>(destination), stride, width, height, futureWeight, target.MaximumSample);

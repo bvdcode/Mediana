@@ -9,6 +9,53 @@ namespace Mediana.Tests
     public class H264AdaptiveSkipTests
     {
         [Theory]
+        [InlineData(0, 8)]
+        [InlineData(1, 8)]
+        [InlineData(1, 10)]
+        [InlineData(2, 12)]
+        [InlineData(3, 14)]
+        public void PackedPredictionsUseThePhysicalRowsOfEachPlane(int chroma, int depth)
+        {
+            H264SequenceParameterSet sequence = new()
+            {
+                WidthInMbs = 3,
+                HeightInMapUnits = 2,
+                MbAdaptiveFrameField = true,
+                ChromaFormat = chroma,
+                LumaBitDepth = depth,
+                ChromaBitDepth = depth
+            };
+            using H264Picture picture = H264Picture.CreateForCoding(sequence, new MediaBufferAllocator(256 * 1024), H264SliceKind.P);
+            byte[] prediction = new byte[picture.MacroblockBytes];
+            Random random = new(937);
+            for (int address = 0; address < picture.Layout.MacroblockCount; address++)
+            {
+                if ((address & 1) == 0)
+                {
+                    picture.Grid.SetFieldPair(address, (address & 2) == 0);
+                }
+                random.NextBytes(prediction);
+                (int x, int y) = picture.Grid.Position(address);
+                picture.WriteInterPrediction(x, y, prediction);
+                int start = 0;
+                for (int plane = 0; plane < picture.PlaneCount; plane++)
+                {
+                    int width = 16 / picture.HorizontalScale(plane);
+                    int height = 16 / picture.VerticalScale(plane);
+                    (int column, int first, int step) = picture.Grid.PixelOrigin(address, width, height);
+                    int bytes = width * picture.SampleBytes;
+                    for (int row = 0; row < height; row++)
+                    {
+                        int offset = ((first + row * step) * picture.Stride(plane) + column) * picture.SampleBytes;
+                        Assert.True(picture.ReadPlane(plane).Slice(offset, bytes).SequenceEqual(prediction.AsSpan(start, bytes)));
+                        start += bytes;
+                    }
+                }
+                Assert.Equal(prediction.Length, start);
+            }
+        }
+
+        [Theory]
         [InlineData(0, 8, 0)]
         [InlineData(1, 8, 2)]
         [InlineData(2, 10, 0)]
