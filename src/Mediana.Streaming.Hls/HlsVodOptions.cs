@@ -23,5 +23,25 @@ namespace Mediana.Streaming.Hls
         public HlsAvcEncoding? VideoEncoding { get; init; }
         public HlsAacEncoding? AudioEncoding { get; init; }
         public MediaOpenOptions Input { get; init; } = new();
+
+        internal void Validate()
+        {
+            ArgumentNullException.ThrowIfNull(Planning);
+            ArgumentNullException.ThrowIfNull(Transport);
+            ArgumentNullException.ThrowIfNull(Input);
+            Planning.Validate();
+            Input.Validate();
+            if (!Enum.IsDefined(VideoMode)) { throw new ArgumentOutOfRangeException(nameof(VideoMode)); }
+            if (!Enum.IsDefined(AudioMode)) { throw new ArgumentOutOfRangeException(nameof(AudioMode)); }
+            if (MaximumSegmentDuration is MediaDuration maximum)
+            {
+                maximum.TimeBase.Validate();
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximum.Value);
+            }
+            if (AudioStreamIndex.HasValue && AudioEncoding is not null && AudioStreamIndex != AudioEncoding.SourceStreamIndex)
+            {
+                throw new ArgumentException("The AAC decoder must address the selected audio stream.", nameof(AudioEncoding));
+            }
+        }
     }
 }

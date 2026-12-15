@@ -14,7 +14,7 @@ namespace Mediana.Streaming.Hls
     {
         public static async ValueTask<HlsVodSegment[]> BuildAsync(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator,
             HlsVodOptions options, HlsVideoWindow[] windows, Mp4AvcSegment[]? video, EncodedStreamInfo? audio,
-            HlsEncodedAudioTrack? encodedAudio, CancellationToken token)
+            HlsEncodedAudioTrack? encodedAudio, CancellationToken token, HlsCueSelection? cue = null)
         {
             HlsVodSegment[] result = new HlsVodSegment[windows.Length];
             int videoIndex = options.VideoStreamIndex;
@@ -31,6 +31,16 @@ namespace Mediana.Streaming.Hls
             long audioCount = audio is null ? 0 : reader.GetPacketCount(audio.StreamIndex);
             if (audio is not null && audioCount == 0) { throw new NotSupportedException("The selected audio track is empty."); }
             long nextAudio = 0;
+            if (audio is not null && cue is not null && cue.Window.Number != 0)
+            {
+                while (nextAudio < audioCount)
+                {
+                    int stream = audio.StreamIndex;
+                    ContainerPacketTiming timing = reader.GetPacketTiming(stream, nextAudio, token);
+                    if (AvcSegmentPlanner.DecodeTime(reader, stream, nextAudio, timing, token).CompareTo(cue.Window.Start) >= 0) { break; }
+                    nextAudio++;
+                }
+            }
             MediaTimestamp? previousAudio = null;
             MediaTimestamp? audioEnd = null;
             MpegTsSegmentTimeline? preceding = null;
@@ -38,7 +48,7 @@ namespace Mediana.Streaming.Hls
             {
                 token.ThrowIfCancellationRequested();
                 HlsVideoWindow window = windows[number];
-                bool last = number + 1 == windows.Length;
+                bool last = cue?.Last ?? number + 1 == windows.Length;
                 IndexedPacketRange? videoPackets = null;
                 IndexedPacketRange? audioPackets = null;
                 MediaTimestamp? lastVideo = null;
@@ -47,7 +57,7 @@ namespace Mediana.Streaming.Hls
                 {
                     Mp4AvcSegment group = video[number];
                     videoPackets = new(group.FirstSample, group.SampleCount);
-                    boundary = group.DecodeEnd;
+                    if (cue is null) { boundary = group.DecodeEnd; }
                     if (estimator is not null && reader is IIndexedPacketRangeReader ranges)
                     {
                         estimator.Reset(encodedAudio is null ? preceding : null);

@@ -38,53 +38,97 @@ namespace Mediana.Streaming.Hls
             HlsVodOptions? options = null, CancellationToken cancellationToken = default) =>
             CreateCoreAsync(reader, allocator, options, null, cancellationToken);
 
+        /// <summary>Plan AVC copy from sparse container cues. Codec restart and byte limits are
+        /// verified when the corresponding window is requested, before writing to its destination.</summary>
+        public static HlsDeferredVodPlan CreateDeferred(IContainerCueIndex index, MediaBufferAllocator allocator,
+            HlsVodOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(index);
+            ArgumentNullException.ThrowIfNull(allocator);
+            options ??= new() { VideoStreamIndex = index.VideoStreamIndex };
+            cancellationToken.ThrowIfCancellationRequested();
+            options.Validate();
+            if (options.VideoStreamIndex != index.VideoStreamIndex || options.VideoMode == HlsTrackMode.Encode)
+            {
+                throw new ArgumentException("Deferred copy requires the indexed video stream.", nameof(options));
+            }
+            if (VideoRestriction(index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex), allocator, options) is string reason)
+            {
+                throw new NotSupportedException(reason);
+            }
+            return new(index, allocator, options with { VideoMode = HlsTrackMode.Copy }, cancellationToken);
+        }
+
+        internal static ValueTask<HlsVodPlan> ResolveAsync(HlsCueSelection selection, MediaBufferAllocator allocator,
+            HlsVodOptions options, CancellationToken token) =>
+            CreateCoreAsync(selection.Packets.Reader, allocator, options, null, token, cue: selection);
+
         private static async ValueTask<HlsVodPlan> CreateCoreAsync(IIndexedPacketTimingReader reader,
             MediaBufferAllocator allocator, HlsVodOptions? options, ContainerSession? container, CancellationToken cancellationToken,
-            string? copyRestriction = null, bool individualGops = false)
+            HlsCueSelection? cue = null)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
-            ArgumentNullException.ThrowIfNull(options.Planning);
-            ArgumentNullException.ThrowIfNull(options.Transport);
-            ArgumentNullException.ThrowIfNull(options.Input);
-            options.Planning.Validate();
-            if (options.MaximumSegmentDuration is MediaDuration maximum)
-            {
-                maximum.TimeBase.Validate();
-                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximum.Value);
-            }
-            options.Input.Validate();
+            options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
             EncodedStreamInfo video = Select(reader, options.VideoStreamIndex, MediaKind.Video);
             int? audioIndex = options.AudioStreamIndex ?? options.AudioEncoding?.SourceStreamIndex;
-            if (options.AudioEncoding is not null && audioIndex != options.AudioEncoding.SourceStreamIndex)
-            {
-                throw new ArgumentException("The AAC decoder must address the selected audio stream.", nameof(options));
-            }
             EncodedStreamInfo? audio = audioIndex is int index ? Select(reader, index, MediaKind.Audio) : null;
-            string? videoReason = copyRestriction ?? VideoRestriction(video, allocator, options);
-            Mp4AvcSegment[]? copies = null;
+            string? videoReason = VideoRestriction(video, allocator, options);
             if (ShouldCopy(options.VideoMode, videoReason))
             {
-                try
+                HlsPlanningOptions planning = options.Planning;
+                while (true)
                 {
-                    HlsPlanningOptions planning = individualGops
-                        ? options.Planning with { TargetDuration = new(1, video.TimeBase) } : options.Planning;
-                    copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator, cancellationToken)
-                        .ConfigureAwait(false);
+                    Mp4AvcSegment[] copies;
+                    try
+                    {
+                        copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
+                            cancellationToken, cue?.Packets).ConfigureAwait(false);
+                    }
+                    catch (NotSupportedException error) when (options.VideoMode == HlsTrackMode.Automatic && options.VideoEncoding is not null)
+                    {
+                        videoReason = error.Message;
+                        break;
+                    }
+                    HlsVodPlan copy = await BuildAsync(copies, null).ConfigureAwait(false);
+                    videoReason = SegmentRestriction(copy, options);
+                    if (videoReason is null) { return copy; }
+                    if (cue is not null || planning != options.Planning ||
+                        !HasInnerKeyFrame(reader, video.StreamIndex, copies, cancellationToken))
+                    {
+                        break;
+                    }
+                    planning = options.Planning with { TargetDuration = new(1, video.TimeBase) };
+                    if (planning == options.Planning) { break; }
                 }
-                catch (NotSupportedException error) when (options.VideoMode == HlsTrackMode.Automatic && options.VideoEncoding is not null)
-                {
-                    videoReason = error.Message;
-                }
+                if (options.VideoMode == HlsTrackMode.Copy) { throw new NotSupportedException(videoReason); }
             }
+            HlsVodPlan encoded = await BuildAsync(null, videoReason).ConfigureAwait(false);
+            if (SegmentRestriction(encoded, options) is string restriction)
+            {
+                throw new NotSupportedException(restriction);
+            }
+            return encoded;
+
+            ValueTask<HlsVodPlan> BuildAsync(Mp4AvcSegment[]? copies, string? reason) =>
+                BuildRenditionAsync(reader, allocator, options, container, video, audio, copies, reason, cue, cancellationToken);
+        }
+
+        private static async ValueTask<HlsVodPlan> BuildRenditionAsync(IIndexedPacketTimingReader reader,
+            MediaBufferAllocator allocator, HlsVodOptions options, ContainerSession? container, EncodedStreamInfo video,
+            EncodedStreamInfo? audio, Mp4AvcSegment[]? copies, string? videoReason, HlsCueSelection? cue,
+            CancellationToken cancellationToken)
+        {
             MediaEngineBuilder engine = new();
             HlsVideoWindow[] windows;
             EncodedStreamInfo outputVideo;
             if (copies is not null)
             {
-                windows = copies.Select(item => new HlsVideoWindow(item.Number, item.PresentationStart, item.Duration)).ToArray();
+                windows = cue is null
+                    ? copies.Select(item => new HlsVideoWindow(item.Number, item.PresentationStart, item.Duration)).ToArray()
+                    : [cue.Window];
                 outputVideo = video;
             }
             else
@@ -123,7 +167,7 @@ namespace Mediana.Streaming.Hls
                     HlsAacEncoding settings = options.AudioEncoding ?? throw new NotSupportedException(
                         $"Supply audio encoding settings. {audioReason}");
                     engine.AddAudioDecoder(settings.Decoder);
-                    encodedAudio = new(reader, settings, new(windows[0].Start, windows[^1].End), allocator, 1, 2);
+                    encodedAudio = new(reader, settings, cue?.Presentation ?? new(windows[0].Start, windows[^1].End), allocator, 1, 2);
                     outputAudio = encodedAudio.Definition.Stream;
                     RequireTransport(outputAudio, allocator, options);
                 }
@@ -133,20 +177,7 @@ namespace Mediana.Streaming.Hls
                 throw new ArgumentException("Select an audio stream before requesting an audio operation.", nameof(options));
             }
             HlsVodSegment[] segments = await HlsVodIndex.BuildAsync(reader, allocator, options, windows, copies,
-                encodedAudio is null ? audio : null, encodedAudio, cancellationToken).ConfigureAwait(false);
-            if (SegmentRestriction(segments, options, copies is not null) is string restriction)
-            {
-                if (copies is not null && !individualGops && HasInnerKeyFrame(reader, video.StreamIndex, copies, cancellationToken))
-                {
-                    return await CreateCoreAsync(reader, allocator, options, container, cancellationToken,
-                        individualGops: true).ConfigureAwait(false);
-                }
-                if (copies is null || options.VideoMode != HlsTrackMode.Automatic || options.VideoEncoding is null)
-                {
-                    throw new NotSupportedException(restriction);
-                }
-                return await CreateCoreAsync(reader, allocator, options, container, cancellationToken, restriction).ConfigureAwait(false);
-            }
+                encodedAudio is null ? audio : null, encodedAudio, cancellationToken, cue).ConfigureAwait(false);
             return new(reader, allocator, engine.Build(), options, segments, outputVideo, outputAudio, encodedAudio,
                 videoReason, audioReason, container);
         }
@@ -164,9 +195,10 @@ namespace Mediana.Streaming.Hls
             return false;
         }
 
-        private static string? SegmentRestriction(HlsVodSegment[] segments, HlsVodOptions options, bool copy)
+        private static string? SegmentRestriction(HlsVodPlan plan, HlsVodOptions options)
         {
-            foreach (HlsVodSegment segment in segments)
+            if (options.MaximumSegmentDuration is null && options.Transport.MaximumOutputBytes is null) { return null; }
+            foreach (HlsVodSegment segment in plan.Segments)
             {
                 if (options.MaximumSegmentDuration is MediaDuration maximum)
                 {
@@ -177,7 +209,7 @@ namespace Mediana.Streaming.Hls
                         return $"Segment {segment.Number} exceeds the maximum segment duration.";
                     }
                 }
-                if (copy && options.Transport.MaximumOutputBytes is long bytes && !segment.Size.GuaranteesFit(bytes))
+                if (plan.CopiesVideo && options.Transport.MaximumOutputBytes is long bytes && !segment.Size.GuaranteesFit(bytes))
                 {
                     return $"Stream copy cannot guarantee the MPEG-TS byte limit for segment {segment.Number}.";
                 }
