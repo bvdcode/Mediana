@@ -21,6 +21,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Secure RTP and camera playback | SIPSorcery 10.0.22 and ManagedCodecs.Playback 0.19.0 | [Packet costs, G.726 playback and Native AOT interoperability](results/2026-12-15-srtp/README.md) |
 | Repeated six-second MKV to MPEG-TS transcodes | Reopening the input versus using one indexed session | [Source bytes, seeks, CPU and elapsed time](results/2026-12-05-matroska-indexed-intervals/README.md) |
 | On-demand HLS | Mediana builds and buffer configurations | [HLS interval requests](../hls-on-demand.md#encoding-aac-audio) |
 

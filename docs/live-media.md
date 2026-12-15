@@ -58,6 +58,65 @@ of asynchronous reads for timeouts to interrupt stalled input.
   Use `MediaValidationMode.Strict` to reject these deviations. Truncated
   payloads, conflicting lengths and JPEG decoding errors remain errors.
 
+## RTSP cameras over TLS
+
+Use an `rtsps` address for RTSP 1.0 over TLS. The reader uses interleaved
+TCP for control, media and reports. The default port is 322. Supply a
+`NetworkCredential` separately from the address.
+
+```csharp
+using Mediana;
+using Mediana.Core.Memory;
+using Mediana.Streaming.Rtsp;
+
+MediaBufferAllocator allocator = new(bufferBudgetBytes);
+RtspReaderOptions options = new() { Credentials = credential };
+await using RtspReader camera = await RtspReader.OpenAsync(
+    new Uri("rtsps://camera.example/stream"), allocator, options, cancellationToken);
+await using VideoSession video = engine.OpenVideo(camera, allocator);
+```
+
+By default the platform checks the certificate chain and host name.
+For a camera with a known certificate, set `ServerCertificateSha256` to
+its SHA-256 fingerprint, obtained through a trusted channel. The value
+contains 64 hex digits and may include spaces or colons. This setting
+**replaces** the platform checks with an exact certificate match. Update
+the fingerprint when the camera certificate changes.
+
+The reader answers Basic and Digest challenges. It prefers SHA-256 Digest,
+then MD5 Digest, then Basic. Digest supports session variants, legacy
+challenges without `qop`, `auth` and `auth-int` for bodyless requests.
+A changed stale nonce can trigger one retry during setup or on a keep-alive.
+Plain `rtsp` does not encrypt credentials or media. Use TLS when supplying
+credentials.
+
+An `RTP/SAVP` track requires TLS and per-track MIKEY key transport through
+the SDP media description or SETUP response. The reader accepts one SSRC
+per track, AES_CM_128_HMAC_SHA1_80 and no master key identifier. It protects
+receiver reports with the outbound traffic key. A failed secure negotiation
+stops the session. HTTP tunneling and DTLS key negotiation are outside this
+reader's scope.
+
+## Protecting individual RTP and RTCP packets
+
+`Mediana.Streaming.Rtp` exposes `SrtpSender` and `SrtpReceiver` independently
+of RTSP. Configure a context for each direction and SSRC with a 16-byte
+master key and 14-byte master salt. Use independent traffic keys and never
+restart packet indices with the same key and salt. Use each context serially
+and dispose it when the key changes.
+
+- Give `ProtectRtp` or `ProtectRtcp` a writable buffer and the plaintext
+  length. Leave `SrtpSender.RtpOverhead` (10 bytes) or
+  `SrtpSender.RtcpOverhead` (14 bytes) free at the end. Send the returned
+  length. Protect RTP in increasing sequence order and retain the protected
+  bytes for retransmission.
+- Pass exactly the received datagram to `TryUnprotectRtp` or
+  `TryUnprotectRtcp`. A successful call returns the plaintext length in
+  the same buffer. Discard packets that fail authentication or replay checks.
+  Each traffic type has its own 64-packet replay window.
+
+See [interoperability checks and packet costs](performance/results/2026-12-15-srtp/README.md).
+
 ## RTCP reports and sender clocks
 
 `RtspReader` tracks each selected RTP source and sends compound receiver
@@ -95,7 +154,10 @@ reordering. A sender report associates one RTP timestamp with the sender's
 sender clock, audio and video can be compared even when their RTP rates and
 origins differ. Use timestamps within half a wrap of the latest report.
 A missing or zero reference clock makes `TryGetNtpTimestamp` return false.
-Packet timestamps and playback scheduling remain unchanged.
+Packet timestamps and playback scheduling remain unchanged. For a relay,
+check whether its sender reports preserve the source clock or substitute
+arrival times. The latter can shift one track relative to another.
+See the [two-track clock measurements](performance/results/2026-12-15-srtp/README.md#two-track-clock-correlation).
 
 For direct RTP use, call `RtcpReceptionStatistics.RecordPacket` for each
 arrival from the selected SSRC in arrival order, including duplicates.
