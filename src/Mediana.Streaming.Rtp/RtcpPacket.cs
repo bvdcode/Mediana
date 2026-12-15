@@ -43,7 +43,8 @@ namespace Mediana.Streaming.Rtp
             if ((datagram[0] & 32) != 0)
             {
                 int padding = datagram[^1];
-                if (length != datagram.Length || padding == 0 || (padding & 3) != 0)
+                bool transportFeedback = datagram[1] == RtcpFeedback.Transport && (datagram[0] & 31) == RtcpTransportFeedback.Format;
+                if (length != datagram.Length || padding == 0 || (!transportFeedback && (padding & 3) != 0))
                 {
                     return false;
                 }
@@ -68,6 +69,10 @@ namespace Mediana.Streaming.Rtp
         }
 
         public bool TryGetFeedback(out RtcpFeedback feedback) => RtcpFeedback.TryRead(data, out feedback);
+
+        /// <summary>Set includeTimestamps to false only when the sender requested an untimed transport report.</summary>
+        public bool TryGetTransportFeedback(out RtcpTransportFeedback feedback, bool includeTimestamps = true) =>
+            RtcpTransportFeedback.TryRead(data, includeTimestamps, out feedback);
 
         public bool TryGetSenderReport(out RtcpSenderReport report)
         {
