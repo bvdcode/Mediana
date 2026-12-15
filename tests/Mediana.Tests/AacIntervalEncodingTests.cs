@@ -14,6 +14,22 @@ namespace Mediana.Tests
     public class AacIntervalEncodingTests
     {
         [Theory]
+        [InlineData(44100)]
+        [InlineData(48000)]
+        public void NanosecondVideoCutsAndSampleAlignedAudioShareOnePacketGrid(int rate)
+        {
+            TimeBase samples = new(1, rate);
+            MediaTimeRange audio = new(new(1, samples), new(10 * rate + 1, samples));
+            MediaTimestamp cut = new(6000000001, new(1, 1000000000));
+            AacEncodingInterval first = AacEncodingInterval.Create(audio.Start, cut, audio, rate);
+            AacEncodingInterval last = AacEncodingInterval.Create(cut, audio.End, audio, rate);
+            Assert.Equal(first.Output.End, last.Output.Start);
+            Assert.Equal(new MediaTimestamp(1 - 1024, samples), first.Output.Start);
+            Assert.Equal(AacEncodingInterval.Create(audio, audio, rate).Output.End, last.Output.End);
+            Assert.Throws<ArgumentOutOfRangeException>(() => AacEncodingInterval.Create(cut, audio.Start, audio, rate));
+        }
+
+        [Theory]
         [InlineData(48000, 1, 64000)]
         [InlineData(44100, 2, 128000)]
         [InlineData(22050, 1, 48000)]

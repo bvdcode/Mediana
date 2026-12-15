@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Containers.MpegTs;
+using Mediana.Core.Timing;
 
 namespace Mediana.Streaming.Hls
 {
@@ -10,6 +11,9 @@ namespace Mediana.Streaming.Hls
     public record HlsVodOptions
     {
         public HlsPlanningOptions Planning { get; init; } = new();
+        /// <summary>Hard duration limit, including a copied audio tail. May require a shorter interval or video encoding.</summary>
+        public MediaDuration? MaximumSegmentDuration { get; init; }
+        /// <summary>MaximumOutputBytes applies independently to every segment. Copy requires a proven fit.</summary>
         public MpegTsWriteOptions Transport { get; init; } = new();
         public int VideoStreamIndex { get; init; }
         public int? AudioStreamIndex { get; init; }
@@ -19,5 +23,25 @@ namespace Mediana.Streaming.Hls
         public HlsAvcEncoding? VideoEncoding { get; init; }
         public HlsAacEncoding? AudioEncoding { get; init; }
         public MediaOpenOptions Input { get; init; } = new();
+
+        internal void Validate()
+        {
+            ArgumentNullException.ThrowIfNull(Planning);
+            ArgumentNullException.ThrowIfNull(Transport);
+            ArgumentNullException.ThrowIfNull(Input);
+            Planning.Validate();
+            Input.Validate();
+            if (!Enum.IsDefined(VideoMode)) { throw new ArgumentOutOfRangeException(nameof(VideoMode)); }
+            if (!Enum.IsDefined(AudioMode)) { throw new ArgumentOutOfRangeException(nameof(AudioMode)); }
+            if (MaximumSegmentDuration is MediaDuration maximum)
+            {
+                maximum.TimeBase.Validate();
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximum.Value);
+            }
+            if (AudioStreamIndex.HasValue && AudioEncoding is not null && AudioStreamIndex != AudioEncoding.SourceStreamIndex)
+            {
+                throw new ArgumentException("The AAC decoder must address the selected audio stream.", nameof(AudioEncoding));
+            }
+        }
     }
 }

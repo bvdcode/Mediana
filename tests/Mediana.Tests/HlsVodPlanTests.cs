@@ -20,6 +20,40 @@ namespace Mediana.Tests
     public class HlsVodPlanTests
     {
         [Fact]
+        public async Task HardLimitsRejectUnsafeCopyAndSelectFrameAlignedVideoEncoding()
+        {
+            MediaBufferAllocator allocator = new(32 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
+            await using (Mp4Reader reader = await Mp4Reader.OpenAsync(source, allocator, new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+            {
+                VideoFormat video = new(64, 48, VideoPixelFormat.Yuv420P8,
+                    new(ColorPrimaries.Bt709, TransferFunction.Bt709, MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left), new(1, 1));
+                HlsVodOptions options = new()
+                {
+                    MaximumSegmentDuration = new(301, new(1, 1000)),
+                    VideoEncoding = new(new H264DecoderFactory(), video)
+                };
+                await Assert.ThrowsAsync<NotSupportedException>(() =>
+                    HlsVodPlanner.CreateAsync(reader, allocator, options with { VideoMode = HlsTrackMode.Copy }).AsTask());
+                HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, options);
+                Assert.False(plan.CopiesVideo);
+                Assert.Contains("duration", plan.VideoCopyRestriction);
+                Assert.All(plan.Segments, segment => Assert.InRange(segment.Duration.Value, 1, 27090));
+                await plan.WriteSegmentAsync(plan.Segments.Count - 1, Stream.Null);
+                HlsVodOptions tiny = options with { MaximumSegmentDuration = null, Transport = new() { MaximumOutputBytes = 188 } };
+                await Assert.ThrowsAsync<NotSupportedException>(() =>
+                    HlsVodPlanner.CreateAsync(reader, allocator, tiny with { VideoMode = HlsTrackMode.Copy }).AsTask());
+                HlsVodPlan bounded = await HlsVodPlanner.CreateAsync(reader, allocator, tiny);
+                Assert.False(bounded.CopiesVideo);
+                Assert.Contains("byte limit", bounded.VideoCopyRestriction);
+                using MemoryStream output = new();
+                await Assert.ThrowsAsync<InvalidDataException>(() => bounded.WriteSegmentAsync(0, output).AsTask());
+                Assert.InRange(output.Length, 0, 188);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
         public async Task ProbedContainerKeepsItsCursorAndLifetimeWhenPlanningAndServing()
         {
             MediaBufferAllocator allocator = new(8 * 1024 * 1024);
@@ -136,7 +170,11 @@ namespace Mediana.Tests
                 Assert.False(plan.CopiesAudio);
                 Assert.NotNull(plan.AudioCopyRestriction);
                 Assert.Contains("mp4a.40.2", plan.Codecs);
-                await plan.WriteSegmentAsync(plan.Segments.Count - 1, Stream.Null);
+                foreach (HlsVodSegment segment in plan.Segments.Reverse())
+                {
+                    HlsMediaSegment written = await plan.WriteSegmentAsync(segment.Number, Stream.Null);
+                    Assert.InRange(written.ByteLength, 188, segment.Size.MaximumBytes!.Value);
+                }
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
@@ -165,8 +203,16 @@ namespace Mediana.Tests
                 HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, options);
                 Assert.Equal(!encodeVideo, plan.CopiesVideo);
                 Assert.Equal(!encodeAudio, plan.CopiesAudio);
-                Assert.All(plan.Segments, item => Assert.Null(item.Size.MaximumBytes));
-                Assert.Throws<NotSupportedException>(() => plan.CreateMasterPlaylist("master.m3u8"));
+                if (encodeVideo)
+                {
+                    Assert.All(plan.Segments, item => Assert.Null(item.Size.MaximumBytes));
+                    Assert.Throws<NotSupportedException>(() => plan.CreateMasterPlaylist("master.m3u8"));
+                }
+                else
+                {
+                    Assert.All(plan.Segments, item => Assert.True(item.Size.MaximumBytes > 0));
+                    Assert.Contains("BANDWIDTH=", plan.CreateMasterPlaylist("master.m3u8"));
+                }
                 Assert.Contains("BANDWIDTH=500000,AVERAGE-BANDWIDTH=400000", plan.CreateMasterPlaylist("vod.m3u8", 500000, 400000));
                 Assert.Contains("#EXT-X-DISCONTINUITY", plan.CreateMediaPlaylist(i => $"{i}.ts"));
                 using MemoryStream first = new();

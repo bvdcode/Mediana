@@ -65,7 +65,13 @@ namespace Mediana.Execution
         }
 
         public static VideoSegmentPlan Create(IIndexedPacketTimingReader reader, int streamIndex,
-            MediaDuration targetDuration, MediaBufferAllocator allocator, CancellationToken cancellationToken = default)
+            MediaDuration targetDuration, MediaBufferAllocator allocator, CancellationToken cancellationToken = default) =>
+            Create(reader, streamIndex, targetDuration, null, allocator, cancellationToken);
+
+        /// <summary>Cut before the next whole picture would put a segment beyond the duration limit.</summary>
+        public static VideoSegmentPlan Create(IIndexedPacketTimingReader reader, int streamIndex,
+            MediaDuration targetDuration, MediaDuration? maximumDuration, MediaBufferAllocator allocator,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -128,36 +134,54 @@ namespace Mediana.Execution
             long total = checked(end - first);
             BigInteger targetNumerator = (BigInteger)targetDuration.Value * targetDuration.TimeBase.Numerator * clock.Denominator;
             BigInteger targetDenominator = (BigInteger)targetDuration.TimeBase.Denominator * clock.Numerator;
-            long threshold = NextThreshold(0, total, targetNumerator, targetDenominator);
-            int count = 1;
-            for (int index = 1; index < units.Length; index++)
+            long limit = long.MaxValue;
+            if (maximumDuration is MediaDuration maximum)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                long position = units[index].Start.Value;
-                long elapsed = checked(position - first);
-                if (elapsed < threshold) { continue; }
-                count = checked(count + 1);
-                threshold = NextThreshold(elapsed, total, targetNumerator, targetDenominator);
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximum.Value);
+                MediaTimestamp bound = new(maximum.Value, maximum.TimeBase);
+                if (bound.CompareTo(new(total, clock)) < 0)
+                {
+                    limit = bound.Rescale(clock, TimestampRounding.Floor).Value;
+                }
             }
+            int count = Split(units, end, clock, targetNumerator, targetDenominator, limit, [], cancellationToken);
             using WritableMediaBuffer output = allocator.Allocate(checked(count * Unsafe.SizeOf<MediaTimeRange>()));
             Span<MediaTimeRange> intervals = MemoryMarshal.Cast<byte, MediaTimeRange>(output.Memory.Span);
-            long start = first;
-            int segment = 0;
-            threshold = NextThreshold(0, total, targetNumerator, targetDenominator);
-            for (int index = 1; index < units.Length; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                long position = units[index].Start.Value;
-                long elapsed = checked(position - first);
-                if (elapsed < threshold) { continue; }
-                intervals[segment++] = new(new(start, clock), new(position, clock));
-                start = position;
-                threshold = NextThreshold(elapsed, total, targetNumerator, targetDenominator);
-            }
-            intervals[segment] = new(new(start, clock), new(end, clock));
+            Split(units, end, clock, targetNumerator, targetDenominator, limit, intervals, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             using MediaBuffer buffer = output.Publish();
             return new(buffer, count);
+        }
+
+        private static int Split(ReadOnlySpan<VideoPresentationUnit> units, long end, TimeBase clock,
+            BigInteger targetNumerator, BigInteger targetDenominator, long limit, Span<MediaTimeRange> intervals,
+            CancellationToken cancellationToken)
+        {
+            long first = units[0].Start.Value;
+            long total = checked(end - first);
+            long start = first;
+            int segment = 0;
+            long threshold = NextThreshold(0, total, targetNumerator, targetDenominator);
+            for (int index = 0; index < units.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                long position = units[index].Start.Value;
+                long next = index + 1 < units.Length ? units[index + 1].Start.Value : end;
+                if (next - position > limit)
+                {
+                    throw new NotSupportedException("A single presentation interval exceeds the maximum segment duration.");
+                }
+                long elapsed = checked(position - first);
+                if (elapsed < threshold && next - start <= limit) { continue; }
+                if (!intervals.IsEmpty) { intervals[segment] = new(new(start, clock), new(position, clock)); }
+                segment++;
+                start = position;
+                threshold = elapsed < threshold
+                    ? checked(elapsed + NextThreshold(0, total - elapsed, targetNumerator, targetDenominator))
+                    : NextThreshold(elapsed, total, targetNumerator, targetDenominator);
+            }
+            if (!intervals.IsEmpty) { intervals[segment] = new(new(start, clock), new(end, clock)); }
+            return checked(segment + 1);
         }
 
         private static long NextThreshold(long elapsed, long total, BigInteger targetNumerator, BigInteger targetDenominator)

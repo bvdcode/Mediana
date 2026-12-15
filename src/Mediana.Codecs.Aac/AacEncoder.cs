@@ -54,6 +54,8 @@ namespace Mediana.Codecs.Aac
         }
 
         public EncodedStreamInfo Stream { get; }
+        /// <summary>Upper bound for one raw AAC access unit, including the fractional bit budget carried between frames.</summary>
+        public int MaximumPacketBytes => (int)(((long)options.BitRate * FrameSamples + format.SampleRate - 1) / format.SampleRate / 8);
         public int PrimingSamples => FrameSamples;
         public long InputSamplesPerChannel { get; private set; }
         public int? PaddingSamples => drained ? (int)((FrameSamples - InputSamplesPerChannel % FrameSamples) % FrameSamples) : null;

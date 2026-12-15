@@ -15,7 +15,7 @@ namespace Mediana.Streaming.Hls
     {
         public static async ValueTask<Mp4AvcSegment[]> CreateAsync(IIndexedPacketTimingReader reader,
             EncodedStreamInfo stream, HlsPlanningOptions options, bool inspectPackets, MediaBufferAllocator? inspectionWorkspace,
-            CancellationToken token)
+            CancellationToken token, ContainerCueWindow? window = null)
         {
             H264RandomAccessInspector inspector = new(stream);
             int video = stream.StreamIndex;
@@ -24,13 +24,19 @@ namespace Mediana.Streaming.Hls
             long interval = new MediaTimestamp(options.TargetDuration.Value, options.TargetDuration.TimeBase)
                 .Rescale(stream.TimeBase, TimestampRounding.Ceiling).Value;
             List<Mp4AvcSegment> segments = [];
-            int first = 0;
+            int opening = window?.FirstVideoPacket ?? 0;
+            int exclusive = window is null ? count : checked(opening + window.VideoPacketCount);
+            if (opening < 0 || exclusive > count || exclusive <= opening)
+            {
+                throw new InvalidDataException("Invalid video packet range for the requested cue window.");
+            }
+            int first = opening;
             long start = 0;
             long end = 0;
             MediaTimestamp decodeStart = default;
             MediaTimestamp previous = default;
             long decodeDuration = 0;
-            for (int packet = 0; packet < count; packet++)
+            for (int packet = opening; packet < exclusive; packet++)
             {
                 token.ThrowIfCancellationRequested();
                 ContainerPacketTiming info = reader.GetPacketTiming(video, packet, token);
@@ -39,25 +45,25 @@ namespace Mediana.Streaming.Hls
                 MediaDuration? duration = reader is IIndexedPresentationTimingReader presentation && inspectionWorkspace is not null
                     ? presentation.GetPresentationDuration(video, packet, token) : info.Duration;
                 if (duration is not { Value: > 0 } display || pts.TimeBase != stream.TimeBase ||
-                    display.TimeBase != stream.TimeBase || (packet > 0 && dts.CompareTo(previous) <= 0) || pts.CompareTo(dts) < 0)
+                    display.TimeBase != stream.TimeBase || (packet > opening && dts.CompareTo(previous) <= 0) || pts.CompareTo(dts) < 0)
                 {
                     throw new NotSupportedException("AVC copy requires positive picture intervals and increasing DTS at or before PTS.");
                 }
-                bool candidate = packet == 0 || info.IsKeyFrame == true &&
+                bool candidate = packet == opening || window is null && info.IsKeyFrame == true &&
                     (inspectionWorkspace is null || (Int128)pts.Value - start >= interval);
                 bool idr = info.IsKeyFrame == true;
                 if (inspectPackets && candidate)
                 {
                     idr = await InspectAsync(reader, inspector, video, packet, inspectionWorkspace, token).ConfigureAwait(false);
                 }
-                if (packet == 0)
+                if (packet == opening)
                 {
                     if (!idr) { throw new NotSupportedException("The AVC video track must begin with an IDR picture."); }
                     start = pts.Value;
                     end = start;
                     decodeStart = dts;
                 }
-                else if (idr && (Int128)pts.Value - start >= interval)
+                else if (window is null && idr && (Int128)pts.Value - start >= interval)
                 {
                     if (end > pts.Value) { throw new NotSupportedException("Video presentation intervals overlap an IDR segment boundary."); }
                     Add(packet, pts.Value, dts);
@@ -70,7 +76,20 @@ namespace Mediana.Streaming.Hls
                 previous = dts;
                 decodeDuration = info.Duration?.Value ?? display.Value;
             }
-            Add(count, end, new(checked(previous.Value + decodeDuration), previous.TimeBase));
+            if (exclusive < count)
+            {
+                ContainerPacketTiming next = reader.GetPacketTiming(video, exclusive, token);
+                if (next.PresentationTime is not MediaTimestamp cut || cut.TimeBase != stream.TimeBase || cut.Value < end ||
+                    !await InspectAsync(reader, inspector, video, exclusive, inspectionWorkspace, token).ConfigureAwait(false))
+                {
+                    throw new NotSupportedException("The next cue is not an independent AVC boundary.");
+                }
+                Add(exclusive, cut.Value, DecodeTime(reader, video, exclusive, next, token));
+            }
+            else
+            {
+                Add(exclusive, end, new(checked(previous.Value + decodeDuration), previous.TimeBase));
+            }
             token.ThrowIfCancellationRequested();
             return segments.ToArray();
 

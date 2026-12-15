@@ -84,4 +84,62 @@ Separate managed runs used `aac.mkv`, `avc-aac-on-demand.mp4` and
 to 32 pixels wide with audio copy, and both encoders together. FFmpeg decoded
 audio and video in all 48 resulting segments and all nine playlists. Video frame
 counts matched the input. Pixel equality was checked for the copied video.
-No hard size bound was reported for these encodes.
+That revision reported no hard size bound for these encodes.
+
+## Six-second VOD on long and reordered inputs
+
+The expanded set contains nine MKV and five AVI inputs. The full planner served
+34 distinct segments across all 14 inputs, requesting the last segment first,
+then the first and selected interior segments where available. FFmpeg decoded
+6,449 video frames with per-frame checksums matching the originals. The cue
+planner served 29 segments across all nine MKV inputs with 3,870 matching
+frames. These sets overlap. The tests sampled long presentations and covered
+all segments of the seven short MKV presentations.
+
+### Time to plan
+
+Each row is the median of three fresh .NET 11 Release processes over local files.
+The timer includes reader setup and planning, before any segment is written.
+Peak working set is measured through that checkpoint. Calls and bytes are
+measured at the random-access source. Blocks count distinct 4 MiB regions touched.
+The full reader used no read-ahead. The cue reader used 64 KiB windows.
+For AC-3, discovering the input PCM format used a separate reader for the full
+plan, included in time and memory but excluded from its I/O counters. The cue
+plan shared the metered source. Eight-window trials ran separately.
+
+| MKV bytes and audio | Mode | Time ms | Calls | Read bytes | Blocks | Peak MiB |
+|---|---|---:|---:|---:|---:|---:|
+| 1,570,570,798 AC-3 to AAC | Full | 3976 | 377769 | 4705220 | 375/375 | 126.8 |
+| | Cues, one window | 177 | 6 | 393216 | 2/375 | 49.8 |
+| | Cues, eight windows | 305 | 5 | 327680 | 2/375 | 49.7 |
+| 536,279,049 AAC copy | Full | 584 | 29733 | 273362 | 128/128 | 63.2 |
+| | Cues, one window | 87 | 2 | 74148 | 2/128 | 48.3 |
+| | Cues, eight windows | 173 | 2 | 129033 | 2/128 | 48.1 |
+
+Deferred requests read surrounding clusters and build local packet indexes.
+After serving the last segment, requesting segment zero of the AC-3 input read
+24,182,784 bytes with one window and 9,830,400 with eight. The complete index
+needed 3,114,143 additional bytes. On the AAC input the corresponding amounts
+were 4,849,664, 2,818,048 and 675,007 bytes. The AC-3 input produced 703
+cue-based segments and 697 with recovered full-index cadence.
+
+### Segment boundaries, size and playback
+
+- With gap filling enabled, AC-3, Layer II and Layer III audio converted to
+  AAC. A delayed track started at 1,500 ms in the input and both outputs.
+  Correlation of decoded mono audio at 8 kHz found at most 0.125 ms absolute
+  shift in four sampled intervals of the AC-3 input in each mode.
+- The first mixed segment of the AC-3 input occupied 2,974,912 bytes against a
+  computed upper bound of 3,085,268 bytes. All 36 measured MKV writes with
+  known bounds fit, including runs with and without gap filling.
+- Two 5472×3648 AVI inputs produced 1,953,459,120 and 456,999,424 bytes in
+  their first copied segments. Each failed copy planning with a six-second
+  maximum and separately with a 32 MiB maximum. An explicit 1280×720 fit
+  produced 1080×720 AVC renditions of nine and eight segments. First segments
+  were 2,632,188 and 523,016 bytes. First, middle and last segments decoded
+  independently and each stayed within both limits.
+- FFmpeg 6.1.1 decoded individual TS segments but missed keyframes on playlist
+  input seeks. [FFmpeg 9a7b36b8](https://github.com/FFmpeg/FFmpeg/commit/9a7b36b8b84ec2ba21713f680bf566415fd24002)
+  with the [HLS seek fix](https://github.com/FFmpeg/FFmpeg/commit/848fb754dd8a)
+  returned video and audio at 12.25, 0 and 6.65 seconds on each of the seven
+  short cue-based playlists.

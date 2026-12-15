@@ -17,16 +17,18 @@ namespace Mediana.Tests
     public partial class RtspTlsTests
     {
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task HttpTunnelPairsBothDirectionsAndCarriesReceiverReports(bool secure)
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public async Task HttpTunnelPairsBothDirectionsAndCarriesReceiverReports(bool secure, bool acknowledgePost)
         {
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
             using X509Certificate2? camera = secure ? CreateCertificate() : null;
             using TcpListener listener = new(IPAddress.Loopback, 0);
             listener.Start();
             Uri address = new UriBuilder(Address(listener)) { Scheme = secure ? "rtsps" : "rtsp", Path = "/a b" }.Uri;
-            Task server = ServeTunnelAsync(listener, address, camera, timeout.Token);
+            Task server = ServeTunnelAsync(listener, address, camera, acknowledgePost, timeout.Token);
             MediaBufferAllocator allocator = new(512 * 1024);
             RtspReaderOptions options = new()
             {
@@ -122,7 +124,8 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
-        private static async Task ServeTunnelAsync(TcpListener listener, Uri address, X509Certificate2? camera, CancellationToken token)
+        private static async Task ServeTunnelAsync(TcpListener listener, Uri address, X509Certificate2? camera,
+            bool acknowledgePost, CancellationToken token)
         {
             using TcpClient get = await listener.AcceptTcpClientAsync(token);
             await using Stream incoming = await TunnelStreamAsync(get, camera, token);
@@ -132,6 +135,10 @@ namespace Mediana.Tests
             using TcpClient post = await listener.AcceptTcpClientAsync(token);
             await using Stream outgoing = await TunnelStreamAsync(post, camera, token);
             Assert.Equal(cookie, await ReadTunnelRequestAsync(outgoing, "POST", address, token));
+            if (acknowledgePost)
+            {
+                await outgoing.WriteAsync("HTTP/1.0 200 OK\r\nContent-Length: 0\r\n\r\n"u8.ToArray(), token);
+            }
             using FromBase64Transform transform = new();
             await using CryptoStream decoded = new(outgoing, transform, CryptoStreamMode.Read, leaveOpen: true);
             byte[] packet = RtspTestPeer.Packet(0, 0, false, [21, 37]);

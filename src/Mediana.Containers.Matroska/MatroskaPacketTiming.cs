@@ -52,8 +52,15 @@ namespace Mediana.Containers.Matroska
                     MediaTimestamp finish = new(whole.Value, whole.TimeBase);
                     if (finish.CompareTo(start) < 0)
                     { throw new InvalidDataException("The Matroska BlockDuration ends before its last laced audio frame."); }
-                    duration = exact.PrecedingSamples == 0 ? whole :
-                        new MediaTimeRange(start.ReduceClock(), finish.ReduceClock()).Duration;
+                    MediaTimestamp aligned = finish.Rescale(start.TimeBase, TimestampRounding.NearestEven);
+                    long samples = aligned.Value - exact.PrecedingSamples;
+                    if (samples > exact.Samples && clock.MatchesTimestampPrecision(finish,
+                        new((long)exact.PrecedingSamples + exact.Samples, start.TimeBase)))
+                    {
+                        samples = exact.Samples;
+                    }
+                    duration = exact.PrecedingSamples == 0 && aligned == finish && samples == aligned.Value
+                        ? whole : new(samples, start.TimeBase);
                 }
                 if (timeline is not null)
                 {

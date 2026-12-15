@@ -69,6 +69,41 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Fact]
+        public async Task InterleavedPacketReadsReuseIndependentWindowsUntilEviction()
+        {
+            byte[] bytes = Video(1);
+            MediaBufferAllocator allocator = new(128);
+            await using TrackingRandomAccessSource source = new(bytes);
+            await using (ReadAheadByteSource buffered = new(source, allocator, windowBytes: 64, windowCount: 2))
+            {
+                byte[] payload = new byte[8];
+                foreach (int offset in new[] { 23, 89, 0, 64, 24, 96, 128, 66, 16 })
+                {
+                    Assert.Equal(payload.Length, await buffered.ReadAtAsync(offset, payload));
+                    Assert.Equal(bytes[offset..(offset + payload.Length)], payload);
+                }
+                Assert.Equal(new long[] { 0, 64, 128, 0 }, source.Reads.Select(range => range.Offset));
+                Assert.Equal(128, allocator.AllocatedBytes);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task ShortRangeReadsNeverExposeUnwrittenBytesAfterAnUnalignedSeek()
+        {
+            byte[] bytes = Video(1);
+            await using TrackingRandomAccessSource source = new(bytes, maxRead: 3);
+            await using ReadAheadByteSource buffered = new(source, new(128), windowBytes: 64, windowCount: 2);
+            byte[] payload = new byte[12];
+            foreach (int offset in new[] { 51, 59, 64, 173, 54, 1, bytes.Length - 1, bytes.Length })
+            {
+                int count = await buffered.ReadAtAsync(offset, payload);
+                Assert.InRange(count, offset == bytes.Length ? 0 : 1, Math.Min(3, bytes.Length - offset));
+                Assert.Equal(bytes[offset..(offset + count)], payload[..count]);
+            }
+        }
+
         private static MediaTimeRange Window(int second) =>
             new(new(second, new(1, 1)), new(second + 1, new(1, 1)));
 

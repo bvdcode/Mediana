@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Buffers.Text;
+using System.Net.Security;
 using System.Security.Cryptography;
 using System.Text;
 using Mediana.Core.Memory;
@@ -10,11 +11,34 @@ namespace Mediana.Streaming.Rtsp
 {
     /// <summary>QuickTime RTSP tunneling. The GET stream carries ordinary interleaved records.
     /// The paired POST carries one Base64 unit per request or report.</summary>
-    internal class RtspHttpTunnel(RtspSocket output, MediaBufferAllocator allocator) : IAsyncDisposable
+    internal class RtspHttpTunnel : IAsyncDisposable
     {
         private const string ContentType = "application/x-rtsp-tunnelled";
         private const int CookieLength = 22;
         private const int PostLength = 32767;
+        private readonly RtspSocket output;
+        private readonly MediaBufferAllocator allocator;
+        private readonly CancellationTokenSource lifetime = new();
+        private readonly Task postResponse;
+
+        private RtspHttpTunnel(RtspSocket output, MediaBufferAllocator allocator)
+        {
+            this.output = output;
+            this.allocator = allocator;
+            // POST can remain unanswered throughout playback. Keep a read pending for TLS
+            // session tickets and early HTTP replies so closing the socket never discards them.
+            postResponse = ReadPostResponseAsync(lifetime.Token);
+        }
+
+        private async Task ReadPostResponseAsync(CancellationToken token)
+        {
+            using RtspWireReader reader = new(output.Stream, allocator);
+            RtspMessage response = await reader.ReadResponseAsync(true, token).ConfigureAwait(false);
+            if (response.Status != 200)
+            {
+                throw new RtspRequestException("HTTP POST", response.Status);
+            }
+        }
 
         public static async ValueTask<RtspHttpTunnel> OpenAsync(Uri address, RtspReaderOptions options,
             RtspSocket input, RtspWireReader reader, MediaBufferAllocator allocator, CancellationToken cancellationToken)
@@ -40,8 +64,9 @@ namespace Mediana.Streaming.Rtsp
                 string post = FormattableString.Invariant(
                     $"POST {path} HTTP/1.0\r\n{common}Content-Type: {ContentType}\r\nContent-Length: {PostLength}\r\n\r\n");
                 await output.Stream.WriteAsync(Encoding.ASCII.GetBytes(post), cancellationToken).ConfigureAwait(false);
+                RtspHttpTunnel tunnel = new(output, allocator);
                 transferred = true;
-                return new(output, allocator);
+                return tunnel;
             }
             finally
             {
@@ -72,6 +97,10 @@ namespace Mediana.Streaming.Rtsp
 
         public async ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
         {
+            if (postResponse.IsCompleted)
+            {
+                await postResponse.ConfigureAwait(false);
+            }
             int length = Base64.GetMaxEncodedToUtf8Length(data.Length);
             using WritableMediaBuffer buffer = allocator.Allocate(length);
             try
@@ -87,10 +116,23 @@ namespace Mediana.Streaming.Rtsp
 
         public void Abort() => output.Abort();
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
-            GC.SuppressFinalize(this);
-            return output.DisposeAsync();
+            try
+            {
+                await lifetime.CancelAsync().ConfigureAwait(false);
+                await postResponse.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!postResponse.IsFaulted && output.Stream is SslStream { IsAuthenticated: true } tls)
+                {
+                    await tls.ShutdownAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                lifetime.Dispose();
+                await output.DisposeAsync().ConfigureAwait(false);
+                GC.SuppressFinalize(this);
+            }
         }
     }
 }
