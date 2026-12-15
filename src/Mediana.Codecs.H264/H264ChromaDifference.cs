@@ -56,7 +56,7 @@ namespace Mediana.Codecs.H264
                 Vector128<ushort> valueU = Round(topU, bottomU, verticalWeight);
                 Vector128<ushort> valueV = Round(topV, bottomV, verticalWeight);
                 Vector128<byte> prediction = Vector128.Narrow(valueU, valueV);
-                error += H264SampleDifference.Sum16(ReadPair(source, source[64..], row * 8), prediction);
+                error += BlockDifference.Sum16(ReadPair(source, source[64..], row * 8), prediction);
                 if (error > stop)
                 {
                     break;
@@ -72,7 +72,7 @@ namespace Mediana.Codecs.H264
             int error = 0;
             for (int row = 0; row < 8; row++)
             {
-                error += H264SampleDifference.Sum16(ReadPair(source, source[64..], row * 8), ReadPair(u, v, row * stride));
+                error += BlockDifference.Sum16(ReadPair(source, source[64..], row * 8), ReadPair(u, v, row * stride));
                 if (error > stop)
                 {
                     break;

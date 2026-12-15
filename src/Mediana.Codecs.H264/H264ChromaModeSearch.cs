@@ -38,7 +38,7 @@ namespace Mediana.Codecs.H264
                     continue;
                 }
                 target.PredictChromaMacroblock(x / 2, y / 2, mode, candidate);
-                int difference = H264SampleDifference.SumPackedChroma(source, candidate);
+                int difference = BlockDifference.SumPackedChroma(source, candidate);
                 if (difference < best)
                 {
                     best = difference;
@@ -72,7 +72,7 @@ namespace Mediana.Codecs.H264
             if (best != 0)
             {
                 PredictInterior(3, prediction, top, left, cbCorner, crCorner);
-                int plane = H264SampleDifference.SumPackedChroma(source, prediction);
+                int plane = BlockDifference.SumPackedChroma(source, prediction);
                 if (plane < best)
                 {
                     best = plane;
@@ -108,12 +108,12 @@ namespace Mediana.Codecs.H264
             {
                 Vector128<byte> pixels = Vector128.LoadUnsafe(ref input, (nuint)(row * 8));
                 Vector128<byte> horizontal = Vector128.Create(left[row] * repeatByte, left[row + 1] * repeatByte).AsByte();
-                dcCost += H264SampleDifference.Accumulate16(pixels, row < 4 ? upper : lower);
-                horizontalCost += H264SampleDifference.Accumulate16(pixels, horizontal);
-                verticalCost += H264SampleDifference.Accumulate16(pixels, vertical);
+                dcCost += BlockDifference.Accumulate16(pixels, row < 4 ? upper : lower);
+                horizontalCost += BlockDifference.Accumulate16(pixels, horizontal);
+                verticalCost += BlockDifference.Accumulate16(pixels, vertical);
             }
-            return (H264SampleDifference.Total(dcCost), H264SampleDifference.Total(horizontalCost),
-                H264SampleDifference.Total(verticalCost));
+            return (BlockDifference.Total(dcCost), BlockDifference.Total(horizontalCost),
+                BlockDifference.Total(verticalCost));
         }
 
         private static Vector128<byte> RepeatDcRows(byte left, byte right)

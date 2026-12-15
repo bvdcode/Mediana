@@ -6,12 +6,12 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
-namespace Mediana.Codecs.H264
+namespace Mediana.Codecs
 {
-    internal static class H264SampleDifference
+    internal static class BlockDifference
     {
         public static int SumPackedMacroblock(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction) =>
-            SumPacked(source[..H264SourceMacroblock.ByteCount], prediction);
+            SumPacked(source[..(16 * 16 + 2 * 8 * 8)], prediction);
 
         public static int SumPackedChroma(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction) =>
             SumPacked(source[..128], prediction);

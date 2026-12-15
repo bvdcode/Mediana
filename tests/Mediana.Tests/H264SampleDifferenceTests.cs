@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs;
 using Mediana.Codecs.H264;
 
 namespace Mediana.Tests
@@ -19,7 +20,7 @@ namespace Mediana.Tests
             prediction.AsSpan().Fill(predictionValue);
 
             int expected = source.Length * Math.Abs(sourceValue - predictionValue);
-            Assert.Equal(expected, H264SampleDifference.SumPackedMacroblock(source, prediction));
+            Assert.Equal(expected, BlockDifference.SumPackedMacroblock(source, prediction));
         }
     }
 }

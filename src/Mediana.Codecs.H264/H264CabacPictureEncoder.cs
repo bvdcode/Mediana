@@ -303,7 +303,7 @@ namespace Mediana.Codecs.H264
                 new H264SourceMacroblock(adjusted), reference, target, x, y, searchRange, prediction, token, interpolation,
                 quantizer, out estimatedVectorBits, lumaFirst, predictor);
             H264LumaPredictionOffset.Apply(prediction[..256], lumaOffset);
-            return (motionX, motionY, H264SampleDifference.SumPackedMacroblock(source.Samples, prediction));
+            return (motionX, motionY, BlockDifference.SumPackedMacroblock(source.Samples, prediction));
         }
 
         internal static void WriteMotion(H264CabacEncodingSyntax syntax, H264CabacPredictionWindow window,

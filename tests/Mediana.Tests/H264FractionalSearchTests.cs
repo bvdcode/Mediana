@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs;
 using Mediana.Codecs.H264;
 using Mediana.Core.Memory;
 using Mediana.Formats.Video;
@@ -105,7 +106,7 @@ namespace Mediana.Tests
                 H264PredictionBlock.Read(reference, 0, x, y, 16, 16, result.X, result.Y, expected[..256]);
                 H264PredictionBlock.Read(reference, 1, x, y, 16, 16, result.X, result.Y, expected.Slice(256, 64));
                 H264PredictionBlock.Read(reference, 2, x, y, 16, 16, result.X, result.Y, expected.Slice(320, 64));
-                Assert.Equal(H264SampleDifference.SumPackedMacroblock(samples, expected), result.Difference);
+                Assert.Equal(BlockDifference.SumPackedMacroblock(samples, expected), result.Difference);
             }
             else
             {

@@ -29,7 +29,7 @@ namespace Mediana.Codecs.H264
                     continue;
                 }
                 H264IntraPrediction.Luma4x4(mode, hasTop ? top : [], hasLeft ? left : [], corner, candidate);
-                int difference = H264SampleDifference.Sum16(sourcePixels,
+                int difference = BlockDifference.Sum16(sourcePixels,
                     Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(candidate)));
                 if (difference < best || (difference == best && mode == predicted))
                 {

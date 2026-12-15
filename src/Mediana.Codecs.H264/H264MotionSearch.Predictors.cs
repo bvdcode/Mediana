@@ -71,7 +71,7 @@ namespace Mediana.Codecs.H264
             if (((nextX | nextY) & 3) == 0)
             {
                 ReadOnlySpan<byte> samples = cache.IntegerLuma(x, y);
-                lumaDifference = H264SampleDifference.Sum16x16(source[..256], samples, cache.SampleStride, limit);
+                lumaDifference = BlockDifference.Sum16x16(source[..256], samples, cache.SampleStride, limit);
                 if (lumaDifference > limit)
                 {
                     return -1;
@@ -82,7 +82,7 @@ namespace Mediana.Codecs.H264
             {
                 H264LumaNeighborhood neighborhood = new(cache, x, y);
                 neighborhood.Select(nextX & 3, nextY & 3).Write(luma);
-                lumaDifference = H264SampleDifference.Sum16x16(source[..256], luma, 16, limit);
+                lumaDifference = BlockDifference.Sum16x16(source[..256], luma, 16, limit);
                 if (lumaDifference > limit)
                 {
                     return -1;
@@ -90,7 +90,7 @@ namespace Mediana.Codecs.H264
             }
 
             WriteChromaPrediction(nextX, nextY);
-            int difference = lumaDifference + H264SampleDifference.SumPackedChroma(source[256..], prediction[256..]);
+            int difference = lumaDifference + BlockDifference.SumPackedChroma(source[256..], prediction[256..]);
             int cost = difference + rate;
             if (cost > bestCost || (cost == bestCost && bits >= bestVectorBits))
             {
@@ -119,7 +119,7 @@ namespace Mediana.Codecs.H264
             if (preparedLuma < 0)
             {
                 WritePrediction(copyIntegerSamples: true);
-                preparedLuma = H264SampleDifference.Sum16x16(source[..256], prediction[..256], 16, lumaLimit);
+                preparedLuma = BlockDifference.Sum16x16(source[..256], prediction[..256], 16, lumaLimit);
             }
             return preparedLuma <= lumaLimit && best - preparedLuma <= chromaLimit && HasBalancedResidual(lumaLimit / 16);
         }

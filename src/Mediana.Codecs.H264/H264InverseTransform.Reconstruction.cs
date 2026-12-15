@@ -45,7 +45,7 @@ namespace Mediana.Codecs.H264
                 return false;
             }
             StoreRows(result, pixels, stride);
-            error = H264SampleDifference.SumSquared16(LoadRows(source, stride), result);
+            error = BlockDifference.SumSquared16(LoadRows(source, stride), result);
             return true;
         }
 
