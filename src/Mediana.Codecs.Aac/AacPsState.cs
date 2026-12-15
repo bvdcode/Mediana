@@ -25,7 +25,6 @@ namespace Mediana.Codecs.Aac
             bool succeeded = false;
             try
             {
-                storage.Memory.Span.Clear();
                 Span<Complex> state = MemoryMarshal.Cast<byte, Complex>(storage.Memory.Span[..(ComplexSamples * 16)]);
                 state.Slice(PhaseHistory, AacPsMixing.CoefficientCount).Fill(Complex.One);
                 state.Slice(Coefficients, 2 * AacPsMixing.MaximumBands).Fill(Complex.One);
