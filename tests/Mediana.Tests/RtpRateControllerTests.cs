@@ -188,6 +188,36 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void BurstAndIndividualSendsUseTheSameSlotsAcrossWrapGapsAndEviction()
+        {
+            using RtpRateController sender = new(60000, 800000, 1000000, 7, new(4096));
+            RtpTransmission[] batch = [new(65532, 1000, default), new(65535, 1000, default),
+                new(65533, 1000, default), new(65535, 1000, default), new(0, 1000, default)];
+            Assert.Equal(4, sender.RecordSent(batch));
+            Assert.True(sender.RecordSent(1, 1000, default));
+            Assert.Equal(2, sender.RecordSent([new(2, 1000, default), new(3, 1000, default)]));
+            Assert.Equal(0, sender.RecordSent(batch));
+            RtcpTransportStatus[] statuses = new RtcpTransportStatus[8];
+            for (int i = 0; i < statuses.Length; i++)
+            {
+                statuses[i] = RtcpTransportStatus.WithDelta((ushort)(65532 + i), 40);
+            }
+            Assert.True(sender.TryUpdate(Report(statuses), TimeSpan.FromMilliseconds(500), out RtpRateEstimate estimate));
+            Assert.Equal(6, estimate.ReceivedPackets);
+            Assert.Equal(0, estimate.LostPackets);
+            Assert.Equal(666666, estimate.DeliveryBitRate);
+        }
+
+        [Fact]
+        public void InvalidBurstDoesNotCommitAPrefix()
+        {
+            using RtpRateController sender = new(1, 2, 3, 7, new(4096));
+            RtpTransmission[] invalid = [new(7, 120, default), new(8, 0, default)];
+            Assert.Throws<ArgumentOutOfRangeException>(() => sender.RecordSent(invalid));
+            Assert.True(sender.RecordSent(7, 120, default));
+        }
+
+        [Fact]
         public void HistoryRespectsBudgetClockAndDisposal()
         {
             MediaBufferAllocator allocator = new(1024);

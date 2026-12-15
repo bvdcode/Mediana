@@ -25,6 +25,7 @@ namespace Mediana.Streaming.Rtp
         private readonly TimeSpan interval;
         private RtpDeliveryWindow window;
         private long highest = -1;
+        private int nextSlot;
         private long started = -1;
         private long lastFeedback;
         private long lastReduction;
@@ -62,29 +63,65 @@ namespace Mediana.Streaming.Rtp
         /// for duplicate sends and numbers outside the history. RTX needs its own transport number.</summary>
         public bool RecordSent(ushort sequence, int bytes, TimeSpan sentAt)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(sentAt.Ticks, nameof(sentAt));
-            ArgumentOutOfRangeException.ThrowIfLessThan(bytes, RtpPacket.FixedHeaderBytes);
+            RtpTransmission packet = new(sequence, bytes, sentAt);
+            packet.Validate();
+            lock (gate)
+            {
+                return Store(Packets, packet);
+            }
+        }
+
+        /// <summary>Records a burst of completed sends in one operation. Returns the number of
+        /// new entries. Submit the entire burst before processing its feedback.</summary>
+        public int RecordSent(ReadOnlySpan<RtpTransmission> transmissions)
+        {
+            foreach (RtpTransmission transmission in transmissions)
+            {
+                transmission.Validate();
+            }
             lock (gate)
             {
                 Span<RtpSentPacket> packets = Packets;
-                long number = Extend(sequence);
+                int stored = 0;
+                foreach (RtpTransmission transmission in transmissions)
+                {
+                    if (Store(packets, transmission))
+                    {
+                        stored++;
+                    }
+                }
+                return stored;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool Store(Span<RtpSentPacket> packets, RtpTransmission packet)
+        {
+            long number = Extend(packet.Sequence);
+            int index = nextSlot;
+            if (number != highest + 1)
+            {
                 if (number <= highest - packets.Length)
                 {
                     return false;
                 }
-                ref RtpSentPacket item = ref packets[(int)(number % packets.Length)];
-                if (item.Number == number)
+                index = (int)(number % packets.Length);
+                if (packets[index].Number == number)
                 {
                     return false;
                 }
-                highest = Math.Max(number, highest);
-                if (started < 0)
-                {
-                    started = sentAt.Ticks;
-                }
-                item = new() { Number = number, SentTicks = sentAt.Ticks, Bytes = bytes };
-                return true;
             }
+            if (number > highest)
+            {
+                highest = number;
+                nextSlot = index + 1 == packets.Length ? 0 : index + 1;
+            }
+            if (started < 0)
+            {
+                started = packet.SentAt.Ticks;
+            }
+            packets[index] = new() { Number = number, SentTicks = packet.SentAt.Ticks, Bytes = packet.Bytes };
+            return true;
         }
 
         /// <summary>Each packet contributes at most once. A late acknowledgement can correct
@@ -141,16 +178,22 @@ namespace Mediana.Streaming.Rtp
         {
             int offset = report.StatusCount - 1;
             long number = Extend(unchecked((ushort)(report.BaseSequence + offset))) - offset;
+            long oldest = Math.Max(0, highest - packets.Length + 1);
+            int index = (int)(Math.Max(oldest, number) % packets.Length);
             uint arrival = report.ReferenceTime << 8;
             foreach (RtcpTransportStatus status in report)
             {
                 arrival = unchecked(arrival + (uint)status.DeltaTicks.GetValueOrDefault());
                 long current = number++;
-                if (current <= highest - packets.Length || current > highest)
+                if (current < oldest || current > highest)
                 {
                     continue;
                 }
-                ref RtpSentPacket item = ref packets[(int)(current % packets.Length)];
+                ref RtpSentPacket item = ref packets[index];
+                if (++index == packets.Length)
+                {
+                    index = 0;
+                }
                 if (item.Number != current || item.Bytes == 0 || item.SentTicks < lastReduction || item.SentTicks > lastFeedback)
                 {
                     continue;
