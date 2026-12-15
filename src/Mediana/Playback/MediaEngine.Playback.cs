@@ -70,10 +70,6 @@ namespace Mediana
                     sound = OpenPlaybackAudio(owner, audio, options.RightAudioStreamIndex, budget, token);
                 }
                 PlaybackSession session = new(this, owner, budget, pictures, sound, options);
-                if (options.Loop && !session.CanSeek)
-                {
-                    throw new NotSupportedException("Looping requires seekable playback tracks.");
-                }
                 token.ThrowIfCancellationRequested();
                 return session;
             }

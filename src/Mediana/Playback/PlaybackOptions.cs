@@ -14,7 +14,7 @@ namespace Mediana
         /// Requires indexed tracks at the same sample rate. Output is interleaved float32 stereo.</summary>
         public int? RightAudioStreamIndex { get; init; }
         public bool Loop { get; init; }
-        /// <summary>Extra audio queued ahead of the video clock within each pass. PCM timestamps are unchanged.</summary>
+        /// <summary>Positive values queue audio ahead. Negative values delay delivery. PCM timestamps are unchanged.</summary>
         public TimeSpan AudioLead { get; init; }
 
         internal void Validate()
@@ -24,7 +24,7 @@ namespace Mediana
             {
                 throw new ArgumentOutOfRangeException(nameof(RightAudioStreamIndex));
             }
-            ArgumentOutOfRangeException.ThrowIfLessThan(AudioLead, TimeSpan.Zero);
+            ArgumentOutOfRangeException.ThrowIfEqual(AudioLead, TimeSpan.MinValue);
         }
 
         internal static void ValidateSelection(bool video, bool audio, int? videoIndex, int? audioIndex)

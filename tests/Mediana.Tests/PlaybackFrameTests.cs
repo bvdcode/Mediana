@@ -2,24 +2,16 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Security.Cryptography;
-using Mediana.Codecs.Mp2;
-using Mediana.Codecs.Mpeg2;
-using Mediana.Containers.MpegTs;
 using Mediana.Core.Audio;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
+using static Mediana.Tests.PlaybackTestData;
 
 namespace Mediana.Tests
 {
     public class PlaybackFrameTests
     {
-        private static readonly MediaEngine engine = new MediaEngineBuilder()
-            .AddContainer(new MpegPsReaderFactory())
-            .AddVideoDecoder(new Mpeg1DecoderFactory())
-            .AddAudioDecoder(new Mp2DecoderFactory())
-            .Build();
-
         [Theory]
         [InlineData(PlaybackFrameSelection.AtOrAfter, 653, 17)]
         [InlineData(PlaybackFrameSelection.AtOrAfter, 420, 11)]
@@ -31,7 +23,7 @@ namespace Mediana.Tests
             PlaybackFrameSelection selection, int milliseconds, int picture)
         {
             await using TrackingRandomAccessSource source = await OpenSourceAsync();
-            await using PlaybackSession player = await engine.OpenPlaybackAsync(source);
+            await using PlaybackSession player = await Engine.OpenPlaybackAsync(source);
             List<(MediaTimestamp Start, string Hash)> frames = [];
             using MemoryStream pcm = new();
             await player.AdvanceAsync(TimeSpan.FromSeconds(2), Capture);
@@ -80,7 +72,7 @@ namespace Mediana.Tests
         public async Task RepeatedFrameSeeksUseTheSameIndexAndLeaveTheTailPlayable()
         {
             await using TrackingRandomAccessSource source = await OpenSourceAsync();
-            await using PlaybackSession player = await engine.OpenPlaybackAsync(source, new() { EnableAudio = false });
+            await using PlaybackSession player = await Engine.OpenPlaybackAsync(source, new() { EnableAudio = false });
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
                 await player.SeekFrameAsync(TimeSpan.Zero, (PlaybackFrameSelection)100));
             source.Reads.Clear();
@@ -108,7 +100,7 @@ namespace Mediana.Tests
         public async Task AudioOnlySelectionAndInvalidPositionsLeaveSessionUsable()
         {
             await using TrackingRandomAccessSource source = await OpenSourceAsync();
-            await using PlaybackSession player = await engine.OpenPlaybackAsync(source, new() { EnableVideo = false });
+            await using PlaybackSession player = await Engine.OpenPlaybackAsync(source, new() { EnableVideo = false });
             await Assert.ThrowsAsync<InvalidOperationException>(async () => await player.SeekFrameAsync(TimeSpan.Zero));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await player.SeekFrameAsync(TimeSpan.FromTicks(-1)));
             await player.AdvanceAsync(TimeSpan.Zero, Unexpected);
@@ -119,7 +111,7 @@ namespace Mediana.Tests
         public async Task CancelledSeekAndExhaustedReadBudgetsReleaseAllFrameLeases()
         {
             await using TrackingRandomAccessSource source = await OpenSourceAsync();
-            await using PlaybackSession player = await engine.OpenPlaybackAsync(source);
+            await using PlaybackSession player = await Engine.OpenPlaybackAsync(source);
             using CancellationTokenSource stop = new();
             source.AfterRead = stop.Cancel;
             await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
@@ -129,7 +121,7 @@ namespace Mediana.Tests
             await player.DisposeAsync();
             Assert.Equal(0, player.AllocatedBufferBytes);
 
-            await using PlaybackSession limited = await engine.OpenPlaybackAsync(source,
+            await using PlaybackSession limited = await Engine.OpenPlaybackAsync(source,
                 new() { EnableAudio = false }, new() { MaxFrameReads = 1 });
             using (VideoFrame? first = await limited.SeekFrameAsync(TimeSpan.Zero))
             {
@@ -139,14 +131,5 @@ namespace Mediana.Tests
             await limited.DisposeAsync();
             Assert.Equal(0, limited.AllocatedBufferBytes);
         }
-
-        private static ValueTask Unexpected(DecodedMediaFrame frame, CancellationToken token) =>
-            throw new InvalidOperationException("Unexpected frame.");
-
-        private static TimeSpan ToTime(MediaTimestamp time) =>
-            TimeSpan.FromTicks(time.Rescale(TimeBase.TimeSpanTicks, TimestampRounding.NearestEven).Value);
-
-        private static async Task<TrackingRandomAccessSource> OpenSourceAsync() =>
-            new(await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mpeg1Video", "ipb.mpg")), maxRead: 97);
     }
 }

@@ -118,7 +118,7 @@ namespace Mediana
 
         private void UpdateSelection()
         {
-            Duration = (video?.EndKnown ?? true) && (audio?.EndKnown ?? true) ? GetDuration() : null;
+            Duration = (video?.EndKnown ?? true) && (audio?.EndKnown ?? true) ? GetDuration(AudioLead) : null;
             HasEnded = Duration is TimeSpan length && Position >= length;
             faulted = false;
         }

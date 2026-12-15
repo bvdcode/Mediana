@@ -15,7 +15,6 @@ namespace Mediana
         private readonly MediaEngine engine;
         private readonly ContainerSession container;
         private readonly MediaReadBudget budget;
-        private readonly PlaybackOptions options;
         private PlaybackVideoTrack? video;
         private IPlaybackAudio? audio;
         private bool disposed;
@@ -30,12 +29,13 @@ namespace Mediana
             this.budget = budget;
             this.video = video;
             this.audio = audio;
-            this.options = options;
+            Loop = options.Loop;
+            AudioLead = options.AudioLead;
             Streams = container.Streams;
             if ((video is null || video.Start.HasValue) && (audio is null || audio.Start.HasValue))
             {
                 Origin = PlaybackClock.Earliest(video?.Start, audio?.Start);
-                Duration = GetDuration();
+                Duration = GetDuration(AudioLead);
             }
         }
 
@@ -78,21 +78,21 @@ namespace Mediana
             CancellationToken token)
         {
             await PrepareAsync(token).ConfigureAwait(false);
+            TimeSpan origin = Origin is MediaTimestamp time ? PlaybackClock.At(time) : TimeSpan.Zero;
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                TimeSpan origin = Origin is MediaTimestamp time ? PlaybackClock.At(time) : TimeSpan.Zero;
                 TimeSpan? videoDue = video?.Next - origin;
-                TimeSpan? audioDue = audio?.Next - origin - options.AudioLead;
+                TimeSpan? audioDue = audio?.Next - origin - AudioLead;
                 if (videoDue is null && audioDue is null)
                 {
-                    Duration = GetDuration();
+                    Duration = GetDuration(AudioLead);
                     if (target < Duration.Value)
                     {
                         Position = target;
                         return;
                     }
-                    if (!options.Loop || Duration.Value == TimeSpan.Zero)
+                    if (!Loop || Duration.Value == TimeSpan.Zero)
                     {
                         Position = Duration.Value;
                         HasEnded = true;
@@ -138,15 +138,6 @@ namespace Mediana
             if (video is not null) { await video.PrepareAsync(token).ConfigureAwait(false); }
             if (audio is not null) { await audio.PrepareAsync(token).ConfigureAwait(false); }
             Origin ??= PlaybackClock.Earliest(video?.Start, audio?.Start);
-        }
-
-        private TimeSpan GetDuration()
-        {
-            if (Origin is not MediaTimestamp origin) { return TimeSpan.Zero; }
-            MediaTimestamp end = origin;
-            if (audio?.End is MediaTimestamp a && a.CompareTo(end) > 0) { end = a; }
-            if (video?.End is MediaTimestamp v && v.CompareTo(end) > 0) { end = v; }
-            return PlaybackClock.At(end) - PlaybackClock.At(origin);
         }
 
         public async ValueTask DisposeAsync()
