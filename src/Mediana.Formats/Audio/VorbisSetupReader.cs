@@ -70,16 +70,7 @@ namespace Mediana.Formats.Audio
             else
             {
                 bool sparse = reader.Read(1) != 0;
-                for (uint entry = 0; entry < entries; entry++)
-                {
-                    if ((entry & 4095) == 0) { token.ThrowIfCancellationRequested(); }
-                    if (!sparse || reader.Read(1) != 0)
-                    {
-                        int length = (int)reader.Read(5) + 1;
-                        lengths[length]++;
-                        if (visitor is not null) { captured[(int)entry] = (byte)length; }
-                    }
-                }
+                ReadUnorderedLengths(ref reader, (int)entries, sparse, lengths, captured, token);
             }
             long available = 1;
             for (int length = 1; length <= 32; length++)
@@ -111,6 +102,56 @@ namespace Mediana.Formats.Audio
                     lookupValues[index] = (ushort)reader.Read(valueBits);
                 }
                 visitor.EndCodebook(token);
+            }
+        }
+
+        private static void ReadUnorderedLengths(ref VorbisBitReader reader, int entries, bool sparse,
+            scoped Span<uint> lengths, scoped Span<byte> captured, CancellationToken token)
+        {
+            const int bitsPerLength = 5;
+            const int mask = (1 << bitsPerLength) - 1;
+            int entry = 0;
+            while (entry < entries)
+            {
+                token.ThrowIfCancellationRequested();
+                int available = (int)Math.Min(32, reader.Remaining);
+                if (available == 0)
+                {
+                    throw new InvalidDataException("The Vorbis codebook lengths are truncated.");
+                }
+                reader.TryPeek(available, out uint bits);
+                int consumed = 0;
+                do
+                {
+                    if (sparse)
+                    {
+                        int absent = Math.Min(entries - entry, Math.Min(available - consumed,
+                            System.Numerics.BitOperations.TrailingZeroCount(bits)));
+                        entry += absent;
+                        consumed += absent;
+                        if (entry == entries || available - consumed <= bitsPerLength)
+                        {
+                            break;
+                        }
+                        bits >>= absent + 1;
+                        consumed++;
+                    }
+                    int length = (int)(bits & mask) + 1;
+                    lengths[length]++;
+                    if (!captured.IsEmpty)
+                    {
+                        captured[entry] = (byte)length;
+                    }
+                    entry++;
+                    bits >>= bitsPerLength;
+                    consumed += bitsPerLength;
+                }
+                while (entry < entries && available - consumed >= bitsPerLength);
+                if (consumed == 0 || consumed > available)
+                {
+                    throw new InvalidDataException("The Vorbis codebook lengths are truncated.");
+                }
+                reader.Skip(consumed);
             }
         }
 
