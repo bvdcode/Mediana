@@ -8,7 +8,7 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Mxf
 {
-    internal class MxfPictureIndex(PagedIndex<MxfPacket> packets, MxfTrackSource track)
+    internal class MxfPictureIndex(PagedIndex<MxfPacket> packets, MxfTrackSource track, MxfReadOptions options)
     {
         private readonly bool useTemporalOffsets = !track.Essence.IsIntra && !track.Essence.IsAvc;
         private long delay;
@@ -42,21 +42,23 @@ namespace Mediana.Containers.Mxf
             return ([], delay);
         }
 
-        private void Append(MxfExtent extent)
+        private void Append(MxfExtent extent, bool sequenceHeaderHint = false)
         {
             if (extent.Length is <= 0 or > int.MaxValue)
             {
                 throw new InvalidDataException("Invalid MXF picture length.");
             }
             long presentation = useTemporalOffsets ? -1 : packets.Count;
-            packets.Add(new(extent.Offset, (int)extent.Length, presentation, 1, track.Essence.IsIntra));
+            packets.Add(new(extent.Offset, (int)extent.Length, presentation, 1, track.Essence.IsIntra, sequenceHeaderHint));
             PayloadBytes = checked(PayloadBytes + extent.Length);
         }
 
         private void SplitClip(CancellationToken token)
         {
+            const byte sequenceHeaderFlag = 0x40;
             MxfExtent clip = track.Elements[0];
             long previous = -1;
+            bool sequenceHeader = false;
             foreach (MxfLocalSet segment in track.Indexes)
             {
                 token.ThrowIfCancellationRequested();
@@ -82,8 +84,12 @@ namespace Mediana.Containers.Mxf
                     {
                         throw new InvalidDataException("Invalid MXF clip edit unit offset.");
                     }
-                    if (previous >= 0) { Append(new(clip.Offset + previous, next - previous)); }
+                    if (previous >= 0)
+                    {
+                        Append(new(clip.Offset + previous, next - previous), sequenceHeader);
+                    }
                     previous = next;
+                    sequenceHeader = (entries[i + 2] & sequenceHeaderFlag) != 0;
                 }
             }
             if (previous == -1)
@@ -94,7 +100,10 @@ namespace Mediana.Containers.Mxf
                 }
                 previous = 0;
             }
-            if (previous < clip.Length) { Append(new(clip.Offset + previous, clip.Length - previous)); }
+            if (previous < clip.Length)
+            {
+                Append(new(clip.Offset + previous, clip.Length - previous), sequenceHeader);
+            }
         }
 
         private static ReadOnlySpan<byte> Entries(MxfLocalSet segment, out int stride)
@@ -161,6 +170,10 @@ namespace Mediana.Containers.Mxf
                     Append(extent);
                 }
                 MxfPacket packet = packets[packetIndex];
+                if (clip)
+                {
+                    await probe.PrepareClipAsync(packets, packetIndex, packet, options.CoalesceAvcHeaders, token).ConfigureAwait(false);
+                }
                 parameters.BeginPacket();
                 H264SliceTiming picture = await probe.ReadAsync(packet.Offset, packet.Length, packetIndex == 0, parameters, token).ConfigureAwait(false);
                 if (picture.IsField)

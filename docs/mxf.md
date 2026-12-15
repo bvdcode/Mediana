@@ -47,6 +47,25 @@ count when the index duration is zero. Areas without usable index
 coverage use sequential KLV header reads. An indexed lookup that points
 to another track or outside the edit unit raises `InvalidDataException`.
 
+### Clip-wrapped AVC
+
+The default OP-Atom reader requests a short prefix of each picture.
+The index's sequence header flag helps size the first read. Actual slice
+headers and parameter sets determine picture order and restart points.
+
+For high-latency sources, enable grouping when registering the reader.
+
+```csharp
+MxfReaderFactory reader = new(new MxfReadOptions { CoalesceAvcHeaders = true });
+```
+
+Each grouped read covers nearby prefixes and the intervening bytes in
+one window of up to 4 KiB. This reduces round trips but can transfer much
+of a tightly packed clip. Both modes extend reads within the current
+picture as needed for longer headers. OP1a and audio reads are unchanged.
+
+### Timing and packet access
+
 The video clock is the exact inverse edit rate. The audio
 clock counts samples, including variable sample counts at fractional video
 rates. The material timecode appears as the `mxf` / `timecode` text tag.

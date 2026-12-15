@@ -11,6 +11,18 @@ namespace Mediana.Containers.Mxf
     /// <summary>Opens indexed MXF OP1a and OP-Atom files with generic container essence.</summary>
     public class MxfReaderFactory : IContainerReaderFactory
     {
+        private readonly MxfReadOptions options;
+
+        public MxfReaderFactory() : this(new())
+        {
+        }
+
+        public MxfReaderFactory(MxfReadOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            this.options = options;
+        }
+
         public string ImplementationId => "mxf.managed";
         public int ProbeLength => 16;
         public bool CanRead(ReadOnlySpan<byte> prefix) => MxfDirectory.IsHeader(prefix);
@@ -39,7 +51,7 @@ namespace Mediana.Containers.Mxf
                     cancellationToken.ThrowIfCancellationRequested();
                     MxfTrack track = new(tracks.Count, item.Essence, allocator);
                     tracks.Add(track);
-                    streams.Add(await track.BuildAsync(random, item, directory.IsAtom, cancellationToken).ConfigureAwait(false));
+                    streams.Add(await track.BuildAsync(random, item, directory.IsAtom, options, cancellationToken).ConfigureAwait(false));
                     descriptions.Add(track.Describe(item.Declared));
                     declared = Longest(declared, item.Declared);
                     indexed = Longest(indexed, track.Duration);

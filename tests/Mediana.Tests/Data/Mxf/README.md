@@ -35,6 +35,15 @@ ffmpeg -v error -i parts.mxf -map 0 -c copy -f streamhash -hash sha256 -
 gzip -n parts.mxf
 ```
 
+The clip-wrapped AVC fixture contains three GOPs and 75 pictures. Its edit
+unit offsets and sequence header flags exercise sparse and grouped reads.
+
+```sh
+ffmpeg -f lavfi -i testsrc=size=64x48:rate=25:duration=3 -map 0:v -threads 1 -g 25 -bf 2 -sc_threshold 0 -pix_fmt yuv420p -fflags +bitexact -flags:v +bitexact -c:v libx264 -f mxf_opatom avc-atom.mxf
+ffmpeg -v error -i avc-atom.mxf -map 0 -c copy -f streamhash -hash sha256 -
+gzip -n avc-atom.mxf
+```
+
 The stereo playback fixture has two independent 48 kHz mono tracks. Each
 channel has a distinct ramp that can be checked at every sample after a seek.
 

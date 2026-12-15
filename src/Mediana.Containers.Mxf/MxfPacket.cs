@@ -3,5 +3,6 @@
 
 namespace Mediana.Containers.Mxf
 {
-    internal readonly record struct MxfPacket(long Offset, int Length, long Presentation, int Duration, bool Key);
+    internal readonly record struct MxfPacket(long Offset, int Length, long Presentation, int Duration,
+        bool Key, bool SequenceHeaderHint = false);
 }
