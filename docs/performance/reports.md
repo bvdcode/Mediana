@@ -34,6 +34,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| ADTS and M4A input, AAC-LC, HE-AAC and parametric stereo | ManagedCodecs 0.19.0 and earlier Mediana | [Full-file decoding, seek, memory and sample checks](results/2026-12-15-aac-files/README.md) |
 | MP3 encoding, two 30-second stereo inputs at 192 kbit/s | FFmpeg 6.1.1 with libmp3lame | [CPU, elapsed time, peak RSS, size and SNR](results/2026-12-01-mp3/README.md) |
 | AAC-LC encoding on ten audio inputs | 3GPP TS 26.410 reference AAC core | [Actual bitrate and decoded SNR](../aac-reference-comparison.md#numeric-results) |
 | ALAC encoding to M4A on FATE and FFmpeg Samples | FFmpeg 6.1.1 ALAC | [Exact PCM, payload sizes and complete process measurements](results/2026-12-10-alac-encode/README.md) |

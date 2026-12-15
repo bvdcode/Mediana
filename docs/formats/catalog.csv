@@ -57,7 +57,7 @@ mpeg1-elementary,Elementary streams and packet representations,MPEG-1 Video,ISO/
 mpeg2-elementary,Elementary streams and packet representations,MPEG-2 Video,H.262 elementary byte stream,framing,.m2v,B,mpeg-video,Recognizes the opening sequence and exposes forward-only byte fragments with no packet timestamps.
 ivf,Elementary streams and packet representations,IVF,Framed VP8/VP9/AV1 video,framing,.ivf,B,ivf,Forward-only version-zero input with native presentation timestamps and in-band AV1 sequence configuration. [API](../../src/Mediana.Containers.Ivf/README.md).
 vc3-elementary,Elementary streams and packet representations,VC-3,DNxHD and DNxHR coding units,framing,.vc3 .dnxhd .dnxhr,C,vc3,Forward-only pictures with profile-defined or explicit size and optional caller-provided frame rate. [API](../vc3.md).
-aac-adts,Elementary streams and packet representations,AAC,ADTS framing,framing,.aac .adts,A,mpeg-audio,Standalone single-block streaming reader; CRC verification and multiple-block separation remain open.
+aac-adts,Elementary streams and packet representations,AAC,ADTS framing,framing,.aac .adts,A,mpeg-audio,Indexed and sequential input with ID3 text and pictures. Transport packets retain one to four raw blocks and support CRC validation. Raw projection requires one block. [API](../adts-reading.md).
 aac-adif,Elementary streams and packet representations,AAC,ADIF framing,framing,.aac,C,mpeg-audio,
 aac-latm,Elementary streams and packet representations,AAC,LATM / LOAS framing,framing,.latm .loas,B,mpeg-audio,
 aac-asc,Elementary streams and packet representations,AAC,Raw access units / AudioSpecificConfig,framing,,A,mpeg-audio,Already used for MP4 AAC and AAC encoding; transport boundaries remain explicit.
@@ -285,8 +285,8 @@ aac-lc,MPEG audio,AAC,"Low Complexity, 1024/960-sample modes",audio-codec,,A,mpe
 aac-main,MPEG audio,AAC,Main object type,audio-codec,,C,mpeg-audio,
 aac-ssr,MPEG audio,AAC,Scalable Sample Rate,audio-codec,,C,mpeg-audio,
 aac-ltp,MPEG audio,AAC,Long Term Prediction,audio-codec,,C,mpeg-audio,
-heaac-v1,MPEG audio,HE-AAC,AAC-LC plus SBR,audio-codec,,A,mpeg-audio,
-heaac-v2,MPEG audio,HE-AAC v2,SBR plus Parametric Stereo,audio-codec,,A,mpeg-audio,
+heaac-v1,MPEG audio,HE-AAC,AAC-LC plus SBR,audio-codec,,A,mpeg-audio,Mono and stereo decoding with full-rate or single-rate synthesis and indexed recovery.
+heaac-v2,MPEG audio,HE-AAC v2,SBR plus Parametric Stereo,audio-codec,,A,mpeg-audio,Parametric stereo decoding with phase processing and 20 or 34 stereo bands.
 aac-ld,MPEG audio,AAC-LD,Low Delay,audio-codec,,B,mpeg-audio,
 aac-eld,MPEG audio,AAC-ELD,Enhanced Low Delay,audio-codec,,B,mpeg-audio,
 usac,MPEG audio,USAC / xHE-AAC,Unified speech and audio coding,audio-codec,,B,mpeg-audio,

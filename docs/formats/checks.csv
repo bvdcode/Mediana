@@ -115,7 +115,7 @@ ivf,read,partial,partial,partial,planned,partial,partial,../../src/Mediana.Conta
 ivf,write,planned,planned,planned,planned,planned,planned,
 vc3-elementary,read,partial,partial,partial,planned,planned,partial,../vc3.md;../../tests/Shared/Vc3TestInput.cs
 vc3-elementary,write,planned,planned,planned,planned,planned,planned,
-aac-adts,read,partial,partial,partial,planned,planned,planned,../adts-reading.md;../../tests/Mediana.Containers.Adts.Tests/AdtsReaderTests.cs;../../tests/Mediana.Containers.Adts.Tests/AdtsDecodeTests.cs
+aac-adts,read,partial,partial,partial,partial,partial,partial,../adts-reading.md;../../tests/Mediana.Containers.Adts.Tests/AdtsReaderTests.cs;../../tests/Mediana.Containers.Adts.Tests/AdtsDecodeTests.cs;../performance/results/2026-12-15-aac-files/README.md;../../tests/Mediana.Tests/AdtsMetadataTests.cs
 aac-adts,write,partial,partial,partial,planned,planned,planned,../architecture.md
 aac-adif,read,planned,planned,planned,planned,planned,planned,
 aac-adif,write,planned,planned,planned,planned,planned,planned,
@@ -565,7 +565,7 @@ mp3-mpeg2,decode,partial,partial,partial,planned,planned,planned,../../tests/Med
 mp3-mpeg2,encode,planned,planned,planned,planned,planned,planned,
 mp3-mpeg25,decode,partial,partial,partial,planned,planned,planned,../../tests/Mediana.Tests/Data/Mp3/README.md
 mp3-mpeg25,encode,planned,planned,planned,planned,planned,planned,
-aac-lc,decode,partial,partial,partial,partial,partial,planned,../../tests/Mediana.Tests/Data/Aac/README.md;../../tests/Mediana.Tests/Data/AacMultichannel/README.md;../performance/results/2026-11-06-expanded/README.md
+aac-lc,decode,partial,partial,partial,partial,partial,partial,../../tests/Mediana.Tests/Data/Aac/README.md;../../tests/Mediana.Tests/Data/AacMultichannel/README.md;../performance/results/2026-11-06-expanded/README.md;../performance/results/2026-12-15-aac-files/README.md
 aac-lc,encode,partial,partial,partial,planned,planned,planned,../aac-encoding.md
 aac-main,decode,planned,planned,planned,planned,planned,planned,
 aac-main,encode,planned,planned,planned,planned,planned,planned,
@@ -573,9 +573,9 @@ aac-ssr,decode,planned,planned,planned,planned,planned,planned,
 aac-ssr,encode,planned,planned,planned,planned,planned,planned,
 aac-ltp,decode,planned,planned,planned,planned,planned,planned,
 aac-ltp,encode,planned,planned,planned,planned,planned,planned,
-heaac-v1,decode,planned,planned,planned,planned,planned,planned,
+heaac-v1,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-15-aac-files/README.md;../../tests/Mediana.Tests/Data/AacSbr/README.md
 heaac-v1,encode,planned,planned,planned,planned,planned,planned,
-heaac-v2,decode,planned,planned,planned,planned,planned,planned,
+heaac-v2,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-15-aac-files/README.md;../../tests/Mediana.Tests/Data/AacPs/README.md
 heaac-v2,encode,planned,planned,planned,planned,planned,planned,
 aac-ld,decode,planned,planned,planned,planned,planned,planned,
 aac-ld,encode,planned,planned,planned,planned,planned,planned,
