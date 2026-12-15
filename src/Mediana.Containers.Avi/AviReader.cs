@@ -77,10 +77,15 @@ namespace Mediana.Containers.Avi
             EnsureReadable();
             cancellationToken.ThrowIfCancellationRequested();
             AviTrack track = Track(streamIndex);
-            AviPacketEntry entry = track.Packets[packetIndex];
+            return PacketTiming(track, track.Packets[packetIndex]);
+        }
+
+        private static ContainerPacketTiming PacketTiming(AviTrack track, in AviPacketEntry entry)
+        {
             MediaTimestamp time = DecodeTime(track, entry);
-            MediaTimestamp? presentation = entry.PresentationTime is long ticks ? new(ticks, track.PresentationClock) : null;
-            if (track.PresentsInPacketOrder) { presentation = time; }
+            MediaTimestamp? presentation = entry.PresentationTime is long ticks
+                ? new(ticks, track.PresentationClock)
+                : track.PresentsInPacketOrder ? time : null;
             return new(presentation, time, new(entry.Duration, track.Stream.TimeBase), entry.KeyFrame);
         }
 
@@ -92,7 +97,7 @@ namespace Mediana.Containers.Avi
             return DecodeTime(track, track.Packets[packetIndex]);
         }
 
-        private static MediaTimestamp DecodeTime(AviTrack track, AviPacketEntry entry) =>
+        private static MediaTimestamp DecodeTime(AviTrack track, in AviPacketEntry entry) =>
             new(checked(entry.Time - track.DecodeTimeLead), track.Stream.TimeBase);
 
         public MediaDuration? GetPresentationDuration(int streamIndex, long packetIndex, CancellationToken cancellationToken = default)
@@ -215,24 +220,24 @@ namespace Mediana.Containers.Avi
             {
                 await ValidatePacketExtentAsync(entry, cancellationToken).ConfigureAwait(false);
             }
-            using WritableMediaBuffer storage = allocator.Allocate(entry.Length);
+            using WritableMediaBuffer storage = allocator.AllocateForOverwrite(entry.Length);
             await ReadPacketBytesAsync(track, entry, 0, storage.Memory, cancellationToken).ConfigureAwait(false);
-            using MediaBuffer buffer = storage.Publish();
-            ContainerPacketTiming timing = GetPacketTiming(track.Stream.StreamIndex, packetIndex, cancellationToken);
-            return new(track.Stream.StreamIndex, buffer, timing.PresentationTime, timing.DecodeTime, timing.Duration, entry.KeyFrame);
+            cancellationToken.ThrowIfCancellationRequested();
+            ContainerPacketTiming timing = PacketTiming(track, entry);
+            return new(track.Stream.StreamIndex, storage, entry.Length, timing.PresentationTime, entry.KeyFrame,
+                timing.DecodeTime, timing.Duration);
         }
 
-        private async ValueTask ReadPacketBytesAsync(AviTrack track, AviPacketEntry entry, int offset, Memory<byte> target,
+        private ValueTask ReadPacketBytesAsync(AviTrack track, in AviPacketEntry entry, int offset, Memory<byte> target,
             CancellationToken cancellationToken)
         {
             if (entry.SourceChunkIndex is long index)
             {
                 AviPacketIndex chunks = track.AudioChunks ?? throw new InvalidOperationException("The AVI audio chunk index is missing.");
                 int start = checked((int)(entry.Offset - chunks[index].Offset) + offset);
-                await ReadAudioBytesAsync(chunks, index, start, target, cancellationToken).ConfigureAwait(false);
-                return;
+                return ReadAudioBytesAsync(chunks, index, start, target, cancellationToken);
             }
-            await source.ReadExactlyAtAsync(checked(entry.Offset + offset), target, cancellationToken).ConfigureAwait(false);
+            return source.ReadExactlyAtAsync(checked(entry.Offset + offset), target, cancellationToken);
         }
 
         private async ValueTask ValidatePacketExtentAsync(AviPacketEntry entry, CancellationToken cancellationToken)
