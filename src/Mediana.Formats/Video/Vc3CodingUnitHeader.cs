@@ -63,7 +63,7 @@ namespace Mediana.Formats.Video
             }
             FixedUnitBytes = (Version, VariableRate) switch
             {
-                (>= 5, _) => (int)declaredBytes,
+                ( >= 5, _) => (int)declaredBytes,
                 (_, true) => null,
                 _ => profile.GetFixedUnitSize(ColumnCount, RowCount, HasAlpha && !LosslessAlpha),
             };
