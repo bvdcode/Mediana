@@ -573,9 +573,9 @@ aac-ssr,decode,planned,planned,planned,planned,planned,planned,
 aac-ssr,encode,planned,planned,planned,planned,planned,planned,
 aac-ltp,decode,planned,planned,planned,planned,planned,planned,
 aac-ltp,encode,planned,planned,planned,planned,planned,planned,
-heaac-v1,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-15-aac-files/README.md;../../tests/Mediana.Tests/Data/AacSbr/README.md
+heaac-v1,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-15-aac-files/README.md;../../tests/Mediana.Tests/Data/AacSbr/README.md;../performance/results/2026-12-15-he-aac/README.md
 heaac-v1,encode,planned,planned,planned,planned,planned,planned,
-heaac-v2,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-15-aac-files/README.md;../../tests/Mediana.Tests/Data/AacPs/README.md
+heaac-v2,decode,partial,partial,partial,partial,partial,partial,../performance/results/2026-12-15-aac-files/README.md;../../tests/Mediana.Tests/Data/AacPs/README.md;../performance/results/2026-12-15-he-aac/README.md
 heaac-v2,encode,planned,planned,planned,planned,planned,planned,
 aac-ld,decode,planned,planned,planned,planned,planned,planned,
 aac-ld,encode,planned,planned,planned,planned,planned,planned,
