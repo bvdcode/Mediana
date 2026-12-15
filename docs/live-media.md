@@ -174,6 +174,55 @@ See [RFC 4585](https://www.rfc-editor.org/rfc/rfc4585),
 [RFC 4588](https://www.rfc-editor.org/rfc/rfc4588) and
 [RFC 5104](https://www.rfc-editor.org/rfc/rfc5104#section-4.3.1).
 
+## Transport-wide arrival feedback
+
+To report packet arrivals during RTSP reads, pass these options to
+`RtspReader.OpenAsync`. The history size counts transport sequence positions,
+including gaps. The allocator reserves storage when the first extension arrives.
+
+```csharp
+RtspReaderOptions options = new()
+{
+    Transport = RtspTransport.UnicastUdp,
+    TransportFeedback = new(historyPackets: 2048, interval: TimeSpan.FromMilliseconds(100))
+};
+```
+
+Reports require `RTP/AVPF`, `a=rtcp-fb` with `transport-cc` for the selected
+payload or wildcard, and a matching `a=extmap` allowing the server to send
+the extension. The original extension uses the configured interval.
+The `transport-wide-cc-02` extension triggers a report only when the sender
+requests one. Setting `SendReceiverReports = false` disables both modes.
+
+For direct RTP, share one `RtpTransportSequenceWriter` across all media and
+RTX writers on the same transport. Use the negotiated extension ID.
+
+```csharp
+RtpTransportSequenceWriter transport = new(extensionId, initialTransportSequence);
+RtpPacketWriter video = new(videoType, videoSource, initialVideoSequence) { Transport = transport };
+RtpPacketWriter repair = new(rtxType, repairSource, initialRepairSequence) { Transport = transport };
+```
+
+- With `-02`, set `video.NextFeedbackRequest = new(128, includeTimestamps: true)`
+  to request the last 128 positions through the next emitted media packet.
+  Reserve `video.HeaderBytes` before sizing the payload. RTX receives a fresh
+  transport sequence and clears the original feedback request.
+- Record packets in arrival order with `RtpTransportRecorder.Record` before
+  playout reordering. Use a common monotonic clock. Call `TryWriteFeedback`
+  until it returns false, immediately after a request in on-request mode.
+  Each call fits a complete report in the supplied span. Append it last
+  in a compound RTCP packet. `UnavailableCount` tracks history lost to eviction.
+- Use `RtcpPacket.TryGetTransportFeedback` on each RTCP packet. Pass
+  `includeTimestamps: false` for an untimed response. Iterate the borrowed
+  statuses while the datagram is alive. The 24-bit reference clock uses 64 ms
+  units. Add successive signed deltas in 250 µs units for received packets.
+  Bitrate selection remains under application control.
+
+This is [transport-wide feedback](https://www.ietf.org/archive/id/draft-holmer-rmcat-transport-wide-cc-extensions-01.html)
+(RTPFB format 15) with [RFC 8285](https://www.rfc-editor.org/rfc/rfc8285)
+header extensions and optional [WebRTC feedback requests](https://webrtc.googlesource.com/src/+/refs/heads/main/docs/native-code/rtp-hdrext/transport-wide-cc-02/README.md).
+[RFC 8888](https://www.rfc-editor.org/rfc/rfc8888) defines a separate format 11.
+
 ## Linear PCM over RTP and RTSP
 
 `RtspReader` accepts L16 over interleaved TCP and unicast UDP. Static RTP/AVP
