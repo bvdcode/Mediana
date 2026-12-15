@@ -139,6 +139,7 @@ ICC profiles and declared HDR characteristics do not become missing SDR metadata
 MPEG-TS and HLS stream copying express a source CICP description in every AVC SPS.
 `H264ColorDescriptionWriter` replaces the video signal fields and preserves all
 other RBSP syntax, including SAR, timing, HRD, chroma location and buffering.
+The TS writer accepts length-prefixed AVC and complete Annex B access units.
 The shared `AvcAnnexBConverter` prepares configuration SPS parameters once and
 substitutes the same bytes for known in-band SPS occurrences. Coded slices, PPS
 and auxiliary NAL payloads remain unchanged. Unknown parameter changes require

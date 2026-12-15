@@ -9,12 +9,9 @@ namespace Mediana.Codecs.Mp3
 {
     internal static class Mp3FrameDecoder
     {
-        public static void Decode(ReadOnlySpan<byte> packet, Mp3FrameHeader header, Mp3FrameInfo frame,
+        public static void Decode(ReadOnlySpan<byte> data, Mp3FrameHeader header, Mp3FrameInfo frame,
             Mp3DecoderWorkspace workspace, Span<float> output, CancellationToken cancellationToken)
         {
-            int offset = Mp3FrameHeader.HeaderBytes + (header.HasCrc ? 2 : 0) + header.SideInfoBytes;
-            ReadOnlySpan<byte> data = workspace.Reservoir.Assemble(packet[offset..], frame.MainDataBegin,
-                frame.MainDataBits, cancellationToken);
             Span<byte> scales = stackalloc byte[2 * Mp3ScaleFactors.Capacity];
             Span<byte> limits = stackalloc byte[Mp3ScaleFactors.Capacity];
             Span<int> quantized = stackalloc int[576];

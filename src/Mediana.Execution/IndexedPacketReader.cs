@@ -40,10 +40,14 @@ namespace Mediana.Execution
         public ContainerSeekPoint? FindSeekPoint(MediaTimestamp target, long beforePacketIndex, CancellationToken cancellationToken) =>
             source.FindSeekPoint(streamIndex, target, beforePacketIndex, cancellationToken);
 
+        private IIndexedPrerollReader Preroll => source as IIndexedPrerollReader
+            ?? throw new NotSupportedException("The indexed reader does not provide codec preroll positioning.");
+
+        public ContainerSeekPoint? FindPrerollOutput(MediaTimestamp target, CancellationToken cancellationToken) =>
+            Preroll.FindPrerollOutput(streamIndex, target, Count, cancellationToken);
+
         public ContainerSeekPoint GetPrerollStart(long outputPacketIndex, int minimumPrecedingPackets,
-            CancellationToken cancellationToken) => source is IIndexedPrerollReader preroll
-                ? preroll.GetPrerollStart(streamIndex, outputPacketIndex, minimumPrecedingPackets, cancellationToken)
-                : throw new NotSupportedException("The indexed reader does not provide codec preroll positioning.");
+            CancellationToken cancellationToken) => Preroll.GetPrerollStart(streamIndex, outputPacketIndex, minimumPrecedingPackets, cancellationToken);
 
         public async ValueTask<MediaPacket> ReadPacketAtAsync(long packetIndex, CancellationToken cancellationToken)
         {
