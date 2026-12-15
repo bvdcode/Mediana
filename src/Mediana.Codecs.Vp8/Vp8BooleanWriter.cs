@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.Vp8
 {
     internal class Vp8BooleanWriter(Vp8PartitionBuffer destination)
@@ -9,23 +12,33 @@ namespace Mediana.Codecs.Vp8
         private uint lower;
         private int remaining = 24;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void Write(bool value, int probability = 128)
         {
             uint split = 1 + (((range - 1) * (uint)probability) >> 8);
             if (value) { lower += split; range -= split; }
             else { range = split; }
-            while (range < 128)
+            int shift = BitOperations.LeadingZeroCount(range) - 24;
+            range <<= shift;
+            if (shift >= remaining)
             {
-                range <<= 1;
-                if ((lower & 0x80000000) != 0) { Carry(); }
-                lower <<= 1;
-                if (--remaining == 0)
-                {
-                    destination.Add((byte)(lower >> 24));
-                    lower &= 0x00ffffff;
-                    remaining = 8;
-                }
+                FlushByte(ref shift);
             }
+            lower <<= shift;
+            remaining -= shift;
+        }
+
+        private void FlushByte(ref int shift)
+        {
+            if ((lower >> (32 - remaining)) != 0)
+            {
+                Carry();
+            }
+            lower <<= remaining;
+            destination.Add((byte)(lower >> 24));
+            lower &= 0x00ffffff;
+            shift -= remaining;
+            remaining = 8;
         }
 
         internal void Literal(int value, int bits)

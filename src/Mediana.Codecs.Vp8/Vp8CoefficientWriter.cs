@@ -13,16 +13,43 @@ namespace Mediana.Codecs.Vp8
         internal static bool Write(Vp8BooleanWriter writer, ReadOnlySpan<short> coefficients, int plane, int context)
         {
             int first = plane == 0 ? 1 : 0;
+            if (coefficients[first..16].IndexOfAnyExcept((short)0) < 0)
+            {
+                int band = Vp8ProbabilityTables.Bands[first];
+                writer.Write(false, Vp8ProbabilityTables.Coefficients[((plane * 8 + band) * 3 + context) * 11]);
+                return false;
+            }
             int last = 15;
-            while (last >= first && coefficients[Vp8ProbabilityTables.Zigzag[last]] == 0) { last--; }
+            while (coefficients[Vp8ProbabilityTables.Zigzag[last]] == 0) { last--; }
             bool precedingZero = false;
             for (int position = first; position < 16; position++)
             {
                 ReadOnlySpan<byte> probabilities = Vp8ProbabilityTables.Coefficients.Slice(
                     ((plane * 8 + Vp8ProbabilityTables.Bands[position]) * 3 + context) * 11, 11);
-                if (position > last) { WriteToken(writer, 11, probabilities, false); break; }
+                if (!precedingZero)
+                {
+                    writer.Write(position <= last, probabilities[0]);
+                    if (position > last)
+                    {
+                        break;
+                    }
+                }
                 int value = coefficients[Vp8ProbabilityTables.Zigzag[position]];
+                precedingZero = value == 0;
+                writer.Write(!precedingZero, probabilities[1]);
+                if (precedingZero)
+                {
+                    context = 0;
+                    continue;
+                }
                 int magnitude = Math.Abs(value);
+                writer.Write(magnitude > 1, probabilities[2]);
+                if (magnitude == 1)
+                {
+                    writer.Write(value < 0);
+                    context = 1;
+                    continue;
+                }
                 int category = magnitude switch
                 {
                     <= 4 => magnitude,
@@ -34,7 +61,7 @@ namespace Mediana.Codecs.Vp8
                     <= 2114 => 10,
                     _ => throw new InvalidOperationException("VP8 coefficient exceeds its token range.")
                 };
-                WriteToken(writer, category, probabilities, precedingZero);
+                WriteToken(writer, category, probabilities);
                 if (category >= 5)
                 {
                     int extraCount = category == 10 ? 11 : category - 4;
@@ -46,17 +73,16 @@ namespace Mediana.Codecs.Vp8
                         writer.Write(((extra >> (extraCount - 1 - index)) & 1) != 0, ExtraProbabilities[start + index]);
                     }
                 }
-                if (value != 0) { writer.Write(value < 0); }
-                precedingZero = value == 0;
-                context = Math.Min(magnitude, 2);
+                writer.Write(value < 0);
+                context = 2;
             }
-            return last >= first;
+            return true;
         }
 
-        private static void WriteToken(Vp8BooleanWriter writer, int token, ReadOnlySpan<byte> probabilities, bool skipEnd)
+        private static void WriteToken(Vp8BooleanWriter writer, int token, ReadOnlySpan<byte> probabilities)
         {
-            int node = skipEnd ? 2 : 0;
-            int bits = Lengths[token] - (skipEnd ? 1 : 0);
+            int node = 6;
+            int bits = Lengths[token] - 3;
             for (int bit = bits - 1; bit >= 0; bit--)
             {
                 bool value = ((Codes[token] >> bit) & 1) != 0;
