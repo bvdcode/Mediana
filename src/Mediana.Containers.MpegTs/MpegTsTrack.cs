@@ -2,12 +2,10 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
-using Mediana.Formats;
 using Mediana.Core.Memory;
-
-using Mediana.Formats.Video;
-
+using Mediana.Formats;
 using Mediana.Formats.Audio;
+using Mediana.Formats.Video;
 
 namespace Mediana.Containers.MpegTs
 {

@@ -2,11 +2,10 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
-using Mediana.Formats;
 using Mediana.Core.Audio;
-
-using Mediana.Formats.Audio;
 using Mediana.Core.Timing;
+using Mediana.Formats;
+using Mediana.Formats.Audio;
 
 namespace Mediana.Streaming.Hls
 {

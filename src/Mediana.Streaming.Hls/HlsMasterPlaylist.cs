@@ -6,9 +6,9 @@ using System.Text;
 
 namespace Mediana.Streaming.Hls
 {
-    /// <summary>Formats AVC VOD variants with optional AAC-LC or MPEG-1/2 Layer III audio.
+    /// <summary>Formats AVC VOD variants with optional AAC-LC or MPEG-1/2 Layer II or III audio.
     /// External audio groups are combined with video-only playlists. The caller must provide matching timelines,
-    /// common target durations and measured metadata; this formatter does not read media playlists.</summary>
+    /// common target durations and complete transport rates; this formatter does not read media playlists.</summary>
     public static partial class HlsMasterPlaylist
     {
         public static string Create(IReadOnlyList<HlsVariant> variants, int maximumUriCharacters = int.MaxValue) =>

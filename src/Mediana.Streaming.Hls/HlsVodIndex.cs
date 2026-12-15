@@ -19,7 +19,9 @@ namespace Mediana.Streaming.Hls
             HlsVodSegment[] result = new HlsVodSegment[windows.Length];
             int videoIndex = options.VideoStreamIndex;
             EncodedStreamInfo source = reader.Streams.Single(item => item.StreamIndex == videoIndex);
-            EncodedStreamInfo[] streams = audio is null ? [source] : [source, audio];
+            MpegTsSizeEstimator? estimator = video is not null && !encodeAudio && reader is IIndexedPacketRangeReader
+                ? new(audio is null ? [source] : [source, audio], allocator, options.Transport, indexedSegment: true)
+                : null;
             long audioCount = audio is null ? 0 : reader.GetPacketCount(audio.StreamIndex);
             if (audio is not null && audioCount == 0) { throw new NotSupportedException("The selected audio track is empty."); }
             long nextAudio = 0;
@@ -33,7 +35,6 @@ namespace Mediana.Streaming.Hls
                 bool last = number + 1 == windows.Length;
                 IndexedPacketRange? videoPackets = null;
                 IndexedPacketRange? audioPackets = null;
-                MpegTsSizeEstimator? estimator = null;
                 MediaTimestamp? lastVideo = null;
                 MediaTimestamp boundary = window.End;
                 if (video is not null)
@@ -41,9 +42,9 @@ namespace Mediana.Streaming.Hls
                     Mp4AvcSegment group = video[number];
                     videoPackets = new(group.FirstSample, group.SampleCount);
                     boundary = group.DecodeEnd;
-                    if (!encodeAudio && reader is IIndexedPacketRangeReader ranges)
+                    if (estimator is not null && reader is IIndexedPacketRangeReader ranges)
                     {
-                        estimator = new(streams, allocator, options.Transport, indexedSegment: true, preceding);
+                        estimator.Reset(preceding);
                         for (int i = 0; i < group.SampleCount; i++)
                         {
                             int index = group.FirstSample + i;
@@ -80,12 +81,13 @@ namespace Mediana.Streaming.Hls
                             estimator.AddPacket(stream, bytes, dts);
                         }
                         previousAudio = dts;
-                        if (timing.Duration is MediaDuration duration)
+                        if (nextAudio == audioCount - 1 && timing.Duration is MediaDuration duration)
                         {
-                            TimeBase clock = HlsClock.Transport;
-                            long end = checked(dts.Rescale(clock, TimestampRounding.NearestEven).Value +
-                                new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(clock, TimestampRounding.NearestEven).Value);
-                            audioEnd = new(end, clock);
+                            MediaTimestamp origin = dts.AlignToTickRate(duration.TimeBase.Denominator);
+                            long ticks = new MediaTimestamp(duration.Value, duration.TimeBase)
+                                .Rescale(origin.TimeBase, TimestampRounding.TowardZero).Value;
+                            MediaTimestamp end = new(checked(origin.Value + ticks), origin.TimeBase);
+                            audioEnd = end.Rescale(HlsClock.Transport, TimestampRounding.NearestEven);
                         }
                         nextAudio++;
                     }

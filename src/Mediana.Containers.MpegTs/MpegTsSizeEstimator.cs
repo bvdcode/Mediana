@@ -29,14 +29,21 @@ namespace Mediana.Containers.MpegTs
             tracks = MpegTsWriter.CreateTracks(streams, allocator, options ?? new());
             packets = new long[tracks.Length];
             this.indexedSegment = indexedSegment;
-            if (precedingTimeline is not null)
+            if (precedingTimeline is not null) { Reset(precedingTimeline); }
+        }
+
+        /// <summary>Start an independent estimate with the same program, reusing parsed track configuration.</summary>
+        public void Reset(MpegTsSegmentTimeline? precedingTimeline = null)
+        {
+            if (precedingTimeline is not null && !indexedSegment)
             {
-                if (!indexedSegment)
-                {
-                    throw new ArgumentException("Only indexed segments can bridge a preceding clock.", nameof(precedingTimeline));
-                }
-                earliest = Ticks(precedingTimeline.LastClockDecodeTime);
+                throw new ArgumentException("Only indexed segments can bridge a preceding clock.", nameof(precedingTimeline));
             }
+            earliest = precedingTimeline is null ? long.MaxValue : Ticks(precedingTimeline.LastClockDecodeTime);
+            latest = long.MinValue;
+            videoPackets = 0;
+            unknown = false;
+            Array.Clear(packets);
         }
 
         public void AddPacket(int streamIndex, int? payloadBytes, MediaTimestamp? decodeTime)

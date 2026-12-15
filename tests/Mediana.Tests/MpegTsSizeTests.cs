@@ -48,6 +48,11 @@ namespace Mediana.Tests
             estimate.AddPacket(3, null, new(7000, clock));
             Assert.False(estimate.Estimate().GuaranteesFit(long.MaxValue));
             Assert.Null(estimate.Estimate().MaximumBytes);
+            estimate.Reset();
+            estimate.AddPacket(3, 384, new(0, clock));
+            MpegTsSizeEstimator fresh = new([stream], allocator, indexedSegment: indexed);
+            fresh.AddPacket(3, 384, new(0, clock));
+            Assert.Equal(fresh.Estimate(), estimate.Estimate());
             Assert.Equal(0, allocator.AllocatedBytes);
         }
     }
