@@ -100,15 +100,7 @@ namespace Mediana.Containers.Avi
             ArgumentOutOfRangeException.ThrowIfNegative(beforePacketIndex);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(beforePacketIndex, track.Packets.Count);
             target.TimeBase.Validate();
-            long low = 0;
-            long high = beforePacketIndex;
-            while (low < high)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                long middle = low + (high - low) / 2;
-                if (new MediaTimestamp(track.Packets[middle].Time, track.Stream.TimeBase).CompareTo(target) <= 0) { low = middle + 1; }
-                else { high = middle; }
-            }
+            long low = FindDecodeOrderUpperBound(track, target, beforePacketIndex, cancellationToken);
             ContainerSeekPoint? result = null;
             for (long index = low - 1; index >= 0; index--)
             {
@@ -136,6 +128,27 @@ namespace Mediana.Containers.Avi
                 return new(streamIndex, 0, PresentationTime(track, track.Packets[0]));
             }
             return result;
+        }
+
+        private static long FindDecodeOrderUpperBound(AviTrack track, MediaTimestamp target, long beforePacketIndex,
+            CancellationToken cancellationToken)
+        {
+            long low = 0;
+            long high = beforePacketIndex;
+            while (low < high)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                long middle = low + (high - low) / 2;
+                if (new MediaTimestamp(track.Packets[middle].Time, track.Stream.TimeBase).CompareTo(target) <= 0)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+            return low;
         }
 
         private static MediaTimestamp PresentationTime(AviTrack track, AviPacketEntry entry) =>

@@ -19,7 +19,7 @@ namespace Mediana.Execution
             {
                 throw new InvalidOperationException("The decoder returned a negative preroll requirement.");
             }
-            ContainerSeekPoint output = indexed.FindSeekPoint(target, indexed.Count, cancellationToken)
+            ContainerSeekPoint output = indexed.FindPrerollOutput(target, cancellationToken)
                 ?? throw new NotSupportedException("No packet is available for the requested seek.");
             if (output.StreamIndex != streamIndex || output.PacketIndex < 0 || output.PacketIndex >= indexed.Count ||
                 (output.PacketIndex != 0 && output.PresentationTime.CompareTo(target) > 0))

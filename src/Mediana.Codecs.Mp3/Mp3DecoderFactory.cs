@@ -48,7 +48,7 @@ namespace Mediana.Codecs.Mp3
         }
 
         /// <summary>Calls must not overlap. Failure or cancellation requires reset or disposal.
-        /// Reset clears the bit reservoir and synthesis history; resume from the beginning for continuous output.</summary>
+        /// Indexed seeks use <see cref="IPacketPrerollDecoder"/> to restore the bit reservoir and synthesis history.</summary>
         public IMediaCodec<MediaPacket, AudioFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)
         {
             ArgumentNullException.ThrowIfNull(allocator);

@@ -10,16 +10,19 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Mp3
 {
-    internal class Mp3Decoder : IMediaCodec<MediaPacket, AudioFrame>
+    internal class Mp3Decoder : IMediaCodec<MediaPacket, AudioFrame>, IPacketPrerollDecoder
     {
         private readonly int streamIndex;
         private readonly Mp3FrameHeader configuration;
         private readonly MediaBufferAllocator allocator;
         private readonly int maxFrameBytes;
         private readonly AudioFormat format;
+        private readonly int synthesisWarmupPackets;
         private Mp3DecoderWorkspace? workspace;
         private AudioFrame? pending;
         private readonly Mp3FrameInfo frameInfo = new();
+        private long prerollRemaining;
+        private bool startsAtStreamBeginning = true;
         private bool completed;
         private bool disposed;
         private bool faulted;
@@ -37,7 +40,20 @@ namespace Mediana.Codecs.Mp3
                 _ => throw new NotSupportedException("The MP3 channel layout is not supported.")
             };
             format = new AudioFormat(configuration.SampleRate, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, channels);
+            (int warmupPackets, int minimumBitRate) = configuration.Version switch
+            {
+                MpegAudioVersion.Mpeg1 => (1, 32000),
+                MpegAudioVersion.Mpeg2 or MpegAudioVersion.Mpeg25 => (2, 8000),
+                _ => throw new ArgumentOutOfRangeException(nameof(configuration))
+            };
+            synthesisWarmupPackets = warmupPackets;
+            Mp3FrameHeader minimumFrame = Mp3FrameHeader.Create(configuration.SampleRate, configuration.ChannelCount, minimumBitRate);
+            int minimumSlots = minimumFrame.FrameBytes - Mp3FrameHeader.HeaderBytes - minimumFrame.SideInfoBytes - sizeof(ushort);
+            int maximumReservoir = Mp3BitReservoir.GetMaximumBackBytes(configuration.Version);
+            RequiredPrerollPackets = (maximumReservoir + minimumSlots - 1) / minimumSlots + synthesisWarmupPackets;
         }
+
+        public int RequiredPrerollPackets { get; }
 
         public CodecInputStatus TrySend(MediaPacket input, CancellationToken cancellationToken = default)
         {
@@ -64,18 +80,37 @@ namespace Mediana.Codecs.Mp3
                 {
                     throw new NotSupportedException("The MP3 packet exceeds the configured frame limit.");
                 }
-                Mp3FrameHeader header = frameInfo.Read(input.Data.Span);
+                ReadOnlySpan<byte> packet = input.Data.Span;
+                Mp3FrameHeader header = frameInfo.Read(packet);
                 if (header.Version != configuration.Version || header.SampleRate != configuration.SampleRate
                     || header.ChannelCount != configuration.ChannelCount || header.Emphasis != 0)
                 {
                     throw new NotSupportedException("MP3 format changes or de-emphasis are not supported.");
                 }
-                workspace ??= new Mp3DecoderWorkspace(allocator, configuration, maxFrameBytes);
-                using WritableMediaBuffer writable = allocator.Allocate(format.GetBufferSize(header.SamplesPerFrame));
-                Span<float> output = MemoryMarshal.Cast<byte, float>(writable.Memory.Span);
-                Mp3FrameDecoder.Decode(input.Data.Span, header, frameInfo, workspace, output, cancellationToken);
+                workspace ??= new Mp3DecoderWorkspace(allocator, configuration, maxFrameBytes, startsAtStreamBeginning);
+                int offset = Mp3FrameHeader.HeaderBytes + (header.HasCrc ? sizeof(ushort) : 0) + header.SideInfoBytes;
+                ReadOnlySpan<byte> slots = packet[offset..];
+                int padding = GetPadding(input, header.SamplesPerFrame);
+                if (prerollRemaining > synthesisWarmupPackets)
+                {
+                    workspace.Reservoir.Prime(slots, frameInfo.MainDataBegin, frameInfo.MainDataBits, cancellationToken);
+                }
+                else
+                {
+                    using WritableMediaBuffer writable = allocator.Allocate(format.GetBufferSize(header.SamplesPerFrame));
+                    ReadOnlySpan<byte> data = workspace.Reservoir.Assemble(slots, frameInfo.MainDataBegin, frameInfo.MainDataBits, cancellationToken);
+                    Span<float> output = MemoryMarshal.Cast<byte, float>(writable.Span);
+                    Mp3FrameDecoder.Decode(data, header, frameInfo, workspace, output, cancellationToken);
+                    if (prerollRemaining == 0)
+                    {
+                        pending = CreateFrame(input, writable, header, padding);
+                    }
+                }
                 cancellationToken.ThrowIfCancellationRequested();
-                pending = CreateFrame(input, writable, header);
+                if (prerollRemaining > 0)
+                {
+                    prerollRemaining--;
+                }
                 succeeded = true;
                 return CodecInputStatus.Accepted;
             }
@@ -88,14 +123,19 @@ namespace Mediana.Codecs.Mp3
             }
         }
 
-        private AudioFrame? CreateFrame(MediaPacket input, WritableMediaBuffer writable, Mp3FrameHeader header)
+        private static int GetPadding(MediaPacket input, int samples)
         {
             int padding = input.TryGetSideData(AudioPacketPadding.Kind, out MediaPacketSideDataView sideData)
                 ? AudioPacketPadding.Read(sideData).Samples : 0;
-            if (padding < -header.SamplesPerFrame || padding > header.SamplesPerFrame)
+            if (padding < -samples || padding > samples)
             {
                 throw new InvalidDataException("MP3 packet padding exceeds its decoded sample count.");
             }
+            return padding;
+        }
+
+        private AudioFrame? CreateFrame(MediaPacket input, WritableMediaBuffer writable, Mp3FrameHeader header, int padding)
+        {
             int count = header.SamplesPerFrame - Math.Abs(padding);
             if (count == 0)
             {
@@ -138,6 +178,11 @@ namespace Mediana.Codecs.Mp3
         public void CompleteInput()
         {
             EnsureUsable();
+            if (prerollRemaining != 0)
+            {
+                Fault();
+                throw new InvalidDataException("The MP3 stream ends before completing seek preroll.");
+            }
             completed = true;
             workspace?.Dispose();
             workspace = null;
@@ -152,6 +197,21 @@ namespace Mediana.Codecs.Mp3
             workspace = null;
             completed = false;
             faulted = false;
+            prerollRemaining = 0;
+            startsAtStreamBeginning = true;
+        }
+
+        public void ResetForPreroll(long packetCount, bool startsAtStreamBeginning)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(packetCount);
+            if (!startsAtStreamBeginning)
+            {
+                ArgumentOutOfRangeException.ThrowIfLessThan(packetCount, RequiredPrerollPackets);
+            }
+            Reset();
+            this.startsAtStreamBeginning = startsAtStreamBeginning;
+            prerollRemaining = packetCount;
         }
 
         private void Fault()

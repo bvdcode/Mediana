@@ -15,14 +15,14 @@ namespace Mediana.Codecs.Mp3
         private readonly WritableMediaBuffer storage;
         private readonly int channels;
 
-        public Mp3DecoderWorkspace(MediaBufferAllocator allocator, Mp3FrameHeader header, int maxFrameBytes)
+        public Mp3DecoderWorkspace(MediaBufferAllocator allocator, Mp3FrameHeader header, int maxFrameBytes, bool startsAtStreamBeginning)
         {
             channels = header.ChannelCount;
             storage = allocator.Allocate(channels * ChannelBytes + 576 * sizeof(double));
             bool succeeded = false;
             try
             {
-                Reservoir = new Mp3BitReservoir(allocator, header.Version, maxFrameBytes);
+                Reservoir = new Mp3BitReservoir(allocator, header.Version, maxFrameBytes, startsAtStreamBeginning);
                 storage.Memory.Span.Clear();
                 succeeded = true;
             }
