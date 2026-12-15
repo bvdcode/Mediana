@@ -41,7 +41,13 @@ namespace Mediana.Execution
             MediaDuration? codedDuration = null;
             if (firstPacket == 0 && packetCount == count) { codedDuration = original.CodedDuration; }
             Stream = new(outputStreamIndex, original.Kind, original.CodecId, original.Format, original.TimeBase,
-                original.Configuration.Span, original.DisplayMatrix, codedDuration, original.ColorDescription, original.AspectRatioDescription);
+                original.Configuration.Span, original.DisplayMatrix, codedDuration, original.ColorDescription, original.AspectRatioDescription)
+            {
+                VideoFormat = original.VideoFormat,
+                VideoDimensions = original.VideoDimensions,
+                CodecFourCc = original.CodecFourCc,
+                PresentationOrigin = original.PresentationOrigin
+            };
             this.inputStreamIndex = inputStreamIndex;
             this.budget = budget;
             position = firstPacket;
@@ -65,8 +71,7 @@ namespace Mediana.Execution
                 using MediaPacket packet = await packets.ReadPacketAtAsync(position, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (packet.StreamIndex != inputStreamIndex) { throw new InvalidDataException("The indexed packet changed its stream identity."); }
-                using Mediana.Core.Memory.MediaBuffer data = packet.RetainData();
-                MediaPacket result = new(Stream.StreamIndex, data, packet.PresentationTime, packet.DecodeTime, packet.Duration, packet.IsKeyFrame);
+                MediaPacket result = packet.RetainForStream(Stream.StreamIndex);
                 position++;
                 success = true;
                 return result;

@@ -119,6 +119,9 @@ namespace Mediana.Containers.Matroska
                 colorDescription: !native && track.Video?.Colour is MatroskaColourSettings colour ? new MatroskaColorDescription(colour) : null,
                 aspectRatioDescription: aspectRatio)
             {
+                VideoDimensions = kind == MediaKind.Video && track.Video is
+                    { PixelWidth: > 0 and <= int.MaxValue, PixelHeight: > 0 and <= int.MaxValue } video
+                    ? new((int)video.PixelWidth, (int)video.PixelHeight) : null,
                 CodecFourCc = fourCc
             };
         }

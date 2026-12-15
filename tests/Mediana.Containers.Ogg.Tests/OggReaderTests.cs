@@ -4,6 +4,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 
@@ -33,6 +34,12 @@ namespace Mediana.Containers.Ogg.Tests
                 using (MediaPacket last = await reader.ReadPacketAtAsync(0, count - 1))
                 {
                     Assert.Equal(timing.RootElement[count - 1].GetProperty("pts").GetInt64(), last.PresentationTime!.Value.Value);
+                    using MediaPacket copy = last.RetainForStream(5);
+                    last.Dispose();
+                    Assert.Equal(5, copy.StreamIndex);
+                    Assert.True(copy.TryGetSideData(AudioPacketPadding.Kind, out MediaPacketSideDataView padding));
+                    long shown = reader.GetPresentationDuration(0, count - 1)!.Value.Value;
+                    Assert.Equal(copy.Duration!.Value.Value - shown, AudioPacketPadding.Read(padding).Samples);
                 }
                 long cached = source.BytesRead;
                 using (MediaPacket repeated = await reader.ReadPacketAtAsync(0, count - 1)) { Assert.NotEmpty(repeated.Data.ToArray()); }
@@ -54,6 +61,8 @@ namespace Mediana.Containers.Ogg.Tests
                     Assert.Equal(timing.RootElement[index].GetProperty("pts").GetInt64(), packet.PresentationTime!.Value.Value);
                     Assert.Equal(packet.PresentationTime, packet.DecodeTime);
                     long presentation = reader.GetPresentationDuration(0, index)!.Value.Value;
+                    if (index == 0) { Assert.Equal(0, packet.SideDataCount); }
+                    if (index == count - 1) { Assert.Equal(1, packet.SideDataCount); }
                     if (index > 0 || name == "opus-stereo")
                     {
                         Assert.Equal(timing.RootElement[index].GetProperty("duration").GetInt64(), presentation);

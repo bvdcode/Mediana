@@ -99,7 +99,12 @@ namespace Mediana.Core
             value = default;
             return false;
         }
-        public MediaPacket Retain() => new(StreamIndex, buffer, PresentationTime, DecodeTime, Duration, IsKeyFrame, sideData);
+        public MediaPacket Retain() => RetainForStream(StreamIndex);
+
+        /// <summary>Remaps a packet without copying the payload or losing its side data. The returned lease is independent.</summary>
+        public MediaPacket RetainForStream(int streamIndex) =>
+            new(streamIndex, buffer, PresentationTime, DecodeTime, Duration, IsKeyFrame, sideData);
+
         /// <summary>Retains the same immutable payload and timestamps with an explicit duration, including unknown.
         /// The original packet remains independently owned and unchanged.</summary>
         public MediaPacket RetainWithDuration(MediaDuration? duration) =>

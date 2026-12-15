@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
@@ -203,7 +204,7 @@ namespace Mediana.Containers.Ogg
                     }
                 }
                 if (selected is null) { return null; }
-                MediaPacket packet = await ReadCoreAsync(selected, best, cancellationToken).ConfigureAwait(false);
+                MediaPacket packet = await ReadCoreAsync(selected, selected.NextPacket, best, cancellationToken).ConfigureAwait(false);
                 selected.NextPacket++;
                 return packet;
             }
@@ -217,16 +218,20 @@ namespace Mediana.Containers.Ogg
             try
             {
                 OggTrack track = Track(streamIndex);
-                return await ReadCoreAsync(track, track.Index[packetIndex], cancellationToken).ConfigureAwait(false);
+                return await ReadCoreAsync(track, packetIndex, track.Index[packetIndex], cancellationToken).ConfigureAwait(false);
             }
             finally { Exit(); }
         }
 
-        private async ValueTask<MediaPacket> ReadCoreAsync(OggTrack track, OggIndexedPacket entry, CancellationToken token)
+        private async ValueTask<MediaPacket> ReadCoreAsync(OggTrack track, long packetIndex, OggIndexedPacket entry, CancellationToken token)
         {
             using MediaBuffer data = await OggPacketAccess.ReadAsync(pages, track, entry, allocator, token).ConfigureAwait(false);
             MediaTimestamp timestamp = new(entry.Timestamp, track.Clock);
-            return new(track.StreamIndex, data, timestamp, timestamp, new(entry.Samples, track.Clock), IsKeyFrame(track, entry));
+            bool preroll = packetIndex == 0 && track is OggAudioTrack { FirstPacketIsPreroll: true };
+            using MediaPacketSideData? padding = !preroll && track is OggAudioTrack && entry.PresentationSamples < entry.Samples
+                ? new AudioPacketPadding(entry.Samples - entry.PresentationSamples).CreateSideData(allocator) : null;
+            return new(track.StreamIndex, data, timestamp, timestamp, new(entry.Samples, track.Clock), IsKeyFrame(track, entry),
+                padding is null ? null : [padding]);
         }
 
         private OggTrack Track(int index)
