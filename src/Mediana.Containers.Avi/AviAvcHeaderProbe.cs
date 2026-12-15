@@ -22,7 +22,8 @@ namespace Mediana.Containers.Avi
             if (!Contains(start, prefixLength))
             {
                 int length = coalesceHeaders
-                    ? WindowLength(packets, packetIndex, start, prefixLength, token)
+                    ? PacketReadWindow.Measure(packets, packetIndex, start, prefixLength, ReadAheadBytes,
+                        static next => checked(next.Offset + PrefixLength(next)), token)
                     : prefixLength;
                 await ReadWindowAsync(start, length, token).ConfigureAwait(false);
             }
@@ -32,26 +33,6 @@ namespace Mediana.Containers.Avi
             {
                 throw new InvalidDataException("The AVI AVC index disagrees with its data chunk.");
             }
-        }
-
-        private static int WindowLength(AviPacketIndex packets, long index, long start,
-            int prefixLength, CancellationToken token)
-        {
-            long length = prefixLength;
-            for (long next = index + 1; next < packets.Count; next++)
-            {
-                token.ThrowIfCancellationRequested();
-                AviPacketEntry entry = packets[next];
-                long distance = entry.Offset - start;
-                int prefix = PrefixLength(entry);
-                if (distance > ReadAheadBytes - prefix)
-                {
-                    break;
-                }
-                // Coalesce nearby headers only while the entire span fits a single small read.
-                length = distance + prefix;
-            }
-            return (int)length;
         }
     }
 }
