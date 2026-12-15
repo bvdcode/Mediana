@@ -124,7 +124,17 @@ namespace Mediana.Tests
             using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             CertificateRequest request = new("CN=Camera", key, HashAlgorithmName.SHA256);
             DateTimeOffset now = DateTimeOffset.UtcNow;
-            return request.CreateSelfSigned(now.AddMinutes(-1), now.AddMinutes(10));
+            using X509Certificate2 certificate = request.CreateSelfSigned(now.AddMinutes(-1), now.AddMinutes(10));
+            // Schannel needs a server key in the platform key store for the TLS handshake.
+            byte[] pkcs12 = certificate.Export(X509ContentType.Pkcs12);
+            try
+            {
+                return X509CertificateLoader.LoadPkcs12(pkcs12, null);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(pkcs12);
+            }
         }
     }
 }
