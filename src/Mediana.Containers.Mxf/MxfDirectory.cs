@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Buffers.Binary;
 using Mediana.Core.Memory;
 using Mediana.IO;
 
@@ -9,159 +8,146 @@ namespace Mediana.Containers.Mxf
 {
     internal class MxfDirectory(IRandomAccessByteSource source, MediaBufferAllocator allocator) : IDisposable
     {
-        private const int TypicalKlvHeaderBytes = 20;
         private const int MetadataReadAhead = 64 * 1024;
-        private const ulong Partition = 0x060e2b3402050100;
-        private const ulong LocalSet = 0x060e2b3402530100;
-        private const ulong Essence = 0x060e2b3401020100;
         private readonly Dictionary<(uint Body, uint Number), PagedIndex<MxfExtent>> elements = [];
         private readonly Dictionary<Guid, MxfLocalSet> sets = [];
         private readonly List<MxfLocalSet> indexes = [];
         private readonly HashSet<ushort> tags = [];
-        private ReadOnlyMemory<byte> window;
-        private long windowStart;
         private readonly List<WritableMediaBuffer> storage = [];
 
         internal bool IsAtom { get; private set; }
 
         internal static bool IsHeader(ReadOnlySpan<byte> prefix) =>
-            prefix.Length >= 16 && Registry(prefix) == Partition &&
-            BinaryPrimitives.ReadUInt32BigEndian(prefix[8..]) == 0x0d010201 &&
-            prefix[12] == 1 && prefix[13] == 2 && prefix[14] is >= 1 and <= 4 && prefix[15] == 0;
-
-        private static ulong Registry(ReadOnlySpan<byte> key) =>
-            BinaryPrimitives.ReadUInt64BigEndian(key) & 0xffffffffffffff00;
+            prefix.Length >= 16 && MxfKlvHeader.ReadKey(prefix).IsHeader;
 
         internal async ValueTask ScanAsync(long length, CancellationToken token)
         {
-            using WritableMediaBuffer scratch = allocator.Allocate(80);
-            Memory<byte> header = scratch.Memory;
-            uint body = 0;
-            ulong headerBytes = 0;
+            using WritableMediaBuffer scratch = allocator.Allocate(MxfPartitionPack.PrefixBytes);
+            MxfKlvReader reader = new(source, scratch.Memory);
+            MxfPartitionPack partition = default;
+            uint index = 0;
+            MxfIndexedBody? indexed = null;
             bool acceptMetadata = true;
             bool closed = false;
             for (long position = 0; position < length;)
             {
                 token.ThrowIfCancellationRequested();
-                long start = position;
-                MxfKlvHeader klv = await ReadHeaderAsync(position, length, header, token).ConfigureAwait(false);
-                (ulong registry, uint category, uint item, position, ulong size) = klv;
-                if (registry == Partition && category == 0x0d010201 &&
-                    (item & 0xffff00ff) is 0x01020000 or 0x01030000 or 0x01040000)
+                MxfKlvHeader klv = await reader.ReadHeaderAsync(position, length, token).ConfigureAwait(false);
+                if (index != 0 && klv.IsContainerItem)
                 {
-                    if (size < 80)
+                    indexed = MxfIndexedBody.Create(Indexes(partition.Body, index).ToArray(), position, length);
+                    index = 0;
+                }
+                if (klv.IsPartition)
+                {
+                    indexed = null;
+                    index = 0;
+                    partition = await reader.ReadPartitionAsync(klv, token).ConfigureAwait(false);
+                    if (klv.IsHeader)
                     {
-                        throw new InvalidDataException("Incomplete MXF partition pack.");
-                    }
-                    await source.ReadExactlyAtAsync(position, header, token).ConfigureAwait(false);
-                    body = BinaryPrimitives.ReadUInt32BigEndian(header.Span[60..]);
-                    if ((item >> 16) == 0x0102)
-                    {
-                        IsAtom = header.Span[76] == 0x10;
-                        if (!IsAtom && (header.Span[76] != 1 || header.Span[77] != 1))
+                        IsAtom = partition.IsAtom;
+                        if (!IsAtom && !partition.IsOp1a)
                         {
                             throw new NotSupportedException("Expected MXF OP1a or OP-Atom.");
                         }
                     }
-                    bool isClosed = (byte)(item >> 8) is 2 or 4;
-                    acceptMetadata = !closed || isClosed;
-                    headerBytes = BinaryPrimitives.ReadUInt64BigEndian(header.Span[32..]);
-                    closed |= isClosed && headerBytes != 0;
+                    acceptMetadata = !closed || klv.IsClosed;
+                    closed |= klv.IsClosed && partition.HeaderBytes != 0;
+                    if (!IsAtom && klv.IsBody && klv.IsClosed && partition.HasBodyStart && partition.HeaderBytes == 0 &&
+                        partition.HasIndexFooter(klv.End, length))
+                    {
+                        index = await ReadFooterIndexAsync(reader, position, partition.Footer, length, token).ConfigureAwait(false);
+                        if (index != 0) { length = partition.Footer; }
+                    }
                 }
-                else if (registry == Partition && category == 0x0d010201 && item == 0x01050100)
+                else if (klv.IsPrimer && acceptMetadata)
                 {
                     // ST 377-1 measures HeaderByteCount from the primer key, including any trailing fill.
-                    ulong primerBytes = (ulong)(position - start) + size;
-                    if (acceptMetadata && headerBytes > primerBytes && headerBytes <= (ulong)(length - start) &&
-                        headerBytes - primerBytes <= MetadataReadAhead)
+                    ulong primerBytes = (ulong)(klv.End - position);
+                    ulong bytes = partition.HeaderBytes;
+                    if (bytes > primerBytes && bytes <= (ulong)(length - position) && bytes - primerBytes <= MetadataReadAhead)
                     {
-                        windowStart = position + (long)size;
-                        window = await ReadValueAsync(windowStart, (int)(headerBytes - primerBytes), token).ConfigureAwait(false);
+                        ReadOnlyMemory<byte> window = await ReadValueAsync(klv.End, (int)(bytes - primerBytes), token).ConfigureAwait(false);
+                        reader.SetMetadataWindow(klv.End, window);
                     }
                 }
-                else if (registry == Essence && category == 0x0d010301 && size > 0)
+                else if (klv.IsEssence)
                 {
-                    if (!elements.TryGetValue((body, item), out PagedIndex<MxfExtent>? extents))
+                    if (klv.Size == 0)
                     {
-                        extents = new(allocator);
-                        elements.Add((body, item), extents);
+                        indexed = null;
                     }
-                    extents.Add(new(position, (long)size));
+                    else
+                    {
+                        PagedIndex<MxfExtent> extents = AddElement(partition.Body, klv);
+                        if (indexed is not null && !indexed.Map(position, klv.Item, extents)) { indexed = null; }
+                    }
                 }
-                else if (registry == LocalSet)
+                else if (klv.IsIndex || klv.IsMetadata && acceptMetadata)
                 {
-                    bool index = category == 0x0d010201 && item == 0x01100100;
-                    if (index || acceptMetadata && category == 0x0d010101 && (item & 0xffff00ff) == 0x01010000)
-                    {
-                        if (size is < 4 or > int.MaxValue)
-                        {
-                            throw new InvalidDataException("Invalid MXF local set length.");
-                        }
-                        long offset = position - windowStart;
-                        ReadOnlyMemory<byte> value = offset >= 0 && offset <= window.Length - (int)size
-                            ? window.Slice((int)offset, (int)size)
-                            : await ReadValueAsync(position, (int)size, token).ConfigureAwait(false);
-                        AddSet(new((byte)(item >> 8), value, tags), index);
-                    }
+                    await ReadLocalSetAsync(reader, klv, token).ConfigureAwait(false);
                 }
-                position += (long)size;
+                position = klv.End;
+                if (indexed is not null && position >= indexed.SecondUnit)
+                {
+                    if (position == indexed.SecondUnit)
+                    {
+                        position = await indexed.ReadRemainingAsync(reader, token).ConfigureAwait(false);
+                    }
+                    indexed = null;
+                }
             }
         }
 
-        private async ValueTask<MxfKlvHeader> ReadHeaderAsync(long position, long length, Memory<byte> header,
-            CancellationToken token)
+        private PagedIndex<MxfExtent> AddElement(uint body, MxfKlvHeader klv)
         {
-            if (length - position < 17)
+            if (!elements.TryGetValue((body, klv.Item), out PagedIndex<MxfExtent>? extents))
             {
-                throw new InvalidDataException("Truncated MXF KLV header.");
+                extents = new(allocator);
+                elements.Add((body, klv.Item), extents);
             }
-            int prefix = (int)Math.Min(length - position, TypicalKlvHeaderBytes);
-            long relative = position - windowStart;
-            ReadOnlyMemory<byte> key;
-            if (relative >= 0 && relative <= window.Length - prefix)
+            extents.Add(new(klv.Offset, klv.Size));
+            return extents;
+        }
+
+        private async ValueTask<uint> ReadFooterIndexAsync(MxfKlvReader reader, long body, long footer,
+            long length, CancellationToken token)
+        {
+            MxfKlvHeader pack = await reader.ReadHeaderAsync(footer, length, token, probeFooter: true).ConfigureAwait(false);
+            if (!pack.IsFooter || !pack.IsClosed) { return 0; }
+            MxfPartitionPack partition = await reader.ReadPartitionAsync(pack, token).ConfigureAwait(false);
+            if (partition.Index == 0 || partition.Offset != footer || partition.Previous != body ||
+                partition.HeaderBytes != 0 || partition.Body != 0)
             {
-                key = window.Slice((int)relative, prefix);
+                return 0;
             }
-            else
+            for (long position = pack.End; position < length;)
             {
-                await source.ReadExactlyAtAsync(position, header[..prefix], token).ConfigureAwait(false);
-                key = header[..prefix];
-            }
-            if (position == 0 && !IsHeader(key.Span))
-            {
-                throw new InvalidDataException("Missing MXF header partition.");
-            }
-            ulong registry = Registry(key.Span);
-            uint category = BinaryPrimitives.ReadUInt32BigEndian(key.Span[8..]);
-            uint item = BinaryPrimitives.ReadUInt32BigEndian(key.Span[12..]);
-            position += 17;
-            ulong size = key.Span[16];
-            if (size >= 128)
-            {
-                int width = (int)(size & 127);
-                if (width is 0 or > 8 || width > length - position)
+                token.ThrowIfCancellationRequested();
+                MxfKlvHeader klv = await reader.ReadHeaderAsync(position, length, token).ConfigureAwait(false);
+                if (klv.IsPartition || klv.IsEssence)
                 {
-                    throw new InvalidDataException("Invalid MXF BER length.");
+                    throw new InvalidDataException("Unexpected partition or essence in the MXF footer.");
                 }
-                if (width > prefix - 17)
-                {
-                    int extra = width + 17 - prefix;
-                    await source.ReadExactlyAtAsync(position - 17 + prefix, header.Slice(prefix, extra), token).ConfigureAwait(false);
-                    key.Span.CopyTo(header.Span);
-                    key = header[..(prefix + extra)];
-                }
-                size = 0;
-                foreach (byte octet in key.Span.Slice(17, width))
-                {
-                    size = (size << 8) | octet;
-                }
-                position += width;
+                if (klv.IsIndex) { await ReadLocalSetAsync(reader, klv, token).ConfigureAwait(false); }
+                position = klv.End;
             }
-            if (size > (ulong)(length - position))
+            return partition.Index;
+        }
+
+        private async ValueTask ReadLocalSetAsync(MxfKlvReader reader, MxfKlvHeader klv, CancellationToken token)
+        {
+            if (klv.Size is < 4 or > int.MaxValue)
             {
-                throw new InvalidDataException("The MXF KLV value exceeds the file.");
+                throw new InvalidDataException("Invalid MXF local set length.");
             }
-            return new(registry, category, item, position, size);
+            int size = (int)klv.Size;
+            ReadOnlyMemory<byte> value = reader.Cached(klv.Offset, size);
+            if (value.IsEmpty)
+            {
+                value = await ReadValueAsync(klv.Offset, size, token).ConfigureAwait(false);
+            }
+            AddSet(new((byte)(klv.Item >> 8), value, tags), klv.IsIndex);
         }
 
         private async ValueTask<ReadOnlyMemory<byte>> ReadValueAsync(long position, int size, CancellationToken token)
