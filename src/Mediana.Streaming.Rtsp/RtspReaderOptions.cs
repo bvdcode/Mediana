@@ -9,6 +9,8 @@ namespace Mediana.Streaming.Rtsp
     public class RtspReaderOptions
     {
         public RtspTransport Transport { get; init; } = RtspTransport.InterleavedTcp;
+        /// <summary>Send periodic RTCP receiver reports with a per-session random canonical name.</summary>
+        public bool SendReceiverReports { get; init; } = true;
         /// <summary>Optional zero-based SDP media index. The reader otherwise opens the supported tracks.</summary>
         public int? TrackIndex { get; init; }
         /// <summary>Maximum time to wait for missing UDP packets after a later packet arrives.</summary>

@@ -2,14 +2,17 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Net;
+using System.Net.Sockets;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Streaming.Rtp;
 
 namespace Mediana.Streaming.Rtsp
 {
-    internal class RtspTrack(Uri address, RtpTrackReceiver receiver) : IDisposable
+    internal class RtspTrack(Uri address, RtpTrackReceiver receiver, int clockRate) : IDisposable
     {
+        private readonly RtspReception reception = new(clockRate);
+        private volatile bool ended;
         private RtspUdpPair? sockets;
         private RtpReorderBuffer? reorder;
         private RtspUdpInput? media;
@@ -18,7 +21,8 @@ namespace Mediana.Streaming.Rtsp
         public RtpTrackReceiver Receiver { get; } = receiver;
         public int MediaChannel { get; private set; } = -1;
         public int ControlChannel { get; private set; } = -1;
-        public bool Ended { get; private set; }
+        public bool Ended => ended;
+        public RtspReceptionInfo? Reception => Receiver.TimestampOrigin is uint origin ? reception.Snapshot(origin) : null;
 
         public string OpenSockets(IPAddress localAddress, CancellationToken cancellationToken)
         {
@@ -70,8 +74,15 @@ namespace Mediana.Streaming.Rtsp
             }
         }
 
-        public bool Push(ReadOnlyMemory<byte> data) =>
-            !Ended && RtpPacket.TryParse(data, out RtpPacket packet) && (reorder?.Push(packet) ?? Receiver.Push(packet));
+        public bool Push(ReadOnlyMemory<byte> data)
+        {
+            if (Ended || !RtpPacket.TryParse(data, out RtpPacket packet) || !Receiver.Accepts(packet))
+            {
+                return false;
+            }
+            reception.RecordPacket(packet);
+            return reorder?.Push(packet) ?? Receiver.Push(packet);
+        }
 
         public TimeSpan? TimeUntilPacketReady() => Ended ? null : reorder?.TimeUntilReady();
 
@@ -81,9 +92,32 @@ namespace Mediana.Streaming.Rtsp
 
         public void ReadControl(ReadOnlySpan<byte> data)
         {
-            if (Receiver.SynchronizationSource is uint source && RtcpPackets.ContainsGoodbye(data, source))
+            if (!Ended && reception.ReadControl(data))
             {
                 EndInput();
+            }
+        }
+
+        public async ValueTask SendReportAsync(RtspConnection connection, ReadOnlyMemory<byte> name, Memory<byte> buffer,
+            CancellationToken cancellationToken)
+        {
+            if (Ended)
+            {
+                return;
+            }
+            int length = reception.WriteReport(name.Span, buffer.Span[4..]);
+            if (length == 0 || Ended)
+            {
+                return;
+            }
+            if (sockets is not null)
+            {
+                await sockets.Control.SendAsync(buffer.Slice(4, length), SocketFlags.None, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await connection.SendInterleavedAsync((byte)ControlChannel, buffer[..(4 + length)], cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -91,7 +125,7 @@ namespace Mediana.Streaming.Rtsp
         {
             if (!Ended)
             {
-                Ended = true;
+                ended = true;
                 if (reorder is null)
                 {
                     Receiver.CompleteInput();
