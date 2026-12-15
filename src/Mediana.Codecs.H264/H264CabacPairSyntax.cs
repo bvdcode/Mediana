@@ -24,20 +24,20 @@ namespace Mediana.Codecs.H264
                 }
                 return ReadFlag(ref bits, state.SkipContext(address));
             }
+            H264CabacPairContext pair = state.PairContext(address);
             if (header.Kind == H264SliceKind.I)
             {
-                picture.Grid.SetFieldPair(address, reader.Read(ref bits, state.FieldPairContext(address)));
+                picture.Grid.SetFieldPair(address, reader.Read(ref bits, pair.FieldContext));
                 return false;
             }
-            bool inferred = picture.Grid.InferFieldPair(address, header.FirstMacroblock);
-            bool skipped = ReadFlag(ref bits, state.SkipContext(address, inferred));
+            bool skipped = ReadFlag(ref bits, pair.UpperSkip(state));
             if (skipped)
             {
                 state.Types[address] = H264CabacMacroblockState.Skipped;
-                bottomSkipped = ReadFlag(ref bits, state.SkipContext(address + 1, inferred));
+                bottomSkipped = ReadFlag(ref bits, pair.LowerSkip(state));
                 bottomPrefetched = true;
             }
-            bool field = skipped && bottomSkipped ? inferred : reader.Read(ref bits, state.FieldPairContext(address));
+            bool field = skipped && bottomSkipped ? pair.InferredField : reader.Read(ref bits, pair.FieldContext);
             picture.Grid.SetFieldPair(address, field);
             return skipped;
         }

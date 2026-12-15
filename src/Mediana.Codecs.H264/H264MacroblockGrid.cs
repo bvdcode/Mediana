@@ -59,18 +59,22 @@ namespace Mediana.Codecs.H264
 
         public bool InferFieldPair(int address, int firstMacroblock, ReadOnlySpan<int> owners = default)
         {
+            (int left, int top) = PairNeighbours(address, firstMacroblock, owners);
+            return left >= 0 ? IsField(left) : top >= 0 && IsField(top);
+        }
+
+        internal (int Left, int Top) PairNeighbours(int address, int firstMacroblock, ReadOnlySpan<int> owners = default)
+        {
             ValidateAddress(address);
             if (!layout.MacroblockAdaptiveFrameField || (address & 1) != 0)
             {
                 throw new ArgumentException("Field-pair inference requires an MBAFF pair address.", nameof(address));
             }
             int left = address - 2;
-            if (address / 2 % columns != 0 && left >= firstMacroblock && SameSlice(owners, address, left))
-            {
-                return IsField(left);
-            }
             int top = address - columns * 2;
-            return top >= firstMacroblock && SameSlice(owners, address, top) && IsField(top);
+            bool hasLeft = left >= firstMacroblock && address / 2 % columns != 0 && SameSlice(owners, address, left);
+            bool hasTop = top >= firstMacroblock && SameSlice(owners, address, top);
+            return (hasLeft ? left : -1, hasTop ? top : -1);
         }
 
         public (int X, int Y) Position(int address)

@@ -79,7 +79,6 @@ namespace Mediana.Codecs.H264
             {
                 return;
             }
-            // Only a decoded pair mode is stable. SkipContext can also query a provisional mode.
             bool field = picture.Grid.IsField(address);
             int left = picture.Grid.Neighbour(address, -1, 0, 16, 16, firstMacroblock, field)?.Address ?? -1;
             mappedTop = picture.Grid.Neighbour(address, 0, -1, 16, 16, firstMacroblock, field)?.Address ?? -1;
@@ -87,27 +86,25 @@ namespace Mediana.Codecs.H264
             mappedAddress = address;
         }
 
-        public int FieldPairContext(int address)
+        internal H264CabacPairContext PairContext(int address)
         {
-            int left = address / 2 % columns == 0 ? -1 : address - 2;
-            int top = address - columns * 2;
-            return 70 + (left >= firstMacroblock && picture.Grid.IsField(left) ? 1 : 0) +
-                (top >= firstMacroblock && picture.Grid.IsField(top) ? 1 : 0);
+            (int left, int top) = picture.Grid.PairNeighbours(address, firstMacroblock);
+            bool leftField = left >= 0 && picture.Grid.IsField(left);
+            bool topField = top >= 0 && picture.Grid.IsField(top);
+            bool inferred = left >= 0 ? leftField : topField;
+            int fieldContext = 70 + (leftField ? 1 : 0) + (topField ? 1 : 0);
+
+            // With the provisional mode, left neighbours always have matching parity.
+            int bottomOfTop = top < 0 ? -1 : top + 1;
+            int upperTop = inferred && topField ? top : bottomOfTop;
+            int lowerTop = inferred ? bottomOfTop : address;
+            return new(inferred, fieldContext, left, upperTop, left < 0 ? -1 : left + 1, lowerTop);
         }
 
         public int TypeCondition(int neighbour) => neighbour >= 0 && Types[neighbour] != 0 ? 1 : 0;
         public int SkipCondition(int neighbour) => neighbour >= 0 && Types[neighbour] != Skipped ? 1 : 0;
 
-        public int SkipContext(int address, bool? currentPairField = null)
-        {
-            if (currentPairField is null)
-            {
-                return SkipCondition(Left(address)) + SkipCondition(Top(address));
-            }
-            int left = picture.Grid.Neighbour(address, -1, 0, 16, 16, firstMacroblock, currentPairField)?.Address ?? -1;
-            int top = picture.Grid.Neighbour(address, 0, -1, 16, 16, firstMacroblock, currentPairField)?.Address ?? -1;
-            return SkipCondition(left) + SkipCondition(top);
-        }
+        public int SkipContext(int address) => SkipCondition(Left(address)) + SkipCondition(Top(address));
 
         public int BidirectionalTypeCondition(int neighbour) => neighbour >= 0 && Types[neighbour] is not (Skipped or Direct) ? 1 : 0;
         public bool IsIntra(int address) => Types[address] <= 25;
