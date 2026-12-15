@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Containers.Avi;
 using Mediana.Containers.MpegTs;
 using Mediana.Containers.Mp4;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.IO;
 
 using Mediana.Formats;
 
@@ -27,6 +29,34 @@ namespace Mediana.Tests
         public async Task RealMovieRemuxPreservesTranslatedDecodeOrderAndPresentationTimes(string file) =>
             await MpegTsTestInput.VerifyAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp4"), file,
                 Mp4TimestampMode.LinearMovie);
+
+        [Fact]
+        public async Task AnnexBAccessUnitsFromAviPreserveCodedSlicesAndTimestamps()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Avi", "h264-annexb.avi");
+            MediaBufferAllocator allocator = new(4 * 1024 * 1024);
+            using MemoryStream destination = new();
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
+            await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
+            {
+                EncodedStreamInfo stream = Assert.Single(reader.Streams);
+                Assert.Equal(StreamFormats.AvcAnnexBAccessUnit, stream.Format);
+                List<(int Stream, byte[] Data, long Pts, long Dts)> expected = [];
+                await using (MpegTsWriter writer = MpegTsWriter.Create(destination, reader.Streams, allocator))
+                {
+                    for (int index = 0; index < 2; index++)
+                    {
+                        using MediaPacket input = await reader.ReadPacketAtAsync(stream.StreamIndex, index);
+                        expected.Add((input.StreamIndex, input.Data.ToArray(), MpegTsTestInput.Ticks(input.PresentationTime),
+                            MpegTsTestInput.Ticks(input.DecodeTime)));
+                        await writer.WritePacketAsync(input);
+                    }
+                    await writer.CompleteAsync();
+                }
+                MpegTsTestInput.Verify(destination.ToArray(), reader.Streams, expected);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
 
         [Fact]
         public async Task AudioOnlyProgramFillsClockGapsAndReleasesAllStorage()

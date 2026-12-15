@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers;
 using System.Buffers.Binary;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
 
 namespace Mediana.Formats.Video
 {
-    /// <summary>Converts complete length-prefixed AVC access units to Annex B with an AUD and IDR parameter sets. Configuration is copied at construction.</summary>
+    /// <summary>Produces Annex B AVC access units with an AUD and IDR parameter sets. Configuration is copied at construction.</summary>
     public class AvcAnnexBConverter
     {
         private readonly int lengthSize;
@@ -58,7 +59,15 @@ namespace Mediana.Formats.Video
         }
 
         /// <summary>Returns an owned output buffer; input storage is borrowed only for this call.</summary>
-        public MediaBuffer Convert(ReadOnlySpan<byte> data, MediaBufferAllocator allocator, int maximumBytes, out bool idr)
+        public MediaBuffer Convert(ReadOnlySpan<byte> data, MediaBufferAllocator allocator, int maximumBytes, out bool idr) =>
+            ConvertAccessUnit(data, allocator, maximumBytes, annexB: false, out idr);
+
+        /// <summary>Normalizes one complete Annex B access unit using the configured AVC parameter sets.</summary>
+        public MediaBuffer Normalize(ReadOnlySpan<byte> data, MediaBufferAllocator allocator, int maximumBytes, out bool idr) =>
+            ConvertAccessUnit(data, allocator, maximumBytes, annexB: true, out idr);
+
+        private MediaBuffer ConvertAccessUnit(ReadOnlySpan<byte> data, MediaBufferAllocator allocator, int maximumBytes,
+            bool annexB, out bool idr)
         {
             ArgumentNullException.ThrowIfNull(allocator);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBytes);
@@ -68,7 +77,7 @@ namespace Mediana.Formats.Video
             int offset = 0;
             while (offset < data.Length)
             {
-                ReadOnlySpan<byte> nal = ReadNal(data, ref offset);
+                ReadOnlySpan<byte> nal = ReadNal(data, ref offset, annexB);
                 int type = nal[0] & 31;
                 int nalBytes = nal.Length;
                 if ((nal[0] & 0x80) != 0)
@@ -107,7 +116,8 @@ namespace Mediana.Formats.Video
             }
             using WritableMediaBuffer result = allocator.Allocate((int)size);
             Span<byte> output = result.Memory.Span;
-            new byte[] { 0, 0, 0, 1, 9, 0xF0 }.CopyTo(output);
+            ReadOnlySpan<byte> delimiter = [0, 0, 0, 1, 9, 0xF0];
+            delimiter.CopyTo(output);
             int written = 6;
             if (idr)
             {
@@ -119,7 +129,7 @@ namespace Mediana.Formats.Video
             offset = 0;
             while (offset < data.Length)
             {
-                ReadOnlySpan<byte> nal = ReadNal(data, ref offset);
+                ReadOnlySpan<byte> nal = ReadNal(data, ref offset, annexB);
                 int type = nal[0] & 31;
                 if (type != 9)
                 {
@@ -172,8 +182,16 @@ namespace Mediana.Formats.Video
             throw new NotSupportedException("Changing AVC parameter sets requires a new converter.");
         }
 
-        private ReadOnlySpan<byte> ReadNal(ReadOnlySpan<byte> data, ref int offset)
+        private ReadOnlySpan<byte> ReadNal(ReadOnlySpan<byte> data, ref int offset, bool annexB)
         {
+            if (annexB)
+            {
+                if (AnnexBNalReader.Read(data, ref offset, complete: true, out Range unit) != OperationStatus.Done)
+                {
+                    throw new InvalidDataException("The Annex B AVC NAL is missing or invalid.");
+                }
+                return data[unit];
+            }
             if (data.Length - offset < lengthSize)
             {
                 throw new InvalidDataException("The AVC NAL length is truncated.");

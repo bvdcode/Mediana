@@ -12,6 +12,7 @@ using Mediana.Formats;
 using Mediana.IO;
 
 using Mediana.Formats.Audio;
+using Mediana.Formats.Video;
 
 namespace Mediana.Tests
 {
@@ -268,25 +269,18 @@ namespace Mediana.Tests
                     }
                     break;
                 case "h264":
-                    int lengthSize = (stream.Configuration.Span[4] & 3) + 1;
+                    int lengthSize = stream.Format == StreamFormats.AvcAnnexBAccessUnit ? 0 : (stream.Configuration.Span[4] & 3) + 1;
+                    H264NalReader reader = new(original, lengthSize, int.MaxValue);
                     List<byte[]> nals = [];
-                    int offset = 0;
-                    while (offset < original.Length)
+                    while (reader.TryRead(out ReadOnlyMemory<byte> nal))
                     {
-                        int nalLength = 0;
-                        for (int index = 0; index < lengthSize; index++)
+                        if ((nal.Span[0] & 31) is not (7 or 8 or 9))
                         {
-                            nalLength = nalLength << 8 | original[offset++];
-                        }
-                        byte[] nal = original.AsSpan(offset, nalLength).ToArray();
-                        offset += nalLength;
-                        if ((nal[0] & 31) != 9)
-                        {
-                            nals.Add(nal);
+                            nals.Add(nal.ToArray());
                         }
                     }
                     List<byte[]> result = [];
-                    offset = 0;
+                    int offset = 0;
                     while (offset < output.Length)
                     {
                         if (!output.AsSpan(offset, 4).SequenceEqual(new byte[] { 0, 0, 0, 1 }))
@@ -303,8 +297,7 @@ namespace Mediana.Tests
                             result.Add(nal);
                         }
                     }
-                    byte[][] expected = nals.Where(nal => (nal[0] & 31) is not (7 or 8)).ToArray();
-                    if (result.Count != expected.Length || expected.Where((nal, index) => !nal.AsSpan().SequenceEqual(result[index])).Any())
+                    if (result.Count != nals.Count || nals.Where((nal, index) => !nal.AsSpan().SequenceEqual(result[index])).Any())
                     {
                         throw new InvalidDataException("Annex B framing changed an AVC slice or auxiliary NAL.");
                     }
