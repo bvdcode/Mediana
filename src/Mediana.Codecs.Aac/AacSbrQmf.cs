@@ -31,7 +31,6 @@ namespace Mediana.Codecs.Aac
             };
             SynthesisBands = synthesisBands;
             storage = allocator.Allocate((AnalysisLength + 20 * synthesisBands) * sizeof(double));
-            storage.Memory.Span.Clear();
         }
 
         public int SynthesisBands { get; }
@@ -63,7 +62,7 @@ namespace Mediana.Codecs.Aac
             AacFourier.Transform(work, AnalysisPlan.Rotations, default);
             for (int band = 0; band < 32; band++)
             {
-                output[band] = Complex.Conjugate(work[band]) * AnalysisPostRotation[band];
+                output[band] = AacFourier.Rotate(Complex.Conjugate(work[band]), AnalysisPostRotation[band]);
             }
         }
 
@@ -78,15 +77,25 @@ namespace Mediana.Codecs.Aac
             history[..(18 * bands)].CopyTo(history[(2 * bands)..]);
             Span<Complex> work = stackalloc Complex[128];
             work = work[..(2 * bands)];
-            work.Clear();
-            for (int band = 0; band < bands; band++)
+            // The second half of the spectrum is zero. Bit reversal places these zeros in every odd slot.
+            int half = bands / 2;
+            for (int band = 0; band < half; band++)
             {
-                work[synthesisPlan.Reversed[band]] = Complex.Conjugate(input[band] * SynthesisPreRotation[band]);
+                Complex a = Complex.Conjugate(AacFourier.Rotate(input[band], SynthesisPreRotation[band]));
+                Complex b = Complex.Conjugate(AacFourier.Rotate(input[band + half], SynthesisPreRotation[band + half]));
+                Complex rotated = new(b.Imaginary, -b.Real);
+                int start = synthesisPlan.Reversed[band];
+                work[start] = a + b;
+                work[start + 1] = a + rotated;
+                work[start + 2] = a - b;
+                work[start + 3] = a - rotated;
             }
-            AacFourier.Transform(work, synthesisPlan.Rotations, default);
+            AacFourier.TransformRemainingStages(work, synthesisPlan.Rotations, default);
             for (int index = 0; index < work.Length; index++)
             {
-                history[index] = (Complex.Conjugate(work[index]) * synthesisPostRotation[index]).Real / 32;
+                Complex value = work[index];
+                Complex factor = synthesisPostRotation[index];
+                history[index] = (value.Real * factor.Real + value.Imaginary * factor.Imaginary) / 32;
             }
             ReadOnlySpan<double> window = AacSbrTables.QmfWindow;
             int windowStep = 64 / bands;

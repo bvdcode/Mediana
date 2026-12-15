@@ -87,7 +87,7 @@ namespace Mediana.Codecs.Aac
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Complex Rotate(Complex value, Complex factor) => new(
+        internal static Complex Rotate(Complex value, Complex factor) => new(
             factor.Real * value.Real - factor.Imaginary * value.Imaginary,
             factor.Real * value.Imaginary + factor.Imaginary * value.Real);
     }
