@@ -31,6 +31,7 @@ using Mediana.Containers.Mp3;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
+using Mediana.Containers.Mxf;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
 using Mediana.Containers.G729;
@@ -91,6 +92,7 @@ namespace Mediana.Cli
                 ValidationMode = MediaValidationMode.Compatible,
                 WarningHandler = LogContainerWarning
             }))
+            .AddContainer(new MxfReaderFactory())
             .AddContainer(new MpegTsReaderFactory())
             .AddContainer(new MpegPsReaderFactory())
             .AddContainer(new Mpeg1ElementaryReaderFactory())
