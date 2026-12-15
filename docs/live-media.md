@@ -137,22 +137,58 @@ It reduces compilation during startup and increases the application size.
 ## Protecting individual RTP and RTCP packets
 
 `Mediana.Streaming.Rtp` exposes `SrtpSender` and `SrtpReceiver` independently
-of RTSP. Configure a context for each direction and SSRC with a 16-byte
-master key and 14-byte master salt. Use independent traffic keys and never
-restart packet indices with the same key and salt. Use each context serially
-and dispose it when the key changes.
+of RTSP. The existing constructors use AES_CM_128_HMAC_SHA1_80. To select a
+negotiated suite, pass an `SrtpProtectionProfile` as the first argument. The
+profile supplies the key length, salt length and packet overhead in bytes.
 
+| SDP crypto suite | Master key | Master salt | RTP overhead | RTCP overhead |
+| --- | ---: | ---: | ---: | ---: |
+| AES_CM_128_HMAC_SHA1_80 | 16 | 14 | 10 | 14 |
+| AES_CM_128_HMAC_SHA1_32 | 16 | 14 | 4 | 14 |
+| AES_192_CM_HMAC_SHA1_80 | 24 | 14 | 10 | 14 |
+| AES_192_CM_HMAC_SHA1_32 | 24 | 14 | 4 | 14 |
+| AES_256_CM_HMAC_SHA1_80 | 32 | 14 | 10 | 14 |
+| AES_256_CM_HMAC_SHA1_32 | 32 | 14 | 4 | 14 |
+| F8_128_HMAC_SHA1_80 | 16 | 14 | 10 | 14 |
+| AEAD_AES_128_GCM | 16 | 12 | 16 | 20 |
+| AEAD_AES_256_GCM | 32 | 12 | 16 | 20 |
+
+Use independent traffic keys for each direction and one context per SSRC.
+Key exchange and profile negotiation belong to the application. The packet
+API requires encryption, uses a zero key derivation rate and omits the
+master key identifier. RTSP/MIKEY still uses AES_CM_128_HMAC_SHA1_80.
+
+```csharp
+using Mediana.Streaming.Rtp;
+
+if (!SrtpProtectionProfile.TryParse(negotiatedSuite, out SrtpProtectionProfile? profile) || !profile.IsSupported)
+{
+    throw new NotSupportedException("The negotiated SRTP profile is unavailable.");
+}
+using SrtpSender sender = new(profile, localSsrc, sendKey, sendSalt);
+using SrtpReceiver receiver = new(profile, remoteSsrc, receiveKey, receiveSalt);
+int payloadBudget = datagramBudget - writer.HeaderBytes - profile.RtpOverhead;
+```
+
+- Use each context serially. Keep it across packets and dispose it at key
+  rotation. Never restart indices with the same key and salt. Observe any
+  earlier rekey deadline from the negotiation. The caller must account
+  for all uses of the key across contexts.
 - Give `ProtectRtp` or `ProtectRtcp` a writable buffer and the plaintext
-  length. Leave `SrtpSender.RtpOverhead` (10 bytes) or
-  `SrtpSender.RtcpOverhead` (14 bytes) free at the end. Send the returned
-  length. Protect RTP in increasing sequence order and retain the protected
-  bytes for retransmission.
+  length. Reserve `profile.RtpOverhead` or `profile.RtcpOverhead` bytes
+  after the plaintext. The constants on `SrtpSender` apply to the default
+  suite. Send the returned length. Protect RTP in increasing sequence
+  order and retain the protected bytes for retransmission.
 - Pass exactly the received datagram to `TryUnprotectRtp` or
   `TryUnprotectRtcp`. A successful call returns the plaintext length in
   the same buffer. Discard packets that fail authentication or replay checks.
   Each traffic type has its own 64-packet replay window.
+  `receiver.AuthenticationFailures` counts failed tag verifications.
+  Malformed headers and replays rejected before authentication do not
+  increment it. A rejected datagram stays unchanged.
 
-See [interoperability checks and packet costs](performance/results/2026-12-15-srtp/README.md).
+See [profile interoperability, limitations and packet costs](performance/results/2026-12-15-srtp-profiles/README.md)
+and [RTSPS measurements](performance/results/2026-12-15-srtp/README.md).
 
 ## RTCP reports and sender clocks
 
