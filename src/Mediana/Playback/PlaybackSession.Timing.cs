@@ -17,9 +17,9 @@ namespace Mediana
                 try
                 {
                     RequireActive();
-                    if (value && !CanSeek)
+                    if (value && !CanRewind)
                     {
-                        throw new NotSupportedException("Looping requires seekable playback tracks.");
+                        throw new NotSupportedException("Looping requires playback that can rewind.");
                     }
                     field = value;
                 }
@@ -44,7 +44,7 @@ namespace Mediana
                     RequireActive();
                     if (Duration.HasValue && (value < TimeSpan.Zero || field < TimeSpan.Zero))
                     {
-                        Duration = GetDuration(value);
+                        Duration = (video?.EndKnown ?? true) && (audio?.EndKnown ?? true) ? GetDuration(value) : null;
                     }
                     field = value;
                 }

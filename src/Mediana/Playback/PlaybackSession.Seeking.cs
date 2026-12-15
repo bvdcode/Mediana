@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 
@@ -15,6 +16,8 @@ namespace Mediana
             await RepositionAsync(position, null, cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Restarts at the presentation origin. Progressive readers reopen from retained input
+        /// and recreate the decoders without resetting the operation budgets.</summary>
         public ValueTask RewindAsync(CancellationToken cancellationToken = default) => SeekAsync(TimeSpan.Zero, cancellationToken);
 
         /// <summary>Returns an owned picture and aligns the playback clock and audio to its presentation time.
@@ -39,6 +42,13 @@ namespace Mediana
             try
             {
                 RequireActive();
+                if (position == TimeSpan.Zero && selection is null && CanRewind)
+                {
+                    faulted = true;
+                    await RewindCoreAsync(token).ConfigureAwait(false);
+                    faulted = false;
+                    return null;
+                }
                 if (!CanSeek)
                 {
                     throw new NotSupportedException("One or more playback tracks cannot seek.");
@@ -60,6 +70,30 @@ namespace Mediana
             {
                 Exit();
             }
+        }
+
+        private async ValueTask RewindCoreAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (CanSeek)
+            {
+                if (Origin is null) { await PrepareAsync(token).ConfigureAwait(false); }
+                await SeekCoreAsync(TimeSpan.Zero, token).ConfigureAwait(false);
+                return;
+            }
+            PlaybackOptions selection = new()
+            {
+                EnableVideo = video is not null,
+                EnableAudio = audio is not null,
+                VideoStreamIndex = VideoStream?.StreamIndex,
+                AudioStreamIndex = AudioStream?.StreamIndex,
+                RightAudioStreamIndex = RightAudioStream?.StreamIndex
+            };
+            MediaResourceCleanup.DisposeAll(DetachTracks());
+            await container.RewindAsync(token).ConfigureAwait(false);
+            (video, audio, router) = engine.OpenPlaybackTracks(container, selection, budget, token);
+            Position = TimeSpan.Zero;
+            HasEnded = false;
         }
 
         private async ValueTask<VideoFrame?> SeekCoreAsync(TimeSpan position, CancellationToken token,

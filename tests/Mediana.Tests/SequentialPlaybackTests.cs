@@ -16,6 +16,7 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
+using Mediana.IO;
 
 namespace Mediana.Tests
 {
@@ -39,6 +40,7 @@ namespace Mediana.Tests
             await using PlaybackSession session = await Progressive.OpenPlaybackAsync(input);
             Assert.False(session.CanSeek);
             Assert.Null(session.Duration);
+            Assert.False(session.CanRewind);
             Assert.Throws<NotSupportedException>(() => session.Loop = true);
             await Assert.ThrowsAsync<NotSupportedException>(() => session.SelectVideoStreamAsync(null).AsTask());
             List<(TimeSpan Time, int Track, string Digest)> actual = [];
@@ -97,6 +99,97 @@ namespace Mediana.Tests
             Assert.True(session.HasEnded);
             await session.DisposeAsync();
             Assert.Equal(0, session.AllocatedBufferBytes);
+        }
+
+        [Fact]
+        public async Task RewindDuringDownloadReplaysBothTracksBeforeTheProducerResumes()
+        {
+            byte[] bytes = await ProgramAsync();
+            MediaBufferAllocator pool = new(1 << 20);
+            await using AppendableByteSource input = new(pool, 4096);
+            input.Append(bytes.AsSpan(0, bytes.Length / 2));
+            long prefixBytes = pool.AllocatedBytes;
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+            await using ContainerSession container = await Progressive.OpenContainerAsync(input, pool, new(), timeout.Token);
+            await using PlaybackSession player = Progressive.OpenPlayback(container);
+            Assert.True(player.CanRewind);
+            Assert.False(player.CanSeek);
+            await Assert.ThrowsAsync<NotSupportedException>(() => player.SeekAsync(TimeSpan.FromSeconds(1)).AsTask());
+            List<(TimeSpan Time, int Track, string Digest)> first = [];
+            List<(TimeSpan Time, int Track, string Digest)> replay = [];
+            List<(TimeSpan Time, int Track, string Digest)> expected = [];
+            TimeSpan step = TimeSpan.FromMilliseconds(50);
+            await player.AdvanceAsync(step, (frame, _) => Record(frame, first), timeout.Token);
+            Assert.Contains(first, item => item.Track == 0);
+            Assert.Contains(first, item => item.Track == 1);
+            MediaTimestamp? origin = player.Origin;
+            await player.RewindAsync(timeout.Token);
+            Assert.Equal(TimeSpan.Zero, player.Position);
+            Assert.Equal(origin, player.Origin);
+            Assert.Equal(prefixBytes + player.AllocatedBufferBytes, pool.AllocatedBytes);
+            await player.AdvanceAsync(step, (frame, _) => Record(frame, replay), timeout.Token);
+            Assert.Equal(first, replay);
+            Task drain = player.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) => Record(frame, replay), timeout.Token).AsTask();
+            Assert.False(drain.IsCompleted);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => player.RewindAsync().AsTask());
+            input.Append(bytes.AsSpan(bytes.Length / 2));
+            input.Complete();
+            await drain;
+            Assert.True(player.HasEnded);
+            await using TrackingRandomAccessSource file = new(bytes);
+            await using PlaybackSession reference = await PlaybackTestData.Engine.OpenPlaybackAsync(file);
+            await reference.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) => Record(frame, expected));
+            Assert.Equal(expected, replay);
+            Assert.Equal(reference.Duration, player.Duration);
+            await player.DisposeAsync();
+            Assert.Equal(input.BufferedLength, pool.AllocatedBytes);
+            Assert.Equal(0, input.Position);
+            await input.DisposeAsync();
+            Assert.Equal(0, pool.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task LoopReplaysACompletedDownloadWithTheCurrentLeadAndSelection()
+        {
+            byte[] bytes = await ProgramAsync();
+            await using AppendableByteSource input = new();
+            input.Append(bytes);
+            PlaybackOptions options = new() { EnableAudio = false, Loop = true };
+            await using PlaybackSession player = await Progressive.OpenPlaybackAsync(input, options);
+            input.Complete();
+            player.Loop = false;
+            List<(TimeSpan Time, int Track, string Digest)> pass = [];
+            await player.AdvanceAsync(TimeSpan.FromSeconds(2), (frame, _) => Record(frame, pass));
+            Assert.Equal(30, pass.Count);
+            TimeSpan duration = Assert.IsType<TimeSpan>(player.Duration);
+            player.Loop = true;
+            player.AudioLead = TimeSpan.FromMilliseconds(5);
+            await player.SeekAsync(TimeSpan.Zero);
+            Assert.False(player.HasEnded);
+            List<(TimeSpan Time, int Track, string Digest)> repeated = [];
+            TimeSpan tail = TimeSpan.FromMilliseconds(10);
+            await player.AdvanceAsync(duration + duration + tail, (frame, _) => Record(frame, repeated));
+            Assert.Equal(pass.Concat(pass).Append(pass[0]), repeated);
+            Assert.Equal(tail, player.Position);
+            Assert.Equal(2, player.LoopCount);
+            Assert.Null(player.AudioStream);
+            Assert.Equal(TimeSpan.FromMilliseconds(5), player.AudioLead);
+        }
+
+        [Fact]
+        public async Task ReopeningProgressiveDecodersCannotResetTheSessionFrameLimit()
+        {
+            await using AppendableByteSource input = new();
+            input.Append(await ProgramAsync());
+            input.Complete();
+            await using PlaybackSession player = await Progressive.OpenPlaybackAsync(input, inputOptions: new() { MaxFrameReads = 2 });
+            await player.AdvanceAsync(TimeSpan.Zero, PlaybackTestData.Unexpected);
+            await player.RewindAsync();
+            InvalidOperationException failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                player.AdvanceAsync(TimeSpan.Zero, PlaybackTestData.Unexpected).AsTask());
+            Assert.Contains("frame reads", failure.Message);
+            await player.DisposeAsync();
+            Assert.Equal(0, player.AllocatedBufferBytes);
         }
 
         [Fact]

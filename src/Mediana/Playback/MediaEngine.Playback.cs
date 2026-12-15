@@ -37,10 +37,11 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(container);
             options ??= new();
             options.Validate();
-            return container.Transfer(owner => CreatePlayback(owner, options, cancellationToken));
+            return container.Transfer(owner => new PlaybackSession(this, owner, options, cancellationToken));
         }
 
-        private PlaybackSession CreatePlayback(ContainerSession owner, PlaybackOptions options, CancellationToken token)
+        internal (PlaybackVideoTrack? Video, IPlaybackAudio? Audio, PlaybackPacketRouter? Router) OpenPlaybackTracks(
+            ContainerSession owner, PlaybackOptions options, MediaReadBudget budget, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             EncodedStreamInfo? video = options.EnableVideo ? SelectPlaybackStream(owner, MediaKind.Video, options.VideoStreamIndex) : null;
@@ -53,7 +54,6 @@ namespace Mediana
             {
                 throw new ArgumentException("Stereo playback requires two audio tracks.", nameof(options));
             }
-            MediaReadBudget budget = new(owner.Options.MaxPacketReads, owner.Options.MaxFrameReads);
             bool multiple = audio is not null && (video is not null || options.RightAudioStreamIndex.HasValue);
             PlaybackPacketRouter? router = multiple && !owner.CanReadPacketsAt ? new(owner.Reader, budget) : null;
             PlaybackVideoTrack? pictures = null;
@@ -68,9 +68,8 @@ namespace Mediana
                 {
                     sound = OpenPlaybackAudio(owner, audio, options.RightAudioStreamIndex, budget, token, router);
                 }
-                PlaybackSession session = new(this, owner, budget, pictures, sound, options, router);
                 token.ThrowIfCancellationRequested();
-                return session;
+                return (pictures, sound, router);
             }
             catch (Exception error)
             {
