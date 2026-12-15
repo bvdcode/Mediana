@@ -11,6 +11,10 @@ namespace Mediana.Codecs.Mpeg2
     /// <summary>Decodes MPEG-2 frame pictures and complementary field pictures in Simple, Main and 4:2:2 profiles.</summary>
     public class Mpeg2DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
+        /// <summary>Deliver completed pictures immediately for a stream known to contain no B pictures.
+        /// A B picture in this mode is a decoding error. MPEG-2 low_delay sequences enable this automatically.</summary>
+        public bool AssumeNoBFrames { get; init; }
+
         public string ImplementationId => "mediana.mpeg2video";
         public string CodecId => "mpeg2video";
 
@@ -31,7 +35,7 @@ namespace Mediana.Codecs.Mpeg2
             {
                 throw new NotSupportedException(reason);
             }
-            Mpeg2VideoDecoder decoder = new(stream, allocator);
+            Mpeg2VideoDecoder decoder = new(stream, allocator, mpeg1: false, assumeNoBFrames: AssumeNoBFrames);
             return stream.Format.Boundary == EncodedPacketBoundary.AccessUnit ? decoder
                 : new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Mpeg2StartCodes.Classify), decoder);
         }

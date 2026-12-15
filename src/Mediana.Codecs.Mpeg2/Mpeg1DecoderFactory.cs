@@ -11,6 +11,10 @@ namespace Mediana.Codecs.Mpeg2
     /// <summary>Decodes MPEG-1 Video I, P and B pictures from elementary stream fragments or complete pictures.</summary>
     public class Mpeg1DecoderFactory : IVideoDecoderFactory, IRandomAccessDecoderFactory
     {
+        /// <summary>Deliver completed pictures immediately for a stream known to contain no B pictures.
+        /// A B picture in this mode is a decoding error.</summary>
+        public bool AssumeNoBFrames { get; init; }
+
         public string ImplementationId => "mediana.mpeg1video";
         public string CodecId => "mpeg1video";
 
@@ -31,7 +35,7 @@ namespace Mediana.Codecs.Mpeg2
             {
                 throw new NotSupportedException(reason);
             }
-            Mpeg2VideoDecoder decoder = new(stream, allocator, mpeg1: true);
+            Mpeg2VideoDecoder decoder = new(stream, allocator, mpeg1: true, assumeNoBFrames: AssumeNoBFrames);
             return stream.Format.Boundary == EncodedPacketBoundary.AccessUnit ? decoder
                 : new StartCodeVideoDecoder(new(stream.StreamIndex, allocator, Mpeg2StartCodes.Classify), decoder);
         }
