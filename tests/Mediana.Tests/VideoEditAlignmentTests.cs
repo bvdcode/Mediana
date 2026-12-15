@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
@@ -243,6 +244,36 @@ namespace Mediana.Tests
                 return ValueTask.CompletedTask;
             });
             Assert.Equal(pictures[7], Assert.Single(presented));
+        }
+
+        [Fact]
+        public async Task FragmentIndexPreservesWhetherParameterSetsCanChangeInBand()
+        {
+            byte[] bytes = await Mp4TestData.ReadAsync("fragment-signed.mp4");
+            int entry = Mp4TestData.PayloadOffset(bytes, "stsd") + 12;
+            Assert.True(bytes.AsSpan(entry, 4).SequenceEqual("avc1"u8));
+            MediaTimestamp target = Milliseconds(250);
+            await using TrackingRandomAccessSource source = new(bytes);
+            await using VideoSession fixedParameters = await engine.OpenVideoAsync(source, aligned);
+            Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian("avc1"u8), fixedParameters.Stream.CodecFourCc);
+            source.Reads.Clear();
+            await fixedParameters.SeekAsync(target);
+            Assert.Single(source.Reads);
+            using VideoFrame? expected = await fixedParameters.ReadFrameAtOrAfterAsync(target);
+            Assert.NotNull(expected);
+
+            byte[] inBand = (byte[])bytes.Clone();
+            "avc3"u8.CopyTo(inBand.AsSpan(entry));
+            await using TrackingRandomAccessSource alternate = new(inBand);
+            await using VideoSession changing = await engine.OpenVideoAsync(alternate, aligned);
+            Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian("avc3"u8), changing.Stream.CodecFourCc);
+            alternate.Reads.Clear();
+            await changing.SeekAsync(target);
+            Assert.True(alternate.Reads.Count > 1);
+            using VideoFrame? actual = await changing.ReadFrameAtOrAfterAsync(target);
+            Assert.NotNull(actual);
+            Assert.Equal(expected.Timestamp, actual.Timestamp);
+            Assert.Equal(Hash(expected), Hash(actual));
         }
 
         [Fact]

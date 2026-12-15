@@ -90,7 +90,10 @@ namespace Mediana.Containers.Mp4
                 new MediaDuration(index.DecodeDurationTicks, Stream.TimeBase));
             EncodedStreamInfo stream = new(Stream.StreamIndex, Stream.Kind, Stream.CodecId, Stream.Format,
                 Stream.TimeBase, Stream.Configuration.Span, Stream.DisplayMatrix, packets.DecodeDuration,
-                Stream.ColorDescription, Stream.AspectRatioDescription);
+                Stream.ColorDescription, Stream.AspectRatioDescription)
+            {
+                CodecFourCc = Stream.CodecFourCc
+            };
             return new(TrackId, stream, SampleEntry, MediaDuration, PresentationDuration, Edits, Width, Height,
                 DeclaredAudioChannels, DeclaredAudioSampleRate, index.SampleCount, DisplayMatrix, packets, Language,
                 HeaderDates, MediaDates, MetadataScope, ColorDescriptions, recoveryGroups);
