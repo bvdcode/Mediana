@@ -101,7 +101,7 @@ namespace Mediana.Formats.Video
                 sequences.Values, pictures.Values);
         }
 
-        public bool CanRestart(H264SliceHeader picture) => restart is not null &&
+        public bool CanRestart(in H264SliceTiming picture) => restart is not null &&
             restart.Pictures.TryGetValue(picture.Picture.Id, out H264PictureParameterSet? parameters) &&
             parameters == picture.Picture &&
             restart.Sequences.TryGetValue(parameters.SequenceId, out H264SequenceParameterSet? sequence) &&

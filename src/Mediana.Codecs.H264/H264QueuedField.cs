@@ -12,8 +12,8 @@ namespace Mediana.Codecs.H264
         public H264SliceHeader Header { get; } = header;
 
         public bool Complements(H264SliceHeader next) => Header.Sequence == next.Sequence &&
-            H264FieldPairing.IsCandidate(Header.Structure, H264FieldPairing.ResetsReferences(Header) ? 0 : Header.FrameNumber,
-                Header.ReferenceIndicator != 0, next) && !H264FieldPairing.ResetsReferences(next);
+            H264FieldPairing.Complements(Header.Structure, H264FieldPairing.ResetsReferences(Header) ? 0 : Header.FrameNumber,
+                Header.ReferenceIndicator != 0, next);
 
         public void Dispose() => Frame.Dispose();
     }

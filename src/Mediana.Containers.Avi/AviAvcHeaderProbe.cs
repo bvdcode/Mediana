@@ -13,7 +13,7 @@ namespace Mediana.Containers.Avi
     {
         private const int ChunkHeaderBytes = 8;
 
-        public async ValueTask<H264SliceHeader> ReadAsync(AviPacketIndex packets, long packetIndex,
+        public async ValueTask<H264SliceTiming> ReadAsync(AviPacketIndex packets, long packetIndex,
             AvcParameterSets parameters, CancellationToken token)
         {
             AviPacketEntry entry = packets[packetIndex];

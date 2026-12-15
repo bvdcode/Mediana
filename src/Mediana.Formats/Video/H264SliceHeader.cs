@@ -6,6 +6,19 @@ namespace Mediana.Formats.Video
     internal record H264SliceHeader(H264SequenceParameterSet Sequence, H264PictureParameterSet Picture,
         H264PictureStructure Structure = H264PictureStructure.Frame)
     {
+        public H264SliceHeader(in H264SliceTiming timing) : this(timing.Sequence, timing.Picture, timing.Structure)
+        {
+            IsIdr = timing.IsIdr;
+            ReferenceIndicator = timing.ReferenceIndicator;
+            FirstMacroblock = timing.FirstMacroblock;
+            FrameNumber = timing.FrameNumber;
+            PictureOrderLsb = timing.PictureOrderLsb;
+            DeltaPictureOrderBottom = timing.DeltaPictureOrderBottom;
+            DeltaPictureOrder0 = timing.DeltaPictureOrder0;
+            DeltaPictureOrder1 = timing.DeltaPictureOrder1;
+            NoOutputOfPriorPictures = timing.NoOutputOfPriorPictures;
+        }
+
         public H264PictureLayout Layout => new(Sequence, Structure);
         public H264SliceKind Kind { get; init; }
         public bool AllSlicesSameKind { get; init; }

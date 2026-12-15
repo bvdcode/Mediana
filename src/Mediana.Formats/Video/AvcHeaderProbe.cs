@@ -17,7 +17,7 @@ namespace Mediana.Formats.Video
         private long window = -1;
         private int available;
 
-        public async ValueTask<H264SliceHeader> ReadAsync(long offset, int length, bool first,
+        public async ValueTask<H264SliceTiming> ReadAsync(long offset, int length, bool first,
             AvcParameterSets parameters, CancellationToken token)
         {
             end = checked(offset + length);
@@ -58,7 +58,7 @@ namespace Mediana.Formats.Video
                 {
                     bool annexB = lengthSize == 0;
                     H264Configuration configuration = parameters.Configuration;
-                    H264SliceHeader picture = ReadSlicePrefix(header.Span, type, configuration, annexB, header.Length == nalLength)
+                    H264SliceTiming picture = ReadSlicePrefix(header.Span, type, configuration, annexB, header.Length == nalLength)
                         ?? await ReadLongSliceAsync(nalStart, header.Length, nalLength, annexB, type, configuration, token).ConfigureAwait(false);
                     if (picture.FirstMacroblock != 0 && !picture.Sequence.AllowsArbitrarySliceOrder)
                     {
@@ -80,10 +80,10 @@ namespace Mediana.Formats.Video
             throw new InvalidDataException("The AVC packet does not contain a complete opening slice header.");
         }
 
-        private async ValueTask<H264SliceHeader> ReadLongSliceAsync(long start, int read, int length, bool annexB, int type,
+        private async ValueTask<H264SliceTiming> ReadLongSliceAsync(long start, int read, int length, bool annexB, int type,
             H264Configuration configuration, CancellationToken token)
         {
-            H264SliceHeader? picture = null;
+            H264SliceTiming? picture = null;
             while (picture is null)
             {
                 token.ThrowIfCancellationRequested();
@@ -92,10 +92,10 @@ namespace Mediana.Formats.Video
                 await readExactlyAsync(start, bytes.Memory[..read], token).ConfigureAwait(false);
                 picture = ReadSlicePrefix(bytes.Span[..read], type, configuration, annexB, read == length);
             }
-            return picture;
+            return picture.Value;
         }
 
-        private static H264SliceHeader? ReadSlicePrefix(ReadOnlySpan<byte> bytes, int type, H264Configuration configuration,
+        private static H264SliceTiming? ReadSlicePrefix(ReadOnlySpan<byte> bytes, int type, H264Configuration configuration,
             bool annexB, bool complete)
         {
             int boundary = annexB ? bytes.IndexOf(H264NalReader.StartCode) : -1;
@@ -107,7 +107,7 @@ namespace Mediana.Formats.Video
             H264BitReader bits = H264Nal.Payload(bytes, type);
             try
             {
-                return H264SliceHeaderReader.Read(ref bits, configuration, bytes[0]);
+                return H264SliceHeaderReader.ReadTiming(ref bits, configuration, bytes[0]);
             }
             catch (InvalidDataException) when (!complete && bits.NeedsMoreInput)
             {

@@ -147,7 +147,7 @@ namespace Mediana.Containers.Mxf
                 token.ThrowIfCancellationRequested();
                 MxfPacket packet = packets[i];
                 parameters.BeginPacket();
-                H264SliceHeader picture = await probe.ReadAsync(packet.Offset, packet.Length, i == 0, parameters, token).ConfigureAwait(false);
+                H264SliceTiming picture = await probe.ReadAsync(packet.Offset, packet.Length, i == 0, parameters, token).ConfigureAwait(false);
                 if (picture.Layout.IsField)
                 {
                     throw new NotSupportedException("MXF AVC indexing requires complete frame pictures.");

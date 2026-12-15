@@ -13,10 +13,9 @@ namespace Mediana.Formats.Video
         private H264SequenceParameterSet? limitedSequence;
         private int reorderFrames;
 
-        public void Add(long index, H264SliceHeader picture)
+        public void Add(long index, in H264SliceTiming picture)
         {
-            bool reset = H264FieldPairing.ResetsReferences(picture);
-            if (picture.IsIdr || reset)
+            if (picture.IsIdr || picture.ResetsReferences)
             {
                 if (picture.IsIdr && picture.NoOutputOfPriorPictures && pending.Count != 0)
                 {
@@ -25,7 +24,7 @@ namespace Mediana.Formats.Video
                 Complete();
                 previousOrder = null;
             }
-            order = order.Advance(picture);
+            order = order.Advance(picture, out _);
             if (limitedSequence != picture.Sequence)
             {
                 limitedSequence = picture.Sequence;

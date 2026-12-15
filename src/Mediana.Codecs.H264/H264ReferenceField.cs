@@ -7,6 +7,6 @@ namespace Mediana.Codecs.H264
         H264PictureStructure Structure, int? LongTermIndex)
     {
         public bool Complements(H264SliceHeader header) =>
-            H264FieldPairing.IsCandidate(Structure, FrameNumber, true, header) && !H264FieldPairing.ResetsReferences(header);
+            H264FieldPairing.Complements(Structure, FrameNumber, true, header);
     }
 }

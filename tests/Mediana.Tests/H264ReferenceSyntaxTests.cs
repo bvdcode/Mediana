@@ -22,13 +22,20 @@ namespace Mediana.Tests
         {
             byte[] payload = H264TestBits.Rbsp("010 1 011 010 00100 011 00100 00101 00101 00110 00111 011 1");
             H264BitReader bits = new(payload);
-            IReadOnlyList<H264MemoryOperation> result = H264ReferenceSyntax.ReadMarking(ref bits, 16, 6);
+            IReadOnlyList<H264MemoryOperation> result = H264ReferenceSyntax.ReadMarking(ref bits, 16, 6, out bool reset);
+            Assert.True(reset);
             bits.ReadTrailingBits();
             Assert.Equal(new[] { new H264MemoryOperation(1), new H264MemoryOperation(2, LongTermPictureNumber: 1),
                 new H264MemoryOperation(3, DifferenceMinusOne: 2, LongTermFrameIndex: 3),
                 new H264MemoryOperation(4, MaxLongTermFrameIndexPlusOne: 4), new H264MemoryOperation(5),
                 new H264MemoryOperation(6, LongTermFrameIndex: 2) }, result);
+
+            H264BitReader timing = new(payload);
+            Assert.Empty(H264ReferenceSyntax.ReadMarking(ref timing, 16, 6, out bool timingReset, retain: false));
+            Assert.True(timingReset);
+            timing.ReadTrailingBits();
             Assert.Throws<NotSupportedException>(() => ReadMarking(payload, 2));
+            Assert.Throws<NotSupportedException>(() => ReadMarking(payload, 2, retain: false));
         }
 
         [Fact]
@@ -51,7 +58,8 @@ namespace Mediana.Tests
             Assert.Equal(new[] { new H264ReferenceModification(0, maximum), new H264ReferenceModification(2, maximum) }, list);
             H264BitReader marking = new(H264TestBits.Rbsp("010 " + value + " 011 " + value + " 1"));
             IReadOnlyList<H264MemoryOperation> operations = H264ReferenceSyntax.ReadMarking(ref marking,
-                maximum + 1, 2, fieldPicture);
+                maximum + 1, 2, out bool reset, fieldPicture);
+            Assert.False(reset);
             marking.ReadTrailingBits();
             Assert.Equal(new[] { new H264MemoryOperation(1, DifferenceMinusOne: maximum),
                 new H264MemoryOperation(2, LongTermPictureNumber: maximum) }, operations);
@@ -70,13 +78,13 @@ namespace Mediana.Tests
         private static void ReadFieldMarking(byte[] payload, int maximumPictureNumber, bool fieldPicture)
         {
             H264BitReader bits = new(payload);
-            H264ReferenceSyntax.ReadMarking(ref bits, maximumPictureNumber, 1, fieldPicture);
+            H264ReferenceSyntax.ReadMarking(ref bits, maximumPictureNumber, 1, out _, fieldPicture);
         }
 
-        private static void ReadMarking(byte[] payload, int limit)
+        private static void ReadMarking(byte[] payload, int limit, bool retain = true)
         {
             H264BitReader bits = new(payload);
-            H264ReferenceSyntax.ReadMarking(ref bits, 16, limit);
+            H264ReferenceSyntax.ReadMarking(ref bits, 16, limit, out _, retain: retain);
         }
     }
 }
