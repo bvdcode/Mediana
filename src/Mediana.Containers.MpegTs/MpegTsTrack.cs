@@ -14,6 +14,7 @@ namespace Mediana.Containers.MpegTs
     internal class MpegTsTrack
     {
         private readonly AvcAnnexBConverter? avc;
+        private readonly bool avcAnnexB;
         private readonly AacAdtsConverter? aac;
         private readonly AacConfiguration? adts;
         private readonly Mp3TransportFraming? mp3;
@@ -26,7 +27,11 @@ namespace Mediana.Containers.MpegTs
             switch (stream.Kind, stream.CodecId)
             {
                 case (MediaKind.Video, "h264"):
-                    StreamFormats.Avc.Require(stream.Format);
+                    avcAnnexB = stream.Format == StreamFormats.AvcAnnexBAccessUnit;
+                    if (!avcAnnexB)
+                    {
+                        StreamFormats.Avc.Require(stream.Format);
+                    }
                     Type = 0x1B;
                     PesStreamId = 0xE0 + ordinal;
                     avc = new(stream.Configuration, stream.ColorDescription, allocator, maximumConfigurationBytes, stream.AspectRatioDescription);
@@ -52,7 +57,7 @@ namespace Mediana.Containers.MpegTs
                     PesStreamId = 0xC0 + ordinal;
                     break;
                 default:
-                    throw new NotSupportedException("The TS writer supports length-prefixed AVC, raw or ADTS-framed AAC and MPEG-1/2 Layer III streams.");
+                    throw new NotSupportedException("The TS writer supports AVC access units, raw or ADTS-framed AAC and MPEG-1/2 Layer III streams.");
             }
         }
 
@@ -69,7 +74,8 @@ namespace Mediana.Containers.MpegTs
             ReadOnlySpan<byte> data = packet.Data.Span;
             if (avc is not null)
             {
-                return avc.Convert(data, allocator, maximumBytes, out idr);
+                return avcAnnexB ? avc.Normalize(data, allocator, maximumBytes, out idr)
+                    : avc.Convert(data, allocator, maximumBytes, out idr);
             }
             if (aac is not null)
             {
