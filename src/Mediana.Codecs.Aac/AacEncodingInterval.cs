@@ -27,6 +27,9 @@ namespace Mediana.Codecs.Aac
         public MediaTimeRange Input { get; }
         public MediaTimeRange Output { get; }
         public bool HasPackets { get; }
+        /// <summary>Number of whole output packets, including priming at the source origin.</summary>
+        public long OutputPacketCount => HasPackets
+            ? Output.Duration.Value / (Output.Start.TimeBase.Denominator / SampleRate) / FrameSamples : 0;
 
         public static AacEncodingInterval Create(MediaTimeRange requested, MediaTimeRange source, int sampleRate) =>
             Create(requested.Start, requested.End, source, sampleRate);

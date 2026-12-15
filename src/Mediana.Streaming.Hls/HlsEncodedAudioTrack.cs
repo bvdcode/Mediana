@@ -5,6 +5,7 @@ using Mediana.Codecs;
 using Mediana.Codecs.Aac;
 using Mediana.Containers;
 using Mediana.Containers.Mp4;
+using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
@@ -18,6 +19,7 @@ namespace Mediana.Streaming.Hls
         private readonly HlsAacEncoding settings;
         private readonly MediaTimeRange presentation;
         private readonly AudioGapFillOptions? gapFill;
+        private readonly int maximumPacketBytes;
 
         public HlsEncodedAudioTrack(IIndexedContainerReader reader, HlsAacEncoding settings, MediaTimeRange video,
             MediaBufferAllocator allocator, int outputStreamIndex, uint trackId)
@@ -44,6 +46,7 @@ namespace Mediana.Streaming.Hls
             AudioFormat format = new AudioEncodingPcm(settings.InputFormat, settings.Channels).OutputFormat;
             TimeBase clock = TimeBase.Common(presentation.Start.ReduceClock().TimeBase, new(1, format.SampleRate));
             using AacEncoder encoder = AacEncoder.Create(format, clock, allocator, settings.Options, outputStreamIndex);
+            maximumPacketBytes = encoder.MaximumPacketBytes;
             long first = checked(presentation.Start.Rescale(clock, TimestampRounding.TowardZero).Value -
                 encoder.PrimingSamples * (clock.Denominator / format.SampleRate));
             Definition = new(encoder.Stream, trackId, first < 0 ? checked(-first) : 0, presentation.End)
@@ -52,10 +55,25 @@ namespace Mediana.Streaming.Hls
 
         public Mp4AudioTrackDefinition Definition { get; }
 
-        public MediaTrackRequest? CreateRequest(HlsVideoWindow window)
+        private AacEncodingInterval GetInterval(HlsVideoWindow window)
         {
             MediaTimestamp start = gapFill is not null && window.Number == 0 ? presentation.Start : window.Start;
-            AacEncodingInterval plan = AacEncodingInterval.Create(start, window.End, presentation, settings.InputFormat.SampleRate);
+            return AacEncodingInterval.Create(start, window.End, presentation, settings.InputFormat.SampleRate);
+        }
+
+        public void Estimate(MpegTsSizeEstimator estimator, HlsVideoWindow window)
+        {
+            AacEncodingInterval plan = GetInterval(window);
+            if (plan.HasPackets)
+            {
+                estimator.AddPacketRun(Definition.Stream.StreamIndex, plan.OutputPacketCount, maximumPacketBytes,
+                    plan.Output.Start, plan.Output.End);
+            }
+        }
+
+        public MediaTrackRequest? CreateRequest(HlsVideoWindow window)
+        {
+            AacEncodingInterval plan = GetInterval(window);
             if (!plan.HasPackets) { return null; }
             return new AudioEncodingRequest(settings.SourceStreamIndex, Definition.Stream.StreamIndex,
                 new AacIntervalEncoderFactory(plan, settings.Options), settings.Channels, plan.Input, plan.Output)

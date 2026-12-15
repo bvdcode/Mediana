@@ -136,7 +136,11 @@ namespace Mediana.Tests
                 Assert.False(plan.CopiesAudio);
                 Assert.NotNull(plan.AudioCopyRestriction);
                 Assert.Contains("mp4a.40.2", plan.Codecs);
-                await plan.WriteSegmentAsync(plan.Segments.Count - 1, Stream.Null);
+                foreach (HlsVodSegment segment in plan.Segments.Reverse())
+                {
+                    HlsMediaSegment written = await plan.WriteSegmentAsync(segment.Number, Stream.Null);
+                    Assert.InRange(written.ByteLength, 188, segment.Size.MaximumBytes!.Value);
+                }
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
@@ -165,8 +169,16 @@ namespace Mediana.Tests
                 HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, options);
                 Assert.Equal(!encodeVideo, plan.CopiesVideo);
                 Assert.Equal(!encodeAudio, plan.CopiesAudio);
-                Assert.All(plan.Segments, item => Assert.Null(item.Size.MaximumBytes));
-                Assert.Throws<NotSupportedException>(() => plan.CreateMasterPlaylist("master.m3u8"));
+                if (encodeVideo)
+                {
+                    Assert.All(plan.Segments, item => Assert.Null(item.Size.MaximumBytes));
+                    Assert.Throws<NotSupportedException>(() => plan.CreateMasterPlaylist("master.m3u8"));
+                }
+                else
+                {
+                    Assert.All(plan.Segments, item => Assert.True(item.Size.MaximumBytes > 0));
+                    Assert.Contains("BANDWIDTH=", plan.CreateMasterPlaylist("master.m3u8"));
+                }
                 Assert.Contains("BANDWIDTH=500000,AVERAGE-BANDWIDTH=400000", plan.CreateMasterPlaylist("vod.m3u8", 500000, 400000));
                 Assert.Contains("#EXT-X-DISCONTINUITY", plan.CreateMediaPlaylist(i => $"{i}.ts"));
                 using MemoryStream first = new();

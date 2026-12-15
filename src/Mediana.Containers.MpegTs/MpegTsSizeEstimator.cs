@@ -48,23 +48,44 @@ namespace Mediana.Containers.MpegTs
 
         public void AddPacket(int streamIndex, int? payloadBytes, MediaTimestamp? decodeTime)
         {
+            long? time = decodeTime is MediaTimestamp dts ? Ticks(dts) : null;
+            Accumulate(streamIndex, 1, payloadBytes, time, time);
+        }
+
+        /// <summary>Account for a group of access units using an upper bound per unit and
+        /// an inclusive interval containing their decode timestamps.</summary>
+        public void AddPacketRun(int streamIndex, long packetCount, int? maximumPayloadBytes,
+            MediaTimestamp? earliestDecodeTime, MediaTimestamp? latestDecodeTime)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(packetCount);
+            if (earliestDecodeTime is MediaTimestamp start && latestDecodeTime is MediaTimestamp end && start.CompareTo(end) > 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(latestDecodeTime));
+            }
+            Accumulate(streamIndex, packetCount, maximumPayloadBytes,
+                earliestDecodeTime.HasValue ? Ticks(earliestDecodeTime.Value) : null,
+                latestDecodeTime.HasValue ? Ticks(latestDecodeTime.Value) : null);
+        }
+
+        private void Accumulate(int streamIndex, long packetCount, int? maximumPayloadBytes, long? first, long? last)
+        {
             int index = 0;
             while (index < tracks.Length && tracks[index].StreamIndex != streamIndex) { index++; }
             if (index == tracks.Length) { throw new ArgumentOutOfRangeException(nameof(streamIndex)); }
-            if (payloadBytes is null || decodeTime is null)
+            if (maximumPayloadBytes is null || first is null || last is null)
             {
                 unknown = true;
                 return;
             }
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(payloadBytes.Value);
-            long time = Ticks(decodeTime.Value);
-            earliest = Math.Min(earliest, time);
-            latest = Math.Max(latest, time);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPayloadBytes.Value);
+            earliest = Math.Min(earliest, first.Value);
+            latest = Math.Max(latest, last.Value);
             MpegTsTrack track = tracks[index];
-            if (track.Type == 0x1B) { videoPackets = checked(videoPackets + 1); }
+            if (track.Type == 0x1B) { videoPackets = checked(videoPackets + packetCount); }
             const int maximumAdaptation = 8;
-            long pes = track.MaximumFramedBytes(payloadBytes.Value) + MpegTsWriter.MaximumPesHeaderBytes + maximumAdaptation;
-            packets[index] = checked(packets[index] + (pes + MpegTsPacket.PayloadSize - 1) / MpegTsPacket.PayloadSize);
+            long pes = track.MaximumFramedBytes(maximumPayloadBytes.Value) + MpegTsWriter.MaximumPesHeaderBytes + maximumAdaptation;
+            long perUnit = (pes + MpegTsPacket.PayloadSize - 1) / MpegTsPacket.PayloadSize;
+            packets[index] = checked(packets[index] + perUnit * packetCount);
         }
 
         public MpegTsSizeEstimate Estimate()

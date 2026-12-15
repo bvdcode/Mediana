@@ -124,7 +124,7 @@ namespace Mediana.Streaming.Hls
                 throw new ArgumentException("Select an audio stream before requesting an audio operation.", nameof(options));
             }
             HlsVodSegment[] segments = await HlsVodIndex.BuildAsync(reader, allocator, options, windows, copies,
-                encodedAudio is null ? audio : null, encodedAudio is not null, cancellationToken).ConfigureAwait(false);
+                encodedAudio is null ? audio : null, encodedAudio, cancellationToken).ConfigureAwait(false);
             return new(reader, allocator, engine.Build(), options, segments, outputVideo, outputAudio, encodedAudio,
                 videoReason, audioReason, container);
         }
