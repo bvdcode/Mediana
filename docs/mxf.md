@@ -35,8 +35,17 @@ order. References to other files are never opened.
 | Broadcast Wave and AES3 | Interleaved 16-, 24- and 32-bit integer PCM |
 | D-10 audio | 16- or 24-bit PCM extracted from the declared channels of eight-channel AES3 words |
 
-Opening walks KLV headers, reads metadata and index sets, and probes AVC
-picture headers. The video clock is the exact inverse edit rate. The audio
+Opening reads metadata and index sets and probes AVC picture headers.
+For closed OP1a partitions with a usable index, the reader maps the first
+edit unit's keys to the index entries. It then uses the partition's stream
+offset, slice offsets and element deltas to read the picture and sound
+headers directly. Each lookup checks the track key and extent. A complete
+constant-size body can also supply the edit unit count when the index
+duration is zero. Areas without usable index coverage use sequential KLV
+header reads. An indexed lookup that points to another track or outside
+the edit unit raises `InvalidDataException`.
+
+The video clock is the exact inverse edit rate. The audio
 clock counts samples, including variable sample counts at fractional video
 rates. The material timecode appears as the `mxf` / `timecode` text tag.
 The clock for playback starts at zero independently of this label.
@@ -59,4 +68,5 @@ recordings, edit compositions, encrypted essence and writing remain open.
 and [regression tests](../tests/Mediana.Tests/MxfTests.cs) cover packet
 contents, metadata, full decoding, seeking, sample clocks, partial reads,
 cancellation, corrupt indexes and memory limits. See the
-[packet reading measurements](performance/results/2026-12-15-mxf/README.md).
+[packet reading measurements](performance/results/2026-12-15-mxf/README.md)
+and [indexed opening measurements](performance/results/2026-12-15-mxf/indexed-body.md).
