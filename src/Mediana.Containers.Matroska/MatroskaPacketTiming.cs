@@ -6,5 +6,5 @@ using Mediana.Core.Timing;
 namespace Mediana.Containers.Matroska
 {
     internal readonly record struct MatroskaPacketTiming(MediaTimestamp? PresentationTime,
-        MediaDuration? Duration, bool IsKeyFrame);
+        MediaDuration? Duration, bool IsKeyFrame, long? StoredPresentationNanoseconds);
 }

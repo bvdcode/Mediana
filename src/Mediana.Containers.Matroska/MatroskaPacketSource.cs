@@ -153,7 +153,10 @@ namespace Mediana.Containers.Matroska
                 return await ReadWithAdditionsAsync(block.StreamIndex, writable, frame.Length, timing, additions, padding, token).ConfigureAwait(false);
             }
             return new(block.StreamIndex, writable, frame.Length, timing.PresentationTime, timing.IsKeyFrame,
-                duration: timing.Duration, sideData: padding is null ? null : [padding]);
+                duration: timing.Duration, sideData: padding is null ? null : [padding])
+            {
+                StoredPresentationNanoseconds = timing.StoredPresentationNanoseconds
+            };
         }
 
         private MediaPacketSideData? CreateAudioPadding(long? packetIndex, int streamIndex)
@@ -189,7 +192,10 @@ namespace Mediana.Containers.Matroska
                     sideData.Add(padding.Retain());
                 }
                 MediaPacket packet = new(streamIndex, payload, length, timing.PresentationTime, timing.IsKeyFrame,
-                    duration: timing.Duration, sideData: sideData);
+                    duration: timing.Duration, sideData: sideData)
+                {
+                    StoredPresentationNanoseconds = timing.StoredPresentationNanoseconds
+                };
                 succeeded = true;
                 return packet;
             }
@@ -310,6 +316,7 @@ namespace Mediana.Containers.Matroska
                 pts = clock.GetPresentationTime(index.GetClusterTimestamp(block.ClusterIndex), block.RelativeTimestamp, offset);
             }
             MediaDuration? duration = block.FrameCount == 1 && extra?.DurationTicks is ulong ticks ? clock.GetTrackDuration(ticks) : period;
+            long? stored = pts?.Value;
             if (presentation is not null && presentation.HasRecoveredCadence(block.StreamIndex))
             {
                 pts = presentation.GetCadenceTime(block.StreamIndex, packetIndex ?? index.GetPacketIndex(address));
@@ -338,7 +345,7 @@ namespace Mediana.Containers.Matroska
             }
             bool keyFrame = audio is MatroskaAudioFrameTiming indexedAudio && configurations[block.StreamIndex].FrameDuration is null ? !indexedAudio.IsDependent :
                 block.IsSimpleBlock ? (block.Flags & 0x80) != 0 : !block.HasReferences;
-            return new(pts, duration, keyFrame);
+            return new(pts, duration, keyFrame, stored);
         }
 
         private void Enter()

@@ -59,6 +59,8 @@ namespace Mediana.Core
 
         public int StreamIndex { get; }
         public MediaTimestamp? PresentationTime { get; }
+        /// <summary>Original container time before cadence recovery, for copying without a second rounding step.</summary>
+        internal long? StoredPresentationNanoseconds { get; init; }
         public MediaTimestamp? DecodeTime { get; }
         public MediaDuration? Duration { get; }
         /// <summary>Container sync indication, when known. This alone does not prove independent segment decoding.</summary>
@@ -70,7 +72,10 @@ namespace Mediana.Core
 
         /// <summary>Creates an independently owned packet with replacement timing, retaining payload and all side data without copying.</summary>
         public MediaPacket RetainWithTiming(MediaTimestamp? presentationTime, MediaTimestamp? decodeTime, MediaDuration? duration) =>
-            new(StreamIndex, buffer, presentationTime, decodeTime, duration, IsKeyFrame, sideData);
+            new(StreamIndex, buffer, presentationTime, decodeTime, duration, IsKeyFrame, sideData)
+            {
+                StoredPresentationNanoseconds = presentationTime == PresentationTime ? StoredPresentationNanoseconds : null
+            };
         public int SideDataCount => sideData?.Length ?? 0;
 
         public MediaPacketSideDataView GetSideData(int index)
@@ -103,12 +108,18 @@ namespace Mediana.Core
 
         /// <summary>Remaps a packet without copying the payload or losing its side data. The returned lease is independent.</summary>
         public MediaPacket RetainForStream(int streamIndex) =>
-            new(streamIndex, buffer, PresentationTime, DecodeTime, Duration, IsKeyFrame, sideData);
+            new(streamIndex, buffer, PresentationTime, DecodeTime, Duration, IsKeyFrame, sideData)
+            {
+                StoredPresentationNanoseconds = StoredPresentationNanoseconds
+            };
 
         /// <summary>Retains the same immutable payload and timestamps with an explicit duration, including unknown.
         /// The original packet remains independently owned and unchanged.</summary>
         public MediaPacket RetainWithDuration(MediaDuration? duration) =>
-            new(StreamIndex, buffer, PresentationTime, DecodeTime, duration, IsKeyFrame, sideData);
+            new(StreamIndex, buffer, PresentationTime, DecodeTime, duration, IsKeyFrame, sideData)
+            {
+                StoredPresentationNanoseconds = StoredPresentationNanoseconds
+            };
         public void Dispose()
         {
             buffer.Dispose();
