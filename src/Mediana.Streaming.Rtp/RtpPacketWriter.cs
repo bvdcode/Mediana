@@ -15,6 +15,13 @@ namespace Mediana.Streaming.Rtp
         public byte PayloadType { get; }
         public uint SynchronizationSource { get; }
         public ushort NextSequence { get; private set; }
+        public RtpTransportSequenceWriter? Transport { get; init; }
+        public ushort? LastTransportSequence { get; private set; }
+        /// <summary>Optional request consumed by the next successfully emitted original media packet.</summary>
+        public RtpTransportFeedbackRequest? NextFeedbackRequest { get; set; }
+
+        public int HeaderBytes => Transport is null ? RtpPacket.FixedHeaderBytes :
+            RtpPacket.FixedHeaderBytes + RtpTransportSequenceWriter.BlockBytes(NextFeedbackRequest);
 
         public RtpPacketWriter(byte payloadType, uint synchronizationSource, ushort initialSequence)
         {
@@ -33,8 +40,9 @@ namespace Mediana.Streaming.Rtp
         public bool TryWriteVideo<TPacketizer>(ref TPacketizer packetizer, uint timestamp, scoped Span<byte> destination,
             out int written) where TPacketizer : struct, IRtpVideoPacketizer, allows ref struct
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, RtpPacket.FixedHeaderBytes, nameof(destination));
-            Span<byte> payload = destination[RtpPacket.FixedHeaderBytes..];
+            int header = GetMediaHeaderBytes();
+            ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, header, nameof(destination));
+            Span<byte> payload = destination[header..];
             if (!packetizer.TryWritePayload(payload, out int length, out bool marker))
             {
                 written = 0;
@@ -45,27 +53,28 @@ namespace Mediana.Streaming.Rtp
                 throw new InvalidOperationException("The packetizer reported a payload length outside its destination.");
             }
             WriteHeader(destination, timestamp, marker, length);
-            written = RtpPacket.FixedHeaderBytes + length;
+            written = header + length;
             return true;
         }
 
         /// <summary>Writes an already packetized payload with the supplied RTP clock and marker.</summary>
         public int WritePacket(ReadOnlySpan<byte> payload, uint timestamp, bool marker, Span<byte> destination)
         {
-            if (payload.Length > destination.Length - RtpPacket.FixedHeaderBytes)
+            int header = GetMediaHeaderBytes();
+            if (payload.Length > destination.Length - header)
             {
                 throw new ArgumentException("The destination cannot hold the RTP header and payload.", nameof(destination));
             }
-            payload.CopyTo(destination[RtpPacket.FixedHeaderBytes..]);
+            payload.CopyTo(destination[header..]);
             WriteHeader(destination, timestamp, marker, payload.Length);
-            return RtpPacket.FixedHeaderBytes + payload.Length;
+            return header + payload.Length;
         }
 
         /// <summary>Wraps a plaintext RTP datagram in RFC 4588 RTX. Use a separate writer for the
         /// retransmission stream. The original and destination may start at the same address.</summary>
         public int WriteRetransmission(ReadOnlySpan<byte> original, Span<byte> destination)
         {
-            if (!RtpPacket.TryGetLayout(original, out int header, out int end, out _) ||
+            if (!RtpPacket.TryGetLayout(original, out int header, out int end, out int extension) ||
                 (original[1] & 127) == PayloadType)
             {
                 throw new ArgumentException("RTX requires a valid RTP packet with a distinct payload type.", nameof(original));
@@ -77,14 +86,39 @@ namespace Mediana.Streaming.Rtp
                 throw new ArgumentException("Overlapping RTP buffers must share a start address.", nameof(destination));
             }
 
+            int position = 0;
+            int bytes = 0;
+            if (Transport is not null)
+            {
+                if (extension == 0 || !RtpHeaderExtensions.TryLocate(
+                    BinaryPrimitives.ReadUInt16BigEndian(original[extension..]), original[(extension + 4)..header],
+                    Transport.ExtensionId, out position, out bytes) || bytes is not (2 or 4))
+                {
+                    throw new ArgumentException("RTX requires the negotiated transport sequence on the original.", nameof(original));
+                }
+                position += extension + 4;
+            }
             ushort sequence = BinaryPrimitives.ReadUInt16BigEndian(original[2..]);
             original[header..end].CopyTo(destination[(header + sizeof(ushort))..]);
             original[..header].CopyTo(destination);
             destination[0] &= 0xdf;
             destination[1] = (byte)(PayloadType | (original[1] & 128));
             BinaryPrimitives.WriteUInt16BigEndian(destination[header..], sequence);
+            if (Transport is not null)
+            {
+                LastTransportSequence = Transport.Restamp(destination.Slice(position, bytes));
+            }
             StampPacket(destination, length - header);
             return length;
+        }
+
+        private int GetMediaHeaderBytes()
+        {
+            if (NextFeedbackRequest.HasValue && Transport is null)
+            {
+                throw new InvalidOperationException("Transport feedback requires a transport sequence writer.");
+            }
+            return HeaderBytes;
         }
 
         private void WriteHeader(Span<byte> destination, uint timestamp, bool marker, int payloadBytes)
@@ -92,6 +126,12 @@ namespace Mediana.Streaming.Rtp
             destination[0] = 0x80;
             destination[1] = (byte)(PayloadType | (marker ? 128 : 0));
             BinaryPrimitives.WriteUInt32BigEndian(destination[4..], timestamp);
+            if (Transport is not null)
+            {
+                destination[0] |= 0x10;
+                LastTransportSequence = Transport.WriteBlock(destination[RtpPacket.FixedHeaderBytes..], NextFeedbackRequest);
+                NextFeedbackRequest = null;
+            }
             StampPacket(destination, payloadBytes);
         }
 

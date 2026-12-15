@@ -15,6 +15,19 @@ namespace Mediana.Streaming.Rtp
         public ushort? HeaderExtensionProfile { get; init; }
         public ReadOnlyMemory<byte> HeaderExtension { get; init; }
 
+        /// <summary>Locates a negotiated RFC 8285 element. The value borrows the datagram.</summary>
+        public bool TryGetHeaderExtension(byte id, out ReadOnlyMemory<byte> value)
+        {
+            if (HeaderExtensionProfile is ushort profile &&
+                RtpHeaderExtensions.TryLocate(profile, HeaderExtension.Span, id, out int offset, out int length))
+            {
+                value = HeaderExtension.Slice(offset, length);
+                return true;
+            }
+            value = default;
+            return false;
+        }
+
         public static bool TryParse(ReadOnlyMemory<byte> datagram, out RtpPacket packet)
         {
             packet = default;
