@@ -12,10 +12,11 @@ namespace Mediana.Containers.Matroska
     /// Operations and disposal are sequential; values contain no managed references.</summary>
     internal class MatroskaIndexTable<T>(MatroskaIndexBudget budget) : IDisposable where T : unmanaged
     {
-        private const int PageBytes = 4096;
+        private const int CompactPageBytes = 4 * 1024;
+        private const int LargePageBytes = 64 * 1024;
         private static readonly int EntryBytes = Unsafe.SizeOf<T>();
-        private static readonly int MaximumPageEntries = 1 << BitOperations.Log2((uint)Math.Max(1, PageBytes / EntryBytes));
-        private static readonly int GrowthPages = BitOperations.Log2((uint)MaximumPageEntries) + 1;
+        private readonly int pageShift = BitOperations.Log2((uint)Math.Max(1,
+            (budget.HasExplicitLimit ? CompactPageBytes : LargePageBytes) / EntryBytes));
         private readonly List<WritableMediaBuffer> pages = [];
         private int usedInLastPage;
         private bool disposed;
@@ -31,7 +32,7 @@ namespace Mediana.Containers.Matroska
             }
             if (pages.Count == 0 || usedInLastPage == pages[^1].Memory.Length / EntryBytes)
             {
-                int requested = pages.Count < GrowthPages ? 1 << pages.Count : MaximumPageEntries;
+                int requested = 1 << Math.Min(pages.Count, pageShift);
                 int capacity = Math.Min(requested, budget.RemainingBytes / EntryBytes);
                 if (capacity == 0)
                 {
@@ -67,7 +68,7 @@ namespace Mediana.Containers.Matroska
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
-            int prefixEntries = MaximumPageEntries * 2 - 1;
+            int prefixEntries = (2 << pageShift) - 1;
             int page;
             int offset;
             if (index < prefixEntries)
@@ -78,8 +79,8 @@ namespace Mediana.Containers.Matroska
             else
             {
                 int tail = index - prefixEntries;
-                page = GrowthPages + tail / MaximumPageEntries;
-                offset = tail % MaximumPageEntries;
+                page = pageShift + 1 + (tail >> pageShift);
+                offset = tail & ((1 << pageShift) - 1);
             }
             return ref MemoryMarshal.Cast<byte, T>(pages[page].Memory.Span)[offset];
         }

@@ -20,6 +20,7 @@ namespace Mediana.Containers.Matroska
         }
 
         public int RemainingBytes => maximumBytes - allocated;
+        public bool HasExplicitLimit => maximumBytes < int.MaxValue || allocator.HasExplicitLimit;
 
         public WritableMediaBuffer Allocate(int length)
         {
