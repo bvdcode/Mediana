@@ -9,7 +9,8 @@ using Mediana.Streaming.Rtp;
 
 namespace Mediana.Streaming.Rtsp
 {
-    internal class RtspTrack(Uri address, RtpTrackReceiver receiver, int clockRate) : IDisposable
+    internal class RtspTrack(Uri address, RtpTrackReceiver receiver, int clockRate, string profile,
+        RtspUdpFeedback? feedback) : IDisposable
     {
         private readonly RtspReception reception = new(clockRate);
         private volatile bool ended;
@@ -17,6 +18,7 @@ namespace Mediana.Streaming.Rtsp
         private RtpReorderBuffer? reorder;
         private RtspUdpInput? media;
         private RtspUdpInput? control;
+        public string Profile { get; } = profile;
         public Uri Address { get; } = address;
         public RtpTrackReceiver Receiver { get; } = receiver;
         public int MediaChannel { get; private set; } = -1;
@@ -27,12 +29,12 @@ namespace Mediana.Streaming.Rtsp
         public string OpenSockets(IPAddress localAddress, CancellationToken cancellationToken)
         {
             sockets = RtspUdpPair.Bind(localAddress, cancellationToken);
-            return FormattableString.Invariant($"RTP/AVP;unicast;client_port={sockets.MediaPort}-{sockets.ControlPort}");
+            return FormattableString.Invariant($"{Profile};unicast;client_port={sockets.MediaPort}-{sockets.ControlPort}");
         }
 
         public void SetInterleaved(RtspTransportParameters transport)
         {
-            if (!transport.Profile.Equals("RTP/AVP/TCP", StringComparison.OrdinalIgnoreCase))
+            if (!transport.Profile.Equals(Profile + "/TCP", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException("The RTSP server did not select interleaved TCP.");
             }
@@ -42,8 +44,8 @@ namespace Mediana.Streaming.Rtsp
         public async ValueTask SetUdpAsync(RtspTransportParameters transport, IPAddress remote, MediaBufferAllocator allocator,
             TimeSpan reorderDelay, CancellationToken cancellationToken)
         {
-            if (!transport.Profile.Equals("RTP/AVP", StringComparison.OrdinalIgnoreCase) &&
-                !transport.Profile.Equals("RTP/AVP/UDP", StringComparison.OrdinalIgnoreCase))
+            if (!transport.Profile.Equals(Profile, StringComparison.OrdinalIgnoreCase) &&
+                !transport.Profile.Equals(Profile + "/UDP", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException("The RTSP server did not select unicast UDP.");
             }
@@ -76,7 +78,21 @@ namespace Mediana.Streaming.Rtsp
 
         public bool Push(ReadOnlyMemory<byte> data)
         {
-            if (Ended || !RtpPacket.TryParse(data, out RtpPacket packet) || !Receiver.Accepts(packet))
+            if (Ended || !RtpPacket.TryParse(data, out RtpPacket packet))
+            {
+                return false;
+            }
+            if (!Receiver.Accepts(packet))
+            {
+                if (reorder is null || feedback is null ||
+                    !feedback.TryRestore(packet, reorder, out RtpPacket original))
+                {
+                    return false;
+                }
+                reception.RecordPacket(packet, retransmission: true);
+                return reorder.Push(original);
+            }
+            if (reorder?.SynchronizationSource is uint expected && expected != packet.SynchronizationSource)
             {
                 return false;
             }
@@ -84,7 +100,20 @@ namespace Mediana.Streaming.Rtsp
             return reorder?.Push(packet) ?? Receiver.Push(packet);
         }
 
-        public TimeSpan? TimeUntilPacketReady() => Ended ? null : reorder?.TimeUntilReady();
+        public ValueTask<TimeSpan?> NextUdpEventAsync(ReadOnlyMemory<byte> name, CancellationToken cancellationToken)
+        {
+            if (Ended || reorder is null)
+            {
+                return default;
+            }
+            TimeSpan? remaining = reorder.TimeUntilReady();
+            if (remaining is TimeSpan wait && wait > TimeSpan.Zero && feedback is not null &&
+                sockets is not null && reception.CanSendEarly)
+            {
+                return feedback.RequestAsync(reorder, wait, sockets.Control, reception, name, cancellationToken);
+            }
+            return new(remaining);
+        }
 
         public bool TryReleasePacket() => !Ended && reorder?.TryRelease() == true;
 

@@ -41,7 +41,8 @@ namespace Mediana.Tests
 
         public static async Task<byte[]?> ServeAsync(TcpListener listener, RtspTransport transport, string trackName,
             string description, IReadOnlyList<byte[]> packets, CancellationToken cancellationToken, bool sendGoodbye = false,
-            bool announceTimestamp = true, byte[]? initialControl = null, bool expectReport = false)
+            bool announceTimestamp = true, byte[]? initialControl = null, bool expectReport = false,
+            IReadOnlyList<byte[]>? repairs = null)
         {
             using TcpClient client = await listener.AcceptTcpClientAsync(cancellationToken);
             await using NetworkStream stream = client.GetStream();
@@ -74,11 +75,13 @@ namespace Mediana.Tests
                 else if (request[0] == "SETUP")
                 {
                     Assert.Equal(track, request[1]);
+                    string profile = description.Contains(" RTP/AVPF ", StringComparison.Ordinal) ? "RTP/AVPF" : "RTP/AVP";
+                    Assert.StartsWith(profile, headers["Transport"], StringComparison.Ordinal);
                     string reply;
                     if (transport == RtspTransport.InterleavedTcp)
                     {
                         Assert.Contains("interleaved=0-1", headers["Transport"], StringComparison.Ordinal);
-                        reply = "RTP/AVP/TCP;unicast;interleaved=12-13";
+                        reply = $"{profile}/TCP;unicast;interleaved=12-13";
                     }
                     else
                     {
@@ -86,7 +89,7 @@ namespace Mediana.Tests
                         clientMedia = int.Parse(ports.AsSpan(0, ports.IndexOf('-')), CultureInfo.InvariantCulture);
                         int rtp = ((IPEndPoint)media.Client.LocalEndPoint!).Port;
                         int rtcp = ((IPEndPoint)control.Client.LocalEndPoint!).Port;
-                        reply = FormattableString.Invariant($"RTP/AVP;unicast;client_port={ports};server_port={rtp}-{rtcp}");
+                        reply = FormattableString.Invariant($"{profile};unicast;client_port={ports};server_port={rtp}-{rtcp}");
                     }
                     await WriteResponseAsync(stream, sequence, $"Session: media;timeout=30\r\nTransport: {reply}\r\n", "", cancellationToken);
                 }
@@ -153,6 +156,13 @@ namespace Mediana.Tests
                     UdpReceiveResult reply = await control.ReceiveAsync(cancellationToken);
                     Assert.Equal(clientMedia + 1, reply.RemoteEndPoint.Port);
                     report = reply.Buffer;
+                    if (repairs is not null)
+                    {
+                        foreach (byte[] repair in repairs)
+                        {
+                            await media.SendAsync(repair, new IPEndPoint(IPAddress.Loopback, clientMedia), cancellationToken);
+                        }
+                    }
                 }
             }
             if (sendGoodbye)
@@ -160,6 +170,10 @@ namespace Mediana.Tests
                 await SendControlAsync([0x81, 203, 0, 1, 0, 0, 0, 42]);
             }
             Assert.Null(await requests.ReadLineAsync(cancellationToken));
+            if (!expectReport && transport == RtspTransport.UnicastUdp && control.Available > 0)
+            {
+                report = (await control.ReceiveAsync(cancellationToken)).Buffer;
+            }
             return report;
         }
 

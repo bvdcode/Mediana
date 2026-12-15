@@ -10,6 +10,9 @@ namespace Mediana.Streaming.Rtsp
     public readonly record struct RtspReceptionInfo(
         RtcpReceptionReport Reception, RtcpSenderReport? Sender, string? CanonicalName, uint TimestampOrigin, int ClockRate)
     {
+        /// <summary>Wire statistics for the separate RTX source, when present.</summary>
+        public RtcpReceptionReport? Retransmission { get; init; }
+
         /// <summary>Projects a media timestamp onto the sender's NTP timeline within half an RTP wrap of its report.
         /// Returns false if the sender provided no reference clock.</summary>
         public bool TryGetNtpTimestamp(MediaTimestamp timestamp, out ulong ntpTimestamp)

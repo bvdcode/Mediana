@@ -18,6 +18,7 @@ namespace Mediana.Streaming.Rtsp
         private readonly CancellationTokenSource lifetime = new();
         private readonly SemaphoreSlim readGate = new(1);
         private readonly Task controlLoop;
+        private readonly byte[] canonicalName;
         private Task<RtspRecord?>? udpControl;
         private RtspTrack? pending;
         private int disposed;
@@ -41,8 +42,9 @@ namespace Mediana.Streaming.Rtsp
             udpInputs = tracks.SelectMany(static track => track.GetUdpInputs()).ToArray();
             udpWaits = new Task[udpInputs.Length + 1];
             Streams = Array.AsReadOnly(tracks.Select(static track => track.Receiver.Stream).ToArray());
+            canonicalName = sendReceiverReports ? RtspControlLoop.CreateCanonicalName() : [];
             controlLoop = RtspControlLoop.RunAsync(connection, playAddress, session,
-                sendReceiverReports ? this.tracks : [], lifetime.Token);
+                sendReceiverReports ? this.tracks : [], canonicalName, lifetime.Token);
         }
 
         public ContainerInfo Info { get; } = new("rtsp");
@@ -75,6 +77,10 @@ namespace Mediana.Streaming.Rtsp
                 throw new ArgumentOutOfRangeException(nameof(options));
             }
             ArgumentNullException.ThrowIfNull(options.Depacketizers);
+            if (options.UdpNackDelay < TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "The UDP NACK delay cannot be negative.");
+            }
             if (options.UdpReorderDelay < TimeSpan.Zero || options.UdpReorderDelay.TotalMilliseconds > uint.MaxValue - 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(options));
@@ -128,7 +134,7 @@ namespace Mediana.Streaming.Rtsp
                     {
                         throw new NotSupportedException("The RTSP presentation requires more than the available interleaved channels.");
                     }
-                    offer = FormattableString.Invariant($"RTP/AVP/TCP;unicast;interleaved={channel}-{channel + 1}");
+                    offer = FormattableString.Invariant($"{track.Profile}/TCP;unicast;interleaved={channel}-{channel + 1}");
                 }
                 else
                 {
@@ -247,7 +253,8 @@ namespace Mediana.Streaming.Rtsp
                     pending = track;
                     return true;
                 }
-                if (track.TimeUntilPacketReady() is TimeSpan delay && (wait is null || delay < wait))
+                TimeSpan? next = await track.NextUdpEventAsync(canonicalName, cancellationToken).ConfigureAwait(false);
+                if (next is TimeSpan delay && (wait is null || delay < wait))
                 {
                     wait = delay;
                 }

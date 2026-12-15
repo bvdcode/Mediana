@@ -12,11 +12,13 @@ namespace Mediana.Streaming.Rtsp
     {
         private const int CanonicalNameBytes = 16;
         private const int InterleavedHeaderBytes = 4;
-        private const int ReceiverReportBytes = 32;
+        private const int ReceiverReportBytes = 8 + 2 * 24;
         private const int DescriptionBytes = 12 + CanonicalNameBytes;
 
+        internal const int CompoundBytes = ReceiverReportBytes + DescriptionBytes;
+
         public static async Task RunAsync(RtspConnection connection, Uri address, RtspSessionIdentity session,
-            RtspTrack[] tracks, CancellationToken cancellationToken)
+            RtspTrack[] tracks, byte[] name, CancellationToken cancellationToken)
         {
             try
             {
@@ -24,12 +26,10 @@ namespace Mediana.Streaming.Rtsp
                 TimeSpan keepAlive = interval;
                 long start = Stopwatch.GetTimestamp();
                 TimeSpan[] deadlines = new TimeSpan[tracks.Length];
-                byte[] name = [];
                 byte[] buffer = [];
                 if (tracks.Length != 0)
                 {
-                    name = CreateCanonicalName();
-                    buffer = new byte[InterleavedHeaderBytes + ReceiverReportBytes + DescriptionBytes];
+                    buffer = new byte[InterleavedHeaderBytes + CompoundBytes];
                     for (int i = 0; i < tracks.Length; i++)
                     {
                         deadlines[i] = ReportInterval(initial: true);
@@ -85,7 +85,7 @@ namespace Mediana.Streaming.Rtsp
             return TimeSpan.FromSeconds(seconds * (0.5 + Random.Shared.NextDouble()));
         }
 
-        private static byte[] CreateCanonicalName()
+        public static byte[] CreateCanonicalName()
         {
             Span<byte> random = stackalloc byte[12];
             RandomNumberGenerator.Fill(random);

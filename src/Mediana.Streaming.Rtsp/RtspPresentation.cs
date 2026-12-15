@@ -49,6 +49,10 @@ namespace Mediana.Streaming.Rtsp
                 }
                 foreach (RtpPayloadDescription payload in track.GetMappings())
                 {
+                    if (payload.Encoding.Equals("rtx", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     IRtpDepacketizer? depacketizer = CreateDepacketizer(options.Depacketizers, payload, track.Index, allocator)
                         ?? CreateDepacketizer(builtInDepacketizers, payload, track.Index, allocator);
                     if (depacketizer is null)
@@ -59,7 +63,8 @@ namespace Mediana.Streaming.Rtsp
                     try
                     {
                         Uri uri = Resolve(basis, track.Control, server);
-                        tracks.Add(new(uri, new RtpTrackReceiver(payload.PayloadType, depacketizer), payload.ClockRate));
+                        tracks.Add(new(uri, new RtpTrackReceiver(payload.PayloadType, depacketizer), payload.ClockRate,
+                            track.Profile, track.CreateFeedback(payload, options)));
                         added = true;
                     }
                     finally

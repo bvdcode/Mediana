@@ -90,6 +90,25 @@ namespace Mediana.Streaming.Rtp
             }
         }
 
+        /// <summary>Checks whether a sequence can still repair a gap before a buffered datagram.</summary>
+        public bool IsMissing(ushort sequence)
+        {
+            if (TimeUntilReady() is not TimeSpan remaining || remaining == TimeSpan.Zero ||
+                receiver.ExpectedSequence is not ushort expected || queued.ContainsKey(sequence))
+            {
+                return false;
+            }
+            int distance = unchecked((ushort)(sequence - expected));
+            foreach (ushort number in queued.Keys)
+            {
+                if (unchecked((ushort)(number - expected)) > distance)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Fills the destination with the earliest missing sequences before queued packets
         /// that have waited at least minimumAge. A late original or repair removes its sequence from the next snapshot.</summary>
         public int GetPendingNacks(Span<RtcpNack> destination, TimeSpan minimumAge = default)

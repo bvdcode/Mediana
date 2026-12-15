@@ -105,6 +105,11 @@ namespace Mediana.Tests
             RtpPacket first = new(96, false, 0, 10, 42, new byte[] { 1 });
             Assert.False(reorder.Push(first));
             Assert.Equal(42u, reorder.SynchronizationSource);
+            Assert.True(reorder.IsMissing(65534));
+            Assert.True(reorder.IsMissing(65535));
+            Assert.False(reorder.IsMissing(65533));
+            Assert.False(reorder.IsMissing(0));
+            Assert.False(reorder.IsMissing(1));
             Assert.False(reorder.Push(first with { Sequence = 65534, SynchronizationSource = 43 }));
             TimeSpan age = TimeSpan.FromMilliseconds(10);
             Span<RtcpNack> requests = stackalloc RtcpNack[2];
@@ -118,7 +123,10 @@ namespace Mediana.Tests
             Assert.Equal(2, reorder.GetPendingNacks(requests, age));
             Assert.Equal(new RtcpNack(65534, 0xfffc), requests[0]);
             Assert.Equal(new RtcpNack(15, 3), requests[1]);
+            Assert.False(reorder.IsMissing(65535));
+            Assert.True(reorder.IsMissing(17));
             clock.Advance(age * 3);
+            Assert.False(reorder.IsMissing(17));
             Assert.Equal(0, reorder.GetPendingNacks(requests));
             Assert.True(reorder.TryRelease());
             receiver.Read()!.Dispose();
