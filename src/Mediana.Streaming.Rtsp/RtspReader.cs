@@ -85,7 +85,7 @@ namespace Mediana.Streaming.Rtsp
             {
                 throw new ArgumentOutOfRangeException(nameof(options));
             }
-            RtspConnection connection = await RtspConnection.ConnectAsync(address, allocator, options.Credentials, cancellationToken)
+            RtspConnection connection = await RtspConnection.ConnectAsync(address, allocator, options, cancellationToken)
                 .ConfigureAwait(false);
             List<RtspTrack> tracks = [];
             bool transferred = false;
@@ -110,11 +110,11 @@ namespace Mediana.Streaming.Rtsp
             {
                 if (!transferred)
                 {
-                    connection.Dispose();
                     foreach (RtspTrack track in tracks)
                     {
                         track.Dispose();
                     }
+                    await connection.DisposeAsync().ConfigureAwait(false);
                 }
             }
         }
@@ -348,12 +348,12 @@ namespace Mediana.Streaming.Rtsp
                 {
                     await input.WaitForReceiveAsync().ConfigureAwait(false);
                 }
-                connection.Dispose();
                 foreach (RtspTrack track in tracks)
                 {
                     track.Dispose();
                 }
                 lifetime.Dispose();
+                await connection.DisposeAsync().ConfigureAwait(false);
             }
             finally
             {

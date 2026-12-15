@@ -4,38 +4,48 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
 using Mediana.Core.Memory;
 
 namespace Mediana.Streaming.Rtsp
 {
-    internal class RtspConnection : IDisposable
+    internal class RtspConnection : IAsyncDisposable
     {
         private readonly TcpClient client;
-        private readonly NetworkStream stream;
+        private readonly Stream stream;
         private readonly RtspWireReader reader;
         private readonly NetworkCredential? credential;
         private int sequence;
         private string? authorization;
 
-        private RtspConnection(TcpClient client, MediaBufferAllocator allocator, NetworkCredential? credential)
+        private RtspConnection(TcpClient client, Stream stream, MediaBufferAllocator allocator, NetworkCredential? credential)
         {
             this.client = client;
             this.credential = credential;
-            stream = client.GetStream();
+            this.stream = stream;
             reader = new(stream, allocator);
         }
 
         public static async ValueTask<RtspConnection> ConnectAsync(Uri address, MediaBufferAllocator allocator,
-            NetworkCredential? credential, CancellationToken cancellationToken)
+            RtspReaderOptions options, CancellationToken cancellationToken)
         {
+            SslClientAuthenticationOptions? tls = RtspTls.CreateOptions(address, options);
             TcpClient client = new();
+            Stream? stream = null;
             bool transferred = false;
             try
             {
                 await client.ConnectAsync(address.IdnHost, GetPort(address), cancellationToken).ConfigureAwait(false);
-                RtspConnection connection = new(client, allocator, credential);
+                stream = client.GetStream();
+                if (tls is not null)
+                {
+                    SslStream secure = new(stream);
+                    stream = secure;
+                    await secure.AuthenticateAsClientAsync(tls, cancellationToken).ConfigureAwait(false);
+                }
+                RtspConnection connection = new(client, stream, allocator, options.Credentials);
                 transferred = true;
                 return connection;
             }
@@ -43,7 +53,7 @@ namespace Mediana.Streaming.Rtsp
             {
                 if (!transferred)
                 {
-                    client.Dispose();
+                    await CloseAsync(client, stream).ConfigureAwait(false);
                 }
             }
         }
@@ -53,7 +63,12 @@ namespace Mediana.Streaming.Rtsp
 
         internal static IPAddress NormalizeAddress(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 
-        public static int GetPort(Uri address) => address.IsDefaultPort ? 554 : address.Port;
+        public static int GetPort(Uri address) => !address.IsDefaultPort ? address.Port : address.Scheme switch
+        {
+            "rtsp" => 554,
+            "rtsps" => 322,
+            _ => throw new ArgumentException("Unknown RTSP scheme.", nameof(address))
+        };
 
         public async ValueTask<RtspMessage> ExchangeAsync(string method, Uri address, string headers, CancellationToken cancellationToken)
         {
@@ -114,11 +129,26 @@ namespace Mediana.Streaming.Rtsp
 
         public void Abort() => client.Dispose();
 
-        public void Dispose()
+        private static async ValueTask CloseAsync(TcpClient client, Stream? stream)
         {
-            client.Dispose();
+            try
+            {
+                if (stream is not null)
+                {
+                    await stream.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                client.Dispose();
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
             reader.Dispose();
             GC.SuppressFinalize(this);
+            return CloseAsync(client, stream);
         }
     }
 }

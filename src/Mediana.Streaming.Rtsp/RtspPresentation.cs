@@ -19,10 +19,10 @@ namespace Mediana.Streaming.Rtsp
 
         public static void ValidateAddress(Uri address)
         {
-            if (!address.IsAbsoluteUri || !address.Scheme.Equals("rtsp", StringComparison.OrdinalIgnoreCase) ||
+            if (!address.IsAbsoluteUri || address.Scheme is not ("rtsp" or "rtsps") ||
                 address.Host.Length == 0 || address.UserInfo.Length != 0 || address.Fragment.Length != 0)
             {
-                throw new ArgumentException("An absolute rtsp URL without credentials or a fragment is required.", nameof(address));
+                throw new ArgumentException("An absolute rtsp or rtsps URL without credentials or a fragment is required.", nameof(address));
             }
         }
 
@@ -30,7 +30,7 @@ namespace Mediana.Streaming.Rtsp
         {
             Uri target = reference is null or "*" or "" ? basis : new Uri(basis, reference);
             ValidateAddress(target);
-            if (!target.IdnHost.Equals(server.IdnHost, StringComparison.OrdinalIgnoreCase) ||
+            if (target.Scheme != server.Scheme || !target.IdnHost.Equals(server.IdnHost, StringComparison.OrdinalIgnoreCase) ||
                 RtspConnection.GetPort(target) != RtspConnection.GetPort(server))
             {
                 throw new NotSupportedException("RTSP control URLs must use the connected server.");
