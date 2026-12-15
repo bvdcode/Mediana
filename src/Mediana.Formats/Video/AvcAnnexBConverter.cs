@@ -27,17 +27,10 @@ namespace Mediana.Formats.Video
             }
             configuration = configuration.ToArray();
             ReadOnlySpan<byte> data = configuration.Span;
-            if (data.Length < 7 || data[0] != 1 || (data[4] & 0xFC) != 0xFC || (data[5] & 0xE0) != 0xE0)
-            {
-                throw new InvalidDataException("The AVC configuration record is invalid.");
-            }
-            lengthSize = (data[4] & 3) + 1;
-            if (lengthSize == 3)
-            {
-                throw new InvalidDataException("The AVC NAL length size is reserved.");
-            }
+            H264ConfigurationRecord header = new(data, int.MaxValue, ushort.MaxValue);
+            lengthSize = header.LengthSize;
             int offset = 6;
-            ReadParameters(configuration, ref offset, data[5] & 31, 7, colorDescription, aspectRatioDescription, allocator, maximumParameterSetBytes);
+            ReadParameters(configuration, ref offset, header.SequenceCount, 7, colorDescription, aspectRatioDescription, allocator, maximumParameterSetBytes);
             if (offset >= data.Length)
             {
                 throw new InvalidDataException("The AVC picture parameter count is missing.");

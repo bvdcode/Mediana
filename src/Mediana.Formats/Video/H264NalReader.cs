@@ -17,6 +17,7 @@ namespace Mediana.Formats.Video
         private readonly int maximumNals;
         private int offset;
         private int count;
+        public readonly bool IsComplete => offset == data.Length;
 
         public H264NalReader(ReadOnlyMemory<byte> data, int lengthSize, int maximumNals)
         {
