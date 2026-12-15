@@ -9,6 +9,77 @@ namespace Mediana.Tests
     public class H264AdaptiveSkipTests
     {
         [Theory]
+        [InlineData(0, 8, 0)]
+        [InlineData(1, 8, 2)]
+        [InlineData(2, 10, 0)]
+        [InlineData(3, 12, 2)]
+        public void SpatialSkipBlendsMatchingFieldsWithTheirOwnPictureOrders(int chroma, int depth, int weighting)
+        {
+            H264SequenceParameterSet sequence = new()
+            {
+                WidthInMbs = 1,
+                HeightInMapUnits = 2,
+                MbAdaptiveFrameField = true,
+                Direct8x8Inference = true,
+                ChromaFormat = chroma,
+                LumaBitDepth = depth,
+                ChromaBitDepth = depth
+            };
+            H264SliceHeader header = Header(sequence);
+            header = header with
+            {
+                Kind = H264SliceKind.B,
+                ActiveReferencesL1 = 1,
+                DirectSpatialMotionPrediction = true,
+                Picture = header.Picture with { WeightedBiPrediction = weighting }
+            };
+            MediaBufferAllocator allocator = new(256 * 1024);
+            using H264Picture past = new(sequence, allocator, H264SliceKind.I);
+            using H264Picture future = new(sequence, allocator, H264SliceKind.P);
+            using H264Picture actual = H264Picture.CreateForCoding(sequence, allocator, H264SliceKind.B);
+            using H264Picture expected = H264Picture.CreateForCoding(sequence, allocator, H264SliceKind.B);
+            H264PictureOrder order = new(2, 7);
+            H264AdaptiveReferences views = new(new([new(past, 0, new(0, 1))], [new(future, 1, new(8, 9))]));
+            for (int plane = 0; plane < actual.PlaneCount; plane++)
+            {
+                actual.Plane(plane).Clear();
+                expected.Plane(plane).Clear();
+                Span<byte> left = past.Plane(plane);
+                Span<byte> right = future.Plane(plane);
+                for (int i = 0; i < left.Length; i++)
+                {
+                    bool highByte = actual.SampleBytes == 2 && (i & 1) != 0;
+                    left[i] = highByte ? (byte)0 : (byte)(i % 83);
+                    right[i] = highByte ? (byte)3 : (byte)(255 - i % 53);
+                }
+            }
+            byte[] scratch = new byte[actual.MacroblockBytes];
+            byte[] predicted = new byte[actual.MacroblockBytes];
+            for (int address = 0; address < header.Layout.MacroblockCount; address++)
+            {
+                if ((address & 1) == 0)
+                {
+                    actual.Grid.SetFieldPair(address, address == 0);
+                    expected.Grid.SetFieldPair(address, address == 0);
+                    future.Grid.SetFieldPair(address, address != 0);
+                }
+                (int x, int y) = actual.Grid.Position(address);
+                H264MacroblockPredictionContext context = H264MacroblockPredictionContext.Create(actual, x, y);
+                H264BidirectionalReferences selected = views.Get(context.Structure);
+                H264BidirectionalPrediction.PredictPartition(expected, header, selected, order, x, y,
+                    16, 16, new(0, 0, 0), new(0, 0, 0), predicted);
+                expected.WriteInterPrediction(x, y, predicted);
+                H264DirectPrediction.ReconstructSkip(actual, header, selected, order, x, y, scratch);
+                Assert.Equal(H264MacroblockFlags.StationarySkip, actual.MacroblockFlags[address]);
+                Assert.False(scratch.AsSpan().ContainsAnyExcept((byte)0));
+                for (int plane = 0; plane < actual.PlaneCount; plane++)
+                {
+                    Assert.True(expected.ReadPlane(plane).SequenceEqual(actual.ReadPlane(plane)));
+                }
+            }
+        }
+
+        [Theory]
         [InlineData(0, 8)]
         [InlineData(1, 8)]
         [InlineData(2, 8)]

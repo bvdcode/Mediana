@@ -21,8 +21,10 @@ namespace Mediana.Codecs.H264
             H264PictureOrder order, int x, int y, int regionSize, Span<byte> prediction, bool reconstruct = false)
         {
             Span<H264DirectMotion> motions = stackalloc H264DirectMotion[16];
-            int count = ReadMotion(target, header, references, order, x, y, regionSize, motions);
-            if (reconstruct && count == 1 && H264StationaryBiPrediction.TryWrite(target, header, references, order, x, y, motions[0]))
+            H264MacroblockPredictionContext context = H264MacroblockPredictionContext.Create(target, x, y);
+            int count = ReadMotion(target, header, references, order, context, x, y, regionSize, motions);
+            if (reconstruct && count == 1 && H264StationaryBiPrediction.TryWrite(target, header, references,
+                context.SelectOrder(order), x, y, motions[0]))
             {
                 return;
             }
@@ -40,11 +42,11 @@ namespace Mediana.Codecs.H264
         }
 
         private static int ReadMotion(H264Picture target, H264SliceHeader header, H264BidirectionalReferences references,
-            H264PictureOrder order, int x, int y, int regionSize, Span<H264DirectMotion> motions)
+            H264PictureOrder order, H264MacroblockPredictionContext context, int x, int y, int regionSize,
+            Span<H264DirectMotion> motions)
         {
             H264ReferencePicture colocated = references.L1.Count > 0 && references.L1[0] is H264ReferencePicture reference
                 ? reference : throw new InvalidDataException("H.264 direct prediction has no co-located picture.");
-            H264MacroblockPredictionContext context = H264MacroblockPredictionContext.Create(target, x, y);
             H264ColocatedPicture source = new(colocated, target, context, order);
             H264PictureOrder currentOrder = context.SelectOrder(order);
             int mbX = x / 16 * 16;
@@ -55,7 +57,7 @@ namespace Mediana.Codecs.H264
             {
                 spatial = H264MotionPrediction.SpatialDirect(target, mbX, mbY);
                 colocatedZero = new(ApplyColocatedZero(spatial.L0), ApplyColocatedZero(spatial.L1));
-                if ((spatial == colocatedZero || colocated.LongTermIndex is not null) && source.SharesFrameGrid)
+                if ((spatial == colocatedZero || colocated.LongTermIndex is not null) && source.CanUseUniformSpatialMotion(x, y))
                 {
                     motions[0] = spatial;
                     return 1;
