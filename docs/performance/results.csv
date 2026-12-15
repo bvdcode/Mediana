@@ -633,3 +633,11 @@ vc3-decode-fate-dnxhr-cid1271-12bit,0.041495738085359335,0.040729999999999995,62
 vc3-decode-fate-dnxhr444-cid1270,0.07270680007059127,0.072002,64577536,0.057115006959065795,0.056671,27656192,results/2026-12-14-vc3/README.md,"All 1 frame timestamps and durations match. 60.73 dB, max sample error 8.",Intel Core i5-12450H
 vc3-decode-archive-dnxhr444-10,0.14781850494910032,0.14711,165416960,0.21327247202862054,0.21293099999999998,77725696,results/2026-12-14-vc3/README.md,"All 2 frame timestamps and durations match. 76.98 dB, max sample error 3.",Intel Core i5-12450H
 vc3-decode-archive-dnxhr444-12,0.14399688399862498,0.143261,164888576,0.24419369897805154,0.243782,130547712,results/2026-12-14-vc3/README.md,"All 2 frame timestamps and durations match. 75.40 dB, max sample error 9.",Intel Core i5-12450H
+vp8-packets-static,0.093776,0.09325,98238464,0.030105,0.030118,60948480,results/2026-12-15-vp8-encode/README.md,"Mediana 47.64 dB, 20237 B vs 47.62 dB, 30172 B",Intel Core i5-12450H
+vp8-packets-photo,0.105739,0.105213,97972224,0.044384,0.044395,60944384,results/2026-12-15-vp8-encode/README.md,"Mediana 48.82 dB, 37301 B vs 48.83 dB, 64237 B",Intel Core i5-12450H
+vp8-packets-pan,0.094856,0.094435,97898496,0.02543,0.025441,60981248,results/2026-12-15-vp8-encode/README.md,"Mediana 50.27 dB, 9878 B vs 50.28 dB, 29907 B",Intel Core i5-12450H
+vp8-packets-noise,0.045809,0.045821,68489216,0.030236,0.030248,54599680,results/2026-12-15-vp8-encode/README.md,"Mediana 35.88 dB, 60835 B vs 35.88 dB, 64073 B",Intel Core i5-12450H
+vp8-packets-chart,0.08297,0.08294,88711168,0.029942,0.029955,56946688,results/2026-12-15-vp8-encode/README.md,"Mediana 44.00 dB, 218973 B vs 43.77 dB, 330436 B",Intel Core i5-12450H
+vp8-packets-hd,0.494454,0.492377,229380096,0.172545,0.172585,96387072,results/2026-12-15-vp8-encode/README.md,"Mediana 48.66 dB, 122147 B vs 48.60 dB, 234179 B",Intel Core i5-12450H
+vp8-packets-video,0.605259,0.60347,234971136,0.200606,0.20065,102137856,results/2026-12-15-vp8-encode/README.md,"Mediana 45.10 dB, 1487940 B vs 44.92 dB, 1740600 B",Intel Core i5-12450H
+vp8-packets-split,0.013469,0.013473,57528320,0.007313,0.007317,50458624,results/2026-12-15-vp8-encode/README.md,"Mediana 38.87 dB, 60104 B vs 38.92 dB, 89727 B",Intel Core i5-12450H

@@ -1,4 +1,42 @@
-# VP8 video decoding
+# VP8 video
+
+## Encoding
+
+`Vp8EncoderFactory` accepts progressive 8-bit planar 4:2:0 frames
+(`VideoPixelFormat.Yuv420P8`). Plane offsets, distinct strides and odd
+dimensions are supported. Each accepted picture produces a visible
+`StreamFormats.Vp8` packet with its original timestamp and duration.
+The packet contains a coded frame suitable for [RTP](live-media.md#vp8-over-rtp-and-rtsp).
+Container headers and RTP payload descriptors belong to the next stage.
+
+```csharp
+Vp8EncoderFactory factory = new(quantizerIndex: 32, keyFrameInterval: 30);
+using Vp8Encoder encoder = factory.Create(format, timeBase, allocator);
+foreach (VideoFrame frame in frames)
+{
+    encoder.TrySend(frame, cancellationToken);
+    using MediaPacket packet = encoder.Receive(cancellationToken).Value;
+    WriteFrame(packet);
+}
+encoder.CompleteInput();
+```
+
+The quantizer index ranges from 0 to 127. Lower values usually retain more
+detail. Index 0 still uses lossy quantization. The key frame interval
+counts frames. A value of 1 makes every picture independent.
+`RequestKeyFrame()` restarts the interval at the next accepted picture,
+including after an outstanding packet has been consumed. `Reset()` drops
+pending output and references. The next picture then starts a new sequence.
+
+Inter pictures use the last reconstructed frame with integer-pixel luma
+motion, interpolated chroma and an intra option for individual macroblocks.
+There is no lookahead, frame reordering, target bitrate control or alpha
+encoder in this packet path. Pixel storage for reconstruction, motion
+contexts, partitions and output packets uses the caller's memory budget.
+[Encoder measurements and decoder comparisons](performance/results/2026-12-15-vp8-encode/README.md)
+cover portable code, AVX2 and Linux x64 Native AOT.
+
+## Decoding
 
 `Mediana.Codecs.Vp8` provides `Vp8DecoderFactory` for complete VP8 coded-frame
 packets (`StreamFormats.Vp8`). It reconstructs planar 8-bit YUV420 directly
