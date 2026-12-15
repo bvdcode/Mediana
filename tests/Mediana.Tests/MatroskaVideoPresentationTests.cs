@@ -162,6 +162,24 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
+        [Theory]
+        [InlineData(33, 33_333_333)]
+        [InlineData(32, 33_000_000)]
+        [InlineData(34, 33_000_000)]
+        public async Task ExplicitDurationsMustMatchBothRoundedEndpointsBeforeCadenceRecovery(int firstDuration, int secondStart)
+        {
+            byte[] payload = (await Vp8PayloadsAsync())[0];
+            byte[] data = MatroskaVideoTestData.Document("V_VP8", 33_333_333,
+                Field(0xA0, [.. Block(0xA1, flags: 0, payload: payload), .. Unsigned(0x9B, (ulong)firstDuration)]),
+                Field(0xA0, [.. Block(0xA1, timestamp: 33, flags: 0, payload: payload), .. Unsigned(0x9B, 34)]));
+            await using TrackingRandomAccessSource source = new(data);
+            await using MatroskaReader reader = await MatroskaReader.OpenAsync(source, new(4 * 1024 * 1024));
+            Assert.Equal(secondStart, reader.GetPacketTiming(0, 1).PresentationTime!.Value.Value);
+            long expected = firstDuration == 33 ? 33_333_333 : firstDuration * 1_000_000;
+            Assert.Equal(expected, reader.GetPacketTiming(0, 0).Duration!.Value.Value);
+            Assert.Equal(expected, reader.GetPresentationDuration(0, 0)!.Value.Value);
+        }
+
         [Fact]
         public async Task ExplicitShortBlockDurationsPreserveGaps()
         {

@@ -320,6 +320,7 @@ namespace Mediana.Containers.Matroska
             if (presentation is not null && presentation.HasRecoveredCadence(block.StreamIndex))
             {
                 pts = presentation.GetCadenceTime(block.StreamIndex, packetIndex);
+                duration = period;
             }
             if (audio is MatroskaAudioFrameTiming exact)
             {

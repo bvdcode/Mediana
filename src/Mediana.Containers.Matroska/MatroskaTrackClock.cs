@@ -86,6 +86,21 @@ namespace Mediana.Containers.Matroska
             return difference * NanosecondsPerSecond * trackTickDenominator <= denominator * trackTickNumerator;
         }
 
+        public bool MatchesRoundedInterval(MediaTimestamp actual, MediaDuration duration, long start, long end)
+        {
+            if (!unitTrackScale || codecDelay != 0 || actual.TimeBase != TimeBase || duration.TimeBase != TimeBase)
+            {
+                return false;
+            }
+            return IsNearestTick(actual.Value, start) && IsNearestTick((Int128)actual.Value + duration.Value, end);
+        }
+
+        private bool IsNearestTick(Int128 recorded, long expected)
+        {
+            Int128 twiceError = Int128.Abs(recorded - expected) * 2;
+            return twiceError < segmentScale || twiceError == segmentScale && (recorded / segmentScale & 1) == 0;
+        }
+
         public MediaTimestamp GetPresentationTime(ulong clusterTimestamp, short relativeTimestamp,
             MediaDuration? contiguousOffset = null)
         {

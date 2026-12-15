@@ -82,6 +82,9 @@ namespace Mediana.Containers.Matroska
         internal bool MatchesTimestampPrecision(int stream, MediaTimestamp actual, MediaTimestamp expected) =>
             clocks[stream].MatchesTimestampPrecision(actual, expected);
 
+        internal bool MatchesRoundedInterval(int stream, MediaTimestamp actual, MediaDuration duration, long start, long end) =>
+            clocks[stream].MatchesRoundedInterval(actual, duration, start, end);
+
         internal MediaDuration? GetExplicitPresentationDuration(MatroskaPacketAddress address)
         {
             MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);

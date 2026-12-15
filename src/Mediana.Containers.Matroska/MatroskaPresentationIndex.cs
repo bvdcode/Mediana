@@ -103,10 +103,10 @@ namespace Mediana.Containers.Matroska
                 MediaDuration? duration = packets.GetExplicitPresentationDuration(address);
                 if (regular)
                 {
-                    if (duration is null && unit.PresentationTime is MediaTimestamp actual &&
-                        packets.MatchesTimestampPrecision(stream, actual, new(next, clock)))
+                    if (unit.PresentationTime is MediaTimestamp actual &&
+                        MatchesCadence(packets, stream, units, position, actual, duration, next, next + step))
                     {
-                        changed |= actual.Value != next;
+                        changed |= actual.Value != next || duration is MediaDuration explicitDuration && explicitDuration != period;
                         next += step;
                     }
                     else
@@ -136,6 +136,19 @@ namespace Mediana.Containers.Matroska
             {
                 units.Sort(static (left, right) => left.PacketIndex.CompareTo(right.PacketIndex));
             }
+        }
+
+        private static bool MatchesCadence(MatroskaPacketSource packets, int stream, ReadOnlySpan<ContainerVideoPresentationUnit> units,
+            int position, MediaTimestamp actual, MediaDuration? duration, long start, long end)
+        {
+            if (duration is not MediaDuration declared)
+            {
+                return packets.MatchesTimestampPrecision(stream, actual, new(start, MatroskaTrackClock.TimeBase));
+            }
+            if (!packets.MatchesRoundedInterval(stream, actual, declared, start, end)) { return false; }
+            if (position + 1 == units.Length) { return true; }
+            MediaTimestamp? following = units[position + 1].PresentationTime;
+            return following is MediaTimestamp next && next.TimeBase == actual.TimeBase && next.Value == (Int128)actual.Value + declared.Value;
         }
 
         private static void RestoreCadence(Span<ContainerVideoPresentationUnit> units, MediaTimestamp origin,
