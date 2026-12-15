@@ -2,11 +2,15 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
     internal class AacSbrAdjustment
     {
+        private const int HistorySlots = 5;
         private readonly bool[] previousHarmonics = new bool[64];
         private int noiseIndex;
         private int sinePhase;
@@ -28,6 +32,8 @@ namespace Mediana.Codecs.Aac
             Span<double> gain = stackalloc double[64];
             Span<double> noise = stackalloc double[64];
             Span<double> sine = stackalloc double[64];
+            Span<double> smoothGain = stackalloc double[64];
+            Span<double> smoothNoise = stackalloc double[64];
             Span<bool> harmonics = stackalloc bool[64];
             Span<int> limiter = stackalloc int[64];
             int limiterCount = patches.BuildLimiter(tables, header.LimiterBands, limiter);
@@ -47,10 +53,12 @@ namespace Mediana.Codecs.Aac
                 ReadOnlySpan<int> borders = data.Grid.HighResolution[envelope] ? tables.High : tables.Low;
                 Estimate(samples, estimated, borders, start, end, header.InterpolateFrequency);
                 harmonics.Clear();
+                bool hasHarmonics = false;
                 for (int band = 0; band < tables.HighCount; band++)
                 {
                     if (data.Harmonics[band] && (envelope >= data.Grid.AttackEnvelope || previousHarmonics[band]))
                     {
+                        hasHarmonics = true;
                         harmonics[(tables.High[band] + tables.High[band + 1]) / 2] = true;
                     }
                 }
@@ -81,22 +89,35 @@ namespace Mediana.Codecs.Aac
                     noise[band] = Math.Sqrt(noise[band]);
                     sine[band] = Math.Sqrt(sine[band]);
                 }
+                bool smooth = !header.SmoothingMode && !attack;
+                // After one complete rotation all history rows hold the current envelope.
+                int updates = HistorySlots;
                 if (!initialized)
                 {
-                    for (int index = 0; index < 5; index++)
+                    for (int index = 1; index < HistorySlots; index++)
                     {
                         gain.CopyTo(gainHistory.Slice(index * 64, 64));
                         noise.CopyTo(noiseHistory.Slice(index * 64, 64));
                     }
+                    historyIndex = 0;
+                    updates = 1;
                     initialized = true;
                 }
                 for (int slot = start; slot < end; slot++)
                 {
-                    gain.CopyTo(gainHistory.Slice(historyIndex * 64, 64));
-                    noise.CopyTo(noiseHistory.Slice(historyIndex * 64, 64));
-                    Assemble(samples.Slice((slot + 2) * 64, 64), tables, gainHistory, noiseHistory, sine,
-                        !header.SmoothingMode && !attack, attack);
-                    historyIndex = (historyIndex + 1) % 5;
+                    if (slot - start < updates)
+                    {
+                        gain.CopyTo(gainHistory.Slice(historyIndex * 64, 64));
+                        noise.CopyTo(noiseHistory.Slice(historyIndex * 64, 64));
+                        if (smooth)
+                        {
+                            Smooth(gainHistory, smoothGain);
+                            Smooth(noiseHistory, smoothNoise);
+                        }
+                        historyIndex = (historyIndex + 1) % HistorySlots;
+                    }
+                    Assemble(samples.Slice((slot + 2) * 64, 64), tables, smooth ? smoothGain : gain,
+                        smooth ? smoothNoise : noise, sine, hasHarmonics, attack);
                 }
             }
             data.Harmonics.CopyTo(previousHarmonics, 0);
@@ -167,26 +188,46 @@ namespace Mediana.Codecs.Aac
             }
         }
 
-        private void Assemble(Span<Complex> samples, AacSbrFrequencyTables tables, ReadOnlySpan<double> gainHistory,
-            ReadOnlySpan<double> noiseHistory, ReadOnlySpan<double> sine, bool smooth, bool attack)
+        private void Smooth(ReadOnlySpan<double> history, Span<double> result)
         {
             ReadOnlySpan<double> weights = [0.33333333333333, 0.30150283239582, 0.21816949906249, 0.11516383427084, 0.03183050093751];
-            ReadOnlySpan<double> random = AacSbrTables.Noise;
-            for (int band = tables.CrossoverBand; band < tables.StopBand; band++)
+            ReadOnlySpan<Vector<double>> source = MemoryMarshal.Cast<double, Vector<double>>(history);
+            Span<Vector<double>> target = MemoryMarshal.Cast<double, Vector<double>>(result);
+            target.Clear();
+            for (int tap = 0; tap < weights.Length; tap++)
             {
-                double gain = gainHistory[historyIndex * 64 + band];
-                double noise = noiseHistory[historyIndex * 64 + band];
-                if (smooth)
+                int offset = (historyIndex + HistorySlots - tap) % HistorySlots * target.Length;
+                Vector<double> weight = new(weights[tap]);
+                for (int i = 0; i < target.Length; i++)
                 {
-                    gain = noise = 0;
-                    for (int index = 0; index < 5; index++)
-                    {
-                        int offset = ((historyIndex + 5 - index) % 5) * 64 + band;
-                        gain += weights[index] * gainHistory[offset];
-                        noise += weights[index] * noiseHistory[offset];
-                    }
+                    target[i] += weight * source[offset + i];
                 }
-                Complex value = AacComplex.Scale(samples[band], gain);
+            }
+        }
+
+        private void Assemble(Span<Complex> samples, AacSbrFrequencyTables tables, ReadOnlySpan<double> gains,
+            ReadOnlySpan<double> noises, ReadOnlySpan<double> sine, bool hasHarmonics, bool attack)
+        {
+            ReadOnlySpan<double> random = AacSbrTables.Noise;
+            int band = tables.CrossoverBand;
+            if (Avx.IsSupported && !hasHarmonics && !attack)
+            {
+                Span<double> values = MemoryMarshal.Cast<Complex, double>(samples);
+                for (; band + 1 < tables.StopBand && noiseIndex < 510; band += 2)
+                {
+                    int offset = 2 * band;
+                    Vector256<double> value = Vector256.Create(values.Slice(offset, 4));
+                    Vector256<double> gain = Vector256.Create(gains[band], gains[band], gains[band + 1], gains[band + 1]);
+                    Vector256<double> noise = Vector256.Create(noises[band], noises[band], noises[band + 1], noises[band + 1]);
+                    Vector256<double> pair = Vector256.Create(random.Slice(2 * (noiseIndex + 1), 4));
+                    (value * gain + pair * noise).CopyTo(values[offset..]);
+                    noiseIndex += 2;
+                }
+            }
+            for (; band < tables.StopBand; band++)
+            {
+                double noise = noises[band];
+                Complex value = AacComplex.Scale(samples[band], gains[band]);
                 noiseIndex = (noiseIndex + 1) & 511;
                 if (sine[band] != 0)
                 {
