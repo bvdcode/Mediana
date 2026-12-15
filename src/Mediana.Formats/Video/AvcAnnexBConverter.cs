@@ -58,6 +58,27 @@ namespace Mediana.Formats.Video
             parameterBytes = parameters.Sum(parameter => 4 + parameter.Output.Length);
         }
 
+        /// <summary>Bounds a complete access unit without inspecting payload. Includes the AUD, an IDR copy of
+        /// all parameter sets, start code expansion and the largest possible in-band SPS rewrite ratio.</summary>
+        public long GetMaximumOutputBytes(int inputBytes, bool annexB)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(inputBytes);
+            int prefix = annexB ? 3 : lengthSize;
+            long numerator = 5;
+            long denominator = prefix + 1;
+            foreach (AvcParameterSet parameter in parameters)
+            {
+                long before = prefix + parameter.Original.Length;
+                long after = 4 + parameter.Output.Length;
+                if (after * denominator > before * numerator)
+                {
+                    numerator = after;
+                    denominator = before;
+                }
+            }
+            return checked(6L + parameterBytes + inputBytes * numerator / denominator);
+        }
+
         /// <summary>Returns an owned output buffer; input storage is borrowed only for this call.</summary>
         public MediaBuffer Convert(ReadOnlySpan<byte> data, MediaBufferAllocator allocator, int maximumBytes, out bool idr) =>
             ConvertAccessUnit(data, allocator, maximumBytes, annexB: false, out idr);

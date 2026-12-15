@@ -7,13 +7,13 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Containers.MpegTs
 {
-    /// <summary>Writes one program of AVC/AAC/MP3 access units in globally nondecreasing decode order.
+    /// <summary>Writes one program of AVC/AAC/MP2/MP3 access units in globally nondecreasing decode order.
     /// Borrows its output stream and input packets. A failed write faults the writer; partial output must be discarded.</summary>
     public partial class MpegTsWriter : IContainerWriter
     {
         private const int MaximumStreams = 16;
-        private const long PcrInterval = 3600;
-        private const long TableInterval = 9000;
+        internal const long PcrInterval = 3600;
+        internal const long TableInterval = 9000;
         private const long PcrLead = 9000;
         internal const int MaximumPesHeaderBytes = 9 + 2 * 5;
         internal static readonly TimeBase Clock = new(1, 90000);
@@ -61,6 +61,23 @@ namespace Mediana.Containers.MpegTs
             scratch = allocator.Allocate(MpegTsPacket.Size + MaximumPesHeaderBytes);
         }
 
+        /// <summary>Checks one track declaration independently of packet timing and content.</summary>
+        public static string? GetUnsupportedReason(EncodedStreamInfo stream, MediaBufferAllocator allocator,
+            MpegTsWriteOptions? options = null)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            ArgumentNullException.ThrowIfNull(allocator);
+            try
+            {
+                _ = CreateTracks([stream], allocator, options ?? new());
+                return null;
+            }
+            catch (NotSupportedException error)
+            {
+                return error.Message;
+            }
+        }
+
         public static MpegTsWriter Create(Stream destination, IReadOnlyList<EncodedStreamInfo> streams,
             MediaBufferAllocator allocator, MpegTsWriteOptions? options = null)
         {
@@ -72,6 +89,12 @@ namespace Mediana.Containers.MpegTs
                 throw new ArgumentException("The TS destination must be writable.", nameof(destination));
             }
             options ??= new();
+            return new(destination, allocator, options, CreateTracks(streams, allocator, options));
+        }
+
+        internal static MpegTsTrack[] CreateTracks(IReadOnlyList<EncodedStreamInfo> streams,
+            MediaBufferAllocator allocator, MpegTsWriteOptions options)
+        {
             options.Validate();
             if (streams.Count is < 1 or > MaximumStreams)
             {
@@ -93,7 +116,7 @@ namespace Mediana.Containers.MpegTs
                 }
                 tracks[index] = new(stream, index, allocator, options.MaximumConfigurationBytes);
             }
-            return new(destination, allocator, options, tracks);
+            return tracks;
         }
 
         public ValueTask WritePacketAsync(MediaPacket packet, CancellationToken cancellationToken = default) =>

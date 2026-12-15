@@ -18,6 +18,7 @@ namespace Mediana.Containers.MpegTs
         private readonly AacAdtsConverter? aac;
         private readonly AacConfiguration? adts;
         private readonly Mp3TransportFraming? mp3;
+        private readonly Mp2FrameHeader? mp2;
 
         public MpegTsTrack(EncodedStreamInfo stream, int ordinal, MediaBufferAllocator allocator, int maximumConfigurationBytes)
         {
@@ -50,6 +51,17 @@ namespace Mediana.Containers.MpegTs
                     Type = 0x0F;
                     PesStreamId = 0xC0 + ordinal;
                     break;
+                case (MediaKind.Audio, Mp2FrameHeader.CodecId):
+                    StreamFormats.Mp2.Require(stream.Format);
+                    mp2 = Mp2FrameHeader.Read(stream.Configuration.Span);
+                    Type = mp2.Value.Version switch
+                    {
+                        MpegAudioVersion.Mpeg1 => 0x03,
+                        MpegAudioVersion.Mpeg2 => 0x04,
+                        _ => throw new NotSupportedException("The MPEG audio version is not supported in MPEG-TS.")
+                    };
+                    PesStreamId = 0xC0 + ordinal;
+                    break;
                 case (MediaKind.Audio, "mp3"):
                     StreamFormats.Mp3.Require(stream.Format);
                     mp3 = new(stream.Configuration.Span);
@@ -57,7 +69,7 @@ namespace Mediana.Containers.MpegTs
                     PesStreamId = 0xC0 + ordinal;
                     break;
                 default:
-                    throw new NotSupportedException("The TS writer supports AVC access units, raw or ADTS-framed AAC and MPEG-1/2 Layer III streams.");
+                    throw new NotSupportedException("The TS writer supports AVC access units, raw or ADTS-framed AAC and MPEG-1/2 Layer II or III streams.");
             }
         }
 
@@ -68,6 +80,9 @@ namespace Mediana.Containers.MpegTs
         public int PesStreamId { get; }
         public int Counter { get; set; } = 15;
         public long? LastDecodeTime { get; set; }
+
+        public long MaximumFramedBytes(int bytes) =>
+            avc?.GetMaximumOutputBytes(bytes, avcAnnexB) ?? (aac is null ? bytes : bytes + 7L);
 
         public MediaBuffer Frame(MediaPacket packet, MediaBufferAllocator allocator, int maximumBytes, out bool idr)
         {
@@ -91,6 +106,16 @@ namespace Mediana.Containers.MpegTs
                 idr = false;
                 AdtsFrameLayout frame = new(data);
                 frame.RequireConfiguration(adts);
+                return packet.RetainData();
+            }
+            if (mp2 is Mp2FrameHeader expected)
+            {
+                idr = false;
+                Mp2FrameHeader header = Mp2FrameHeader.Read(data);
+                if (header.FrameBytes != data.Length || !header.MatchesStream(expected))
+                {
+                    throw new InvalidDataException("An MP2 packet must contain one complete frame matching the declared format.");
+                }
                 return packet.RetainData();
             }
             if (mp3 is not null)
