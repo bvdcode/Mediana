@@ -146,9 +146,10 @@ namespace Mediana.Formats.Video
 
         private async ValueTask<long> FindAnnexBUnitAsync(long position, bool requireLeadingZeros, CancellationToken token)
         {
+            int request = requireLeadingZeros ? HeaderBytes : ReadAheadBytes;
             while (position < end)
             {
-                ReadOnlyMemory<byte> bytes = await PeekAsync(position, ReadAheadBytes, token, reusePartial: true).ConfigureAwait(false);
+                ReadOnlyMemory<byte> bytes = await PeekAsync(position, request, token, reusePartial: true).ConfigureAwait(false);
                 int prefix = bytes.Span.IndexOf(H264NalReader.StartCode);
                 if (prefix >= 0)
                 {
@@ -169,6 +170,7 @@ namespace Mediana.Formats.Video
                     throw new InvalidDataException("The AVC packet does not begin with an Annex B start code.");
                 }
                 position += advance;
+                request = ReadAheadBytes;
             }
             return end;
         }

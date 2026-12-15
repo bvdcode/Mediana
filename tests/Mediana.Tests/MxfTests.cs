@@ -159,6 +159,23 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task OpeningAvcReadsOnlyTheSlicePrefixInsidePredictivePictures()
+        {
+            byte[] data = await File.ReadAllBytesAsync(PathOf("av.mxf"));
+            await using TrackingRandomAccessSource source = new(data);
+            await using IContainerReader reader = await new MxfReaderFactory().OpenAsync(source, new(1 << 20));
+            IIndexedPacketRangeReader packets = Assert.IsAssignableFrom<IIndexedPacketRangeReader>(reader);
+            int openingReads = source.Reads.Count;
+            byte[] prefix = new byte[5];
+            Assert.Equal(5, await packets.ReadPacketPrefixAtAsync(0, 1, prefix));
+            Assert.Equal(new byte[] { 0, 0, 0, 1, 0x41 }, prefix);
+            long start = source.Reads[^1].Offset;
+            int length = Assert.IsType<int>(await packets.GetPacketSizeAsync(0, 1));
+            Assert.DoesNotContain(source.Reads.Take(openingReads),
+                read => read.Offset < start + length && read.Offset + read.Length > start + length / 2);
+        }
+
+        [Fact]
         public async Task OpeningClipCoalescesMetadataAndSkipsPictureData()
         {
             byte[] data = await File.ReadAllBytesAsync(PathOf("mpeg.mxf"));
