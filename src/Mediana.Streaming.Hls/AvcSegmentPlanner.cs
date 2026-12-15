@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Codecs;
+using Mediana.Codecs.H264;
+using Mediana.Containers;
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Execution;
+
+namespace Mediana.Streaming.Hls
+{
+    internal static class AvcSegmentPlanner
+    {
+        public static async ValueTask<Mp4AvcSegment[]> CreateAsync(IIndexedPacketTimingReader reader,
+            EncodedStreamInfo stream, HlsPlanningOptions options, bool inspectPackets, MediaBufferAllocator? inspectionWorkspace,
+            CancellationToken token)
+        {
+            H264RandomAccessInspector inspector = new(stream);
+            int video = stream.StreamIndex;
+            int count = checked((int)reader.GetPacketCount(video));
+            if (count == 0) { throw new NotSupportedException("AVC segment planning requires a nonempty video track."); }
+            long interval = new MediaTimestamp(options.TargetDuration.Value, options.TargetDuration.TimeBase)
+                .Rescale(stream.TimeBase, TimestampRounding.Ceiling).Value;
+            List<Mp4AvcSegment> segments = [];
+            int first = 0;
+            long start = 0;
+            long end = 0;
+            MediaTimestamp decodeStart = default;
+            MediaTimestamp previous = default;
+            long decodeDuration = 0;
+            for (int packet = 0; packet < count; packet++)
+            {
+                token.ThrowIfCancellationRequested();
+                ContainerPacketTiming info = reader.GetPacketTiming(video, packet, token);
+                MediaTimestamp pts = info.PresentationTime ?? throw new NotSupportedException("AVC copy requires indexed PTS.");
+                MediaTimestamp dts = DecodeTime(reader, video, packet, info, token);
+                MediaDuration? duration = reader is IIndexedPresentationTimingReader presentation && inspectionWorkspace is not null
+                    ? presentation.GetPresentationDuration(video, packet, token) : info.Duration;
+                if (duration is not { Value: > 0 } display || pts.TimeBase != stream.TimeBase ||
+                    display.TimeBase != stream.TimeBase || (packet > 0 && dts.CompareTo(previous) <= 0) || pts.CompareTo(dts) < 0)
+                {
+                    throw new NotSupportedException("AVC copy requires positive picture intervals and increasing DTS at or before PTS.");
+                }
+                bool candidate = packet == 0 || info.IsKeyFrame == true &&
+                    (inspectionWorkspace is null || (Int128)pts.Value - start >= interval);
+                bool idr = info.IsKeyFrame == true;
+                if (inspectPackets && candidate)
+                {
+                    idr = await InspectAsync(reader, inspector, video, packet, inspectionWorkspace, token).ConfigureAwait(false);
+                }
+                if (packet == 0)
+                {
+                    if (!idr) { throw new NotSupportedException("The AVC video track must begin with an IDR picture."); }
+                    start = pts.Value;
+                    end = start;
+                    decodeStart = dts;
+                }
+                else if (idr && (Int128)pts.Value - start >= interval)
+                {
+                    if (end > pts.Value) { throw new NotSupportedException("Video presentation intervals overlap an IDR segment boundary."); }
+                    Add(packet, pts.Value, dts);
+                    first = packet;
+                    start = pts.Value;
+                    decodeStart = dts;
+                }
+                if (pts.Value < start) { throw new NotSupportedException("A leading picture precedes its IDR segment presentation start."); }
+                end = Math.Max(end, checked(pts.Value + display.Value));
+                previous = dts;
+                decodeDuration = info.Duration?.Value ?? display.Value;
+            }
+            Add(count, end, new(checked(previous.Value + decodeDuration), previous.TimeBase));
+            token.ThrowIfCancellationRequested();
+            return segments.ToArray();
+
+            void Add(int exclusive, long presentationEnd, MediaTimestamp decodeEnd)
+            {
+                if (segments.Count >= options.MaximumSegments)
+                {
+                    throw new NotSupportedException("The video segment count exceeds the configured limit.");
+                }
+                segments.Add(new(segments.Count, first, exclusive - first, new(start, stream.TimeBase),
+                    new(checked(presentationEnd - start), stream.TimeBase), decodeStart, decodeEnd));
+            }
+        }
+
+        internal static MediaTimestamp DecodeTime(IIndexedPacketTimingReader reader, int stream, long index,
+            ContainerPacketTiming timing, CancellationToken token) =>
+            timing.DecodeTime ?? (reader as IIndexedDecodeTimingReader)?.GetDecodeTime(stream, index, token)
+                ?? throw new NotSupportedException("Stream copy requires indexed decode timestamps.");
+
+        private static async ValueTask<bool> InspectAsync(IIndexedContainerReader reader, H264RandomAccessInspector inspector,
+            int stream, int index, MediaBufferAllocator? workspace, CancellationToken token)
+        {
+            if (workspace is not null)
+            {
+                RandomAccessInspection result = await IndexedRandomAccessInspection.InspectAsync(reader, stream, index,
+                    inspector, workspace, token).ConfigureAwait(false);
+                if (result == RandomAccessInspection.Independent) { return true; }
+                if (result == RandomAccessInspection.NotIndependent) { return false; }
+            }
+            using MediaPacket packet = await reader.ReadPacketAtAsync(stream, index, token).ConfigureAwait(false);
+            return inspector.IsIdr(packet, token);
+        }
+    }
+}
