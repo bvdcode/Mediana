@@ -48,7 +48,7 @@ namespace Mediana.Containers.MpegTs
                     {
                         int size = await input.ReadUnitAsync(token).ConfigureAwait(false);
                         if (size == 0) { break; }
-                        MpegSystemsTrack? track = ParseUnit(input, size, tracks, opening, out MediaPacketView view);
+                        MpegSystemsTrack? track = ParseUnit(input, input.Available.Span[..size], 0, tracks, opening, out MediaPacketView view);
                         input.Advance(size);
                         if (track is null) { continue; }
                         MediaPacket packet = view.Retain();
@@ -76,11 +76,10 @@ namespace Mediana.Containers.MpegTs
             }
         }
 
-        private static MpegSystemsTrack? ParseUnit(MpegProgramInput input, int size, MpegProgramTracks tracks,
-            MpegProgramOpening? opening, out MediaPacketView packet)
+        private static MpegSystemsTrack? ParseUnit(MpegProgramInput input, ReadOnlySpan<byte> unit, int offset,
+            MpegProgramTracks tracks, MpegProgramOpening? opening, out MediaPacketView packet)
         {
             packet = default;
-            ReadOnlySpan<byte> unit = input.Available.Span[..size];
             int id = unit[3];
             if (id == 0xbb) { opening?.ReadSystemHeader(unit[6..]); }
             if (id == 0xbc) { tracks.ReadProgramMap(unit[6..]); }
@@ -90,9 +89,9 @@ namespace Mediana.Containers.MpegTs
             MpegProgramTrack? stream = tracks.GetTrack(header.StreamId, data, out int skip);
             if (stream is not { Selected: true } || data.Length == skip) { return null; }
             MpegSystemsTrack track = stream.Description;
-            int length = data.Length - skip;
-            (MediaTimestamp? presentation, MediaTimestamp? decode) = track.ResolveTiming(header);
-            packet = new(track.Stream.StreamIndex, input, header.HeaderLength + skip, length, presentation, decode);
+            (MediaTimestamp? presentation, MediaTimestamp? decode) =
+                header.Pts.HasValue ? track.ResolveTiming(header) : default;
+            packet = new(track.Stream.StreamIndex, input, offset + header.HeaderLength + skip, data[skip..], presentation, decode);
             return track;
         }
 
@@ -152,28 +151,56 @@ namespace Mediana.Containers.MpegTs
                     }
                     cancellationToken.ThrowIfCancellationRequested();
                 }
-                while (true)
+                while (VisitBuffered(visit, cancellationToken, out int required))
                 {
-                    int size = await input.ReadUnitAsync(cancellationToken).ConfigureAwait(false);
-                    if (size == 0)
+                    if (required == MpegProgramInput.UnboundedVideo)
                     {
+                        int size = await input.ReadUnboundedAsync(cancellationToken).ConfigureAwait(false);
+                        if (ConsumeUnit(size, out MediaPacketView view) && !visit(view)) { break; }
+                    }
+                    else if (!await input.FillAsync(required, cancellationToken).ConfigureAwait(false))
+                    {
+                        input.EnsureEndOfStream();
                         faulted = false;
                         return true;
                     }
-                    if (ConsumeUnit(size, out MediaPacketView view) && !visit(view))
-                    {
-                        faulted = false;
-                        return false;
-                    }
                 }
+                faulted = false;
+                return false;
             }
             finally { Volatile.Write(ref busy, 0); }
         }
 
+        private bool VisitBuffered(Func<MediaPacketView, bool> visit, CancellationToken token, out int size)
+        {
+            ReadOnlySpan<byte> available = input.Available.Span;
+            int offset = 0;
+            token.ThrowIfCancellationRequested();
+            while (MpegProgramInput.TryReadUnit(available, out size))
+            {
+                if (TryParsePacket(available[..size], offset, out MediaPacketView view) && !visit(view))
+                {
+                    input.Advance(offset + size);
+                    return false;
+                }
+                token.ThrowIfCancellationRequested();
+                offset += size;
+                available = available[size..];
+            }
+            input.Advance(offset);
+            return true;
+        }
+
         private bool ConsumeUnit(int size, out MediaPacketView view)
         {
-            MpegSystemsTrack? track = ParseUnit(input, size, tracks, null, out view);
+            bool found = TryParsePacket(input.Available.Span[..size], 0, out view);
             input.Advance(size);
+            return found;
+        }
+
+        private bool TryParsePacket(ReadOnlySpan<byte> unit, int offset, out MediaPacketView view)
+        {
+            MpegSystemsTrack? track = ParseUnit(input, unit, offset, tracks, null, out view);
             return track is not null && view.StreamIndex < descriptions.Length;
         }
 

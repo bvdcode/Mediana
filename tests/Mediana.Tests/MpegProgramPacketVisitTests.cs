@@ -107,6 +107,61 @@ namespace Mediana.Tests
             Assert.Equal(expected, actual);
         }
 
+        [Theory]
+        [InlineData(1)]
+        [InlineData(17)]
+        [InlineData(4096)]
+        public async Task BufferedVisitsResumeAcrossAnUnboundedPacketAndRetainCorrectOffsets(int chunk)
+        {
+            byte[] bytes = [
+                0, 0, 1, 0xba, 0x21, 0, 1, 0, 1, 0x80, 0x0d, 0xd3,
+                0, 0, 1, 0xe0, 0, 2, 15, 1,
+                0, 0, 1, 0xe0, 0, 2, 15, 2,
+                0, 0, 1, 0xbe, 0, 2, 0xff, 0xff,
+                0, 0, 1, 0xe0, 0, 2, 15, 3,
+                0, 0, 1, 0xe0, 0, 0, 0x80, 0, 0, 4, 0, 0, 1, 0xb3, 5,
+                0, 0, 1, 0xe0, 0, 2, 15, 6,
+                0, 0, 1, 0xb9];
+            await using ShortReadSource source = new(bytes, chunk);
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(
+                new MpegPsReaderFactory(MpegSystemsReadMode.Progressive) { StreamDiscoveryBytes = 0 }).Build();
+            await using ContainerSession session = await engine.OpenContainerAsync(source);
+            MediaPacket? third = null;
+            List<byte> order = [];
+            Assert.False(await session.VisitPacketsAsync(view =>
+            {
+                order.Add(view.Data[0]);
+                if (order.Count == 3) { third = view.Retain(); }
+                if (order.Count < 4) { return true; }
+                Assert.Equal(new byte[] { 4, 0, 0, 1, 0xb3, 5 }, view.Data.ToArray());
+                return false;
+            }));
+            using MediaPacket saved = Assert.IsType<MediaPacket>(third);
+            using MediaPacket next = Assert.IsType<MediaPacket>(await session.ReadPacketAsync());
+            Assert.Equal(6, Assert.Single(next.Data.ToArray()));
+            Assert.Equal(new byte[] { 1, 2, 3, 4 }, order);
+            Assert.True(await session.VisitPacketsAsync(_ => false));
+            await session.DisposeAsync();
+            Assert.Equal(3, Assert.Single(saved.Data.ToArray()));
+        }
+
+        [Fact]
+        public async Task TruncatedSystemHeaderAfterBufferedPacketsIsNotAnEndOfStream()
+        {
+            byte[] bytes = await ProgramAsync();
+            byte[] broken = [.. bytes, 0, 0, 1, 0xba, 0x21];
+            await using ShortReadSource source = new(broken, broken.Length);
+            await using ContainerSession session = await Engine.OpenContainerAsync(source);
+            int count = 0;
+            await Assert.ThrowsAsync<InvalidDataException>(() => session.VisitPacketsAsync(_ =>
+            {
+                count++;
+                return true;
+            }).AsTask());
+            Assert.True(count > 2);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => session.ReadPacketAsync().AsTask());
+        }
+
         [Fact]
         public async Task UnretainedViewsReuseOneRentalUntilAPacketIsKept()
         {

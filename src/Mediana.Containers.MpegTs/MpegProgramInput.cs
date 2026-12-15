@@ -10,7 +10,7 @@ namespace Mediana.Containers.MpegTs
     internal class MpegProgramInput(IByteSource source, MediaBufferAllocator allocator)
         : SequentialInputWindow(source, allocator)
     {
-        private const int UnboundedVideo = 0;
+        public const int UnboundedVideo = 0;
 
         public ValueTask<int> ReadUnitAsync(CancellationToken token)
         {
@@ -20,7 +20,7 @@ namespace Mediana.Containers.MpegTs
                 : ReadRemainingAsync(size, token);
         }
 
-        private static bool TryReadUnit(ReadOnlySpan<byte> data, out int size)
+        public static bool TryReadUnit(ReadOnlySpan<byte> data, out int size)
         {
             size = 4;
             if (data.Length < size) { return false; }
@@ -47,12 +47,25 @@ namespace Mediana.Containers.MpegTs
             {
                 if (!await FillAsync(required, token).ConfigureAwait(false))
                 {
-                    if (Available.IsEmpty && (Length is null || Length == Position)) { return 0; }
-                    throw new InvalidDataException("The MPEG program stream ends inside a system packet.");
+                    EnsureEndOfStream();
+                    return 0;
                 }
                 if (TryReadUnit(Available.Span, out required)) { return required; }
             }
 
+            return await ReadUnboundedAsync(token).ConfigureAwait(false);
+        }
+
+        public void EnsureEndOfStream()
+        {
+            if (!Available.IsEmpty || Length is long length && length != Position)
+            {
+                throw new InvalidDataException("The MPEG program stream ends inside a system packet.");
+            }
+        }
+
+        public async ValueTask<int> ReadUnboundedAsync(CancellationToken token)
+        {
             await RequireHeaderAsync(7, token).ConfigureAwait(false);
             int start = 7;
             if ((Available.Span[6] & 0xc0) == 0x80)

@@ -22,13 +22,13 @@ namespace Mediana.Containers
             DecodeTime = packet.DecodeTime;
         }
 
-        internal MediaPacketView(int streamIndex, SequentialInputWindow window, int start, int length,
+        internal MediaPacketView(int streamIndex, SequentialInputWindow window, int start, ReadOnlySpan<byte> data,
             MediaTimestamp? presentationTime, MediaTimestamp? decodeTime)
         {
             this.window = window;
             offset = window.Start + start;
             StreamIndex = streamIndex;
-            Data = window.Available.Span.Slice(start, length);
+            Data = data;
             PresentationTime = presentationTime;
             DecodeTime = decodeTime;
         }

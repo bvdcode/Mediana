@@ -11,6 +11,8 @@ namespace Mediana.Containers.MpegTs
         private readonly Dictionary<int, MpegProgramTrack> tracks = [];
         private readonly Dictionary<int, int> streamTypes = [];
         private bool selected;
+        private int lastKey;
+        private MpegProgramTrack? lastTrack;
 
         public Dictionary<int, MpegProgramTrack>.ValueCollection Values => tracks.Values;
         public int Count => tracks.Count;
@@ -24,8 +26,10 @@ namespace Mediana.Containers.MpegTs
                 skip = 4;
                 key = key << 8 | prefix[0];
             }
-            if (tracks.TryGetValue(key, out MpegProgramTrack? track)) { return track; }
-            return AddTrack(key);
+            if (lastKey == key && lastTrack is not null) { return lastTrack; }
+            lastTrack = tracks.GetValueOrDefault(key) ?? AddTrack(key);
+            lastKey = key;
+            return lastTrack;
         }
 
         private MpegProgramTrack? AddTrack(int key)
