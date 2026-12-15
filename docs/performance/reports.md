@@ -21,6 +21,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| Sequential and indexed Matroska and WebM input | ManagedCodecs.Containers 0.19.0 and earlier Mediana | [Seven inputs, packet timing, allocated memory and playback](results/2026-12-15-webm-index/README.md) |
 | Indexed WebM input and file or live output | ManagedCodecs.Containers 0.19.0 and earlier Mediana | [Packet reads, recording, audio trim and independent playback](results/2026-12-15-webm/README.md) |
 | Secure RTP and camera playback | SIPSorcery 10.0.22 and ManagedCodecs.Playback 0.19.0 | [Packet costs, G.726 playback and Native AOT interoperability](results/2026-12-15-srtp/README.md) |
 | RTSP over HTTP and HTTPS | ManagedCodecs.Playback 0.19.0, GStreamer 1.24.2 and FFmpeg 6.1.1 | [Startup, G.726 audio and H.264 display](results/2026-12-15-rtsp-tunnel/README.md) |

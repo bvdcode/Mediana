@@ -1,10 +1,52 @@
 # Matroska reader and writer
 
-`Mediana.Containers.Matroska` provides `MatroskaReader` and
-`MatroskaReaderFactory` for one known-length, random-access Matroska Segment.
-Register the factory with `MediaEngineBuilder`; supported AVC, AAC, MP2 and MP3 tracks
-use the existing decoder modules. The CLI registers the reader for content-based
-probing, complete audio decoding and timestamped video previews.
+Register `MatroskaReaderFactory` with `MediaEngineBuilder` to read a Matroska or WebM
+Segment. For known-length random-access sources the factory opens `MatroskaReader`
+and builds an index for seeking and packet ranges. For a sequential source or a
+source of unknown length it opens `MatroskaSequentialReader`.
+
+## Sequential input
+
+Use a sequential source for a network body or pipe. For a seekable file, the
+factory option `new MatroskaReadOptions { Sequential = true }` requests the same
+single pass. Direct calls to `MatroskaReader.OpenAsync` always request an index.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new MatroskaReaderFactory())
+    .Build();
+await using StreamByteSource source = new(input, leaveOpen: true);
+await using ContainerSession session = await engine.OpenContainerAsync(source, cancellationToken: token);
+while (await session.ReadPacketAsync(token) is MediaPacket packet)
+{
+    using (packet)
+    {
+        await ConsumeAsync(packet, token);
+    }
+}
+```
+
+Both modes return owned packets. The forward reader retains a window and
+grows it as data arrives for a larger metadata element, BlockGroup or SimpleBlock.
+It does not buffer an entire Cluster. A retained packet keeps its backing
+window charged to the allocator until disposal. The input must supply Info and
+Tracks before the first Cluster and Timestamp before the first block of each
+Cluster. Segment and Cluster may have unknown sizes. EOF inside a declared
+extent is an error. A failed read that has started consuming bytes is terminal.
+
+Opening metadata covers declarations preceding the first Cluster. The reader
+does not expose attachments, update tags between clusters or accept repeated
+Info and Tracks. One segment is read. A block must fit in an addressable buffer.
+Complete media checksum verification and the first-frame configuration for
+MPEG Layer II and III require indexed opening. Metadata checksums are checked
+during parsing in both modes.
+
+Sequential packets preserve storage order and use the block clock, track
+scale, codec delay and known frame periods. Audio uses sample counts and
+discard padding, including laces. Video presentation sorting, whole-track
+cadence recovery and indexed timing are available on the indexed reader.
+`CanReadPacketsAt` is false in sequential mode. Packet counts and payload totals
+are unavailable. See the [packet reading comparison](performance/results/2026-12-15-webm-index/README.md).
 
 ## WebM and Matroska recording
 
