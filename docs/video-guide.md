@@ -7,6 +7,7 @@ Open container sessions, decode or encode video, and export frames. See [streami
 - [Inspecting sequential packets](#inspecting-sequential-packets)
 - [Reading MP4/MOV](#reading-mp4mov)
 - [Reading MPEG-TS, MPEG-PS and ASF](#reading-mpeg-ts-mpeg-ps-and-asf)
+- [Reducing MPEG-1 and MPEG-2 video latency](#reducing-mpeg-1-and-mpeg-2-video-latency)
 - [Decoding H.264](#decoding-h264)
 - [Creating a PNG preview](#creating-a-png-preview)
 - [Encoding H.264](#encoding-h264)
@@ -230,6 +231,36 @@ MPEG-TS and other MPEG-PS payloads expose elementary bytes in PES order with
 available PTS and DTS. PES boundaries can split encoded pictures or audio frames.
 The ASF reader rejoins split audio/video media objects and reports timestamps
 relative to the declared preroll. Check the packet framing when choosing a decoder.
+
+## Reducing MPEG-1 and MPEG-2 video latency
+
+When an encoder guarantees that the video contains only I and P pictures,
+enable immediate delivery on the decoder. For example, to read a live MPEG-PS
+stream from an `IByteSource` with a known encoder configuration, use
+`Mediana.Codecs.Mpeg2` and `Mediana.Containers.MpegTs`.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new MpegPsReaderFactory(MpegSystemsReadMode.Progressive))
+    .AddVideoDecoder(new Mpeg1DecoderFactory { AssumeNoBFrames = true })
+    .AddVideoDecoder(new Mpeg2DecoderFactory { AssumeNoBFrames = true })
+    .Build();
+
+await using VideoSession video = await engine.OpenVideoAsync(source, cancellationToken: token);
+using VideoFrame? first = await video.ReadFrameAsync(token);
+```
+
+MPEG-2 sequences with `low_delay = 1` enable immediate delivery automatically.
+For arbitrary input, leave `AssumeNoBFrames` at its default of `false`.
+The decoder can then hold a reference picture while earlier B pictures arrive.
+A B picture in immediate mode raises `InvalidDataException` because later
+pictures may already have been presented.
+
+The option removes the wait for another decoded reference picture. Byte
+fragments still need enough data to locate the next picture boundary or
+reach EOF. A field pair needs both fields. Container discovery, packet
+buffering and application-clocked playback can add their own lookahead.
+See [first-picture and full-stream measurements](performance/results/2026-12-15-mpeg-low-delay/README.md).
 
 ## Decoding H.264
 
