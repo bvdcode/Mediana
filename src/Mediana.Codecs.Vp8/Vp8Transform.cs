@@ -5,8 +5,8 @@ namespace Mediana.Codecs.Vp8
 {
     internal static class Vp8Transform
     {
-        private const float Cosine = 1.306562965f;
-        private const float Sine = 0.541196100f;
+        internal const float Cosine = 1.306562965f;
+        internal const float Sine = 0.541196100f;
 
         internal static void Quantize(ReadOnlySpan<byte> source, int offset, int stride, ReadOnlySpan<byte> prediction,
             int dc, int ac, Span<short> quantized, Span<int> dequantized)

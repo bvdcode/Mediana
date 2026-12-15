@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.Intrinsics.X86;
+
 namespace Mediana.Codecs.Vp8
 {
     internal static class Vp8Residual
@@ -14,19 +16,13 @@ namespace Mediana.Codecs.Vp8
             Span<int> reconstructed = stackalloc int[SampleCount];
             Span<int> lumaDc = stackalloc int[16];
             Span<byte> block = stackalloc byte[16];
-            for (int index = 0; index < 24; index++)
+            if (Avx2.IsSupported)
             {
-                int stride = index < 16 ? 16 : 8;
-                int offset = Offset(index);
-                Gather(prediction[offset..], stride, block);
-                Span<short> quantized = levels.Slice(16 + index * 16, 16);
-                Span<int> coefficients = reconstructed.Slice(index * 16, 16);
-                Vp8Transform.Quantize(source, offset, stride, block, index < 16 ? 1 : Math.Min(dc, 132), ac, quantized, coefficients);
-                if (index < 16)
-                {
-                    lumaDc[index] = coefficients[0];
-                    quantized[0] = 0;
-                }
+                Vp8PairedTransform.Quantize(source, prediction, levels[16..], reconstructed, lumaDc, dc, ac);
+            }
+            else
+            {
+                Quantize(source, prediction, levels[16..], reconstructed, lumaDc, dc, ac);
             }
             Vp8Transform.QuantizeWalsh(lumaDc, dc * 2, Math.Max(8, ac * 155 / 100), levels[..16]);
             if (levels.IndexOfAnyExcept((short)0) < 0)
@@ -49,7 +45,28 @@ namespace Mediana.Codecs.Vp8
             return true;
         }
 
-        private static int Offset(int index) => index < 16
+        internal static void Quantize(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, Span<short> levels,
+            Span<int> reconstructed, Span<int> lumaDc, int dc, int ac)
+        {
+            Span<byte> block = stackalloc byte[16];
+            for (int index = 0; index < 24; index++)
+            {
+                int stride = index < 16 ? 16 : 8;
+                int offset = Offset(index);
+                Gather(prediction[offset..], stride, block);
+                Span<short> quantized = levels.Slice(index * 16, 16);
+                Span<int> coefficients = reconstructed.Slice(index * 16, 16);
+                Vp8Transform.Quantize(source, offset, stride, block, index < 16 ? 1 : Math.Min(dc, 132), ac, quantized, coefficients);
+                if (index < 16)
+                {
+                    lumaDc[index] = coefficients[0];
+                    quantized[0] = 0;
+                    coefficients[0] = 0;
+                }
+            }
+        }
+
+        internal static int Offset(int index) => index < 16
             ? (index >> 2) * 64 + (index & 3) * 4
             : 256 + ((index - 16) >> 1) * 32 + (index & 1) * 4;
 
