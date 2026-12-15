@@ -56,7 +56,7 @@ namespace Mediana.Containers.Matroska
                             hiddenCursor++;
                             continue;
                         }
-                        ContainerPacketTiming timing = packets.GetPacketTiming(stream, packet, token);
+                        MatroskaPacketTiming timing = packets.GetTiming(index.Locate(stream, packet), packet);
                         reordered |= Nullable.Compare(previous, timing.PresentationTime) > 0;
                         previous = timing.PresentationTime;
                         result.Units(stream)[result.counts[stream]++] = new(packet, 0, timing.PresentationTime, timing.Duration);
@@ -99,8 +99,8 @@ namespace Mediana.Containers.Matroska
                     // Shifting the display clock by this displacement keeps each DTS at or before its PTS.
                     decodeLead = Math.Max(decodeLead, checked((int)unit.PacketIndex) - position);
                 }
-                MatroskaPacketAddress address = index.Locate(stream, unit.PacketIndex);
-                MediaDuration? duration = packets.GetExplicitPresentationDuration(address);
+                MediaDuration? duration = index.HasBlockDurations
+                    ? packets.GetExplicitPresentationDuration(index.Locate(stream, unit.PacketIndex)) : null;
                 if (regular)
                 {
                     if (unit.PresentationTime is MediaTimestamp actual &&
@@ -117,9 +117,11 @@ namespace Mediana.Containers.Matroska
                 if (position + 1 < units.Length &&
                     unit.PresentationTime is MediaTimestamp start && units[position + 1].PresentationTime is MediaTimestamp end)
                 {
-                    if (end.CompareTo(start) <= 0)
-                    { throw new InvalidDataException("Matroska displayed pictures require distinct presentation timestamps."); }
-                    duration ??= new MediaTimeRange(start, end).Duration;
+                    if (end.Value <= start.Value)
+                    {
+                        throw new InvalidDataException("Matroska displayed pictures require distinct presentation timestamps.");
+                    }
+                    duration ??= new MediaDuration(checked(end.Value - start.Value), clock);
                 }
                 units[position] = unit with { Duration = duration ?? unit.Duration };
             }

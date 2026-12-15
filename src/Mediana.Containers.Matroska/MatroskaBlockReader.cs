@@ -79,17 +79,34 @@ namespace Mediana.Containers.Matroska
             blockEnd = end;
             position = blockStart;
             cacheOffset = 0;
-            cacheCount = Math.Min(buffered.Length, CacheBytes);
-            buffered[..cacheCount].CopyTo(storage.Memory);
-            EbmlVint track = await ReadVintAsync(cancellationToken).ConfigureAwait(false);
+            cacheCount = (int)Math.Min(Math.Min(buffered.Length, CacheBytes), blockEnd - position);
+            int width = cacheCount == 0 ? 0 : EbmlInteger.GetWidth(buffered.Span[0]);
+            EbmlVint track;
+            short timestamp;
+            byte flags;
+            if (width is > 0 and <= 8 && cacheCount >= width + 3)
+            {
+                track = EbmlInteger.ReadVint(buffered.Span);
+                timestamp = BinaryPrimitives.ReadInt16BigEndian(buffered.Span[width..]);
+                flags = buffered.Span[width + 2];
+                Consume(width + 3);
+                cacheCount -= cacheOffset;
+                buffered.Slice(cacheOffset, cacheCount).CopyTo(storage.Memory);
+                cacheOffset = 0;
+            }
+            else
+            {
+                buffered[..cacheCount].CopyTo(storage.Memory);
+                track = await ReadVintAsync(cancellationToken).ConfigureAwait(false);
+                await EnsureAsync(3, cancellationToken, 3 + prefixBytes).ConfigureAwait(false);
+                timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span[cacheOffset..]);
+                flags = storage.Memory.Span[cacheOffset + 2];
+                Consume(3);
+            }
             if (track.Value == 0)
             {
                 throw new InvalidDataException("A Matroska block track number cannot be zero.");
             }
-            await EnsureAsync(3, cancellationToken, 3 + prefixBytes).ConfigureAwait(false);
-            short timestamp = BinaryPrimitives.ReadInt16BigEndian(storage.Memory.Span.Slice(cacheOffset, 2));
-            byte flags = storage.Memory.Span[cacheOffset + 2];
-            Consume(3);
             int reservedMask = simple ? 0x70 : groupReservedFlags;
             if ((flags & reservedMask) != 0)
             {
@@ -97,21 +114,22 @@ namespace Mediana.Containers.Matroska
             }
             MatroskaLacingMode lacing = (MatroskaLacingMode)((flags >> 1) & 3);
             frameCount = 1;
-            if (lacing != MatroskaLacingMode.None)
+            if (lacing == MatroskaLacingMode.None)
             {
-                await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
-                frameCount = storage.Memory.Span[cacheOffset] + 1;
-                Consume(1);
-                if (frameCount == 1)
-                {
-                    throw new InvalidDataException("A Matroska lace must contain at least two frames.");
-                }
+                ValidateLength(blockEnd - position);
+                ready = true;
+                return new(track.Value, timestamp, flags, lacing, frameCount, position, simple);
+            }
+            await EnsureAsync(1, cancellationToken).ConfigureAwait(false);
+            frameCount = storage.Memory.Span[cacheOffset] + 1;
+            Consume(1);
+            if (frameCount == 1)
+            {
+                throw new InvalidDataException("A Matroska lace must contain at least two frames.");
             }
             long knownBytes = 0;
             switch (lacing)
             {
-                case MatroskaLacingMode.None:
-                    break;
                 case MatroskaLacingMode.FixedSize:
                     long remaining = blockEnd - position;
                     if (remaining % frameCount != 0)
@@ -166,6 +184,10 @@ namespace Mediana.Containers.Matroska
             }
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, frameCount);
+            if (frameCount == 1)
+            {
+                return new(position, (int)(blockEnd - position));
+            }
             int offset = CacheBytes + index * FrameEntryBytes;
             ReadOnlySpan<byte> entry = storage.Memory.Span.Slice(offset, FrameEntryBytes);
             return new(BinaryPrimitives.ReadInt64BigEndian(entry), BinaryPrimitives.ReadInt32BigEndian(entry[sizeof(long)..]));
@@ -192,6 +214,13 @@ namespace Mediana.Containers.Matroska
 
         private int StoreLength(int index, long length)
         {
+            ValidateLength(length);
+            BinaryPrimitives.WriteInt32BigEndian(storage.Memory.Span.Slice(CacheBytes + index * FrameEntryBytes + sizeof(long), sizeof(int)), (int)length);
+            return (int)length;
+        }
+
+        private void ValidateLength(long length)
+        {
             if (length < 0)
             {
                 throw new InvalidDataException("A Matroska lace frame has a negative size or exceeds the block.");
@@ -200,8 +229,6 @@ namespace Mediana.Containers.Matroska
             {
                 throw new NotSupportedException("A Matroska frame exceeds the configured byte limit.");
             }
-            BinaryPrimitives.WriteInt32BigEndian(storage.Memory.Span.Slice(CacheBytes + index * FrameEntryBytes + sizeof(long), sizeof(int)), (int)length);
-            return (int)length;
         }
 
         private async ValueTask<EbmlVint> ReadVintAsync(CancellationToken cancellationToken)

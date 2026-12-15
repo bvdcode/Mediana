@@ -19,53 +19,33 @@ namespace Mediana.Containers.Matroska
                 {
                     continue;
                 }
-                MediaTimestamp? next = null;
-                MediaTimestamp? independent = null;
-                MatroskaCodecConfiguration configuration = configurations[stream];
-                bool nativeSamples = MatroskaAudioPacketSamples.HasNativeSampleCounts(configuration.Stream.Format);
+                MatroskaAudioTimeline timeline = new(configurations[stream], clocks[stream]);
                 int previousBlock = -1;
                 long count = index.GetPacketCount(stream);
                 for (long packet = 0; packet < count; packet++)
                 {
                     token.ThrowIfCancellationRequested();
                     MatroskaPacketAddress address = index.Locate(stream, packet);
-                    MatroskaPacketTiming timing = GetTiming(address, packet);
+                    MatroskaIndexedBlock block = index.GetBlock(address.BlockIndex);
                     MatroskaAudioFrameTiming audio = audioTiming.Get(stream, packet)!.Value;
-                    MediaTimestamp timestamp = timing.PresentationTime!.Value;
-                    MediaTimestamp? expected = audio.IsDependent ? independent : next;
-                    if (expected is MediaTimestamp candidate && (address.BlockIndex == previousBlock ||
-                        clocks[stream].MatchesTimestampPrecision(timestamp, candidate)))
+                    MediaTimestamp timestamp;
+                    MediaDuration? duration = null;
+                    if (address.FrameIndex == 0 && block.ExtensionsIndex < 0 &&
+                        (configurations[stream].FrameDuration is not null || MatroskaAudioPacketSamples.HasNativeSampleCounts(configurations[stream].Stream.Format)))
                     {
-                        timestamp = candidate;
+                        timestamp = clocks[stream].GetPresentationTime(index.GetClusterTimestamp(block.ClusterIndex), block.RelativeTimestamp);
                     }
-                    if (!audio.IsDependent && audio.Samples != 0)
+                    else
                     {
-                        long durationTicks;
-                        if (nativeSamples)
-                        {
-                            timestamp = Align(timestamp, audio.SampleRate);
-                            durationTicks = (long)audio.Samples * (timestamp.TimeBase.Denominator / audio.SampleRate);
-                        }
-                        else
-                        {
-                            MediaDuration period = configuration.FrameDuration ?? timing.Duration!.Value;
-                            MediaTimestamp length = new MediaTimestamp(period.Value, period.TimeBase).ReduceClock();
-                            int durationClock = length.TimeBase.Denominator;
-                            int rate = audio.SampleRate % durationClock == 0 ? audio.SampleRate : durationClock;
-                            timestamp = Align(timestamp, rate);
-                            durationTicks = length.Rescale(timestamp.TimeBase, TimestampRounding.TowardZero).Value;
-                        }
-                        independent = timestamp;
-                        next = new(checked(timestamp.Value + durationTicks), timestamp.TimeBase);
+                        MatroskaPacketTiming timing = GetTiming(block, address.FrameIndex, index.GetExtensions(block), packet);
+                        timestamp = timing.PresentationTime!.Value;
+                        duration = timing.Duration;
                     }
-                    audioTiming.SetPresentationTime(stream, packet, timestamp);
+                    timestamp = timeline.Advance(timestamp, duration, audio, address.BlockIndex == previousBlock);
+                    audioTiming.SetPresentationTime(stream, packet, audio, timestamp);
                     previousBlock = address.BlockIndex;
                 }
             }
         }
-
-        private static MediaTimestamp Align(MediaTimestamp timestamp, int rate) =>
-            timestamp.TimeBase.Numerator == 1 && timestamp.TimeBase.Denominator % rate == 0
-                ? timestamp : timestamp.AlignToTickRate(rate);
     }
 }

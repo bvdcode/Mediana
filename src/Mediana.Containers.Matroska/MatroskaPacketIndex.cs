@@ -49,6 +49,8 @@ namespace Mediana.Containers.Matroska
             }
         }
 
+        internal bool HasBlockDurations { get; private set; }
+
         public int BlockCount { get { EnsureReadable(); return blocks.Count; } }
         public int ClusterCount { get { EnsureReadable(); return clusters.Count; } }
         public int TrackCount { get { EnsureReadable(); return tracks.Length; } }
@@ -136,6 +138,7 @@ namespace Mediana.Containers.Matroska
             int extensionIndex = -1;
             if (extra.HasValues)
             {
+                HasBlockDurations |= extra.DurationTicks.HasValue;
                 extensionIndex = extensions.Count;
                 extensions.Add(extra);
             }

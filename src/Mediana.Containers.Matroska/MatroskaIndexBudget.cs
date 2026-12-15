@@ -29,7 +29,7 @@ namespace Mediana.Containers.Matroska
             {
                 throw new NotSupportedException("The Matroska packet index exceeds its configured byte limit.");
             }
-            WritableMediaBuffer buffer = allocator.Allocate(length);
+            WritableMediaBuffer buffer = allocator.AllocateForOverwrite(length);
             allocated += length;
             return buffer;
         }

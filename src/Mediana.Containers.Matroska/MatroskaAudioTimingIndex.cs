@@ -28,11 +28,11 @@ namespace Mediana.Containers.Matroska
 
         public bool HasStream(int stream) => storage[stream] is { Count: > 0 };
 
-        public void SetPresentationTime(int stream, long packet, MediaTimestamp timestamp)
+        public void SetPresentationTime(int stream, long packet, in MatroskaAudioFrameTiming audio, MediaTimestamp timestamp)
         {
             int position = checked((int)packet);
             MatroskaIndexTable<MatroskaAudioFrameTiming> entries = storage[stream]!;
-            entries.Set(position, entries.Get(position) with { PresentationTime = timestamp });
+            entries.Set(position, audio with { PresentationTime = timestamp });
         }
 
         public void ValidatePacket(int stream, long packet, ReadOnlySpan<byte> data, MatroskaTrack track)
