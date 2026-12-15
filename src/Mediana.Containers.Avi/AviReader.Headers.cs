@@ -135,7 +135,7 @@ namespace Mediana.Containers.Avi
                     await ReadVisualClocksAsync(track, cancellationToken).ConfigureAwait(false);
                     break;
                 case "h264":
-                    AviAvcIndexBuilder builder = new(source, allocator, track);
+                    AviAvcIndexBuilder builder = new(source, allocator, track, options.CoalesceAvcHeaders);
                     await builder.BuildAsync(cancellationToken).ConfigureAwait(false);
                     break;
                 case Mp3FrameHeader.CodecId:

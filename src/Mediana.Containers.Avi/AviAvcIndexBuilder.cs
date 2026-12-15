@@ -9,14 +9,15 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Avi
 {
-    internal class AviAvcIndexBuilder(IRandomAccessByteSource source, MediaBufferAllocator allocator, AviTrack track)
+    internal class AviAvcIndexBuilder(IRandomAccessByteSource source, MediaBufferAllocator allocator, AviTrack track,
+        bool coalesceHeaders)
     {
         public async ValueTask BuildAsync(CancellationToken token)
         {
             AviPacketIndex packets = track.Packets;
             if (packets.Count == 0) { return; }
             AvcParameterSets parameters = new(track.Stream.Configuration);
-            using AviAvcHeaderProbe probe = new(source, allocator);
+            using AviAvcHeaderProbe probe = new(source, allocator, coalesceHeaders);
             AvcPresentationIndex order = new(Publish);
 
             for (long index = 0; index < packets.Count; index++)

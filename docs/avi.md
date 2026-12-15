@@ -40,6 +40,13 @@ on access for entries that still require RIFF validation. H.264 opening
 verifies them with the slice prefixes, so subsequent ranges read only
 the requested bytes.
 
+By default, the reader groups nearby H.264 chunk headers into reads of up to
+4 KiB to reduce round trips. For sources billed by transferred bytes, use
+`new AviReaderFactory(new AviReadOptions { CoalesceAvcHeaders = false })`.
+This reads each chunk header and an initial slice prefix separately from
+other chunks. The parser requests more bytes within the packet when needed.
+Both modes validate the chunk identifier and length against the index.
+
 `MJPG` maps to the shared complete-picture `mjpeg` decoder representation. PCM
 uses the existing WAVE configuration and sample decoder. Other compression
 identifiers retain native configuration and chunk framing for inspection and

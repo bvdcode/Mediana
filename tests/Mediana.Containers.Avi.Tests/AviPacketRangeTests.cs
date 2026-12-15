@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Codecs;
 using Mediana.Codecs.H264;
 using Mediana.Core;
@@ -11,6 +12,53 @@ namespace Mediana.Containers.Avi.Tests
 {
     public class AviPacketRangeTests
     {
+        [Theory]
+        [InlineData("h264-avcc.avi")]
+        [InlineData("h264-annexb.avi")]
+        public async Task SeparateAvcHeadersReduceTransferWithoutChangingTheIndex(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            int groupedReads = 0;
+            int separateReads = 0;
+            await using AviTestSource grouped = new(bytes, onOffset: _ => groupedReads++);
+            await using AviTestSource separate = new(bytes, onOffset: _ => separateReads++);
+            await using AviReader expected = await AviReader.OpenAsync(grouped, allocator);
+            AviReaderFactory factory = new(new() { CoalesceAvcHeaders = false });
+            await using IContainerReader reader = await factory.OpenAsync(separate, allocator);
+            AviReader actual = Assert.IsType<AviReader>(reader);
+            Assert.True(separate.ReadBytes < grouped.ReadBytes);
+            Assert.True(separateReads > groupedReads);
+            Assert.Equal(expected.Streams[0].Format, actual.Streams[0].Format);
+            Assert.Equal(expected.Streams[0].Configuration.Span, actual.Streams[0].Configuration.Span);
+            Assert.Equal(expected.GetPacketCount(0), actual.GetPacketCount(0));
+            long before = separate.ReadBytes;
+            for (long packet = 0; packet < expected.GetPacketCount(0); packet++)
+            {
+                Assert.Equal(expected.GetPacketTiming(0, packet), actual.GetPacketTiming(0, packet));
+                Assert.Equal(await expected.GetPacketSizeAsync(0, packet), await actual.GetPacketSizeAsync(0, packet));
+            }
+            Assert.Equal(before, separate.ReadBytes);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task AvcHeadersMustStillMatchTheIndex(bool coalesce)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "h264-annexb.avi"));
+            int index = bytes.AsSpan().LastIndexOf("idx1"u8) + 8;
+            int offset = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(index + 5 * 16 + 8));
+            int chunk = bytes.AsSpan().IndexOf("movi"u8) + offset;
+            Assert.True(bytes.AsSpan(chunk).StartsWith("00dc"u8));
+            bytes[chunk + 4] ^= 1;
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using AviTestSource source = new(bytes);
+            AviReaderFactory factory = new(new() { CoalesceAvcHeaders = coalesce });
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await factory.OpenAsync(source, allocator));
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData("h264-avcc.avi")]
         [InlineData("h264-annexb.avi")]

@@ -8,6 +8,7 @@ namespace Mediana.Formats.Video
     internal class AvcHeaderProbe(
         Func<long, Memory<byte>, CancellationToken, ValueTask> readExactlyAsync, MediaBufferAllocator allocator) : IDisposable
     {
+        protected const int InitialSliceBytes = 24;
         protected const int HeaderBytes = 64;
         protected const int ReadAheadBytes = 4096;
         private const int FramingPrefixBytes = 5;

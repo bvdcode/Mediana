@@ -8,20 +8,24 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Avi
 {
-    internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator)
+    internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator, bool coalesceHeaders)
         : AvcHeaderProbe(source.ReadExactlyAtAsync, allocator)
     {
-        private const int ChunkHeaderBytes = 8;
+        private static int PrefixLength(in AviPacketEntry entry) =>
+            Math.Min(entry.Length, entry.KeyFrame ? HeaderBytes : InitialSliceBytes);
 
         public async ValueTask<H264SliceTiming> ReadAsync(AviPacketIndex packets, long packetIndex,
             AvcParameterSets parameters, CancellationToken token)
         {
             AviPacketEntry entry = packets[packetIndex];
-            long start = entry.Offset - ChunkHeaderBytes;
-            int prefixLength = ChunkHeaderBytes + Math.Min(entry.Length, HeaderBytes);
+            long start = entry.Offset - AviChunk.HeaderBytes;
+            int prefixLength = AviChunk.HeaderBytes + PrefixLength(entry);
             if (!Contains(start, prefixLength))
             {
-                await ReadPacketWindowAsync(packets, packetIndex, start, prefixLength, token).ConfigureAwait(false);
+                int length = coalesceHeaders
+                    ? WindowLength(packets, packetIndex, start, prefixLength, token)
+                    : prefixLength;
+                await ReadWindowAsync(start, length, token).ConfigureAwait(false);
             }
             ReadOnlySpan<byte> chunk = WindowAt(start);
             if (BinaryPrimitives.ReadUInt32LittleEndian(chunk) != entry.ChunkId ||
@@ -32,7 +36,7 @@ namespace Mediana.Containers.Avi
             return await ReadAsync(entry.Offset, entry.Length, packetIndex == 0, parameters, token).ConfigureAwait(false);
         }
 
-        private async ValueTask ReadPacketWindowAsync(AviPacketIndex packets, long index, long start,
+        private static int WindowLength(AviPacketIndex packets, long index, long start,
             int prefixLength, CancellationToken token)
         {
             long length = prefixLength;
@@ -41,7 +45,7 @@ namespace Mediana.Containers.Avi
                 token.ThrowIfCancellationRequested();
                 AviPacketEntry entry = packets[next];
                 long distance = entry.Offset - start;
-                int prefix = Math.Min(entry.Length, HeaderBytes);
+                int prefix = PrefixLength(entry);
                 if (distance > ReadAheadBytes - prefix)
                 {
                     break;
@@ -49,7 +53,7 @@ namespace Mediana.Containers.Avi
                 // Coalesce nearby headers only while the entire span fits a single small read.
                 length = distance + prefix;
             }
-            await ReadWindowAsync(start, (int)length, token).ConfigureAwait(false);
+            return (int)length;
         }
     }
 }

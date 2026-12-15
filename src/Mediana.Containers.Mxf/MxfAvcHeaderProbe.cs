@@ -10,8 +10,6 @@ namespace Mediana.Containers.Mxf
     internal class MxfAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator)
         : AvcHeaderProbe(source.ReadExactlyAtAsync, allocator)
     {
-        private const int InitialSliceBytes = 24;
-
         internal async ValueTask<MxfExtent> ReadElementAsync(MxfExtent element, uint number, CancellationToken token)
         {
             int length = (int)Math.Min(element.Limit - element.Offset, MxfKlvHeader.TypicalHeaderBytes + InitialSliceBytes);
