@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Buffers.Binary;
+using Mediana.Formats.Jpeg;
 
 namespace Mediana.Codecs.Jpeg
 {
@@ -9,45 +9,16 @@ namespace Mediana.Codecs.Jpeg
     {
         private int markers;
         internal int MarkersRead => markers;
-        internal int Position { get; set; }
+        internal int Position;
         internal ReadOnlyMemory<byte> Encoded { get; } = encoded;
 
         internal byte NextMarker()
         {
             CountMarker();
-            ReadOnlySpan<byte> bytes = Encoded.Span;
-            if (Position >= bytes.Length || bytes[Position++] != 255)
-            {
-                throw new InvalidDataException("JPEG marker prefix is missing.");
-            }
-            while (Position < bytes.Length && bytes[Position] == 255)
-            {
-                token.ThrowIfCancellationRequested();
-                Position++;
-            }
-            if (Position >= bytes.Length || bytes[Position] == 0)
-            {
-                throw new InvalidDataException("JPEG marker code is missing or stuffed outside entropy data.");
-            }
-            return bytes[Position++];
+            return JpegMarkers.ReadMarker(Encoded.Span, ref Position, token);
         }
 
-        internal ReadOnlySpan<byte> ReadSegment()
-        {
-            ReadOnlySpan<byte> bytes = Encoded.Span;
-            if (bytes.Length - Position < 2)
-            {
-                throw new InvalidDataException("JPEG segment length is missing.");
-            }
-            int length = BinaryPrimitives.ReadUInt16BigEndian(bytes[Position..]);
-            if (length < 2 || length > bytes.Length - Position)
-            {
-                throw new InvalidDataException("JPEG segment exceeds the encoded input.");
-            }
-            ReadOnlySpan<byte> segment = bytes.Slice(Position + 2, length - 2);
-            Position += length;
-            return segment;
-        }
+        internal ReadOnlySpan<byte> ReadSegment() => JpegMarkers.ReadSegment(Encoded.Span, ref Position);
 
         internal void SkipEntropy()
         {
