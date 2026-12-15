@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Core.Memory;
+using Mediana.Streaming.Rtp;
+
+namespace Mediana.Tests
+{
+    public class RtpRateControllerTests
+    {
+        [Theory]
+        [InlineData(10, 800000, 864000, 0)]
+        [InlineData(20, 400000, 340000, 990)]
+        [InlineData(8, 1000000, 800000, -198)]
+        public void MeasuresTransitChangeAcrossWrapAndSplitReports(int spacing, int delivered, int target, int growth)
+        {
+            MediaBufferAllocator allocator = new(1 << 17);
+            using RtpRateController sender = new(60000, 800000, 1000000, 117, allocator, TimeSpan.FromMilliseconds(2500));
+            using RtpTransportRecorder receiver = new(123, 125, allocator);
+            TimeSpan origin = TimeSpan.FromMilliseconds((1L << 24) * 64 - 250);
+            for (int i = 0; i < 100; ++i)
+            {
+                ushort number = (ushort)(65520 + i);
+                Assert.True(sender.RecordSent(number, 1000, TimeSpan.FromMilliseconds(i * 10)));
+                Assert.True(receiver.Record(new(number), origin + TimeSpan.FromMilliseconds(spacing * i)));
+            }
+            byte[] packet = new byte[40];
+            int count = 0;
+            RtpRateEstimate estimate = default;
+            while (receiver.TryWriteFeedback(9, packet, out int written))
+            {
+                ++count;
+                Assert.True(RtcpPacket.TryRead(packet.AsSpan(0, written), out RtcpPacket message));
+                Assert.True(message.TryGetTransportFeedback(out RtcpTransportFeedback feedback));
+                bool last = receiver.PendingCount == 0;
+                Assert.Equal(last, sender.TryUpdate(feedback, TimeSpan.FromMilliseconds(last ? 2500 : 2200), out estimate));
+            }
+            Assert.True(count > 1);
+            Assert.Equal(target, sender.TargetBitRate);
+            Assert.Equal(delivered, estimate.DeliveryBitRate);
+            Assert.Equal(100, estimate.ReceivedPackets);
+            Assert.Equal(TimeSpan.FromMilliseconds(growth), estimate.QueueGrowth);
+        }
+
+        [Fact]
+        public void SlowSourceAndBurstsDoNotMasqueradeAsCongestion()
+        {
+            using RtpRateController sender = new(60000, 800000, 1000000, 32, new(2048));
+            RtcpTransportStatus[] statuses = new RtcpTransportStatus[24];
+            for (ushort i = 0; i < statuses.Length; i++)
+            {
+                sender.RecordSent(i, 1000, TimeSpan.FromMilliseconds(200 * (i / 4)));
+                statuses[i] = RtcpTransportStatus.WithDelta(i, (short)(i == 0 ? 0 : i % 4 == 0 ? 776 : 8));
+            }
+            Assert.True(sender.TryUpdate(Report(statuses), TimeSpan.FromMilliseconds(1100), out RtpRateEstimate estimate));
+            Assert.Equal(TimeSpan.Zero, estimate.QueueGrowth);
+            Assert.Equal(800000, estimate.TargetBitRate);
+            Assert.InRange(estimate.DeliveryBitRate!.Value, 180000, 185000);
+        }
+
+        [Theory]
+        [InlineData(0, 830000)]
+        [InlineData(2, 800000)]
+        [InlineData(10, 800000)]
+        [InlineData(20, 720000)]
+        [InlineData(100, 450000)]
+        public void UntimedReportsControlLossWithoutInventingDelays(int losses, int target)
+        {
+            using RtpRateController sender = new(450000, 800000, 830000, 100, new(4096));
+            RtcpTransportStatus[] statuses = new RtcpTransportStatus[100];
+            for (ushort i = 0; i < statuses.Length; i++)
+            {
+                sender.RecordSent(i, 1200, TimeSpan.FromMilliseconds(i * 3));
+                statuses[i] = i < losses ? RtcpTransportStatus.Missing(i) : RtcpTransportStatus.WithoutTime(i);
+            }
+            RtcpTransportFeedback report = Report(statuses, false);
+            Assert.True(sender.TryUpdate(report, TimeSpan.FromMilliseconds(500), out RtpRateEstimate rate));
+            Assert.Equal(losses, rate.LostPackets);
+            Assert.Equal(100 - losses, rate.ReceivedPackets);
+            Assert.Null(rate.DeliveryBitRate);
+            Assert.Null(rate.QueueGrowth);
+            Assert.Equal(target, rate.TargetBitRate);
+            Assert.False(sender.TryUpdate(report, TimeSpan.FromSeconds(1), out _));
+            Assert.Equal(target, sender.TargetBitRate);
+        }
+
+        [Fact]
+        public void OverlapRepairsOneMissingStatusWithoutCountingTheSamePacketTwice()
+        {
+            using RtpRateController sender = new(1000, 8000, 16000, 10, new(4096));
+            Assert.True(sender.RecordSent(10, 50, TimeSpan.Zero));
+            Assert.True(sender.RecordSent(12, 50, TimeSpan.FromMilliseconds(1)));
+            Assert.True(sender.RecordSent(11, 50, TimeSpan.FromMilliseconds(2)));
+            Assert.False(sender.RecordSent(11, 50, TimeSpan.FromMilliseconds(3)));
+            RtcpTransportFeedback first = Report([RtcpTransportStatus.WithDelta(10, 1),
+                RtcpTransportStatus.Missing(11), RtcpTransportStatus.WithDelta(12, 5)]);
+            Assert.False(sender.TryUpdate(first, TimeSpan.FromMilliseconds(100), out _));
+            Assert.False(sender.TryUpdate(first, TimeSpan.FromMilliseconds(200), out _));
+            RtcpTransportFeedback second = Report([RtcpTransportStatus.WithDelta(11, 9),
+                RtcpTransportStatus.WithDelta(12, -3), RtcpTransportStatus.Missing(13)]);
+            Assert.True(sender.TryUpdate(second, TimeSpan.FromMilliseconds(500), out RtpRateEstimate estimate));
+            Assert.Equal(3, estimate.ReceivedPackets);
+            Assert.Equal(0, estimate.LostPackets);
+            Assert.False(sender.TryUpdate(first, TimeSpan.FromSeconds(1), out _));
+        }
+
+        [Fact]
+        public void LossBeforePriorReductionAndUnknownOrExpiredNumbersCannotReduceAgain()
+        {
+            using RtpRateController sender = new(1000, 8000, 16000, 4, new(4096));
+            for (ushort i = 0; i < 4; i++)
+            {
+                sender.RecordSent(i, 40, TimeSpan.Zero);
+            }
+            Assert.True(sender.TryUpdate(Report([RtcpTransportStatus.Missing(0)]), TimeSpan.FromSeconds(1), out _));
+            Assert.Equal(4000, sender.TargetBitRate);
+            Assert.False(sender.TryUpdate(Report([RtcpTransportStatus.Missing(1)]), TimeSpan.FromSeconds(2), out _));
+            Assert.True(sender.RecordSent(7, 50, TimeSpan.FromSeconds(2)));
+            Assert.False(sender.RecordSent(3, 50, TimeSpan.FromSeconds(2)));
+            Assert.False(sender.TryUpdate(Report([RtcpTransportStatus.Missing(2),
+                RtcpTransportStatus.Missing(3), RtcpTransportStatus.Missing(4)]), TimeSpan.FromSeconds(3), out _));
+            Assert.Equal(4000, sender.TargetBitRate);
+        }
+
+        [Fact]
+        public void HistoryRespectsBudgetClockAndDisposal()
+        {
+            MediaBufferAllocator allocator = new(1024);
+            Assert.Throws<MediaMemoryLimitException>(() => new RtpRateController(1, 2, 3, 300, allocator));
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RtpRateController(1, 3, 2, 4, allocator));
+            using RtpRateController sender = new(1, 2, 3, 4, allocator);
+            Assert.True(allocator.AllocatedBytes > 0);
+            sender.RecordSent(3, 12, TimeSpan.Zero);
+            Assert.False(sender.TryUpdate(Report([RtcpTransportStatus.WithDelta(3, 1)]), TimeSpan.FromTicks(1), out _));
+            Assert.Throws<ArgumentOutOfRangeException>(() => sender.TryUpdate(default, TimeSpan.Zero, out _));
+            sender.Dispose();
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Throws<ObjectDisposedException>(() => sender.RecordSent(3, 12, TimeSpan.Zero));
+        }
+
+        private static RtcpTransportFeedback Report(RtcpTransportStatus[] statuses, bool timed = true)
+        {
+            byte[] bytes = new byte[512];
+            int size = RtcpTransportFeedback.Write(123, 456, 0, 0, statuses, bytes, timed);
+            Assert.True(RtcpPacket.TryRead(bytes.AsSpan(0, size), out RtcpPacket packet));
+            Assert.True(packet.TryGetTransportFeedback(out RtcpTransportFeedback report, timed));
+            return report;
+        }
+    }
+}
