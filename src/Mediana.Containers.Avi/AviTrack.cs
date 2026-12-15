@@ -40,6 +40,9 @@ namespace Mediana.Containers.Avi
         public bool IndexPackets { get; private set; } = true;
         public AviPacketIndex Packets { get; private set; } = packets;
         public AviChunk? Index { get; set; }
+        public bool RebuiltFromMovie { get; set; }
+        public byte[]? AvcOpening { get; set; }
+        private EncodedStreamInfo? CachedAvcStream { get; set; }
 
         public void LeaveUnselected(EncodedStreamFormat nativeFormat)
         {
@@ -83,6 +86,59 @@ namespace Mediana.Containers.Avi
                 Packets.ExtendLastDuration(duration);
             }
             Time = checked(Time + duration);
+        }
+
+        public void RestartIndex(MediaBufferAllocator allocator)
+        {
+            Packets.Dispose();
+            Packets = new(allocator);
+            Time = Start;
+            PayloadBytes = 0;
+            RebuiltFromMovie = false;
+        }
+
+        public void CopyRange(AviTrack input, long first, long exclusive, CancellationToken token)
+        {
+            if (first == exclusive) { return; }
+            Start = input.Packets[first].Time;
+            bool cached = input.CachedAvcStream is not null;
+            long lead = 0;
+            for (long index = first; index < exclusive; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                AviPacketEntry entry = input.Packets[index];
+                if (cached && entry.PresentationTime is long display)
+                {
+                    lead = Math.Max(lead, checked(entry.Time - display));
+                }
+                else { cached = false; }
+                Packets.Add(entry);
+                PayloadBytes = checked(PayloadBytes + entry.Length);
+                Time = checked(entry.Time + entry.Duration);
+            }
+            if (cached)
+            {
+                Stream = input.CachedAvcStream!;
+                ChunkHeadersVerified = true;
+                DecodeTimeLead = lead;
+            }
+        }
+
+        public void RememberAvcTiming(AviTrack window, long first, CancellationToken token)
+        {
+            if (AvcOpening is null || !window.Stream.Configuration.Span.SequenceEqual(AvcOpening)) { return; }
+            CachedAvcStream = window.Stream;
+            for (long index = 0; index < window.Packets.Count; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                AviPacketEntry entry = window.Packets[index];
+                // The AVC reorder index omits identity mappings. Store them here to distinguish resolved slots.
+                Packets.Replace(first + index, entry with
+                {
+                    PresentationTime = entry.PresentationTime ?? entry.Time,
+                    PresentationDuration = entry.PresentationDuration ?? entry.Duration
+                });
+            }
         }
 
         public void SetPackets(AviPacketIndex replacement)

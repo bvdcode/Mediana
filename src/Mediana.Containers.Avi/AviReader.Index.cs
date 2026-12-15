@@ -14,6 +14,41 @@ namespace Mediana.Containers.Avi
         private const uint IndexKeyFrame = 0x10;
         private const uint IndexNoTime = 0x100;
 
+        private async ValueTask ReadIndexesAsync(CancellationToken cancellationToken)
+        {
+            foreach (AviTrack track in tracks)
+            {
+                if (track.IndexPackets && track.Index is AviChunk index)
+                {
+                    await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
+            {
+                await ReadOldIndexAsync(index, movie, firstChild, cancellationToken).ConfigureAwait(false);
+            }
+            bool missing = false;
+            foreach (AviTrack track in tracks)
+            {
+                if (!track.IndexPackets) { continue; }
+                bool durationKnown = track.Stream.Kind == MediaKind.Video || track.SampleSize > 0;
+                bool truncated = durationKnown && track.Time - track.Start < track.DeclaredDuration.Value;
+                if (track.Packets.Count == 0 || truncated)
+                {
+                    missing = true;
+                    if (track.Time != track.Start || track.Packets.Count != 0) { track.RestartIndex(allocator); }
+                    track.RebuiltFromMovie = true;
+                }
+            }
+            if (missing)
+            {
+                foreach (AviChunk movie in movies)
+                {
+                    await ScanMovieAsync(movie.Data + 4, movie.End, 0, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
         private async ValueTask ReadOldIndexAsync(AviChunk index, AviChunk movie, AviChunk? firstChild, CancellationToken cancellationToken)
         {
             if (index.Length % 16 != 0) { throw new InvalidDataException("An AVI idx1 index contains an incomplete entry."); }
@@ -169,9 +204,12 @@ namespace Mediana.Containers.Avi
                 else if (HasStreamNumber(chunk.Id))
                 {
                     AviTrack track = Track(StreamIndex(chunk.Id));
-                    bool keyFrame = track.Stream.Kind == MediaKind.Audio || track.Stream.CodecId == "mjpeg";
-                    bool palette = (chunk.Id >> 16) == 0x6370;
-                    track.Add(chunk.Data, chunk.Length, chunk.Id, keyFrame, palette);
+                    if (track.RebuiltFromMovie)
+                    {
+                        bool keyFrame = track.Stream.Kind == MediaKind.Audio || track.Stream.CodecId == "mjpeg";
+                        bool palette = (chunk.Id >> 16) == 0x6370;
+                        track.Add(chunk.Data, chunk.Length, chunk.Id, keyFrame, palette);
+                    }
                 }
                 position = chunk.Next;
             }

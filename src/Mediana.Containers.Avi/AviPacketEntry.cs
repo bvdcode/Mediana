@@ -11,7 +11,19 @@ namespace Mediana.Containers.Avi
         public int Length { get; init; } = length;
         public uint ChunkId { get; } = chunkId;
         public int ChunkLength { get; } = length;
-        public bool KeyFrame { get; init; } = keyFrame;
+        private const byte Key = 1;
+        private const byte Checked = 2;
+        private readonly byte restart = keyFrame ? Key : (byte)0;
+        public bool KeyFrame
+        {
+            get => (restart & Key) != 0;
+            init => restart = value ? (byte)(restart | Key) : (byte)(restart & ~Key);
+        }
+        public bool RestartChecked
+        {
+            get => (restart & Checked) != 0;
+            init => restart = value ? (byte)(restart | Checked) : (byte)(restart & ~Checked);
+        }
         private readonly bool indexedAudio;
         private readonly bool hasPresentationTime;
         private readonly bool hasPresentationDuration;

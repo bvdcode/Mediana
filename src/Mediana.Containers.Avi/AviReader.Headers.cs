@@ -17,7 +17,7 @@ namespace Mediana.Containers.Avi
 {
     public partial class AviReader
     {
-        private async ValueTask InitializeAsync(ContainerStreamSelection? selection, CancellationToken cancellationToken)
+        private async ValueTask InitializeAsync(ContainerStreamSelection? selection, CancellationToken cancellationToken, bool declarationsOnly = false)
         {
             sourceLength = source.Length ?? throw new NotSupportedException("AVI indexing requires a known source length.");
             uint? declaredStreams = null;
@@ -73,40 +73,36 @@ namespace Mediana.Containers.Avi
             {
                 ApplySelection(selection);
             }
-            bool indexed = false;
-            foreach (AviTrack track in tracks)
+            if (!declarationsOnly)
             {
-                if (track.IndexPackets && track.Index is AviChunk index)
-                {
-                    indexed = true;
-                    await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
-                }
+                await ReadIndexesAsync(cancellationToken).ConfigureAwait(false);
+                await ConfigureTracksAsync(cancellationToken).ConfigureAwait(false);
             }
-            foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
-            {
-                indexed = true;
-                await ReadOldIndexAsync(index, movie, firstChild, cancellationToken).ConfigureAwait(false);
-            }
-            if (!indexed)
-            {
-                foreach (AviChunk movie in movies)
-                {
-                    await ScanMovieAsync(movie.Data + 4, movie.End, 0, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            List<EncodedStreamInfo> streams = new(tracks.Count);
-            List<ContainerStreamInfo> metadata = new(tracks.Count);
+            PublishMetadata(declaredDuration, declarationsOnly);
+        }
+
+        private async ValueTask ConfigureTracksAsync(CancellationToken cancellationToken)
+        {
             foreach (AviTrack track in tracks)
             {
                 if (track.IndexPackets)
                 {
                     await ConfigurePacketIndexAsync(track, cancellationToken).ConfigureAwait(false);
                 }
+            }
+        }
+
+        private void PublishMetadata(MediaDuration? declaredDuration, bool declarationsOnly = false)
+        {
+            List<EncodedStreamInfo> streams = new(tracks.Count);
+            List<ContainerStreamInfo> metadata = new(tracks.Count);
+            foreach (AviTrack track in tracks)
+            {
                 TimeBase clock = track.Stream.TimeBase;
                 streams.Add(track.Stream);
                 FrameRate? rate = null;
                 if (track.Stream.Kind == MediaKind.Video) { rate = new(clock.Denominator, clock.Numerator); }
-                ContainerPacketIndexInfo? packetIndex = track.IndexPackets
+                ContainerPacketIndexInfo? packetIndex = !declarationsOnly && track.IndexPackets
                     ? new(track.Packets.Count, track.PayloadBytes, new(track.Time - track.Start, clock)) : null;
                 metadata.Add(new(track.Stream.StreamIndex, track.DeclaredDuration, packetIndex: packetIndex, averageFrameRate: rate));
             }
