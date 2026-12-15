@@ -9,6 +9,66 @@ namespace Mediana.Tests
     public class ContainerSessionTests
     {
         [Fact]
+        public async Task VisitStopsBeforeAnotherReadAndSharesTheSequentialCursor()
+        {
+            FixtureContainerFactory factory = new();
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(factory).Build();
+            await using ShortReadSource source = new([.. "TEST"u8, 11, 22, 33]);
+            await using ContainerSession session = await engine.OpenContainerAsync(source, new() { MaxPacketReads = 4 });
+            MediaPacket? saved = null;
+            Assert.False(await session.VisitPacketsAsync(view =>
+            {
+                Assert.Equal(0, view.StreamIndex);
+                Assert.Equal(0, view.PresentationTime?.Value);
+                saved = view.Retain();
+                return false;
+            }));
+            using MediaPacket retained = Assert.IsType<MediaPacket>(saved);
+            Assert.Equal(1, factory.LastReader!.PacketReads);
+            using (MediaPacket next = Assert.IsType<MediaPacket>(await session.ReadPacketAsync()))
+            {
+                Assert.Equal(22, next.Data.Span[0]);
+            }
+            Assert.True(await session.VisitPacketsAsync(view =>
+            {
+                Assert.Equal(33, view.Data[0]);
+                return true;
+            }));
+            Assert.Equal(4, factory.LastReader.PacketReads);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => session.VisitPacketsAsync(_ => true).AsTask());
+            Assert.Equal(4, factory.LastReader.PacketReads);
+            await session.DisposeAsync();
+            Assert.Equal(11, retained.Data.Span[0]);
+            retained.Dispose();
+            Assert.Equal(0, session.AllocatedBufferBytes);
+        }
+
+        [Fact]
+        public async Task VisitingChecksTheReadLimitBeforeAdvancingTheReader()
+        {
+            FixtureContainerFactory factory = new();
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(factory).Build();
+            await using ShortReadSource source = new([.. "TEST"u8, 11, 22]);
+            await using ContainerSession session = await engine.OpenContainerAsync(source, new() { MaxPacketReads = 1 });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => session.VisitPacketsAsync(_ => true).AsTask());
+            Assert.Equal(1, factory.LastReader!.PacketReads);
+            Assert.Equal(0, session.AllocatedBufferBytes);
+        }
+
+        [Fact]
+        public async Task VisitorFailureReleasesTheCurrentPacketAndFaultsTheSession()
+        {
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new FixtureContainerFactory()).Build();
+            await using ShortReadSource source = new([.. "TEST"u8, 11, 22]);
+            await using ContainerSession session = await engine.OpenContainerAsync(source);
+            InvalidDataException failure = new();
+            Assert.Same(failure, await Assert.ThrowsAsync<InvalidDataException>(() =>
+                session.VisitPacketsAsync(_ => throw failure).AsTask()));
+            Assert.Equal(0, session.AllocatedBufferBytes);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => session.ReadPacketAsync().AsTask());
+        }
+
+        [Fact]
         public async Task SequentialProbeReplayNeedsNoDecoderAndRetainedPacketsSurviveDisposal()
         {
             FixtureContainerFactory factory = new();
