@@ -4,12 +4,11 @@
 using Mediana.Core;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
-using Mediana.Execution;
 
 namespace Mediana
 {
-    internal class PlaybackVideoTrack(EncodedStreamInfo stream, MediaTimeRange? range, MediaReadBudget budget,
-        MediaDecodePipeline<VideoFrame> pipeline) : PlaybackTrack<VideoFrame>(stream, range, budget, pipeline)
+    internal class PlaybackVideoTrack(EncodedStreamInfo stream, MediaTimeRange? range,
+        DecodedFrameReader<VideoFrame> pipeline) : PlaybackTrack<VideoFrame>(stream, range, pipeline)
     {
         protected override (MediaTimestamp Start, MediaDuration Duration) Timing(VideoFrame frame) =>
             (frame.Timestamp ?? throw new NotSupportedException("Video playback requires timestamps."),

@@ -5,6 +5,7 @@ using System.Buffers;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
 using Mediana.Execution;
 using Mediana.IO;
 
@@ -59,7 +60,9 @@ namespace Mediana
                 if (video is not null)
                 {
                     MediaTimeRange? range = owner.GetPresentationRange(video.StreamIndex, token);
-                    pictures = new(video, range, budget, CreateTrackDecoder(video, decoders, owner.Reader, owner.Allocator, budget));
+                    MediaDecodePipeline<VideoFrame> pipeline = CreateTrackDecoder(video, decoders, owner.Reader, owner.Allocator, budget);
+                    pictures = new(video, range, DecodedFrameReader<VideoFrame>.Create(pipeline, budget,
+                        owner.Options.AlignVideoToFirstFrame ? range : null));
                 }
                 if (audio is not null)
                 {
