@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
@@ -93,16 +96,39 @@ namespace Mediana.Codecs.Aac
         private static void Filter(ReadOnlySpan<Complex> input, ReadOnlySpan<Complex> history,
             int slot, int band, ReadOnlySpan<Complex> kernel, Span<Complex> output)
         {
-            for (int split = 0; split < output.Length; split++)
+            output.Clear();
+            if (Avx.IsSupported)
             {
-                Complex sum = Complex.Zero;
-                for (int tap = 0; tap < 13; tap++)
+                FilterPairs(input, history, slot, band, MemoryMarshal.Cast<Complex, Vector256<double>>(kernel),
+                    MemoryMarshal.Cast<Complex, Vector256<double>>(output));
+                return;
+            }
+            for (int tap = 0; tap < 13; tap++)
+            {
+                Complex sample = Sample(input, history, slot + tap - 6, band);
+                for (int split = 0; split < output.Length; split++)
                 {
-                    int time = slot + tap - 6;
-                    Complex sample = time < 0 ? history[(time + 6) * 5 + band] : input[time * 64 + band];
-                    sum += AacComplex.Multiply(sample, kernel[split * 13 + tap]);
+                    output[split] += AacComplex.Multiply(sample, kernel[tap * output.Length + split]);
                 }
-                output[split] = sum;
+            }
+        }
+
+        private static Complex Sample(ReadOnlySpan<Complex> input, ReadOnlySpan<Complex> history, int time, int band)
+            => time < 0 ? history[(time + 6) * 5 + band] : input[time * 64 + band];
+
+        private static void FilterPairs(ReadOnlySpan<Complex> input, ReadOnlySpan<Complex> history, int slot, int band,
+            ReadOnlySpan<Vector256<double>> kernel, Span<Vector256<double>> output)
+        {
+            for (int tap = 0; tap < 13; tap++)
+            {
+                Complex sample = Sample(input, history, slot + tap - 6, band);
+                Vector256<double> real = Vector256.Create(sample.Real);
+                Vector256<double> imaginary = Vector256.Create(sample.Imaginary);
+                for (int pair = 0; pair < output.Length; pair++)
+                {
+                    Vector256<double> coefficient = kernel[tap * output.Length + pair];
+                    output[pair] += Avx.AddSubtract(coefficient * real, Avx.Permute(coefficient, 0b0101) * imaginary);
+                }
             }
         }
 
@@ -125,7 +151,7 @@ namespace Mediana.Codecs.Aac
                 {
                     double angle = -2 * Math.PI / bands * (band + (complex ? 0.5 : 0)) * (tap - 6);
                     (double sine, double cosine) = Math.SinCos(angle);
-                    result[band * 13 + tap] = prototype[tap] * new Complex(cosine, complex ? sine : 0);
+                    result[tap * bands + band] = prototype[tap] * new Complex(cosine, complex ? sine : 0);
                 }
             }
             return result;
