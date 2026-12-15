@@ -77,7 +77,7 @@ namespace Mediana.Streaming.Rtp
             {
                 ReadOnlySpan<byte> fragment = data[start..];
                 scanLength += fragment.Length;
-                if (scanLength > 1 << 24)
+                if (scanLength > RtpJpegFrameHeader.MaximumScanLength)
                 {
                     throw new InvalidDataException("The RTP/JPEG scan exceeds the 24-bit fragment extent.");
                 }
@@ -178,8 +178,7 @@ namespace Mediana.Streaming.Rtp
             {
                 throw new InvalidDataException("The RTP/JPEG picture has no entropy-coded scan.");
             }
-            int width = frame.Width == 0 ? onvifDimensions?.Width ?? declaredWidth ?? 0 : frame.Width;
-            int height = frame.Height == 0 ? onvifDimensions?.Height ?? declaredHeight ?? 0 : frame.Height;
+            (int width, int height) = RtpJpegDimensions.Resolve(frame, onvifDimensions, declaredWidth, declaredHeight);
             if (width is <= 0 or > ushort.MaxValue || height is <= 0 or > ushort.MaxValue)
             {
                 throw new NotSupportedException("The dimensions of the RTP/JPEG picture cannot be represented.");
