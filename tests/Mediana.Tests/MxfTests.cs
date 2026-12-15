@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Mpeg2;
+using Mediana.Codecs.Pcm;
 using Mediana.Containers;
 using Mediana.Containers.Mxf;
 using Mediana.Core;
@@ -24,6 +25,7 @@ namespace Mediana.Tests
             .AddContainer(new MxfReaderFactory())
             .AddVideoDecoder(new H264AnnexBDecoderFactory())
             .AddVideoDecoder(new Mpeg2DecoderFactory())
+            .AddAudioDecoder(new PcmDecoderFactory())
             .Build();
 
         [Fact]
@@ -125,6 +127,63 @@ namespace Mediana.Tests
             using VideoFrame selected = Assert.IsType<VideoFrame>(await seek.ReadFrameAtOrAfterAsync(time));
             Assert.Equal(time, selected.Timestamp);
             Assert.Equal(target, Pixels(selected));
+        }
+
+        [Theory]
+        [InlineData("av.mxf", 1, 48000, "9DA3FC15E74CF855A9E9CD349B5689FE2A2AB2BBD8666A3906B31390A183F07E")]
+        [InlineData("pcm.mxf", 0, 5760, "2A2140566235B45A30E93876CD635EB357C82C10F90C1A90E6EE0EDFF1E3BCA7")]
+        [InlineData("tc.mxf", 1, 4805, "1AF672D12ACF0A580933BE4EBEA8D827E86326114C5895F743E372A583AE0F60")]
+        public async Task PcmDecoderPreservesEverySampleAndClock(string name, int stream, long count, string expected)
+        {
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(PathOf(name)));
+            await using AudioSession session = await Engine().OpenAudioAsync(source, stream);
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long position = 0;
+            while (await session.ReadFrameAsync() is { } frame)
+            {
+                using (frame)
+                {
+                    Assert.Equal(new MediaTimestamp(position, new(1, 48000)), frame.Timestamp);
+                    position += frame.SamplesPerChannel;
+                    byte[] bytes = frame.GetPlane(0).ToArray();
+                    if (!BitConverter.IsLittleEndian)
+                    {
+                        int width = frame.Format.BytesPerSample;
+                        for (int i = 0; i < bytes.Length; i += width) { Array.Reverse(bytes, i, width); }
+                    }
+                    hash.AppendData(bytes);
+                }
+            }
+            Assert.Equal(count, position);
+            Assert.Equal(expected, Convert.ToHexString(hash.GetHashAndReset()));
+        }
+
+        [Fact]
+        public async Task OpeningClipCoalescesMetadataAndSkipsPictureData()
+        {
+            byte[] data = await File.ReadAllBytesAsync(PathOf("mpeg.mxf"));
+            await using TrackingRandomAccessSource source = new(data);
+            await using IContainerReader reader = await new MxfReaderFactory().OpenAsync(source, new(1 << 20));
+            int picture = data.AsSpan().IndexOf(Convert.FromHexString("000001B3"));
+            Assert.True(picture > 0);
+            const int PayloadBytes = 32321;
+            Assert.DoesNotContain(source.Reads, read => read.Offset + read.Length > picture && read.Offset < picture + PayloadBytes);
+            Assert.InRange(source.Reads.Count, 1, 24);
+            Assert.Equal(25, Assert.IsAssignableFrom<IIndexedContainerReader>(reader).GetPacketCount(0));
+        }
+
+        [Theory]
+        [InlineData(0x80)]
+        [InlineData(0x89)]
+        [InlineData(0xff)]
+        public async Task RejectsIndefiniteAndOversizedBerLengths(int firstOctet)
+        {
+            byte[] data = await File.ReadAllBytesAsync(PathOf("pcm.mxf"));
+            data[16] = (byte)firstOctet;
+            await using TrackingRandomAccessSource source = new(data, 1);
+            MediaBufferAllocator allocator = new(1 << 20);
+            await Assert.ThrowsAsync<InvalidDataException>(() => new MxfReaderFactory().OpenAsync(source, allocator).AsTask());
+            Assert.Equal(0, allocator.AllocatedBytes);
         }
 
         [Fact]

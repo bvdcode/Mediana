@@ -8,11 +8,13 @@ namespace Mediana.Containers.Mxf
 {
     internal class MxfLocalSet
     {
-        private readonly Dictionary<ushort, ReadOnlyMemory<byte>> fields = [];
+        private readonly ReadOnlyMemory<byte> data;
 
-        internal MxfLocalSet(byte kind, ReadOnlyMemory<byte> value)
+        internal MxfLocalSet(byte kind, ReadOnlyMemory<byte> value, HashSet<ushort> tags)
         {
             Kind = kind;
+            data = value;
+            tags.Clear();
             while (!value.IsEmpty)
             {
                 if (value.Length < 4)
@@ -22,7 +24,7 @@ namespace Mediana.Containers.Mxf
                 ushort tag = BinaryPrimitives.ReadUInt16BigEndian(value.Span);
                 int length = BinaryPrimitives.ReadUInt16BigEndian(value.Span[2..]);
                 value = value[4..];
-                if (length > value.Length || !fields.TryAdd(tag, value[..length]))
+                if (length > value.Length || !tags.Add(tag))
                 {
                     throw new InvalidDataException($"Invalid MXF local item 0x{tag:X4}.");
                 }
@@ -31,10 +33,28 @@ namespace Mediana.Containers.Mxf
         }
 
         internal byte Kind { get; }
-        internal bool Has(ushort tag) => fields.ContainsKey(tag);
+        internal bool Has(ushort tag) => TryFind(tag, out _);
+
+        private bool TryFind(ushort tag, out ReadOnlyMemory<byte> value)
+        {
+            ReadOnlySpan<byte> bytes = data.Span;
+            for (int i = 0; i < bytes.Length;)
+            {
+                int length = BinaryPrimitives.ReadUInt16BigEndian(bytes[(i + 2)..]);
+                if (BinaryPrimitives.ReadUInt16BigEndian(bytes[i..]) == tag)
+                {
+                    value = data.Slice(i + 4, length);
+                    return true;
+                }
+                i += 4 + length;
+            }
+            value = default;
+            return false;
+        }
+
         internal ReadOnlySpan<byte> Get(ushort tag, int size)
         {
-            if (!fields.TryGetValue(tag, out ReadOnlyMemory<byte> field) || field.Length != size)
+            if (!TryFind(tag, out ReadOnlyMemory<byte> field) || field.Length != size)
             {
                 throw new InvalidDataException($"Missing or malformed MXF field 0x{tag:X4}.");
             }
@@ -60,7 +80,7 @@ namespace Mediana.Containers.Mxf
 
         internal ReadOnlyMemory<byte> Batch(ushort tag, out int stride)
         {
-            if (!fields.TryGetValue(tag, out ReadOnlyMemory<byte> value) || value.Length < 8)
+            if (!TryFind(tag, out ReadOnlyMemory<byte> value) || value.Length < 8)
             {
                 throw new InvalidDataException($"Missing or incomplete MXF batch 0x{tag:X4}.");
             }

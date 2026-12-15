@@ -135,7 +135,7 @@ namespace Mediana.Containers.Mxf
             MxfTrack track = Track(streamIndex);
             MxfPacket packet = track.Packets[position];
             ContainerPacketTiming timing = track.Timing(position);
-            using WritableMediaBuffer output = allocator.Allocate(packet.Length);
+            using WritableMediaBuffer output = allocator.AllocateForOverwrite(packet.Length);
             await ReadAsync(track, packet, 0, output.Memory, token).ConfigureAwait(false);
             using MediaBuffer payload = output.Publish();
             return new(streamIndex, payload, timing.PresentationTime, timing.DecodeTime, timing.Duration, packet.Key);

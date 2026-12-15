@@ -21,3 +21,6 @@ For each uncompressed MXF file, compute the concatenated payload hashes with
 `ffmpeg -v error -i input.mxf -map 0 -c copy -f streamhash -hash sha256 -`.
 The MPEG-2 image test allows the same three-level inverse transform
 tolerance as the existing 4:2:2 tests. H.264 and audio comparisons are exact.
+
+The audio decoder test also checks 24-bit PCM expanded to signed 32-bit
+samples with `ffmpeg -v error -i input.mxf -map 0:a -c:a pcm_s32le -f s32le - | sha256sum`.
