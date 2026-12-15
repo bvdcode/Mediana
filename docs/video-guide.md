@@ -145,7 +145,9 @@ limits. Disposing the reader releases its movie storage; retained packets remain
 Register `MpegTsReaderFactory` and `MpegPsReaderFactory` from
 `Mediana.Containers.MpegTs`, and `AsfReaderFactory` from
 `Mediana.Containers.Asf` with `MediaEngineBuilder.AddContainer`.
-The factories recognize content on known-length random-access sources.
+Complete MPEG reading, progressive MPEG-TS and ASF require known-length
+random-access input. Progressive MPEG-PS also accepts forward-only sources
+with an unknown length.
 
 For a metadata probe or an early preview, select progressive opening when
 registering the MPEG readers.
@@ -162,8 +164,13 @@ MediaEngine engine = new MediaEngineBuilder()
 Progressive opening discovers tracks from the opening data and reads PES
 payloads on demand. A video selection can start before the first audio packet.
 For a TS probe, `StreamDiscoveryBytes` controls how far to look for additional
-announced tracks after finding media. A PS probe discovers streams in the
-opening batch. Later additions, whole-file duration, packet totals and indexed
+announced tracks after finding media. In MPEG-PS the reader checks the
+audio and video bounds in the system header and assembles split codec headers.
+`MpegPsReaderFactory.StreamDiscoveryBytes` defaults to 64 KiB. This is a
+discovery threshold after finding media. The reader finishes the current PES
+even when it crosses the threshold. A selected stream can start sooner.
+[Clocked playback](playback.md#play-while-data-arrives) shares one forward
+cursor between sound and pictures. Later additions, whole-file duration, packet totals and indexed
 seeking require complete opening. A damaged tail may surface during subsequent
 reads. The default constructors select `MpegSystemsReadMode.Complete`.
 

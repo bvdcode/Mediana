@@ -38,10 +38,50 @@ Use the delta between consecutive clock readings, including elapsed time spent i
 
 - The session borrows the source. A callback borrows each frame until it returns. To queue a frame, retain its audio or video and dispose that lease when done. Await callbacks and serialize all calls, including disposal. Dispose the session after a callback, read or seek fails.
 - The source overload uses the shared byte pool. The live capacity of rentals counts towards `MediaOpenOptions.BufferBudgetBytes`. For a custom allocator or an existing index, pass an open `ContainerSession` to `engine.OpenPlayback(container, options)` before reading any packets. A successful transfer gives the player ownership. Packet and frame budgets include lookahead, decoder warm-up, rewinds and track changes.
-- Each enabled kind defaults to its first available stream. Use `VideoStreamIndex` and `AudioStreamIndex` to select tracks or disable a kind with `EnableVideo` or `EnableAudio`. Playing both requires independent indexed cursors. Single-track playback also accepts sequential sources. Frames need ordered timestamps and positive durations.
+- Each enabled kind defaults to its first available stream. Use `VideoStreamIndex` and `AudioStreamIndex` to select tracks or disable a kind with `EnableVideo` or `EnableAudio`. Both indexed and sequential readers support simultaneous playback. Frames need ordered timestamps and positive durations.
 - `Position` is relative to `Origin`, the earliest selected presentation start. The origin may become known only when the first frames arrive. Frames keep source timestamps, clipped to presentation and seek boundaries. Pass duration may be unknown until the tracks drain.
 - When `CanSeek` is true, `SeekAsync(position)` restarts decoding with the required preroll. The next advance presents the picture covering the target and audio from the first sample at or after it. Seeking to a known end stops playback. `RewindAsync()` returns to the start. With `Loop = true`, an advance reaching the end carries remaining time into the next pass and increments `LoopCount`.
 - To change soundtracks, pass an indexed, seekable audio stream index from `Streams` to `SelectAudioStreamAsync`. Pass null to mute when video is active. The video cursor and original clock stay in place. Flush any queued device audio when switching and both output queues when seeking.
+
+## Play while data arrives
+
+Register the progressive program stream reader for an MPEG-PS download or pipe.
+The same clock and callbacks work with a non-seekable stream of unknown length.
+
+```csharp
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new MpegPsReaderFactory(MpegSystemsReadMode.Progressive))
+    .AddVideoDecoder(new Mpeg1DecoderFactory())
+    .AddVideoDecoder(new Mpeg2DecoderFactory())
+    .AddAudioDecoder(new Mp2DecoderFactory())
+    .Build();
+
+await using StreamByteSource input = new(download, leaveOpen: true);
+await using PlaybackSession player = await engine.OpenPlaybackAsync(input,
+    cancellationToken: token);
+await player.AdvanceAsync(elapsed, present, token);
+```
+
+Each advance can wait for input, including decoder lookahead. Keep a pending read
+open when the producer pauses. Returning zero bytes signals the end of input.
+Use a cancellation token to interrupt the wait and dispose the session afterwards.
+
+The player reads one sequence of packets, discards unselected tracks and retains
+compressed packets for the other selected decoders. Interleaving, audio lead
+and decoder lookahead determine how much storage is held. Widely separated
+tracks can require substantial buffering. Set `MediaOpenOptions.BufferBudgetBytes`
+to cap live buffer capacity. `MaxPacketReads` counts each underlying packet
+read once, including skipped packets and the final end check. Draining a queue
+uses no additional packet reads.
+
+For [Matroska](matroska-ebml.md#sequential-input), forward playback uses the
+stored block timestamps. For example, a picture at 42 ms on a millisecond
+clock stays at 42 ms. An index can validate the whole track and recover a
+regular 24000/1001 fps cadence, placing the same picture at 41.708 ms.
+
+Choose tracks at open time. A forward-only session has `CanSeek == false`.
+Use an indexed reader for track switching, seeking or looping. See the
+[streaming measurements](performance/results/2026-12-15-ps-streaming/README.md).
 
 ## Show one frame and continue playing
 
@@ -102,7 +142,7 @@ See [playback and seek measurements](performance/results/2026-12-15-playback-con
 
 ## Stereo from two mono tracks
 
-For a recording with separate left and right channels, select the two indexed
+For a recording with separate left and right channels, select the two
 mono streams explicitly. Use container stream indices. The tracks can have
 different packet sizes or sample formats but must share a constant sample rate.
 
@@ -118,7 +158,7 @@ one track has samples at a given time, the other channel is silent. When both
 tracks have a gap, playback advances to the next timestamp. Decoder and I/O
 errors propagate to the caller.
 
-To change the pair, call `SelectStereoAudioAsync(leftStreamIndex, rightStreamIndex)`.
+On indexed inputs, change the pair with `SelectStereoAudioAsync(leftStreamIndex, rightStreamIndex)`.
 `SelectAudioStreamAsync(index)` returns to a single track in its native decoded
 format. Both operations preserve the current playback position.
 
