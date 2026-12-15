@@ -8,7 +8,7 @@ using Mediana.Core;
 namespace Mediana
 {
     /// <summary>One packet waiting for the track decoder, in addition to input in flight.</summary>
-    internal class LivePacketReader : IContainerReader, IDisposable
+    internal class LivePacketQueue : ILivePacketInput
     {
         private readonly Channel<(MediaPacket Packet, long Received)> channel;
         private readonly LiveVideoRecovery? recovery;
@@ -19,7 +19,7 @@ namespace Mediana
         private long skipped;
         private long restarts;
 
-        public LivePacketReader(ContainerInfo info, EncodedStreamInfo stream, bool independent,
+        public LivePacketQueue(ContainerInfo info, EncodedStreamInfo stream, bool independent,
             LiveVideoRecovery? recovery, LivePlaybackOptions options)
         {
             Info = info;
