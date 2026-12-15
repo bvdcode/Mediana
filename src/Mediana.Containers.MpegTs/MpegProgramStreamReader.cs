@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
+using Mediana.Core.Timing;
+using Mediana.IO;
+
+namespace Mediana.Containers.MpegTs
+{
+    internal class MpegProgramStreamReader : IContainerReader, IContainerStreamMetadataProvider
+    {
+        private readonly MpegProgramInput input;
+        private readonly MpegProgramTracks tracks;
+        private readonly Queue<MediaPacket> packets;
+        private readonly MpegSystemsTrack[] descriptions;
+        private bool disposed;
+        private bool faulted;
+        private int busy;
+
+        private MpegProgramStreamReader(MpegProgramInput input, MpegProgramTracks tracks, Queue<MediaPacket> packets)
+        {
+            this.input = input;
+            this.tracks = tracks;
+            this.packets = packets;
+            descriptions = tracks.Values.Select(track => track.Description).OrderBy(track => track.Stream.StreamIndex).ToArray();
+            Streams = Array.AsReadOnly(descriptions.Select(track => track.Stream).ToArray());
+            Info = new("mpegps", streamInfo: descriptions.Select(track => track.DescribeOpening()));
+        }
+
+        public ContainerInfo Info { get; }
+        public IReadOnlyList<EncodedStreamInfo> Streams { get; }
+
+        public static async ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection? selection, int discoveryBytes, CancellationToken token)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(discoveryBytes);
+            MpegProgramInput input = new(source, allocator);
+            MpegProgramTracks tracks = new(selection);
+            Queue<MediaPacket> packets = [];
+            bool transferred = false;
+            try
+            {
+                using (MpegProgramOpening opening = new(allocator))
+                {
+                    while (true)
+                    {
+                        int size = await input.ReadUnitAsync(token).ConfigureAwait(false);
+                        if (size == 0) { break; }
+                        MediaPacket? packet = ParseUnit(input, size, tracks, opening, out MpegSystemsTrack? track);
+                        input.Advance(size);
+                        if (packet is null || track is null) { continue; }
+                        packets.Enqueue(packet);
+                        bool ready = opening.Observe(track, packet.Data.Span);
+                        if (ready && (selection is not null || opening.Complete) || input.Position >= discoveryBytes)
+                        {
+                            break;
+                        }
+                    }
+                    opening.CompleteHeaders();
+                }
+                if (tracks.Count == 0)
+                {
+                    throw new InvalidDataException("No recognized media packets were found in the MPEG program stream.");
+                }
+                token.ThrowIfCancellationRequested();
+                MpegProgramStreamReader reader = new(input, tracks, packets);
+                transferred = true;
+                return reader;
+            }
+            finally
+            {
+                if (!transferred) { await MediaResourceCleanup.DisposeAllAsync(packets, input).ConfigureAwait(false); }
+            }
+        }
+
+        private static MediaPacket? ParseUnit(MpegProgramInput input, int size, MpegProgramTracks tracks,
+            MpegProgramOpening? opening, out MpegSystemsTrack? track)
+        {
+            track = null;
+            ReadOnlySpan<byte> unit = input.Available.Span[..size];
+            int id = unit[3];
+            if (id == 0xbb) { opening?.ReadSystemHeader(unit[6..]); }
+            if (id == 0xbc) { tracks.ReadProgramMap(unit[6..]); }
+            if (id is not (0xbd or >= 0xc0 and <= 0xef)) { return null; }
+            MpegPesHeader header = MpegPesHeader.Read(unit);
+            ReadOnlySpan<byte> data = unit[header.HeaderLength..];
+            MpegProgramTrack? stream = tracks.GetTrack(header.StreamId, data, out int skip);
+            if (stream is not { Selected: true } || data.Length == skip) { return null; }
+            track = stream.Description;
+            int length = data.Length - skip;
+            (MediaTimestamp? presentation, MediaTimestamp? decode) = track.AddTiming(header, length);
+            return new(track.Stream.StreamIndex, input.Buffer, input.Start + header.HeaderLength + skip, length,
+                presentation, decode, null, null, null);
+        }
+
+        public StreamMetadata? GetStreamMetadata(int streamIndex)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(streamIndex, descriptions.Length);
+            return descriptions[streamIndex].Metadata;
+        }
+
+        public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
+        {
+            Enter();
+            try
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (faulted) { throw new InvalidOperationException("The MPEG program stream failed during a read."); }
+                if (packets.TryDequeue(out MediaPacket? buffered)) { return buffered; }
+                faulted = true;
+                while (true)
+                {
+                    int size = await input.ReadUnitAsync(cancellationToken).ConfigureAwait(false);
+                    if (size == 0)
+                    {
+                        faulted = false;
+                        return null;
+                    }
+                    MediaPacket? packet = ParseUnit(input, size, tracks, null, out _);
+                    input.Advance(size);
+                    if (packet is null) { continue; }
+                    if (packet.StreamIndex >= descriptions.Length)
+                    {
+                        packet.Dispose();
+                        continue;
+                    }
+                    faulted = false;
+                    return packet;
+                }
+            }
+            finally { Volatile.Write(ref busy, 0); }
+        }
+
+        private void Enter()
+        {
+            if (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
+            {
+                throw new InvalidOperationException("Concurrent MPEG program stream operations are not supported.");
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            Enter();
+            try
+            {
+                if (disposed) { return; }
+                disposed = true;
+                await MediaResourceCleanup.DisposeAllAsync(packets, input).ConfigureAwait(false);
+                packets.Clear();
+            }
+            finally { Volatile.Write(ref busy, 0); }
+        }
+    }
+}

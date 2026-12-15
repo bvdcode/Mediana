@@ -12,6 +12,7 @@ namespace Mediana.Containers.MpegTs
 {
     internal class MpegSystemsTrack(int index, MediaKind kind, string codec, string packetFraming, string? language = null)
     {
+        public const int OpeningBytes = 16 * 1024;
         public static TimeBase Clock { get; } = new(1, 90_000);
         public EncodedStreamInfo Stream { get; private set; } = new(index, kind, codec, new("none", packetFraming, EncodedPacketBoundary.ArbitraryBytes), Clock);
         public StreamMetadata? Metadata { get; private set; }
@@ -199,7 +200,7 @@ namespace Mediana.Containers.MpegTs
             };
         }
 
-        private static ReadOnlySpan<byte> ReadAvcSequence(ReadOnlySpan<byte> data)
+        public static ReadOnlySpan<byte> ReadAvcSequence(ReadOnlySpan<byte> data)
         {
             ReadOnlySpan<byte> startCode = [0, 0, 1];
             int index = data.IndexOf(startCode);

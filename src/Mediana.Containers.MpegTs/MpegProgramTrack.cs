@@ -20,6 +20,7 @@ namespace Mediana.Containers.MpegTs
         private bool opened;
         private int PrefixLength => Description.Stream.Kind == MediaKind.Video ? count : Math.Min(count, 64);
 
+        public bool Selected { get; } = selected;
         public MpegSystemsTrack Description { get; } = track;
 
         public void Append(MpegSystemsPacket packet)
@@ -45,12 +46,12 @@ namespace Mediana.Containers.MpegTs
             }
         }
 
-        private bool NeedsData => selected && (!opened || payload is not null);
+        private bool NeedsData => Selected && (!opened || payload is not null);
 
         public void Consume(ReadOnlySpan<byte> block, MediaBufferAllocator allocator)
         {
             if (!NeedsData) { return; }
-            work ??= allocator.Allocate(Description.Stream.Kind == MediaKind.Video ? 16 * 1024 : Mp2FrameHeader.MaximumIndexedFrameBytes);
+            work ??= allocator.Allocate(Description.Stream.Kind == MediaKind.Video ? MpegSystemsTrack.OpeningBytes : Mp2FrameHeader.MaximumIndexedFrameBytes);
             while (!block.IsEmpty)
             {
                 int copy = Math.Min(block.Length, work.Memory.Length - count);

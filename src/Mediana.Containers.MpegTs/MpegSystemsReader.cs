@@ -45,7 +45,7 @@ namespace Mediana.Containers.MpegTs
         private static async Task ReadOpeningAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
             IEnumerable<MpegSystemsTrack> tracks, List<MpegSystemsPacket> packets, CancellationToken token, MpegProgramWindow? window = null)
         {
-            using WritableMediaBuffer prefix = allocator.Allocate(16 * 1024);
+            using WritableMediaBuffer prefix = allocator.Allocate(MpegSystemsTrack.OpeningBytes);
             foreach (MpegSystemsTrack track in tracks)
             {
                 int limit = track.Stream.Kind == MediaKind.Video ? prefix.Memory.Length : 64;

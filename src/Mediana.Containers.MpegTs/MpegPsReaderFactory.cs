@@ -20,6 +20,10 @@ namespace Mediana.Containers.MpegTs
             this.mode = mode;
         }
 
+        /// <summary>In progressive mode wait up to this input position for further tracks and split
+        /// headers after finding media. A selected stream can start as soon as its header is ready.</summary>
+        public int StreamDiscoveryBytes { get; init; } = 64 * 1024;
+
         public string ImplementationId => "mpegps.managed";
         public int ProbeLength => 5;
         public bool CanRead(ReadOnlySpan<byte> prefix) =>
@@ -28,13 +32,23 @@ namespace Mediana.Containers.MpegTs
 
         public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default) =>
-            MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, mode, null, cancellationToken);
+            OpenCoreAsync(source, allocator, null, cancellationToken);
 
         public ValueTask<IContainerReader> OpenSelectedAsync(IByteSource source, MediaBufferAllocator allocator,
             ContainerStreamSelection selection, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(selection);
-            return MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source), allocator, mode, selection, cancellationToken);
+            return OpenCoreAsync(source, allocator, selection, cancellationToken);
         }
+
+        private ValueTask<IContainerReader> OpenCoreAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection? selection, CancellationToken token) => mode switch
+            {
+                MpegSystemsReadMode.Complete => MpegPsDemultiplexer.OpenAsync(MpegSystemsReader.RequireRandomAccess(source),
+                    allocator, selection, token),
+                MpegSystemsReadMode.Progressive => MpegProgramStreamReader.OpenAsync(source, allocator, selection,
+                    StreamDiscoveryBytes, token),
+                _ => throw new InvalidOperationException("Invalid MPEG program stream read mode.")
+            };
     }
 }

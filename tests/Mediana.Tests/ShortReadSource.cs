@@ -5,9 +5,9 @@ using Mediana.IO;
 
 namespace Mediana.Tests
 {
-    internal class ShortReadSource(byte[] data) : IByteSource
+    internal class ShortReadSource(byte[] data, int maxRead = 1) : IByteSource
     {
-        private int offset;
+        public int Position { get; private set; }
         public long? Length => null;
         public bool IsDisposed { get; private set; }
 
@@ -15,12 +15,14 @@ namespace Mediana.Tests
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
             cancellationToken.ThrowIfCancellationRequested();
-            if (offset == data.Length || destination.IsEmpty)
+            if (Position == data.Length || destination.IsEmpty)
             {
                 return ValueTask.FromResult(0);
             }
-            destination.Span[0] = data[offset++];
-            return ValueTask.FromResult(1);
+            int count = Math.Min(Math.Min(destination.Length, data.Length - Position), maxRead);
+            data.AsMemory(Position, count).CopyTo(destination);
+            Position += count;
+            return ValueTask.FromResult(count);
         }
 
         public ValueTask DisposeAsync()

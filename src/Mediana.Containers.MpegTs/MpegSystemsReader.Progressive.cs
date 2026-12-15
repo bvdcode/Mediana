@@ -9,19 +9,19 @@ namespace Mediana.Containers.MpegTs
     internal partial class MpegSystemsReader
     {
         private MpegProgramWindow? window;
-        private IMpegSystemsCursor? cursor;
+        private MpegTsDemultiplexer? cursor;
         private bool faulted;
 
-        public static async ValueTask<IContainerReader> OpenProgressiveAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, string formatId, Func<MpegProgramWindow, IMpegSystemsCursor> create,
-            ContainerStreamSelection? selection, CancellationToken token, int? discoveryBytes = null)
+        public static async ValueTask<IContainerReader> OpenTransportAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, int stride, int syncOffset,
+            ContainerStreamSelection? selection, CancellationToken token, int discoveryBytes)
         {
             token.ThrowIfCancellationRequested();
-            MpegProgramWindow window = new(source, allocator, retainPrevious: discoveryBytes is not null);
+            MpegProgramWindow window = new(source, allocator, retainPrevious: true);
             bool transferred = false;
             try
             {
-                IMpegSystemsCursor cursor = create(window);
+                MpegTsDemultiplexer cursor = new(window, stride, syncOffset);
                 List<MpegSystemsPacket> packets = [];
                 bool more;
                 do
@@ -37,7 +37,7 @@ namespace Mediana.Containers.MpegTs
                     throw new InvalidDataException("No recognized media streams were found in the MPEG opening.");
                 }
                 await ReadOpeningAsync(source, allocator, tracks, packets, token, window).ConfigureAwait(false);
-                ContainerInfo info = new(formatId, streamInfo: tracks.Select(track => track.DescribeOpening()));
+                ContainerInfo info = new("mpegts", streamInfo: tracks.Select(track => track.DescribeOpening()));
                 MpegSystemsReader reader = new(source, allocator, tracks, packets, info)
                 {
                     cursor = more ? cursor : null,
@@ -52,16 +52,15 @@ namespace Mediana.Containers.MpegTs
             }
         }
 
-        private static bool NeedsOpeningData(IMpegSystemsCursor cursor, List<MpegSystemsPacket> packets,
-            ContainerStreamSelection? selection, int? discoveryBytes)
+        private static bool NeedsOpeningData(MpegTsDemultiplexer cursor, List<MpegSystemsPacket> packets,
+            ContainerStreamSelection? selection, int discoveryBytes)
         {
             if (packets.Count == 0) { return true; }
             if (selection is not null)
             {
                 MpegSystemsTrack? selected = cursor.Tracks.FirstOrDefault(track => track.Stream.Kind == selection.Kind &&
                     (selection.StreamIndex is null || selection.StreamIndex == track.Stream.StreamIndex));
-                if (selected is null && discoveryBytes.HasValue) { return false; }
-                return selected is null || !packets.Exists(packet => packet.StreamIndex == selected.Stream.StreamIndex);
+                return selected is not null && !packets.Exists(packet => packet.StreamIndex == selected.Stream.StreamIndex);
             }
             return cursor.Position < discoveryBytes &&
                 cursor.Tracks.Any(track => !packets.Exists(packet => packet.StreamIndex == track.Stream.StreamIndex));

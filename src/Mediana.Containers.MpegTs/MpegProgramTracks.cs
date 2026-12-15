@@ -6,7 +6,7 @@ using Mediana.Core;
 
 namespace Mediana.Containers.MpegTs
 {
-    internal class MpegProgramTracks(ContainerStreamSelection? selection, MpegSystemsReadMode mode)
+    internal class MpegProgramTracks(ContainerStreamSelection? selection)
     {
         private readonly Dictionary<int, MpegProgramTrack> tracks = [];
         private readonly Dictionary<int, int> streamTypes = [];
@@ -65,7 +65,7 @@ namespace Mediana.Containers.MpegTs
                 bool include = selection is null || !selected && kind == selection.Kind &&
                     (selection.StreamIndex is null || index == selection.StreamIndex);
                 selected |= include;
-                track = new(new(index, kind, codec, framing), include && mode == MpegSystemsReadMode.Complete);
+                track = new(new(index, kind, codec, framing), include);
                 tracks.Add(key, track);
             }
             return track;
