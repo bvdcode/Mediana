@@ -142,6 +142,11 @@ writer's streams, allocator and options. For indexed segments set
 Call `AddPacket(streamIndex, payloadBytes, decodeTime)` once per access unit in
 any order. `Reset(precedingTimeline)` reuses parsed framing for another segment.
 
+`AddPacketTotals` accepts a total payload budget, an access unit count and a
+decode time range for one track. It reserves headers and padding per access
+unit. For a guaranteed bound, the count, bytes and clock interval must cover
+every packet. Using projected inputs produces a projected result.
+
 `Estimate().MaximumBytes` bounds successful output with the selected framing.
 It accounts for individual packet sizes, Annex B start codes and AVC parameter
 sets, raw AAC to ADTS expansion, PES headers, TS packing, table repetition, PCR
@@ -215,6 +220,7 @@ is null if any segment is unknown. Variable cadence and audio interleaving
 across cuts can change the result in either direction. Use `EstimateSizeAsync`
 for a packet-based bound on a chosen interval. Set `Transport.MaximumOutputBytes`
 to enforce a hard limit when writing, even for intervals outside the candidate list.
+See [cue projections and written sizes for 825 segments](performance/results/2026-12-16-hls-cue-sizes/README.md).
 
 ### Choosing an index
 
