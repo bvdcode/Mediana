@@ -12,6 +12,18 @@ namespace Mediana.Streaming.Hls
 {
     internal static class HlsVodIndex
     {
+        public static MpegTsSizeEstimator CreateEstimator(EncodedStreamInfo video, EncodedStreamInfo? audio,
+            MediaBufferAllocator allocator, HlsVodOptions options, bool indexed, out int videoIndex)
+        {
+            if (audio?.StreamIndex == video.StreamIndex)
+            {
+                video = new(0, video.Kind, video.CodecId, video.Format, video.TimeBase, video.Configuration.Span,
+                    video.DisplayMatrix, video.CodedDuration, video.ColorDescription, video.AspectRatioDescription);
+            }
+            videoIndex = video.StreamIndex;
+            return new(audio is null ? [video] : [video, audio], allocator, options.Transport, indexedSegment: indexed);
+        }
+
         public static async ValueTask<HlsVodSegment[]> BuildAsync(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator,
             HlsVodOptions options, HlsVideoWindow[] windows, Mp4AvcSegment[]? video, EncodedStreamInfo? audio,
             HlsEncodedAudioTrack? encodedAudio, CancellationToken token, HlsCueSelection? cue = null)
@@ -20,13 +32,9 @@ namespace Mediana.Streaming.Hls
             int videoIndex = options.VideoStreamIndex;
             EncodedStreamInfo source = reader.Streams.Single(item => item.StreamIndex == videoIndex);
             EncodedStreamInfo? sound = encodedAudio?.Definition.Stream ?? audio;
-            if (sound?.StreamIndex == videoIndex)
-            {
-                source = new(0, source.Kind, source.CodecId, source.Format, source.TimeBase, source.Configuration.Span,
-                    source.DisplayMatrix, source.CodedDuration, source.ColorDescription, source.AspectRatioDescription);
-            }
+            int transportVideo = videoIndex;
             MpegTsSizeEstimator? estimator = video is not null && reader is IIndexedPacketRangeReader
-                ? new(sound is null ? [source] : [source, sound], allocator, options.Transport, indexedSegment: encodedAudio is null)
+                ? CreateEstimator(source, sound, allocator, options, encodedAudio is null, out transportVideo)
                 : null;
             long audioCount = audio is null ? 0 : reader.GetPacketCount(audio.StreamIndex);
             if (audio is not null && audioCount == 0) { throw new NotSupportedException("The selected audio track is empty."); }
@@ -68,7 +76,7 @@ namespace Mediana.Streaming.Hls
                             ContainerPacketTiming timing = reader.GetPacketTiming(videoIndex, index, token);
                             lastVideo = AvcSegmentPlanner.DecodeTime(reader, videoIndex, index, timing, token);
                             int? bytes = await ranges.GetPacketSizeAsync(videoIndex, index, token).ConfigureAwait(false);
-                            estimator.AddPacket(source.StreamIndex, bytes, lastVideo);
+                            estimator.AddPacket(transportVideo, bytes, lastVideo);
                         }
                     }
                     else if (encodedAudio is null)

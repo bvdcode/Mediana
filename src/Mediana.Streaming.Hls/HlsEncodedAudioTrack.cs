@@ -23,8 +23,11 @@ namespace Mediana.Streaming.Hls
 
         public HlsEncodedAudioTrack(IIndexedContainerReader reader, HlsAacEncoding settings, MediaTimeRange video,
             MediaBufferAllocator allocator, int outputStreamIndex, uint trackId)
+            : this(ValidateInput(reader, settings, allocator), video, allocator, outputStreamIndex, trackId) { }
+
+        private static HlsAacEncoding ValidateInput(IIndexedContainerReader reader, HlsAacEncoding settings,
+            MediaBufferAllocator allocator)
         {
-            this.settings = settings;
             EncodedStreamInfo input = reader.Streams.SingleOrDefault(stream => stream.StreamIndex == settings.SourceStreamIndex)
                 ?? throw new ArgumentException("The selected audio stream does not exist.", nameof(settings));
             if (input.Kind != MediaKind.Audio) { throw new ArgumentException("The selected stream is not audio.", nameof(settings)); }
@@ -35,6 +38,13 @@ namespace Mediana.Streaming.Hls
                     !(reader is IIndexedPrerollReader && decoder is IPacketPrerollDecoder))
                 { throw new NotSupportedException("On-demand audio encoding requires indexed decoder restart or bounded preroll."); }
             }
+            return settings;
+        }
+
+        public HlsEncodedAudioTrack(HlsAacEncoding settings, MediaTimeRange video,
+            MediaBufferAllocator allocator, int outputStreamIndex, uint trackId)
+        {
+            this.settings = settings;
             int sampleRate = settings.InputFormat.SampleRate;
             presentation = settings.FillGapsWithSilence ? SampleWindow(video, sampleRate) : settings.Presentation;
             if (settings.FillGapsWithSilence)

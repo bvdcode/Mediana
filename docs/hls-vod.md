@@ -181,6 +181,43 @@ boundary. `EstimateSizeAsync` resolves the selected window without muxing.
 `CreateMasterPlaylistAsync` uses a supplied peak bandwidth and resolves the first
 window. Serialize operations and keep the source and cue index open.
 
+### Screen segment sizes from Cues
+
+After opening the cue index, estimate one segment, the largest segment, or
+enumerate candidates for a byte limit. These operations do no source I/O.
+
+```csharp
+const long limit = 8L * 1024 * 1024;
+HlsCueSizeEstimate requested = deferred.EstimateSizeFromCues(requestedNumber);
+long? peakBytes = deferred.EstimateMaximumSizeFromCues(cancellationToken);
+int[] candidates = deferred.EstimateSizesFromCues(cancellationToken)
+    .Where(segment => segment.MayExceed(limit))
+    .Select(segment => segment.Number)
+    .ToArray();
+```
+
+`EstimatedMaximumBytes` projects the MPEG-TS output for each scheduled interval.
+The calculation uses the declared video cadence and the span between cue
+clusters. When available, [CueRelativePosition](https://www.rfc-editor.org/rfc/rfc9559#section-5.1.5.1.2.3)
+locates the first excluded block inside the boundary cluster. Otherwise the
+whole boundary cluster is counted. `SourceWindowBytes` describes the wider
+source range used for packet inspection, including decoder preroll.
+
+The projection charges the interleaved payload once at the AVC expansion rate
+and adds PES, TS packing, tables, clock packets and continuity alignment.
+Copied audio adds per-packet framing. AAC encoding adds the encoder's packet
+budget on the output sample grid, including priming, padding and gap filling.
+Unselected tracks and replaced source audio can inflate the projection.
+
+Missing byte positions, video cadence or copied audio configuration leave the
+estimate unknown. `MayExceed` includes unknown results, and the playlist maximum
+is null if any segment is unknown. Variable cadence and audio interleaving
+across cuts can change the result in either direction. Use `EstimateSizeAsync`
+for a packet-based bound on a chosen interval. Set `Transport.MaximumOutputBytes`
+to enforce a hard limit when writing, even for intervals outside the candidate list.
+
+### Choosing an index
+
 Use the full planner for video encoding, incomplete cues or validation of every
 segment before advertising the playlist. Read-ahead is optional. A single window
 starts at the requested offset. Multiple windows cache aligned source ranges,
