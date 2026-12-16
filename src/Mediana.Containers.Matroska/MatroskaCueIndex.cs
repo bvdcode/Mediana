@@ -60,10 +60,24 @@ namespace Mediana.Containers.Matroska
             return clock.GetPresentationTime(directory.GetCue(cue).Time, 0);
         }
 
-        public long? GetWindowByteCount(int first, int exclusive)
+        public ContainerCueExtent? GetByteExtent(int first, int exclusive)
         {
             (long start, long end) = LocateWindow(first, exclusive);
-            return end - start;
+            long mediaStart = first == 0 ? directory.FirstCluster : directory.GetCue(first).Offset;
+            long mediaStop = end;
+            if (exclusive < Count)
+            {
+                MatroskaCuePoint cut = directory.GetCue(exclusive);
+                // CueRelativePosition excludes the four-byte Cluster ID and its variable-width size.
+                // Without a block position keep the entire boundary cluster, even for shared offsets.
+                int header = sizeof(uint) + document.Header.MaximumSizeWidth;
+                long available = end - cut.Offset - header;
+                if (available > 0 && cut.RelativePosition is ulong position && position < (ulong)available)
+                {
+                    mediaStop = cut.Offset + header + (long)position;
+                }
+            }
+            return new(end - start, mediaStop - mediaStart);
         }
 
         private (long Start, long End) LocateWindow(int first, int exclusive)
@@ -78,6 +92,7 @@ namespace Mediana.Containers.Matroska
             if (exclusive == Count) { return (start, mediaEnd); }
             long last = directory.GetCue(exclusive).Offset;
             int low = exclusive + 1;
+            if (low < Count && directory.GetCue(low).Offset != last) { return (start, directory.GetCue(low).Offset); }
             int high = Count;
             while (low < high)
             {

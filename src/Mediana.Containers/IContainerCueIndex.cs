@@ -20,7 +20,7 @@ namespace Mediana.Containers
         /// <summary>Byte extent of the source window for [first, exclusive), including interleaving
         /// and preroll. Uses the in-memory index only. Null when positions are unavailable.
         /// Includes other tracks and container data, so this is not an output size.</summary>
-        long? GetWindowByteCount(int first, int exclusive) => null;
+        ContainerCueExtent? GetByteExtent(int first, int exclusive) => null;
 
         /// <summary>Materialize [first, exclusive) and surrounding packets for decoder preroll.
         /// The returned window owns the local packet index. Passing Count as exclusive selects through EOF.</summary>

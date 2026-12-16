@@ -9,7 +9,7 @@ namespace Mediana.Containers.Matroska
     internal class MatroskaClusterDirectory : IDisposable
     {
         private readonly MatroskaIndexTable<(long Offset, EbmlElement Cluster, ulong? Time)> clusters;
-        private readonly MatroskaIndexTable<(ulong Time, ulong Track, long Offset)> cues;
+        private readonly MatroskaIndexTable<MatroskaCuePoint> cues;
         private bool ordered = true;
 
         public MatroskaClusterDirectory(MediaBufferAllocator allocator, int maximumBytes)
@@ -25,7 +25,7 @@ namespace Mediana.Containers.Matroska
 
         public long? TrailingCuesOffset { get; private set; }
         public long FirstCluster => clusters.Get(0).Offset;
-        public (ulong Time, ulong Track, long Offset) GetCue(int index) => cues.Get(index);
+        public MatroskaCuePoint GetCue(int index) => cues.Get(index);
 
         public int SelectTrack(ulong track, long end, CancellationToken token)
         {
@@ -34,14 +34,14 @@ namespace Mediana.Containers.Matroska
             for (int i = 0; i < cues.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
-                (ulong time, ulong number, long offset) = cues.Get(i);
-                if (number != track) { continue; }
-                if (!ordered || offset < FirstCluster || offset >= end ||
-                    count > 0 && (time <= cues.Get(count - 1).Time || offset < cues.Get(count - 1).Offset))
+                MatroskaCuePoint point = cues.Get(i);
+                if (point.Track != track) { continue; }
+                if (!ordered || point.Offset < FirstCluster || point.Offset >= end ||
+                    count > 0 && (point.Time <= cues.Get(count - 1).Time || point.Offset < cues.Get(count - 1).Offset))
                 {
                     throw new InvalidDataException("Deferred indexing requires ordered video cues within the Matroska segment.");
                 }
-                cues.Set(count++, (time, number, offset));
+                cues.Set(count++, point);
             }
             if (count == 0) { throw new NotSupportedException("The selected video track has no Matroska cues."); }
             return count;
@@ -75,8 +75,7 @@ namespace Mediana.Containers.Matroska
                 if (time is null || first != 0 && time.Value < cues.Get(first - 1).Time) { ordered = false; }
                 for (int index = first; index < cues.Count; index++)
                 {
-                    (ulong _, ulong number, long address) = cues.Get(index);
-                    cues.Set(index, (time.GetValueOrDefault(), number, address));
+                    cues.Set(index, cues.Get(index) with { Time = time.GetValueOrDefault() });
                 }
             }
         }
@@ -86,16 +85,18 @@ namespace Mediana.Containers.Matroska
         {
             ulong? track = null;
             ulong? offset = null;
+            ulong? blockPosition = null;
             long cursor = position.DataOffset;
             while (await reader.ReadChildAsync(position, cursor, token).ConfigureAwait(false) is EbmlElement field)
             {
                 cursor = field.EndOffset!.Value;
                 if (field.Id == 0xF7) { track = await reader.ReadUnsignedAsync(field, 0, token).ConfigureAwait(false); }
+                if (field.Id == 0xF0) { blockPosition = await reader.ReadUnsignedAsync(field, 0, token).ConfigureAwait(false); }
                 if (field.Id == 0xF1) { offset = await reader.ReadUnsignedAsync(field, 0, token).ConfigureAwait(false); }
             }
             if (track is > 0 && offset is ulong relative && relative <= (ulong)(long.MaxValue - origin))
             {
-                cues.Add((0, track.Value, origin + (long)relative));
+                cues.Add(new(0, track.Value, origin + (long)relative, blockPosition));
             }
         }
 
@@ -114,17 +115,17 @@ namespace Mediana.Containers.Matroska
             for (int i = after ? low : low - 1; (uint)i < (uint)cues.Count; i += after ? 1 : -1)
             {
                 token.ThrowIfCancellationRequested();
-                (ulong _, ulong number, long offset) = cues.Get(i);
-                if (number != track) { continue; }
+                MatroskaCuePoint point = cues.Get(i);
+                if (point.Track != track) { continue; }
                 int left = 0;
                 int right = Count;
                 while (left < right)
                 {
                     int mid = left + (right - left) / 2;
-                    if (clusters.Get(mid).Offset < offset) { left = mid + 1; }
+                    if (clusters.Get(mid).Offset < point.Offset) { left = mid + 1; }
                     else { right = mid; }
                 }
-                if (left < Count && clusters.Get(left).Offset == offset) { return left; }
+                if (left < Count && clusters.Get(left).Offset == point.Offset) { return left; }
             }
             return null;
         }
