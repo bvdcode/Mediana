@@ -16,6 +16,7 @@ namespace Mediana.Containers.Matroska
         private readonly MatroskaDocument document;
         private readonly MatroskaClusterDirectory directory;
         private readonly MatroskaTrackClock clock;
+        private readonly long mediaEnd;
         private bool disposed;
 
         public MatroskaCueIndex(IRandomAccessByteSource source, MediaBufferAllocator allocator, int videoStreamIndex,
@@ -35,7 +36,8 @@ namespace Mediana.Containers.Matroska
             }
             VideoStreamIndex = videoStreamIndex;
             clock = new(info.TimestampScale, track.Timing);
-            Count = directory.SelectTrack(track.Number, document.Segment.EndOffset ?? source.Length!.Value, token);
+            mediaEnd = directory.TrailingCuesOffset ?? document.Segment.EndOffset ?? source.Length!.Value;
+            Count = directory.SelectTrack(track.Number, mediaEnd, token);
             MediaDuration duration = MatroskaTrackClock.GetSegmentDuration(ticks, info.TimestampScale);
             End = new(duration.Value, duration.TimeBase);
             if (End.CompareTo(GetTime(Count - 1)) <= 0)
@@ -58,32 +60,39 @@ namespace Mediana.Containers.Matroska
             return clock.GetPresentationTime(directory.GetCue(cue).Time, 0);
         }
 
-        public async ValueTask<ContainerCueWindow> OpenWindowAsync(int first, int exclusive,
-            CancellationToken cancellationToken = default)
+        public long? GetWindowByteCount(int first, int exclusive)
+        {
+            (long start, long end) = LocateWindow(first, exclusive);
+            return end - start;
+        }
+
+        private (long Start, long End) LocateWindow(int first, int exclusive)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentOutOfRangeException.ThrowIfNegative(first);
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(exclusive, first);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(exclusive, Count);
-            cancellationToken.ThrowIfCancellationRequested();
 
-            // Keep the previous restart for audio preroll, and the cluster at the far cut for interleaving.
+            // Keep the preceding restart for preroll and the entire cluster at the far cut.
             long start = first == 0 ? directory.FirstCluster : directory.GetCue(first - 1).Offset;
-            long? end = document.Segment.EndOffset;
-            if (exclusive < Count)
+            if (exclusive == Count) { return (start, mediaEnd); }
+            long last = directory.GetCue(exclusive).Offset;
+            int low = exclusive + 1;
+            int high = Count;
+            while (low < high)
             {
-                long last = directory.GetCue(exclusive).Offset;
-                for (int i = exclusive + 1; i < Count; i++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    long offset = directory.GetCue(i).Offset;
-                    if (offset > last)
-                    {
-                        end = offset;
-                        break;
-                    }
-                }
+                int mid = low + (high - low) / 2;
+                if (directory.GetCue(mid).Offset == last) { low = mid + 1; }
+                else { high = mid; }
             }
+            return (start, low == Count ? mediaEnd : directory.GetCue(low).Offset);
+        }
+
+        public async ValueTask<ContainerCueWindow> OpenWindowAsync(int first, int exclusive,
+            CancellationToken cancellationToken = default)
+        {
+            (long start, long end) = LocateWindow(first, exclusive);
+            cancellationToken.ThrowIfCancellationRequested();
             MatroskaCodecConfiguration[] configurations = document.Configurations.ToArray();
             MatroskaElementBudget budget = new(options.MaxElements);
             int width = document.Header.MaximumSizeWidth;

@@ -23,6 +23,7 @@ namespace Mediana.Containers.Matroska
         public EbmlElement this[int index] => clusters.Get(index).Cluster;
         public void Add(long offset, EbmlElement cluster) => clusters.Add((offset, cluster, null));
 
+        public long? TrailingCuesOffset { get; private set; }
         public long FirstCluster => clusters.Get(0).Offset;
         public (ulong Time, ulong Track, long Offset) GetCue(int index) => cues.Get(index);
 
@@ -47,10 +48,11 @@ namespace Mediana.Containers.Matroska
         }
 
         public async ValueTask ReadCuesAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            EbmlElement segment, EbmlElement element, int width, MatroskaReadOptions options,
+            EbmlElement segment, long offset, EbmlElement element, int width, MatroskaReadOptions options,
             MatroskaElementBudget budget, CancellationToken token)
         {
             if (element.DataSize is not > 0) { return; }
+            if (element.EndOffset == (segment.EndOffset ?? source.Length)) { TrailingCuesOffset = offset; }
             await using ReadAheadByteSource local = new(source, allocator, (int)Math.Min(16384, element.DataSize.Value));
             using MatroskaMetadataReader reader = new(local, allocator, options.MetadataLimits, width, budget);
             long position = element.DataOffset;
