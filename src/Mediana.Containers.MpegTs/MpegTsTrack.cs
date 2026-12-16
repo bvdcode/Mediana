@@ -79,8 +79,9 @@ namespace Mediana.Containers.MpegTs
         public int Counter { get; set; } = 15;
         public long? LastDecodeTime { get; set; }
 
-        public long MaximumFramedBytes(int bytes) =>
-            avc?.GetMaximumOutputBytes(bytes, avcAnnexB) ?? (aac is null ? bytes : bytes + 7L);
+        public long MaximumFramedBytes(long bytes, long accessUnits) =>
+            avc?.GetMaximumOutputBytes(bytes, accessUnits, avcAnnexB)
+                ?? (aac is null ? bytes : checked(bytes + 7L * accessUnits));
 
         public MediaBuffer Frame(MediaPacket packet, MediaBufferAllocator allocator, int maximumBytes, out bool idr)
         {

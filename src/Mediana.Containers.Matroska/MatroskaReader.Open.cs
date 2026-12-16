@@ -152,7 +152,7 @@ namespace Mediana.Containers.Matroska
                             }
                             break;
                         case 0x1C53BB6B when directory is not null:
-                            await directory.ReadCuesAsync(source, allocator, segment, child, header.MaximumSizeWidth,
+                            await directory.ReadCuesAsync(source, allocator, segment, offset, child, header.MaximumSizeWidth,
                                 options, elementBudget, token).ConfigureAwait(false);
                             readCues = true;
                             break;
@@ -169,7 +169,7 @@ namespace Mediana.Containers.Matroska
                                     {
                                         throw new InvalidDataException("The Matroska SeekHead does not point to Cues.");
                                     }
-                                    await directory.ReadCuesAsync(source, allocator, segment, cues, header.MaximumSizeWidth,
+                                    await directory.ReadCuesAsync(source, allocator, segment, target, cues, header.MaximumSizeWidth,
                                         options, elementBudget, token).ConfigureAwait(false);
                                     readCues = true;
                                 }

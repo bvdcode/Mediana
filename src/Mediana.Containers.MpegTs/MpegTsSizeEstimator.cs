@@ -13,6 +13,7 @@ namespace Mediana.Containers.MpegTs
     /// It does not validate media or guarantee that the writer will accept the input.</summary>
     public class MpegTsSizeEstimator
     {
+        private const int CounterMask = 15;
         private readonly MpegTsTrack[] tracks;
         private readonly long[] packets;
         private readonly bool indexedSegment;
@@ -67,7 +68,23 @@ namespace Mediana.Containers.MpegTs
                 latestDecodeTime.HasValue ? Ticks(latestDecodeTime.Value) : null);
         }
 
-        private void Accumulate(int streamIndex, long packetCount, int? maximumPayloadBytes, long? first, long? last)
+        /// <summary>Supply an aggregate payload bound and an upper count of access units.
+        /// Reserves framing and worst-case packing separately for each unit. A zero payload
+        /// charges only framing when another track already covers the interleaved bytes.</summary>
+        public void AddPacketTotals(int streamIndex, long packetCount, long totalPayloadBytes,
+            MediaTimestamp earliestDecodeTime, MediaTimestamp latestDecodeTime)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(packetCount);
+            ArgumentOutOfRangeException.ThrowIfNegative(totalPayloadBytes);
+            if (earliestDecodeTime.CompareTo(latestDecodeTime) > 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(latestDecodeTime));
+            }
+            Accumulate(streamIndex, packetCount, totalPayloadBytes, Ticks(earliestDecodeTime), Ticks(latestDecodeTime), aggregate: true);
+        }
+
+        private void Accumulate(int streamIndex, long packetCount, long? maximumPayloadBytes, long? first, long? last,
+            bool aggregate = false)
         {
             int index = 0;
             while (index < tracks.Length && tracks[index].StreamIndex != streamIndex) { index++; }
@@ -77,15 +94,26 @@ namespace Mediana.Containers.MpegTs
                 unknown = true;
                 return;
             }
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPayloadBytes.Value);
+            if (!aggregate) { ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPayloadBytes.Value); }
             earliest = Math.Min(earliest, first.Value);
             latest = Math.Max(latest, last.Value);
             MpegTsTrack track = tracks[index];
             if (track.Type == 0x1B) { videoPackets = checked(videoPackets + packetCount); }
             const int maximumAdaptation = 8;
-            long pes = track.MaximumFramedBytes(maximumPayloadBytes.Value) + MpegTsWriter.MaximumPesHeaderBytes + maximumAdaptation;
-            long perUnit = (pes + MpegTsPacket.PayloadSize - 1) / MpegTsPacket.PayloadSize;
-            packets[index] = checked(packets[index] + perUnit * packetCount);
+            const int packingAllowance = MpegTsPacket.PayloadSize - 1;
+            const int overhead = MpegTsWriter.MaximumPesHeaderBytes + maximumAdaptation + packingAllowance;
+            checked
+            {
+                long units = aggregate ? packetCount : 1;
+                long framed = track.MaximumFramedBytes(maximumPayloadBytes.Value, units);
+                long bytes = framed + units * overhead;
+                // Round the aggregate up as a shared payload may cross a track boundary.
+                long count = aggregate ? (bytes + packingAllowance) / MpegTsPacket.PayloadSize
+                    : bytes / MpegTsPacket.PayloadSize * packetCount;
+                // The shared payload can shift the final continuity counter of this PID.
+                if (indexedSegment && maximumPayloadBytes.Value == 0) { count += CounterMask; }
+                packets[index] += count;
+            }
         }
 
         public MpegTsSizeEstimate Estimate()
@@ -106,7 +134,7 @@ namespace Mediana.Containers.MpegTs
             }
         }
 
-        private long Align(long count) => indexedSegment ? checked(count + 15) & ~15L : count;
+        private long Align(long count) => indexedSegment ? checked(count + CounterMask) & ~(long)CounterMask : count;
 
         private static long Ticks(MediaTimestamp time) =>
             time.Rescale(MpegTsWriter.Clock, TimestampRounding.NearestEven).Value;

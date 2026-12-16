@@ -63,6 +63,11 @@ namespace Mediana.Formats.Video
         public long GetMaximumOutputBytes(int inputBytes, bool annexB)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(inputBytes);
+            return GetMaximumOutputBytes(inputBytes, 1, annexB);
+        }
+
+        internal long GetMaximumOutputBytes(long inputBytes, long accessUnits, bool annexB)
+        {
             int prefix = annexB ? 3 : lengthSize;
             long numerator = 5;
             long denominator = prefix + 1;
@@ -76,7 +81,10 @@ namespace Mediana.Formats.Video
                     denominator = before;
                 }
             }
-            return checked(6L + parameterBytes + inputBytes * numerator / denominator);
+            long converted = inputBytes <= int.MaxValue
+                ? inputBytes * numerator / denominator
+                : checked((long)((Int128)inputBytes * numerator / denominator));
+            return checked(accessUnits * (6L + parameterBytes) + converted);
         }
 
         /// <summary>Returns an owned output buffer; input storage is borrowed only for this call.</summary>

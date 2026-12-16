@@ -8,8 +8,8 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Streaming.Hls
 {
-    /// <summary>A sparse AVC copy schedule. Borrows the cue index. Each operation materializes only
-    /// its local packet index, checks both cuts and releases the index before returning.</summary>
+    /// <summary>A sparse AVC copy schedule. Borrows the cue index. Cue estimates use only declarations. Packet
+    /// verification and writing materialize and release the requested window on each call.</summary>
     public class HlsDeferredVodPlan
     {
         private readonly IContainerCueIndex index;
@@ -17,6 +17,7 @@ namespace Mediana.Streaming.Hls
         private readonly HlsVodOptions options;
         private readonly int[] cuts;
         private readonly MediaTimeRange presentation;
+        private HlsCueSizeEstimator? estimator;
         private int busy;
 
         internal HlsDeferredVodPlan(IContainerCueIndex index, MediaBufferAllocator allocator, HlsVodOptions options,
@@ -78,6 +79,51 @@ namespace Mediana.Streaming.Hls
             UseWindowAsync(0, plan => ValueTask.FromResult(plan.CreateMasterPlaylist(playlistUri, bandwidth, averageBandwidth,
                 displayWidth, displayHeight)), cancellationToken);
 
+        /// <summary>Estimate a segment from cue positions and track declarations without opening a packet window.</summary>
+        public HlsCueSizeEstimate EstimateSizeFromCues(int number)
+        {
+            Enter(number);
+            try
+            {
+                int first = cuts[number];
+                int exclusive = cuts[number + 1];
+                if (index.GetByteExtent(first, exclusive) is not ContainerCueExtent extent)
+                {
+                    return new(number, null, null);
+                }
+                if (extent.MediaBytes <= 0 || extent.MediaBytes > extent.WindowBytes)
+                {
+                    throw new InvalidDataException("The cue index returned an invalid source extent.");
+                }
+                estimator ??= new(index, allocator, options, presentation);
+                return estimator.Estimate(Windows[number], exclusive - first, extent);
+            }
+            finally { Volatile.Write(ref busy, 0); }
+        }
+
+        /// <summary>Screen the schedule in order using only the open cue index. No segment data is read.</summary>
+        public IEnumerable<HlsCueSizeEstimate> EstimateSizesFromCues(CancellationToken cancellationToken = default)
+        {
+            for (int i = 0; i < Windows.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return EstimateSizeFromCues(i);
+            }
+        }
+
+        /// <summary>Largest projected segment size, or null if any segment lacks an estimate.</summary>
+        public long? EstimateMaximumSizeFromCues(CancellationToken cancellationToken = default)
+        {
+            long maximum = 0;
+            foreach (HlsCueSizeEstimate estimate in EstimateSizesFromCues(cancellationToken))
+            {
+                if (estimate.EstimatedMaximumBytes is not long bytes) { return null; }
+                maximum = Math.Max(maximum, bytes);
+            }
+            return maximum;
+        }
+
+        /// <summary>Resolve the local packet index and validate copy constraints before returning a transport bound.</summary>
         public ValueTask<MpegTsSizeEstimate> EstimateSizeAsync(int number, CancellationToken cancellationToken = default) =>
             UseWindowAsync(number, static plan => ValueTask.FromResult(plan.Segments[0].Size), cancellationToken);
 
@@ -89,7 +135,7 @@ namespace Mediana.Streaming.Hls
             return segment with { Number = number };
         }
 
-        private async ValueTask<T> UseWindowAsync<T>(int number, Func<HlsVodPlan, ValueTask<T>> operation, CancellationToken token)
+        private void Enter(int number)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(number);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(number, Windows.Count);
@@ -97,6 +143,11 @@ namespace Mediana.Streaming.Hls
             {
                 throw new InvalidOperationException("Requests on a shared cue index must not overlap.");
             }
+        }
+
+        private async ValueTask<T> UseWindowAsync<T>(int number, Func<HlsVodPlan, ValueTask<T>> operation, CancellationToken token)
+        {
+            Enter(number);
             try
             {
                 token.ThrowIfCancellationRequested();

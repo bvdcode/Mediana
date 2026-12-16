@@ -35,7 +35,9 @@ namespace Mediana.Tests
                 byte[]? last = null;
                 foreach (int number in new[] { 3, 0, 2, 3 })
                 {
+                    HlsCueSizeEstimate projection = plan.EstimateSizeFromCues(number);
                     MpegTsSizeEstimate estimate = await plan.EstimateSizeAsync(number);
+                    Assert.True(projection.EstimatedMaximumBytes >= estimate.MaximumBytes);
                     source.Reads.Clear();
                     using MemoryStream stream = new();
                     HlsMediaSegment segment = await plan.WriteSegmentAsync(number, stream);
@@ -69,7 +71,59 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
-        private static async Task<byte[]> VideoAsync(MediaBufferAllocator allocator, bool badCut = false)
+        [Fact]
+        public async Task CueScreeningFindsTheLargestIntervalWithoutReadingAnyPacketsOrBypassingLimits()
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, largeCluster: 12));
+            await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
+            HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator, new()
+            {
+                Transport = new() { MaximumOutputBytes = 188 }
+            });
+            source.Reads.Clear();
+            HlsCueSizeEstimate[] estimates = plan.EstimateSizesFromCues().ToArray();
+            Assert.Equal(plan.Windows.Count, estimates.Length);
+            HlsCueSizeEstimate largest = plan.EstimateSizeFromCues(2);
+            Assert.Equal(estimates[2], largest);
+            long maximum = largest.EstimatedMaximumBytes!.Value;
+            Assert.Equal(maximum, plan.EstimateMaximumSizeFromCues());
+            Assert.Equal(0, maximum % 188);
+            Assert.False(largest.MayExceed(maximum));
+            Assert.Equal(largest, Assert.Single(estimates, item => item.MayExceed(maximum - 1)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => largest.MayExceed(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => plan.EstimateSizeFromCues(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => plan.EstimateSizeFromCues(plan.Windows.Count));
+            Assert.ThrowsAny<OperationCanceledException>(() => plan.EstimateMaximumSizeFromCues(new(true)));
+            Assert.Empty(source.Reads);
+            HlsDeferredVodPlan unrestricted = HlsVodPlanner.CreateDeferred(index, allocator);
+            HlsMediaSegment written = await unrestricted.WriteSegmentAsync(2, Stream.Null);
+            Assert.InRange(written.ByteLength, 65536, maximum);
+            using MemoryStream destination = new();
+            await Assert.ThrowsAsync<NotSupportedException>(() => plan.WriteSegmentAsync(2, destination).AsTask());
+            Assert.Equal(0, destination.Length);
+        }
+
+        [Fact]
+        public async Task MissingVideoCadenceFlagsEveryIntervalForPacketInspection()
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, declareDuration: false));
+            await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
+            HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator);
+            source.Reads.Clear();
+            Assert.Null(plan.EstimateMaximumSizeFromCues());
+            Assert.All(plan.EstimateSizesFromCues(), estimate =>
+            {
+                Assert.True(estimate.SourceWindowBytes > 0);
+                Assert.Null(estimate.EstimatedMaximumBytes);
+                Assert.True(estimate.MayExceed(long.MaxValue));
+            });
+            Assert.Empty(source.Reads);
+        }
+
+        private static async Task<byte[]> VideoAsync(MediaBufferAllocator allocator, bool badCut = false,
+            ulong? largeCluster = null, bool declareDuration = true)
         {
             await using ReadOnlyMemoryByteSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
             await using Mp4Reader mp4 = await Mp4Reader.OpenAsync(source, allocator);
@@ -77,7 +131,8 @@ namespace Mediana.Tests
             byte[] info = Field(0x1549A966, [.. InfoFields, .. Float(0x4489, 24000)]);
             byte[] track = Field(0xAE, [.. Unsigned(0xD7, 1), .. Unsigned(0x73C5, 17), .. Unsigned(0x83, 1),
                 .. Field(0x86, "V_MPEG4/ISO/AVC"u8), .. Field(0x63A2, mp4.Streams[0].Configuration.Span),
-                .. Unsigned(0x23E383, 1000000000), .. Field(0xE0, [.. Unsigned(0xB0, 64), .. Unsigned(0xBA, 48)])]);
+                .. declareDuration ? Unsigned(0x23E383, 1000000000) : Array.Empty<byte>(),
+                .. Field(0xE0, [.. Unsigned(0xB0, 64), .. Unsigned(0xBA, 48)])]);
             List<byte[]> parts = [SeekHead(0), info, Field(0x1654AE6B, track)];
             ulong offset = (ulong)parts.Sum(part => part.Length);
             List<byte> cues = [];
@@ -86,8 +141,15 @@ namespace Mediana.Tests
                 ulong ticks = i * 1000;
                 ulong time = badCut && i == 6 ? ticks + 1 : ticks;
                 cues.AddRange(Field(0xBB, [.. Unsigned(0xB3, time),
-                    .. Field(0xB7, [.. Unsigned(0xF7, 1), .. Unsigned(0xF1, offset)])]));
-                byte[] cluster = Cluster(Unsigned(0xE7, ticks), Block(payload: idr.Data.ToArray()), Field(0xEC, new byte[2048]));
+                    .. Field(0xB7, [.. Unsigned(0xF7, 1), .. Unsigned(0xF1, offset),
+                        .. Unsigned(0xF0, (ulong)Unsigned(0xE7, ticks).Length)])]));
+                byte[] picture = idr.Data.ToArray();
+                if (i == largeCluster)
+                {
+                    // One 64 KiB length-prefixed AVC filler NAL in the selected picture.
+                    picture = [.. picture, 0, 1, 0, 0, 0x0C, .. Enumerable.Repeat((byte)0xFF, 65534), 0x80];
+                }
+                byte[] cluster = Cluster(Unsigned(0xE7, ticks), Block(payload: picture), Field(0xEC, new byte[2048]));
                 parts.Add(cluster);
                 offset += (ulong)cluster.Length;
             }

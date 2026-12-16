@@ -10,6 +10,7 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
+using Mediana.Formats.Audio;
 using Mediana.Processing;
 
 namespace Mediana.Streaming.Hls
@@ -72,9 +73,8 @@ namespace Mediana.Streaming.Hls
             options ??= new();
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
-            EncodedStreamInfo video = Select(reader, options.VideoStreamIndex, MediaKind.Video);
-            int? audioIndex = options.AudioStreamIndex ?? options.AudioEncoding?.SourceStreamIndex;
-            EncodedStreamInfo? audio = audioIndex is int index ? Select(reader, index, MediaKind.Audio) : null;
+            EncodedStreamInfo video = Select(reader.Streams, options.VideoStreamIndex, MediaKind.Video);
+            EncodedStreamInfo? audio = SelectAudio(reader.Streams, options);
             string? videoReason = VideoRestriction(video, allocator, options);
             if (ShouldCopy(options.VideoMode, videoReason))
             {
@@ -157,24 +157,14 @@ namespace Mediana.Streaming.Hls
             }
 
             HlsEncodedAudioTrack? encodedAudio = null;
-            string? audioReason = null;
             EncodedStreamInfo? outputAudio = audio;
-            if (audio is not null)
+            HlsAacEncoding? encoding = ResolveAudio(audio, allocator, options, out string? audioReason);
+            if (encoding is not null)
             {
-                audioReason = AudioRestriction(audio, allocator, options);
-                if (!ShouldCopy(options.AudioMode, audioReason))
-                {
-                    HlsAacEncoding settings = options.AudioEncoding ?? throw new NotSupportedException(
-                        $"Supply audio encoding settings. {audioReason}");
-                    engine.AddAudioDecoder(settings.Decoder);
-                    encodedAudio = new(reader, settings, cue?.Presentation ?? new(windows[0].Start, windows[^1].End), allocator, 1, 2);
-                    outputAudio = encodedAudio.Definition.Stream;
-                    RequireTransport(outputAudio, allocator, options);
-                }
-            }
-            else if (options.AudioMode != HlsTrackMode.Automatic)
-            {
-                throw new ArgumentException("Select an audio stream before requesting an audio operation.", nameof(options));
+                engine.AddAudioDecoder(encoding.Decoder);
+                encodedAudio = new(reader, encoding, cue?.Presentation ?? new(windows[0].Start, windows[^1].End), allocator, 1, 2);
+                outputAudio = encodedAudio.Definition.Stream;
+                RequireTransport(outputAudio, allocator, options);
             }
             HlsVodSegment[] segments = await HlsVodIndex.BuildAsync(reader, allocator, options, windows, copies,
                 encodedAudio is null ? audio : null, encodedAudio, cancellationToken, cue).ConfigureAwait(false);
@@ -247,7 +237,8 @@ namespace Mediana.Streaming.Hls
             return MpegTsWriter.GetUnsupportedReason(video, allocator, options.Transport);
         }
 
-        private static string? AudioRestriction(EncodedStreamInfo audio, MediaBufferAllocator allocator, HlsVodOptions options)
+        private static string? AudioRestriction(EncodedStreamInfo audio, MediaBufferAllocator allocator, HlsVodOptions options,
+            bool declarationsOnly)
         {
             if (options.RequireAac && audio.CodecId != "aac") { return "The rendition requires AAC."; }
             if (options.AudioEncoding is HlsAacEncoding settings &&
@@ -255,11 +246,35 @@ namespace Mediana.Streaming.Hls
             {
                 return "The requested audio preparation requires encoding.";
             }
+            if (declarationsOnly && audio.Configuration.IsEmpty &&
+                audio.CodecId is AacConfiguration.CodecId or Mp2FrameHeader.CodecId or Mp3FrameHeader.CodecId)
+            {
+                return null;
+            }
             return MpegTsWriter.GetUnsupportedReason(audio, allocator, options.Transport);
         }
 
-        private static EncodedStreamInfo Select(IIndexedPacketTimingReader reader, int index, MediaKind kind) =>
-            reader.Streams.SingleOrDefault(item => item.StreamIndex == index && item.Kind == kind)
+        internal static EncodedStreamInfo? SelectAudio(IReadOnlyList<EncodedStreamInfo> streams, HlsVodOptions options)
+        {
+            int? audioIndex = options.AudioStreamIndex ?? options.AudioEncoding?.SourceStreamIndex;
+            if (audioIndex is int index) { return Select(streams, index, MediaKind.Audio); }
+            if (options.AudioMode != HlsTrackMode.Automatic)
+            {
+                throw new ArgumentException("Select an audio stream before requesting an audio operation.", nameof(options));
+            }
+            return null;
+        }
+
+        internal static HlsAacEncoding? ResolveAudio(EncodedStreamInfo? audio, MediaBufferAllocator allocator,
+            HlsVodOptions options, out string? reason, bool declarationsOnly = false)
+        {
+            reason = audio is null ? null : AudioRestriction(audio, allocator, options, declarationsOnly);
+            if (audio is null || ShouldCopy(options.AudioMode, reason)) { return null; }
+            return options.AudioEncoding ?? throw new NotSupportedException($"Supply audio encoding settings. {reason}");
+        }
+
+        private static EncodedStreamInfo Select(IReadOnlyList<EncodedStreamInfo> streams, int index, MediaKind kind) =>
+            streams.SingleOrDefault(item => item.StreamIndex == index && item.Kind == kind)
                 ?? throw new ArgumentException($"There is no {kind} track at stream index {index}.", nameof(index));
 
         private static bool ShouldCopy(HlsTrackMode mode, string? unsupported) => mode switch
