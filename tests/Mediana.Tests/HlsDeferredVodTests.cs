@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Mp3;
 using Mediana.Containers;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
@@ -211,8 +212,44 @@ namespace Mediana.Tests
             }
         }
 
+        [Fact]
+        public async Task DeferredAacMatchesIndexedWritesAcrossEmptyWindowsAndDependentMp3Restart()
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            byte[] audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp3", "crc-48000-2.mp3"));
+            await using ReadOnlyMemoryByteSource source = new(await VideoAsync(allocator, sparseMp3: audio));
+            MediaEngine engine = new MediaEngineBuilder().AddAudioDecoder(new Mp3DecoderFactory()).Build();
+            HlsVodOptions options = new() { AudioStreamIndex = 1, AacPreparation = new(engine) };
+            await using (IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0))
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator))
+            {
+                HlsDeferredVodPlan deferred = await HlsVodPlanner.CreateDeferredAsync(index, allocator, options);
+                HlsVodPlan full = await HlsVodPlanner.CreateAsync(reader, allocator, options);
+                Assert.True(full.CopiesVideo);
+                Assert.False(full.CopiesAudio);
+                Assert.Equal(full.AudioEncoding!.Presentation.Start, deferred.AudioEncoding!.Presentation.Start);
+                foreach (int number in new[] { 2, 3, 1, 0 })
+                {
+                    using MemoryStream expected = new();
+                    using MemoryStream actual = new();
+                    await full.WriteSegmentAsync(number, expected);
+                    await deferred.WriteSegmentAsync(number, actual);
+                    Assert.Equal(expected.ToArray(), actual.ToArray());
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static byte[] Mp3Burst(byte[] audio, int first)
+        {
+            const int frameBytes = 384;
+            const int frameMilliseconds = 24;
+            return Enumerable.Range(0, 20).SelectMany(i => Block(track: 2, timestamp: (short)(i * frameMilliseconds),
+                payload: audio.AsSpan((first + i) * frameBytes, frameBytes).ToArray())).ToArray();
+        }
+
         private static async Task<byte[]> VideoAsync(MediaBufferAllocator allocator, bool badCut = false,
-            ulong? largeCluster = null, bool declareDuration = true, bool finalDuration = false)
+            ulong? largeCluster = null, bool declareDuration = true, bool finalDuration = false, byte[]? sparseMp3 = null)
         {
             await using ReadOnlyMemoryByteSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
             await using Mp4Reader mp4 = await Mp4Reader.OpenAsync(source, allocator);
@@ -222,6 +259,7 @@ namespace Mediana.Tests
                 .. Field(0x86, "V_MPEG4/ISO/AVC"u8), .. Field(0x63A2, mp4.Streams[0].Configuration.Span),
                 .. declareDuration ? Unsigned(0x23E383, 1000000000) : Array.Empty<byte>(),
                 .. Field(0xE0, [.. Unsigned(0xB0, 64), .. Unsigned(0xBA, 48)])]);
+            if (sparseMp3 is not null) { track = [.. track, .. MpegTrack(2, "A_MPEG/L3"u8, 48000, 2)]; }
             List<byte[]> parts = [SeekHead(0), info, Field(0x1654AE6B, track)];
             ulong offset = (ulong)parts.Sum(part => part.Length);
             List<byte> cues = [];
@@ -241,7 +279,13 @@ namespace Mediana.Tests
                 byte[] block = finalDuration && i == 23
                     ? Field(0xA0, [.. Block(0xA1, flags: 0, payload: picture), .. Unsigned(0x9B, 1000)])
                     : Block(payload: picture);
-                byte[] cluster = Cluster(Unsigned(0xE7, ticks), block, Field(0xEC, new byte[2048]));
+                byte[] sound = sparseMp3 is null ? [] : i switch
+                {
+                    2 => Mp3Burst(sparseMp3, 0),
+                    16 => Mp3Burst(sparseMp3, 20),
+                    _ => []
+                };
+                byte[] cluster = Cluster(Unsigned(0xE7, ticks), block, sound, Field(0xEC, new byte[2048]));
                 parts.Add(cluster);
                 offset += (ulong)cluster.Length;
             }

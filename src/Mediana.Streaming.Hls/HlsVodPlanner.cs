@@ -116,7 +116,7 @@ namespace Mediana.Streaming.Hls
                     try
                     {
                         copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
-                            cancellationToken, cue?.Packets).ConfigureAwait(false);
+                            cancellationToken, cue).ConfigureAwait(false);
                     }
                     catch (NotSupportedException error) when (options.VideoMode == HlsTrackMode.Automatic && options.VideoEncoding is not null)
                     {

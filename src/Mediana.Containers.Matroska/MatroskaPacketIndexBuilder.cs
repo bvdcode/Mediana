@@ -94,7 +94,7 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        public MatroskaPacketIndex Complete(CancellationToken token)
+        public MatroskaPacketIndex Complete(CancellationToken token, bool partialWindow = false)
         {
             token.ThrowIfCancellationRequested();
             if (audio is not null)
@@ -103,6 +103,7 @@ namespace Mediana.Containers.Matroska
                 {
                     if (audio[stream] is MatroskaAudioTimingBuilder builder)
                     {
+                        if (partialWindow && !builder.HasFrames) { continue; }
                         index.AudioTiming!.SetMetadata(stream, builder.Complete());
                         configurations![stream] = builder.Configuration;
                     }

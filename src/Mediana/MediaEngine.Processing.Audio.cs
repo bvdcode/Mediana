@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs;
+using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Timing;
@@ -16,7 +17,7 @@ namespace Mediana
         {
             if (request.Selection is MediaTimeRange overrideSelection) { input = input.WithSelection(overrideSelection); }
             EncodedStreamInfo stream = input.Select(request.InputStreamIndex, MediaKind.Audio);
-            MediaDecodePipeline<AudioFrame> pipeline = input.Resources.Own(CreateProcessingDecoder(stream, audioDecoders, input));
+            MediaDecodePipeline<AudioFrame>? pipeline = null;
             MediaTimeRange? selection = input.GetSelection(stream.StreamIndex, token);
             Func<CancellationToken, ValueTask<AudioFrame?>> read = ReadDecodedAsync;
             if (request.GapFill is AudioGapFillOptions gapFill)
@@ -28,7 +29,10 @@ namespace Mediana
                 {
                     available = MediaTrackInput.Intersect(available, sourcePresentation);
                 }
-                if (input.Reader.GetPacketCount(stream.StreamIndex) == 0)
+                if (input.Reader.GetPacketCount(stream.StreamIndex) == 0 ||
+                    input.Reader is IIndexedPacketTimingReader timing &&
+                    timing.GetPacketTiming(stream.StreamIndex, 0, token).PresentationTime is MediaTimestamp firstPacket &&
+                    firstPacket.CompareTo(available.End) >= 0)
                 {
                     available = new(window.Start, window.Start);
                 }
@@ -36,7 +40,7 @@ namespace Mediana
                     read, gapFill.InputFormat, window, available, input.Allocator));
                 if (padded.HasSourceWindow && input.Selection is not null)
                 {
-                    await pipeline.SeekAsync(available.Start, token).ConfigureAwait(false);
+                    await Decoder().SeekAsync(available.Start, token).ConfigureAwait(false);
                 }
                 read = padded.ReadAsync;
             }
@@ -44,7 +48,7 @@ namespace Mediana
             {
                 if (input.Selection is MediaTimeRange requested)
                 {
-                    await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false);
+                    await Decoder().SeekAsync(requested.Start, token).ConfigureAwait(false);
                 }
                 if (selection is MediaTimeRange range)
                 {
@@ -79,10 +83,13 @@ namespace Mediana
                 (encoder as IAudioEncoderTiming)?.PrimingSamples, (encoder as IAudioEncoderTiming)?.PaddingSamples))
             { HasCompleteEncodedAudio = request.PacketSelection is null };
 
+            MediaDecodePipeline<AudioFrame> Decoder() =>
+                pipeline ??= input.Resources.Own(CreateProcessingDecoder(stream, audioDecoders, input));
+
             async ValueTask<AudioFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
             {
                 input.Budget.CountFrameRead();
-                return await pipeline.ReadAsync(cancellationToken).ConfigureAwait(false);
+                return await Decoder().ReadAsync(cancellationToken).ConfigureAwait(false);
             }
 
             async ValueTask<AudioFrame?> ReadPreparedAsync(CancellationToken cancellationToken)

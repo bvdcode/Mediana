@@ -251,9 +251,5 @@ namespace Mediana.Tests
             await Assert.ThrowsAsync<MediaMemoryLimitException>(async () => await MatroskaSequentialReader.OpenAsync(source, small));
             Assert.Equal(0, small.AllocatedBytes);
         }
-
-        private static byte[] MpegTrack(ulong number, ReadOnlySpan<byte> codec, int sampleRate, int channels) =>
-            Field(0xAE, [.. Unsigned(0xD7, number), .. Unsigned(0x73C5, number + 16), .. Unsigned(0x83, 2),
-                .. Field(0x86, codec), .. Field(0xE1, [.. Float(0xB5, sampleRate), .. Unsigned(0x9F, (ulong)channels)])]);
     }
 }

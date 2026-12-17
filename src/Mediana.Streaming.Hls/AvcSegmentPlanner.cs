@@ -15,7 +15,7 @@ namespace Mediana.Streaming.Hls
     {
         public static async ValueTask<Mp4AvcSegment[]> CreateAsync(IIndexedPacketTimingReader reader,
             EncodedStreamInfo stream, HlsPlanningOptions options, bool inspectPackets, MediaBufferAllocator? inspectionWorkspace,
-            CancellationToken token, ContainerCueWindow? window = null)
+            CancellationToken token, HlsCueSelection? window = null)
         {
             H264RandomAccessInspector inspector = new(stream);
             int video = stream.StreamIndex;

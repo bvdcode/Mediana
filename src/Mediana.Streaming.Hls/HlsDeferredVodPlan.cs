@@ -149,7 +149,7 @@ namespace Mediana.Streaming.Hls
         {
             ArgumentNullException.ThrowIfNull(destination);
             HlsMediaSegment segment = await UseWindowAsync(number, plan => plan.WriteSegmentAsync(0, destination, cancellationToken),
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, prepareAudio: true).ConfigureAwait(false);
             return Record(segment with { Number = number });
         }
 
@@ -164,19 +164,32 @@ namespace Mediana.Streaming.Hls
         }
 
         private async ValueTask<T> UseWindowAsync<T>(int number, Func<HlsVodPlan, ValueTask<T>> operation, CancellationToken token,
-            bool inspectSize = false)
+            bool inspectSize = false, bool prepareAudio = false)
         {
             Enter(number);
             try
             {
-                token.ThrowIfCancellationRequested();
-                await using ContainerCueWindow packets = await index.OpenWindowAsync(cuts[number], cuts[number + 1], token)
-                    .ConfigureAwait(false);
-                HlsCueSelection selected = new(packets, Windows[number], presentation, number == Windows.Count - 1);
-                HlsVodPlan plan = await HlsVodPlanner.ResolveAsync(selected, allocator, options, token, inspectSize).ConfigureAwait(false);
-                codecs ??= plan.Codecs;
-                bounds[number] = plan.Segments[0].Size;
-                return await operation(plan).ConfigureAwait(false);
+                int opening = cuts[number];
+                int? videoPackets = null;
+                while (true)
+                {
+                    token.ThrowIfCancellationRequested();
+                    await using ContainerCueWindow packets = await index.OpenWindowAsync(opening, cuts[number + 1], token)
+                        .ConfigureAwait(false);
+                    videoPackets ??= packets.VideoPacketCount;
+                    HlsCueSelection selected = new(packets, Windows[number], presentation, number == Windows.Count - 1,
+                        videoPackets.Value);
+                    HlsVodPlan plan = await HlsVodPlanner.ResolveAsync(selected, allocator, options, token, inspectSize)
+                        .ConfigureAwait(false);
+                    if (prepareAudio && opening > 0 && plan.NeedsEarlierAudio(token))
+                    {
+                        opening = Math.Max(0, opening - (cuts[number] - opening + 1));
+                        continue;
+                    }
+                    codecs ??= plan.Codecs;
+                    bounds[number] = plan.Segments[0].Size;
+                    return await operation(plan).ConfigureAwait(false);
+                }
             }
             finally
             {

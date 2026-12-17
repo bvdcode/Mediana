@@ -48,6 +48,7 @@ namespace Mediana.Containers.Matroska
         }
 
         public int PrefixBytes { get; }
+        public bool HasFrames => entries.Count != 0;
         public MatroskaCodecConfiguration Configuration { get; private set; }
 
         public static bool RequiresTiming(MatroskaCodecConfiguration configuration) =>

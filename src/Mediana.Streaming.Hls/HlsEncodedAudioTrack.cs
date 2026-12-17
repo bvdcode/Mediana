@@ -20,25 +20,26 @@ namespace Mediana.Streaming.Hls
         private readonly MediaTimeRange presentation;
         private readonly AudioGapFillOptions? gapFill;
         private readonly int maximumPacketBytes;
+        private readonly int? prerollPackets;
 
         public HlsEncodedAudioTrack(IIndexedContainerReader reader, HlsAacEncoding settings, MediaTimeRange video,
             MediaBufferAllocator allocator, int outputStreamIndex, uint trackId)
-            : this(ValidateInput(reader, settings, allocator), video, allocator, outputStreamIndex, trackId) { }
-
-        private static HlsAacEncoding ValidateInput(IIndexedContainerReader reader, HlsAacEncoding settings,
-            MediaBufferAllocator allocator)
+            : this(settings, video, allocator, outputStreamIndex, trackId)
         {
             EncodedStreamInfo input = reader.Streams.SingleOrDefault(stream => stream.StreamIndex == settings.SourceStreamIndex)
                 ?? throw new ArgumentException("The selected audio stream does not exist.", nameof(settings));
             if (input.Kind != MediaKind.Audio) { throw new ArgumentException("The selected stream is not audio.", nameof(settings)); }
+            if (settings.FillGapsWithSilence && reader.GetPacketCount(input.StreamIndex) == 0) { return; }
             if (settings.Decoder.GetUnsupportedReason(input) is string reason) { throw new NotSupportedException(reason); }
-            using (IMediaCodec<MediaPacket, AudioFrame> decoder = settings.Decoder.Create(input, allocator))
+            using IMediaCodec<MediaPacket, AudioFrame> decoder = settings.Decoder.Create(input, allocator);
+            if (reader is IIndexedPrerollReader && decoder is IPacketPrerollDecoder preroll)
             {
-                if (settings.Decoder is not IRandomAccessDecoderFactory &&
-                    !(reader is IIndexedPrerollReader && decoder is IPacketPrerollDecoder))
-                { throw new NotSupportedException("On-demand audio encoding requires indexed decoder restart or bounded preroll."); }
+                prerollPackets = preroll.RequiredPrerollPackets;
             }
-            return settings;
+            else if (settings.Decoder is not IRandomAccessDecoderFactory)
+            {
+                throw new NotSupportedException("On-demand audio encoding requires indexed decoder restart or bounded preroll.");
+            }
         }
 
         public HlsEncodedAudioTrack(HlsAacEncoding settings, MediaTimeRange video,
@@ -69,6 +70,22 @@ namespace Mediana.Streaming.Hls
         {
             MediaTimestamp start = gapFill is not null && window.Number == 0 ? presentation.Start : window.Start;
             return AacEncodingInterval.Create(start, window.End, presentation, settings.InputFormat.SampleRate);
+        }
+
+        public bool NeedsEarlierPackets(IIndexedPacketTimingReader reader, HlsVideoWindow window, CancellationToken token)
+        {
+            if (prerollPackets is not int required || reader is not IIndexedPrerollReader indexed) { return false; }
+            AacEncodingInterval interval = GetInterval(window);
+            if (!interval.HasPackets || interval.Input.End.CompareTo(settings.Presentation.Start) <= 0 ||
+                interval.Input.Start.CompareTo(settings.Presentation.End) >= 0) { return false; }
+            int stream = settings.SourceStreamIndex;
+            MediaTimestamp? first = reader.GetPacketTiming(stream, 0, token).PresentationTime;
+            if (first.HasValue && (first.Value.CompareTo(settings.Presentation.Start) <= 0 ||
+                first.Value.CompareTo(interval.Input.End) >= 0)) { return false; }
+
+            // Local packet zero is not a decoder reset point unless this window includes the stream opening.
+            ContainerSeekPoint? output = indexed.FindPrerollOutput(stream, interval.Input.Start, reader.GetPacketCount(stream), token);
+            return output is null || indexed.GetPrerollStart(stream, output.Value.PacketIndex, required, token).PacketIndex == 0;
         }
 
         public void Estimate(MpegTsSizeEstimator estimator, HlsVideoWindow window)
