@@ -21,6 +21,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| HLS VOD transport rates and preflight | 255 measured outputs, full and sparse plans | [Peak and average rates, AAC timing and packet checks](results/2026-12-17-hls-vod/README.md) |
 | Matroska HLS size screening | Packet bounds and written MPEG-TS segments | [Cue estimates, source reads and byte limits](results/2026-12-16-hls-cue-sizes/README.md) |
 | Deferred MKV and AVI video seeks, HLS VOD | Complete packet indexes and FFmpeg playback | [Opening cost, request count, memory and segment validation](results/2026-12-15-hls-seek/README.md) |
 | Growing MPEG-PS downloads | PLMpegSharp, FFmpeg and earlier Mediana | [Replay during loading, block sizes and retained memory](results/2026-12-15-growing-input/README.md) |
