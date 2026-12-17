@@ -72,20 +72,35 @@ namespace Mediana.Streaming.Hls
             return AacEncodingInterval.Create(start, window.End, presentation, settings.InputFormat.SampleRate);
         }
 
-        public bool NeedsEarlierPackets(IIndexedPacketTimingReader reader, HlsVideoWindow window, CancellationToken token)
+        public bool ExtendWindow(IIndexedPacketTimingReader reader, HlsVideoWindow window, HlsCueRange range,
+            CancellationToken token)
         {
-            if (prerollPackets is not int required || reader is not IIndexedPrerollReader indexed) { return false; }
             AacEncodingInterval interval = GetInterval(window);
             if (!interval.HasPackets || interval.Input.End.CompareTo(settings.Presentation.Start) <= 0 ||
                 interval.Input.Start.CompareTo(settings.Presentation.End) >= 0) { return false; }
             int stream = settings.SourceStreamIndex;
+            long count = reader.GetPacketCount(stream);
+            if (count == 0) { return false; }
+            ContainerPacketTiming last = reader.GetPacketTiming(stream, count - 1, token);
+            if (last.PresentationTime is MediaTimestamp pts && last.Duration is MediaDuration duration)
+            {
+                TimeBase samples = new(1, settings.InputFormat.SampleRate);
+                long end = checked(pts.Rescale(samples, TimestampRounding.NearestEven).Value +
+                    new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(samples, TimestampRounding.NearestEven).Value);
+                if (end < interval.Input.End.Rescale(samples, TimestampRounding.NearestEven).Value &&
+                    end < settings.Presentation.End.Rescale(samples, TimestampRounding.NearestEven).Value &&
+                    range.ExtendEnd()) { return true; }
+            }
+
+            if (prerollPackets is not int required || reader is not IIndexedPrerollReader indexed) { return false; }
             MediaTimestamp? first = reader.GetPacketTiming(stream, 0, token).PresentationTime;
             if (first.HasValue && (first.Value.CompareTo(settings.Presentation.Start) <= 0 ||
                 first.Value.CompareTo(interval.Input.End) >= 0)) { return false; }
 
             // Local packet zero is not a decoder reset point unless this window includes the stream opening.
-            ContainerSeekPoint? output = indexed.FindPrerollOutput(stream, interval.Input.Start, reader.GetPacketCount(stream), token);
-            return output is null || indexed.GetPrerollStart(stream, output.Value.PacketIndex, required, token).PacketIndex == 0;
+            ContainerSeekPoint? output = indexed.FindPrerollOutput(stream, interval.Input.Start, count, token);
+            bool clipped = output is null || indexed.GetPrerollStart(stream, output.Value.PacketIndex, required, token).PacketIndex == 0;
+            return clipped && range.ExtendOpening();
         }
 
         public void Estimate(MpegTsSizeEstimator estimator, HlsVideoWindow window)

@@ -22,20 +22,22 @@ namespace Mediana.Streaming.Hls
                 token.ThrowIfCancellationRequested();
                 await using ContainerCueWindow first = await index.OpenWindowAsync(i, i + 1, token).ConfigureAwait(false);
                 if (first.Reader.GetPacketCount(stream) == 0) { continue; }
-                if (i + 1 == index.Count)
+                for (int end = index.Count; end > i + 1; end--)
                 {
-                    return await PrepareAsync(first.Reader, first.Reader, allocator, options, token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    await using ContainerCueWindow last = await index.OpenWindowAsync(end - 1, end, token).ConfigureAwait(false);
+                    if (last.Reader.GetPacketCount(stream) != 0)
+                    {
+                        return await PrepareAsync(first.Reader, last.Reader, allocator, options, token).ConfigureAwait(false);
+                    }
                 }
-                await using ContainerCueWindow last = await index.OpenWindowAsync(index.Count - 1, index.Count, token)
-                    .ConfigureAwait(false);
-                return await PrepareAsync(first.Reader, last.Reader, allocator, options, token, index.End).ConfigureAwait(false);
+                return await PrepareAsync(first.Reader, first.Reader, allocator, options, token).ConfigureAwait(false);
             }
             throw new NotSupportedException("The selected audio stream is empty.");
         }
 
         public static async ValueTask<HlsAacEncoding> PrepareAsync(IIndexedPacketTimingReader first,
-            IIndexedPacketTimingReader last, MediaBufferAllocator allocator, HlsVodOptions options, CancellationToken token,
-            MediaTimestamp? videoEnd = null)
+            IIndexedPacketTimingReader last, MediaBufferAllocator allocator, HlsVodOptions options, CancellationToken token)
         {
             HlsAacPreparation settings = options.AacPreparation!;
             EncodedStreamInfo stream = HlsVodPlanner.SelectAudio(first.Streams, options)!;
@@ -54,30 +56,22 @@ namespace Mediana.Streaming.Hls
             int rate = opening.Format.SampleRate;
             MediaTimestamp origin = start.AlignToTickRate(rate);
             long count = last.GetPacketCount(number);
-            MediaTimestamp end;
-            if (count == 0 && settings.FillGapsWithSilence && videoEnd.HasValue)
+            if (count == 0) { throw new NotSupportedException("The selected audio stream is empty."); }
+            using MediaPacket tail = await last.ReadPacketAtAsync(number, count - 1, token).ConfigureAwait(false);
+            if (tail.PresentationTime is not MediaTimestamp pts || tail.Duration is not MediaDuration duration)
             {
-                end = videoEnd.Value;
+                throw new NotSupportedException("AAC preparation requires timing for the final audio packet.");
             }
-            else
+            MediaTimestamp packet = pts.AlignToTickRate(rate);
+            long ticks = new MediaTimestamp(duration.Value, duration.TimeBase)
+                .Rescale(packet.TimeBase, TimestampRounding.NearestEven).Value;
+            if (tail.TryGetSideData(AudioPacketPadding.Kind, out MediaPacketSideDataView padding))
             {
-                if (count == 0) { throw new NotSupportedException("The last cue window has no audible endpoint."); }
-                using MediaPacket tail = await last.ReadPacketAtAsync(number, count - 1, token).ConfigureAwait(false);
-                if (tail.PresentationTime is not MediaTimestamp pts || tail.Duration is not MediaDuration duration)
-                {
-                    throw new NotSupportedException("AAC preparation requires timing for the final audio packet.");
-                }
-                MediaTimestamp packet = pts.AlignToTickRate(rate);
-                long ticks = new MediaTimestamp(duration.Value, duration.TimeBase)
-                    .Rescale(packet.TimeBase, TimestampRounding.NearestEven).Value;
-                if (tail.TryGetSideData(AudioPacketPadding.Kind, out MediaPacketSideDataView padding))
-                {
-                    int trim = Math.Max(0, AudioPacketPadding.Read(padding).Samples);
-                    ticks = checked(ticks - (long)trim * (packet.TimeBase.Denominator / rate));
-                    if (ticks < 0) { throw new InvalidDataException("Audio padding exceeds the last packet duration."); }
-                }
-                end = new(checked(packet.Value + ticks), packet.TimeBase);
+                int trim = Math.Max(0, AudioPacketPadding.Read(padding).Samples);
+                ticks = checked(ticks - (long)trim * (packet.TimeBase.Denominator / rate));
+                if (ticks < 0) { throw new InvalidDataException("Audio padding exceeds the last packet duration."); }
             }
+            MediaTimestamp end = new(checked(packet.Value + ticks), packet.TimeBase);
             if ((first as IContainerPresentationReader)?.GetPresentationRange(number, token) is MediaTimeRange edits)
             {
                 if (edits.Start.CompareTo(start) > 0) { start = edits.Start; }

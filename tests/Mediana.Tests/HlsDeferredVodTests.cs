@@ -227,7 +227,7 @@ namespace Mediana.Tests
                 HlsVodPlan full = await HlsVodPlanner.CreateAsync(reader, allocator, options);
                 Assert.True(full.CopiesVideo);
                 Assert.False(full.CopiesAudio);
-                Assert.Equal(full.AudioEncoding!.Presentation.Start, deferred.AudioEncoding!.Presentation.Start);
+                Assert.Equal(full.AudioEncoding!.Presentation, deferred.AudioEncoding!.Presentation);
                 foreach (int number in new[] { 2, 3, 1, 0 })
                 {
                     using MemoryStream expected = new();
@@ -240,11 +240,11 @@ namespace Mediana.Tests
             Assert.Equal(0, allocator.AllocatedBytes);
         }
 
-        private static byte[] Mp3Burst(byte[] audio, int first)
+        private static byte[] Mp3Burst(byte[] audio, int first, int count, int offset = 0)
         {
             const int frameBytes = 384;
             const int frameMilliseconds = 24;
-            return Enumerable.Range(0, 20).SelectMany(i => Block(track: 2, timestamp: (short)(i * frameMilliseconds),
+            return Enumerable.Range(0, count).SelectMany(i => Block(track: 2, timestamp: (short)(offset + i * frameMilliseconds),
                 payload: audio.AsSpan((first + i) * frameBytes, frameBytes).ToArray())).ToArray();
         }
 
@@ -281,8 +281,9 @@ namespace Mediana.Tests
                     : Block(payload: picture);
                 byte[] sound = sparseMp3 is null ? [] : i switch
                 {
-                    2 => Mp3Burst(sparseMp3, 0),
-                    16 => Mp3Burst(sparseMp3, 20),
+                    2 => Mp3Burst(sparseMp3, 0, 16),
+                    9 => Mp3Burst(sparseMp3, 16, 4, 16 * 24 - 7000),
+                    16 => Mp3Burst(sparseMp3, 20, 20),
                     _ => []
                 };
                 byte[] cluster = Cluster(Unsigned(0xE7, ticks), block, sound, Field(0xEC, new byte[2048]));

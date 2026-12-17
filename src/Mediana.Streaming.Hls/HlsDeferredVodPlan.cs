@@ -169,23 +169,16 @@ namespace Mediana.Streaming.Hls
             Enter(number);
             try
             {
-                int opening = cuts[number];
-                int? videoPackets = null;
+                HlsCueRange range = new(cuts[number], cuts[number + 1], index.Count);
                 while (true)
                 {
                     token.ThrowIfCancellationRequested();
-                    await using ContainerCueWindow packets = await index.OpenWindowAsync(opening, cuts[number + 1], token)
+                    await using ContainerCueWindow packets = await index.OpenWindowAsync(range.Opening, range.End, token)
                         .ConfigureAwait(false);
-                    videoPackets ??= packets.VideoPacketCount;
-                    HlsCueSelection selected = new(packets, Windows[number], presentation, number == Windows.Count - 1,
-                        videoPackets.Value);
+                    HlsCueSelection selected = range.Select(packets, Windows[number], presentation);
                     HlsVodPlan plan = await HlsVodPlanner.ResolveAsync(selected, allocator, options, token, inspectSize)
                         .ConfigureAwait(false);
-                    if (prepareAudio && opening > 0 && plan.NeedsEarlierAudio(token))
-                    {
-                        opening = Math.Max(0, opening - (cuts[number] - opening + 1));
-                        continue;
-                    }
+                    if (prepareAudio && plan.ExtendAudioWindow(range, token)) { continue; }
                     codecs ??= plan.Codecs;
                     bounds[number] = plan.Segments[0].Size;
                     return await operation(plan).ConfigureAwait(false);

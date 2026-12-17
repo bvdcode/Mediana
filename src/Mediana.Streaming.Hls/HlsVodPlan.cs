@@ -64,8 +64,9 @@ namespace Mediana.Streaming.Hls
             token.ThrowIfCancellationRequested();
             return ValueTask.FromResult(Codecs);
         }
-        internal bool NeedsEarlierAudio(CancellationToken token) =>
-            encodedAudio?.NeedsEarlierPackets(reader, Segments[0].Video, token) == true;
+
+        internal bool ExtendAudioWindow(HlsCueRange range, CancellationToken token) =>
+            encodedAudio?.ExtendWindow(reader, Segments[0].Video, range, token) == true;
 
         private bool ContinuousCopy => CopiesVideo && encodedAudio is null;
 
