@@ -25,8 +25,8 @@ namespace Mediana.Tests
                 TimeBase clock = new(1, 48000);
                 MediaTimeRange presentation = new(new(0, clock), index.End.Rescale(clock, TimestampRounding.NearestEven));
                 AudioFormat pcm = new(48000, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, "front-center");
-                HlsDeferredVodPlan video = HlsVodPlanner.CreateDeferred(index, allocator);
-                HlsDeferredVodPlan copy = HlsVodPlanner.CreateDeferred(index, allocator, new() { AudioStreamIndex = 1 });
+                HlsDeferredVodPlan video = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
+                HlsDeferredVodPlan copy = await HlsVodPlanner.CreateDeferredAsync(index, allocator, new() { AudioStreamIndex = 1 });
                 HlsDeferredVodPlan low = Encode(64000, HlsTrackMode.Encode);
                 HlsDeferredVodPlan high = Encode(128000, HlsTrackMode.Automatic);
                 Assert.True(copy.EstimateMaximumSizeFromCues() > video.EstimateMaximumSizeFromCues());

@@ -26,7 +26,7 @@ namespace Mediana.Tests
             await using (IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0))
             {
                 Assert.Equal(24, index.Count);
-                HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator);
+                HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
                 Assert.Equal(4, plan.Windows.Count);
                 Assert.Contains("#EXT-X-TARGETDURATION:6", plan.CreateMediaPlaylist(i => $"{i}.ts"));
                 Assert.DoesNotContain(source.Reads, read => read.Offset > video.Length / 4 && read.Offset < video.Length * 3 / 4);
@@ -63,7 +63,7 @@ namespace Mediana.Tests
             await using ReadOnlyMemoryByteSource source = new(await VideoAsync(allocator, badCut: true));
             await using (IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0))
             {
-                HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator);
+                HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
                 using MemoryStream stream = new();
                 await Assert.ThrowsAsync<InvalidDataException>(() => plan.WriteSegmentAsync(1, stream).AsTask());
                 Assert.Equal(0, stream.Length);
@@ -77,7 +77,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
             await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, largeCluster: 12));
             await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
-            HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator, new()
+            HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator, new()
             {
                 Transport = new() { MaximumOutputBytes = 188 }
             });
@@ -96,7 +96,7 @@ namespace Mediana.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => plan.EstimateSizeFromCues(plan.Windows.Count));
             Assert.ThrowsAny<OperationCanceledException>(() => plan.EstimateMaximumSizeFromCues(new(true)));
             Assert.Empty(source.Reads);
-            HlsDeferredVodPlan unrestricted = HlsVodPlanner.CreateDeferred(index, allocator);
+            HlsDeferredVodPlan unrestricted = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
             HlsMediaSegment written = await unrestricted.WriteSegmentAsync(2, Stream.Null);
             Assert.InRange(written.ByteLength, 65536, maximum);
             using MemoryStream destination = new();
@@ -110,7 +110,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
             await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, declareDuration: false));
             await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
-            HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator);
+            HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
             source.Reads.Clear();
             Assert.Null(plan.EstimateMaximumSizeFromCues());
             Assert.All(plan.EstimateSizesFromCues(), estimate =>

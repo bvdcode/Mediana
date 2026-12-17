@@ -22,6 +22,8 @@ namespace Mediana.Streaming.Hls
         public bool RequireAac { get; init; }
         public HlsAvcEncoding? VideoEncoding { get; init; }
         public HlsAacEncoding? AudioEncoding { get; init; }
+        /// <summary>Resolve PCM format and timing from the selected track when AAC conversion is needed.</summary>
+        public HlsAacPreparation? AacPreparation { get; init; }
         public MediaOpenOptions Input { get; init; } = new();
 
         internal void Validate()
@@ -31,6 +33,15 @@ namespace Mediana.Streaming.Hls
             ArgumentNullException.ThrowIfNull(Input);
             Planning.Validate();
             Input.Validate();
+            if (AacPreparation is not null)
+            {
+                ArgumentNullException.ThrowIfNull(AacPreparation.Engine);
+                ArgumentNullException.ThrowIfNull(AacPreparation.Encoder);
+                if (AudioEncoding is not null || !AudioStreamIndex.HasValue)
+                {
+                    throw new ArgumentException("Automatic AAC preparation requires an audio stream index and no explicit audio encoding.");
+                }
+            }
             if (!Enum.IsDefined(VideoMode)) { throw new ArgumentOutOfRangeException(nameof(VideoMode)); }
             if (!Enum.IsDefined(AudioMode)) { throw new ArgumentOutOfRangeException(nameof(AudioMode)); }
             if (MaximumSegmentDuration is MediaDuration maximum)

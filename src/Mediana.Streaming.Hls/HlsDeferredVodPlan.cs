@@ -69,6 +69,8 @@ namespace Mediana.Streaming.Hls
         }
 
         public IReadOnlyList<HlsVideoWindow> Windows { get; }
+        public HlsAacEncoding? AudioEncoding => HlsVodPlanner.ResolveAudio(HlsVodPlanner.SelectAudio(index.Streams, options),
+            allocator, options, out _, declarationsOnly: true);
 
         /// <summary>Uses declared cue times. Each independent request restarts its transport counters.</summary>
         public string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>

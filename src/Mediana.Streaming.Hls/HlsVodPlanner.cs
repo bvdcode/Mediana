@@ -44,6 +44,31 @@ namespace Mediana.Streaming.Hls
         public static HlsDeferredVodPlan CreateDeferred(IContainerCueIndex index, MediaBufferAllocator allocator,
             HlsVodOptions? options = null, CancellationToken cancellationToken = default)
         {
+            options = ValidateDeferred(index, allocator, options, cancellationToken);
+            if (NeedsPreparation(index.Streams, allocator, options, true))
+            {
+                throw new ArgumentException("Use CreateDeferredAsync to probe the selected audio decoder.", nameof(options));
+            }
+            return new(index, allocator, options, cancellationToken);
+        }
+
+        /// <summary>Plan AVC copy, resolving the selected audio decoder only if AAC conversion is needed.</summary>
+        public static async ValueTask<HlsDeferredVodPlan> CreateDeferredAsync(IContainerCueIndex index, MediaBufferAllocator allocator,
+            HlsVodOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            options = ValidateDeferred(index, allocator, options, cancellationToken);
+            if (NeedsPreparation(index.Streams, allocator, options, true))
+            {
+                HlsAacEncoding encoding = await HlsAudioProbe.PrepareAsync(index, allocator, options, cancellationToken)
+                    .ConfigureAwait(false);
+                options = Prepared(options, encoding);
+            }
+            return new(index, allocator, options, cancellationToken);
+        }
+
+        private static HlsVodOptions ValidateDeferred(IContainerCueIndex index, MediaBufferAllocator allocator,
+            HlsVodOptions? options, CancellationToken cancellationToken)
+        {
             ArgumentNullException.ThrowIfNull(index);
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new() { VideoStreamIndex = index.VideoStreamIndex };
@@ -57,7 +82,7 @@ namespace Mediana.Streaming.Hls
             {
                 throw new NotSupportedException(reason);
             }
-            return new(index, allocator, options with { VideoMode = HlsTrackMode.Copy }, cancellationToken);
+            return options with { VideoMode = HlsTrackMode.Copy };
         }
 
         internal static ValueTask<HlsVodPlan> ResolveAsync(HlsCueSelection selection, MediaBufferAllocator allocator,
@@ -74,6 +99,12 @@ namespace Mediana.Streaming.Hls
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
             EncodedStreamInfo video = Select(reader.Streams, options.VideoStreamIndex, MediaKind.Video);
+            if (NeedsPreparation(reader.Streams, allocator, options, false))
+            {
+                HlsAacEncoding encoding = await HlsAudioProbe.PrepareAsync(reader, reader, allocator, options, cancellationToken)
+                    .ConfigureAwait(false);
+                options = Prepared(options, encoding);
+            }
             EncodedStreamInfo? audio = SelectAudio(reader.Streams, options);
             string? videoReason = VideoRestriction(video, allocator, options);
             if (ShouldCopy(options.VideoMode, videoReason))
@@ -237,10 +268,21 @@ namespace Mediana.Streaming.Hls
             return MpegTsWriter.GetUnsupportedReason(video, allocator, options.Transport);
         }
 
+        private static bool NeedsPreparation(IReadOnlyList<EncodedStreamInfo> streams, MediaBufferAllocator allocator,
+            HlsVodOptions options, bool declarationsOnly) =>
+            options.AacPreparation is not null && !ShouldCopy(options.AudioMode,
+                AudioRestriction(SelectAudio(streams, options)!, allocator, options, declarationsOnly));
+
+        private static HlsVodOptions Prepared(HlsVodOptions options, HlsAacEncoding encoding) =>
+            options with { AacPreparation = null, AudioEncoding = encoding, RequireAac = true };
+
         private static string? AudioRestriction(EncodedStreamInfo audio, MediaBufferAllocator allocator, HlsVodOptions options,
             bool declarationsOnly)
         {
-            if (options.RequireAac && audio.CodecId != "aac") { return "The rendition requires AAC."; }
+            if ((options.RequireAac || options.AacPreparation is not null) && audio.CodecId != AacConfiguration.CodecId)
+            {
+                return "The rendition requires AAC.";
+            }
             if (options.AudioEncoding is HlsAacEncoding settings &&
                 (settings.FillGapsWithSilence || settings.Channels is int channels && channels != settings.InputFormat.Channels.Count))
             {

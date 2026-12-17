@@ -50,6 +50,7 @@ namespace Mediana.Streaming.Hls
         public string? AudioCopyRestriction { get; }
         public bool CopiesVideo => Segments[0].VideoPackets.HasValue;
         public bool CopiesAudio => audio is not null && encodedAudio is null;
+        public HlsAacEncoding? AudioEncoding => encodedAudio is null ? null : options.AudioEncoding;
         public bool IndependentSegments => audio is null;
         public string Codecs { get; }
         public long TargetDurationSeconds { get; }
