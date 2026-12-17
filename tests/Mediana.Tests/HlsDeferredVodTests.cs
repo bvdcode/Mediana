@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs.Mp3;
 using Mediana.Containers;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
@@ -18,6 +19,48 @@ namespace Mediana.Tests
     public class HlsDeferredVodTests
     {
         [Fact]
+        public async Task BothSchedulesMeasureActualTransportRatesAcrossOutOfOrderWritesAndRetries()
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, largeCluster: 12));
+            await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
+            await using MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator);
+            HlsDeferredVodPlan deferred = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
+            HlsVodPlan full = await HlsVodPlanner.CreateAsync(reader, allocator);
+            foreach (HlsVodSchedule plan in new HlsVodSchedule[] { full, deferred })
+            {
+                source.Reads.Clear();
+                HlsVodBandwidth estimated = plan.CalculateBandwidth();
+                Assert.False(estimated.IsExact);
+                Assert.True(estimated.Peak > estimated.Average);
+                Assert.Empty(source.Reads);
+                string master = await plan.CreateMasterPlaylistAsync("media.m3u8");
+                estimated = plan.CalculateBandwidth();
+                Assert.Contains($"BANDWIDTH={estimated.Peak},AVERAGE-BANDWIDTH={estimated.Average}", master);
+                long[] lengths = new long[plan.SegmentCount];
+                foreach (int number in new[] { 2, 2, 0, 3, 1 })
+                {
+                    using MemoryStream bytes = new();
+                    await plan.WriteSegmentAsync(number, bytes);
+                    lengths[number] = bytes.Length;
+                    Assert.Equal(lengths.Count(size => size != 0), plan.CalculateBandwidth().MeasuredSegments);
+                }
+                source.Reads.Clear();
+                HlsVodBandwidth actual = await plan.EstimateBandwidthAsync();
+                Assert.True(actual.IsExact);
+                Assert.Equal((lengths.Max() * 8 + 5) / 6, actual.Peak);
+                Assert.Equal((lengths.Sum() * 8 + 23) / 24, actual.Average);
+                Assert.True((await plan.CheckSegmentSizesAsync(lengths.Max())).GuaranteesFit);
+                HlsSegmentSizeCheck excess = await plan.CheckSegmentSizesAsync(lengths.Max() - 1);
+                Assert.Equal(HlsSegmentSizeStatus.MeasuredExcess, excess.Status);
+                Assert.Equal(2, excess.SegmentNumber);
+                Assert.Contains($"BANDWIDTH={actual.Peak},AVERAGE-BANDWIDTH={actual.Average}",
+                    await plan.CreateMasterPlaylistAsync("media.m3u8"));
+                Assert.Empty(source.Reads);
+            }
+        }
+
+        [Fact]
         public async Task SeekHeadSkipsMiddleClustersAndOnlyRequestedCuesAreMaterialized()
         {
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
@@ -26,7 +69,7 @@ namespace Mediana.Tests
             await using (IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0))
             {
                 Assert.Equal(24, index.Count);
-                HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator);
+                HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
                 Assert.Equal(4, plan.Windows.Count);
                 Assert.Contains("#EXT-X-TARGETDURATION:6", plan.CreateMediaPlaylist(i => $"{i}.ts"));
                 Assert.DoesNotContain(source.Reads, read => read.Offset > video.Length / 4 && read.Offset < video.Length * 3 / 4);
@@ -63,8 +106,12 @@ namespace Mediana.Tests
             await using ReadOnlyMemoryByteSource source = new(await VideoAsync(allocator, badCut: true));
             await using (IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0))
             {
-                HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator);
+                HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
                 using MemoryStream stream = new();
+                HlsSegmentSizeCheck check = await plan.CheckSegmentSizesAsync(long.MaxValue, verifyAll: true);
+                Assert.Equal(HlsSegmentSizeStatus.InvalidSegment, check.Status);
+                Assert.Equal(0, check.SegmentNumber);
+                Assert.NotEmpty(check.Reason!);
                 await Assert.ThrowsAsync<InvalidDataException>(() => plan.WriteSegmentAsync(1, stream).AsTask());
                 Assert.Equal(0, stream.Length);
             }
@@ -77,7 +124,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
             await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, largeCluster: 12));
             await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
-            HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator, new()
+            HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator, new()
             {
                 Transport = new() { MaximumOutputBytes = 188 }
             });
@@ -96,7 +143,29 @@ namespace Mediana.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => plan.EstimateSizeFromCues(plan.Windows.Count));
             Assert.ThrowsAny<OperationCanceledException>(() => plan.EstimateMaximumSizeFromCues(new(true)));
             Assert.Empty(source.Reads);
-            HlsDeferredVodPlan unrestricted = HlsVodPlanner.CreateDeferred(index, allocator);
+            HlsSegmentSizeCheck configured = await plan.CheckSegmentSizesAsync(long.MaxValue);
+            Assert.Equal(188, configured.MaximumBytes);
+            Assert.Equal(HlsSegmentSizeStatus.BoundExceedsLimit, configured.Status);
+            Assert.Equal(0, configured.SegmentNumber);
+            HlsDeferredVodPlan unrestricted = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
+            long threshold = estimates.Where(item => item.Number != 2).Max(item => item.EstimatedMaximumBytes!.Value);
+            HlsSegmentSizeCheck problem = await unrestricted.CheckSegmentSizesAsync(threshold);
+            Assert.Equal(HlsSegmentSizeStatus.BoundExceedsLimit, problem.Status);
+            Assert.Equal(2, problem.SegmentNumber);
+            Assert.Equal(2, problem.OpenedWindows);
+            Assert.Equal(1, problem.EstimatedSegments);
+            Assert.True(problem.SegmentBytes > threshold);
+            Assert.NotEmpty(problem.Reason!);
+            source.Reads.Clear();
+            HlsSegmentSizeCheck probable = await unrestricted.CheckSegmentSizesAsync(maximum);
+            Assert.Equal(HlsSegmentSizeStatus.Estimated, probable.Status);
+            Assert.False(probable.GuaranteesFit);
+            Assert.Equal(2, probable.VerifiedSegments);
+            Assert.Equal(2, probable.EstimatedSegments);
+            Assert.Empty(source.Reads);
+            HlsSegmentSizeCheck verified = await unrestricted.CheckSegmentSizesAsync(maximum, verifyAll: true);
+            Assert.True(verified.GuaranteesFit);
+            Assert.Equal(2, verified.OpenedWindows);
             HlsMediaSegment written = await unrestricted.WriteSegmentAsync(2, Stream.Null);
             Assert.InRange(written.ByteLength, 65536, maximum);
             using MemoryStream destination = new();
@@ -104,13 +173,16 @@ namespace Mediana.Tests
             Assert.Equal(0, destination.Length);
         }
 
-        [Fact]
-        public async Task MissingVideoCadenceFlagsEveryIntervalForPacketInspection()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task MissingVideoCadenceFlagsEveryIntervalForPacketInspection(bool finalDuration)
         {
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
-            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, declareDuration: false));
+            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, declareDuration: false,
+                finalDuration: finalDuration));
             await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
-            HlsDeferredVodPlan plan = HlsVodPlanner.CreateDeferred(index, allocator);
+            HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
             source.Reads.Clear();
             Assert.Null(plan.EstimateMaximumSizeFromCues());
             Assert.All(plan.EstimateSizesFromCues(), estimate =>
@@ -120,10 +192,64 @@ namespace Mediana.Tests
                 Assert.True(estimate.MayExceed(long.MaxValue));
             });
             Assert.Empty(source.Reads);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                plan.CheckSegmentSizesAsync(long.MaxValue, cancellationToken: new(true)).AsTask());
+            HlsSegmentSizeCheck limited = await plan.CheckSegmentSizesAsync(long.MaxValue, maximumPacketWindows: 1);
+            Assert.Equal(HlsSegmentSizeStatus.InspectionLimitReached, limited.Status);
+            Assert.Equal(1, limited.SegmentNumber);
+            HlsSegmentSizeCheck all = await plan.CheckSegmentSizesAsync(long.MaxValue);
+            Assert.Equal(plan.SegmentCount - 1, all.OpenedWindows);
+            if (finalDuration)
+            {
+                Assert.True(all.GuaranteesFit, all.Reason);
+                Assert.False(plan.CalculateBandwidth().IsExact);
+            }
+            else
+            {
+                Assert.Equal(HlsSegmentSizeStatus.InvalidSegment, all.Status);
+                Assert.Equal(plan.SegmentCount - 1, all.SegmentNumber);
+                Assert.NotEmpty(all.Reason!);
+            }
+        }
+
+        [Fact]
+        public async Task DeferredAacMatchesIndexedWritesAcrossEmptyWindowsAndDependentMp3Restart()
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            byte[] audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp3", "crc-48000-2.mp3"));
+            await using ReadOnlyMemoryByteSource source = new(await VideoAsync(allocator, sparseMp3: audio));
+            MediaEngine engine = new MediaEngineBuilder().AddAudioDecoder(new Mp3DecoderFactory()).Build();
+            HlsVodOptions options = new() { AudioStreamIndex = 1, AacPreparation = new(engine) };
+            await using (IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0))
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator))
+            {
+                HlsDeferredVodPlan deferred = await HlsVodPlanner.CreateDeferredAsync(index, allocator, options);
+                HlsVodPlan full = await HlsVodPlanner.CreateAsync(reader, allocator, options);
+                Assert.True(full.CopiesVideo);
+                Assert.False(full.CopiesAudio);
+                Assert.Equal(full.AudioEncoding!.Presentation, deferred.AudioEncoding!.Presentation);
+                foreach (int number in new[] { 2, 3, 1, 0 })
+                {
+                    using MemoryStream expected = new();
+                    using MemoryStream actual = new();
+                    await full.WriteSegmentAsync(number, expected);
+                    await deferred.WriteSegmentAsync(number, actual);
+                    Assert.Equal(expected.ToArray(), actual.ToArray());
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static byte[] Mp3Burst(byte[] audio, int first, int count, int offset = 0)
+        {
+            const int frameBytes = 384;
+            const int frameMilliseconds = 24;
+            return Enumerable.Range(0, count).SelectMany(i => Block(track: 2, timestamp: (short)(offset + i * frameMilliseconds),
+                payload: audio.AsSpan((first + i) * frameBytes, frameBytes).ToArray())).ToArray();
         }
 
         private static async Task<byte[]> VideoAsync(MediaBufferAllocator allocator, bool badCut = false,
-            ulong? largeCluster = null, bool declareDuration = true)
+            ulong? largeCluster = null, bool declareDuration = true, bool finalDuration = false, byte[]? sparseMp3 = null)
         {
             await using ReadOnlyMemoryByteSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
             await using Mp4Reader mp4 = await Mp4Reader.OpenAsync(source, allocator);
@@ -133,6 +259,7 @@ namespace Mediana.Tests
                 .. Field(0x86, "V_MPEG4/ISO/AVC"u8), .. Field(0x63A2, mp4.Streams[0].Configuration.Span),
                 .. declareDuration ? Unsigned(0x23E383, 1000000000) : Array.Empty<byte>(),
                 .. Field(0xE0, [.. Unsigned(0xB0, 64), .. Unsigned(0xBA, 48)])]);
+            if (sparseMp3 is not null) { track = [.. track, .. MpegTrack(2, "A_MPEG/L3"u8, 48000, 2)]; }
             List<byte[]> parts = [SeekHead(0), info, Field(0x1654AE6B, track)];
             ulong offset = (ulong)parts.Sum(part => part.Length);
             List<byte> cues = [];
@@ -149,7 +276,17 @@ namespace Mediana.Tests
                     // One 64 KiB length-prefixed AVC filler NAL in the selected picture.
                     picture = [.. picture, 0, 1, 0, 0, 0x0C, .. Enumerable.Repeat((byte)0xFF, 65534), 0x80];
                 }
-                byte[] cluster = Cluster(Unsigned(0xE7, ticks), Block(payload: picture), Field(0xEC, new byte[2048]));
+                byte[] block = finalDuration && i == 23
+                    ? Field(0xA0, [.. Block(0xA1, flags: 0, payload: picture), .. Unsigned(0x9B, 1000)])
+                    : Block(payload: picture);
+                byte[] sound = sparseMp3 is null ? [] : i switch
+                {
+                    2 => Mp3Burst(sparseMp3, 0, 16),
+                    9 => Mp3Burst(sparseMp3, 16, 4, 16 * 24 - 7000),
+                    16 => Mp3Burst(sparseMp3, 20, 20),
+                    _ => []
+                };
+                byte[] cluster = Cluster(Unsigned(0xE7, ticks), block, sound, Field(0xEC, new byte[2048]));
                 parts.Add(cluster);
                 offset += (ulong)cluster.Length;
             }

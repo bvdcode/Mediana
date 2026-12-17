@@ -17,6 +17,10 @@ namespace Mediana.Tests
         public static MatroskaTrack Track(ulong number = 1) => new(number, number + 16, 2, "A_AAC",
             new(true, true, false, true), new(1, null, 0, 0), new(null, "eng", null), null, null, null, null, null);
 
+        public static byte[] MpegTrack(ulong number, ReadOnlySpan<byte> codec, int sampleRate, int channels) =>
+            Field(0xAE, [.. Unsigned(0xD7, number), .. Unsigned(0x73C5, number + 16), .. Unsigned(0x83, 2),
+                .. Field(0x86, codec), .. Field(0xE1, [.. Float(0xB5, sampleRate), .. Unsigned(0x9F, (ulong)channels)])]);
+
         public static byte[] Signed(uint id, long value)
         {
             byte[] bytes = new byte[8];

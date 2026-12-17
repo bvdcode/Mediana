@@ -52,25 +52,8 @@ namespace Mediana.Tests
         [Fact]
         public async Task IndexedHlsPreservesLacedLayerTwoPacketsAcrossOutOfOrderRequests()
         {
-            byte[] audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp2", "joint.mp2"));
-            Mp2FrameHeader header = Mp2FrameHeader.Read(audio);
-            Assert.Equal(48000, header.SampleRate);
-            byte[] pair = audio[..(2 * header.FrameBytes)];
             MediaBufferAllocator allocator = new(8 * 1024 * 1024);
-            byte[] input;
-            await using (ReadOnlyMemoryByteSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4")))
-            await using (Mp4Reader mp4 = await Mp4Reader.OpenAsync(source, allocator))
-            {
-                using MediaPacket idr = await mp4.ReadPacketAtAsync(0, 0);
-                byte[] video = Field(0xAE, [.. Unsigned(0xD7, 1), .. Unsigned(0x73C5, 17), .. Unsigned(0x83, 1),
-                    .. Field(0x86, "V_MPEG4/ISO/AVC"u8), .. Field(0x63A2, mp4.Streams[0].Configuration.Span),
-                    .. Unsigned(0x23E383, 48000000), .. Field(0xE0, [.. Unsigned(0xB0, 64), .. Unsigned(0xBA, 48)])]);
-                byte[] sound = MpegTrack(2, "A_MPEG/L2"u8, header.SampleRate, header.ChannelCount);
-                byte[] picture = Block(payload: idr.Data.ToArray());
-                byte[] lace = Block(track: 2, flags: 0x84, payload: [1, .. pair]);
-                input = Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, [.. video, .. sound]),
-                    Cluster(Unsigned(0xE7, 0), picture, lace), Cluster(Unsigned(0xE7, 48), picture, lace));
-            }
+            (byte[] input, byte[] pair) = await VideoWithAudioAsync(allocator, copy: true);
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new MpegTsReaderFactory()).Build();
             await using ReadOnlyMemoryByteSource bytes = new(input);
             await using (MatroskaReader reader = await MatroskaReader.OpenAsync(bytes, allocator))
@@ -82,7 +65,7 @@ namespace Mediana.Tests
                 });
                 Assert.Equal(2, plan.Segments.Count);
                 Assert.True(plan.CopiesAudio);
-                Assert.Contains("mp4a.6B", plan.CreateMasterPlaylist("video.m3u8"));
+                Assert.Contains("mp4a.6B", await plan.CreateMasterPlaylistAsync("video.m3u8"));
                 foreach (int number in new[] { 1, 0, 1 })
                 {
                     using MemoryStream output = new();
@@ -103,6 +86,65 @@ namespace Mediana.Tests
                 }
             }
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task RegisteredDecoderPreservesOffsetGapAndShortFinalPacketWhenPreparingAac()
+        {
+            MediaBufferAllocator allocator = new(8 * 1024 * 1024);
+            (byte[] input, _) = await VideoWithAudioAsync(allocator, copy: false);
+            MediaEngine engine = new MediaEngineBuilder().AddAudioDecoder(new Mp2DecoderFactory()).Build();
+            await using ReadOnlyMemoryByteSource bytes = new(input);
+            await using (MatroskaReader reader = await MatroskaReader.OpenAsync(bytes, allocator))
+            {
+                HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, new()
+                {
+                    AudioStreamIndex = 1,
+                    AacPreparation = new(engine),
+                    Planning = new() { TargetDuration = new(48, new(1, 1000)) }
+                });
+                Assert.Equal(2, plan.Segments.Count);
+                Assert.True(plan.CopiesVideo);
+                Assert.False(plan.CopiesAudio);
+                HlsAacEncoding encoding = Assert.IsType<HlsAacEncoding>(plan.AudioEncoding);
+                Assert.Equal(new MediaTimestamp(10, new(1, 1000)), encoding.Presentation.Start);
+                Assert.Equal(new MediaTimestamp(64, new(1, 1000)), encoding.Presentation.End);
+                Assert.Contains("mp4a.40.2", plan.Codecs);
+                foreach (int number in new[] { 1, 0, 1 })
+                {
+                    HlsMediaSegment converted = await plan.WriteSegmentAsync(number, Stream.Null);
+                    Assert.True(plan.Segments[number].Size.MaximumBytes >= converted.ByteLength);
+                }
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static async Task<(byte[] Input, byte[] Pair)> VideoWithAudioAsync(MediaBufferAllocator allocator, bool copy)
+        {
+            byte[] audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp2", "joint.mp2"));
+            Mp2FrameHeader header = Mp2FrameHeader.Read(audio);
+            Assert.Equal(48000, header.SampleRate);
+            byte[] pair = audio[..(2 * header.FrameBytes)];
+            await using (ReadOnlyMemoryByteSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4")))
+            await using (Mp4Reader mp4 = await Mp4Reader.OpenAsync(source, allocator))
+            {
+                using MediaPacket idr = await mp4.ReadPacketAtAsync(0, 0);
+                byte[] video = Field(0xAE, [.. Unsigned(0xD7, 1), .. Unsigned(0x73C5, 17), .. Unsigned(0x83, 1),
+                    .. Field(0x86, "V_MPEG4/ISO/AVC"u8), .. Field(0x63A2, mp4.Streams[0].Configuration.Span),
+                    .. Unsigned(0x23E383, 48000000), .. Field(0xE0, [.. Unsigned(0xB0, 64), .. Unsigned(0xBA, 48)])]);
+                byte[] sound = MpegTrack(2, "A_MPEG/L2"u8, header.SampleRate, header.ChannelCount);
+                byte[] picture = Block(payload: idr.Data.ToArray());
+                byte[] lace = Block(track: 2, flags: 0x84, payload: [1, .. pair]);
+                byte[] tail = Field(0xA0, [.. Block(0xA1, track: 2, flags: 0, payload: audio[..header.FrameBytes]),
+                    .. Unsigned(0x9B, 4)]);
+                byte[] input = copy
+                    ? Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, [.. video, .. sound]),
+                        Cluster(Unsigned(0xE7, 0), picture, lace), Cluster(Unsigned(0xE7, 48), picture, lace))
+                    : Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, [.. video, .. sound]),
+                        Cluster(Unsigned(0xE7, 0), picture), Cluster(Unsigned(0xE7, 10), Block(track: 2, payload: audio[..header.FrameBytes])),
+                        Cluster(Unsigned(0xE7, 48), picture), Cluster(Unsigned(0xE7, 60), tail));
+                return (input, pair);
+            }
         }
 
         [Fact]
@@ -209,9 +251,5 @@ namespace Mediana.Tests
             await Assert.ThrowsAsync<MediaMemoryLimitException>(async () => await MatroskaSequentialReader.OpenAsync(source, small));
             Assert.Equal(0, small.AllocatedBytes);
         }
-
-        private static byte[] MpegTrack(ulong number, ReadOnlySpan<byte> codec, int sampleRate, int channels) =>
-            Field(0xAE, [.. Unsigned(0xD7, number), .. Unsigned(0x73C5, number + 16), .. Unsigned(0x83, 2),
-                .. Field(0x86, codec), .. Field(0xE1, [.. Float(0xB5, sampleRate), .. Unsigned(0x9F, (ulong)channels)])]);
     }
 }

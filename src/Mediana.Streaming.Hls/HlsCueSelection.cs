@@ -6,5 +6,6 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Streaming.Hls
 {
-    internal record HlsCueSelection(ContainerCueWindow Packets, HlsVideoWindow Window, MediaTimeRange Presentation, bool Last);
+    internal record HlsCueSelection(ContainerCueWindow Packets, HlsVideoWindow Window, MediaTimeRange Presentation,
+        bool Last, int FirstVideoPacket, int VideoPacketCount);
 }

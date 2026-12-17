@@ -117,7 +117,7 @@ namespace Mediana.Containers.Matroska
             await builder.ReadClustersAsync(segments, document.Segment with { EndOffset = end }, start, cancellationToken)
                 .ConfigureAwait(false);
             MatroskaReader reader = MatroskaReader.CreateIndexed(source, allocator, options, document,
-                builder.Complete(cancellationToken), configurations, cancellationToken);
+                builder.Complete(cancellationToken, partialWindow: true), configurations, cancellationToken);
             bool transferred = false;
             try
             {

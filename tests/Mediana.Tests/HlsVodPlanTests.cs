@@ -118,9 +118,9 @@ namespace Mediana.Tests
                 Assert.Equal(!audio.HasValue, playlist.Contains("#EXT-X-INDEPENDENT-SEGMENTS", StringComparison.Ordinal));
                 Assert.DoesNotContain("#EXT-X-DISCONTINUITY", playlist);
                 Assert.Contains("segment/0.ts?key=one", playlist);
-                string master = plan.CreateMasterPlaylist("q/main.m3u8");
+                string master = await plan.CreateMasterPlaylistAsync("q/main.m3u8");
                 Assert.Contains("BANDWIDTH=", master);
-                Assert.DoesNotContain("AVERAGE-BANDWIDTH=", master);
+                Assert.Contains("AVERAGE-BANDWIDTH=", master);
                 Assert.Contains(plan.Codecs, master);
                 Assert.Empty(source.Reads);
                 byte[]? last = null;
@@ -207,13 +207,15 @@ namespace Mediana.Tests
                 {
                     Assert.All(plan.Segments, item => Assert.Null(item.Size.MaximumBytes));
                     Assert.Throws<NotSupportedException>(() => plan.CreateMasterPlaylist("master.m3u8"));
+                    Assert.Contains("AVERAGE-BANDWIDTH=", await plan.CreateMasterPlaylistAsync("master.m3u8"));
+                    Assert.Equal(1, plan.CalculateBandwidth().MeasuredSegments);
                 }
                 else
                 {
                     Assert.All(plan.Segments, item => Assert.True(item.Size.MaximumBytes > 0));
-                    Assert.Contains("BANDWIDTH=", plan.CreateMasterPlaylist("master.m3u8"));
+                    Assert.Contains("BANDWIDTH=", await plan.CreateMasterPlaylistAsync("master.m3u8"));
                 }
-                Assert.Contains("BANDWIDTH=500000,AVERAGE-BANDWIDTH=400000", plan.CreateMasterPlaylist("vod.m3u8", 500000, 400000));
+                VerifyExplicitRates(plan);
                 Assert.Contains("#EXT-X-DISCONTINUITY", plan.CreateMediaPlaylist(i => $"{i}.ts"));
                 using MemoryStream first = new();
                 using MemoryStream again = new();
@@ -227,5 +229,8 @@ namespace Mediana.Tests
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
+
+        private static void VerifyExplicitRates(HlsVodPlan plan) =>
+            Assert.Contains("BANDWIDTH=500000,AVERAGE-BANDWIDTH=400000", plan.CreateMasterPlaylist("vod.m3u8", 500000, 400000));
     }
 }

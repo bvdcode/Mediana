@@ -58,27 +58,42 @@ Layer II or III frames. For example, keep AVC and convert MP3 to AAC when a play
 requires it.
 
 ```csharp
+MediaEngine decoders = new MediaEngineBuilder()
+    .AddAudioDecoder(new Mp2DecoderFactory())
+    .AddAudioDecoder(new Mp3DecoderFactory())
+    .Build();
 HlsVodOptions rendition = new()
 {
     VideoStreamIndex = videoIndex,
     AudioStreamIndex = audioIndex,
-    RequireAac = true,
-    AudioEncoding = new HlsAacEncoding(audioIndex, new Mp3DecoderFactory(),
-        inputPcmFormat, audibleRange, new() { BitRate = 128000 }),
-    Planning = new() { TargetDuration = new(4, new(1, 1)) }
+    VideoMode = HlsTrackMode.Copy,
+    AacPreparation = new(decoders) { Encoder = new() { BitRate = 128000 } },
+    Planning = new() { TargetDuration = new(6, new(1, 1)) }
 };
 HlsVodPlan plan = await HlsVodPlanner.CreateAsync(container, rendition, cancellationToken);
-string master = plan.CreateMasterPlaylist("mobile/index.m3u8", bandwidth: representativePeak,
-    averageBandwidth: representativeAverage, displayWidth: width, displayHeight: height);
+string master = await plan.CreateMasterPlaylistAsync("mobile/index.m3u8", cancellationToken);
 ```
+
+`AacPreparation` selects AAC output. In automatic mode a compatible AAC track
+passes through. Set `AudioMode = HlsTrackMode.Encode` and register its decoder
+to process an existing AAC track. For other audio formats, register the relevant
+decoder in the same engine. The plan resolves the factory, decodes the opening
+PCM frame and uses the last packet, its padding and any presentation edits to
+locate the audible interval on the sample grid. Inspect `plan.AudioEncoding` for
+the resolved settings. This property is null when audio is copied or absent.
+
+Encoded AAC fills gaps with silence by default. A delayed track keeps its
+offset relative to the video. The same sample clock spans the segments, including
+the final partial packet. Set `AacPreparation.FillGapsWithSilence = false` for
+a continuous source with its own presentation bounds. Use `AacPreparation.Channels`
+to request a channel conversion supported by the audio pipeline. When the caller
+already knows the decoder, PCM format and exact bounds, provide `AudioEncoding`
+instead of `AacPreparation`. Both paths require indexed restart or bounded preroll.
 
 `HlsAvcEncoding` takes a video decoder factory and the actual opening decoded
 format, including color and sample aspect ratio. Set `Preparation.MaximumWidth`
 and `MaximumHeight` to constrain a rendition. Set `Encoder` for H.264 rate and
 coding options. Video encoding requires restart inspection and a display transform.
-`HlsAacEncoding` takes a decoder, its PCM format and the sample-exact audible
-interval. Encoding needs restart or indexed bounded preroll. Channel conversion
-and explicit silence filling require encoding.
 
 ## Enforce segment limits
 
@@ -107,6 +122,45 @@ encoder output. The writer stops before exceeding the byte limit. Write to a
 temporary destination and publish it only on success. To require a proven fit
 before any work on a segment, check `Size.GuaranteesFit` first.
 
+## Check a byte limit across the plan
+
+`HlsVodPlan` and `HlsDeferredVodPlan` share the following operations through
+`HlsVodSchedule`. A proposed limit applies to this check only. Configure
+`Transport.MaximumOutputBytes` on the plan to enforce it during writing.
+When both limits are present, the smaller one applies to the check.
+
+```csharp
+HlsSegmentSizeCheck check = await plan.CheckSegmentSizesAsync(
+    maximumBytes: 8L * 1024 * 1024,
+    maximumPacketWindows: 8,
+    cancellationToken: cancellationToken);
+if (check.SegmentNumber is int number)
+{
+    Console.WriteLine($"Segment {number} — {check.Reason}");
+}
+```
+
+The check stops at the first problem in playlist order. Segment numbers start
+at zero. `SegmentBytes` is the measured size or packet bound when available.
+The check never encodes or muxes media.
+
+| Status | Meaning |
+|---|---|
+| `Verified` | Every segment has a measured size or an upper bound within the limit. Only this status sets `GuaranteesFit`. |
+| `Estimated` | Some intervals passed cue screening alone. |
+| `BoundExceedsLimit` | The upper bound is too high to prove the segment fits. Its actual size may be smaller. |
+| `MeasuredExcess` | A successful write exceeded the proposed limit. |
+| `Unknown` | No bound is available, for example before encoding video. |
+| `InvalidSegment` | The local packet index or the selected tracks failed validation. |
+| `InspectionLimitReached` | The next required packet window would exceed the requested inspection budget. |
+
+The full plan already has packet bounds. The deferred plan inspects segment
+zero and intervals with missing or oversized cue projections. It reuses previous
+bounds and measured sizes. `OpenedWindows` counts new packet windows for this
+call. Set `verifyAll: true` to require packet checks even for apparently safe
+intervals. This can read every segment. Omit `maximumPacketWindows` for an
+unlimited check or set it to zero to disallow new reads.
+
 ## Segments and manifests
 
 - Copy uses the same AVC boundary logic as `Mp4AvcSegmentPlan`. A segment begins
@@ -126,13 +180,36 @@ before any work on a segment, check `Size.GuaranteesFit` first.
 - `CreateVariant` returns a reference for `HlsMasterPlaylist.Create` with a
   caller-selected URI and optional display dimensions. Use aligned rendition
   boundaries and matching target durations for adaptive playback.
-- For indexed copy with known bounds, the default peak uses contiguous
-  [RFC 8216](https://www.rfc-editor.org/rfc/rfc8216#section-4.3.4.2) windows of
-  half to one-and-a-half target durations. It can overstate actual bandwidth.
-  For a presentation shorter than half a target, it uses the largest single
-  segment rate. Provide a representative complete TS peak in bits per second for
-  encoding or unknown bounds. Include all muxed tracks and overhead. The average
-  attribute appears only when supplied.
+
+## Calculate transport rates
+
+```csharp
+HlsVodBandwidth rates = await plan.EstimateBandwidthAsync(cancellationToken);
+HlsVariant variant = await plan.CreateVariantAsync("media.m3u8", width, height, cancellationToken);
+string master = HlsMasterPlaylist.Create([variant]);
+```
+
+Both schedules supply `BANDWIDTH` and `AVERAGE-BANDWIDTH` automatically.
+`Peak` is the highest rate over contiguous windows lasting half to one and a
+half times the playlist target duration, following [RFC 8216](https://www.rfc-editor.org/rfc/rfc8216#section-4.3.4.2).
+`Average` divides all transport bits by the total presentation duration.
+Both values include all multiplexed tracks and MPEG-TS overhead and round up
+to whole bits per second.
+
+`CalculateBandwidth()` reads no media. It uses measured lengths, then indexed
+bounds and finally cue projections. Where no projection exists it extrapolates
+from the measured duration and byte count. If no sample is available,
+`EstimateBandwidthAsync` can write the first segment to a counting sink. The
+asynchronous master and variant methods use this same policy. A deferred master
+may also open the first packet window to determine codecs.
+
+Each successful write replaces the estimate for its segment. Retries count
+once. Regenerate the master after the last write to use the final rates.
+`MeasuredSegments` shows progress. `IsExact` requires every output length and
+a valid peak window. If the entire presentation is shorter than half the target
+duration, `HasPeakWindow` is false and `Peak` uses the highest single-segment
+rate. Manual bandwidth overrides remain available.
+See [estimated and measured rates for 255 segments](performance/results/2026-12-17-hls-vod/README.md).
 
 ## Transport size
 
@@ -171,8 +248,9 @@ await using ReadAheadByteSource buffered = new(source, allocator,
     windowBytes: 64 * 1024, windowCount: 8);
 await using IContainerCueIndex cues = await MatroskaReader.OpenCueIndexAsync(
     buffered, allocator, videoIndex, cancellationToken: cancellationToken);
-HlsDeferredVodPlan deferred = HlsVodPlanner.CreateDeferred(cues, allocator,
-    rendition with { VideoMode = HlsTrackMode.Copy }, cancellationToken);
+HlsDeferredVodPlan deferred = await HlsVodPlanner.CreateDeferredAsync(
+    cues, allocator, rendition, cancellationToken);
+string master = await deferred.CreateMasterPlaylistAsync("index.m3u8", cancellationToken);
 string playlist = deferred.CreateMediaPlaylist(n => $"segments/{n}.ts");
 await deferred.WriteSegmentAsync(requestedNumber, destination, cancellationToken);
 ```
@@ -183,8 +261,14 @@ points and copy limits before writing, then releases the local packet index.
 The playlist marks transport resets with discontinuities. Cue times can differ
 from recovered packet cadence, changing the number of segments at a target
 boundary. `EstimateSizeAsync` resolves the selected window without muxing.
-`CreateMasterPlaylistAsync` uses a supplied peak bandwidth and resolves the first
-window. Serialize operations and keep the source and cue index open.
+Serialize operations and keep the source and cue index open.
+
+Automatic AAC preparation searches inward from each end for the first and
+last windows containing audio. A late start or early finish can cost more reads.
+A write extends its local index for late interleaved packets or missing decoder
+history, keeping the original video interval. A long gap can require multiple
+cue windows. The synchronous `CreateDeferred` is available for copy and explicit
+encoding settings that need no probe.
 
 ### Screen segment sizes from Cues
 

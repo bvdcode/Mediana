@@ -57,6 +57,14 @@ namespace Mediana
         public IReadOnlyList<string> VideoDecoderImplementations { get; }
         public IReadOnlyList<string> AudioDecoderImplementations { get; }
 
+        /// <summary>Resolve the registered decoder using the same configuration checks as an audio session.</summary>
+        public IAudioDecoderFactory GetAudioDecoderFactory(EncodedStreamInfo stream)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            if (stream.Kind != MediaKind.Audio) { throw new ArgumentException("Select an audio stream.", nameof(stream)); }
+            return (IAudioDecoderFactory)SelectDecoder<AudioFrame>(stream, audioDecoders);
+        }
+
         /// <summary>Opens the explicitly selected stream. Borrows the byte source until the returned session is disposed.
         /// Sequential sources are consumed even on failure. Random access sources open at their origin
         /// without changing the caller's sequential position. No temporary file is used.</summary>
