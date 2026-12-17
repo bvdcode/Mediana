@@ -13,7 +13,7 @@ namespace Mediana.Streaming.Hls
 {
     /// <summary>A reusable VOD plan borrowing an immutable indexed reader. Segment writes must not overlap.
     /// Dispose the reader after the last request. A failed destination must be discarded.</summary>
-    public class HlsVodPlan
+    public class HlsVodPlan : HlsVodSchedule
     {
         private readonly IIndexedPacketTimingReader reader;
         private readonly ContainerSession? container;
@@ -53,15 +53,23 @@ namespace Mediana.Streaming.Hls
         public HlsAacEncoding? AudioEncoding => encodedAudio is null ? null : options.AudioEncoding;
         public bool IndependentSegments => audio is null;
         public string Codecs { get; }
-        public long TargetDurationSeconds { get; }
+        public override long TargetDurationSeconds { get; }
+        public override int SegmentCount => Segments.Count;
+        private protected override MediaDuration DurationAt(int number) => Segments[number].Duration;
+        private protected override long? ProjectBytes(int number) => Segments[number].Size.MaximumBytes;
+        private protected override ValueTask<string> GetCodecsAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(Codecs);
+        }
         private bool ContinuousCopy => CopiesVideo && encodedAudio is null;
 
         public string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
             HlsVodPlaylist.Create(Segments, static segment => segment.Duration, segmentUri, maximumUriCharacters,
                 IndependentSegments, TargetDurationSeconds, resetTransport: !ContinuousCopy);
 
-        /// <summary>Use representative complete-transport rates when available. For indexed copy the default
-        /// peak is a conservative bound over RFC 8216 windows. No average is declared without a supplied rate.</summary>
+        /// <summary>Use representative complete-transport rates when available. By default both rates use
+        /// measured TS lengths and the remaining segments’ transport projections.</summary>
         public HlsVariant CreateVariant(string playlistUri, long? bandwidth = null, long? averageBandwidth = null,
             int? displayWidth = null, int? displayHeight = null)
         {
@@ -70,8 +78,10 @@ namespace Mediana.Streaming.Hls
             {
                 throw new ArgumentOutOfRangeException(nameof(bandwidth));
             }
-            long peak = bandwidth ?? EstimatePeakBandwidth();
-            if (averageBandwidth is <= 0 || averageBandwidth > peak)
+            HlsVodBandwidth? rates = bandwidth.HasValue ? null : CalculateBandwidth();
+            long peak = bandwidth ?? rates!.Value.Peak;
+            averageBandwidth ??= rates?.Average;
+            if (averageBandwidth is <= 0 || bandwidth.HasValue && averageBandwidth > peak)
             {
                 throw new ArgumentOutOfRangeException(nameof(averageBandwidth));
             }
@@ -85,21 +95,7 @@ namespace Mediana.Streaming.Hls
             int? displayWidth = null, int? displayHeight = null) =>
             HlsMasterPlaylist.Create([CreateVariant(playlistUri, bandwidth, averageBandwidth, displayWidth, displayHeight)]);
 
-        private long EstimatePeakBandwidth()
-        {
-            HlsMediaSegment[] bounds = new HlsMediaSegment[Segments.Count];
-            foreach (HlsVodSegment segment in Segments)
-            {
-                long bytes = segment.Size.MaximumBytes ?? throw new NotSupportedException(
-                    "Supply a representative transport bandwidth for an unbounded rendition.");
-                bounds[segment.Number] = new(segment.Number,
-                    segment.Video.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven), segment.Duration, bytes);
-            }
-            return HlsBandwidth.Calculate(bounds, TargetDurationSeconds,
-                new() { PeakMode = HlsPeakBandwidthMode.EstimateShortPresentation }).Peak;
-        }
-
-        public async ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination,
+        public override async ValueTask<HlsMediaSegment> WriteSegmentAsync(int number, Stream destination,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(destination);
@@ -115,16 +111,16 @@ namespace Mediana.Streaming.Hls
                 cancellationToken.ThrowIfCancellationRequested();
                 if (container is null)
                 {
-                    return await WriteCoreAsync(number, destination, cancellationToken).ConfigureAwait(false);
+                    return Record(await WriteCoreAsync(number, destination, cancellationToken).ConfigureAwait(false));
                 }
-                return await container.UseIndexedReaderAsync(current =>
+                return Record(await container.UseIndexedReaderAsync(current =>
                 {
                     if (!ReferenceEquals(reader, current))
                     {
                         throw new InvalidOperationException("The session no longer owns the planned index.");
                     }
                     return WriteCoreAsync(number, destination, cancellationToken).AsTask();
-                }).ConfigureAwait(false);
+                }).ConfigureAwait(false));
             }
             finally
             {

@@ -65,7 +65,7 @@ namespace Mediana.Tests
                 });
                 Assert.Equal(2, plan.Segments.Count);
                 Assert.True(plan.CopiesAudio);
-                Assert.Contains("mp4a.6B", plan.CreateMasterPlaylist("video.m3u8"));
+                Assert.Contains("mp4a.6B", await plan.CreateMasterPlaylistAsync("video.m3u8"));
                 foreach (int number in new[] { 1, 0, 1 })
                 {
                     using MemoryStream output = new();

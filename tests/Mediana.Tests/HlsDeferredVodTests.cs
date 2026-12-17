@@ -18,6 +18,43 @@ namespace Mediana.Tests
     public class HlsDeferredVodTests
     {
         [Fact]
+        public async Task BothSchedulesMeasureActualTransportRatesAcrossOutOfOrderWritesAndRetries()
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, largeCluster: 12));
+            await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
+            await using MatroskaReader reader = await MatroskaReader.OpenAsync(source, allocator);
+            HlsDeferredVodPlan deferred = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
+            HlsVodPlan full = await HlsVodPlanner.CreateAsync(reader, allocator);
+            foreach (HlsVodSchedule plan in new HlsVodSchedule[] { full, deferred })
+            {
+                source.Reads.Clear();
+                HlsVodBandwidth estimated = plan.CalculateBandwidth();
+                Assert.False(estimated.IsExact);
+                Assert.True(estimated.Peak > estimated.Average);
+                Assert.Empty(source.Reads);
+                string master = await plan.CreateMasterPlaylistAsync("media.m3u8");
+                Assert.Contains($"BANDWIDTH={estimated.Peak},AVERAGE-BANDWIDTH={estimated.Average}", master);
+                long[] lengths = new long[plan.SegmentCount];
+                foreach (int number in new[] { 2, 2, 0, 3, 1 })
+                {
+                    using MemoryStream bytes = new();
+                    await plan.WriteSegmentAsync(number, bytes);
+                    lengths[number] = bytes.Length;
+                    Assert.Equal(lengths.Count(size => size != 0), plan.CalculateBandwidth().MeasuredSegments);
+                }
+                source.Reads.Clear();
+                HlsVodBandwidth actual = await plan.EstimateBandwidthAsync();
+                Assert.True(actual.IsExact);
+                Assert.Equal((lengths.Max() * 8 + 5) / 6, actual.Peak);
+                Assert.Equal((lengths.Sum() * 8 + 23) / 24, actual.Average);
+                Assert.Contains($"BANDWIDTH={actual.Peak},AVERAGE-BANDWIDTH={actual.Average}",
+                    await plan.CreateMasterPlaylistAsync("media.m3u8"));
+                Assert.Empty(source.Reads);
+            }
+        }
+
+        [Fact]
         public async Task SeekHeadSkipsMiddleClustersAndOnlyRequestedCuesAreMaterialized()
         {
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
