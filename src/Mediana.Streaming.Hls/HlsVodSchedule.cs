@@ -6,11 +6,11 @@ using Mediana.Core.Timing;
 namespace Mediana.Streaming.Hls
 {
     /// <summary>Common measurements for one immutable TS rendition. Serialize calls on a shared plan.</summary>
-    public abstract class HlsVodSchedule
+    public abstract partial class HlsVodSchedule
     {
         private long[]? lengths;
 
-        private protected HlsVodSchedule() { }
+        private protected HlsVodSchedule(long? maximumOutputBytes) => MaximumOutputBytes = maximumOutputBytes;
 
         public abstract int SegmentCount { get; }
         public abstract long TargetDurationSeconds { get; }

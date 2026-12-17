@@ -86,12 +86,12 @@ namespace Mediana.Streaming.Hls
         }
 
         internal static ValueTask<HlsVodPlan> ResolveAsync(HlsCueSelection selection, MediaBufferAllocator allocator,
-            HlsVodOptions options, CancellationToken token) =>
-            CreateCoreAsync(selection.Packets.Reader, allocator, options, null, token, cue: selection);
+            HlsVodOptions options, CancellationToken token, bool inspectSize) =>
+            CreateCoreAsync(selection.Packets.Reader, allocator, options, null, token, cue: selection, inspectSize: inspectSize);
 
         private static async ValueTask<HlsVodPlan> CreateCoreAsync(IIndexedPacketTimingReader reader,
             MediaBufferAllocator allocator, HlsVodOptions? options, ContainerSession? container, CancellationToken cancellationToken,
-            HlsCueSelection? cue = null)
+            HlsCueSelection? cue = null, bool inspectSize = false)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -124,7 +124,7 @@ namespace Mediana.Streaming.Hls
                         break;
                     }
                     HlsVodPlan copy = await BuildAsync(copies, null).ConfigureAwait(false);
-                    videoReason = SegmentRestriction(copy, options);
+                    videoReason = SegmentRestriction(copy, options, inspectSize);
                     if (videoReason is null) { return copy; }
                     if (cue is not null || planning != options.Planning ||
                         !HasInnerKeyFrame(reader, video.StreamIndex, copies, cancellationToken))
@@ -216,7 +216,7 @@ namespace Mediana.Streaming.Hls
             return false;
         }
 
-        private static string? SegmentRestriction(HlsVodPlan plan, HlsVodOptions options)
+        private static string? SegmentRestriction(HlsVodPlan plan, HlsVodOptions options, bool inspectSize = false)
         {
             if (options.MaximumSegmentDuration is null && options.Transport.MaximumOutputBytes is null) { return null; }
             foreach (HlsVodSegment segment in plan.Segments)
@@ -230,7 +230,7 @@ namespace Mediana.Streaming.Hls
                         return $"Segment {segment.Number} exceeds the maximum segment duration.";
                     }
                 }
-                if (plan.CopiesVideo && options.Transport.MaximumOutputBytes is long bytes && !segment.Size.GuaranteesFit(bytes))
+                if (!inspectSize && plan.CopiesVideo && options.Transport.MaximumOutputBytes is long bytes && !segment.Size.GuaranteesFit(bytes))
                 {
                     return $"Stream copy cannot guarantee the MPEG-TS byte limit for segment {segment.Number}.";
                 }

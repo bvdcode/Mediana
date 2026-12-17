@@ -34,6 +34,7 @@ namespace Mediana.Tests
                 Assert.True(estimated.Peak > estimated.Average);
                 Assert.Empty(source.Reads);
                 string master = await plan.CreateMasterPlaylistAsync("media.m3u8");
+                estimated = plan.CalculateBandwidth();
                 Assert.Contains($"BANDWIDTH={estimated.Peak},AVERAGE-BANDWIDTH={estimated.Average}", master);
                 long[] lengths = new long[plan.SegmentCount];
                 foreach (int number in new[] { 2, 2, 0, 3, 1 })
@@ -48,6 +49,10 @@ namespace Mediana.Tests
                 Assert.True(actual.IsExact);
                 Assert.Equal((lengths.Max() * 8 + 5) / 6, actual.Peak);
                 Assert.Equal((lengths.Sum() * 8 + 23) / 24, actual.Average);
+                Assert.True((await plan.CheckSegmentSizesAsync(lengths.Max())).GuaranteesFit);
+                HlsSegmentSizeCheck excess = await plan.CheckSegmentSizesAsync(lengths.Max() - 1);
+                Assert.Equal(HlsSegmentSizeStatus.MeasuredExcess, excess.Status);
+                Assert.Equal(2, excess.SegmentNumber);
                 Assert.Contains($"BANDWIDTH={actual.Peak},AVERAGE-BANDWIDTH={actual.Average}",
                     await plan.CreateMasterPlaylistAsync("media.m3u8"));
                 Assert.Empty(source.Reads);
@@ -102,6 +107,10 @@ namespace Mediana.Tests
             {
                 HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
                 using MemoryStream stream = new();
+                HlsSegmentSizeCheck check = await plan.CheckSegmentSizesAsync(long.MaxValue, verifyAll: true);
+                Assert.Equal(HlsSegmentSizeStatus.InvalidSegment, check.Status);
+                Assert.Equal(0, check.SegmentNumber);
+                Assert.NotEmpty(check.Reason!);
                 await Assert.ThrowsAsync<InvalidDataException>(() => plan.WriteSegmentAsync(1, stream).AsTask());
                 Assert.Equal(0, stream.Length);
             }
@@ -133,7 +142,29 @@ namespace Mediana.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => plan.EstimateSizeFromCues(plan.Windows.Count));
             Assert.ThrowsAny<OperationCanceledException>(() => plan.EstimateMaximumSizeFromCues(new(true)));
             Assert.Empty(source.Reads);
+            HlsSegmentSizeCheck configured = await plan.CheckSegmentSizesAsync(long.MaxValue);
+            Assert.Equal(188, configured.MaximumBytes);
+            Assert.Equal(HlsSegmentSizeStatus.BoundExceedsLimit, configured.Status);
+            Assert.Equal(0, configured.SegmentNumber);
             HlsDeferredVodPlan unrestricted = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
+            long threshold = estimates.Where(item => item.Number != 2).Max(item => item.EstimatedMaximumBytes!.Value);
+            HlsSegmentSizeCheck problem = await unrestricted.CheckSegmentSizesAsync(threshold);
+            Assert.Equal(HlsSegmentSizeStatus.BoundExceedsLimit, problem.Status);
+            Assert.Equal(2, problem.SegmentNumber);
+            Assert.Equal(2, problem.OpenedWindows);
+            Assert.Equal(1, problem.EstimatedSegments);
+            Assert.True(problem.SegmentBytes > threshold);
+            Assert.NotEmpty(problem.Reason!);
+            source.Reads.Clear();
+            HlsSegmentSizeCheck probable = await unrestricted.CheckSegmentSizesAsync(maximum);
+            Assert.Equal(HlsSegmentSizeStatus.Estimated, probable.Status);
+            Assert.False(probable.GuaranteesFit);
+            Assert.Equal(2, probable.VerifiedSegments);
+            Assert.Equal(2, probable.EstimatedSegments);
+            Assert.Empty(source.Reads);
+            HlsSegmentSizeCheck verified = await unrestricted.CheckSegmentSizesAsync(maximum, verifyAll: true);
+            Assert.True(verified.GuaranteesFit);
+            Assert.Equal(2, verified.OpenedWindows);
             HlsMediaSegment written = await unrestricted.WriteSegmentAsync(2, Stream.Null);
             Assert.InRange(written.ByteLength, 65536, maximum);
             using MemoryStream destination = new();
@@ -141,11 +172,14 @@ namespace Mediana.Tests
             Assert.Equal(0, destination.Length);
         }
 
-        [Fact]
-        public async Task MissingVideoCadenceFlagsEveryIntervalForPacketInspection()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task MissingVideoCadenceFlagsEveryIntervalForPacketInspection(bool finalDuration)
         {
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);
-            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, declareDuration: false));
+            await using TrackingRandomAccessSource source = new(await VideoAsync(allocator, declareDuration: false,
+                finalDuration: finalDuration));
             await using IContainerCueIndex index = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0);
             HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(index, allocator);
             source.Reads.Clear();
@@ -157,10 +191,28 @@ namespace Mediana.Tests
                 Assert.True(estimate.MayExceed(long.MaxValue));
             });
             Assert.Empty(source.Reads);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                plan.CheckSegmentSizesAsync(long.MaxValue, cancellationToken: new(true)).AsTask());
+            HlsSegmentSizeCheck limited = await plan.CheckSegmentSizesAsync(long.MaxValue, maximumPacketWindows: 1);
+            Assert.Equal(HlsSegmentSizeStatus.InspectionLimitReached, limited.Status);
+            Assert.Equal(1, limited.SegmentNumber);
+            HlsSegmentSizeCheck all = await plan.CheckSegmentSizesAsync(long.MaxValue);
+            Assert.Equal(plan.SegmentCount - 1, all.OpenedWindows);
+            if (finalDuration)
+            {
+                Assert.True(all.GuaranteesFit, all.Reason);
+                Assert.False(plan.CalculateBandwidth().IsExact);
+            }
+            else
+            {
+                Assert.Equal(HlsSegmentSizeStatus.InvalidSegment, all.Status);
+                Assert.Equal(plan.SegmentCount - 1, all.SegmentNumber);
+                Assert.NotEmpty(all.Reason!);
+            }
         }
 
         private static async Task<byte[]> VideoAsync(MediaBufferAllocator allocator, bool badCut = false,
-            ulong? largeCluster = null, bool declareDuration = true)
+            ulong? largeCluster = null, bool declareDuration = true, bool finalDuration = false)
         {
             await using ReadOnlyMemoryByteSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
             await using Mp4Reader mp4 = await Mp4Reader.OpenAsync(source, allocator);
@@ -186,7 +238,10 @@ namespace Mediana.Tests
                     // One 64 KiB length-prefixed AVC filler NAL in the selected picture.
                     picture = [.. picture, 0, 1, 0, 0, 0x0C, .. Enumerable.Repeat((byte)0xFF, 65534), 0x80];
                 }
-                byte[] cluster = Cluster(Unsigned(0xE7, ticks), Block(payload: picture), Field(0xEC, new byte[2048]));
+                byte[] block = finalDuration && i == 23
+                    ? Field(0xA0, [.. Block(0xA1, flags: 0, payload: picture), .. Unsigned(0x9B, 1000)])
+                    : Block(payload: picture);
+                byte[] cluster = Cluster(Unsigned(0xE7, ticks), block, Field(0xEC, new byte[2048]));
                 parts.Add(cluster);
                 offset += (ulong)cluster.Length;
             }

@@ -17,12 +17,13 @@ namespace Mediana.Streaming.Hls
         private readonly HlsVodOptions options;
         private readonly int[] cuts;
         private readonly MediaTimeRange presentation;
+        private readonly Dictionary<int, MpegTsSizeEstimate> bounds = [];
         private HlsCueSizeEstimator? estimator;
         private string? codecs;
         private int busy;
 
         internal HlsDeferredVodPlan(IContainerCueIndex index, MediaBufferAllocator allocator, HlsVodOptions options,
-            CancellationToken token)
+            CancellationToken token) : base(options.Transport.MaximumOutputBytes)
         {
             this.index = index;
             this.allocator = allocator;
@@ -74,7 +75,12 @@ namespace Mediana.Streaming.Hls
         public override int SegmentCount => Windows.Count;
         public override long TargetDurationSeconds { get; }
         private protected override MediaDuration DurationAt(int number) => Windows[number].Duration;
-        private protected override long? ProjectBytes(int number) => EstimateSizeFromCues(number).EstimatedMaximumBytes;
+        private protected override long? ProjectBytes(int number) =>
+            KnownBound(number)?.MaximumBytes ?? EstimateSizeFromCues(number).EstimatedMaximumBytes;
+        private protected override MpegTsSizeEstimate? KnownBound(int number) =>
+            bounds.TryGetValue(number, out MpegTsSizeEstimate size) ? size : null;
+        private protected override ValueTask<MpegTsSizeEstimate> InspectAsync(int number, CancellationToken token) =>
+            UseWindowAsync(number, static plan => ValueTask.FromResult(plan.Segments[0].Size), token, inspectSize: true);
         private protected override ValueTask<string> GetCodecsAsync(CancellationToken token) =>
             codecs is not null ? ValueTask.FromResult(codecs)
                 : UseWindowAsync(0, static plan => ValueTask.FromResult(plan.Codecs), token);
@@ -157,7 +163,8 @@ namespace Mediana.Streaming.Hls
             }
         }
 
-        private async ValueTask<T> UseWindowAsync<T>(int number, Func<HlsVodPlan, ValueTask<T>> operation, CancellationToken token)
+        private async ValueTask<T> UseWindowAsync<T>(int number, Func<HlsVodPlan, ValueTask<T>> operation, CancellationToken token,
+            bool inspectSize = false)
         {
             Enter(number);
             try
@@ -166,8 +173,9 @@ namespace Mediana.Streaming.Hls
                 await using ContainerCueWindow packets = await index.OpenWindowAsync(cuts[number], cuts[number + 1], token)
                     .ConfigureAwait(false);
                 HlsCueSelection selected = new(packets, Windows[number], presentation, number == Windows.Count - 1);
-                HlsVodPlan plan = await HlsVodPlanner.ResolveAsync(selected, allocator, options, token).ConfigureAwait(false);
+                HlsVodPlan plan = await HlsVodPlanner.ResolveAsync(selected, allocator, options, token, inspectSize).ConfigureAwait(false);
                 codecs ??= plan.Codecs;
+                bounds[number] = plan.Segments[0].Size;
                 return await operation(plan).ConfigureAwait(false);
             }
             finally

@@ -28,6 +28,7 @@ namespace Mediana.Streaming.Hls
         internal HlsVodPlan(IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, MediaEngine engine,
             HlsVodOptions options, HlsVodSegment[] segments, EncodedStreamInfo video, EncodedStreamInfo? audio,
             HlsEncodedAudioTrack? encodedAudio, string? videoReason, string? audioReason, ContainerSession? container)
+            : base(options.Transport.MaximumOutputBytes)
         {
             this.reader = reader;
             this.container = container;
@@ -57,6 +58,7 @@ namespace Mediana.Streaming.Hls
         public override int SegmentCount => Segments.Count;
         private protected override MediaDuration DurationAt(int number) => Segments[number].Duration;
         private protected override long? ProjectBytes(int number) => Segments[number].Size.MaximumBytes;
+        private protected override MpegTsSizeEstimate? KnownBound(int number) => Segments[number].Size;
         private protected override ValueTask<string> GetCodecsAsync(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
