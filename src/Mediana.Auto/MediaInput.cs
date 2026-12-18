@@ -43,18 +43,7 @@ namespace Mediana
                 return new(stream, leaveOpen: true);
             }
 
-            FileStreamOptions options = new()
-            {
-                Mode = FileMode.CreateNew,
-                Access = FileAccess.ReadWrite,
-                Share = FileShare.None,
-                Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose
-            };
-            if (!OperatingSystem.IsWindows())
-            {
-                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            }
-            FileStream temporary = new(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), options);
+            FileStream temporary = CreateTemporaryFile();
             MediaInput? result = null;
             try
             {
@@ -71,6 +60,22 @@ namespace Mediana
                     await temporary.DisposeAsync().ConfigureAwait(false);
                 }
             }
+        }
+
+        internal static FileStream CreateTemporaryFile()
+        {
+            FileStreamOptions options = new()
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.ReadWrite,
+                Share = FileShare.None,
+                Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose
+            };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+            return new(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), options);
         }
 
         public async ValueTask DisposeAsync()
