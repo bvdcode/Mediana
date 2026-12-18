@@ -52,6 +52,11 @@ MPEG-TS, audio-only M4A, MP3 and signed PCM16 WAVE. WAVE preserves the
 sample rate and channel layout. `CopiedVideo` and `CopiedAudio` are true for
 packet copy, false for decoding and encoding, and null for absent tracks.
 
+`MaximumWidth` and `MaximumHeight` constrain both the oriented sample grid
+and the image displayed with square pixels when the pixel aspect ratio is known.
+For example, a 94 × 62 track with 4:3 pixels rotated 90° displays at 62 × 125.
+A height limit of 110 requires encoding. A width limit of 64 permits copying.
+
 Copy requires compatible packet framing, timing and independently decodable
 video boundaries. An exact cut can require encoding only one of the tracks.
 Setting `VideoQuantizer` (H.264 QP), `VideoBitRate` or `AudioBitRate` explicitly

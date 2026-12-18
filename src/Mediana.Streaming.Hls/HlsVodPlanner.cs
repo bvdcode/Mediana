@@ -80,7 +80,7 @@ namespace Mediana.Streaming.Hls
             }
             if (VideoRestriction(index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex), allocator, options) is string reason)
             {
-                throw new NotSupportedException(reason);
+                throw new CueIndexUnavailableException(reason);
             }
             return options with { VideoMode = HlsTrackMode.Copy };
         }
@@ -262,18 +262,19 @@ namespace Mediana.Streaming.Hls
             {
                 return "MPEG-TS copy cannot apply the video display transform.";
             }
-            if (options.VideoEncoding is HlsAvcEncoding encoding)
+            VideoPreparationOptions? settings = options.VideoEncoding?.Preparation ?? options.AvcPreparation?.Preparation;
+            VideoFormat? format = options.VideoEncoding?.InputFormat ?? video.VideoFormat;
+            if (settings?.SourceColorInterpretation is not null)
             {
-                VideoFormat format = encoding.InputFormat;
-                VideoPreparationOptions settings = encoding.Preparation;
-                if (format.Width > settings.MaximumWidth || format.Height > settings.MaximumHeight ||
-                    settings.FitEvenDimensions && ((format.Width | format.Height) & 1) != 0 ||
-                    settings.SourceColorInterpretation is not null ||
-                    settings.InterlacedField.HasValue && format.ScanMode != VideoScanMode.Progressive ||
-                    settings.OutputPixelFormat is VideoPixelFormat pixel && pixel != format.PixelFormat)
-                {
-                    return "The requested video preparation requires encoding.";
-                }
+                return "The requested color interpretation requires encoding.";
+            }
+            if (settings is not null && format is not null &&
+                (!settings.FitsDimensions(format, VideoDisplayMatrix.Identity) ||
+                 settings.FitEvenDimensions && ((format.Width | format.Height) & 1) != 0 ||
+                 settings.InterlacedField.HasValue && format.ScanMode != VideoScanMode.Progressive ||
+                 settings.OutputPixelFormat is VideoPixelFormat pixel && pixel != format.PixelFormat))
+            {
+                return "The requested video preparation requires encoding.";
             }
             return MpegTsWriter.GetUnsupportedReason(video, allocator, options.Transport);
         }

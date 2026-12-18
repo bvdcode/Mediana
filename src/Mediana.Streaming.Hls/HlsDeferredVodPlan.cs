@@ -28,7 +28,7 @@ namespace Mediana.Streaming.Hls
             this.index = index;
             this.allocator = allocator;
             this.options = options;
-            if (index.Count <= 0) { throw new NotSupportedException("No video cues are available."); }
+            if (index.Count <= 0) { throw new CueIndexUnavailableException("No video cues are available."); }
             presentation = new(index.GetTime(0), index.End);
             TimeBase clock = presentation.Start.TimeBase;
             MediaDuration target = options.Planning.TargetDuration;

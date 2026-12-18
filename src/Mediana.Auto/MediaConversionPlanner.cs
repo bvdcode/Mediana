@@ -8,6 +8,7 @@ using Mediana.Core;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
+using Mediana.Processing;
 
 namespace Mediana
 {
@@ -18,6 +19,7 @@ namespace Mediana
 
         internal async ValueTask<MediaTrackRequest> VideoAsync(EncodedStreamInfo video, CancellationToken token)
         {
+            VideoPreparationOptions preparation = options.Preparation();
             if (!options.EncodeVideo)
             {
                 VideoFormat? format = video.VideoFormat;
@@ -25,7 +27,7 @@ namespace Mediana
                 {
                     format ??= await engine.ReadOpeningFormatAsync(container, video, token).ConfigureAwait(false);
                 }
-                if (!(format?.Width > options.MaximumWidth || format?.Height > options.MaximumHeight))
+                if (format is null || preparation.FitsDimensions(format, video.DisplayMatrix ?? VideoDisplayMatrix.Identity))
                 {
                     PacketCopyRequest? copy = await PlanCopyAsync(video, 0, format, token).ConfigureAwait(false);
                     if (copy is not null)
@@ -35,7 +37,7 @@ namespace Mediana
                 }
             }
 
-            return new VideoEncodingRequest(video.StreamIndex, 0, new H264EncoderFactory(options.VideoEncoder()), options.Preparation())
+            return new VideoEncodingRequest(video.StreamIndex, 0, new H264EncoderFactory(options.VideoEncoder()), preparation)
             {
                 OverlapPreparation = true
             };

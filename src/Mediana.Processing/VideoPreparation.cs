@@ -80,7 +80,7 @@ namespace Mediana.Processing
             {
                 (int width, int height) = options.MaximumWidth is null && options.MaximumHeight is null
                     ? (geometry.Width & ~1, geometry.Height & ~1)
-                    : ResizeGeometry.FitEven(geometry, options.MaximumWidth ?? geometry.Width, options.MaximumHeight ?? geometry.Height);
+                    : options.FitEven(geometry);
                 if (width < 2 || height < 2)
                 {
                     throw new NotSupportedException("Even output dimensions require at least two samples per axis.");

@@ -108,6 +108,25 @@ namespace Mediana.Tests
             Assert.Equal(wave.Length, decoded.Length);
         }
 
+        [Theory]
+        [InlineData(null, 64, false)]
+        [InlineData(64, null, true)]
+        [InlineData(null, 110, false)]
+        [InlineData(null, 125, true)]
+        [InlineData(null, 124, false)]
+        public async Task BoundsApplyAfterDisplayRotation(int? width, int? height, bool copied)
+        {
+            using MemoryStream input = new(await Mp4TestData.ReadAsync("avc-weighted-rotated.mp4"));
+            using MemoryStream movie = new();
+            MediaConversionResult result = await MediaFile.ConvertAsync(input, movie,
+                new(MediaOutputFormat.Mp4) { MaximumWidth = width, MaximumHeight = height });
+            Assert.Equal(copied, result.CopiedVideo);
+            movie.Position = 0;
+            VisualExportResult frame = await MediaFile.ExtractFrameAsync(movie, Stream.Null);
+            Assert.InRange(frame.Width, 1, width ?? int.MaxValue);
+            Assert.InRange(frame.Height, 1, height ?? int.MaxValue);
+        }
+
         private static double Seconds(MediaInfo info)
         {
             Core.Timing.MediaDuration duration = info.Duration!.Value;

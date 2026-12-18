@@ -83,7 +83,7 @@ namespace Mediana
                 session = new(input, file, cues, plan);
                 return session;
             }
-            catch (NotSupportedException error)
+            catch (CueIndexUnavailableException error)
             {
                 options.WarningHandler?.Invoke($"Using the packet index for HLS: {error.Message}");
                 return null;

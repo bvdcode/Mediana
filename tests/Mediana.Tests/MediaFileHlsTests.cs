@@ -46,6 +46,25 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task MissingAudioDoesNotRetryWithThePacketIndex()
+        {
+            byte[] data = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", "avc-unknown-display-unit.mkv"));
+            using MeteredReadStream reference = new(data);
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(reference, new() { IncludeAudio = false });
+            Assert.IsType<HlsDeferredVodPlan>(session.Plan);
+
+            using MeteredReadStream input = new(data);
+            List<string> warnings = [];
+            NotSupportedException error = await Assert.ThrowsAsync<NotSupportedException>(() =>
+                MediaFile.OpenHlsAsync(input, new() { AudioBitRate = 64000, WarningHandler = warnings.Add }));
+            Assert.Contains("requires an audio stream", error.Message);
+            Assert.Empty(warnings);
+            Assert.InRange(input.ReadCalls, 1, reference.ReadCalls);
+            Assert.InRange(input.BytesRead, 1, reference.BytesRead);
+            Assert.Equal(0, input.Position);
+        }
+
+        [Fact]
         public async Task SparseIndexCanServeMatroskaWithoutAnExplicitReader()
         {
             using FileStream input = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", "avc-aac-attachment.mkv"));

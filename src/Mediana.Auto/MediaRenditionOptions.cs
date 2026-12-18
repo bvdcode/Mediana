@@ -63,6 +63,7 @@ namespace Mediana
         {
             MaximumWidth = MaximumWidth,
             MaximumHeight = MaximumHeight,
+            LimitDisplayDimensions = true,
             FitEvenDimensions = true,
             OutputPixelFormat = VideoPixelFormat.Yuv420P8,
             RgbConversion = new(),
