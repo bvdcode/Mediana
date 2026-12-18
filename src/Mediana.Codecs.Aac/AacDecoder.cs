@@ -143,6 +143,7 @@ namespace Mediana.Codecs.Aac
             completed = false;
             faulted = false;
             nonOriginPreroll = false;
+            sbrFormat = null;
             format = coreFormat;
         }
 
