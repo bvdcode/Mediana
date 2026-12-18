@@ -29,13 +29,22 @@ more commands, platform requirements, and updates.
 ## Use the library
 
 ```sh
-dotnet add package Mediana
+dotnet add package Mediana.Auto
 ```
 
-Register the containers, codecs, and encoders your application needs with
-`MediaEngineBuilder`. The [library guide](https://github.com/bvdcode/Mediana/blob/main/docs/library-guide.md)
-shows how to compose a pipeline. You can also install standalone components
-directly.
+```csharp
+using Mediana;
+
+await using FileStream source = File.OpenRead("input.mp4");
+MediaInfo info = await MediaFile.ProbeAsync(source);
+await using FileStream preview = File.Create("frame.png");
+await MediaFile.ExtractFrameAsync(source, preview, TimeSpan.FromSeconds(1));
+```
+
+[Automatic file operations](https://github.com/bvdcode/Mediana/blob/main/docs/automatic-files.md)
+also cover conversion, playlists and on-demand HLS segments. For explicit module
+selection, install `Mediana` and follow the
+[library guide](https://github.com/bvdcode/Mediana/blob/main/docs/library-guide.md).
 
 ## Benchmarks
 

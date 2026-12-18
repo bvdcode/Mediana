@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-Compose an engine from the modules you need. See [packages](packages.md) for module selection and [media operations](media-operations.md) for higher-level entry points.
+Use [automatic file operations](automatic-files.md) with `Mediana.Auto` or compose an engine from the modules you need. See [packages](packages.md) for module selection and [media operations](media-operations.md) for higher-level entry points.
 
 - [Inspect an MP4 file](#inspect-an-mp4-file)
 - [Write a faststart MP4](#write-a-faststart-mp4)
