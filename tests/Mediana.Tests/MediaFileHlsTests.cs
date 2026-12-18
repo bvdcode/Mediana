@@ -46,6 +46,18 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task SparseIndexCanServeMatroskaWithoutAnExplicitReader()
+        {
+            using FileStream input = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", "avc-aac-attachment.mkv"));
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(input);
+            Assert.IsType<HlsDeferredVodPlan>(session.Plan);
+            Assert.True(session.Plan.CopiesVideo);
+            Assert.True(session.Plan.CopiesAudio);
+            await session.WriteSegmentAsync(0, Stream.Null);
+            Assert.Equal(0, input.Position);
+        }
+
+        [Fact]
         public async Task HardLimitCanSelectVideoEncodingAndSessionBorrowsInput()
         {
             using MemoryStream input = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
