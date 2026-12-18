@@ -49,7 +49,7 @@ namespace Mediana.Streaming.Hls
                 }
                 if (next.Value - previous.Value > limit)
                 {
-                    throw new NotSupportedException("A video cue interval exceeds the maximum segment duration.");
+                    throw new CueIndexUnavailableException("A video cue interval exceeds the maximum segment duration.");
                 }
                 if (next.Value - start.Value > limit) { Cut(i - 1, previous); }
                 if (i == index.Count || next.Value - start.Value >= interval) { Cut(i, next); }
