@@ -42,6 +42,7 @@ namespace Mediana.Formats.Video
 
         public int LengthSize { get; }
         public int SequenceCount { get; }
+        public readonly int Position => offset;
 
         public ReadOnlySpan<byte> ReadNal()
         {
