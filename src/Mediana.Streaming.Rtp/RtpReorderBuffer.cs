@@ -57,9 +57,14 @@ namespace Mediana.Streaming.Rtp
             {
                 return receiver.Push(packet);
             }
-            if (unchecked((short)(packet.Sequence - expected)) < 0)
+            if (!receiver.TryAcceptForReordering(packet.Sequence, expected))
             {
-                return false;
+                if (!receiver.Push(packet))
+                {
+                    return false;
+                }
+                ClearQueue();
+                return true;
             }
 
             long arrival = clock.GetTimestamp();
@@ -217,13 +222,18 @@ namespace Mediana.Streaming.Rtp
         public void Dispose()
         {
             disposed = true;
+            ClearQueue();
+            GC.SuppressFinalize(this);
+        }
+
+        private void ClearQueue()
+        {
             foreach (RtpBufferedPacket buffered in arrivals)
             {
                 buffered.Buffer.Dispose();
             }
             queued.Clear();
             arrivals.Clear();
-            GC.SuppressFinalize(this);
         }
     }
 }

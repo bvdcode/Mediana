@@ -18,6 +18,35 @@ namespace Mediana.Tests
         private const string Sender = "80C800060000002A123456789ABCDEF0FFFFFFB00000000500000005";
         private const string Description = "81CA00030000002A0105636C6F636B00";
 
+        [Fact]
+        public async Task InterleavedMediaAndReceptionStatisticsIgnoreTheSameSequenceOutlier()
+        {
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+            using TcpListener listener = new(IPAddress.Loopback, 0);
+            listener.Start();
+            int[] indexes = [0, 12002, 1, 2];
+            byte[][] packets = [.. indexes.Select(i => RtspTestPeer.Packet(i, (uint)i * 160, false, [(byte)i]))];
+            Task server = RtspTestPeer.ServeAsync(listener, RtspTransport.InterleavedTcp, "audio", Audio,
+                packets, timeout.Token, sendGoodbye: true);
+            Uri address = new($"rtsp://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/stream");
+            MediaBufferAllocator memory = new(512 * 1024);
+            await using (RtspReader reader = await RtspReader.OpenAsync(address, memory, cancellationToken: timeout.Token))
+            {
+                for (int index = 0; index < 3; index++)
+                {
+                    using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync(timeout.Token));
+                    Assert.Equal(index, packet.Data.Span[0]);
+                    Assert.Equal(160L * index, packet.PresentationTime?.Value);
+                }
+                Assert.Null(await reader.ReadPacketAsync(timeout.Token));
+                RtspReceptionInfo info = Assert.IsType<RtspReceptionInfo>(reader.GetReceptionInfo(0));
+                Assert.Equal(65536u, info.Reception.ExtendedHighestSequence);
+                Assert.Equal(0, info.Reception.CumulativeLost);
+            }
+            await server;
+            Assert.Equal(0, memory.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(RtspTransport.InterleavedTcp)]
         [InlineData(RtspTransport.UnicastUdp)]
