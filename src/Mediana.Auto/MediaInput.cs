@@ -10,18 +10,19 @@ namespace Mediana
     {
         private const int WindowBytes = 64 * 1024;
         private const int WindowCount = 8;
-        private readonly RandomAccessStreamByteSource input;
+        internal MediaStreamBinding Binding { get; }
 
-        private MediaInput(Stream stream, bool leaveOpen)
+        private MediaInput(Stream stream, bool leaveOpen, long bufferBudgetBytes)
         {
-            input = new(stream, leaveOpen);
-            Source = new ReadAheadByteSource(input, Allocator, WindowBytes, WindowCount);
+            Allocator = new(bufferBudgetBytes, System.Buffers.MemoryPool<byte>.Shared);
+            Binding = new(stream, leaveOpen);
+            Source = new ReadAheadByteSource(Binding, Allocator, WindowBytes, WindowCount);
         }
 
-        internal MediaBufferAllocator Allocator { get; } = new(long.MaxValue, System.Buffers.MemoryPool<byte>.Shared);
+        internal MediaBufferAllocator Allocator { get; }
         internal IRandomAccessByteSource Source { get; }
 
-        internal static void ValidateDestination(Stream input, Stream destination)
+        internal static void ValidateDestination(Stream? input, Stream destination)
         {
             ArgumentNullException.ThrowIfNull(destination);
             if (!destination.CanWrite || ReferenceEquals(input, destination))
@@ -30,7 +31,8 @@ namespace Mediana
             }
         }
 
-        internal static async ValueTask<MediaInput> OpenAsync(Stream stream, CancellationToken cancellationToken)
+        internal static async ValueTask<MediaInput> OpenAsync(Stream stream, CancellationToken cancellationToken,
+            long bufferBudgetBytes = long.MaxValue)
         {
             ArgumentNullException.ThrowIfNull(stream);
             cancellationToken.ThrowIfCancellationRequested();
@@ -40,7 +42,7 @@ namespace Mediana
             }
             if (stream.CanSeek)
             {
-                return new(stream, leaveOpen: true);
+                return new(stream, leaveOpen: true, bufferBudgetBytes);
             }
 
             FileStream temporary = CreateTemporaryFile();
@@ -50,7 +52,7 @@ namespace Mediana
                 await stream.CopyToAsync(temporary, WindowBytes, cancellationToken).ConfigureAwait(false);
                 await temporary.FlushAsync(cancellationToken).ConfigureAwait(false);
                 temporary.Position = 0;
-                result = new(temporary, leaveOpen: false);
+                result = new(temporary, leaveOpen: false, bufferBudgetBytes);
                 return result;
             }
             finally
@@ -86,7 +88,7 @@ namespace Mediana
             }
             finally
             {
-                await input.DisposeAsync().ConfigureAwait(false);
+                await Binding.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
