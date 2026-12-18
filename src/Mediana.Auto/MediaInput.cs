@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Core.Memory;
+using Mediana.IO;
+
+namespace Mediana
+{
+    internal class MediaInput : IAsyncDisposable
+    {
+        private const int WindowBytes = 64 * 1024;
+        private const int WindowCount = 8;
+        private readonly RandomAccessStreamByteSource input;
+
+        private MediaInput(Stream stream, bool leaveOpen)
+        {
+            input = new(stream, leaveOpen);
+            Source = new ReadAheadByteSource(input, Allocator, WindowBytes, WindowCount);
+        }
+
+        internal MediaBufferAllocator Allocator { get; } = new(long.MaxValue, System.Buffers.MemoryPool<byte>.Shared);
+        internal IRandomAccessByteSource Source { get; }
+
+        internal static void ValidateDestination(Stream input, Stream destination)
+        {
+            ArgumentNullException.ThrowIfNull(destination);
+            if (!destination.CanWrite || ReferenceEquals(input, destination))
+            {
+                throw new ArgumentException("Use a writable destination separate from the input.", nameof(destination));
+            }
+        }
+
+        internal static async ValueTask<MediaInput> OpenAsync(Stream stream, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!stream.CanRead)
+            {
+                throw new ArgumentException("A readable input is required.", nameof(stream));
+            }
+            if (stream.CanSeek)
+            {
+                return new(stream, leaveOpen: true);
+            }
+
+            FileStreamOptions options = new()
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.ReadWrite,
+                Share = FileShare.None,
+                Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose
+            };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+            FileStream temporary = new(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), options);
+            MediaInput? result = null;
+            try
+            {
+                await stream.CopyToAsync(temporary, WindowBytes, cancellationToken).ConfigureAwait(false);
+                await temporary.FlushAsync(cancellationToken).ConfigureAwait(false);
+                temporary.Position = 0;
+                result = new(temporary, leaveOpen: false);
+                return result;
+            }
+            finally
+            {
+                if (result is null)
+                {
+                    await temporary.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await Source.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                await input.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+}

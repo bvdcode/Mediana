@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mediana.Cli" />
+    <InternalsVisibleTo Include="Mediana.Tests" />
     <ProjectReference Include="../../tools/Mediana.CatalogGenerator/Mediana.CatalogGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="../Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
     <ProjectReference Include="../Mediana.Codecs.Ac3/Mediana.Codecs.Ac3.csproj" />

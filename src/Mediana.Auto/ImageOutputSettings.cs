@@ -3,7 +3,7 @@
 
 using Mediana.Core.Metadata;
 
-namespace Mediana.Cli
+namespace Mediana
 {
     internal record ImageOutputSettings(ImageCompressionMode? Compression = null, int? Quality = null, VideoChromaSampling? ChromaSampling = null);
 }
