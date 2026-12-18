@@ -170,15 +170,5 @@ namespace Mediana.Codecs.H264
                 ReleasePictures();
             }
         }
-
-        private void ReleaseReorderedPictures()
-        {
-            heldPicture?.Dispose();
-            heldPicture = null;
-            heldOffsets = null;
-            heldOffsetCount = 0;
-            bidirectionalWorkspace?.Dispose();
-            bidirectionalWorkspace = null;
-        }
     }
 }

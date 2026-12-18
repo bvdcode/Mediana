@@ -251,20 +251,17 @@ namespace Mediana.Codecs.H264
 
         public void Dispose()
         {
-            try { MediaResourceCleanup.DisposeAll(RetainedFrames()); }
-            finally
-            {
-                storage.Dispose();
-                GC.SuppressFinalize(this);
-            }
+            MediaResourceCleanup.DisposeAll(OwnedResources());
+            GC.SuppressFinalize(this);
         }
 
-        private IEnumerable<IDisposable> RetainedFrames()
+        private IEnumerable<IDisposable> OwnedResources()
         {
             while (Count != 0)
             {
                 yield return Take();
             }
+            yield return storage;
         }
     }
 }

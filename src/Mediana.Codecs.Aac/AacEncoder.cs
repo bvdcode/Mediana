@@ -94,7 +94,6 @@ namespace Mediana.Codecs.Aac
         public CodecInputStatus TrySend(AudioFrame frame, CancellationToken cancellationToken = default)
         {
             Enter();
-            bool success = false;
             try
             {
                 EnsureUsable();
@@ -106,7 +105,6 @@ namespace Mediana.Codecs.Aac
                 }
                 if (input is not null || buffered == 2 * FrameSamples)
                 {
-                    success = true;
                     return CodecInputStatus.OutputRequired;
                 }
                 if (frame.Format.SampleRate != format.SampleRate || frame.Format.SampleFormat != format.SampleFormat ||
@@ -125,30 +123,36 @@ namespace Mediana.Codecs.Aac
                 input = frame.Retain();
                 inputOffset = 0;
                 InputSamplesPerChannel = checked(InputSamplesPerChannel + frame.SamplesPerChannel);
-                success = true;
                 return CodecInputStatus.Accepted;
+            }
+            catch (Exception error)
+            {
+                Fault(error);
+                throw;
             }
             finally
             {
-                FinishOperation(success);
+                Volatile.Write(ref busy, 0);
             }
         }
 
         public CodecOutput<MediaPacket> Receive(CancellationToken cancellationToken = default)
         {
             Enter();
-            bool success = false;
             try
             {
                 EnsureUsable();
                 cancellationToken.ThrowIfCancellationRequested();
-                CodecOutput<MediaPacket> result = ReceiveCore(cancellationToken);
-                success = true;
-                return result;
+                return ReceiveCore(cancellationToken);
+            }
+            catch (Exception error)
+            {
+                Fault(error);
+                throw;
             }
             finally
             {
-                FinishOperation(success);
+                Volatile.Write(ref busy, 0);
             }
         }
 
@@ -172,7 +176,8 @@ namespace Mediana.Codecs.Aac
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                Clear();
+                faulted = true;
+                AudioEncoderStorage.Release(ref input, ref workspace);
                 completed = drained = faulted = false;
                 firstTimestamp = null;
                 InputSamplesPerChannel = packets = 0;
@@ -187,22 +192,10 @@ namespace Mediana.Codecs.Aac
             }
         }
 
-        private void Clear()
+        private void Fault(Exception error)
         {
-            input?.Dispose();
-            input = null;
-            workspace?.Dispose();
-            workspace = null;
-        }
-
-        private void FinishOperation(bool success)
-        {
-            if (!success)
-            {
-                faulted = true;
-                Clear();
-            }
-            Volatile.Write(ref busy, 0);
+            faulted = true;
+            AudioEncoderStorage.Release(ref input, ref workspace, error);
         }
 
         private void EnsureUsable()
@@ -227,8 +220,8 @@ namespace Mediana.Codecs.Aac
             Enter();
             try
             {
-                Clear();
                 disposed = true;
+                AudioEncoderStorage.Release(ref input, ref workspace);
             }
             finally
             {

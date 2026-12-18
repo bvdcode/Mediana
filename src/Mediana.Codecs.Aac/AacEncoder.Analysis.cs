@@ -32,21 +32,20 @@ namespace Mediana.Codecs.Aac
             }
             bool nextTransient = Analyze(2 * FrameSamples, token);
             int sequence = windowSelector.Select(currentTransient, nextTransient);
-            MediaPacket packet = Encode(sequence, token);
+            MediaPacket packet = Encode(sequence, final, token);
             currentTransient = nextTransient;
             packets++;
+            if (final)
+            {
+                drained = true;
+                return CodecOutput<MediaPacket>.Available(packet);
+            }
             buffered = Math.Max(0, buffered - FrameSamples);
             for (int channel = 0; channel < format.Channels.Count; channel++)
             {
                 Span<double> samples = workspace!.Pcm(channel);
                 samples[FrameSamples..].CopyTo(samples);
                 samples[(2 * FrameSamples)..].Clear();
-            }
-            if (final)
-            {
-                drained = true;
-                workspace!.Dispose();
-                workspace = null;
             }
             return CodecOutput<MediaPacket>.Available(packet);
         }

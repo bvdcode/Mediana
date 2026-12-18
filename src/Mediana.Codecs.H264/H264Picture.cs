@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using Mediana.Core;
 using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.H264
@@ -377,10 +378,8 @@ namespace Mediana.Codecs.H264
             lumaModes = default;
             if (!borrowedSlice)
             {
-                writablePixels?.Dispose();
-                publishedPixels?.Dispose();
-                SliceMap?.Dispose();
-                storage.Dispose();
+                IDisposable?[] resources = [writablePixels, publishedPixels, SliceMap, storage];
+                MediaResourceCleanup.DisposeAll(resources.OfType<IDisposable>());
             }
         }
 
