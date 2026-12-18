@@ -71,6 +71,43 @@ namespace Mediana.Tests
             Assert.Equal("mp3", (await MediaFile.ProbeAsync(encoded)).Container?.FormatId);
         }
 
+        [Fact]
+        public async Task RepeatedMp3CopyPreservesPresentedSamples()
+        {
+            using MemoryStream input = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
+            using MemoryStream original = new();
+            await MediaFile.ConvertAsync(input, original, new(MediaOutputFormat.Mp3) { Duration = TimeSpan.FromMilliseconds(370) });
+            original.Position = 0;
+            using MemoryStream first = new();
+            using MemoryStream second = new();
+            Assert.True((await MediaFile.ConvertAsync(original, first, new(MediaOutputFormat.Mp3))).CopiedAudio);
+            first.Position = 0;
+            Assert.True((await MediaFile.ConvertAsync(first, second, new(MediaOutputFormat.Mp3))).CopiedAudio);
+            second.Position = 0;
+            using MemoryStream expected = new();
+            using MemoryStream actual = new();
+            await MediaFile.ConvertAsync(original, expected, new(MediaOutputFormat.Wave));
+            await MediaFile.ConvertAsync(second, actual, new(MediaOutputFormat.Wave));
+            Assert.Equal(expected.ToArray(), actual.ToArray());
+        }
+
+        [Theory]
+        [InlineData(320)]
+        [InlineData(370)]
+        public async Task SequentialAacRoundTripPreservesPresentedSampleCount(int milliseconds)
+        {
+            using MemoryStream input = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
+            using MemoryStream wave = new();
+            await MediaFile.ConvertAsync(input, wave, new(MediaOutputFormat.Wave) { Duration = TimeSpan.FromMilliseconds(milliseconds) });
+            wave.Position = 0;
+            using MemoryStream encoded = new();
+            await MediaFile.ConvertAsync(wave, encoded, new(MediaOutputFormat.M4a));
+            encoded.Position = 0;
+            using MemoryStream decoded = new();
+            await MediaFile.ConvertAsync(encoded, decoded, new(MediaOutputFormat.Wave));
+            Assert.Equal(wave.Length, decoded.Length);
+        }
+
         private static double Seconds(MediaInfo info)
         {
             Core.Timing.MediaDuration duration = info.Duration!.Value;

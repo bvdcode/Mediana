@@ -82,6 +82,11 @@ namespace Mediana.Execution
                 progress?.Invoke(Snapshot(false));
             }
             await pipeline.CompleteInputAsync(token).ConfigureAwait(false);
+            if (encoder is IAudioEncoderTiming { PaddingSamples: int padding } timing &&
+                writer is IContainerAudioTrimWriter trimming)
+            {
+                trimming.SetAudioTrim(encoder.Stream.StreamIndex, timing.PrimingSamples, padding);
+            }
             await writer.CompleteAsync(token).ConfigureAwait(false);
             MediaOperationProgress result = Snapshot(true);
             progress?.Invoke(result);
