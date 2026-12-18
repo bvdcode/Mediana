@@ -11,7 +11,8 @@ using Mediana.IO;
 
 namespace Mediana.Tests
 {
-    internal class InterleavedContainer(IByteSource source, MediaBufferAllocator allocator) : IContainerReader
+    internal class InterleavedContainer(IByteSource source, MediaBufferAllocator allocator,
+        (EncodedStreamInfo Stream, Func<int, MediaPacket> Read)? video = null) : IContainerReader
     {
         private int position;
         public int Reads { get; private set; }
@@ -20,7 +21,7 @@ namespace Mediana.Tests
         public ContainerInfo Info { get; } = new("interleaved");
         public IReadOnlyList<EncodedStreamInfo> Streams { get; } = Array.AsReadOnly(new[]
         {
-            new EncodedStreamInfo(3, MediaKind.Video, "fixture.rgba", new("none", "fixture.rgba", EncodedPacketBoundary.AccessUnit), new(1, 1)),
+            video?.Stream ?? new EncodedStreamInfo(3, MediaKind.Video, "fixture.rgba", new("none", "fixture.rgba", EncodedPacketBoundary.AccessUnit), new(1, 1)),
             new EncodedStreamInfo(7, MediaKind.Audio, "pcm", StreamFormats.WavePcm, new(1, 8000),
                 PcmConfiguration.WriteWaveFormat(new AudioFormat(8000, AudioSampleFormat.Unsigned8, AudioStorageLayout.Interleaved, "mono")))
         });
@@ -39,7 +40,11 @@ namespace Mediana.Tests
                 return null;
             }
             EncodedStreamInfo stream = Streams[position % 2];
-            long timestamp = position++ / 2;
+            int timestamp = position++ / 2;
+            if (stream.Kind == MediaKind.Video && video.HasValue)
+            {
+                return video.Value.Read(timestamp);
+            }
             using MediaBuffer buffer = storage.Publish();
             return new MediaPacket(stream.StreamIndex, buffer, new(timestamp, stream.TimeBase));
         }

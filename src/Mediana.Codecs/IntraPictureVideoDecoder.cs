@@ -7,7 +7,7 @@ using Mediana.Core.Video;
 namespace Mediana.Codecs
 {
     internal class IntraPictureVideoDecoder(int streamIndex, Func<MediaPacket, CancellationToken, VideoFrame> decode)
-        : IMediaCodec<MediaPacket, VideoFrame>
+        : IIntraFrameVideoDecoder
     {
         private VideoFrame? output;
         private bool completed;
