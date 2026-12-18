@@ -19,6 +19,33 @@ namespace Mediana.Tests
     public class HlsDeferredVodTests
     {
         [Fact]
+        public async Task AutomaticLimitsScreenCuesAndRetainGlobalNumbersWhenReopeningWindows()
+        {
+            MediaBufferAllocator allocator = new(16 * 1024 * 1024);
+            using MemoryStream file = new(await VideoAsync(allocator, largeCluster: 12));
+            MediaHlsOptions settings = new()
+            {
+                MaximumSegmentBytes = 1024 * 1024,
+                MaximumSegmentDuration = TimeSpan.FromSeconds(5)
+            };
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(file, settings);
+            HlsDeferredVodPlan sparse = Assert.IsType<HlsDeferredVodPlan>(session.Plan);
+            Assert.All(sparse.Windows, window => Assert.True(window.Duration.Value <=
+                5L * window.Duration.TimeBase.Denominator / window.Duration.TimeBase.Numerator));
+            HlsSegmentSizeCheck check = await sparse.CheckSegmentSizesAsync();
+            Assert.Equal(1, check.VerifiedSegments);
+            Assert.Equal(0, check.OpenedWindows);
+            Assert.Equal(session.SegmentCount - 1, check.EstimatedSegments);
+            foreach (int index in new[] { 2, 0, session.SegmentCount - 1, 2 })
+            {
+                HlsMediaSegment result = await session.WriteSegmentAsync(index, Stream.Null);
+                Assert.Equal(index, result.Number);
+                Assert.InRange(result.ByteLength, 1, settings.MaximumSegmentBytes.Value);
+            }
+            Assert.Equal(3, sparse.CalculateBandwidth().MeasuredSegments);
+        }
+
+        [Fact]
         public async Task BothSchedulesMeasureActualTransportRatesAcrossOutOfOrderWritesAndRetries()
         {
             MediaBufferAllocator allocator = new(16 * 1024 * 1024);

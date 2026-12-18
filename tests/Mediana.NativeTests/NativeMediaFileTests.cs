@@ -22,6 +22,26 @@ namespace Mediana.NativeTests
             {
                 throw new InvalidDataException("Automatic file processing returned unexpected track or frame information.");
             }
+
+            await using MediaHlsSession browser = await MediaFile.OpenHlsAsync(input, new()
+            {
+                BrowserCompatible = true,
+                MaximumWidth = 32,
+                SegmentDuration = TimeSpan.FromSeconds(1),
+                BufferBudgetBytes = 32 * 1024 * 1024
+            });
+            await browser.CreateMasterPlaylistAsync();
+            await browser.DetachInputAsync();
+            await browser.WriteSegmentAsync(0, Stream.Null);
+            using FileStream next = File.OpenRead(input.Name);
+            browser.AttachInput(next);
+            await browser.WriteSegmentAsync(1, Stream.Null);
+            await browser.DetachInputAsync();
+            if (browser.CachedSegmentBytes <= 0 || browser.AllocatedBufferBytes > browser.BufferBudgetBytes ||
+                browser.HasInput || next.Position != 0)
+            {
+                throw new InvalidDataException("HLS session did not preserve the measured segment and input ownership.");
+            }
         }
     }
 }

@@ -68,8 +68,13 @@ does not return an in-memory copy of the file.
 ## Serve a VOD rendition
 
 ```csharp
-await using MediaHlsSession hls = await MediaFile.OpenHlsAsync(input,
-    new() { SegmentDuration = TimeSpan.FromSeconds(6), RequireAac = true });
+await using MediaHlsSession hls = await MediaFile.OpenHlsAsync(input, new()
+{
+    BrowserCompatible = true,
+    SegmentDuration = TimeSpan.FromSeconds(6),
+    MaximumSegmentBytes = 64L * 1024 * 1024,
+    BufferBudgetBytes = 512L * 1024 * 1024
+});
 string master = await hls.CreateMasterPlaylistAsync("video.m3u8");
 string playlist = hls.CreateMediaPlaylist(n => $"segments/{n}.ts");
 int number = hls.SegmentCount - 1;
@@ -77,18 +82,53 @@ await using FileStream segment = File.Create($"{number}.ts");
 await hls.WriteSegmentAsync(number, segment);
 ```
 
-Keep the input and session open for subsequent requests. Each segment is
-addressable independently. Serialize calls on a given session. Separate
-sessions need independent input streams. `hls.Plan` exposes track decisions,
-bandwidth estimates and segment size checks. Setting `RequireAac` allows
-compatible H.264 to be copied while other audio is converted to AAC.
+The optional browser profile targets progressive 8-bit H.264 4:2:0
+(Baseline, Main or High through level 4.1), up to 1920 × 1080 or its portrait
+equivalent. Encoding accounts for picture rate and preserves display aspect.
+Compatible AAC-LC mono and stereo pass through. Surround audio is mixed to
+stereo, other supported audio is converted to AAC-LC, and silent video stays
+silent. Use `RequireAac` alone to constrain the audio codec without applying
+the browser video profile.
 
-The target duration is advisory. Set `MaximumSegmentDuration` or
-`MaximumSegmentBytes` for hard limits. Compatible Matroska input can use
-sparse video cues when no resizing, forced video encoding or hard limit
-is requested. This defers restart checks until the corresponding window
-is opened. Other plans use the packet index. Master playlist generation
-can measure a segment if no bandwidth estimate is available.
+`hls.Plan` exposes track decisions, bandwidth estimates and segment size checks.
+The target duration is advisory. Matroska can use sparse video cues with
+`MaximumSegmentDuration` and `MaximumSegmentBytes`. Opening inspects the first
+and potentially oversized or unknown intervals within a four-window budget
+when a byte limit is set. Other intervals are checked on demand. Estimates
+are provisional. The writer enforces the byte limit on every transport packet.
+An unsuitable cue index can require a packet index and video encoding.
+
+Serialize calls on each session. Adjacent video intervals reuse the decoder.
+Seeking restarts at an appropriate access point. If the master playlist needs
+a sample to calculate bandwidth, the session retains that first segment for
+replay. `CachedSegmentBytes` reports its payload. `AllocatedBufferBytes` reports
+live charges against `BufferBudgetBytes`, including rented capacity, the read
+cache and retained media buffers. The default budget is unlimited. Managed
+metadata, runtime overhead and caller-owned streams are outside this accounting.
+
+### Reopen the same file between requests
+
+For seekable input, detach before closing the caller's stream. Attach a new
+readable, seekable stream at the same file origin before the next read.
+
+```csharp
+await hls.DetachInputAsync();
+await input.DisposeAsync();
+await using FileStream replacement = File.OpenRead(path);
+hls.AttachInput(replacement);
+try
+{
+    await hls.WriteSegmentAsync(1, destination, cancellationToken);
+}
+finally
+{
+    await hls.DetachInputAsync();
+}
+```
+
+The session checks the remaining length. The caller must guarantee identical
+bytes, for example by pinning a storage object version. A changed file needs
+a new session. Forward-only inputs already use session-owned temporary storage.
 
 ## Streams and costs
 
