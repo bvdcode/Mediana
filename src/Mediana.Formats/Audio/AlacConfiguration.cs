@@ -34,7 +34,16 @@ namespace Mediana.Formats.Audio
             return data;
         }
 
-        public string[] GetChannelOrder() => ChannelLayoutTag switch
+        public string[] GetChannelOrder() => GetChannelOrder(out string? reason) ?? throw new NotSupportedException(reason);
+
+        internal string[]? GetChannelOrder(out string? reason)
+        {
+            string[]? channels = ResolveChannelOrder();
+            reason = channels is null ? "The ALAC channel layout tag is unsupported." : null;
+            return channels;
+        }
+
+        private string[]? ResolveChannelOrder() => ChannelLayoutTag switch
         {
             null when ChannelCount == 1 => ["front-center"],
             null when ChannelCount == 2 => ["front-left", "front-right"],
@@ -47,10 +56,12 @@ namespace Mediana.Formats.Audio
             (124u << 16) | 6 => ["front-center", "front-left", "front-right", "back-left", "back-right", "low-frequency"],
             (142u << 16) | 7 => ["front-center", "front-left", "front-right", "side-left", "side-right", "back-center", "low-frequency"],
             (127u << 16) | 8 => ["front-center", "front-left-center", "front-right-center", "front-left", "front-right", "back-left", "back-right", "low-frequency"],
-            _ => throw new NotSupportedException("The ALAC channel layout tag is unsupported.")
+            _ => null
         };
 
-        public static AlacConfiguration Read(ReadOnlySpan<byte> data)
+        public static AlacConfiguration Read(ReadOnlySpan<byte> data) => Read(data, out string? reason) ?? throw new NotSupportedException(reason);
+
+        internal static AlacConfiguration? Read(ReadOnlySpan<byte> data, out string? reason)
         {
             if (data.Length is not (ByteLength or 48))
             {
@@ -62,10 +73,6 @@ namespace Mediana.Formats.Audio
                 data[9] is < 1 or > 8 || data[8] is < 1 or > 31)
             {
                 throw new InvalidDataException("The ALAC frame length, sample rate, channel count or Rice parameter is invalid.");
-            }
-            if (data[4] != 0 || data[5] is not (16 or 20 or 24 or 32))
-            {
-                throw new NotSupportedException("ALAC requires version zero and 16, 20, 24 or 32-bit samples.");
             }
             uint? layout = null;
             if (data.Length == 48)
@@ -81,6 +88,12 @@ namespace Mediana.Formats.Audio
                     throw new InvalidDataException("The ALAC channel layout count disagrees with its configuration.");
                 }
             }
+            if (data[4] != 0 || data[5] is not (16 or 20 or 24 or 32))
+            {
+                reason = "ALAC requires version zero and 16, 20, 24 or 32-bit samples.";
+                return null;
+            }
+            reason = null;
             return new((int)frames, data[5], data[6], data[7], data[8], data[9],
                 BinaryPrimitives.ReadUInt32BigEndian(data[12..]), (int)rate)
             { ChannelLayoutTag = layout };

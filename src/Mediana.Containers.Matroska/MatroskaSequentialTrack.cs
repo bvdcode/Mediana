@@ -14,14 +14,14 @@ namespace Mediana.Containers.Matroska
         private long packets;
 
         public MatroskaSequentialTrack(MatroskaTrack track, MatroskaCodecConfiguration configuration,
-            ulong scale, MatroskaIndexTable<MatroskaAudioFrameTiming> lace, CancellationToken token)
+            ulong scale, MatroskaIndexTable<MatroskaAudioFrameTiming> lace, bool selected, CancellationToken token)
         {
             Track = track;
             Configuration = configuration;
             AdditionLimit = track.MaximumBlockAdditionId;
             clock = new(scale, track.Timing);
             defaultPeriod = configuration.GetPeriod(track.Timing);
-            if (MatroskaAudioTimingBuilder.RequiresTiming(configuration))
+            if (selected && MatroskaAudioTimingBuilder.RequiresTiming(configuration))
             {
                 Audio = new(configuration, track, lace, token);
                 if (!MatroskaCodecReader.UsesMpegAudioHeader(configuration.Stream.Format))

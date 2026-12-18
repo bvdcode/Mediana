@@ -69,7 +69,8 @@ namespace Mediana.Codecs.Bmp
             ValidateSize(image, request);
             if (image.Compression is 4 or 5)
             {
-                VideoFrame embedded = await request.Images!.DecodeAsync(image.Data[image.PixelOffset..], request, allocator, token).ConfigureAwait(false);
+                VideoFrame embedded = await request.Images!.DecodeAsync(image.Data[image.PixelOffset..],
+                    BitmapImageDecoders.OriginalSize(request), allocator, token).ConfigureAwait(false);
                 return ValidateDimensions(embedded, image.Width, image.Height);
             }
             return DecodePixels(image, allocator, token);
@@ -80,7 +81,7 @@ namespace Mediana.Codecs.Bmp
             ValidateSize(image, request);
             if (image.Compression is 4 or 5)
             {
-                VideoFrame embedded = request.Images!.Decode(image.Data[image.PixelOffset..], request, allocator, token);
+                VideoFrame embedded = request.Images!.Decode(image.Data[image.PixelOffset..], BitmapImageDecoders.OriginalSize(request), allocator, token);
                 return ValidateDimensions(embedded, image.Width, image.Height);
             }
             return DecodePixels(image, allocator, token);

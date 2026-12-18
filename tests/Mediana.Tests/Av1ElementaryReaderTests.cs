@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs;
 using Mediana.Codecs.Av1;
 using Mediana.Containers;
 using Mediana.Containers.Av1;
@@ -22,6 +23,43 @@ namespace Mediana.Tests
         ];
         private static ReadOnlySpan<byte> ObuBlackPicture =>
             [0x12, 0x00, 0x0A, 0x05, 0x18, 0x0C, 0xFF, 0xE0, 0x44, 0x32, 0x08, 0x10, 0x00, 0x00, 0x55, 0xC6, 0xA1, 0xC1, 0xE4];
+
+        [Fact]
+        public async Task SelectsOnlyTheDecoderWhoseOperatingPointExists()
+        {
+            Av1DecoderFactory unsupported = new(new() { OperatingPointIndex = 1 });
+            ObservedVideoDecoderFactory selected = new(new Av1DecoderFactory(), "av1.point.zero");
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Av1ObuReaderFactory())
+                .AddVideoDecoder(unsupported)
+                .AddVideoDecoder(selected)
+                .Build();
+            await using ShortReadSource source = new(ObuBlackPicture.ToArray());
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await using (VideoSession session = await engine.OpenVideoAsync(source, allocator, new(), 0))
+            {
+                Assert.True(selected.Allocator?.IsWithin(allocator));
+                string reason = Assert.IsType<string>(unsupported.GetUnsupportedReason(session.Stream));
+                Assert.Equal(reason, Assert.Throws<NotSupportedException>(() => unsupported.Create(session.Stream, allocator)).Message);
+                Assert.Equal(reason, Assert.Throws<NotSupportedException>(() => unsupported.CreateRandomAccessInspector(session.Stream)).Message);
+                using VideoFrame frame = Assert.IsType<VideoFrame>(await session.ReadFrameAsync());
+                Assert.Equal(16, frame.Format.Width);
+                Assert.Null(await session.ReadFrameAsync());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void UnknownInBandSelectionIsDeferredButMalformedConfigurationIsRejected()
+        {
+            Av1DecoderFactory factory = new(new() { OperatingPointIndex = 1 });
+            EncodedStreamInfo inBand = new(0, MediaKind.Video, "av1", StreamFormats.Av1InBand, new(1, 25));
+            Assert.Null(factory.GetUnsupportedReason(inBand));
+            using IMediaCodec<MediaPacket, VideoFrame> decoder = factory.Create(inBand, new(1024 * 1024));
+            EncodedStreamInfo invalid = new(0, MediaKind.Video, "av1", StreamFormats.Av1Elementary, new(1, 25), [0x18]);
+            Assert.Throws<InvalidDataException>(() => factory.GetUnsupportedReason(invalid));
+            Assert.Throws<InvalidDataException>(() => factory.Create(invalid, new(1024 * 1024)));
+        }
 
         [Theory]
         [InlineData(true)]

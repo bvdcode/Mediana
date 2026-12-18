@@ -5,6 +5,7 @@ using System.Collections;
 using System.Runtime.InteropServices;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
 
 namespace Mediana.Execution
 {
@@ -14,12 +15,15 @@ namespace Mediana.Execution
     {
         private readonly MediaBuffer storage;
 
-        internal VideoSegmentPlan(MediaBuffer storage, int count)
+        internal VideoSegmentPlan(MediaBuffer storage, int count, FrameRate peakFrameRate)
         {
             this.storage = storage.Retain();
             Count = count;
+            PeakFrameRate = peakFrameRate;
         }
 
+        /// <summary>Fastest interval between adjacent presentation starts, or the duration of a single picture.</summary>
+        public FrameRate PeakFrameRate { get; }
         public int Count { get; }
         public MediaTimeRange this[int index]
         {

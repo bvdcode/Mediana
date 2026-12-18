@@ -81,6 +81,10 @@ For a self-contained classic MP4, the default MP4 output copies all tracks and
 metadata and places the movie index before the media data for progressive
 download. This includes subtitles and preserves compressed packets. Fragmented
 input and external media references are outside the relocation path.
+For other supported inputs, including fragmented MP4, automatic MP4 output
+uses the same track selection as [MediaFile.ConvertAsync](automatic-files.md).
+It chooses copy or encoding independently for video and audio. Use
+`--video-codec Copy` or `-map 0 -c copy` to require whole-file relocation.
 
 With `--video-codec H264`, MP4 output encodes the first video track to 8-bit
 4:2:0 and each available audio track to AAC-LC. Use `--stream` to select a

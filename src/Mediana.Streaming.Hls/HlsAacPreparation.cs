@@ -11,6 +11,8 @@ namespace Mediana.Streaming.Hls
     {
         public AacEncoderOptions Encoder { get; init; } = new();
         public int? Channels { get; init; }
+        /// <summary>Allow compatible non-AAC packets when the rendition does not require AAC.</summary>
+        public bool PreserveCompatibleAudio { get; init; }
         public bool FillGapsWithSilence { get; init; } = true;
     }
 }

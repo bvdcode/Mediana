@@ -178,13 +178,15 @@ namespace Mediana.Drawing
                 }
             }
 
-            bool a = _rule == FillRule.EvenOdd ? (first & 1) != 0 : first != 0, b = _rule == FillRule.EvenOdd ? (second & 1) != 0 : second != 0;
+            bool a = _rule.IsInside(first);
+            bool b = _rule.IsInside(second);
             return _operation switch
             {
                 PathBooleanOperation.Union => a || b,
                 PathBooleanOperation.Intersection => a && b,
                 PathBooleanOperation.Difference => a && !b,
-                _ => a != b
+                PathBooleanOperation.ExclusiveOr => a != b,
+                _ => throw new ArgumentOutOfRangeException(nameof(_operation))
             };
         }
 

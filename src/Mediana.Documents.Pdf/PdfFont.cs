@@ -4,8 +4,5 @@
 
 namespace Mediana.Documents.Pdf
 {
-    internal abstract record PdfFont(IReadOnlyDictionary<int, double> Widths, double DefaultWidth, bool Composite)
-    {
-        internal abstract double WidthScale { get; }
-    }
+    internal abstract record PdfFont(PdfGlyphMetrics Metrics);
 }

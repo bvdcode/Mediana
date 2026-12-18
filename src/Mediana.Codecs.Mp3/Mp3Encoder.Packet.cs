@@ -20,7 +20,7 @@ namespace Mediana.Codecs.Mp3
             if (firstTimestamp is null || (completed && input is null && packets * frameSamples >= InputSamplesPerChannel + PrimingSamples))
             {
                 drained = true;
-                Clear();
+                AudioEncoderStorage.Release(ref input, ref workspace);
                 return CodecOutput<MediaPacket>.EndOfStream;
             }
             workspace ??= new(allocator, format.Channels.Count, frameSamples);

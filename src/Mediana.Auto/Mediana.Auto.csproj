@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Automatic media detection, frame export, conversion and on-demand HLS for .NET and Native AOT.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mediana.Cli" />
+    <InternalsVisibleTo Include="Mediana.Tests" />
+    <ProjectReference Include="../../tools/Mediana.CatalogGenerator/Mediana.CatalogGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Mediana.Codecs.*/Mediana.Codecs.*.csproj" />
+    <ProjectReference Include="../Mediana.Containers.*/Mediana.Containers.*.csproj" />
+    <ProjectReference Include="../Mediana.Documents.CompoundOffice/Mediana.Documents.CompoundOffice.csproj" />
+    <ProjectReference Include="../Mediana.Documents.OpenDocument/Mediana.Documents.OpenDocument.csproj" />
+    <ProjectReference Include="../Mediana.Documents.Pdf/Mediana.Documents.Pdf.csproj" />
+    <ProjectReference Include="../Mediana.Documents.Presentation/Mediana.Documents.Presentation.csproj" />
+    <ProjectReference Include="../Mediana.Documents.Word/Mediana.Documents.Word.csproj" />
+    <ProjectReference Include="../Mediana.Drawing.Emoji.Fluent/Mediana.Drawing.Emoji.Fluent.csproj" />
+    <ProjectReference Include="../Mediana.Images.Dicom/Mediana.Images.Dicom.csproj" />
+    <ProjectReference Include="../Mediana.Images.Heif/Mediana.Images.Heif.csproj" />
+    <ProjectReference Include="../Mediana.Images.Insta360/Mediana.Images.Insta360.csproj" />
+    <ProjectReference Include="../Mediana.Images.Metadata/Mediana.Images.Metadata.csproj" />
+    <ProjectReference Include="../Mediana.Images.Svg/Mediana.Images.Svg.csproj" />
+    <ProjectReference Include="../Mediana.Images.Tgs/Mediana.Images.Tgs.csproj" />
+    <ProjectReference Include="../Mediana.Images.Xcf/Mediana.Images.Xcf.csproj" />
+    <ProjectReference Include="../Mediana.Models.Mesh/Mediana.Models.Mesh.csproj" />
+    <ProjectReference Include="../Mediana.Processing/Mediana.Processing.csproj" />
+    <ProjectReference Include="../Mediana.Streaming.Hls/Mediana.Streaming.Hls.csproj" />
+    <ProjectReference Include="../Mediana/Mediana.csproj" />
+  </ItemGroup>
+</Project>

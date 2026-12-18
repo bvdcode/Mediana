@@ -2,6 +2,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Mediana.Images.Metadata" />
     <InternalsVisibleTo Include="Mediana.Codecs.Aac" />
+    <InternalsVisibleTo Include="Mediana.Codecs.Alac" />
     <InternalsVisibleTo Include="Mediana.Codecs.H264" />
     <InternalsVisibleTo Include="Mediana.Codecs.Jpeg" />
     <InternalsVisibleTo Include="Mediana.Streaming.Rtp" />

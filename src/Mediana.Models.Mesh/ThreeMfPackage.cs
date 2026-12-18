@@ -27,17 +27,44 @@ namespace Mediana.Models.Mesh
         internal ValueTask<byte[]> ReadBytesAsync(string path, int maximum, CancellationToken token) =>
             package.ReadPartAsync(path, token, Math.Min(maximum, options.MaxPartBytes));
 
-        internal async ValueTask<XDocument> ReadXmlAsync(string path, CancellationToken token)
+        internal void ValidateRoot(string path, CancellationToken token)
+        {
+            ValidateContentType(path);
+            try
+            {
+                using XmlReader reader = package.OpenXmlReader(path, token, options.MaxPartBytes);
+                if (!reader.IsStartElement("model", ThreeMfReader.Core.NamespaceName))
+                {
+                    throw new InvalidDataException("Invalid 3MF model root.");
+                }
+            }
+            catch (XmlException exception)
+            {
+                throw InvalidXml(path, exception);
+            }
+        }
+
+        private void ValidateContentType(string path)
         {
             if (package.ContentType(path) != ThreeMfReader.ModelContentType) { throw new InvalidDataException("Invalid 3MF model-part content type."); }
+        }
+
+        private static InvalidDataException InvalidXml(string path, XmlException exception)
+        {
+            System.Diagnostics.Trace.TraceError("{0}", exception);
+            return new InvalidDataException("Invalid XML in 3MF model part: " + path, exception);
+        }
+
+        internal async ValueTask<XDocument> ReadXmlAsync(string path, CancellationToken token)
+        {
+            ValidateContentType(path);
             try
             {
                 return await package.ReadXmlAsync(path, token, options.MaxPartBytes).ConfigureAwait(false);
             }
             catch (XmlException exception)
             {
-                System.Diagnostics.Trace.TraceError("{0}", exception);
-                throw new InvalidDataException("Invalid XML in 3MF model part: " + path, exception);
+                throw InvalidXml(path, exception);
             }
         }
 

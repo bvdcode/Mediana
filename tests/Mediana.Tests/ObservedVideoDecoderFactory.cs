@@ -8,9 +8,9 @@ using Mediana.Core.Video;
 
 namespace Mediana.Tests
 {
-    internal class ObservedVideoDecoderFactory(IVideoDecoderFactory inner) : IVideoDecoderFactory
+    internal class ObservedVideoDecoderFactory(IVideoDecoderFactory inner, string? id = null) : IVideoDecoderFactory
     {
-        public string ImplementationId => inner.ImplementationId;
+        public string ImplementationId => id ?? inner.ImplementationId;
         public string CodecId => inner.CodecId;
         public MediaBufferAllocator? Allocator { get; private set; }
         public string? GetUnsupportedReason(EncodedStreamInfo stream) => inner.GetUnsupportedReason(stream);

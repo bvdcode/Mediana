@@ -6,6 +6,7 @@ namespace Mediana.Cli
     internal enum VideoCodecMode
     {
         Copy,
-        H264
+        H264,
+        Automatic
     }
 }

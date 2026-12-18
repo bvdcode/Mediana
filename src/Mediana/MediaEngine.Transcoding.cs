@@ -77,6 +77,14 @@ namespace Mediana
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requestedRate);
             }
             await using PreparedAudioSource session = await PreparedAudioSource.OpenAsync(this, source, allocator, options, cancellationToken).ConfigureAwait(false);
+            return await TranscodePreparedAsync(session, destination, codecId, containerFormatId, allocator, options,
+                progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task<AudioTranscodeResult> TranscodePreparedAsync(PreparedAudioSource session, Stream destination,
+            string codecId, string containerFormatId, MediaBufferAllocator allocator, AudioTranscodeOptions options,
+            Action<MediaOutputProgress>? progress, CancellationToken cancellationToken)
+        {
             int outputRate = options.SampleRate ?? session.Format.SampleRate;
             await using AudioResampler? resampler = outputRate == session.Format.SampleRate
                 ? null : new AudioResampler(session.ReadFrameAsync, outputRate, allocator);

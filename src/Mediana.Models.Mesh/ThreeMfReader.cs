@@ -42,13 +42,15 @@ namespace Mediana.Models.Mesh
         }
 
         /// <summary>Reads model parts from a borrowed, already-open OPC package.</summary>
-        public static async Task<ThreeMfDocument> ReadAsync(OpenXmlPackage input, ThreeMfReaderOptions? options = null, CancellationToken cancellationToken = default)
+        public static Task<ThreeMfDocument> ReadAsync(OpenXmlPackage input, ThreeMfReaderOptions? options = null, CancellationToken cancellationToken = default) =>
+            ReadAsync(input, null, options ?? new(), cancellationToken);
+
+        internal static async Task<ThreeMfDocument> ReadAsync(OpenXmlPackage input, string? mainPart, ThreeMfReaderOptions options, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(input);
-            options ??= new();
             options.Validate();
             ThreeMfPackage package = new(input, options);
-            string rootPart = (await package.FindRootRelationshipAsync(ThreeMfPackage.ModelRelationship, true, cancellationToken).ConfigureAwait(false))!;
+            string rootPart = mainPart ?? (await package.FindRootRelationshipAsync(ThreeMfPackage.ModelRelationship, true, cancellationToken).ConfigureAwait(false))!;
             ThreeMfModelParser parser = new(package, options);
             return await parser.ReadAsync(rootPart, cancellationToken).ConfigureAwait(false);
         }

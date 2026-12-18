@@ -14,6 +14,33 @@ namespace Mediana.Codecs.Raster.Tests
     public class AniDecoderTests
     {
         [Fact]
+        public async Task PngIconStepsRetainTimingAndPixelsWithResolutionHints()
+        {
+            string root = Path.Combine(AppContext.BaseDirectory, "Data");
+            byte[] icon = await File.ReadAllBytesAsync(Path.Combine(root, "icon-png.ico"));
+            byte[] expected = await File.ReadAllBytesAsync(Path.Combine(root, "icon-png-0.rgba"));
+            byte[] encoded = Animation([1, 0, 1], [2, 3, 4], icon);
+            AniImageDecoder decoder = new();
+            ImageDecodeRequest request = new() { PageIndex = 1, PreferredLongEdge = 4 };
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            VerifySynchronousStep(decoder, encoded, request, allocator, expected);
+            using (VideoFrame asyncFrame = await decoder.DecodeAsync(encoded, request, allocator))
+            {
+                Assert.Equal(expected, asyncFrame.Data.ToArray());
+                Assert.Equal(new MediaTimestamp(2, new(1, 60)), asyncFrame.Timestamp);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static void VerifySynchronousStep(AniImageDecoder decoder, byte[] encoded, ImageDecodeRequest request,
+            MediaBufferAllocator allocator, byte[] expected)
+        {
+            using VideoFrame frame = decoder.Decode(encoded, request, allocator);
+            Assert.Equal(expected, frame.Data.ToArray());
+            Assert.Equal(new MediaDuration(3, new(1, 60)), frame.Duration);
+        }
+
+        [Fact]
         public async Task SelectedStepsAndExactTimesUseSharedIconDecoding()
         {
             byte[] encoded = Animation([1, 0, 1], [2, 3, 4]);
@@ -91,10 +118,11 @@ namespace Mediana.Codecs.Raster.Tests
             Assert.Equal(4, allocator.AllocatedBytes);
         }
 
-        private static byte[] Animation(uint[] sequence, uint[] rates)
+        private static byte[] Animation(uint[] sequence, uint[] rates, byte[]? firstIcon = null)
         {
-            byte[] header = Words([36, 2, 3, 1, 1, 32, 1, 6, 3]);
-            byte[] frames = Chunk("LIST", [.. "fram"u8, .. Chunk("icon", Icon(255, 0, 255)), .. Chunk("icon", Icon(0, 255, 128))]);
+            uint size = firstIcon is null ? 1u : 0u;
+            byte[] header = Words([36, 2, 3, size, size, 32, 1, 6, 3]);
+            byte[] frames = Chunk("LIST", [.. "fram"u8, .. Chunk("icon", firstIcon ?? Icon(255, 0, 255)), .. Chunk("icon", Icon(0, 255, 128))]);
             byte[] body = [.. "ACON"u8, .. Chunk("JUNK", [7]), .. Chunk("anih", header), .. Chunk("seq ", Words(sequence)), .. Chunk("rate", Words(rates)), .. frames];
             return Chunk("RIFF", body);
         }

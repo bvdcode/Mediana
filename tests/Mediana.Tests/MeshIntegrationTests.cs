@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Memory;
+using Mediana.Core.Video;
 using Mediana.Documents.OpenXml;
 using Mediana.Documents.Word;
 using Mediana.Models.Mesh;
+using System.IO.Compression;
 using System.Text;
 
 namespace Mediana.Tests
@@ -62,6 +64,56 @@ namespace Mediana.Tests
             NotSupportedException exception = await Assert.ThrowsAsync<NotSupportedException>(async () => await engine.DecodeImageAsync(beamLattice, allocator));
             Assert.Equal("3MF requires unsupported extension 'b'.", exception.Message);
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task ThreeMfPreviewReadsOnlyTheRootWithinTheXmlElementBudget()
+        {
+            byte[] data = MeshTestInput.Package();
+            OpenXmlImageDecoder decoder = new([new ThreeMfPageDecoder()], new() { MaximumXmlElements = 6 });
+            Assert.True((await decoder.ReadInfoAsync(data)).IsPreviewCanvas);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await decoder.DecodeAsync(data, new(), new(1024 * 1024)));
+        }
+
+        [Theory]
+        [InlineData(1023, 2048)]
+        [InlineData(2048, 1023)]
+        public async Task ThreeMfPreviewAndDecodeEnforceBothPartLimits(int modelLimit, int packageLimit)
+        {
+            byte[] data = MeshTestInput.Package(MeshTestInput.Model.PadRight(1024));
+            ThreeMfPageDecoder page = new(new() { MaxPartBytes = modelLimit });
+            OpenXmlImageDecoder decoder = new([page], new() { MaximumPartBytes = packageLimit });
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await decoder.ReadInfoAsync(data));
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await decoder.DecodeAsync(data, new(), allocator));
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task ThreeMfPreviewAndDecodeAcceptExactBudgetsWithoutReadingRootRelationshipsTwice()
+        {
+            const int ModelBytes = 1024;
+            byte[] data = MeshTestInput.Package(MeshTestInput.Model.PadRight(ModelBytes));
+            using ZipArchive archive = new(new MemoryStream(data), ZipArchiveMode.Read);
+            ThreeMfPageDecoder page = new(new() { MaxPartBytes = ModelBytes }, new() { Width = 32, Height = 32, ShadowMapSize = 64 });
+            OpenXmlImageDecoder decoder = new([page], new()
+            {
+                MaximumPartBytes = ModelBytes,
+                MaximumUncompressedBytes = archive.Entries.Sum(entry => entry.Length)
+            });
+            Assert.Equal(32, (await decoder.ReadInfoAsync(data)).Width);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            using (VideoFrame frame = await decoder.DecodeAsync(data, new(), allocator)) { Assert.Equal(32, frame.Format.Width); }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public async Task ThreeMfPreviewAndDecodeRejectInvalidReaderOptions()
+        {
+            byte[] data = MeshTestInput.Package();
+            OpenXmlImageDecoder decoder = new([new ThreeMfPageDecoder(new() { MaxPartBytes = 0 })]);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>("MaxPartBytes", async () => await decoder.ReadInfoAsync(data));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>("MaxPartBytes", async () => await decoder.DecodeAsync(data, new(), new(1024 * 1024)));
         }
 
         [Fact]

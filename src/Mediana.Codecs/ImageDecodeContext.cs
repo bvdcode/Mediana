@@ -30,11 +30,11 @@ namespace Mediana.Codecs
             this.resources = resources ?? MediaResourceSet.Empty;
         }
 
-        private ImageDecodeContext(ImageDecodeContext parent)
+        private ImageDecodeContext(ImageDecodeContext parent, MediaResourceSet resources)
         {
             decoders = parent.decoders;
             remainingDepth = parent.remainingDepth - 1;
-            resources = parent.resources;
+            this.resources = resources;
         }
 
         public IImageDecoder? FindDecoder(ReadOnlySpan<byte> prefix, long? encodedLength = null)
@@ -127,11 +127,11 @@ namespace Mediana.Codecs
                 ?? throw new NotSupportedException($"No image decoder is registered as '{implementationId}'.");
         }
 
-        private ImageDecodeRequest Descend(ImageDecodeRequest request) => request with
+        private ImageDecodeRequest Descend(ImageDecodeRequest request)
         {
-            Images = new ImageDecodeContext(this),
-            Resources = request.Resources ?? resources
-        };
+            MediaResourceSet effective = request.Resources ?? resources;
+            return request with { Images = new ImageDecodeContext(this, effective), Resources = effective };
+        }
 
         private static VideoFrame ValidateFrame(VideoFrame frame, ImageDecodeRequest request, CancellationToken token)
         {

@@ -50,10 +50,10 @@ namespace Mediana.Cli
         }
 
         public static Task<int> SvgAsync(string inputPath, CommandOutputFile outputFile, int? width, ILogger logger, IImageEncoder encoder, CancellationToken cancellationToken = default) =>
-            RunAsync(ImageEngineFactory.CreateSvg(width), inputPath, outputFile, logger, encoder, cancellationToken: cancellationToken);
+            RunAsync(MediaCatalog.CreateSvg(width), inputPath, outputFile, logger, encoder, cancellationToken: cancellationToken);
 
         public static Task<int> TgsAsync(string inputPath, CommandOutputFile outputFile, double seconds, int? width, ILogger logger, IImageEncoder encoder, CancellationToken cancellationToken = default) =>
-            RunAsync(ImageEngineFactory.CreateTgs(width), inputPath, outputFile, logger, encoder,
+            RunAsync(MediaCatalog.CreateTgs(width), inputPath, outputFile, logger, encoder,
                 new ImageDecodeRequest { Time = new MediaTimestamp(TimeSpan.FromSeconds(seconds).Ticks, TimeBase.TimeSpanTicks) }, cancellationToken);
     }
 }

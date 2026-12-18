@@ -32,7 +32,7 @@ namespace Mediana.Containers.Matroska
             MatroskaSegmentInfo info = document.Metadata.Info;
             if (track.Type != 1 || track.Timing.TimestampScale != 1 || info.Duration is not double ticks)
             {
-                throw new NotSupportedException("Deferred cues require a video track on the segment clock and a declared duration.");
+                throw new CueIndexUnavailableException("Deferred cues require a video track on the segment clock and a declared duration.");
             }
             VideoStreamIndex = videoStreamIndex;
             clock = new(info.TimestampScale, track.Timing);

@@ -8,8 +8,9 @@ namespace Mediana.Tests
     {
         private const string P = "http://schemas.openxmlformats.org/presentationml/2006/main";
         private const string A = "http://schemas.openxmlformats.org/drawingml/2006/main";
-        internal static byte[] Create(bool picture = false, bool badSecond = false, bool strict = false, string shapeColor = "FF0000", string? colorTransform = null, string? titleText = null, string? titleBodyProperties = null, string? titleParagraphs = null)
+        internal static byte[] Create(bool picture = false, bool badSecond = false, bool strict = false, string shapeColor = "FF0000", string? colorTransform = null, string? titleText = null, string? titleBodyProperties = null, string? titleParagraphs = null, byte[]? pictureData = null)
         {
+            picture |= pictureData is not null;
             string header = "xmlns:p='" + P + "' xmlns:a='" + A + "' xmlns:r='" + DocumentPackageTestData.Office.TrimEnd('/') + "'";
             Dictionary<string, string> parts = new()
             {
@@ -35,7 +36,7 @@ namespace Mediana.Tests
                 // Relationship attributes do not end with a slash.
                 parts = parts.ToDictionary(item => item.Key, item => item.Value.Replace(DocumentPackageTestData.Office.TrimEnd('/'), "http://purl.oclc.org/ooxml/officeDocument/relationships", StringComparison.Ordinal));
             }
-            return DocumentPackageTestData.Create(PresentationReader.DocumentContentType, "ppt/main.xml", parts, picture ? new() { ["ppt/media/image.bin"] = "PIX"u8.ToArray() } : null);
+            return DocumentPackageTestData.Create(PresentationReader.DocumentContentType, "ppt/main.xml", parts, picture ? new() { ["ppt/media/image.bin"] = pictureData ?? "PIX"u8.ToArray() } : null);
         }
         private static string Transform(int x, int y, int width, int height) => "<a:xfrm><a:off x='" + (x * 12700) + "' y='" + (y * 12700) + "'/><a:ext cx='" + (width * 12700) + "' cy='" + (height * 12700) + "'/></a:xfrm>";
         private static string Rectangle(int x, int y, int width, int height, string color, string? colorTransform = null) => "<p:sp><p:nvSpPr><p:cNvPr id='10' name='Rectangle'/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>" + Transform(x, y, width, height) + "<a:prstGeom prst='rect'/><a:solidFill><a:srgbClr val='" + color + "'>" + colorTransform + "</a:srgbClr></a:solidFill></p:spPr></p:sp>";

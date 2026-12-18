@@ -30,31 +30,14 @@ namespace Mediana.Formats.Video
             ReadOnlySpan<byte> data = configuration.Span;
             H264ConfigurationRecord header = new(data, int.MaxValue, ushort.MaxValue);
             lengthSize = header.LengthSize;
-            int offset = 6;
-            ReadParameters(configuration, ref offset, header.SequenceCount, 7, colorDescription, aspectRatioDescription, allocator, maximumParameterSetBytes);
-            if (offset >= data.Length)
+            ReadParameters(configuration, ref header, header.SequenceCount, 7, colorDescription, aspectRatioDescription, allocator, maximumParameterSetBytes);
+            int pictureCount = header.ReadPictureCount();
+            ReadParameters(configuration, ref header, pictureCount, 8, colorDescription, aspectRatioDescription, allocator, maximumParameterSetBytes);
+            if (header.ReadSequenceExtensionCount() != 0)
             {
-                throw new InvalidDataException("The AVC picture parameter count is missing.");
+                throw new NotSupportedException("AVC sequence parameter extensions are not supported by the converter.");
             }
-            int pictureCount = data[offset++];
-            ReadParameters(configuration, ref offset, pictureCount, 8, colorDescription, aspectRatioDescription, allocator, maximumParameterSetBytes);
-            if (offset < data.Length)
-            {
-                if (data[1] is not (100 or 110 or 122 or 144) || data.Length - offset < 4 ||
-                    (data[offset] & 0xFC) != 0xFC || (data[offset + 1] & 0xF8) != 0xF8 || (data[offset + 2] & 0xF8) != 0xF8)
-                {
-                    throw new InvalidDataException("The AVC configuration extension is invalid.");
-                }
-                if (data[offset + 3] != 0)
-                {
-                    throw new NotSupportedException("AVC sequence parameter extensions are not supported by the converter.");
-                }
-                offset += 4;
-            }
-            if (offset != data.Length)
-            {
-                throw new InvalidDataException("The AVC configuration has unexpected trailing data.");
-            }
+            header.Finish();
             parameterBytes = parameters.Sum(parameter => 4 + parameter.Output.Length);
         }
 
@@ -168,7 +151,7 @@ namespace Mediana.Formats.Video
             return result.Publish();
         }
 
-        private void ReadParameters(ReadOnlyMemory<byte> data, ref int offset, int count, int type,
+        private void ReadParameters(ReadOnlyMemory<byte> data, ref H264ConfigurationRecord header, int count, int type,
             VideoColorDescription? color, VideoAspectRatioDescription? aspectRatio, MediaBufferAllocator? allocator, int maximumBytes)
         {
             if (count == 0)
@@ -177,17 +160,12 @@ namespace Mediana.Formats.Video
             }
             for (int index = 0; index < count; index++)
             {
-                if (data.Length - offset < 2)
-                {
-                    throw new InvalidDataException("The AVC parameter length is truncated.");
-                }
-                int length = BinaryPrimitives.ReadUInt16BigEndian(data.Span[offset..]);
-                offset += 2;
-                if (length == 0 || length > data.Length - offset || (data.Span[offset] & 0x9F) != type)
+                ReadOnlySpan<byte> nal = header.ReadNal();
+                if ((nal[0] & 0x9F) != type)
                 {
                     throw new InvalidDataException("The AVC parameter NAL is invalid.");
                 }
-                ReadOnlyMemory<byte> original = data.Slice(offset, length);
+                ReadOnlyMemory<byte> original = data.Slice(header.Position - nal.Length, nal.Length);
                 ReadOnlyMemory<byte> output = original;
                 if (type == 7 && (color is not null || aspectRatio is not null))
                 {
@@ -195,7 +173,6 @@ namespace Mediana.Formats.Video
                     output = rewritten.Memory.ToArray();
                 }
                 parameters.Add(new(original, output));
-                offset += length;
             }
         }
 

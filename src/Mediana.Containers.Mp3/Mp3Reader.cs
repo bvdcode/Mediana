@@ -110,6 +110,7 @@ namespace Mediana.Containers.Mp3
                 pending = await ReadFrameAsync(header, cancellationToken).ConfigureAwait(false);
             }
             FirstFrame = header;
+            presentation = ReadPresentation();
             AudioOffset = position - header.FrameBytes;
             Streams = Array.AsReadOnly(new[] { new EncodedStreamInfo(0, MediaKind.Audio, Mp3FrameHeader.CodecId, StreamFormats.Mp3,
                 new TimeBase(1, header.SampleRate), pending.Memory.Span[..4], codedDuration: VbrInfo?.FrameCount is uint count
@@ -188,8 +189,9 @@ namespace Mediana.Containers.Mp3
                     return null;
                 }
                 MediaTimestamp timestamp = new(checked(frames * FirstFrame.SamplesPerFrame), Streams[0].TimeBase);
+                using MediaPacketSideData? trim = PacketTrim(timestamp.Value);
                 MediaPacket packet = new(0, pending ?? throw new InvalidOperationException("An MP3 frame is missing."),
-                    timestamp, timestamp, Duration(1));
+                    timestamp, timestamp, Duration(1), sideData: trim is null ? null : [trim]);
                 pending.Dispose();
                 pending = null;
                 frames++;
@@ -225,6 +227,10 @@ namespace Mediana.Containers.Mp3
                 if (VbrInfo?.FrameCount is uint count && frames != count)
                 {
                     throw new InvalidDataException("The MP3 audio frame count disagrees with Xing/Info.");
+                }
+                if (presentation is { } range && range.Total != checked(frames * FirstFrame.SamplesPerFrame))
+                {
+                    throw new InvalidDataException("The MP3 presentation selection disagrees with the coded sample count.");
                 }
                 ended = true;
                 return;

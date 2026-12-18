@@ -8,7 +8,7 @@ namespace Mediana.Cli
     internal record VideoConversionOptions(VideoCodecMode Codec, bool VideoOnly, int? Quantizer,
         int? Width, int? Height, int? BitRate, long? BufferMs, int? Quality = null)
     {
-        public bool IsSpecified => Codec != VideoCodecMode.Copy || VideoOnly || Quantizer is not null ||
+        public bool IsSpecified => Codec == VideoCodecMode.H264 || VideoOnly || Quantizer is not null ||
             Quality is not null || Width is not null || Height is not null || BitRate is not null || BufferMs is not null;
 
         public VideoConversionRequest Create(string extension)

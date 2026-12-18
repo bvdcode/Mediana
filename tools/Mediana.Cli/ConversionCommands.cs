@@ -15,7 +15,7 @@ namespace Mediana.Cli
         /// <param name="stream">Audio or video stream index; defaults to the first stream of the required kind.</param>
         /// <param name="timeMs">Video/animation frame timestamp in milliseconds. Defaults to the first frame.</param>
         /// <param name="page">One-based document page number for image output.</param>
-        /// <param name="videoCodec">TS or MP4 video mode. MP4 Copy preserves all tracks; H264 encodes video and any audio tracks to a faststart MP4.</param>
+        /// <param name="videoCodec">TS or MP4 video mode. Automatic selects compatible MP4 tracks or preserves a classic MP4. Copy requires whole-file MP4 relocation for MP4 output; H264 encodes video and any audio tracks to a faststart MP4.</param>
         /// <param name="videoOnly">Explicitly omit audio when encoding H264 to TS.</param>
         /// <param name="qp">H264 quantizer from 0 to 51; fixed without video-bit-rate, otherwise the initial value. Defaults to 26.</param>
         /// <param name="videoQuality">Adaptive H264 quality for MP4, 0 to 51 (lower is finer). Defaults to 20; mutually exclusive with qp or video-bit-rate.</param>
@@ -32,7 +32,7 @@ namespace Mediana.Cli
         /// <param name="animate">Encode all animation or video frames to an animated image instead of one preview frame.</param>
         [Command("")]
         public Task<int> Convert(string input, [Argument] string? output = null, int? stream = null, long? timeMs = null, int page = 1,
-            VideoCodecMode videoCodec = VideoCodecMode.Copy, bool videoOnly = false, int? qp = null,
+            VideoCodecMode videoCodec = VideoCodecMode.Automatic, bool videoOnly = false, int? qp = null,
             int? videoQuality = null, int? width = null, int? height = null, int? videoBitRate = null, long? videoBufferMs = null,
             AudioCodecMode? audioCodec = null, int? audioBitRate = null, int? audioChannels = null,
             ImageCompressionMode? imageCompression = null, int? quality = null, bool animate = false, VideoChromaSampling? chromaSampling = null,

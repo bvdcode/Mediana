@@ -80,10 +80,17 @@ namespace Mediana.Streaming.Hls
                         current = null;
                         cancellationToken.ThrowIfCancellationRequested();
                         using VideoFrame prepared = preparation.Apply(frame, cancellationToken);
-                        if (audio is not null) { await audio.WriteBeforeAsync(frame.Timestamp, destinations, cancellationToken).ConfigureAwait(false); }
                         foreach (HlsVideoRendition rendition in video)
                         {
                             await rendition.WriteAsync(prepared, cancellationToken).ConfigureAwait(false);
+                        }
+                        if (options.SeparateAudio)
+                        {
+                            await audio!.WriteBeforeAsync(frame.Timestamp, destinations, cancellationToken).ConfigureAwait(false);
+                        }
+                        else if (audio is not null)
+                        {
+                            await InterleaveAsync(video, audio, destinations, false, cancellationToken).ConfigureAwait(false);
                         }
                         count = checked(count + 1);
                         processed.Add(frame.Duration);
@@ -91,8 +98,16 @@ namespace Mediana.Streaming.Hls
                     }
                     current = await presentation.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
                 } while (current is not null);
-                if (audio is not null) { await audio.WriteBeforeAsync(null, destinations, cancellationToken).ConfigureAwait(false); }
-                foreach (HlsVideoRendition rendition in video) { await rendition.CompleteAsync(cancellationToken).ConfigureAwait(false); }
+                foreach (HlsVideoRendition rendition in video) { await rendition.CompleteInputAsync(cancellationToken).ConfigureAwait(false); }
+                if (audio is not null)
+                {
+                    if (!options.SeparateAudio)
+                    {
+                        await InterleaveAsync(video, audio, destinations, true, cancellationToken).ConfigureAwait(false);
+                    }
+                    await audio.WriteBeforeAsync(null, destinations, cancellationToken).ConfigureAwait(false);
+                }
+                foreach (HlsVideoRendition rendition in video) { await rendition.Writer.CompleteAsync(cancellationToken).ConfigureAwait(false); }
                 foreach (HlsAudioOutput rendition in audioOutputs) { await rendition.Writer.CompleteAsync(cancellationToken).ConfigureAwait(false); }
                 HlsPackagePlaylists.ValidateAlignment(video);
                 await HlsPackagePlaylists.WriteAsync(output, video, audioOutputs, audioProfiles, cancellationToken).ConfigureAwait(false);
@@ -114,6 +129,41 @@ namespace Mediana.Streaming.Hls
                 token.ThrowIfCancellationRequested();
                 if (!await input.MoveNextAsync().ConfigureAwait(false)) { return null; }
                 return input.Current;
+            }
+        }
+
+        private static async ValueTask InterleaveAsync(List<HlsVideoRendition> video, HlsAudioSource audio,
+            IContainerWriter[] destinations, bool draining, CancellationToken token)
+        {
+            while (true)
+            {
+                MediaTimestamp? boundary = null;
+                foreach (HlsVideoRendition rendition in video)
+                {
+                    if (rendition.NextDecodeTime is MediaTimestamp next)
+                    {
+                        if (boundary is null || next.CompareTo(boundary.Value) < 0)
+                        {
+                            boundary = next;
+                        }
+                    }
+                    else if (!draining)
+                    {
+                        return;
+                    }
+                }
+                if (boundary is null)
+                {
+                    return;
+                }
+                await audio.WriteBeforeAsync(boundary, destinations, token).ConfigureAwait(false);
+                foreach (HlsVideoRendition rendition in video)
+                {
+                    if (rendition.NextDecodeTime == boundary)
+                    {
+                        await rendition.WriteNextAsync(token).ConfigureAwait(false);
+                    }
+                }
             }
         }
 

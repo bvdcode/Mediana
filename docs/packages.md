@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-Library packages target .NET 11 and share a release version. Install [Mediana](https://www.nuget.org/packages/Mediana/) for the media engine and add the format or processing modules you use. Standalone modules, such as image codecs, can also be used directly.
+Library packages target .NET 11 and share a release version. Install `Mediana.Auto` for [automatic file operations](automatic-files.md). Install [Mediana](https://www.nuget.org/packages/Mediana/) for the media engine and add the format or processing modules you use. Standalone modules, such as image codecs, can also be used directly.
 
 - [Core and execution](#core-and-execution)
 - [Containers and streaming](#containers-and-streaming)
@@ -15,6 +15,7 @@ Library packages target .NET 11 and share a release version. Install [Mediana](h
 
 | Package | Purpose |
 | --- | --- |
+| `Mediana.Auto` | Stream-based file detection, previews, conversion and on-demand HLS with built-in modules |
 | `Mediana` | Media engine and explicit registration of input and output modules ([API](library-guide.md)) |
 | `Mediana.Codecs` | Separate input/output codec protocol and video/audio decoder/encoder factories |
 | `Mediana.Containers` | Reader/writer factory contracts and explicit writer finalization |

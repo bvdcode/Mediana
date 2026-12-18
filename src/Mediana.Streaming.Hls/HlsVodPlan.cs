@@ -49,8 +49,8 @@ namespace Mediana.Streaming.Hls
         public IReadOnlyList<HlsVodSegment> Segments { get; }
         public string? VideoCopyRestriction { get; }
         public string? AudioCopyRestriction { get; }
-        public bool CopiesVideo => Segments[0].VideoPackets.HasValue;
-        public bool CopiesAudio => audio is not null && encodedAudio is null;
+        public override bool CopiesVideo => Segments[0].VideoPackets.HasValue;
+        public override bool CopiesAudio => audio is not null && encodedAudio is null;
         public HlsAacEncoding? AudioEncoding => encodedAudio is null ? null : options.AudioEncoding;
         public bool IndependentSegments => audio is null;
         public string Codecs { get; }
@@ -70,7 +70,7 @@ namespace Mediana.Streaming.Hls
 
         private bool ContinuousCopy => CopiesVideo && encodedAudio is null;
 
-        public string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
+        public override string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
             HlsVodPlaylist.Create(Segments, static segment => segment.Duration, segmentUri, maximumUriCharacters,
                 IndependentSegments, TargetDurationSeconds, resetTransport: !ContinuousCopy);
 
@@ -149,8 +149,27 @@ namespace Mediana.Streaming.Hls
                 requests.Add(encode);
             }
             MediaProcessingOptions processing = new() { Selection = new(window.Start, window.End), Input = options.Input };
-            await using MediaProcessingSession session = await engine.OpenProcessingAsync(reader, requests, allocator,
-                processing, cancellationToken).ConfigureAwait(false);
+            IndexedVideoIntervals? intervals = container?.VideoIntervals;
+            IndexedVideoContinuation? continuation = intervals?.Begin(engine, requests, allocator, processing);
+            bool completed = false;
+            try
+            {
+                HlsMediaSegment result = await WriteTracksAsync(number, segment, requests, processing, continuation, destination,
+                    cancellationToken).ConfigureAwait(false);
+                completed = true;
+                return result;
+            }
+            finally
+            {
+                intervals?.Finish(completed);
+            }
+        }
+
+        private async ValueTask<HlsMediaSegment> WriteTracksAsync(int number, HlsVodSegment segment, List<MediaTrackRequest> requests,
+            MediaProcessingOptions processing, IndexedVideoContinuation? continuation, Stream destination, CancellationToken cancellationToken)
+        {
+            await using MediaProcessingSession session = await engine.OpenProcessingCoreAsync(reader, requests, allocator,
+                continuation?.Allocator, processing, cancellationToken, continuation).ConfigureAwait(false);
             if (!session.Streams[0].Configuration.Span.SequenceEqual(video.Configuration.Span))
             {
                 throw new InvalidDataException("The output video configuration differs from the planned rendition.");
@@ -162,7 +181,7 @@ namespace Mediana.Streaming.Hls
                 : MpegTsWriter.Create(destination, streams, allocator, options.Transport);
             IContainerWriter sink = ContinuousCopy ? new HlsCopySegmentWriter(writer, segment) : writer;
             await session.WriteAsync(sink, cancellationToken).ConfigureAwait(false);
-            return new(number, window.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),
+            return new(number, segment.Video.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),
                 segment.Duration, writer.BytesWritten);
         }
 

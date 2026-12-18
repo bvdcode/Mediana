@@ -80,7 +80,12 @@ namespace Mediana.Streaming.Hls
             MediaTimestamp from = SampleBoundary(start, origin, rate, TimestampRounding.Ceiling);
             MediaTimestamp to = SampleBoundary(end, origin, rate, TimestampRounding.NearestEven);
             if (to.CompareTo(from) <= 0) { throw new NotSupportedException("No audible samples remain after container edits."); }
-            return new(number, factory, opening.Format, new(from, to), settings.Encoder, settings.Channels)
+            int? channels = settings.Channels;
+            if (channels is null && opening.Format.Channels.Count > 2 && (options.BrowserCompatible || options.RequireAac))
+            {
+                channels = 2;
+            }
+            return new(number, factory, opening.Format, new(from, to), settings.Encoder, channels)
             {
                 FillGapsWithSilence = settings.FillGapsWithSilence
             };

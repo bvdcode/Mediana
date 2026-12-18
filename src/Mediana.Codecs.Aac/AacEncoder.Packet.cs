@@ -9,7 +9,7 @@ namespace Mediana.Codecs.Aac
 {
     public partial class AacEncoder
     {
-        private MediaPacket Encode(int sequence, CancellationToken token)
+        private MediaPacket Encode(int sequence, bool final, CancellationToken token)
         {
             AacEncoderWorkspace current = workspace ?? throw new InvalidOperationException("AAC analysis workspace is missing.");
             long budget = budgetRemainder + (long)options.BitRate * FrameSamples;
@@ -23,6 +23,10 @@ namespace Mediana.Codecs.Aac
             Span<byte> encoded = stackalloc byte[1536];
             int length = AacPacketEncoder.Encode(current, window, 0, frameBits, encoded, token);
             token.ThrowIfCancellationRequested();
+            if (final)
+            {
+                AudioEncoderStorage.Release(ref input, ref workspace);
+            }
             using WritableMediaBuffer storage = allocator.Allocate(length);
             encoded[..length].CopyTo(storage.Memory.Span);
             using MediaBuffer buffer = storage.Publish();

@@ -17,8 +17,7 @@ namespace Mediana.Documents.Pdf
             if (font.IsCid != composite) { throw new InvalidDataException("PDF CFF subtype does not match its glyph organization."); }
             if (composite)
             {
-                (Dictionary<int, double> widths, double defaultWidth) = CompositeWidths(dictionary);
-                return new PdfCffFont(font, null, widths, defaultWidth, true);
+                return new PdfCffFont(font, null, PdfGlyphMetrics.ReadComposite(storage, dictionary, token, ChargeOperations));
             }
             PdfValue encoding = Get(dictionary, "Encoding");
             string name = encoding.Kind == PdfValueKind.Name ? encoding.Text : Get(encoding, "BaseEncoding").Text;
@@ -42,8 +41,7 @@ namespace Mediana.Documents.Pdf
                 if ((uint)current >= glyphs.Length) { throw new InvalidDataException("Invalid PDF encoding Differences."); }
                 glyphs[current++] = font.NamedGlyph(difference.Name());
             }
-            PdfValue missing = Get(descriptor, "MissingWidth");
-            return new PdfCffFont(font, glyphs, SimpleWidths(dictionary), missing.Kind == PdfValueKind.Null ? 0 : missing.Numeric(), false);
+            return new PdfCffFont(font, glyphs, PdfGlyphMetrics.ReadSimple(storage, dictionary, token));
         }
     }
 }

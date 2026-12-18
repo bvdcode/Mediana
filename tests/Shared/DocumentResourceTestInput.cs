@@ -8,6 +8,7 @@ using Mediana.Core.Memory;
 using Mediana.Core.Video;
 using Mediana.Documents.OpenXml;
 using Mediana.Documents.Pdf;
+using Mediana.Documents.Presentation;
 using Mediana.Documents.Word;
 using Mediana.Drawing;
 using Mediana.Drawing.Fonts;
@@ -32,7 +33,9 @@ namespace Mediana.Tests
             MediaEngine engine = new MediaEngineBuilder().UseResources(resources)
                 .AddImageDecoder(new SvgImageDecoder(renderOptions: new() { Supersampling = 1 }))
                 .AddImageDecoder(new PdfImageDecoder(renderOptions: new() { Dpi = 72, Supersampling = 1 }))
-                .AddImageDecoder(new OpenXmlImageDecoder([new WordPageDecoder(renderOptions: new() { Dpi = 72, Supersampling = 1 })])).Build();
+                .AddImageDecoder(new OpenXmlImageDecoder([
+                    new WordPageDecoder(renderOptions: new() { Dpi = 72, Supersampling = 1 }),
+                    new PresentationPageDecoder(renderOptions: new() { Dpi = 72, Supersampling = 1 })])).Build();
             byte[] svg = Encoding.UTF8.GetBytes("<svg width='32' height='32'><text y='20' font-family='Shared'>A</text></svg>");
             byte[] word = WordTestInput.Create(WordTestInput.PictureBody, WordRenderTestInput.Fonts, page: WordRenderTestInput.SmallPage, picture: svg);
             byte[] pdf = PdfTestDocument.Create("BT /F1 12 Tf 10 40 Td (A) Tj ET", resources: "/Font << /F1 5 0 R >>",
@@ -46,6 +49,29 @@ namespace Mediana.Tests
                 if (resolutions == previous) { throw new InvalidDataException("A document did not use the shared font program."); }
             }
             if (loads < 5 || allocator.AllocatedBytes != 0) { throw new InvalidDataException("Nested document resources or image ownership were lost."); }
+            int sharedLoads = loads;
+            int localResolutions = 0;
+            TextOptions local = new()
+            {
+                FontProgramResolver = request =>
+                {
+                    if (request.Family == "Shared") { localResolutions++; }
+                    return BundledFontPrograms.GetProgram("Canada1500");
+                }
+            };
+            ImageDecodeRequest request = new() { Resources = MediaResourceSet.Empty.With(local) };
+            byte[] presentation = PresentationTestData.Create(titleText: "A", pictureData: svg);
+            foreach (byte[] encoded in new[] { svg, EmbeddedImageTestInput.Svg(svg), word, presentation })
+            {
+                int previous = localResolutions;
+                using VideoFrame frame = await engine.DecodeImageAsync(encoded, allocator, request);
+                if (localResolutions == previous || loads != sharedLoads)
+                { throw new InvalidDataException("Nested SVG text did not inherit the request font provider."); }
+            }
+            using (VideoFrame frame = await engine.DecodeImageAsync(svg, allocator))
+            {
+                if (loads == sharedLoads) { throw new InvalidDataException("Request resources escaped their operation."); }
+            }
             TextOptions invalid = new() { FontProgramResolver = _ => throw new InvalidDataException("request-font") };
             bool rejected = false;
             try

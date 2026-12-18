@@ -12,5 +12,14 @@ namespace Mediana.Codecs.Bmp
             new BmpImageDecoder(), new IcoImageDecoder(), new AniImageDecoder(),
             new PngImageDecoder(new() { MaximumPixels = Array.MaxLength / 4, MaximumEncodedBytes = Array.MaxLength }),
             new JpegImageDecoder(new() { MaximumPixels = Array.MaxLength / 4, MaximumEncodedBytes = Array.MaxLength })]);
+
+        internal static ImageDecodeRequest OriginalSize(ImageDecodeRequest request)
+        {
+            if (request.PageIndex == 0 && request.PreferredWidth is null && request.PreferredHeight is null && request.PreferredLongEdge is null)
+            {
+                return request;
+            }
+            return request with { PageIndex = 0, PreferredWidth = null, PreferredHeight = null, PreferredLongEdge = null };
+        }
     }
 }

@@ -14,7 +14,7 @@ namespace Mediana.Containers.Mp4
         internal static readonly TimeBase MovieClock = new(1, 1000000);
 
         public static void Write(Mp4BoxWriter writer, IReadOnlyList<Mp4ClassicTrack> tracks, long payloadOffset, long payloadBytes,
-            bool quickTime, CancellationToken token)
+            bool quickTime, CancellationToken token, long? presentationOrigin = null)
         {
             if (quickTime)
             {
@@ -35,7 +35,7 @@ namespace Mediana.Containers.Mp4
             int header = writer.Full("mvhd", 1u << 24);
             writer.Zeros(16);
             writer.UInt32((uint)MovieClock.Denominator);
-            long origin = Math.Min(0, tracks.Min(track => track.MovieTicks(track.Start)));
+            long origin = presentationOrigin ?? Math.Min(0, tracks.Min(track => track.MovieTicks(track.Start)));
             writer.UInt64(checked((ulong)(tracks.Max(track => track.MovieTicks(track.End)) - origin)));
             writer.UInt32(1 << 16);
             writer.UInt16(1 << 8);

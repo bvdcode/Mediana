@@ -72,7 +72,10 @@ namespace Mediana.Codecs.Av1
             _ => throw new ArgumentOutOfRangeException(nameof(plane))
         };
 
-        internal static Av1SequenceHeader Parse(ReadOnlySpan<byte> encoded, int operatingPointIndex = 0)
+        internal static Av1SequenceHeader Parse(ReadOnlySpan<byte> encoded, int operatingPointIndex = 0) =>
+            Parse(encoded, operatingPointIndex, out string? reason) ?? throw new NotSupportedException(reason);
+
+        internal static Av1SequenceHeader? Parse(ReadOnlySpan<byte> encoded, int operatingPointIndex, out string? reason)
         {
             Av1BitReader bits = new(encoded);
             int profile = bits.Read(3);
@@ -88,20 +91,20 @@ namespace Mediana.Codecs.Av1
             }
             int level;
             bool tier;
-            int operatingPointIdc = 0;
+            int? operatingPointIdc;
             Av1SequenceTiming? timing = null;
             if (reduced)
             {
-                Av1SequenceTiming.ValidateSelection(operatingPointIndex, 1);
+                operatingPointIdc = operatingPointIndex == 0 ? 0 : null;
                 level = bits.Read(5);
                 tier = false;
             }
             else
             {
-                timing = Av1SequenceTiming.Read(ref bits, operatingPointIndex, out Av1OperatingPoint defaultPoint, out Av1OperatingPoint selected);
+                timing = Av1SequenceTiming.Read(ref bits, operatingPointIndex, out Av1OperatingPoint defaultPoint, out Av1OperatingPoint? selected);
                 level = defaultPoint.Level;
                 tier = defaultPoint.Tier;
-                operatingPointIdc = selected.Idc;
+                operatingPointIdc = selected?.Idc;
             }
             int widthBits = bits.Read(4) + 1;
             int heightBits = bits.Read(4) + 1;
@@ -128,8 +131,14 @@ namespace Mediana.Codecs.Av1
             Av1SequenceColor color = Av1SequenceColor.Read(ref bits, profile);
             bool filmGrain = bits.Flag();
             bits.Finish();
+            if (operatingPointIdc is null)
+            {
+                reason = "The selected AV1 operating point is absent from the sequence header.";
+                return null;
+            }
+            reason = null;
             return new(width, height, color.Monochrome, color.SeparateUvDeltaQ, color.ChromaPosition, largeSuperblock, filterIntra, edgeFilter, superResolution, cdef, restoration,
-                filmGrain, color.FullRange, color.Primaries, color.Transfer, color.Matrix, tools, timing, color.BitDepth, operatingPointIdc, profile, color.FullChromaWidth, color.FullChromaHeight);
+                filmGrain, color.FullRange, color.Primaries, color.Transfer, color.Matrix, tools, timing, color.BitDepth, operatingPointIdc.Value, profile, color.FullChromaWidth, color.FullChromaHeight);
         }
 
         private static Av1SequenceTools ReadTools(ref Av1BitReader bits, bool reduced, int widthBits, int heightBits, int level, bool tier, int frameIdBits, int deltaIdBits)

@@ -14,6 +14,7 @@ namespace Mediana.Streaming.Rtp
         private uint? sender;
         private uint? lastTimestamp;
         private ushort? lastSequence;
+        private RtpSequenceValidator sequences;
         private long position;
         private long origin = -1;
         private bool completed;
@@ -64,11 +65,15 @@ namespace Mediana.Streaming.Rtp
             }
             if (sequence is ushort firstSequence)
             {
+                sequences = default;
                 lastSequence = unchecked((ushort)(firstSequence - 1));
             }
         }
 
-        /// <summary>Ignores duplicates, late packets and packets from another payload type or synchronization source.</summary>
+        internal bool TryAcceptForReordering(ushort sequence, ushort expected) => sequences.TryAcceptForReordering(sequence, expected);
+
+        /// <summary>Ignores duplicates, late packets and packets from another payload type or synchronization source.
+        /// A large jump requires a consecutive packet to confirm a restart.</summary>
         public bool Push(RtpPacket packet)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -80,13 +85,17 @@ namespace Mediana.Streaming.Rtp
             {
                 return false;
             }
-            int steps = lastSequence is ushort previous ? unchecked((short)(packet.Sequence - previous)) : 1;
-            if (steps <= 0)
+            int steps = 1;
+            bool restarted = false;
+            if (lastSequence is ushort previous &&
+                (!sequences.TryAdvance(packet.Sequence, previous, packet.SynchronizationSource, out steps, out restarted) ||
+                    (steps == 0 && !restarted)))
             {
                 return false;
             }
             long next = lastTimestamp is uint last ? checked(position + unchecked((int)(packet.Timestamp - last))) : 0;
-            depacketizer.Push(packet, new MediaTimestamp(next, Stream.TimeBase), steps - 1);
+            // A confirmed restart discarded the first datagram of the new sequence.
+            depacketizer.Push(packet, new MediaTimestamp(next, Stream.TimeBase), restarted ? 1 : steps - 1);
             if (lastTimestamp is null)
             {
                 Volatile.Write(ref origin, packet.Timestamp);

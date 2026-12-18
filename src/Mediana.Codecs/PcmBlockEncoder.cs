@@ -23,6 +23,7 @@ namespace Mediana.Codecs
         private long accepted;
         private long encoded;
         private bool completed;
+        private bool faulted;
         private bool disposed;
         private int busy;
 
@@ -33,7 +34,7 @@ namespace Mediana.Codecs
             Enter();
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                EnsureUsable();
                 ArgumentNullException.ThrowIfNull(frame);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (completed) { throw new InvalidOperationException("Audio encoding input is complete."); }
@@ -67,7 +68,7 @@ namespace Mediana.Codecs
             Enter();
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                EnsureUsable();
                 cancellationToken.ThrowIfCancellationRequested();
                 if (input is null && buffered == 0)
                 {
@@ -82,7 +83,7 @@ namespace Mediana.Codecs
                     if (buffered == 0 && remaining >= blockSamples)
                     {
                         MediaPacket packet = Encode(pcm[..blockBytes], blockSamples, storage[blockBytes..], cancellationToken);
-                        Consume(frame, blockSamples);
+                        Consume(frame, blockSamples, packet);
                         return CodecOutput<MediaPacket>.Available(packet);
                     }
                     int copy = Math.Min(blockSamples - buffered, remaining);
@@ -122,13 +123,19 @@ namespace Mediana.Codecs
         protected abstract int WritePacket(ReadOnlySpan<byte> pcm, int samples, long firstSample,
             Span<byte> scratch, Span<byte> destination, CancellationToken token);
 
-        private void Consume(AudioFrame frame, int samples)
+        private void Consume(AudioFrame frame, int samples, MediaPacket? unpublished = null)
         {
             inputOffset += samples;
             if (inputOffset == frame.SamplesPerChannel)
             {
                 input = null;
-                frame.Dispose();
+                try { frame.Dispose(); }
+                catch (Exception error)
+                {
+                    faulted = true;
+                    AudioEncoderStorage.Release(ref input, ref workspace, error, unpublished);
+                    throw;
+                }
             }
         }
 
@@ -137,7 +144,7 @@ namespace Mediana.Codecs
             Enter();
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                EnsureUsable();
                 completed = true;
             }
             finally { Exit(); }
@@ -149,11 +156,12 @@ namespace Mediana.Codecs
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                ReleaseStorage();
+                faulted = true;
+                AudioEncoderStorage.Release(ref input, ref workspace);
                 inputOffset = buffered = 0;
                 origin = null;
                 accepted = encoded = 0;
-                completed = false;
+                completed = faulted = false;
             }
             finally { Exit(); }
         }
@@ -164,20 +172,17 @@ namespace Mediana.Codecs
             try
             {
                 disposed = true;
-                ReleaseStorage();
+                AudioEncoderStorage.Release(ref input, ref workspace);
             }
             finally { Exit(); }
         }
 
-        private void ReleaseStorage()
+        private void EnsureUsable()
         {
-            try { input?.Dispose(); }
-            finally
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (faulted)
             {
-                input = null;
-                WritableMediaBuffer? storage = workspace;
-                workspace = null;
-                storage?.Dispose();
+                throw new InvalidOperationException("The PCM encoder has failed and requires reset or disposal.");
             }
         }
 

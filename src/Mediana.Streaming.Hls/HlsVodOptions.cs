@@ -19,7 +19,10 @@ namespace Mediana.Streaming.Hls
         public int? AudioStreamIndex { get; init; }
         public HlsTrackMode VideoMode { get; init; }
         public HlsTrackMode AudioMode { get; init; }
+        /// <summary>Constrain the rendition to progressive 8-bit AVC 4:2:0 and mono or stereo AAC-LC.</summary>
+        public bool BrowserCompatible { get; init; }
         public bool RequireAac { get; init; }
+        public HlsAvcPreparation? AvcPreparation { get; init; }
         public HlsAvcEncoding? VideoEncoding { get; init; }
         public HlsAacEncoding? AudioEncoding { get; init; }
         /// <summary>Resolve PCM format and timing from the selected track when AAC conversion is needed.</summary>
@@ -33,6 +36,16 @@ namespace Mediana.Streaming.Hls
             ArgumentNullException.ThrowIfNull(Input);
             Planning.Validate();
             Input.Validate();
+            if (AvcPreparation is not null)
+            {
+                ArgumentNullException.ThrowIfNull(AvcPreparation.Engine);
+                ArgumentNullException.ThrowIfNull(AvcPreparation.Encoder);
+                ArgumentNullException.ThrowIfNull(AvcPreparation.Preparation);
+                if (VideoEncoding is not null)
+                {
+                    throw new ArgumentException("Select either automatic AVC preparation or an explicit video encoding.");
+                }
+            }
             if (AacPreparation is not null)
             {
                 ArgumentNullException.ThrowIfNull(AacPreparation.Engine);

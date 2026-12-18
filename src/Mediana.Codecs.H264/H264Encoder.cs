@@ -113,7 +113,6 @@ namespace Mediana.Codecs.H264
         public CodecInputStatus TrySend(VideoFrame input, CancellationToken cancellationToken = default)
         {
             Enter();
-            bool succeeded = false;
             try
             {
                 EnsureAvailable();
@@ -125,7 +124,6 @@ namespace Mediana.Codecs.H264
                 }
                 if (pending is not null)
                 {
-                    succeeded = true;
                     return CodecInputStatus.OutputRequired;
                 }
                 MediaTimestamp timestamp = ValidateFrame(input);
@@ -146,12 +144,16 @@ namespace Mediana.Codecs.H264
                 }
                 previousTimestamp = timestamp;
                 previousEnd = endTime;
-                succeeded = true;
                 return CodecInputStatus.Accepted;
+            }
+            catch (Exception error)
+            {
+                Fault(error);
+                throw;
             }
             finally
             {
-                Finish(succeeded);
+                Volatile.Write(ref busy, 0);
             }
         }
 
@@ -225,7 +227,6 @@ namespace Mediana.Codecs.H264
         public CodecOutput<MediaPacket> Receive(CancellationToken cancellationToken = default)
         {
             Enter();
-            bool succeeded = false;
             try
             {
                 EnsureAvailable();
@@ -237,14 +238,17 @@ namespace Mediana.Codecs.H264
                 MediaPacket? packet = pending;
                 pending = nextPacket;
                 nextPacket = null;
-                CodecOutput<MediaPacket> result = packet is not null ? CodecOutput<MediaPacket>.Available(packet)
+                return packet is not null ? CodecOutput<MediaPacket>.Available(packet)
                     : completed ? CodecOutput<MediaPacket>.EndOfStream : CodecOutput<MediaPacket>.InputRequired;
-                succeeded = true;
-                return result;
+            }
+            catch (Exception error)
+            {
+                Fault(error);
+                throw;
             }
             finally
             {
-                Finish(succeeded);
+                Volatile.Write(ref busy, 0);
             }
         }
 
@@ -260,6 +264,11 @@ namespace Mediana.Codecs.H264
                     ReleasePictures();
                 }
             }
+            catch (Exception error)
+            {
+                Fault(error);
+                throw;
+            }
             finally
             {
                 Volatile.Write(ref busy, 0);
@@ -272,8 +281,8 @@ namespace Mediana.Codecs.H264
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                ReleasePending();
-                ReleasePictures();
+                faulted = true;
+                ReleasePictures(discardPackets: true);
                 previousTimestamp = null;
                 previousEnd = null;
                 lastKeyFrame = null;
@@ -361,39 +370,34 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private void Finish(bool succeeded)
+        private void Fault(Exception error)
         {
-            if (!succeeded)
+            faulted = true;
+            previousTimestamp = null;
+            ReleasePictures(discardPackets: true, error);
+        }
+
+        private void ReleasePictures(bool discardPackets = false, Exception? failure = null)
+        {
+            IDisposable?[] resources = [
+                discardPackets ? pending : null, discardPackets ? nextPacket : null,
+                reference, workspace, motionReference, stationary, temporalQuantization, heldPicture, bidirectionalWorkspace
+            ];
+            if (discardPackets)
             {
-                faulted = true;
-                ReleasePending();
-                ReleasePictures();
-                previousTimestamp = null;
+                pending = null;
+                nextPacket = null;
             }
-            Volatile.Write(ref busy, 0);
-        }
-
-        private void ReleasePending()
-        {
-            pending?.Dispose();
-            pending = null;
-            nextPacket?.Dispose();
-            nextPacket = null;
-        }
-
-        private void ReleasePictures()
-        {
-            reference?.Dispose();
             reference = null;
-            workspace?.Dispose();
             workspace = null;
-            motionReference?.Dispose();
             motionReference = null;
-            stationary?.Dispose();
             stationary = null;
-            temporalQuantization?.Dispose();
             temporalQuantization = null;
-            ReleaseReorderedPictures();
+            heldPicture = null;
+            heldOffsets = null;
+            heldOffsetCount = 0;
+            bidirectionalWorkspace = null;
+            MediaResourceCleanup.DisposeAll(resources.OfType<IDisposable>(), failure);
         }
 
         private void Enter()
@@ -410,9 +414,8 @@ namespace Mediana.Codecs.H264
             try
             {
                 disposed = true;
-                ReleasePending();
-                ReleasePictures();
                 previousTimestamp = null;
+                ReleasePictures(discardPackets: true);
             }
             finally
             {

@@ -75,6 +75,26 @@ namespace Mediana.Codecs.Alac.Tests
         }
 
         [Fact]
+        public void FactoryDistinguishesUnsupportedConfigurationsFromCorruptData()
+        {
+            AlacDecoderFactory factory = new();
+            byte[] version = Configuration(16);
+            version[4] = 1;
+            byte[] unsupportedLayout = (AlacConfiguration.Read(Configuration(16)) with { ChannelLayoutTag = (999u << 16) | 1 })
+                .ToDecoderConfiguration();
+            foreach (byte[] data in new[] { version, Configuration(18), unsupportedLayout })
+            {
+                EncodedStreamInfo stream = Stream(data);
+                string reason = Assert.IsType<string>(factory.GetUnsupportedReason(stream));
+                Assert.Equal(reason, Assert.Throws<NotSupportedException>(() => factory.Create(stream, new(4096))).Message);
+                Assert.Equal(reason, Assert.Throws<NotSupportedException>(() => factory.CreateRandomAccessInspector(stream)).Message);
+            }
+            EncodedStreamInfo truncated = Stream(version[..^1]);
+            Assert.Throws<InvalidDataException>(() => factory.GetUnsupportedReason(truncated));
+            Assert.Throws<InvalidDataException>(() => factory.Create(truncated, new(4096)));
+        }
+
+        [Fact]
         public void ConfigurationPreservesDeclaredLayoutAndRejectsMismatchedCount()
         {
             byte[] configuration = new byte[48];

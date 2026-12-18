@@ -11,6 +11,88 @@ namespace Mediana.Tests
     [Collection("CommandLine")]
     public class Mp4MovieConversionTests
     {
+        [Theory]
+        [InlineData("Matroska", "avc-aac-attachment.mkv", null)]
+        [InlineData("Matroska", "avc-aac-attachment.mkv", 64000)]
+        [InlineData("Mp4", "fragment-relative.mp4", null)]
+        public async Task AutomaticMovieOutputUsesLibraryDecisions(string folder, string file, int? audioRate)
+        {
+            DirectoryInfo temporary = Directory.CreateTempSubdirectory();
+            try
+            {
+                string input = Path.Combine(temporary.FullName, "video.bin");
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "Data", folder, file), input);
+                string output = Path.Combine(temporary.FullName, "movie.mp4");
+                using FileStream source = File.OpenRead(input);
+                using MemoryStream expected = new();
+                MediaConversionResult result = await MediaFile.ConvertAsync(source, expected,
+                    new(MediaOutputFormat.Mp4) { AudioBitRate = audioRate });
+                List<string> args = ["-i", input, output];
+                if (audioRate.HasValue)
+                {
+                    args.AddRange(["--audio-bit-rate", audioRate.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+                }
+                (int code, _, string error) = await CliTests.RunAsync(args.ToArray());
+                Assert.True(code == 0, error);
+                Assert.Equal(expected.ToArray(), await File.ReadAllBytesAsync(output));
+                if (audioRate.HasValue)
+                {
+                    Assert.Equal(new MediaConversionResult(true, false), result);
+                }
+            }
+            finally
+            {
+                temporary.Delete(true);
+            }
+        }
+
+        [Theory]
+        [InlineData("Matroska", "avc-aac-attachment.mkv")]
+        [InlineData("Mp4", "fragment-relative.mp4")]
+        public async Task ExplicitFastStartNeverReencodes(string folder, string file)
+        {
+            DirectoryInfo temporary = Directory.CreateTempSubdirectory();
+            try
+            {
+                string input = Path.Combine(AppContext.BaseDirectory, "Data", folder, file);
+                string output = Path.Combine(temporary.FullName, "movie.mp4");
+                (int code, _, _) = await CliTests.RunAsync(["-i", input, "-map", "0", "-c", "copy", output]);
+                Assert.Equal(Mediana.Cli.CliExitCodes.Unsupported, code);
+                Assert.False(File.Exists(output));
+            }
+            finally
+            {
+                temporary.Delete(true);
+            }
+        }
+
+        [Fact]
+        public async Task ClassicMoviePreservesAllTracksUntilASelectionIsRequested()
+        {
+            DirectoryInfo temporary = Directory.CreateTempSubdirectory();
+            try
+            {
+                string input = Path.Combine(AppContext.BaseDirectory, "Data", "Matroska", "movie-two-audio.mkv");
+                string original = Path.Combine(temporary.FullName, "original.mp4");
+                string complete = Path.Combine(temporary.FullName, "complete.mp4");
+                string silent = Path.Combine(temporary.FullName, "silent.mp4");
+                Assert.Equal(0, (await CliTests.RunAsync(["-i", input, original, "--video-codec", "H264"])).Code);
+                Assert.Equal(0, (await CliTests.RunAsync(["-i", original, complete])).Code);
+                Assert.Equal(await File.ReadAllBytesAsync(original), await File.ReadAllBytesAsync(complete));
+                Assert.Equal(0, (await CliTests.RunAsync(["-i", original, silent, "--video-only"])).Code);
+                using FileStream source = File.OpenRead(original);
+                using MemoryStream expected = new();
+                MediaConversionResult result = await MediaFile.ConvertAsync(source, expected,
+                    new(MediaOutputFormat.Mp4) { IncludeAudio = false });
+                Assert.Equal(new MediaConversionResult(true, null), result);
+                Assert.Equal(expected.ToArray(), await File.ReadAllBytesAsync(silent));
+            }
+            finally
+            {
+                temporary.Delete(true);
+            }
+        }
+
         [Fact]
         public async Task WholeFileMapAndCopyProducesTheNativeFaststartOutput()
         {

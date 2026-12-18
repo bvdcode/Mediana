@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-namespace Mediana.Cli
+namespace Mediana
 {
-    internal enum ImageCompressionMode
+    public enum MediaFrameFormat
     {
-        Lossless,
-        Lossy
+        Png,
+        Jpeg,
+        Webp
     }
 }

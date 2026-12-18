@@ -193,6 +193,31 @@ namespace Mediana.Tests
             return report;
         }
 
+        public static async Task ServeTwoTracksAsync(TcpListener listener, bool failSetup, CancellationToken token)
+        {
+            using TcpClient client = await listener.AcceptTcpClientAsync(token);
+            await using NetworkStream stream = client.GetStream();
+            using StreamReader requests = new(stream, Encoding.ASCII, leaveOpen: true);
+            const string description = "v=0\r\ns=Media\r\na=control:*\r\n" +
+                "m=audio 0 RTP/AVP 0\r\na=control:first\r\nm=audio 0 RTP/AVP 0\r\na=control:second\r\n";
+            const string session = "Session: media\r\n";
+            await ReplyAsync("DESCRIBE", 1, "Content-Type: application/sdp\r\n", description);
+            await ReplyAsync("SETUP", 2, session + "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n");
+            await ReplyAsync("SETUP", 3, failSetup ? session : session + "Transport: RTP/AVP/TCP;unicast;interleaved=2-3\r\n");
+            if (!failSetup)
+            {
+                await ReplyAsync("PLAY", 4, session);
+            }
+            Assert.Null(await requests.ReadLineAsync(token));
+
+            async Task ReplyAsync(string method, int sequence, string headers, string body = "")
+            {
+                Assert.StartsWith(method + " ", await requests.ReadLineAsync(token), StringComparison.Ordinal);
+                while (await requests.ReadLineAsync(token) is { Length: > 0 }) { }
+                await WriteResponseAsync(stream, sequence, headers, body, token);
+            }
+        }
+
         private static async ValueTask WriteResponseAsync(Stream stream, int sequence, string headers, string body,
             CancellationToken cancellationToken)
         {

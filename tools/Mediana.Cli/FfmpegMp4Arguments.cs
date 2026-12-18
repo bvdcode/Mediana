@@ -58,6 +58,7 @@ namespace Mediana.Cli
             {
                 if (codec != "copy" || maps is not ["0"] || options.Count != 0)
                 { throw new ArgumentException("Whole-file MP4 copy requires -map 0 -c copy without encoding options."); }
+                command.AddRange(["--video-codec", "Copy"]);
                 return command.ToArray();
             }
 

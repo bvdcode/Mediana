@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Mediana.Auto" />
     <ProjectReference Include="../Mediana/Mediana.csproj" />
     <ProjectReference Include="../Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
     <ProjectReference Include="../Mediana.Processing/Mediana.Processing.csproj" />

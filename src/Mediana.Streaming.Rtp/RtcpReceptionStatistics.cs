@@ -8,12 +8,9 @@ namespace Mediana.Streaming.Rtp
     /// <summary>RFC 3550 reception statistics for one established source. Process calls sequentially.</summary>
     public class RtcpReceptionStatistics(uint synchronizationSource, TimeProvider? clock = null)
     {
-        // RFC 3550 Appendix A.1, after source validation.
-        private const int MaxDropout = 3000;
-        private const int MaxMisorder = 100;
         private readonly TimeProvider time = clock ?? TimeProvider.System;
         private long highest = -1;
-        private int restartSequence = -1;
+        private RtpSequenceValidator sequences;
         private long lost;
         private long previousHighest = -1;
         private long previousLost;
@@ -30,16 +27,24 @@ namespace Mediana.Streaming.Rtp
         public void RecordPacket(ushort sequence, uint timestamp, uint arrivalTimestamp)
         {
             uint currentTransit = unchecked(arrivalTimestamp - timestamp);
-            if (sequence == unchecked((ushort)(highest + 1)) && highest >= 0)
+            if (highest < 0)
             {
-                highest++;
+                Start(sequence, currentTransit);
+                return;
             }
-            else if (!RecordDiscontinuity(sequence, currentTransit))
+            if (!sequences.TryAdvance(sequence, highest, SynchronizationSource, out int steps, out bool restarted))
             {
                 return;
             }
+            if (restarted)
+            {
+                LastSenderReport = null;
+                Start(sequence, currentTransit);
+                return;
+            }
 
-            restartSequence = -1;
+            highest += steps;
+            lost += steps - 1;
             long variation = unchecked((int)(currentTransit - transit));
             transit = currentTransit;
             // Branchless absolute value including a modular delta of int.MinValue.
@@ -47,42 +52,10 @@ namespace Mediana.Streaming.Rtp
             jitter += ((variation ^ sign) - sign) - ((jitter + 8) >> 4);
         }
 
-        private bool RecordDiscontinuity(ushort sequence, uint currentTransit)
-        {
-            if (highest < 0)
-            {
-                Start(sequence, currentTransit);
-                return false;
-            }
-            int step = unchecked((ushort)(sequence - highest));
-            if (step < MaxDropout)
-            {
-                highest += step;
-                lost += step - 1;
-                return true;
-            }
-            if (step > 65536 - MaxMisorder)
-            {
-                lost--;
-                return true;
-            }
-            if (sequence == restartSequence)
-            {
-                LastSenderReport = null;
-                Start(sequence, currentTransit);
-            }
-            else
-            {
-                restartSequence = unchecked((ushort)(sequence + 1));
-            }
-            return false;
-        }
-
         private void Start(ushort sequence, uint currentTransit)
         {
             highest = sequence;
             previousHighest = sequence - 1;
-            restartSequence = -1;
             lost = 0;
             previousLost = 0;
             transit = currentTransit;

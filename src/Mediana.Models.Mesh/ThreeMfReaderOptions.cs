@@ -37,6 +37,7 @@ namespace Mediana.Models.Mesh
 
         internal void Validate()
         {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxInputBytes);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxXmlDepth);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxXmlElements);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxUncompressedBytes);

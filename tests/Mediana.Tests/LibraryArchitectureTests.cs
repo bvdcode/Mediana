@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.IO.Enumeration;
 using System.Xml.Linq;
 
 namespace Mediana.Tests
@@ -22,7 +23,25 @@ namespace Mediana.Tests
 
         private static Dictionary<string, string[]> Dependencies() => Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
             .ToDictionary(path => Path.GetFileNameWithoutExtension(path), path => XDocument.Load(path).Descendants("ProjectReference")
-                .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value)).ToArray(), StringComparer.Ordinal);
+                .Where(reference => (string?)reference.Attribute("OutputItemType") != "Analyzer" || (string?)reference.Attribute("ReferenceOutputAssembly") != "false")
+                .SelectMany(reference => ResolveReferences(path, reference.Attribute("Include")!.Value))
+                .ToArray(), StringComparer.Ordinal);
+
+        private static IEnumerable<string> ResolveReferences(string project, string include)
+        {
+            string pattern = Path.GetFileNameWithoutExtension(include);
+            if (!pattern.Contains('*'))
+            {
+                return [pattern];
+            }
+            string directory = Path.GetDirectoryName(project)!;
+            string[] matches = Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
+                .Where(path => FileSystemName.MatchesSimpleExpression(include,
+                    Path.GetRelativePath(directory, path).Replace('\\', '/'), ignoreCase: false))
+                .Select(path => Path.GetFileNameWithoutExtension(path)).ToArray();
+            Assert.NotEmpty(matches);
+            return matches;
+        }
 
         [Fact]
         public void LibraryDependencyGraphIsAcyclicAndDoesNotReferenceApplications()

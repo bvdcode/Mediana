@@ -43,7 +43,7 @@ namespace Mediana.Containers.Matroska
                 }
                 cues.Set(count++, point);
             }
-            if (count == 0) { throw new NotSupportedException("The selected video track has no Matroska cues."); }
+            if (count == 0) { throw new CueIndexUnavailableException("The selected video track has no Matroska cues."); }
             return count;
         }
 

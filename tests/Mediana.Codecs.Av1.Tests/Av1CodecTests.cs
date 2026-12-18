@@ -85,6 +85,22 @@ namespace Mediana.Codecs.Av1.Tests
         }
 
         [Fact]
+        public void ConfigurationRecordDefersOperatingPointSelectionOnlyWithoutASequenceHeader()
+        {
+            byte[] packet = Read("sequence.obu");
+            Av1DecoderFactory factory = new(new() { OperatingPointIndex = 1 });
+            EncodedStreamInfo withHeader = new(3, MediaKind.Video, "av1", StreamFormats.Av1, new(1, 25), Configuration(packet, true));
+            EncodedStreamInfo withoutHeader = new(3, MediaKind.Video, "av1", StreamFormats.Av1, new(1, 25), Configuration(packet, false));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            string reason = Assert.IsType<string>(factory.GetUnsupportedReason(withHeader));
+            Assert.Equal(reason, Assert.Throws<NotSupportedException>(() => factory.Create(withHeader, allocator)).Message);
+            Assert.Null(factory.GetUnsupportedReason(withoutHeader));
+            using IMediaCodec<MediaPacket, VideoFrame> codec = factory.Create(withoutHeader, allocator);
+            using MediaPacket first = Packet(Av1SequencePictureTests.AccessUnits(packet)[0].Span, allocator, 0);
+            Assert.Equal(reason, Assert.Throws<NotSupportedException>(() => codec.TrySend(first)).Message);
+        }
+
+        [Fact]
         public void FailureFaultsUntilResetAndReleasesPendingStorage()
         {
             byte[] encoded = Read("sequence.obu");

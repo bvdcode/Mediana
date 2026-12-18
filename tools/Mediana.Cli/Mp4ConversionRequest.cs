@@ -11,18 +11,26 @@ using Microsoft.Extensions.Logging;
 
 namespace Mediana.Cli
 {
-    internal record Mp4ConversionRequest(H264EncoderOptions? Encoder, VideoConversionOptions Video, AudioConversionOptions Audio) : ConversionRequest
+    internal record Mp4ConversionRequest(H264EncoderOptions Encoder, VideoConversionOptions Video, AudioConversionOptions Audio) : ConversionRequest
     {
-        public static Mp4ConversionRequest Create(VideoConversionOptions video, AudioConversionOptions audio)
+        public static ConversionRequest Create(VideoConversionOptions video, AudioConversionOptions audio)
         {
-            if (video.Codec == VideoCodecMode.Copy)
-            {
-                if (video.IsSpecified || audio.IsSpecified) { throw new ArgumentException("Encoding options require --video-codec H264."); }
-                return new(null, video, audio);
-            }
             if (audio.Codec is not (null or AudioCodecMode.Aac) || (video.VideoOnly && audio.IsSpecified))
             { throw new ArgumentException("MP4 video encoding supports AAC audio or --video-only."); }
             if (audio.Channels is not (null or 1 or 2)) { throw new ArgumentOutOfRangeException(nameof(audio), "Select one or two output channels."); }
+            switch (video.Codec)
+            {
+                case VideoCodecMode.Copy when video.IsSpecified || audio.IsSpecified:
+                    throw new ArgumentException("Whole-file MP4 copy cannot apply encoding options.");
+                case VideoCodecMode.Copy:
+                case VideoCodecMode.Automatic when video.Quality is null && video.BufferMs is null:
+                    return new Mp4FileRequest(video, audio);
+                case VideoCodecMode.Automatic:
+                case VideoCodecMode.H264:
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(video));
+            }
             if (video.Quality.HasValue && (video.Quantizer.HasValue || video.BitRate.HasValue))
             { throw new ArgumentException("Select adaptive video quality, fixed QP or bitrate control."); }
             H264RateControlOptions? rate = VideoRateOptions.Create(video.BitRate, video.BufferMs);
@@ -33,7 +41,7 @@ namespace Mediana.Cli
                 TemporalQuantization = video.Quantizer is null && rate is null,
                 RateControl = rate
             };
-            return new(encoder, video, audio);
+            return new Mp4ConversionRequest(encoder, video, audio);
         }
 
         public override async Task<int> ExecuteAsync(string input, CommandOutputFile output, int? stream, ILogger logger,
@@ -41,13 +49,6 @@ namespace Mediana.Cli
         {
             MediaBufferAllocator allocator = CommandMediaResources.CreateAllocator();
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
-            if (Encoder is null)
-            {
-                if (stream is not null) { throw new ArgumentException("MP4 faststart copy includes every track."); }
-                await output.WriteAsync(destination => Mp4FastStart.CopyAsync(source, destination, allocator, token), token);
-                await writer.WriteLineAsync("MP4 faststart: all tracks copied.");
-                return 0;
-            }
             MediaEngine engine = AudioEngineFactory.AddDecoders(ContainerEngineFactory.CreateVideoBuilder(logger, Mp4TimestampMode.LinearMovie))
                 .AddVideoEncoder(new H264EncoderFactory(Encoder))
                 .AddAudioEncoder(AudioEngineFactory.CreateAacEncoder(Audio.BitRate ?? 128000, logger))

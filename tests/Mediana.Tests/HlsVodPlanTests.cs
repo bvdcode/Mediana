@@ -19,6 +19,36 @@ namespace Mediana.Tests
 {
     public class HlsVodPlanTests
     {
+        [Theory]
+        [InlineData(null)]
+        [InlineData(4096)]
+        public async Task ExplicitColorInterpretationAlwaysRequiresVideoEncoding(int? width)
+        {
+            MediaEngine engine = new MediaEngineBuilder()
+                .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
+                .AddVideoDecoder(new H264DecoderFactory()).Build();
+            await using TrackingRandomAccessSource source = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
+            await using ContainerSession container = await engine.OpenContainerAsync(source);
+            HlsVodOptions options = new()
+            {
+                AvcPreparation = new(engine)
+                {
+                    Preparation = new()
+                    {
+                        MaximumWidth = width,
+                        SourceColorInterpretation = new(ColorPrimaries.Bt709, TransferFunction.Bt709,
+                            MatrixCoefficients.Bt709, ColorRange.Limited, ChromaLocation.Left)
+                    }
+                }
+            };
+            HlsVodPlan plan = await HlsVodPlanner.CreateAsync(container, options);
+            Assert.False(plan.CopiesVideo);
+            Assert.Contains("color", plan.VideoCopyRestriction);
+            await plan.WriteSegmentAsync(0, Stream.Null);
+            await Assert.ThrowsAsync<NotSupportedException>(() =>
+                HlsVodPlanner.CreateAsync(container, options with { VideoMode = HlsTrackMode.Copy }));
+        }
+
         [Fact]
         public async Task HardLimitsRejectUnsafeCopyAndSelectFrameAlignedVideoEncoding()
         {

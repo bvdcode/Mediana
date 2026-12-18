@@ -1,11 +1,13 @@
 <Solution>
   <Folder Name="/tools/">
+    <Project Path="tools/Mediana.CatalogGenerator/Mediana.CatalogGenerator.csproj" />
     <Project Path="tools/Mediana.Cli/Mediana.Cli.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Mediana.Sample/Mediana.Sample.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Mediana.Auto/Mediana.Auto.csproj" />
     <Project Path="src/Mediana.Codecs.ProRes/Mediana.Codecs.ProRes.csproj" />
     <Project Path="src/Mediana.Codecs.Vc3/Mediana.Codecs.Vc3.csproj" />
     <Project Path="src/Mediana.Containers.Vc3/Mediana.Containers.Vc3.csproj" />
@@ -101,6 +103,7 @@
     <Project Path="src/Mediana/Mediana.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Mediana.CatalogGenerator.Tests/Mediana.CatalogGenerator.Tests.csproj" />
     <Project Path="tests/Mediana.Codecs.ProRes.Tests/Mediana.Codecs.ProRes.Tests.csproj" />
     <Project Path="tests/Mediana.Codecs.Dts.Tests/Mediana.Codecs.Dts.Tests.csproj" />
     <Project Path="tests/Mediana.Codecs.Alac.Tests/Mediana.Codecs.Alac.Tests.csproj" />

@@ -28,7 +28,7 @@ namespace Mediana.Streaming.Hls
             this.index = index;
             this.allocator = allocator;
             this.options = options;
-            if (index.Count <= 0) { throw new NotSupportedException("No video cues are available."); }
+            if (index.Count <= 0) { throw new CueIndexUnavailableException("No video cues are available."); }
             presentation = new(index.GetTime(0), index.End);
             TimeBase clock = presentation.Start.TimeBase;
             MediaDuration target = options.Planning.TargetDuration;
@@ -49,7 +49,7 @@ namespace Mediana.Streaming.Hls
                 }
                 if (next.Value - previous.Value > limit)
                 {
-                    throw new NotSupportedException("A video cue interval exceeds the maximum segment duration.");
+                    throw new CueIndexUnavailableException("A video cue interval exceeds the maximum segment duration.");
                 }
                 if (next.Value - start.Value > limit) { Cut(i - 1, previous); }
                 if (i == index.Count || next.Value - start.Value >= interval) { Cut(i, next); }
@@ -72,6 +72,8 @@ namespace Mediana.Streaming.Hls
         }
 
         public IReadOnlyList<HlsVideoWindow> Windows { get; }
+        public override bool CopiesVideo => true;
+        public override bool CopiesAudio => options.AudioStreamIndex.HasValue && AudioEncoding is null;
         public override int SegmentCount => Windows.Count;
         public override long TargetDurationSeconds { get; }
         private protected override MediaDuration DurationAt(int number) => Windows[number].Duration;
@@ -89,7 +91,7 @@ namespace Mediana.Streaming.Hls
             allocator, options, out _, declarationsOnly: true);
 
         /// <summary>Uses declared cue times. Each independent request restarts its transport counters.</summary>
-        public string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
+        public override string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
             HlsVodPlaylist.Create(Windows, static window => window.Duration, segmentUri, maximumUriCharacters, resetTransport: true);
 
         public ValueTask<string> CreateMasterPlaylistAsync(string playlistUri, long bandwidth, long? averageBandwidth = null,

@@ -14,18 +14,18 @@ namespace Mediana.Models.Mesh
     public class ThreeMfPageDecoder(ThreeMfReaderOptions? readerOptions = null, MeshRenderOptions? renderOptions = null) : IOpenXmlPageDecoder
     {
         private static readonly IReadOnlyList<string> Relationships = Array.AsReadOnly(new[] { ThreeMfPackage.ModelRelationship });
+        private readonly ThreeMfReaderOptions _readerOptions = readerOptions ?? new();
         public string ContentType => ThreeMfReader.ModelContentType;
         public IReadOnlyList<string> RelationshipTypes => Relationships;
 
         public ImageInfo ReadInfo(OpenXmlPackage package, string mainPart, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            ArgumentNullException.ThrowIfNull(package);
+            _readerOptions.Validate();
             MeshRenderOptions options = renderOptions ?? new();
             options.Validate();
-            if (package.ReadXml(mainPart, cancellationToken).Root?.Name != ThreeMfReader.Core + "model")
-            {
-                throw new InvalidDataException("Invalid 3MF model root.");
-            }
+            new ThreeMfPackage(package, _readerOptions).ValidateRoot(mainPart, cancellationToken);
             return new("3mf", options.Width, options.Height, ImageDimensionUnit.Pixels, isPreviewCanvas: true);
         }
 
@@ -35,7 +35,8 @@ namespace Mediana.Models.Mesh
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(allocator);
             request.Validate(ImageDecoderFeatures.SingleImage);
-            ThreeMfDocument document = await ThreeMfReader.ReadAsync(package, readerOptions, cancellationToken).ConfigureAwait(false);
+            ArgumentException.ThrowIfNullOrWhiteSpace(mainPart);
+            ThreeMfDocument document = await ThreeMfReader.ReadAsync(package, mainPart, _readerOptions, cancellationToken).ConfigureAwait(false);
             TriangleMesh mesh = document.CreateBuildMesh(cancellationToken);
             using PixelBuffer pixels = MeshRenderer.Render(mesh, renderOptions, cancellationToken, allocator);
             return pixels.PublishVideoFrame(cancellationToken);

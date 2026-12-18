@@ -20,6 +20,7 @@ namespace Mediana
         public PacketCopyAlignment Alignment { get; }
         /// <summary>An explicit per-track interval. Null uses the operation's interval; no container edit is applied to copied payload.</summary>
         public MediaTimeRange? Selection { get; }
+        internal Core.Video.VideoFormat? OpeningFormat { get; init; }
         internal IndexedPacketRange? PlannedRange { get; init; }
 
         internal override ValueTask<ProcessedMediaTrack> OpenAsync(MediaEngine engine, MediaTrackInput input, CancellationToken token) =>
