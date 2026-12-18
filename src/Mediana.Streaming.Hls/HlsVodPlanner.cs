@@ -189,9 +189,14 @@ namespace Mediana.Streaming.Hls
                     throw new NotSupportedException("The video segment count exceeds the configured limit.");
                 }
                 windows = intervals.Select((range, number) => new HlsVideoWindow(number, range.Start, range.Duration)).ToArray();
-                using VideoPreparation prepared = new(settings.InputFormat,
-                    video.DisplayMatrix ?? throw new NotSupportedException("Video encoding requires a declared display transform."),
-                    allocator, settings.Preparation);
+                VideoDisplayMatrix matrix = video.DisplayMatrix ??
+                    throw new NotSupportedException("Video encoding requires a declared display transform.");
+                if (options.BrowserCompatible)
+                {
+                    settings = HlsBrowserProfile.Fit(settings, matrix, intervals.PeakFrameRate, allocator);
+                    options = options with { VideoEncoding = settings };
+                }
+                using VideoPreparation prepared = new(settings.InputFormat, matrix, allocator, settings.Preparation);
                 using H264Encoder encoder = H264Encoder.Create(prepared.OutputFormat, windows[0].Start.TimeBase, allocator, settings.Encoder);
                 outputVideo = encoder.Stream;
                 RequireTransport(outputVideo, allocator, options);
@@ -262,6 +267,10 @@ namespace Mediana.Streaming.Hls
             {
                 return "MPEG-TS copy cannot apply the video display transform.";
             }
+            if (options.BrowserCompatible && !HlsBrowserProfile.CanCopyVideo(video))
+            {
+                return "The video requires conversion to the browser AVC profile.";
+            }
             VideoPreparationOptions? settings = options.VideoEncoding?.Preparation ?? options.AvcPreparation?.Preparation;
             VideoFormat? format = options.VideoEncoding?.InputFormat ?? video.VideoFormat;
             if (settings?.SourceColorInterpretation is not null)
@@ -290,6 +299,10 @@ namespace Mediana.Streaming.Hls
         private static string? AudioRestriction(EncodedStreamInfo audio, MediaBufferAllocator allocator, HlsVodOptions options,
             bool declarationsOnly)
         {
+            if (options.BrowserCompatible && !HlsBrowserProfile.CanCopyAudio(audio))
+            {
+                return "The browser profile requires mono or stereo AAC-LC.";
+            }
             if ((options.RequireAac || options.AacPreparation is { PreserveCompatibleAudio: false }) && audio.CodecId != AacConfiguration.CodecId)
             {
                 return "The rendition requires AAC.";

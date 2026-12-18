@@ -19,6 +19,8 @@ namespace Mediana.Streaming.Hls
         public int? AudioStreamIndex { get; init; }
         public HlsTrackMode VideoMode { get; init; }
         public HlsTrackMode AudioMode { get; init; }
+        /// <summary>Constrain the rendition to progressive 8-bit AVC 4:2:0 and mono or stereo AAC-LC.</summary>
+        public bool BrowserCompatible { get; init; }
         public bool RequireAac { get; init; }
         public HlsAvcPreparation? AvcPreparation { get; init; }
         public HlsAvcEncoding? VideoEncoding { get; init; }
