@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Codecs.Mp2;
+using Mediana.Containers;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
 using Mediana.Containers.MpegTs;
@@ -19,8 +20,75 @@ using static Mediana.Tests.MatroskaReaderTestData;
 
 namespace Mediana.Tests
 {
-    public class MatroskaMp2Tests
+    public class MatroskaMp2Tests(Xunit.Abstractions.ITestOutputHelper output)
     {
+        [Theory]
+        [InlineData(true, null)]
+        [InlineData(false, 1)]
+        public async Task SelectingVideoDoesNotWaitForLateOrMissingLayerTwoAudio(bool hasAudio, int? streamIndex)
+        {
+            byte[] audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp2", "joint.mp2"));
+            byte[] sound = MpegTrack(4, "A_MPEG/L2"u8, 48000, 2);
+            byte[] video = MatroskaVideoTestData.Track(7, "V_VP8", 40_000_000);
+            byte[] picture = Block(track: 7, payload: [0x51, .. new byte[2047]]);
+            byte[] tail = hasAudio ? Block(track: 4, payload: audio[..Mp2FrameHeader.Read(audio).FrameBytes]) : [];
+            byte[] file = Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, [.. sound, .. video]),
+                Cluster([Unsigned(0xE7, 0), .. Enumerable.Repeat(picture, 32), tail]));
+            IContainerReaderFactory factory = new MatroskaReaderFactory();
+            if (hasAudio)
+            {
+                MediaBufferAllocator budget = new(256 * 1024);
+                using FragmentedReadStream full = new(file, 1);
+                await using StreamByteSource input = new(full);
+                await using (IContainerReader reader = await factory.OpenAsync(input, budget))
+                {
+                    output.WriteLine($"All tracks read {full.AsyncReads} bytes and retained {budget.AllocatedBytes} bytes.");
+                    Assert.Equal(file.Length, full.AsyncReads);
+                    Assert.False(reader.Streams[0].Configuration.IsEmpty);
+                }
+                Assert.Equal(0, budget.AllocatedBytes);
+            }
+            MediaBufferAllocator allocator = new(8192);
+            using FragmentedReadStream pipe = new(file, 1);
+            await using StreamByteSource source = new(pipe);
+            await using (IContainerReader reader = await factory.OpenSelectedAsync(source, allocator, new(MediaKind.Video, streamIndex)))
+            {
+                output.WriteLine($"Video read {pipe.AsyncReads} bytes and retained {allocator.AllocatedBytes} bytes.");
+                Assert.True(pipe.AsyncReads < picture.Length);
+                Assert.Equal(2, reader.Streams.Count);
+                Assert.True(reader.Streams[0].Configuration.IsEmpty);
+                using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Equal(1, packet.StreamIndex);
+                Assert.Equal(2048, packet.Data.Length);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(null, 0)]
+        [InlineData(1, 1)]
+        public async Task OnlySelectedAudioNeedsAMpegHeader(int? requested, int selected)
+        {
+            byte[] audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Mp2", "joint.mp2"));
+            byte[] frame = audio[..Mp2FrameHeader.Read(audio).FrameBytes];
+            byte[] tracks = [.. MpegTrack(4, "A_MPEG/L2"u8, 48000, 2), .. MpegTrack(7, "A_MPEG/L2"u8, 48000, 2)];
+            byte[] file = Document(Field(0x1549A966, InfoFields), Field(0x1654AE6B, tracks),
+                Cluster(Unsigned(0xE7, 0), Block(track: (byte)(4 + selected * 3), payload: frame)));
+            await using StreamByteSource source = new(new MemoryStream(file));
+            MediaBufferAllocator allocator = new(8192);
+            MatroskaReaderFactory factory = new();
+            await using (IContainerReader reader = await factory.OpenSelectedAsync(source, allocator, new(MediaKind.Audio, requested)))
+            {
+                Assert.Equal(frame[..Mp2FrameHeader.HeaderBytes], reader.Streams[selected].Configuration.ToArray());
+                Assert.True(reader.Streams[1 - selected].Configuration.IsEmpty);
+                using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Equal(selected, packet.StreamIndex);
+                Assert.Equal(frame, packet.Data.ToArray());
+                Assert.Null(await reader.ReadPacketAsync());
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData(2, 88)]
         [InlineData(27, 1152)]

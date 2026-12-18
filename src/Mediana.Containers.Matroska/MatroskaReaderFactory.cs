@@ -27,13 +27,23 @@ namespace Mediana.Containers.Matroska
             int? videoStreamIndex = null, CancellationToken cancellationToken = default) =>
             MatroskaReader.OpenCuesAsync(source, allocator, videoStreamIndex, options, cancellationToken);
 
-        public async ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
-            CancellationToken cancellationToken = default)
+        public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
+            CancellationToken cancellationToken = default) => OpenCoreAsync(source, allocator, null, cancellationToken);
+
+        public ValueTask<IContainerReader> OpenSelectedAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection selection, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(selection);
+            return OpenCoreAsync(source, allocator, selection, cancellationToken);
+        }
+
+        private async ValueTask<IContainerReader> OpenCoreAsync(IByteSource source, MediaBufferAllocator allocator,
+            ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             if (options.Sequential || source is not IRandomAccessByteSource random || source.Length is null)
             {
-                return await MatroskaSequentialReader.OpenAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
+                return await MatroskaSequentialReader.OpenAsync(source, allocator, options, selection, cancellationToken).ConfigureAwait(false);
             }
             return await MatroskaReader.OpenAsync(random, allocator, options, cancellationToken).ConfigureAwait(false);
         }

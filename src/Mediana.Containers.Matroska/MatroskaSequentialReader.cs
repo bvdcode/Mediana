@@ -41,7 +41,7 @@ namespace Mediana.Containers.Matroska
 
         private MatroskaSequentialReader(MatroskaSequentialInput input, MediaBufferAllocator allocator, MatroskaReadOptions options,
             MatroskaSequentialDocument document, MatroskaSegmentMetadata info, IReadOnlyList<MatroskaTrack> declarations,
-            MatroskaCodecConfiguration[] configurations, CancellationToken token, out int unresolved)
+            MatroskaCodecConfiguration[] configurations, ContainerStreamSelection? selection, CancellationToken token, out int unresolved)
         {
             this.input = input;
             this.allocator = allocator;
@@ -52,11 +52,18 @@ namespace Mediana.Containers.Matroska
             tracks = new MatroskaSequentialTrack[declarations.Count];
             streams = new EncodedStreamInfo[tracks.Length];
             unresolved = 0;
+            int? selectedIndex = selection?.StreamIndex;
             for (int i = 0; i < tracks.Length; i++)
             {
                 token.ThrowIfCancellationRequested();
                 MatroskaTrack track = declarations[i];
-                tracks[i] = new(track, configurations[i], info.Info.TimestampScale, lace, token);
+                streams[i] = configurations[i].Stream;
+                if (selection?.Kind == streams[i].Kind)
+                {
+                    selectedIndex ??= i;
+                }
+                bool selected = selection is null || (selection.Kind == streams[i].Kind && selectedIndex == i);
+                tracks[i] = new(track, configurations[i], info.Info.TimestampScale, lace, selected, token);
                 if (track.Number != (ulong)i + 1)
                 {
                     (byNumber ??= []).Add(track.Number, tracks[i]);
@@ -65,7 +72,6 @@ namespace Mediana.Containers.Matroska
                 {
                     unresolved++;
                 }
-                streams[i] = configurations[i].Stream;
                 prefixBytes = Math.Max(prefixBytes, tracks[i].Audio?.PrefixBytes ?? 0);
             }
             Info = MatroskaReader.CreateInfo(info, declarations, null, document.Header.DocumentType);
@@ -78,8 +84,12 @@ namespace Mediana.Containers.Matroska
         public ContainerInfo Info { get; }
         public IReadOnlyList<EncodedStreamInfo> Streams { get; }
 
-        public static async ValueTask<MatroskaSequentialReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
-            MatroskaReadOptions? options = null, CancellationToken cancellationToken = default)
+        public static ValueTask<MatroskaSequentialReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
+            MatroskaReadOptions? options = null, CancellationToken cancellationToken = default) =>
+            OpenAsync(source, allocator, options, null, cancellationToken);
+
+        internal static async ValueTask<MatroskaSequentialReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
+            MatroskaReadOptions? options, ContainerStreamSelection? selection, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
@@ -99,7 +109,7 @@ namespace Mediana.Containers.Matroska
                 document = await MatroskaSequentialDocument.OpenAsync(input, allocator, options, cancellationToken).ConfigureAwait(false);
                 (MatroskaSegmentMetadata info, IReadOnlyList<MatroskaTrack> tracks, MatroskaCodecConfiguration[] configurations) =
                     await document.ReadDeclarationsAsync(allocator, cancellationToken).ConfigureAwait(false);
-                reader = new(input, allocator, options, document, info, tracks, configurations, cancellationToken, out int unresolved);
+                reader = new(input, allocator, options, document, info, tracks, configurations, selection, cancellationToken, out int unresolved);
                 if (unresolved != 0)
                 {
                     await reader.ResolveHeadersAsync(unresolved, cancellationToken).ConfigureAwait(false);
