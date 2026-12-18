@@ -72,7 +72,7 @@ namespace Mediana.Codecs.Bmp
                 return await BitmapImageDecoders.Default.DecodeAsync(encoded, request, allocator, cancellationToken).ConfigureAwait(false);
             }
             ReadOnlyMemory<byte> data = Entry(encoded, request.PageIndex, out _, out int width, out int height);
-            ImageDecodeRequest nested = request with { PageIndex = 0 };
+            ImageDecodeRequest nested = BitmapImageDecoders.OriginalSize(request);
             VideoFrame frame = IsPng(data.Span)
                 ? await request.Images.DecodeAsync(data, nested, allocator, cancellationToken).ConfigureAwait(false)
                 : await BmpImageDecoder.DecodeDibAsync(new(data, -1, true), nested, allocator, cancellationToken).ConfigureAwait(false);
@@ -91,7 +91,7 @@ namespace Mediana.Codecs.Bmp
                 return BitmapImageDecoders.Default.Decode(encoded, request, allocator, cancellationToken);
             }
             ReadOnlyMemory<byte> data = Entry(encoded, request.PageIndex, out _, out int width, out int height);
-            ImageDecodeRequest nested = request with { PageIndex = 0 };
+            ImageDecodeRequest nested = BitmapImageDecoders.OriginalSize(request);
             VideoFrame frame = IsPng(data.Span)
                 ? request.Images.Decode(data, nested, allocator, cancellationToken)
                 : BmpImageDecoder.DecodeDib(new(data, -1, true), nested, allocator, cancellationToken);
