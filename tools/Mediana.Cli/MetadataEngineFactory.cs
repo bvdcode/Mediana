@@ -5,7 +5,6 @@ namespace Mediana.Cli
 {
     internal static class MetadataEngineFactory
     {
-        public static MediaEngine Create() => new MediaCatalog(ContainerEngineFactory.LogContainerWarning)
-            .AddMetadata(ImageEngineFactory.AddDecoders(ContainerEngineFactory.CreateBuilder())).Build();
+        public static MediaEngine Create() => MediaCatalog.Probe(ContainerEngineFactory.LogContainerWarning);
     }
 }

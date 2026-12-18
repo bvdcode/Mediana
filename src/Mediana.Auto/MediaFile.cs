@@ -3,7 +3,6 @@
 
 using Mediana.Codecs;
 using Mediana.Codecs.Webp;
-using Mediana.Containers.Mp4;
 using Mediana.Core.Timing;
 
 namespace Mediana
@@ -16,8 +15,7 @@ namespace Mediana
             Action<string>? warningHandler = null)
         {
             await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken).ConfigureAwait(false);
-            MediaCatalog catalog = new(warningHandler);
-            MediaEngine engine = catalog.AddMetadata(catalog.AddVisuals(catalog.AddContainers(new()))).Build();
+            MediaEngine engine = MediaCatalog.Probe(warningHandler);
             return await engine.ProbeAsync(file.Source, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
@@ -48,8 +46,7 @@ namespace Mediana
                 }
             };
             await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken).ConfigureAwait(false);
-            MediaCatalog catalog = new(options.WarningHandler, Mp4TimestampMode.LinearMovie);
-            MediaEngine engine = catalog.AddVisuals(catalog.AddVideoDecoders(catalog.AddContainers(new()))).Build();
+            MediaEngine engine = MediaCatalog.Preview(options.WarningHandler);
             return await engine.ExportPreviewAsync(file.Source, destination, encoder, file.Allocator, export, cancellationToken)
                 .ConfigureAwait(false);
         }

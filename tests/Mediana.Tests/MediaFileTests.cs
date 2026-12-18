@@ -32,6 +32,20 @@ namespace Mediana.Tests
             Assert.Equal(32, frame.Image?.Width);
         }
 
+        [Theory]
+        [InlineData("Metadata", "cover.png")]
+        [InlineData("Pdf", "report.pdf")]
+        public async Task InspectsAndRendersNonVideoInput(string directory, string name)
+        {
+            using FileStream input = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", directory, name));
+            MediaInfo info = await MediaFile.ProbeAsync(input);
+            Assert.NotNull(info.Image);
+            using MemoryStream output = new();
+            VisualExportResult frame = await MediaFile.ExtractFrameAsync(input, output, options: new() { MaximumWidth = 128 });
+            Assert.InRange(frame.Width, 1, 128);
+            Assert.Equal(0, input.Position);
+        }
+
         [Fact]
         public async Task ForwardOnlyInputIsConsumedOnceAndRemainsOpen()
         {

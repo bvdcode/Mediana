@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Containers;
-using Mediana.Containers.Mp4;
 using Mediana.Core.Timing;
 using Mediana.Streaming.Hls;
 
@@ -21,8 +20,7 @@ namespace Mediana
             {
                 throw new ArgumentOutOfRangeException(nameof(options), "Segment limits must be positive.");
             }
-            MediaCatalog catalog = new(options.WarningHandler, Mp4TimestampMode.LinearMovie);
-            MediaEngine engine = catalog.AddVideoDecoders(catalog.AddAudioDecoders(catalog.AddContainers(new()))).Build();
+            MediaEngine engine = MediaCatalog.Streaming(options.WarningHandler);
             MediaInput file = await MediaInput.OpenAsync(input, cancellationToken).ConfigureAwait(false);
             MediaHlsSession? session = null;
             try

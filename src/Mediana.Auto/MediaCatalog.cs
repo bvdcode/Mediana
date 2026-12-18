@@ -22,6 +22,37 @@ namespace Mediana
     internal partial class MediaCatalog(Action<string>? warningHandler = null,
         Mp4TimestampMode timestampMode = Mp4TimestampMode.Media, bool stillImagesOnly = false)
     {
+        private static readonly Lazy<MediaEngine> DefaultProbe = new(() => CreateProbe(null));
+        private static readonly Lazy<MediaEngine> DefaultPreview = new(() => CreatePreview(null));
+        private static readonly Lazy<MediaEngine> DefaultStreaming = new(() => CreateStreaming(null));
+
+        internal static MediaEngine Probe(Action<string>? warning) =>
+            warning is null ? DefaultProbe.Value : CreateProbe(warning);
+
+        internal static MediaEngine Preview(Action<string>? warning) =>
+            warning is null ? DefaultPreview.Value : CreatePreview(warning);
+
+        internal static MediaEngine Streaming(Action<string>? warning) =>
+            warning is null ? DefaultStreaming.Value : CreateStreaming(warning);
+
+        private static MediaEngine CreateProbe(Action<string>? warning)
+        {
+            MediaCatalog catalog = new(warning);
+            return catalog.AddMetadata(catalog.AddVisuals(catalog.AddContainers(new()))).Build();
+        }
+
+        private static MediaEngine CreatePreview(Action<string>? warning)
+        {
+            MediaCatalog catalog = new(warning, Mp4TimestampMode.LinearMovie);
+            return catalog.AddVisuals(catalog.AddVideoDecoders(catalog.AddContainers(new()))).Build();
+        }
+
+        private static MediaEngine CreateStreaming(Action<string>? warning)
+        {
+            MediaCatalog catalog = new(warning, Mp4TimestampMode.LinearMovie);
+            return catalog.AddVideoDecoders(catalog.AddAudioDecoders(catalog.AddContainers(new()))).Build();
+        }
+
         private Mp4ReaderFactory Mp4 => new(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = warningHandler });
         private MatroskaReaderFactory Matroska => new(new() { WarningHandler = warningHandler });
         private AviReaderFactory Avi => new(new() { ValidationMode = MediaValidationMode.Compatible, WarningHandler = warningHandler });
