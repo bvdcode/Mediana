@@ -45,7 +45,7 @@ namespace Mediana.Codecs.Av1
             return selected;
         }
 
-        internal static Av1SequenceTiming? Read(ref Av1BitReader bits, int selectedPoint, out Av1OperatingPoint defaultPoint, out Av1OperatingPoint selected)
+        internal static Av1SequenceTiming? Read(ref Av1BitReader bits, int selectedPoint, out Av1OperatingPoint defaultPoint, out Av1OperatingPoint? selected)
         {
             Av1TimingInfo? timing = null;
             Av1DecoderModelInfo? model = null;
@@ -74,18 +74,14 @@ namespace Mediana.Codecs.Av1
                 int? displayDelay = initialDelay && bits.Flag() ? bits.Read(4) + 1 : null;
                 points[index] = new(idc, pointLevel, pointTier, decoderDelay, encoderDelay, lowDelay, displayDelay);
             }
-            ValidateSelection(selectedPoint, count);
             defaultPoint = points[0];
-            selected = points[selectedPoint];
-            return timing is Av1TimingInfo info ? new(info, model, points[..count], selectedPoint) : null;
-        }
-
-        internal static void ValidateSelection(int selectedPoint, int count)
-        {
             if ((uint)selectedPoint >= (uint)count)
             {
-                throw new NotSupportedException("The selected AV1 operating point is absent from the sequence header.");
+                selected = null;
+                return null;
             }
+            selected = points[selectedPoint];
+            return timing is Av1TimingInfo info ? new(info, model, points[..count], selectedPoint) : null;
         }
 
         public bool Equals(Av1SequenceTiming? other) => other is not null && Info == other.Info &&

@@ -32,27 +32,36 @@ namespace Mediana.Codecs.Av1
 
         public string? GetUnsupportedReason(EncodedStreamInfo stream)
         {
+            _ = ReadConfiguration(stream, out string? reason);
+            return reason;
+        }
+
+        private Av1Configuration? ReadConfiguration(EncodedStreamInfo stream, out string? reason)
+        {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Kind != MediaKind.Video || stream.CodecId != CodecId)
             {
-                return "The stream is not AV1 video.";
-            }
-            if (stream.Format == StreamFormats.Av1Elementary || stream.Format == StreamFormats.Av1InBand)
-            {
+                reason = "The stream is not AV1 video.";
                 return null;
             }
-            return StreamFormats.Av1.GetUnsupportedReason(stream.Format);
+            if (stream.Format != StreamFormats.Av1Elementary && stream.Format != StreamFormats.Av1InBand &&
+                StreamFormats.Av1.GetUnsupportedReason(stream.Format) is string formatReason)
+            {
+                reason = formatReason;
+                return null;
+            }
+            return Av1Configuration.Read(stream, options.OperatingPointIndex, out reason);
         }
+
+        private Av1Configuration RequireConfiguration(EncodedStreamInfo stream) =>
+            ReadConfiguration(stream, out string? reason) ?? throw new NotSupportedException(reason);
 
         /// <summary>Recognizes complete reference refreshes at the first coded picture of an access unit.
         /// Hidden reference pictures remain part of the access unit and are decoded before its visible picture.</summary>
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
         {
-            if (GetUnsupportedReason(stream) is string reason)
-            {
-                throw new NotSupportedException(reason);
-            }
-            return new Av1RandomAccessInspector(stream.StreamIndex, Av1Configuration.Read(stream, options.OperatingPointIndex));
+            Av1Configuration configuration = RequireConfiguration(stream);
+            return new Av1RandomAccessInspector(stream.StreamIndex, configuration);
         }
 
         /// <summary>Creates a decoder for a version-one av1C record, an opening sequence header or in-band configuration.
@@ -60,11 +69,7 @@ namespace Mediana.Codecs.Av1
         public IMediaCodec<MediaPacket, VideoFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)
         {
             ArgumentNullException.ThrowIfNull(allocator);
-            if (GetUnsupportedReason(stream) is string reason)
-            {
-                throw new NotSupportedException(reason);
-            }
-            return new Av1Decoder(stream, allocator, Av1Configuration.Read(stream, options.OperatingPointIndex), options.OutputAllSpatialLayers);
+            return new Av1Decoder(stream, allocator, RequireConfiguration(stream), options.OutputAllSpatialLayers);
         }
     }
 }
