@@ -215,14 +215,8 @@ namespace Mediana.Streaming.Rtsp
 
         public void Dispose()
         {
-            inbound?.Dispose();
-            outbound?.Dispose();
-            sockets?.Dispose();
-            media?.Dispose();
-            control?.Dispose();
-            transportFeedback?.Dispose();
-            reorder?.Dispose();
-            Receiver.Dispose();
+            IDisposable?[] resources = [inbound, outbound, sockets, media, control, transportFeedback, reorder, Receiver];
+            MediaResourceCleanup.DisposeAll(resources.OfType<IDisposable>());
             GC.SuppressFinalize(this);
         }
     }

@@ -89,7 +89,6 @@ namespace Mediana.Streaming.Rtsp
             RtspConnection connection = await RtspConnection.ConnectAsync(address, allocator, options, cancellationToken)
                 .ConfigureAwait(false);
             List<RtspTrack> tracks = [];
-            bool transferred = false;
             try
             {
                 RtspMessage response = await connection.ExchangeAsync("DESCRIBE", address, "Accept: application/sdp\r\n", cancellationToken)
@@ -104,20 +103,12 @@ namespace Mediana.Streaming.Rtsp
                     .ConfigureAwait(false);
                 RtspMessage play = await connection.ExchangeAsync("PLAY", playAddress, session.Header, cancellationToken).ConfigureAwait(false);
                 presentation.ReadOrigins(play.Get("RTP-Info"), basis, tracks);
-                RtspReader reader = new(connection, tracks, playAddress, session, options.SendReceiverReports);
-                transferred = true;
-                return reader;
+                return new(connection, tracks, playAddress, session, options.SendReceiverReports);
             }
-            finally
+            catch (Exception error)
             {
-                if (!transferred)
-                {
-                    foreach (RtspTrack track in tracks)
-                    {
-                        track.Dispose();
-                    }
-                    await connection.DisposeAsync().ConfigureAwait(false);
-                }
+                await MediaResourceCleanup.DisposeAllAsync(tracks, connection, error).ConfigureAwait(false);
+                throw;
             }
         }
 
@@ -348,7 +339,6 @@ namespace Mediana.Streaming.Rtsp
             try
             {
                 await controlLoop.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                controller.Dispose();
                 if (udpControl is not null)
                 {
                     await ((Task)udpControl).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -357,12 +347,7 @@ namespace Mediana.Streaming.Rtsp
                 {
                     await input.WaitForReceiveAsync().ConfigureAwait(false);
                 }
-                foreach (RtspTrack track in tracks)
-                {
-                    track.Dispose();
-                }
-                lifetime.Dispose();
-                await connection.DisposeAsync().ConfigureAwait(false);
+                await MediaResourceCleanup.DisposeAllAsync([controller, .. tracks, lifetime], connection).ConfigureAwait(false);
             }
             finally
             {
