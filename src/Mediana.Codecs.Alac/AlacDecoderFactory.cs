@@ -17,28 +17,35 @@ namespace Mediana.Codecs.Alac
 
         public string? GetUnsupportedReason(EncodedStreamInfo stream)
         {
+            _ = ReadConfiguration(stream, out string? reason);
+            return reason;
+        }
+
+        private (AlacConfiguration Configuration, string[] Channels)? ReadConfiguration(EncodedStreamInfo stream, out string? reason)
+        {
             ArgumentNullException.ThrowIfNull(stream);
             if (stream.Kind != MediaKind.Audio || stream.CodecId != CodecId)
             {
-                return "The stream is not ALAC audio.";
+                reason = "The stream is not ALAC audio.";
+                return null;
             }
-            string? reason = StreamFormats.Alac.GetUnsupportedReason(stream.Format);
+            reason = StreamFormats.Alac.GetUnsupportedReason(stream.Format);
             if (reason is not null)
             {
-                return reason;
+                return null;
             }
-            _ = AlacConfiguration.Read(stream.Configuration.Span);
-            return null;
+            AlacConfiguration? configuration = AlacConfiguration.Read(stream.Configuration.Span, out reason);
+            if (configuration is null) { return null; }
+            string[]? channels = configuration.GetChannelOrder(out reason);
+            return channels is null ? null : (configuration, channels);
         }
 
         public IMediaCodec<MediaPacket, AudioFrame> Create(EncodedStreamInfo stream, MediaBufferAllocator allocator)
         {
             ArgumentNullException.ThrowIfNull(allocator);
-            if (GetUnsupportedReason(stream) is string reason)
-            {
-                throw new NotSupportedException(reason);
-            }
-            return new AlacDecoder(stream.StreamIndex, AlacConfiguration.Read(stream.Configuration.Span), allocator);
+            (AlacConfiguration configuration, string[] channels) = ReadConfiguration(stream, out string? reason)
+                ?? throw new NotSupportedException(reason);
+            return new AlacDecoder(stream.StreamIndex, configuration, channels, allocator);
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)

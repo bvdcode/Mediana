@@ -8,10 +8,11 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Alac
 {
-    internal class AlacDecoder(int streamIndex, AlacConfiguration configuration, MediaBufferAllocator allocator) : IMediaCodec<MediaPacket, AudioFrame>
+    internal class AlacDecoder(int streamIndex, AlacConfiguration configuration, string[] channels, MediaBufferAllocator allocator)
+        : IMediaCodec<MediaPacket, AudioFrame>
     {
         private readonly AudioFormat format = new(configuration.SampleRate, AudioSampleFormat.Signed32,
-            AudioStorageLayout.Interleaved, configuration.GetChannelOrder());
+            AudioStorageLayout.Interleaved, channels);
         private AudioFrame? output;
 
         private bool completed;
