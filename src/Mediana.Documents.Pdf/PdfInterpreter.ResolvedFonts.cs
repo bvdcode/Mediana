@@ -26,11 +26,10 @@ namespace Mediana.Documents.Pdf
             Dictionary<int, int> glyphs = [];
             Dictionary<int, TrueTypeFont> glyphFaces = [];
             HashSet<TrueTypeFont> substitutedFaces = [];
-            Dictionary<int, double> widths;
-            double defaultWidth;
+            PdfGlyphMetrics metrics;
             if (composite)
             {
-                (widths, defaultWidth) = CompositeWidths(dictionary);
+                metrics = PdfGlyphMetrics.ReadComposite(storage, dictionary, token, ChargeOperations);
                 ChargeOperations(characters?.Count ?? 0);
             }
             else
@@ -60,26 +59,24 @@ namespace Mediana.Documents.Pdf
                     }
                     current++;
                 }
-                defaultWidth = 0;
                 if (dictionary.Get("Widths").Kind == PdfValueKind.Null && StandardFont(name))
                 {
-                    widths = [];
+                    Dictionary<int, double> widths = [];
                     foreach ((int code, int glyph) in glyphs)
                     {
                         TrueTypeFont selected = glyphFaces.GetValueOrDefault(code, face);
                         if (glyph >= 0) { widths[code] = selected.Advance(glyph) * 1000 / selected.Units; }
                     }
+                    metrics = new(widths, 0, false);
                     _warnings.Add("Unembedded PDF font '" + name + "' uses the supplied font's advance metrics.");
                 }
                 else
                 {
-                    widths = SimpleWidths(dictionary);
-                    PdfValue missing = Get(Get(dictionary, "FontDescriptor"), "MissingWidth");
-                    if (missing.Kind != PdfValueKind.Null) { defaultWidth = missing.Numeric(); }
+                    metrics = PdfGlyphMetrics.ReadSimple(storage, dictionary, token);
                 }
             }
             _warnings.Add("Unembedded PDF font '" + name + "' uses a caller-supplied font program.");
-            return new PdfOutlineFont(face, glyphs, widths, defaultWidth, composite)
+            return new PdfOutlineFont(face, glyphs, metrics)
             {
                 GlyphFaces = glyphFaces,
                 GlyphResolver = composite ? ResolveComposite : null

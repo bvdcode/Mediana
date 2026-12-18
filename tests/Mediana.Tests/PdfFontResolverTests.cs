@@ -89,6 +89,22 @@ namespace Mediana.Tests
             byte[] input = Composite("<0001> <0002> <0410>", "<0001>", "/W [0 65535 1000]", "<0001> <0002>");
             using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(input), options);
             Assert.Throws<InvalidDataException>(() => PdfRenderer.Render(document, 1, Render));
+            Assert.Throws<InvalidDataException>(() => document.ReadText().ToArray());
+        }
+
+        [Theory]
+        [InlineData("/W [1 [8 0 R 8 0 R 8 0 R]]")]
+        [InlineData("/W [1 3 8 0 R]")]
+        public void IndirectCidAdvancesMatchDirectWidthsForTextAndRendering(string widths)
+        {
+            const string Range = "<0001> <0003> <0041>";
+            const string Text = "<0001> Tj <0002> Tj 1 0 0 1 15 40 Tm <0003>";
+            using PdfDocument document = PdfReader.Open(Composite(Range, Text, widths), Fonts);
+            using PdfDocument reference = PdfReader.Open(Composite(Range, Text, "/W [1 3 500]"), Fonts);
+            Assert.Equal("ACB", Assert.Single(document.ReadText()).Text);
+            using PixelBuffer pixels = PdfRenderer.Render(document, 1, Render);
+            using PixelBuffer expected = PdfRenderer.Render(reference, 1, Render);
+            Assert.Equal(expected.Pixels.ToArray(), pixels.Pixels.ToArray());
         }
 
         [Fact]
@@ -110,6 +126,6 @@ namespace Mediana.Tests
             [PdfTestDocument.Bytes("<< /Type /Font /Subtype /Type0 /BaseFont /Arial /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 7 0 R >>"),
             PdfTestDocument.Bytes("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Arial /DW 1000 " + widths + " >>"),
             PdfTestDocument.Stream(PdfTestDocument.Bytes("begincmap 1 begincodespacerange " + space + " endcodespacerange 1 beginbfrange "
-                + range + " endbfrange endcmap"))]);
+                + range + " endbfrange endcmap")), PdfTestDocument.Bytes("500")]);
     }
 }

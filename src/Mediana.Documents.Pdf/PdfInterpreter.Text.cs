@@ -51,11 +51,10 @@ namespace Mediana.Documents.Pdf
                 face = composite ? new(FontProgram.ReadGlyphIndexed(program)) : new(program);
             }
             Dictionary<int, int> glyphs = [];
-            Dictionary<int, double> widths = [];
-            double defaultWidth;
+            PdfGlyphMetrics metrics;
             if (composite)
             {
-                (widths, defaultWidth) = CompositeWidths(dictionary);
+                metrics = PdfGlyphMetrics.ReadComposite(storage, dictionary, token, ChargeOperations);
                 if (face is not null)
                 {
                     PdfValue map = Get(dictionary, "CIDToGIDMap");
@@ -68,7 +67,7 @@ namespace Mediana.Documents.Pdf
                     };
                     if (mapping.Length % 2 != 0 || mapping.Length > 131072) { throw new InvalidDataException("Invalid PDF glyph map."); }
                     TrueTypeFont embedded = face;
-                    return new PdfOutlineFont(embedded, glyphs, widths, defaultWidth, true)
+                    return new PdfOutlineFont(embedded, glyphs, metrics)
                     {
                         GlyphResolver = code =>
                         {
@@ -84,9 +83,8 @@ namespace Mediana.Documents.Pdf
             }
             else
             {
-                defaultWidth = descriptor.Get("MissingWidth").Kind == PdfValueKind.Null ? 0 : Get(descriptor, "MissingWidth").Numeric();
-                widths = SimpleWidths(dictionary);
-                if (face is null) { return new PdfMetricsFont(widths, defaultWidth, composite); }
+                metrics = PdfGlyphMetrics.ReadSimple(storage, dictionary, token);
+                if (face is null) { return new PdfMetricsFont(metrics); }
                 PdfValue encoding = Get(dictionary, "Encoding");
                 string baseName = encoding.Kind == PdfValueKind.Name ? encoding.Text : Get(encoding, "BaseEncoding").Text;
                 if (baseName is not ("" or "WinAnsiEncoding")) { return null; }
@@ -109,31 +107,8 @@ namespace Mediana.Documents.Pdf
                     else { glyphs[current++] = face.Glyph(unicode); }
                 }
             }
-            if (face is null) { return new PdfMetricsFont(widths, defaultWidth, composite); }
-            return new PdfOutlineFont(face, glyphs, widths, defaultWidth, composite);
-        }
-        private (Dictionary<int, double> Widths, double DefaultWidth) CompositeWidths(PdfValue dictionary)
-        {
-            Dictionary<int, double> widths = [];
-            double defaultWidth = dictionary.Get("DW").Kind == PdfValueKind.Null ? 1000 : Get(dictionary, "DW").Numeric();
-            PdfValue[] w = Get(dictionary, "W").Items;
-            for (int i = 0; i < w.Length;)
-            {
-                int first = w[i++].Integer();
-                if ((uint)first > 65535 || i >= w.Length) { throw new InvalidDataException("Invalid PDF CID widths."); }
-                PdfValue next = Resolve(w[i++]);
-                if (next.Kind == PdfValueKind.Array)
-                { ChargeOperations(next.Items.Length); for (int j = 0; j < next.Items.Length; j++) { if (first + j > 65535) { throw new InvalidDataException("CID width overflow."); } widths[first + j] = next.Items[j].Numeric(); } }
-                else
-                {
-                    int last = next.Integer();
-                    if (last < first || last > 65535 || i >= w.Length) { throw new InvalidDataException("Invalid PDF CID width range."); }
-                    double width = w[i++].Numeric();
-                    ChargeOperations(last - first + 1);
-                    for (int code = first; code <= last; code++) { widths[code] = width; }
-                }
-            }
-            return (widths, defaultWidth);
+            if (face is null) { return new PdfMetricsFont(metrics); }
+            return new PdfOutlineFont(face, glyphs, metrics);
         }
         private void RequireText() { if (!_inText) { throw new InvalidDataException("PDF text operator outside BT/ET."); } }
         private void MoveText(float x, float y) { RequireText(); _text = _textLine = Matrix3x2.CreateTranslation(x, y) * _textLine; }
@@ -144,11 +119,10 @@ namespace Mediana.Documents.Pdf
             if (text.Kind != PdfValueKind.String) { throw new InvalidDataException("Expected a PDF text string."); }
             PdfFont? font = _state.Font;
             if (font is null) { if (_contentVisible) { _unsupported.Add("Text without a supported embedded font"); } return; }
-            if (font.Composite && text.Bytes.Length % 2 != 0) { throw new InvalidDataException("Odd Identity-H string length."); }
-            for (int i = 0; i < text.Bytes.Length; i++)
+            for (int i = 0; i < text.Bytes.Length;)
             {
                 token.ThrowIfCancellationRequested();
-                int code = font.Composite ? BinaryPrimitives.ReadUInt16BigEndian(text.Bytes.AsSpan(i++, 2)) : text.Bytes[i];
+                int code = font.Metrics.ReadCode(text.Bytes, ref i);
                 switch (font)
                 {
                     case PdfOutlineFont outline:
@@ -163,9 +137,7 @@ namespace Mediana.Documents.Pdf
                     case PdfType3Font type3: if (_contentVisible) { ShowType3(type3, code, depth); } break;
                     default: throw new NotSupportedException("Unsupported PDF font implementation.");
                 }
-                double width = font.Widths.GetValueOrDefault(code, font.DefaultWidth);
-                float word = !font.Composite && code == 32 ? _state.WordSpace : 0;
-                Advance(Float((width * font.WidthScale * _state.FontSize + _state.CharacterSpace + word) * _state.HorizontalScale));
+                Advance(Float(font.Metrics.Advance(code, _state.FontSize, _state.CharacterSpace, _state.WordSpace, _state.HorizontalScale)));
             }
         }
 

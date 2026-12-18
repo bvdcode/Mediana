@@ -72,14 +72,8 @@ namespace Mediana.Documents.Pdf
         }
         private PdfValue Resolve(PdfValue value) => storage.Resolve(value, token);
         private PdfValue Get(PdfValue value, string key) => Resolve(value.Get(key));
-        private static float Float(double value)
-        { if (!double.IsFinite(value) || value < -1e15 || value > 1e15) { throw new InvalidDataException("PDF coordinate is too large."); } return (float)value; }
-        private Matrix3x2 Matrix(PdfValue value)
-        {
-            PdfValue[] items = Resolve(value).Items;
-            if (items.Length != 6) { throw new InvalidDataException("Invalid PDF transformation matrix."); }
-            return new(Float(items[0].Numeric()), Float(items[1].Numeric()), Float(items[2].Numeric()), Float(items[3].Numeric()), Float(items[4].Numeric()), Float(items[5].Numeric()));
-        }
+        private static float Float(double value) => PdfTransform.Coordinate(value);
+        private Matrix3x2 Matrix(PdfValue value) => PdfTransform.Read(storage, value, token);
         private void Execute(ReadOnlyMemory<byte> bytes, PdfValue resources, int depth, bool glyph = false)
         {
             System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();

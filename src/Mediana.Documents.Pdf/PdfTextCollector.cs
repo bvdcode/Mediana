@@ -7,7 +7,7 @@ namespace Mediana.Documents.Pdf
     internal partial class PdfTextCollector(PdfStorage storage, PdfOptionalContent optionalContent, long maximumCharacters, Action<string>? warning, CancellationToken token)
     {
         private readonly Dictionary<PdfValue, PdfTextFont> _fonts = [];
-        private readonly Dictionary<PdfValue, PdfTextFont> _metrics = [];
+        private readonly Dictionary<PdfValue, PdfGlyphMetrics> _metrics = [];
         private readonly List<PdfTextRun> _runs = [];
         private readonly List<PdfTextMark> _marks = [];
         private readonly HashSet<PdfValue> _active = [];
@@ -194,23 +194,28 @@ namespace Mediana.Documents.Pdf
             {
                 Text(); if (source.Kind != PdfValueKind.String) { throw new InvalidDataException("Expected PDF text bytes."); }
                 if (state.Font.Kind == PdfValueKind.Null) { throw new InvalidDataException("PDF text has no selected font."); }
-                if (!_metrics.TryGetValue(state.Font, out PdfTextFont? metrics))
-                { metrics = new(storage, state.Font, token, Charge, false); _metrics.Add(state.Font, metrics); }
-                (_, double advance) = metrics.Decode(source.Bytes, state.Size, state.CharacterSpace, state.WordSpace, state.Horizontal, false);
+                if (!_metrics.TryGetValue(state.Font, out PdfGlyphMetrics? metrics))
+                { metrics = PdfGlyphMetrics.Read(storage, state.Font, token, Charge); _metrics.Add(state.Font, metrics); }
                 if (Visible() && !_marks.Any(mark => mark.ActualText is not null))
                 {
                     PdfValue font = state.Font;
                     PdfTextMark? mark = _marks.LastOrDefault(item => item.Mcid is not null);
                     _runs.Add(new(() => Decode(font, source.Bytes), Position(), Math.Abs(state.Size), mark?.Stream ?? stream, mark?.Mcid, _runs.Count));
                 }
-                text = Matrix3x2.CreateTranslation((float)advance, 0) * text;
+                for (int i = 0; i < source.Bytes.Length;)
+                {
+                    token.ThrowIfCancellationRequested();
+                    int code = metrics.ReadCode(source.Bytes, ref i);
+                    double advance = metrics.Advance(code, state.Size, state.CharacterSpace, state.WordSpace, state.Horizontal);
+                    text = Matrix3x2.CreateTranslation(PdfTransform.Coordinate(advance), 0) * text;
+                }
             }
         }
         private string Decode(PdfValue font, byte[] bytes)
         {
             if (!_fonts.TryGetValue(font, out PdfTextFont? decoder))
-            { decoder = new(storage, font, token, Charge, warning: warning); _fonts.Add(font, decoder); }
-            (string text, _) = decoder.Decode(bytes, 0, 0, 0, 1);
+            { decoder = new(storage, font, _metrics[font], token, Charge, warning); _fonts.Add(font, decoder); }
+            string text = decoder.Decode(bytes);
             if (text.Length > maximumCharacters - _characters) { throw new InvalidDataException("PDF page text exceeds its character limit."); }
             _characters += text.Length;
             return text;
