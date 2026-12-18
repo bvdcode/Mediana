@@ -28,12 +28,53 @@ namespace Mediana.Tests
             output.Position = 0;
             MediaInfo info = await MediaFile.ProbeAsync(output);
             Assert.Equal(video.HasValue ? 2 : 1, info.Streams.Count);
+            if (format is MediaOutputFormat.Mp4 or MediaOutputFormat.M4a)
+            {
+                Assert.Equal(12, Seconds(info), 3);
+            }
             if (video.HasValue)
             {
                 using MemoryStream image = new();
                 VisualExportResult frame = await MediaFile.ExtractFrameAsync(output, image);
                 Assert.Equal(width ?? 64, frame.Width);
             }
+        }
+
+        [Fact]
+        public async Task WaveCutStartsAtTheSelectedSampleAndCanRunToTheEnd()
+        {
+            using MemoryStream input = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));
+            using MemoryStream wave = new();
+            await MediaFile.ConvertAsync(input, wave, new(MediaOutputFormat.Wave)
+            {
+                Start = TimeSpan.FromSeconds(11.5)
+            });
+            wave.Position = 0;
+            MediaInfo info = await MediaFile.ProbeAsync(wave);
+            Assert.Equal(0.5, Seconds(info), 4);
+        }
+
+        [Fact]
+        public async Task SequentialAudioCanBeCopiedOrEncoded()
+        {
+            using FileStream mp3 = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "Mp3", "stereo-cbr-id3v23.mp3"));
+            using MemoryStream copied = new();
+            MediaConversionResult copy = await MediaFile.ConvertAsync(mp3, copied, new(MediaOutputFormat.Mp3));
+            Assert.True(copy.CopiedAudio);
+            using MemoryStream pcm = new();
+            await MediaFile.ConvertAsync(mp3, pcm, new(MediaOutputFormat.Wave));
+            pcm.Position = 0;
+            using MemoryStream encoded = new();
+            MediaConversionResult encode = await MediaFile.ConvertAsync(pcm, encoded, new(MediaOutputFormat.Mp3));
+            Assert.False(encode.CopiedAudio);
+            encoded.Position = 0;
+            Assert.Equal("mp3", (await MediaFile.ProbeAsync(encoded)).Container?.FormatId);
+        }
+
+        private static double Seconds(MediaInfo info)
+        {
+            Core.Timing.MediaDuration duration = info.Duration!.Value;
+            return duration.Value * (double)duration.TimeBase.Numerator / duration.TimeBase.Denominator;
         }
 
         [Fact]
@@ -50,6 +91,7 @@ namespace Mediana.Tests
             output.Position = 0;
             MediaInfo info = await MediaFile.ProbeAsync(output);
             Assert.Equal(2, info.Streams.Count);
+            Assert.Equal(0.5, Seconds(info), 3);
             Assert.Equal(0, input.Position);
         }
     }

@@ -25,6 +25,18 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
             await using AudioSession session = await OpenAudioAsync(source, allocator, options.Input, options.StreamIndex, cancellationToken).ConfigureAwait(false);
+            return await ExportPcmCoreAsync(session, destination, factory, allocator, options, progress, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        internal static async Task<PcmExportResult> ExportPcmCoreAsync(AudioSession session, Stream destination,
+            IAudioFrameWriterFactory factory, MediaBufferAllocator allocator, PcmExportOptions options,
+            Action<MediaOutputProgress>? progress, CancellationToken cancellationToken)
+        {
+            if (session.CanSeek && options.Selection is MediaTimeRange { Start.Value: > 0 } interval)
+            {
+                await session.SeekAsync(interval.Start, cancellationToken).ConfigureAwait(false);
+            }
             await using AudioTrimmer? window = options.Selection is MediaTimeRange selected
                 ? AudioTrimmer.CreateTimeWindow(session.ReadFrameAsync, selected.Start, selected.End, allocator) : null;
             Func<CancellationToken, ValueTask<AudioFrame?>> read = window is null ? session.ReadFrameAsync : window.ReadFrameAsync;

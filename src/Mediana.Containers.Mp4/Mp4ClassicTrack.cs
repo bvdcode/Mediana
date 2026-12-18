@@ -17,15 +17,23 @@ namespace Mediana.Containers.Mp4
         private long lastPresentationEnd = long.MinValue;
         private long priming;
         private long padding;
+        private long selectionStart = long.MinValue;
+        private long selectionEnd = long.MaxValue;
 
         public Mp4TrackDefinition Definition => definition;
         public TimeBase Clock { get; } = definition.AudioSampleRate is int rate ? new(1, rate) : definition.TimeBase;
         public long MediaDuration => checked(lastDecode - firstDecode + samples[^1].Duration);
-        public long Start => checked(firstPresentation + priming);
-        public long End => checked(lastPresentationEnd - padding);
+        public long Start => Math.Max(selectionStart, checked(firstPresentation + priming));
+        public long End => Math.Min(selectionEnd, checked(lastPresentationEnd - padding));
         public long MediaStart => checked(Start - firstDecode);
         public string? Language { get; set; }
         public int SampleCount => samples.Count;
+
+        internal void SetPresentationRange(MediaTimeRange range)
+        {
+            selectionStart = range.Start.Rescale(Clock, TimestampRounding.Ceiling).Value;
+            selectionEnd = range.End.Rescale(Clock, TimestampRounding.Ceiling).Value;
+        }
 
         public void SetTrim(int leading, int trailing)
         {

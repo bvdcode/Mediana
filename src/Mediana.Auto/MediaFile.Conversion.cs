@@ -35,24 +35,33 @@ namespace Mediana
         {
             MediaCatalog catalog = new(options.WarningHandler, Mp4TimestampMode.LinearMovie);
             MediaEngineBuilder builder = catalog.AddAudioDecoders(catalog.AddContainers(new()));
-            if (options.Format == MediaOutputFormat.Wave)
+            MediaOutputProfile? output = null;
+            if (options.Format != MediaOutputFormat.Wave)
             {
-                PcmExportOptions pcm = new() { StreamIndex = options.AudioStreamIndex, Selection = options.Selection(null) };
-                await builder.Build().ExportPcmAsync(file.Source, destination, new WavePcmWriterFactory(), file.Allocator, pcm,
-                    cancellationToken: token).ConfigureAwait(false);
-                return new(null, false);
+                output = new(options);
+                builder.AddContainerWriter(output.Writer).AddAudioEncoder(output.AudioEncoder);
             }
-
-            MediaOutputProfile output = new(options);
             if (!options.AudioOnly)
             {
                 catalog.AddVideoDecoders(builder);
             }
-            MediaEngine engine = builder.AddContainerWriter(output.Writer).AddAudioEncoder(output.AudioEncoder).Build();
+            MediaEngine engine = builder.Build();
             await using ContainerSession container = await engine.OpenContainerAsync(file.Source, file.Allocator, new(), token)
                 .ConfigureAwait(false);
             MediaTracks tracks = MediaTracks.Select(container.Streams, options, options.AudioOnly);
             MediaTimeRange? range = options.Selection(container.Info.DeclaredDuration ?? container.Info.IndexedDuration);
+            if (output is null)
+            {
+                int index = tracks.Audio!.StreamIndex;
+                if (container.GetPresentationRange(index, token) is MediaTimeRange declared)
+                {
+                    range = range is MediaTimeRange requested ? MediaTrackInput.Intersect(declared, requested) : declared;
+                }
+                await using AudioSession session = engine.OpenAudio(container, index, token);
+                await MediaEngine.ExportPcmCoreAsync(session, destination, new WavePcmWriterFactory(), file.Allocator,
+                    new() { Selection = range }, null, token).ConfigureAwait(false);
+                return new(null, false);
+            }
             if (!container.CanReadPacketsAt)
             {
                 return await WriteSequentialAsync(engine, container, destination, output, tracks, range, token).ConfigureAwait(false);
@@ -69,7 +78,7 @@ namespace Mediana
                 requests.Add(await planner.AudioAsync(tracks.Audio, requests.Count, token).ConfigureAwait(false));
             }
             await engine.ProcessIndexedAsync(container, destination, output.Writer.FormatId, requests, file.Allocator,
-                new() { Selection = range }, token).ConfigureAwait(false);
+                new() { Selection = range, ApplyPresentationEdits = output.Writer is Mp4WriterFactory }, token).ConfigureAwait(false);
             return new(tracks.Video is null ? null : requests[0] is PacketCopyRequest,
                 tracks.Audio is null ? null : requests[^1] is PacketCopyRequest);
         }
