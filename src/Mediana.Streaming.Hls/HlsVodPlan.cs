@@ -149,8 +149,27 @@ namespace Mediana.Streaming.Hls
                 requests.Add(encode);
             }
             MediaProcessingOptions processing = new() { Selection = new(window.Start, window.End), Input = options.Input };
-            await using MediaProcessingSession session = await engine.OpenProcessingAsync(reader, requests, allocator,
-                processing, cancellationToken).ConfigureAwait(false);
+            IndexedVideoIntervals? intervals = container?.VideoIntervals;
+            IndexedVideoContinuation? continuation = intervals?.Begin(engine, requests, allocator, processing);
+            bool completed = false;
+            try
+            {
+                HlsMediaSegment result = await WriteTracksAsync(number, segment, requests, processing, continuation, destination,
+                    cancellationToken).ConfigureAwait(false);
+                completed = true;
+                return result;
+            }
+            finally
+            {
+                intervals?.Finish(completed);
+            }
+        }
+
+        private async ValueTask<HlsMediaSegment> WriteTracksAsync(int number, HlsVodSegment segment, List<MediaTrackRequest> requests,
+            MediaProcessingOptions processing, IndexedVideoContinuation? continuation, Stream destination, CancellationToken cancellationToken)
+        {
+            await using MediaProcessingSession session = await engine.OpenProcessingCoreAsync(reader, requests, allocator,
+                continuation?.Allocator, processing, cancellationToken, continuation).ConfigureAwait(false);
             if (!session.Streams[0].Configuration.Span.SequenceEqual(video.Configuration.Span))
             {
                 throw new InvalidDataException("The output video configuration differs from the planned rendition.");
@@ -162,7 +181,7 @@ namespace Mediana.Streaming.Hls
                 : MpegTsWriter.Create(destination, streams, allocator, options.Transport);
             IContainerWriter sink = ContinuousCopy ? new HlsCopySegmentWriter(writer, segment) : writer;
             await session.WriteAsync(sink, cancellationToken).ConfigureAwait(false);
-            return new(number, window.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),
+            return new(number, segment.Video.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),
                 segment.Duration, writer.BytesWritten);
         }
 
