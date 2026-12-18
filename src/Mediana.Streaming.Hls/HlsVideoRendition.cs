@@ -3,22 +3,23 @@
 
 using System.Globalization;
 using Mediana.Codecs.H264;
+using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Memory;
-using Mediana.Core.Video;
-using Mediana.Processing;
-using Mediana.Streaming.Hls;
-using Mediana.Execution;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
+using Mediana.Execution;
+using Mediana.Processing;
 
 namespace Mediana.Streaming.Hls
 {
     internal class HlsVideoRendition(Yuv420AreaResizer resizer, H264Encoder encoder, AvcHlsWriter writer,
-        HlsRenditionOutput files) : IAsyncDisposable
+        HlsRenditionOutput files, HlsPacketBuffer? buffered) : IAsyncDisposable
     {
-        private readonly MediaEncodePipeline<VideoFrame> pipeline = new(encoder, writer);
+        private readonly MediaEncodePipeline<VideoFrame> pipeline = new(encoder, buffered ?? (IContainerWriter)writer);
         public AvcHlsWriter Writer { get; } = writer;
         public VideoFormat Format => resizer.OutputFormat;
+        public MediaTimestamp? NextDecodeTime => buffered?.Next?.DecodeTime;
 
         public static HlsVideoRendition Create(VideoFormat source, EncodedStreamInfo video, EncodedStreamInfo? audio, MediaBufferAllocator allocator,
             int width, H264EncoderOptions encoderOptions, MediaDuration targetDuration, IHlsPackageOutput output, HlsBandwidthOptions bandwidth)
@@ -37,7 +38,7 @@ namespace Mediana.Streaming.Hls
                 AvcHlsWriteOptions options = new() { TargetDuration = targetDuration, Bandwidth = bandwidth };
                 AvcHlsWriter writer = audio is null ? AvcHlsWriter.Create(encoder.Stream, files.OpenSegmentAsync, allocator, options) :
                     AvcHlsWriter.Create(encoder.Stream, audio, files.OpenSegmentAsync, allocator, options);
-                HlsVideoRendition result = new(resizer, encoder, writer, files);
+                HlsVideoRendition result = new(resizer, encoder, writer, files, audio is null ? null : new(encoder.Stream));
                 success = true;
                 return result;
             }
@@ -57,10 +58,12 @@ namespace Mediana.Streaming.Hls
             await pipeline.WriteAsync(prepared, token).ConfigureAwait(false);
         }
 
-        public async ValueTask CompleteAsync(CancellationToken token)
+        public ValueTask CompleteInputAsync(CancellationToken token) => pipeline.CompleteInputAsync(token);
+
+        public async ValueTask WriteNextAsync(CancellationToken token)
         {
-            await pipeline.CompleteInputAsync(token).ConfigureAwait(false);
-            await Writer.CompleteAsync(token).ConfigureAwait(false);
+            using MediaPacket packet = buffered!.Take();
+            await Writer.WritePacketAsync(packet, token).ConfigureAwait(false);
         }
 
         public async ValueTask<HlsVariant> WritePlaylistAsync(long? targetDurationSeconds, CancellationToken token)
@@ -81,17 +84,7 @@ namespace Mediana.Streaming.Hls
             return Writer.CreateVariant(files.PlaylistUri, displayWidth, displayHeight, targetDurationSeconds);
         }
 
-        public async ValueTask DisposeAsync()
-        {
-            try
-            {
-                await Writer.DisposeAsync().ConfigureAwait(false);
-            }
-            finally
-            {
-                encoder.Dispose();
-                resizer.Dispose();
-            }
-        }
+        public ValueTask DisposeAsync() => MediaResourceCleanup.DisposeAllAsync(
+            buffered is null ? [encoder, resizer] : [buffered, encoder, resizer], Writer);
     }
 }
