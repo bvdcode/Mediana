@@ -38,24 +38,43 @@ namespace Mediana.Streaming.Hls
                 "The rendition has no size projection. Use EstimateBandwidthAsync to measure a representative segment.");
 
         /// <summary>Measure one complete segment if no rate can be inferred from the index or previous writes.</summary>
-        public async ValueTask<HlsVodBandwidth> EstimateBandwidthAsync(CancellationToken cancellationToken = default)
+        public ValueTask<HlsVodBandwidth> EstimateBandwidthAsync(CancellationToken cancellationToken = default) =>
+            EstimateBandwidthAsync(null, cancellationToken);
+
+        private async ValueTask<HlsVodBandwidth> EstimateBandwidthAsync(Func<CancellationToken, ValueTask>? measure,
+            CancellationToken token)
         {
-            if (Calculate(cancellationToken) is HlsVodBandwidth known) { return known; }
-            await WriteSegmentAsync(0, Stream.Null, cancellationToken).ConfigureAwait(false);
-            return CalculateBandwidth(cancellationToken);
+            if (Calculate(token) is HlsVodBandwidth known) { return known; }
+            if (measure is null)
+            {
+                await WriteSegmentAsync(0, Stream.Null, token).ConfigureAwait(false);
+            }
+            else
+            {
+                await measure(token).ConfigureAwait(false);
+            }
+            return CalculateBandwidth(token);
         }
 
-        public async ValueTask<HlsVariant> CreateVariantAsync(string playlistUri, int? displayWidth = null,
-            int? displayHeight = null, CancellationToken cancellationToken = default)
+        public ValueTask<HlsVariant> CreateVariantAsync(string playlistUri, int? displayWidth = null,
+            int? displayHeight = null, CancellationToken cancellationToken = default) =>
+            CreateVariantAsync(playlistUri, displayWidth, displayHeight, null, cancellationToken);
+
+        private async ValueTask<HlsVariant> CreateVariantAsync(string playlistUri, int? displayWidth, int? displayHeight,
+            Func<CancellationToken, ValueTask>? measure, CancellationToken cancellationToken)
         {
             HlsUri.Validate(playlistUri, int.MaxValue);
             string codecs = await GetCodecsAsync(cancellationToken).ConfigureAwait(false);
-            HlsVodBandwidth rates = await EstimateBandwidthAsync(cancellationToken).ConfigureAwait(false);
+            HlsVodBandwidth rates = await EstimateBandwidthAsync(measure, cancellationToken).ConfigureAwait(false);
             return new(playlistUri, codecs, rates.Peak, rates.Average, displayWidth, displayHeight);
         }
 
-        public async ValueTask<string> CreateMasterPlaylistAsync(string playlistUri, CancellationToken cancellationToken = default) =>
-            HlsMasterPlaylist.Create([await CreateVariantAsync(playlistUri, cancellationToken: cancellationToken).ConfigureAwait(false)]);
+        public ValueTask<string> CreateMasterPlaylistAsync(string playlistUri, CancellationToken cancellationToken = default) =>
+            CreateMasterPlaylistAsync(playlistUri, null, cancellationToken);
+
+        internal async ValueTask<string> CreateMasterPlaylistAsync(string playlistUri, Func<CancellationToken, ValueTask>? measure,
+            CancellationToken cancellationToken) =>
+            HlsMasterPlaylist.Create([await CreateVariantAsync(playlistUri, null, null, measure, cancellationToken).ConfigureAwait(false)]);
 
         private HlsVodBandwidth? Calculate(CancellationToken token)
         {
