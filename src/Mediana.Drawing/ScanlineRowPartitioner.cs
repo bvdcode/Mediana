@@ -36,7 +36,7 @@ namespace Mediana.Drawing
                 }
                 right = Math.Max(right, projection.MaximumX);
                 ScanlineEdge edge = projection.Edge;
-                if (edge.MinimumY <= y) { initial = Normalize(initial + edge.Winding, rule); }
+                if (edge.MinimumY <= y) { initial = rule.NormalizeWinding(initial + edge.Winding); }
                 else { AddEvent(edge.MinimumY, edge.Winding, rule); }
                 if (edge.MaximumY < (double)y + 1) { AddEvent(edge.MaximumY, -edge.Winding, rule); }
                 edges.Add(edge);
@@ -47,16 +47,9 @@ namespace Mediana.Drawing
         private void AddEvent(double y, int delta, FillRule rule)
         {
             events.TryGetValue(y, out int current);
-            int value = Normalize(current + delta, rule);
+            int value = rule.NormalizeWinding(current + delta);
             if (value == 0) { events.Remove(y); }
             else { events[y] = value; }
         }
-
-        private static int Normalize(int winding, FillRule rule) => rule switch
-        {
-            FillRule.NonZero => winding,
-            FillRule.EvenOdd => winding & 1,
-            _ => throw new ArgumentOutOfRangeException(nameof(rule))
-        };
     }
 }

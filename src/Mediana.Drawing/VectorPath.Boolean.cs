@@ -17,7 +17,9 @@ namespace Mediana.Drawing
         public VectorPath Combine(VectorPath other, PathBooleanOperation operation, FillRule rule = FillRule.NonZero, float tolerance = .1f, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(other);
-            if (!float.IsFinite(tolerance) || tolerance <= 0 || !Enum.IsDefined(operation))
+            if (!Enum.IsDefined(operation)) { throw new ArgumentOutOfRangeException(nameof(operation)); }
+            if (!Enum.IsDefined(rule)) { throw new ArgumentOutOfRangeException(nameof(rule)); }
+            if (!float.IsFinite(tolerance) || tolerance <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(tolerance));
             }

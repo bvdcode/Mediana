@@ -23,21 +23,14 @@ namespace Mediana.Drawing
             while (position < crossings.Length)
             {
                 ScanlineCrossing crossing = crossings[position++];
-                bool wasInside = Inside(winding);
+                bool wasInside = rule.IsInside(winding);
                 winding += crossing.Winding;
-                bool isInside = Inside(winding);
+                bool isInside = rule.IsInside(winding);
                 if (!wasInside && isInside) { start = crossing; }
                 else if (wasInside && !isInside) { left = start; right = crossing; return true; }
             }
             left = right = default;
             return false;
         }
-
-        private bool Inside(int value) => rule switch
-        {
-            FillRule.NonZero => value != 0,
-            FillRule.EvenOdd => value % 2 != 0,
-            _ => throw new ArgumentOutOfRangeException(nameof(rule))
-        };
     }
 }
