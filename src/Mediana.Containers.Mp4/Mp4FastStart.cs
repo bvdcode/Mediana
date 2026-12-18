@@ -10,14 +10,41 @@ namespace Mediana.Containers.Mp4
     /// Preserves tracks without parsing or decoding their sample descriptions. Borrows both streams.</summary>
     public static class Mp4FastStart
     {
+        private static readonly Mp4ReaderFactory Reader = new();
+
         public static async Task CopyAsync(IRandomAccessByteSource source, Stream destination, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default)
+        {
+            if (!await CopyCoreAsync(source, destination, allocator, false, cancellationToken).ConfigureAwait(false))
+            {
+                throw new NotSupportedException("MP4 faststart relocation requires a non-fragmented MP4 movie.");
+            }
+        }
+
+        /// <summary>Returns false without writing for other formats and fragmented movies.
+        /// Invalid classic MP4 data and I/O failures propagate to the caller.</summary>
+        public static Task<bool> TryCopyAsync(IRandomAccessByteSource source, Stream destination, MediaBufferAllocator allocator,
+            CancellationToken cancellationToken = default) => CopyCoreAsync(source, destination, allocator, true, cancellationToken);
+
+        private static async Task<bool> CopyCoreAsync(IRandomAccessByteSource source, Stream destination, MediaBufferAllocator allocator,
+            bool detectFormat, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(destination);
             ArgumentNullException.ThrowIfNull(allocator);
             if (!destination.CanWrite) { throw new ArgumentException("The destination must be writable.", nameof(destination)); }
             long length = source.Length ?? throw new NotSupportedException("MP4 relocation requires a known source length.");
+            cancellationToken.ThrowIfCancellationRequested();
+            if (detectFormat)
+            {
+                using WritableMediaBuffer prefix = allocator.Allocate(Reader.ProbeLength);
+                Memory<byte> header = prefix.Memory[..(int)Math.Min(Reader.ProbeLength, length)];
+                await source.ReadExactlyAtAsync(0, header, cancellationToken).ConfigureAwait(false);
+                if (!Reader.CanRead(header.Span))
+                {
+                    return false;
+                }
+            }
             using WritableMediaBuffer buffer = allocator.Allocate((int)Math.Clamp(length, 16, 65536));
             long firstData = -1;
             long movie = -1;
@@ -38,7 +65,7 @@ namespace Mediana.Containers.Mp4
                         ranges.Add(new(offset + box.HeaderSize, box.Size - box.HeaderSize));
                         break;
                     case "moof" or "sidx" or "mfra":
-                        throw new NotSupportedException("MP4 faststart relocation requires a non-fragmented movie.");
+                        return false;
                     case "meta":
                         using (WritableMediaBuffer metadata = allocator.Allocate(checked((int)(box.Size - box.HeaderSize))))
                         {
@@ -53,7 +80,7 @@ namespace Mediana.Containers.Mp4
             if (movie < firstData)
             {
                 await CopyRangeAsync(0, length).ConfigureAwait(false);
-                return;
+                return true;
             }
             using WritableMediaBuffer original = allocator.Allocate(checked((int)(movieBox.Size - movieBox.HeaderSize)));
             await source.ReadExactlyAtAsync(movie + movieBox.HeaderSize, original.Memory, cancellationToken).ConfigureAwait(false);
@@ -66,6 +93,8 @@ namespace Mediana.Containers.Mp4
             await destination.WriteAsync(relocated.Memory, cancellationToken).ConfigureAwait(false);
             await CopyRangeAsync(firstData, movie - firstData).ConfigureAwait(false);
             await CopyRangeAsync(movie + movieBox.Size, length - movie - movieBox.Size).ConfigureAwait(false);
+
+            return true;
 
             ulong Relocate(ulong value)
             {
