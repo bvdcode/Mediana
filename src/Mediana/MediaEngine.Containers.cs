@@ -120,6 +120,19 @@ namespace Mediana
             return (prefix.Retain(), Math.Min(probeLength, read), replay, tagged);
         }
 
+        internal async ValueTask<IContainerCueIndex?> OpenCuesAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, int? videoStreamIndex, CancellationToken token)
+        {
+            int length = containers.Max(factory => factory.ProbeLength);
+            using WritableMediaBuffer prefix = allocator.Allocate(length);
+            int read = await MediaInputProbe.ReadPrefixAsync(source, prefix.Memory, length, token).ConfigureAwait(false);
+            if (FindContainer(prefix.Memory.Span[..read], false) is not IContainerCueIndexFactory factory)
+            {
+                return null;
+            }
+            return await factory.OpenCueIndexAsync(source, allocator, videoStreamIndex, token).ConfigureAwait(false);
+        }
+
         private IContainerReaderFactory? FindContainer(ReadOnlySpan<byte> prefix, bool leadingId3)
         {
             IContainerReaderFactory? selected = null;

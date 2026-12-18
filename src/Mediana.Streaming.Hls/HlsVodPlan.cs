@@ -49,8 +49,8 @@ namespace Mediana.Streaming.Hls
         public IReadOnlyList<HlsVodSegment> Segments { get; }
         public string? VideoCopyRestriction { get; }
         public string? AudioCopyRestriction { get; }
-        public bool CopiesVideo => Segments[0].VideoPackets.HasValue;
-        public bool CopiesAudio => audio is not null && encodedAudio is null;
+        public override bool CopiesVideo => Segments[0].VideoPackets.HasValue;
+        public override bool CopiesAudio => audio is not null && encodedAudio is null;
         public HlsAacEncoding? AudioEncoding => encodedAudio is null ? null : options.AudioEncoding;
         public bool IndependentSegments => audio is null;
         public string Codecs { get; }
@@ -70,7 +70,7 @@ namespace Mediana.Streaming.Hls
 
         private bool ContinuousCopy => CopiesVideo && encodedAudio is null;
 
-        public string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
+        public override string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
             HlsVodPlaylist.Create(Segments, static segment => segment.Duration, segmentUri, maximumUriCharacters,
                 IndependentSegments, TargetDurationSeconds, resetTransport: !ContinuousCopy);
 

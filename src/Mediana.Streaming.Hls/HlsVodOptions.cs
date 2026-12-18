@@ -20,6 +20,7 @@ namespace Mediana.Streaming.Hls
         public HlsTrackMode VideoMode { get; init; }
         public HlsTrackMode AudioMode { get; init; }
         public bool RequireAac { get; init; }
+        public HlsAvcPreparation? AvcPreparation { get; init; }
         public HlsAvcEncoding? VideoEncoding { get; init; }
         public HlsAacEncoding? AudioEncoding { get; init; }
         /// <summary>Resolve PCM format and timing from the selected track when AAC conversion is needed.</summary>
@@ -33,6 +34,16 @@ namespace Mediana.Streaming.Hls
             ArgumentNullException.ThrowIfNull(Input);
             Planning.Validate();
             Input.Validate();
+            if (AvcPreparation is not null)
+            {
+                ArgumentNullException.ThrowIfNull(AvcPreparation.Engine);
+                ArgumentNullException.ThrowIfNull(AvcPreparation.Encoder);
+                ArgumentNullException.ThrowIfNull(AvcPreparation.Preparation);
+                if (VideoEncoding is not null)
+                {
+                    throw new ArgumentException("Select either automatic AVC preparation or an explicit video encoding.");
+                }
+            }
             if (AacPreparation is not null)
             {
                 ArgumentNullException.ThrowIfNull(AacPreparation.Engine);

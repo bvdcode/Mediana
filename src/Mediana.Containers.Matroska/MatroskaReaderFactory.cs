@@ -6,7 +6,7 @@ using Mediana.IO;
 
 namespace Mediana.Containers.Matroska
 {
-    public class MatroskaReaderFactory : IContainerReaderFactory
+    public class MatroskaReaderFactory : IContainerCueIndexFactory
     {
         private readonly MatroskaReadOptions options;
 
@@ -22,6 +22,10 @@ namespace Mediana.Containers.Matroska
         private static ReadOnlySpan<byte> Signature => [0x1A, 0x45, 0xDF, 0xA3];
         /// <summary>Recognizes the EBML signature. Opening validates the complete document header and Matroska or WebM DocType.</summary>
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.StartsWith(Signature);
+
+        public ValueTask<IContainerCueIndex> OpenCueIndexAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            int? videoStreamIndex = null, CancellationToken cancellationToken = default) =>
+            MatroskaReader.OpenCuesAsync(source, allocator, videoStreamIndex, options, cancellationToken);
 
         public async ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default)

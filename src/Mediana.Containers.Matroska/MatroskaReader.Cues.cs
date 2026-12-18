@@ -11,13 +11,17 @@ namespace Mediana.Containers.Matroska
     {
         /// <summary>Read declarations and video cues without a full packet index. Requires ordered video Cues
         /// and a declared duration. SeekHead allows skipping the cluster chain. Validate the chosen cues when opening a window.</summary>
-        public static async ValueTask<IContainerCueIndex> OpenCueIndexAsync(IRandomAccessByteSource source,
+        public static ValueTask<IContainerCueIndex> OpenCueIndexAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, int videoStreamIndex, MatroskaReadOptions? options = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default) =>
+            OpenCuesAsync(source, allocator, videoStreamIndex, options, cancellationToken);
+
+        internal static async ValueTask<IContainerCueIndex> OpenCuesAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, int? videoStreamIndex, MatroskaReadOptions? options, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
-            ArgumentOutOfRangeException.ThrowIfNegative(videoStreamIndex);
+            ArgumentOutOfRangeException.ThrowIfNegative(videoStreamIndex ?? 0, nameof(videoStreamIndex));
             options ??= new();
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
@@ -27,7 +31,10 @@ namespace Mediana.Containers.Matroska
             {
                 MatroskaDocument document = await ReadSegmentAsync(source, allocator, options, directory,
                     cancellationToken, cuesOnly: true).ConfigureAwait(false);
-                MatroskaCueIndex index = new(source, allocator, videoStreamIndex, options, document, directory, cancellationToken);
+                int selected = videoStreamIndex ?? document.Configurations
+                    .FirstOrDefault(item => item.Stream.Kind == Core.MediaKind.Video)?.Stream.StreamIndex
+                    ?? throw new NotSupportedException("The input contains no video stream.");
+                MatroskaCueIndex index = new(source, allocator, selected, options, document, directory, cancellationToken);
                 transferred = true;
                 return index;
             }

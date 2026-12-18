@@ -74,7 +74,7 @@ namespace Mediana.Streaming.Hls
             options ??= new() { VideoStreamIndex = index.VideoStreamIndex };
             cancellationToken.ThrowIfCancellationRequested();
             options.Validate();
-            if (options.VideoStreamIndex != index.VideoStreamIndex || options.VideoMode == HlsTrackMode.Encode)
+            if (options.VideoStreamIndex != index.VideoStreamIndex || options.VideoMode == HlsTrackMode.Encode || options.AvcPreparation is not null)
             {
                 throw new ArgumentException("Deferred copy requires the indexed video stream.", nameof(options));
             }
@@ -106,6 +106,11 @@ namespace Mediana.Streaming.Hls
                 options = Prepared(options, encoding);
             }
             EncodedStreamInfo? audio = SelectAudio(reader.Streams, options);
+            if (options.AvcPreparation is HlsAvcPreparation preparation &&
+                (preparation.Preparation.MaximumWidth.HasValue || preparation.Preparation.MaximumHeight.HasValue))
+            {
+                options = await preparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
+            }
             string? videoReason = VideoRestriction(video, allocator, options);
             if (ShouldCopy(options.VideoMode, videoReason))
             {
@@ -118,7 +123,8 @@ namespace Mediana.Streaming.Hls
                         copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
                             cancellationToken, cue).ConfigureAwait(false);
                     }
-                    catch (NotSupportedException error) when (options.VideoMode == HlsTrackMode.Automatic && options.VideoEncoding is not null)
+                    catch (NotSupportedException error) when (options.VideoMode == HlsTrackMode.Automatic &&
+                        (options.VideoEncoding is not null || options.AvcPreparation is not null))
                     {
                         videoReason = error.Message;
                         break;
@@ -135,6 +141,10 @@ namespace Mediana.Streaming.Hls
                     if (planning == options.Planning) { break; }
                 }
                 if (options.VideoMode == HlsTrackMode.Copy) { throw new NotSupportedException(videoReason); }
+            }
+            if (options.AvcPreparation is HlsAvcPreparation encodingPreparation)
+            {
+                options = await encodingPreparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
             }
             HlsVodPlan encoded = await BuildAsync(null, videoReason).ConfigureAwait(false);
             if (SegmentRestriction(encoded, options) is string restriction)
@@ -279,7 +289,7 @@ namespace Mediana.Streaming.Hls
         private static string? AudioRestriction(EncodedStreamInfo audio, MediaBufferAllocator allocator, HlsVodOptions options,
             bool declarationsOnly)
         {
-            if ((options.RequireAac || options.AacPreparation is not null) && audio.CodecId != AacConfiguration.CodecId)
+            if ((options.RequireAac || options.AacPreparation is { PreserveCompatibleAudio: false }) && audio.CodecId != AacConfiguration.CodecId)
             {
                 return "The rendition requires AAC.";
             }

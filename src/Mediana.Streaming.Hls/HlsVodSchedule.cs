@@ -12,6 +12,9 @@ namespace Mediana.Streaming.Hls
 
         private protected HlsVodSchedule(long? maximumOutputBytes) => MaximumOutputBytes = maximumOutputBytes;
 
+        public abstract bool CopiesVideo { get; }
+        public abstract bool CopiesAudio { get; }
+        public abstract string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue);
         public abstract int SegmentCount { get; }
         public abstract long TargetDurationSeconds { get; }
         private protected abstract MediaDuration DurationAt(int number);
