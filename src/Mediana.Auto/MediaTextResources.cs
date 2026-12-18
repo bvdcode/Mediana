@@ -4,9 +4,9 @@
 using Mediana.Drawing;
 using Mediana.Drawing.Emoji.Fluent;
 
-namespace Mediana.Cli
+namespace Mediana
 {
-    internal static class CommandTextResources
+    internal static class MediaTextResources
     {
         private static readonly Lazy<Task<TextOptions>> Resources = new(LoadAsync);
 

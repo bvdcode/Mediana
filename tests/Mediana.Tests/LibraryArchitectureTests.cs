@@ -22,6 +22,7 @@ namespace Mediana.Tests
 
         private static Dictionary<string, string[]> Dependencies() => Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
             .ToDictionary(path => Path.GetFileNameWithoutExtension(path), path => XDocument.Load(path).Descendants("ProjectReference")
+                .Where(reference => (string?)reference.Attribute("OutputItemType") != "Analyzer" || (string?)reference.Attribute("ReferenceOutputAssembly") != "false")
                 .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value)).ToArray(), StringComparer.Ordinal);
 
         [Fact]

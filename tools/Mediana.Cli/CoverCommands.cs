@@ -58,7 +58,7 @@ namespace Mediana.Cli
             ExecuteFileAsync(input, output, async file =>
             {
                 await using FileStream source = File.OpenRead(input);
-                byte[] png = await OpenDocumentThumbnailReader.ReadAsync(source, CommandImageResources.PackageOptions,
+                byte[] png = await OpenDocumentThumbnailReader.ReadAsync(source, ImageDefaults.PackageOptions,
                     cancellationToken: cancellationToken) ?? throw new NotSupportedException("The OpenDocument package has no saved thumbnail.");
                 await file.WriteAsync(stream => stream.WriteAsync(png, cancellationToken).AsTask(), cancellationToken);
                 await writer.WriteLineAsync($"Embedded PNG thumbnail: {png.Length} original bytes.");

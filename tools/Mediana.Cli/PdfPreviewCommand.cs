@@ -11,13 +11,13 @@ namespace Mediana.Cli
     {
         public static Task<int> RenderAsync(string input, CommandOutputFile output, int pageNumber, int maximumWidth,
             ILogger logger, IImageEncoder encoder, CancellationToken cancellationToken = default) =>
-            ImagePreviewCommand.RunAsync(new PdfImageDecoder(CommandImageResources.PdfReaderOptions,
-                CommandImageResources.PdfRenderOptions with { MaximumWidth = maximumWidth }), input, output, logger, encoder,
+            ImagePreviewCommand.RunAsync(new PdfImageDecoder(ImageDefaults.PdfReaderOptions,
+                ImageDefaults.PdfRenderOptions with { MaximumWidth = maximumWidth }), input, output, logger, encoder,
                 new() { PageIndex = pageNumber - 1 }, cancellationToken);
 
         public static Task<int> ImageAsync(string input, CommandOutputFile output, int pageNumber, int index,
             ILogger logger, IImageEncoder encoder, CancellationToken cancellationToken = default) =>
-            ImagePreviewCommand.RunAsync(new PdfImageDecoder(CommandImageResources.PdfReaderOptions, embeddedImageIndex: index),
+            ImagePreviewCommand.RunAsync(new PdfImageDecoder(ImageDefaults.PdfReaderOptions, embeddedImageIndex: index),
                 input, output, logger, encoder, new() { PageIndex = pageNumber - 1 }, cancellationToken);
     }
 }

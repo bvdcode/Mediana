@@ -1,0 +1,80 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Automatic media detection, frame export, conversion and on-demand HLS for .NET and Native AOT.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mediana.Cli" />
+    <ProjectReference Include="../../tools/Mediana.CatalogGenerator/Mediana.CatalogGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Ac3/Mediana.Codecs.Ac3.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Alac/Mediana.Codecs.Alac.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Av1/Mediana.Codecs.Av1.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Bmp/Mediana.Codecs.Bmp.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Dts/Mediana.Codecs.Dts.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Dv/Mediana.Codecs.Dv.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Ffv1/Mediana.Codecs.Ffv1.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Flac/Mediana.Codecs.Flac.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.G722/Mediana.Codecs.G722.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.G726/Mediana.Codecs.G726.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.G729/Mediana.Codecs.G729.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Gif/Mediana.Codecs.Gif.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.H264/Mediana.Codecs.H264.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Hevc/Mediana.Codecs.Hevc.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.HuffYuv/Mediana.Codecs.HuffYuv.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Jbig2/Mediana.Codecs.Jbig2.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Jpeg/Mediana.Codecs.Jpeg.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Jpeg2000/Mediana.Codecs.Jpeg2000.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Lagarith/Mediana.Codecs.Lagarith.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Mp2/Mediana.Codecs.Mp2.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Mp3/Mediana.Codecs.Mp3.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Mpeg2/Mediana.Codecs.Mpeg2.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Mpeg4Visual/Mediana.Codecs.Mpeg4Visual.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.OpenExr/Mediana.Codecs.OpenExr.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Opus/Mediana.Codecs.Opus.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Pcm/Mediana.Codecs.Pcm.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Png/Mediana.Codecs.Png.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.ProRes/Mediana.Codecs.ProRes.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Theora/Mediana.Codecs.Theora.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Tiff/Mediana.Codecs.Tiff.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.UtVideo/Mediana.Codecs.UtVideo.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Vc3/Mediana.Codecs.Vc3.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Vorbis/Mediana.Codecs.Vorbis.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Vp8/Mediana.Codecs.Vp8.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Vp9/Mediana.Codecs.Vp9.csproj" />
+    <ProjectReference Include="../Mediana.Codecs.Webp/Mediana.Codecs.Webp.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Ac3/Mediana.Containers.Ac3.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Adts/Mediana.Containers.Adts.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Aiff/Mediana.Containers.Aiff.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Asf/Mediana.Containers.Asf.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Avi/Mediana.Containers.Avi.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Flac/Mediana.Containers.Flac.csproj" />
+    <ProjectReference Include="../Mediana.Containers.G729/Mediana.Containers.G729.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Ivf/Mediana.Containers.Ivf.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Matroska/Mediana.Containers.Matroska.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Mp3/Mediana.Containers.Mp3.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Mp4/Mediana.Containers.Mp4.csproj" />
+    <ProjectReference Include="../Mediana.Containers.MpegTs/Mediana.Containers.MpegTs.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Mxf/Mediana.Containers.Mxf.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Ogg/Mediana.Containers.Ogg.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Vc3/Mediana.Containers.Vc3.csproj" />
+    <ProjectReference Include="../Mediana.Containers.Wave/Mediana.Containers.Wave.csproj" />
+    <ProjectReference Include="../Mediana.Documents.CompoundOffice/Mediana.Documents.CompoundOffice.csproj" />
+    <ProjectReference Include="../Mediana.Documents.OpenDocument/Mediana.Documents.OpenDocument.csproj" />
+    <ProjectReference Include="../Mediana.Documents.Pdf/Mediana.Documents.Pdf.csproj" />
+    <ProjectReference Include="../Mediana.Documents.Presentation/Mediana.Documents.Presentation.csproj" />
+    <ProjectReference Include="../Mediana.Documents.Word/Mediana.Documents.Word.csproj" />
+    <ProjectReference Include="../Mediana.Drawing.Emoji.Fluent/Mediana.Drawing.Emoji.Fluent.csproj" />
+    <ProjectReference Include="../Mediana.Images.Dicom/Mediana.Images.Dicom.csproj" />
+    <ProjectReference Include="../Mediana.Images.Heif/Mediana.Images.Heif.csproj" />
+    <ProjectReference Include="../Mediana.Images.Insta360/Mediana.Images.Insta360.csproj" />
+    <ProjectReference Include="../Mediana.Images.Metadata/Mediana.Images.Metadata.csproj" />
+    <ProjectReference Include="../Mediana.Images.Svg/Mediana.Images.Svg.csproj" />
+    <ProjectReference Include="../Mediana.Images.Tgs/Mediana.Images.Tgs.csproj" />
+    <ProjectReference Include="../Mediana.Images.Xcf/Mediana.Images.Xcf.csproj" />
+    <ProjectReference Include="../Mediana.Models.Mesh/Mediana.Models.Mesh.csproj" />
+    <ProjectReference Include="../Mediana.Processing/Mediana.Processing.csproj" />
+    <ProjectReference Include="../Mediana.Streaming.Hls/Mediana.Streaming.Hls.csproj" />
+    <ProjectReference Include="../Mediana/Mediana.csproj" />
+  </ItemGroup>
+</Project>
