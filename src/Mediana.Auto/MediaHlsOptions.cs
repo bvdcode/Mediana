@@ -8,7 +8,7 @@ namespace Mediana
         public TimeSpan SegmentDuration { get; init; } = TimeSpan.FromSeconds(6);
         public TimeSpan? MaximumSegmentDuration { get; init; }
         public long? MaximumSegmentBytes { get; init; }
-        /// <summary>Require AAC for audio playback. Disable to retain other MPEG-TS compatible audio.</summary>
-        public bool RequireAac { get; init; } = true;
+        /// <summary>Require AAC instead of preserving other MPEG-TS compatible audio.</summary>
+        public bool RequireAac { get; init; }
     }
 }
