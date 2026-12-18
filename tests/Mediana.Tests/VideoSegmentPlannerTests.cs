@@ -54,6 +54,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(65536);
             using VideoSegmentPlan plan = VideoSegmentPlanner.Create(reader, 7, new(150, clock), allocator);
             Assert.Equal(3, plan.Count);
+            Assert.Equal(new Core.Video.FrameRate(25, 2), plan.PeakFrameRate);
             Assert.Equal(new MediaTimeRange(new(0, clock), new(180, clock)), plan[0]);
             Assert.Equal(new MediaTimeRange(new(180, clock), new(300, clock)), plan[1]);
             Assert.Equal(new MediaTimeRange(new(300, clock), new(370, clock)), plan[2]);

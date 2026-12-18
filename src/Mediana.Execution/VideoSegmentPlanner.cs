@@ -8,6 +8,7 @@ using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
 
 namespace Mediana.Execution
 {
@@ -119,6 +120,7 @@ namespace Mediana.Execution
             VideoPresentationUnit last = units[^1];
             MediaDuration length = FinalDuration(last);
             clock = TimeBase.Common(clock, new MediaTimestamp(length.Value, length.TimeBase).ReduceClock().TimeBase);
+            long shortest = long.MaxValue;
             for (int index = 0; index < units.Length; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -126,6 +128,10 @@ namespace Mediana.Execution
                 if (index > 0 && units[index].Start.Value <= units[index - 1].Start.Value)
                 {
                     throw new InvalidDataException("Video interval planning requires distinct presentation timestamps.");
+                }
+                if (index > 0)
+                {
+                    shortest = Math.Min(shortest, checked(units[index].Start.Value - units[index - 1].Start.Value));
                 }
             }
             long first = units[0].Start.Value;
@@ -150,7 +156,8 @@ namespace Mediana.Execution
             Split(units, end, clock, targetNumerator, targetDenominator, limit, intervals, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             using MediaBuffer buffer = output.Publish();
-            return new(buffer, count);
+            long period = units.Length == 1 ? finalLength : shortest;
+            return new(buffer, count, new FrameRate(clock.Denominator, (Int128)period * clock.Numerator));
         }
 
         private static int Split(ReadOnlySpan<VideoPresentationUnit> units, long end, TimeBase clock,
