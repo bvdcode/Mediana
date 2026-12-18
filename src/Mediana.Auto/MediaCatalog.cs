@@ -53,26 +53,43 @@ namespace Mediana
             return catalog.AddVideoDecoders(catalog.AddAudioDecoders(catalog.AddContainers(new()))).Build();
         }
 
+        [CatalogProvider]
         private Mp4ReaderFactory Mp4 => new(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = warningHandler });
+        [CatalogProvider]
         private MatroskaReaderFactory Matroska => new(new() { WarningHandler = warningHandler });
+        [CatalogProvider]
         private AviReaderFactory Avi => new(new() { ValidationMode = MediaValidationMode.Compatible, WarningHandler = warningHandler });
+        [CatalogProvider]
         private Av1AnnexBReaderFactory Av1 => new(new() { ValidationMode = MediaValidationMode.Compatible, WarningHandler = warningHandler });
+        [CatalogProvider]
         private OggReaderFactory Ogg => new(new() { ValidationMode = MediaValidationMode.Compatible, WarningHandler = warningHandler });
 
+        [CatalogProvider]
         private H264DecoderFactory Avc => new(null, warningHandler);
+        [CatalogProvider]
         private H264AnnexBDecoderFactory AnnexB => new(null, warningHandler);
+        [CatalogProvider]
         private HevcDecoderFactory Hevc => new(new() { ValidationMode = MediaValidationMode.Compatible, WarningHandler = warningHandler });
+        [CatalogProvider]
         private ProResDecoderFactory ProRes => new(null, warningHandler);
+        [CatalogProvider]
         private MjpegDecoderFactory Mjpeg => new(warningHandler: warningHandler);
+        [CatalogProvider]
         private Mpeg4DecoderFactory Mpeg4 => new(warningHandler);
+        [CatalogProvider]
         private AacDecoderFactory Aac => new(MediaValidationMode.Compatible, warningHandler);
+        [CatalogProvider]
         private HevcStreamMetadataReader HevcMetadata => new(MediaValidationMode.Compatible, warningHandler);
+        [CatalogProvider]
         private H264StreamMetadataReader AvcMetadata => new(new() { WarningHandler = warningHandler });
 
+        [CatalogProvider]
         private static MicrosoftMpeg4DecoderFactory[] MicrosoftVideo =>
             [new(MicrosoftMpeg4Configuration.Version3CodecId), new(MicrosoftMpeg4Configuration.Wmv2CodecId)];
+        [CatalogProvider]
         private static MicrosoftMpeg4StreamMetadataReader[] MicrosoftMetadata =>
             [new(MicrosoftMpeg4Configuration.Version3CodecId), new(MicrosoftMpeg4Configuration.Wmv2CodecId)];
+        [CatalogProvider]
         private static WaveCompressedAudioCodec[] Wave =>
         [
             new(WaveCompressedAudioEncoding.ALaw), new(WaveCompressedAudioEncoding.MuLaw),

@@ -22,6 +22,7 @@ using Mediana.Processing;
 
 namespace Mediana
 {
+    [CatalogExclude<JpegImageDecoder>]
     internal partial class MediaCatalog
     {
         private static readonly JpegImageDecoder Jpeg = new(new()
@@ -33,29 +34,43 @@ namespace Mediana
         internal MediaEngineBuilder AddVisuals(MediaEngineBuilder builder) =>
             AddImages(AddInspectors(builder.UseResources(MediaTextResources.Shared)));
 
-        // The Insta360 adapter handles both standard JPEG and INSP with the same implementation ID.
-        private static JpegImageDecoder[] StandaloneJpeg => [];
+        [CatalogProvider]
         private static Insta360JpegImageDecoder CameraJpeg => new(Jpeg);
+        [CatalogProvider]
         private static PsdThumbnailImageDecoder Psd => new(Jpeg);
+        [CatalogProvider]
         private static PngImageDecoder Png => new(new()
         {
             MaximumEncodedBytes = ImageDefaults.MaximumBufferLength,
             MaximumPixels = ImageDefaults.MaximumRgbaPixels
         });
+        [CatalogProvider]
         private static AvifImageInspector AvifInspector => new(new HeicDecodeOptions(maxInputBytes: ImageDefaults.MaximumBufferLength));
+        [CatalogProvider]
         private static AvifImageDecoder Avif => new(SampleAspectRatio.Square,
             new HeicDecodeOptions(maxInputBytes: ImageDefaults.MaximumBufferLength, maxPixels: ImageDefaults.MaximumRgbaPixels));
+        [CatalogProvider]
         private static HeicImageDecoder Heic => CreateHeic(SampleAspectRatio.Square);
+        [CatalogProvider]
         private static Jpeg2000ImageDecoder Jpeg2000 => CreateJpeg2000(SampleAspectRatio.Square);
+        [CatalogProvider]
         private static SvgImageDecoder Svg => CreateSvg();
 
+        [CatalogProvider]
         private Jbig2ImageDecoder? Jbig2 => stillImagesOnly ? null : CreateJbig2(SampleAspectRatio.Square);
+        [CatalogProvider]
         private TgsImageDecoder? Tgs => stillImagesOnly ? null : CreateTgs();
+        [CatalogProvider]
         private MeshImageDecoder? Mesh => stillImagesOnly ? null : new();
+        [CatalogProvider]
         private CompoundOfficeImageDecoder? CompoundOffice => stillImagesOnly ? null : new(DocumentReaderOptions(), renderOptions: DocumentRenderOptions());
+        [CatalogProvider]
         private RtfImageDecoder? Rtf => stillImagesOnly ? null : new(DocumentReaderOptions(), renderOptions: DocumentRenderOptions());
+        [CatalogProvider]
         private OpenDocumentImageDecoder? OpenDocument => stillImagesOnly ? null : new(DocumentReaderOptions(), renderOptions: DocumentRenderOptions());
+        [CatalogProvider]
         private PdfImageDecoder? Pdf => stillImagesOnly ? null : new(ImageDefaults.PdfReaderOptions, ImageDefaults.PdfRenderOptions);
+        [CatalogProvider]
         private OpenXmlImageDecoder? OpenXml => stillImagesOnly ? null : new(
         [
             new WordPageDecoder(DocumentReaderOptions(), renderOptions: DocumentRenderOptions()),

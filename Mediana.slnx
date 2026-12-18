@@ -103,6 +103,7 @@
     <Project Path="src/Mediana/Mediana.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Mediana.CatalogGenerator.Tests/Mediana.CatalogGenerator.Tests.csproj" />
     <Project Path="tests/Mediana.Codecs.ProRes.Tests/Mediana.Codecs.ProRes.Tests.csproj" />
     <Project Path="tests/Mediana.Codecs.Dts.Tests/Mediana.Codecs.Dts.Tests.csproj" />
     <Project Path="tests/Mediana.Codecs.Alac.Tests/Mediana.Codecs.Alac.Tests.csproj" />
