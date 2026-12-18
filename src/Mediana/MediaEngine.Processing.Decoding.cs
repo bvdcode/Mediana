@@ -48,6 +48,16 @@ namespace Mediana
             }
         }
 
+        internal Task<VideoFormat> ReadOpeningFormatAsync(ContainerSession container, EncodedStreamInfo stream,
+            CancellationToken cancellationToken) => container.UseIndexedReaderAsync(async reader =>
+        {
+            using MediaDecodePipeline<VideoFrame> pipeline = CreateTrackDecoder(stream, decoders, reader,
+                container.Allocator, new MediaReadBudget(container.Options.MaxPacketReads, container.Options.MaxFrameReads));
+            using VideoFrame frame = await pipeline.ReadAsync(cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidDataException("The selected track has no decoded video frames.");
+            return frame.Format;
+        });
+
         private static MediaDecodePipeline<TFrame> CreateProcessingDecoder<TFrame>(EncodedStreamInfo stream,
             IReadOnlyList<IDecoderFactory<TFrame>> factories, MediaTrackInput input) where TFrame : class, IDisposable =>
             CreateTrackDecoder(stream, factories, input.Reader, input.InputAllocator, input.Budget, input.IndexedReadGate);

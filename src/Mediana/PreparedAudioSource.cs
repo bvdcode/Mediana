@@ -47,9 +47,19 @@ namespace Mediana
             ArgumentOutOfRangeException.ThrowIfNegative(options.StreamIndex ?? 0);
             await using ContainerSession container = await engine.OpenContainerAsync(source, allocator,
                 options.Input, token).ConfigureAwait(false);
+            return await OpenAsync(engine, container, allocator, options, token).ConfigureAwait(false);
+        }
+
+        internal static async ValueTask<PreparedAudioSource> OpenAsync(MediaEngine engine, ContainerSession container,
+            MediaBufferAllocator allocator, AudioTranscodeOptions options, CancellationToken token)
+        {
             int streamIndex = options.StreamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)?.StreamIndex
                 ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
             MediaTimeRange? range = container.GetPresentationRange(streamIndex, token);
+            if (options.Selection is MediaTimeRange requested)
+            {
+                range = range is MediaTimeRange declared ? MediaTrackInput.Intersect(declared, requested) : requested;
+            }
             AudioSession session = engine.OpenAudio(container, streamIndex, token);
             AudioFrame? original = null;
             AudioFrame? converted = null;

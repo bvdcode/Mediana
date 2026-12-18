@@ -57,6 +57,17 @@ namespace Mediana
         public IReadOnlyList<string> VideoDecoderImplementations { get; }
         public IReadOnlyList<string> AudioDecoderImplementations { get; }
 
+        /// <summary>Resolve a video decoder using the same configuration checks as a video session.</summary>
+        public IVideoDecoderFactory GetVideoDecoderFactory(EncodedStreamInfo stream)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            if (stream.Kind != MediaKind.Video)
+            {
+                throw new ArgumentException("Select a video stream.", nameof(stream));
+            }
+            return (IVideoDecoderFactory)SelectDecoder<VideoFrame>(stream, decoders);
+        }
+
         /// <summary>Resolve the registered decoder using the same configuration checks as an audio session.</summary>
         public IAudioDecoderFactory GetAudioDecoderFactory(EncodedStreamInfo stream)
         {

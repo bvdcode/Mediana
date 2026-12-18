@@ -6,6 +6,7 @@ namespace Mediana
     /// <summary>Prepares mono/stereo interleaved Float32 for an explicitly registered audio encoder.</summary>
     public record AudioTranscodeOptions
     {
+        public Core.Timing.MediaTimeRange? Selection { get; init; }
         public int? StreamIndex { get; init; }
         /// <summary>Explicit mono/stereo downmix; null preserves the source channel layout.</summary>
         public int? Channels { get; init; }

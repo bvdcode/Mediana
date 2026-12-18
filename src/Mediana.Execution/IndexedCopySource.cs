@@ -28,7 +28,7 @@ namespace Mediana.Execution
         }
 
         internal IndexedCopySource(IIndexedContainerReader reader, int inputStreamIndex, int outputStreamIndex,
-            long firstPacket, long packetCount, MediaReadBudget? budget, SemaphoreSlim? indexedReadGate)
+            long firstPacket, long packetCount, MediaReadBudget? budget, SemaphoreSlim? indexedReadGate, Core.Video.VideoFormat? openingFormat = null)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentOutOfRangeException.ThrowIfNegative(firstPacket);
@@ -43,7 +43,7 @@ namespace Mediana.Execution
             Stream = new(outputStreamIndex, original.Kind, original.CodecId, original.Format, original.TimeBase,
                 original.Configuration.Span, original.DisplayMatrix, codedDuration, original.ColorDescription, original.AspectRatioDescription)
             {
-                VideoFormat = original.VideoFormat,
+                VideoFormat = openingFormat ?? original.VideoFormat,
                 VideoDimensions = original.VideoDimensions,
                 DefaultFrameDuration = original.DefaultFrameDuration,
                 CodecFourCc = original.CodecFourCc,

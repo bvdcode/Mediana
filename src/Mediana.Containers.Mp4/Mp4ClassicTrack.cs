@@ -12,6 +12,7 @@ namespace Mediana.Containers.Mp4
         private MediaTimestamp? origin;
         private long firstDecode;
         private long lastDecode;
+        private uint previousDuration;
         private long firstPresentation = long.MaxValue;
         private long lastPresentationEnd = long.MinValue;
         private long priming;
@@ -36,21 +37,26 @@ namespace Mediana.Containers.Mp4
             padding = Ticks(new(trailing, clock));
         }
 
-        public void Add(MediaPacket packet, long offset)
+        public void Add(MediaPacket packet, long offset) =>
+            samples.Add(Advance(new(packet.PresentationTime, packet.DecodeTime, packet.Duration, packet.IsKeyFrame),
+                offset, packet.Data.Length));
+
+        internal Mp4ClassicSample Advance(ContainerPacketTiming packet, long offset, int bytes)
         {
             long dts = Position(packet.DecodeTime ?? throw new InvalidDataException("MP4 samples require decode timestamps."));
-            if (samples.Count == 0) { firstDecode = dts; }
+            if (previousDuration == 0) { firstDecode = dts; }
             long pts = Position(packet.PresentationTime ?? throw new InvalidDataException("MP4 samples require presentation timestamps."));
             MediaDuration duration = packet.Duration ?? throw new InvalidDataException("MP4 samples require durations.");
             uint ticks = checked((uint)Ticks(new(duration.Value, duration.TimeBase)));
             if (ticks == 0) { throw new InvalidDataException("An MP4 sample must have a positive duration."); }
-            if (samples.Count != 0 && checked(lastDecode + samples[^1].Duration) != dts)
+            if (previousDuration != 0 && checked(lastDecode + previousDuration) != dts)
             { throw new InvalidDataException("The MP4 track has a discontinuous decode timeline."); }
             lastDecode = dts;
             firstPresentation = Math.Min(firstPresentation, pts);
             lastPresentationEnd = Math.Max(lastPresentationEnd, checked(pts + ticks));
             bool sync = definition.Stream.Kind == MediaKind.Audio || (packet.IsKeyFrame ?? throw new InvalidDataException("Missing video sync flag."));
-            samples.Add(new(offset, packet.Data.Length, ticks, checked((int)(pts - dts)), sync));
+            previousDuration = ticks;
+            return new(offset, bytes, ticks, checked((int)(pts - dts)), sync);
         }
 
         public long MovieTicks(long value) => new MediaTimestamp(value, Clock)
