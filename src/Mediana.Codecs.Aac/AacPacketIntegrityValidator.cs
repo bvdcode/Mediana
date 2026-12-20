@@ -6,7 +6,8 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Aac
 {
-    internal class AacPacketIntegrityValidator(int streamIndex, AacConfiguration configuration, int maxAccessUnitBytes, bool adts = false)
+    internal class AacPacketIntegrityValidator(int streamIndex, AacConfiguration configuration, int maxAccessUnitBytes,
+        bool adts = false, AacAccessUnitParser parser = default)
         : IPacketIntegrityValidator
     {
         private readonly AacChannelLayout layout = new(configuration.ChannelConfiguration);
@@ -32,7 +33,7 @@ namespace Mediana.Codecs.Aac
                 {
                     return PacketIntegrityStatus.NotPresent;
                 }
-                AacAdtsPacketParser.Inspect(packet.Data.Span, configuration, layout, maxAccessUnitBytes, cancellationToken, out _);
+                parser.InspectAdts(packet.Data.Span, configuration, layout, maxAccessUnitBytes, cancellationToken, out _);
                 return PacketIntegrityStatus.Verified;
             }
             ReadOnlySpan<byte> protection = AacPacketProtection.GetPrefix(packet);
@@ -40,7 +41,7 @@ namespace Mediana.Codecs.Aac
             {
                 return PacketIntegrityStatus.NotPresent;
             }
-            AacAccessUnitParser.Inspect(packet.Data.Span, configuration.FrequencyIndex, configuration.SampleRate * 2,
+            parser.Inspect(packet.Data.Span, configuration.FrequencyIndex, configuration.SampleRate * 2,
                 layout, cancellationToken, protection);
             return PacketIntegrityStatus.Verified;
         }

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Codecs.Aac
 {
-    internal static class AacAccessUnitParser
+    internal readonly partial struct AacAccessUnitParser(MediaValidationMode validationMode, Action<string>? warningHandler = null)
     {
-        public static int Read(ReadOnlySpan<byte> data, int frequencyIndex, int sbrSampleRate, AacDecoderWorkspace workspace,
+        public int Read(ReadOnlySpan<byte> data, int frequencyIndex, int sbrSampleRate, AacDecoderWorkspace workspace,
             ref uint noiseState, CancellationToken cancellationToken, ReadOnlySpan<byte> protection = default,
             bool allowTrailingBlocks = false, ushort? rawDataBlockCrc = null)
         {
@@ -14,7 +16,7 @@ namespace Mediana.Codecs.Aac
                 ref noiseState, cancellationToken, protection, allowTrailingBlocks, rawDataBlockCrc).ByteLength;
         }
 
-        public static AacAccessUnitInspection Inspect(ReadOnlySpan<byte> data, int frequencyIndex, int sbrSampleRate,
+        public AacAccessUnitInspection Inspect(ReadOnlySpan<byte> data, int frequencyIndex, int sbrSampleRate,
             AacChannelLayout layout, CancellationToken cancellationToken, ReadOnlySpan<byte> protection = default,
             bool allowTrailingBlocks = false, ushort? rawDataBlockCrc = null)
         {
@@ -25,7 +27,7 @@ namespace Mediana.Codecs.Aac
                 protection, allowTrailingBlocks, rawDataBlockCrc);
         }
 
-        private static AacAccessUnitInspection ReadCore(ReadOnlySpan<byte> data, int frequencyIndex, int sbrSampleRate,
+        private AacAccessUnitInspection ReadCore(ReadOnlySpan<byte> data, int frequencyIndex, int sbrSampleRate,
             AacChannelLayout layout, Span<int> tags, AacDecoderWorkspace? workspace, ref uint noiseState,
             CancellationToken cancellationToken, ReadOnlySpan<byte> protection, bool allowTrailingBlocks, ushort? rawDataBlockCrc)
         {
@@ -157,7 +159,7 @@ namespace Mediana.Codecs.Aac
             return secondStart;
         }
 
-        private static bool ReadFill(ref AacBitReader bits, AacDecoderWorkspace? workspace, int element, int previousType,
+        private bool ReadFill(ref AacBitReader bits, AacDecoderWorkspace? workspace, int element, int previousType,
             int sbrSampleRate, out bool hasSbr, out bool hasParametricStereo, out bool canStartFromOrigin)
         {
             hasSbr = false;
@@ -202,10 +204,10 @@ namespace Mediana.Codecs.Aac
                     if (workspace is null)
                     {
                         return AacSbrElement.InspectRandomAccess(ref payload, extension == 14, previousType == 1 ? 2 : 1,
-                            sbrSampleRate, out hasParametricStereo, out canStartFromOrigin);
+                            sbrSampleRate, validationMode, out hasParametricStereo, out canStartFromOrigin);
                     }
                     AacSbrElement sbr = workspace.GetSbrElement(element, sbrSampleRate);
-                    sbr.Read(ref payload, extension == 14);
+                    sbr.Read(ref payload, extension == 14, validationMode, warningHandler);
                     hasParametricStereo = sbr.HasParametricStereoData;
                     break;
                 default:

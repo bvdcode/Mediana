@@ -22,7 +22,7 @@ namespace Mediana.Tests
                 byte[] truncated = packets[index][..^1];
                 Assert.Throws<InvalidDataException>(() => Inspect(truncated, layout));
             }
-            Assert.Throws<OperationCanceledException>(() => AacAccessUnitParser.Inspect(packets[0], 6, 48000, layout, new(true)));
+            Assert.Throws<OperationCanceledException>(() => new AacAccessUnitParser().Inspect(packets[0], 6, 48000, layout, new(true)));
         }
 
         [Theory]
@@ -49,7 +49,7 @@ namespace Mediana.Tests
         }
 
         private static AacAccessUnitInspection Inspect(byte[] packet, AacChannelLayout layout) =>
-            AacAccessUnitParser.Inspect(packet, 6, 48000, layout, CancellationToken.None);
+            new AacAccessUnitParser().Inspect(packet, 6, 48000, layout, CancellationToken.None);
 
         private static string Root => Path.Combine(AppContext.BaseDirectory, "Data", "AacSbr");
     }

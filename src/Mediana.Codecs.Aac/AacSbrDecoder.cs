@@ -9,10 +9,10 @@ using Mediana.Formats.Audio;
 namespace Mediana.Codecs.Aac
 {
     internal class AacSbrDecoder(int streamIndex, AacConfiguration configuration, MediaBufferAllocator allocator, int maxAccessUnitBytes,
-        bool adts = false)
+        bool adts = false, AacAccessUnitParser parser = default)
         : IMediaCodec<MediaPacket, AudioFrame>, IPacketPrerollDecoder
     {
-        private readonly AacDecoder decoder = new(streamIndex, configuration, allocator, maxAccessUnitBytes, adts);
+        private readonly AacDecoder decoder = new(streamIndex, configuration, allocator, maxAccessUnitBytes, adts, parser);
 
         public int RequiredPrerollPackets => 2;
         public void ResetForPreroll(long packetCount, bool startsAtStreamBeginning) =>

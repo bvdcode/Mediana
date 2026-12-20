@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Codecs.Aac
 {
     internal class AacSbrPatches
     {
+        private const int StandardMaximum = 5;
+        private const int CompatibleMaximum = 6;
         private readonly int[] sourceBands = new int[64];
-        private readonly int[] patchBorders = new int[7];
+        private readonly int[] patchBorders = new int[CompatibleMaximum + 1];
         public int Count { get; private set; }
         public ReadOnlySpan<int> SourceBands => sourceBands;
         public ReadOnlySpan<int> Borders => patchBorders.AsSpan(0, Count + 1);
 
-        public void Update(AacSbrFrequencyTables tables, int sampleRate)
+        public void Update(AacSbrFrequencyTables tables, int sampleRate,
+            MediaValidationMode validationMode = MediaValidationMode.Compatible, Action<string>? warningHandler = null)
         {
             Array.Fill(sourceBands, -1);
             Count = 0;
@@ -50,7 +55,11 @@ namespace Mediana.Codecs.Aac
                 int width = Math.Max(0, end - target);
                 if (width > 0)
                 {
-                    if (Count == 6)
+                    if (Count > 0 && width < 3 && end == tables.StopBand)
+                    {
+                        break;
+                    }
+                    if (Count == CompatibleMaximum)
                     {
                         throw new InvalidDataException("The SBR patch count is invalid.");
                     }
@@ -75,15 +84,15 @@ namespace Mediana.Codecs.Aac
                     masterIndex = tables.MasterCount;
                 }
             }
-            if (Count > 1 && target - patchBorders[Count - 1] < 3)
-            {
-                sourceBands.AsSpan(patchBorders[--Count], target - patchBorders[Count]).Fill(-1);
-            }
-            if (Count > 5)
-            {
-                throw new InvalidDataException("The SBR patch count exceeds five.");
-            }
             patchBorders[Count] = tables.StopBand;
+            if (Count > StandardMaximum)
+            {
+                if (!validationMode.AllowsRecovery())
+                {
+                    throw new InvalidDataException("The SBR patch count exceeds five.");
+                }
+                warningHandler?.Invoke("Decoded six SBR patches instead of the standard maximum of five.");
+            }
         }
 
         public int BuildLimiter(AacSbrFrequencyTables tables, int limiterBands, Span<int> output)

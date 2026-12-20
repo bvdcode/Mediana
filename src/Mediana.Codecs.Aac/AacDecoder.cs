@@ -22,6 +22,7 @@ namespace Mediana.Codecs.Aac
         private readonly AacChannelLayout layout;
         private AacDecoderWorkspace? workspace;
         private readonly bool adts;
+        private readonly AacAccessUnitParser parser;
         private readonly AudioFrame?[] pending;
         private int outputCount;
         private int outputIndex;
@@ -43,9 +44,11 @@ namespace Mediana.Codecs.Aac
             nonOriginPreroll = !startsAtStreamBeginning;
         }
 
-        public AacDecoder(int streamIndex, AacConfiguration configuration, MediaBufferAllocator allocator, int maxAccessUnitBytes, bool adts = false)
+        public AacDecoder(int streamIndex, AacConfiguration configuration, MediaBufferAllocator allocator, int maxAccessUnitBytes,
+            bool adts = false, AacAccessUnitParser parser = default)
         {
             this.streamIndex = streamIndex;
+            this.parser = parser;
             this.configuration = configuration;
             this.allocator = allocator;
             this.maxAccessUnitBytes = maxAccessUnitBytes;

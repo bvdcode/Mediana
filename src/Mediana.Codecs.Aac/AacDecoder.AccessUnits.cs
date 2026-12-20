@@ -17,7 +17,7 @@ namespace Mediana.Codecs.Aac
         {
             workspace ??= new AacDecoderWorkspace(allocator, layout);
             int sbrRate = configuration.SampleRate * 2;
-            int byteLength = AacAccessUnitParser.Read(data, configuration.FrequencyIndex, sbrRate, workspace, ref noiseState,
+            int byteLength = parser.Read(data, configuration.FrequencyIndex, sbrRate, workspace, ref noiseState,
                 cancellationToken, protection, allowTrailingBlocks, rawDataBlockCrc);
             if (byteLength > maxAccessUnitBytes)
             {
