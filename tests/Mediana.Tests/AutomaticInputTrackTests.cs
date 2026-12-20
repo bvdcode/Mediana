@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Core;
+using Mediana.Core.Timing;
 using Mediana.Streaming.Hls;
 
 namespace Mediana.Tests
@@ -41,6 +43,35 @@ namespace Mediana.Tests
             Assert.Equal(frame.FirstTimestamp, segment.Start);
             Assert.Equal(3, source.Position);
             Assert.InRange(hls.AllocatedBufferBytes, 1, Budget);
+        }
+
+        [Fact]
+        public async Task VideoSelectionKeepsOriginalIndicesAndTrackDelays()
+        {
+            byte[] movie = Mp4EditTestData.Replace(await Mp4TestData.ReadAsync("avc-tail.mov"),
+                false, (1, -1, 65536), (1200, 0, 65536));
+            int track = Mp4TestData.PayloadOffset(movie, "trak") - 8;
+            int length = BinaryPrimitives.ReadInt32BigEndian(movie.AsSpan(track));
+            byte[] second = movie.AsSpan(track, length).ToArray();
+            Mp4TestData.SetUInt32(second, "tkhd", 12, 2);
+            Mp4TestData.SetUInt32(second, "elst", 8, 100);
+            int parent = Mp4TestData.PayloadOffset(movie, "moov") - 8;
+            int size = BinaryPrimitives.ReadInt32BigEndian(movie.AsSpan(parent));
+            BinaryPrimitives.WriteInt32BigEndian(movie.AsSpan(parent), size + length);
+            int end = track + length;
+            using MemoryStream input = new([.. movie.AsSpan(0, end), .. second, .. movie.AsSpan(end)]);
+            MediaInfo info = await MediaFile.ProbeAsync(input);
+            Assert.Equal(2, info.Streams.Count);
+            Assert.Same(info.Streams[0], info.PrimaryVideoStream);
+            foreach (int? selection in new int?[] { null, 1 })
+            {
+                VisualExportResult frame = await MediaFile.ExtractFrameAsync(input, Stream.Null, options: new() { StreamIndex = selection });
+                await using MediaHlsSession hls = await MediaFile.OpenHlsAsync(input, new() { VideoStreamIndex = selection });
+                Assert.Equal(selection ?? 0, frame.StreamIndex);
+                Assert.Equal(frame.StreamIndex, hls.VideoStream.StreamIndex);
+                Assert.Equal(new MediaTimestamp(selection is null ? 1 : 100, new(1, 1000)), frame.FirstTimestamp);
+                Assert.Equal(frame.FirstTimestamp, (await hls.WriteSegmentAsync(0, Stream.Null)).Start);
+            }
         }
 
         [Fact]

@@ -20,7 +20,7 @@ using Mediana.Formats.Video;
 namespace Mediana
 {
     internal partial class MediaCatalog(Action<string>? warningHandler = null,
-        Mp4TimestampMode timestampMode = Mp4TimestampMode.Media, bool stillImagesOnly = false)
+        Mp4TimestampMode timestampMode = Mp4TimestampMode.Media, bool stillImagesOnly = false, bool probeMovieTimeline = false)
     {
         private static readonly Lazy<MediaEngine> DefaultProbe = new(() => CreateProbe(null));
         private static readonly Lazy<MediaEngine> DefaultPreview = new(() => CreatePreview(null));
@@ -37,7 +37,7 @@ namespace Mediana
 
         private static MediaEngine CreateProbe(Action<string>? warning)
         {
-            MediaCatalog catalog = new(warning);
+            MediaCatalog catalog = new(warning, probeMovieTimeline: true);
             return catalog.AddMetadata(catalog.AddVisuals(catalog.AddContainers(new()))).Build();
         }
 
@@ -56,7 +56,12 @@ namespace Mediana
         internal MediaEngineBuilder CreateDecoderBuilder() => AddVideoDecoders(AddAudioDecoders(new()));
 
         [CatalogProvider]
-        private Mp4ReaderFactory Mp4 => new(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = warningHandler });
+        private Mp4ReaderFactory Mp4 => new(new Mp4ReadOptions
+        {
+            TimestampMode = timestampMode,
+            ProbeMovieTimeline = probeMovieTimeline,
+            WarningHandler = warningHandler
+        });
         [CatalogProvider]
         private MatroskaReaderFactory Matroska => new(new() { WarningHandler = warningHandler });
         [CatalogProvider]
