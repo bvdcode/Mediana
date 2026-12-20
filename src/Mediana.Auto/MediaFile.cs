@@ -55,6 +55,7 @@ namespace Mediana
                 Input = new()
                 {
                     StreamIndex = options.StreamIndex,
+                    Media = new() { ClipVideoToPresentationRange = true },
                     Request = new() { PageIndex = options.PageIndex, Time = new MediaTimestamp(time.Ticks, TimeBase.TimeSpanTicks) }
                 }
             };

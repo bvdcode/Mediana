@@ -11,14 +11,14 @@ namespace Mediana
         : IDisposable where TFrame : class, IDisposable
     {
         public static DecodedFrameReader<TFrame> Create(MediaDecodePipeline<TFrame> pipeline,
-            MediaReadBudget? budget, MediaTimeRange? videoEdit)
+            MediaReadBudget? budget, MediaTimeRange? videoEdit, bool clip = false)
         {
             if (videoEdit is null)
             {
                 return new(pipeline, budget);
             }
             if (pipeline is MediaDecodePipeline<VideoFrame> video &&
-                new AlignedVideoReader(video, budget, videoEdit.Value) is DecodedFrameReader<TFrame> aligned)
+                new AlignedVideoReader(video, budget, videoEdit.Value, clip) is DecodedFrameReader<TFrame> aligned)
             {
                 return aligned;
             }

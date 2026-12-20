@@ -73,9 +73,7 @@ namespace Mediana
             MediaTimestamp? target = time;
             if (time is MediaTimestamp elapsed && video.Stream.PresentationOrigin is MediaTimestamp origin)
             {
-                TimeBase clock = TimeBase.Common(elapsed.TimeBase, origin.TimeBase);
-                target = new(checked(origin.Rescale(clock, TimestampRounding.TowardZero).Value
-                    + elapsed.Rescale(clock, TimestampRounding.TowardZero).Value), clock);
+                target = PlaybackClock.Add(origin, new MediaDuration(elapsed.Value, elapsed.TimeBase));
             }
             if (time is { Value: not 0 } && target is MediaTimestamp start && video.CanSeek)
             {

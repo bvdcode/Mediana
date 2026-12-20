@@ -179,8 +179,9 @@ namespace Mediana
                 pipeline = new MediaDecodePipeline<TFrame>(reader, decoder, stream.StreamIndex, options.MaxPacketReads, inspector);
                 MediaReadBudget? budget = options.MaxFrameReads is long limit ? new(maximumFrames: limit) : null;
                 DecodedFrameReader<TFrame> frames = DecodedFrameReader<TFrame>.Create(pipeline, budget,
-                    options.AlignVideoToFirstFrame && stream.Kind == MediaKind.Video
-                        ? (reader as IContainerPresentationReader)?.GetPresentationRange(stream.StreamIndex, cancellationToken) : null);
+                    (options.AlignVideoToFirstFrame || options.ClipVideoToPresentationRange) && stream.Kind == MediaKind.Video
+                        ? (reader as IContainerPresentationReader)?.GetPresentationRange(stream.StreamIndex, cancellationToken) : null,
+                    options.ClipVideoToPresentationRange);
                 MediaDecodeSession<TFrame> session = new(container, frames, stream, ownsContainer, ownedStorage);
                 cancellationToken.ThrowIfCancellationRequested();
                 transferred = true;
