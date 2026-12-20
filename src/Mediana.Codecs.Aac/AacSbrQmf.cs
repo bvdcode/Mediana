@@ -46,6 +46,8 @@ namespace Mediana.Codecs.Aac
             }
             Span<double> history = MemoryMarshal.Cast<byte, double>(storage.Memory.Span)[..AnalysisLength];
             history[..288].CopyTo(history[32..]);
+            // The half-bin shift gives X[63-k] = conjugate(X[k]) for real input.
+            // Folding the two halves computes just the even bins in a 32-point FFT.
             if (Vector128.IsHardwareAccelerated)
             {
                 AnalyzePairs(input, output, history);
@@ -55,28 +57,24 @@ namespace Mediana.Codecs.Aac
             {
                 history[31 - index] = input[index] * 32768;
             }
-            ReadOnlySpan<Vector<double>> samples = MemoryMarshal.Cast<double, Vector<double>>(history);
-            ReadOnlySpan<Vector<double>> weights = MemoryMarshal.Cast<double, Vector<double>>(HalfRateWindow);
-            Span<Complex> work = stackalloc Complex[64];
-            int stride = 64 / Vector<double>.Count;
-            for (int index = 0; index < stride; index++)
+            Span<Complex> work = stackalloc Complex[32];
+            for (int band = 0; band < work.Length; band++)
             {
-                Vector<double> sum = samples[index] * weights[index];
-                for (int offset = index + stride; offset < samples.Length; offset += stride)
+                double low = 0;
+                double high = 0;
+                for (int offset = band; offset < AnalysisLength; offset += 64)
                 {
-                    sum += samples[offset] * weights[offset];
+                    low += history[offset] * HalfRateWindow[offset];
+                    high += history[offset + 32] * HalfRateWindow[offset + 32];
                 }
-                for (int lane = 0; lane < Vector<double>.Count; lane++)
-                {
-                    int band = index * Vector<double>.Count + lane;
-                    Complex factor = AnalysisPreRotation[band];
-                    work[FullRatePlan.Reversed[band]] = new(sum[lane] * factor.Real, sum[lane] * factor.Imaginary);
-                }
+                work[HalfRatePlan.Reversed[band]] = AacComplex.Scale(AnalysisPreRotation[band], low)
+                    + AacComplex.Scale(AnalysisPreRotation[band + 32], high);
             }
-            AacFourier.Transform(work, FullRatePlan.Rotations, default);
-            for (int band = 0; band < 32; band++)
+            AacFourier.Transform(work, HalfRatePlan.Rotations, default);
+            for (int index = 0; index < work.Length / 2; index++)
             {
-                output[band] = AacComplex.Multiply(Complex.Conjugate(work[band]), AnalysisPostRotation[band]);
+                output[2 * index] = AacComplex.Multiply(Complex.Conjugate(work[index]), AnalysisPostRotation[2 * index]);
+                output[2 * index + 1] = AacComplex.Multiply(work[work.Length - index - 1], AnalysisPostRotation[2 * index + 1]);
             }
         }
 

@@ -42,30 +42,31 @@ namespace Mediana.Codecs.Aac
             {
                 samples[source.Length - 1 - index] = AacVector.Reverse(source[index]) * 32768;
             }
-            Span<Complex> work = stackalloc Complex[64];
+            Span<Complex> work = stackalloc Complex[32];
             Span<Vector256<double>> target = MemoryMarshal.Cast<Complex, Vector256<double>>(work);
             ReadOnlySpan<Vector256<double>> taps = MemoryMarshal.Cast<double, Vector256<double>>(HalfRateWindow);
             ReadOnlySpan<Vector256<double>> rotations = MemoryMarshal.Cast<Complex, Vector256<double>>(AnalysisPreRotation);
-            ReadOnlySpan<int> reversed = FullRatePlan.Reversed;
-            // Four adjacent bands supply two pairs of butterflies in bit-reversed order.
-            for (int index = 0; index < 4; index++)
+            ReadOnlySpan<int> reversed = HalfRatePlan.Reversed;
+            for (int index = 0; index < 2; index++)
             {
-                Vector256<double> a = Filter(samples, taps, index);
-                Vector256<double> b = Filter(samples, taps, index + 8);
-                Vector256<double> c = Filter(samples, taps, index + 4);
-                Vector256<double> d = Filter(samples, taps, index + 12);
-                int pair = 2 * index;
-                RotateAndStore(target, rotations, reversed, pair,
-                    DuplicateLow(a), DuplicateLow(b), DuplicateLow(c), DuplicateLow(d));
-                RotateAndStore(target, rotations, reversed, pair + 1,
-                    DuplicateHigh(a), DuplicateHigh(b), DuplicateHigh(c), DuplicateHigh(d));
+                FilterAndFold(samples, taps, rotations, index, out Vector256<double> a, out Vector256<double> a1);
+                FilterAndFold(samples, taps, rotations, index + 4, out Vector256<double> b, out Vector256<double> b1);
+                FilterAndFold(samples, taps, rotations, index + 2, out Vector256<double> c, out Vector256<double> c1);
+                FilterAndFold(samples, taps, rotations, index + 6, out Vector256<double> d, out Vector256<double> d1);
+                AacFourier.ButterflyPair(a, b, c, d, out a, out b, out c, out d);
+                AacFourier.StorePair(target, reversed, 4 * index, a, b, c, d);
+                AacFourier.ButterflyPair(a1, b1, c1, d1, out a1, out b1, out c1, out d1);
+                AacFourier.StorePair(target, reversed, 4 * index + 2, a1, b1, c1, d1);
             }
-            AacFourier.TransformRemainingStages(work, FullRatePlan.Rotations, default);
+            AacFourier.TransformRemainingStages(work, HalfRatePlan.Rotations, default);
             Span<Vector256<double>> result = MemoryMarshal.Cast<Complex, Vector256<double>>(output);
             ReadOnlySpan<Vector256<double>> post = MemoryMarshal.Cast<Complex, Vector256<double>>(AnalysisPostRotation);
-            for (int index = 0; index < result.Length; index++)
+            for (int index = 0; index < result.Length / 2; index++)
             {
-                result[index] = AacComplex.Multiply(target[index] ^ Conjugation, post[index]);
+                Vector256<double> first = target[index] ^ Conjugation;
+                Vector256<double> second = target[target.Length - 1 - index];
+                result[2 * index] = AacComplex.Multiply(Vector256.Create(first.GetLower(), second.GetUpper()), post[2 * index]);
+                result[2 * index + 1] = AacComplex.Multiply(Vector256.Create(first.GetUpper(), second.GetLower()), post[2 * index + 1]);
             }
         }
 
@@ -81,12 +82,14 @@ namespace Mediana.Codecs.Aac
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void RotateAndStore(Span<Vector256<double>> target, ReadOnlySpan<Vector256<double>> rotations,
-            ReadOnlySpan<int> reversed, int pair, Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d)
+        private static void FilterAndFold(ReadOnlySpan<Vector256<double>> samples, ReadOnlySpan<Vector256<double>> taps,
+            ReadOnlySpan<Vector256<double>> rotations, int index, out Vector256<double> low, out Vector256<double> high)
         {
-            AacFourier.ButterflyPair(a * rotations[pair], b * rotations[pair + 16], c * rotations[pair + 8], d * rotations[pair + 24],
-                out a, out b, out c, out d);
-            AacFourier.StorePair(target, reversed, 2 * pair, a, b, c, d);
+            Vector256<double> a = Filter(samples, taps, index);
+            Vector256<double> b = Filter(samples, taps, index + 8);
+            int pair = 2 * index;
+            low = DuplicateLow(a) * rotations[pair] + DuplicateLow(b) * rotations[pair + 16];
+            high = DuplicateHigh(a) * rotations[pair + 1] + DuplicateHigh(b) * rotations[pair + 17];
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]

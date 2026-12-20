@@ -11,6 +11,31 @@ namespace Mediana.Tests
 {
     public class AacSbrQmfTests
     {
+        [Fact]
+        public void EveryAnalysisPhaseMatchesTheDirectMatrixAcrossTheFullFilterHistory()
+        {
+            MediaBufferAllocator allocator = new(64 * 1024);
+            using AacSbrQmf fast = new(allocator);
+            using AacSbrQmfReference direct = new(allocator);
+            double[] input = new double[32];
+            Complex[] actual = new Complex[32];
+            Complex[] expected = new Complex[32];
+            for (int phase = 0; phase < input.Length; phase++)
+            {
+                input[phase] = 1;
+                for (int slot = 0; slot < 10; slot++)
+                {
+                    fast.Analyze(input, actual);
+                    direct.Analyze(input, expected);
+                    input[phase] = 0;
+                    for (int band = 0; band < actual.Length; band++)
+                    {
+                        Assert.InRange(Complex.Abs(actual[band] - expected[band]), 0, 2e-8);
+                    }
+                }
+            }
+        }
+
         [Theory]
         [InlineData(32)]
         [InlineData(64)]
