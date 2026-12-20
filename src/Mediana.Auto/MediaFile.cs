@@ -22,7 +22,14 @@ namespace Mediana
             options.Validate();
             await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken, options.BufferBudgetBytes).ConfigureAwait(false);
             MediaEngine engine = MediaCatalog.Probe(warningHandler);
-            return await engine.ProbeCoreAsync(file.Source, file.Allocator, options, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await engine.ProbeCoreAsync(file.Source, file.Allocator, options, cancellationToken).ConfigureAwait(false);
+            }
+            catch (NotSupportedException error)
+            {
+                throw Unsupported("Metadata inspection", error);
+            }
         }
 
         /// <summary>Writes one frame or zero-based document page. The dimensions bound the displayed image.</summary>
@@ -53,8 +60,22 @@ namespace Mediana
             };
             await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken, options.BufferBudgetBytes).ConfigureAwait(false);
             MediaEngine engine = MediaCatalog.Preview(options.WarningHandler);
-            return await engine.ExportPreviewAsync(file.Source, destination, encoder, file.Allocator, export, cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                return await engine.ExportPreviewAsync(file.Source, destination, encoder, file.Allocator, export, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (NotSupportedException error)
+            {
+                throw Unsupported("Frame extraction", error);
+            }
+        }
+
+        private static NotSupportedException Unsupported(string operation, NotSupportedException error)
+        {
+            string message = $"{operation} is unavailable. {error.Message}";
+            System.Diagnostics.Trace.TraceError("{0}", message);
+            return new(message, error);
         }
     }
 }

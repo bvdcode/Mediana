@@ -54,6 +54,10 @@ namespace Mediana
                     }
                 }
             }
+            catch (NotSupportedException error)
+            {
+                throw Unsupported("HLS planning", error);
+            }
             finally
             {
                 if (session is null)

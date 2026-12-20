@@ -219,8 +219,13 @@ namespace Mediana
                 }
                 selected = factory;
             }
-            return selected ?? throw new NotSupportedException(
-                $"No decoder supports codec '{stream.CodecId}'. {string.Join("; ", reasons)}");
+            if (selected is null)
+            {
+                string detail = reasons.Count == 0 ? "No matching decoder is registered." : string.Join("; ", reasons);
+                throw new NotSupportedException(
+                    $"{stream.Kind} stream {stream.StreamIndex}: No decoder supports codec '{stream.CodecId}'. {detail}");
+            }
+            return selected;
         }
     }
 }
