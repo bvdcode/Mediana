@@ -22,17 +22,24 @@ namespace Mediana.Containers.MpegTs
 
         public int Scan(ReadOnlySpan<byte> window, long position, bool final)
         {
-            int advance = final ? window.Length : window.Length - Lookahead;
+            int advance = final ? window.Length : Math.Max(0, window.Length - Lookahead);
             ScanWindow(window, advance, position);
             return advance;
         }
 
-        public IReadOnlyList<MpegPictureAccessUnit> Complete(MpegPayloadMap payload, CancellationToken token)
+        public IReadOnlyList<MpegPictureAccessUnit> Complete(MpegPayloadMap payload, bool partial, CancellationToken token)
         {
-            FinishPicture(payload.Length);
-            if (pictures.Count == 0 || pictureStart != payload.Length)
+            if (partial)
             {
-                throw new InvalidDataException("The MPEG video stream ends without a complete coded picture.");
+                MpegSystemsVideoIndex.TrimPendingPictures(pictures, current, token);
+            }
+            else
+            {
+                FinishPicture(payload.Length);
+                if (pictures.Count == 0 || pictureStart != payload.Length)
+                {
+                    throw new InvalidDataException("The MPEG video stream ends without a complete coded picture.");
+                }
             }
             for (int i = 0; i < pictures.Count; i++)
             {

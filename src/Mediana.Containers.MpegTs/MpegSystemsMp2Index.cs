@@ -74,6 +74,7 @@ namespace Mediana.Containers.MpegTs
                 timeline = new(clock, 0);
                 AppendUnmarked(timeline);
             }
+            if (packets.Count == 0) { throw new EndOfStreamException("No complete MPEG Layer II frame is available."); }
             return new(packets, presentation: timeline.Presentation, framed: true);
         }
 

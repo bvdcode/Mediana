@@ -227,7 +227,7 @@ namespace Mediana.Containers.MpegTs
         public ContainerStreamInfo Describe() => new(Stream.StreamIndex, null, null, new(packetCount, payloadBytes),
             language, null, null, nominalFrameRate);
 
-        public ContainerStreamInfo ApplyIndex(MpegSystemsTrackIndex index)
+        public ContainerStreamInfo ApplyIndex(MpegSystemsTrackIndex index, bool partial)
         {
             if (index.Framed)
             {
@@ -244,7 +244,8 @@ namespace Mediana.Containers.MpegTs
                     PresentationOrigin = index.Presentation?.Start
                 };
             }
-            return new(Stream.StreamIndex, null, null, new(index.Packets.Count, payloadBytes, index.Presentation?.Duration),
+            long indexedBytes = partial && index.Framed ? index.Packets.Sum(packet => (long)packet.Length) : payloadBytes;
+            return new(Stream.StreamIndex, null, null, new(index.Packets.Count, indexedBytes, index.Presentation?.Duration),
                 language, null, null, nominalFrameRate);
         }
 

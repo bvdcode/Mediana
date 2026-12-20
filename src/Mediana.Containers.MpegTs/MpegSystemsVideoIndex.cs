@@ -12,6 +12,28 @@ namespace Mediana.Containers.MpegTs
         private const int Bidirectional = 3;
         private const int DcOnly = 4;
 
+        // A reference can still be preceded in display order by B pictures until the next reference starts.
+        public static void TrimPendingPictures(List<MpegPictureAccessUnit> units, MpegPictureAccessUnit? next, CancellationToken token)
+        {
+            int stable = 0;
+            int i = 0;
+            while (i < units.Count)
+            {
+                token.ThrowIfCancellationRequested();
+                MpegPictureAccessUnit unit = units[i];
+                if (unit.CodingType is Intra or Predictive) { stable = i; }
+                if (unit.PictureStructure != 3)
+                {
+                    if (i + 1 == units.Count) { break; }
+                    RequireComplementary(unit, units[++i]);
+                }
+                i++;
+            }
+            if (i == units.Count && next is { CodingType: Intra or Predictive }) { stable = i; }
+            if (stable == 0) { throw new EndOfStreamException("No complete group of MPEG pictures is available yet."); }
+            units.RemoveRange(stable, units.Count - stable);
+        }
+
         public static MpegSystemsTrackIndex Build(MpegPayloadMap payload, MpegSystemsTrack track,
             IReadOnlyList<MpegPictureAccessUnit> units, CancellationToken token)
         {
@@ -69,14 +91,19 @@ namespace Mediana.Containers.MpegTs
                 }
                 if (unit.PictureStructure != 3)
                 {
-                    if (++i >= units.Count || !Complementary(unit, units[i]))
-                    {
-                        throw new InvalidDataException("MPEG-2 field pictures must form complementary pairs.");
-                    }
+                    RequireComplementary(unit, ++i < units.Count ? units[i] : null);
                 }
             }
             if (delayedReference >= 0) { display.Add(delayedReference); }
             return display;
+        }
+
+        private static void RequireComplementary(MpegPictureAccessUnit first, MpegPictureAccessUnit? second)
+        {
+            if (second is not MpegPictureAccessUnit field || !Complementary(first, field))
+            {
+                throw new InvalidDataException("MPEG-2 field pictures must form complementary pairs.");
+            }
         }
 
         private static bool Complementary(MpegPictureAccessUnit first, MpegPictureAccessUnit second) =>
