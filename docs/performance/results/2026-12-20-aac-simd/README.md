@@ -84,3 +84,29 @@ ffmpeg -nostdin -v error -f lavfi -i 'anoisesrc=d=15:sample_rate=48000:a=0.4:col
 ```
 
 Pin each process to logical CPU 2 (P) or 8 (E) on the same Intel Core i5-12450H and set `DOTNET_PROCESSOR_COUNT=1`. Use [runs.csv](runs.csv) for order and repetitions. Each round shuffles cases and readers. The host was shared. Time opening a session on the same preloaded bytes, consuming the first sample of each decoded frame, and disposing the session. Exclude process launch, engine registration and output conversion. For warm decoding disable JIT tiering, run one untimed batch, collect garbage and report the median per session from five batches per process. For first output use tiering and a single frame without warm-up. Elapsed and CPU times are in microseconds. Managed allocations use `GC.GetTotalAllocatedBytes(true)` deltas per session. Peak RSS uses `Process.PeakWorkingSet64` in MiB for the entire process, including setup.
+
+## AAC file coverage
+
+[Corpus outcomes](corpus.csv) · [Timed ID3 checks](id3-checks.csv) · [ADTS packet API](../../../adts-reading.md)
+
+The file coverage run includes the subsequent ADTS metadata change in `434f296a`. The speed tables above cover the decoder changes through `45b4f31b` only.
+
+Among 86 regular files with .aac or .m4a extensions from the FATE suite and FFmpeg samples, ffprobe 6.1.1 identified 77 as AAC, seven as ALAC and two as unknown. FFmpeg decoded 70 AAC files to completion with error handling set to `-xerror`. Those 70 files contain 64 distinct SHA-256 digests. Repeated files had the same result within each decoder.
+
+| Decoder | Completed files / 70 | Completed unique inputs / 64 | Matching sample counts, rates and channels / 64 |
+| --- | ---: | ---: | ---: |
+| Mediana `f9d0ae21` | 51 | 45 | 43 |
+| Mediana `434f296a` | 53 | 47 | 45 |
+| ManagedCodecs 0.19.0 | 52 | 48 | 46 |
+
+Both libraries completed 44 distinct inputs. Mediana alone completed three and ManagedCodecs alone completed four. Neither completed the other 13. On two inputs both libraries emitted mono while FFmpeg emitted stereo. Completion means reaching EOF with nonempty output. The count comparison does not establish waveform accuracy.
+
+The four inputs completed only by ManagedCodecs include two streams with missing initial SBR state (`37b28c6d3008`, `b08cde140f94`), one with an APE tag after ADTS audio (`79faa49c1eb2`) and one rejected at the AAC raw block boundary (`b45944f9938f`). Identifiers are input SHA-256 prefixes.
+
+For reproduction, select the first audio stream with ffprobe and compare untrimmed sample counts with FFmpeg 6.1.1 using `-xerror -flags2 +skip_manual -threads 1`, plus `-ignore_editlist 1` on M4A. Map `0:a:0` to `-c:a pcm_f32le -f framecrc` and sum the durations. Load the same bytes into the Native AOT readers described above and decode once to EOF. For Mediana register ADTS and MP4 and use automatic container detection. For ManagedCodecs select the ADTS demuxer for .aac and MP4 for .m4a. The CSV records the last output rate and channel count, samples per channel, and frame count. The columns use `before`, `current` and `peer` in table order.
+
+### Interleaved ID3
+
+FATE `aac/id3v2.aac` has a 49-byte tag at byte 19,791 before zero-based packet 154. In `aac/id3v2_two_tags.aac`, two consecutive tags occupy 135 bytes at byte 30,025 before packet 234. Both files previously failed during header parsing. With the tags preserved on the following audio packet the decoder returned 234 and 469 frames respectively, at 48 kHz mono. PCM and frame timestamps matched the earlier decoder on a control with only those interleaved bytes removed. This held for both indexed and sequential reading under JIT, Native AOT and standalone Native AOT. Compared with FFmpeg on the original files, the peak absolute errors were 4.18 × 10⁻⁷ or less and zero respectively.
+
+A separate standalone Native AOT check of `434f296a` reproduced the [PCM and timestamp hashes](validation.csv) on all 24 indexed inputs and on forward-only streams for the 20 ADTS inputs.
