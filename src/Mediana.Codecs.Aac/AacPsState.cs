@@ -107,23 +107,7 @@ namespace Mediana.Codecs.Aac
                 AacPsDecorrelator.Process(mono, diffuse, decorrelation, transients, clock, bands);
                 clock = (clock + 1) % 420;
                 double fraction = (double)(slot - start + 1) / (end - start);
-                int band = 0;
-                while (band < map.Length)
-                {
-                    sbyte group = map[band];
-                    int parameter = AacPsDecorrelator.ParameterIndex(group);
-                    Complex h11 = Interpolate(previous, target, parameter, fraction, group < 0);
-                    Complex h12 = Interpolate(previous, target, AacPsMixing.MaximumBands + parameter, fraction, group < 0);
-                    Complex h21 = Interpolate(previous, target, 2 * AacPsMixing.MaximumBands + parameter, fraction, group < 0);
-                    Complex h22 = Interpolate(previous, target, 3 * AacPsMixing.MaximumBands + parameter, fraction, group < 0);
-                    do
-                    {
-                        leftHybrid[band] = AacComplex.Multiply(h11, mono[band]) + AacComplex.Multiply(h21, diffuse[band]);
-                        rightHybrid[band] = AacComplex.Multiply(h12, mono[band]) + AacComplex.Multiply(h22, diffuse[band]);
-                        band++;
-                    }
-                    while (band < map.Length && map[band] == group);
-                }
+                AacPsStereoMatrix.Apply(mono, diffuse, leftHybrid, rightHybrid, map, previous, target, fraction);
                 Span<float> destination = output.IsEmpty ? [] : output.Slice(slot * left.SynthesisBands * 2, left.SynthesisBands * 2);
                 AacPsHybrid.Synthesize(leftHybrid, bands, qmf);
                 left.Synthesize(qmf[..left.SynthesisBands], pcm[..left.SynthesisBands]);
@@ -191,13 +175,6 @@ namespace Mediana.Codecs.Aac
                 AacPsMixing.Calculate(data, envelope, target, phases, realCoefficients);
             }
             return envelope.EndSlot;
-        }
-
-        private static Complex Interpolate(ReadOnlySpan<Complex> previous, ReadOnlySpan<Complex> target,
-            int index, double fraction, bool conjugate)
-        {
-            Complex value = previous[index] + AacComplex.Scale(target[index] - previous[index], fraction);
-            return conjugate ? Complex.Conjugate(value) : value;
         }
     }
 }
