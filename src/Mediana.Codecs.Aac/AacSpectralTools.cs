@@ -10,6 +10,11 @@ namespace Mediana.Codecs.Aac
         public static void Reconstruct(AacChannelState left, AacChannelState? right, bool commonWindow,
             int maskMode, ReadOnlySpan<byte> mask, ref uint noiseState, CancellationToken cancellationToken)
         {
+            if (left.HasZeroSpectrum && (right is null || right.HasZeroSpectrum))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return;
+            }
             InverseQuantize(left);
             if (right is not null)
             {
@@ -25,6 +30,12 @@ namespace Mediana.Codecs.Aac
             }
             else
             {
+                // Mid/side mixing can populate a channel with no coded bands of its own.
+                if (maskMode != 0)
+                {
+                    left.HasZeroSpectrum = false;
+                    right.HasZeroSpectrum = false;
+                }
                 ApplyJointTools(left, right, maskMode, mask, ref noiseState, cancellationToken);
             }
             cancellationToken.ThrowIfCancellationRequested();

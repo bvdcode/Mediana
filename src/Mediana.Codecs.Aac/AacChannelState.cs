@@ -15,6 +15,7 @@ namespace Mediana.Codecs.Aac
         private readonly WritableMediaBuffer storage = allocator.Allocate(OverlapOffset + 1024 * sizeof(double));
 
         public AacWindowInfo Info { get; set; } = null!;
+        public bool HasZeroSpectrum { get; set; }
         public int PreviousShape { get; set; }
         public List<AacTnsFilter> TnsFilters { get; } = [];
         public Span<int> Quantized => MemoryMarshal.Cast<byte, int>(storage.Memory.Span[..BookOffset]);
@@ -25,6 +26,7 @@ namespace Mediana.Codecs.Aac
 
         public void ClearFrame()
         {
+            HasZeroSpectrum = false;
             storage.Memory.Span[..OverlapOffset].Clear();
             TnsFilters.Clear();
         }

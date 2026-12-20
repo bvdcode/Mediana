@@ -13,8 +13,8 @@ namespace Mediana.Codecs.Aac
             channel.ClearFrame();
             int gain = bits.Read(8);
             channel.Info = commonWindow ?? AacWindowInfo.Read(ref bits, frequencyIndex);
-            ReadCore(ref bits, new(channel.Info, channel.Books, channel.Scales, channel.Quantized, channel.TnsFilters),
-                gain, allowIntensity, cancellationToken);
+            AacChannelSyntax syntax = new(channel.Info, channel.Books, channel.Scales, channel.Quantized, channel.TnsFilters);
+            channel.HasZeroSpectrum = !ReadCore(ref bits, syntax, gain, allowIntensity, cancellationToken);
         }
 
         public static void Inspect(ref AacBitReader bits, int frequencyIndex, AacWindowInfo? commonWindow,
@@ -29,11 +29,14 @@ namespace Mediana.Codecs.Aac
             ReadCore(ref bits, new(info, books, [], quantized, null), gain, allowIntensity, cancellationToken);
         }
 
-        private static void ReadCore(ref AacBitReader bits, scoped AacChannelSyntax channel, int gain, bool allowIntensity,
+        private static bool ReadCore(ref AacBitReader bits, scoped AacChannelSyntax channel, int gain, bool allowIntensity,
             CancellationToken cancellationToken)
         {
-            ReadSections(ref bits, channel, allowIntensity);
-            ReadScales(ref bits, channel, gain);
+            bool coded = ReadSections(ref bits, channel, allowIntensity);
+            if (coded)
+            {
+                ReadScales(ref bits, channel, gain);
+            }
             Span<int> pulsePositions = stackalloc int[4];
             Span<int> pulseAmplitudes = stackalloc int[4];
             int pulses = 0;
@@ -49,7 +52,10 @@ namespace Mediana.Codecs.Aac
             {
                 throw new InvalidDataException("Gain control data is not permitted in AAC-LC.");
             }
-            ReadSpectrum(ref bits, channel, cancellationToken);
+            if (coded)
+            {
+                ReadSpectrum(ref bits, channel, cancellationToken);
+            }
             for (int index = 0; index < pulses; index++)
             {
                 ref int value = ref channel.Quantized[pulsePositions[index]];
@@ -59,11 +65,13 @@ namespace Mediana.Codecs.Aac
                     throw new InvalidDataException("The AAC pulse exceeds the spectral magnitude limit.");
                 }
             }
+            return coded;
         }
 
-        private static void ReadSections(ref AacBitReader bits, scoped AacChannelSyntax channel, bool allowIntensity)
+        private static bool ReadSections(ref AacBitReader bits, scoped AacChannelSyntax channel, bool allowIntensity)
         {
             AacWindowInfo info = channel.Info;
+            bool coded = false;
             int width = info.ShortWindow ? 3 : 5;
             int escape = (1 << width) - 1;
             for (int group = 0; group < info.Groups.Length; group++)
@@ -92,9 +100,11 @@ namespace Mediana.Codecs.Aac
                         throw new InvalidDataException("The AAC section length must be positive.");
                     }
                     channel.Books.Slice(group * 64 + band, length).Fill((byte)codebook);
+                    coded |= codebook != 0;
                     band += length;
                 }
             }
+            return coded;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]

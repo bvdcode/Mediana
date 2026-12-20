@@ -10,6 +10,18 @@ namespace Mediana.Codecs.Aac
 {
     internal static class AacSynthesis
     {
+        public static void DrainOverlap(Span<double> overlap, Span<double> output, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ReadOnlySpan<Vector<double>> history = MemoryMarshal.Cast<double, Vector<double>>(overlap);
+            Span<Vector<double>> samples = MemoryMarshal.Cast<double, Vector<double>>(output);
+            for (int index = 0; index < samples.Length; index++)
+            {
+                samples[index] = history[index] * (1.0 / 32768);
+            }
+            overlap.Clear();
+        }
+
         public static void Process(ReadOnlySpan<double> spectrum, int sequence, int shape, int previousShape,
             Span<double> overlap, Span<double> output, Span<double> time, Span<Complex> work,
             CancellationToken cancellationToken)

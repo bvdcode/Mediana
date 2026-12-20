@@ -95,8 +95,15 @@ namespace Mediana.Codecs.Aac
             AacChannelState channel = current.Channels[codedChannel];
             int channelIndex = layout.OutputChannel(codedChannel);
             Span<double> synthesized = current.Output;
-            AacSynthesis.Process(channel.Spectrum, channel.Info.Sequence, channel.Info.Shape, channel.PreviousShape,
-                channel.Overlap, synthesized, current.Time, current.Fourier, cancellationToken);
+            if (channel.HasZeroSpectrum)
+            {
+                AacSynthesis.DrainOverlap(channel.Overlap, synthesized, cancellationToken);
+            }
+            else
+            {
+                AacSynthesis.Process(channel.Spectrum, channel.Info.Sequence, channel.Info.Shape, channel.PreviousShape,
+                    channel.Overlap, synthesized, current.Time, current.Fourier, cancellationToken);
+            }
             channel.PreviousShape = channel.Info.Shape;
             if (current.SbrElements.Length != 0)
             {
