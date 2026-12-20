@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.NativeTests
 {
     internal static class NativeMediaFileTests
@@ -9,6 +11,9 @@ namespace Mediana.NativeTests
         {
             using FileStream input = File.OpenRead(Path.Combine(root, "avc-aac-on-demand.mp4"));
             MediaInfo info = await MediaFile.ProbeAsync(input);
+            MediaEngine decoders = new MediaEngineBuilder().AddAudioVideoDecoders().Build();
+            decoders.GetAudioDecoderFactory(info.Streams.Single(stream => stream.Kind == MediaKind.Audio));
+            decoders.GetVideoDecoderFactory(info.Streams.Single(stream => stream.Kind == MediaKind.Video));
             using MemoryStream image = new();
             VisualExportResult preview = await MediaFile.ExtractFrameAsync(input, image,
                 TimeSpan.FromMilliseconds(250), new() { MaximumWidth = 32 });
