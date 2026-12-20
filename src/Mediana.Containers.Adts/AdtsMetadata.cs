@@ -10,13 +10,14 @@ namespace Mediana.Containers.Adts
 {
     internal static class AdtsMetadata
     {
-        internal static async ValueTask<Id3Tag> ReadLeadingAsync(IByteSource source, Memory<byte> prefix,
-            MediaBufferAllocator allocator, AdtsReaderOptions options, CancellationToken token)
+        internal static async ValueTask<Id3Tag> ReadTagsAsync(IByteSource source, Memory<byte> prefix,
+            MediaBufferAllocator allocator, Id3ReadLimits limits, CancellationToken token,
+            MediaBufferBuilder? encodedTags = null, long sourceOffset = 0)
         {
-            Id3ReadLimits limits = new(options.MaxMetadataBytes, options.MaxMetadataFrames, options.MaxTextBytes, options.MaxPictures);
             using WritableMediaBuffer scratch = allocator.Allocate(2 * Id3TagHeader.HeaderBytes);
             prefix.CopyTo(scratch.Memory);
-            Id3Tag tag = await Id3Tag.ReadAsync(source, scratch.Memory, prefix.Length, allocator, limits, token).ConfigureAwait(false);
+            Id3Tag tag = await Id3Tag.ReadAsync(source, scratch.Memory, prefix.Length, allocator, limits, token,
+                encodedTags, sourceOffset).ConfigureAwait(false);
             scratch.Memory[..prefix.Length].CopyTo(prefix);
             return tag;
         }

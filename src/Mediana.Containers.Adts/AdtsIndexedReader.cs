@@ -7,6 +7,7 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
+using Mediana.Formats.Metadata;
 using Mediana.IO;
 
 namespace Mediana.Containers.Adts
@@ -20,6 +21,7 @@ namespace Mediana.Containers.Adts
         private readonly IRandomAccessByteSource source;
         private readonly MediaBufferAllocator allocator;
         private readonly List<AdtsFrameLocation> locations;
+        private readonly Dictionary<int, (long Offset, int Length)>? timedTags;
         private readonly AdtsPacketFraming framing;
         private readonly Id3Tag? leadingTag;
         private int cursor;
@@ -37,11 +39,13 @@ namespace Mediana.Containers.Adts
 
         private AdtsIndexedReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
             AdtsFrameHeader first, List<AdtsFrameLocation> locations, AdtsPacketFraming framing,
-            Id3Tag? leadingTag, Id3v1Metadata? trailer, long payload, long blockCount)
+            Id3Tag? leadingTag, Id3v1Metadata? trailer, long payload, long blockCount,
+            Dictionary<int, (long Offset, int Length)>? timedTags)
         {
             this.source = source;
             this.allocator = allocator;
             this.locations = locations;
+            this.timedTags = timedTags;
             this.framing = framing;
             FirstFrame = first;
             this.leadingTag = leadingTag;
@@ -81,7 +85,7 @@ namespace Mediana.Containers.Adts
                 if (Id3TagHeader.HasSignature(scratch.Memory.Span))
                 {
                     await using RandomAccessCursorByteSource cursor = new(source, AdtsFrameHeader.ByteLength, leaveOpen: true);
-                    leading = await AdtsMetadata.ReadLeadingAsync(cursor, scratch.Memory, allocator, options, cancellationToken)
+                    leading = await AdtsMetadata.ReadTagsAsync(cursor, scratch.Memory, allocator, options.MetadataLimits, cancellationToken)
                         .ConfigureAwait(false);
                 }
                 AdtsIndexedReader reader = await IndexAsync(source, allocator, options, length, leading, scratch.Memory,
@@ -102,6 +106,8 @@ namespace Mediana.Containers.Adts
             AdtsReaderOptions options, long length, Id3Tag? leading, Memory<byte> scratch, CancellationToken token)
         {
             List<AdtsFrameLocation> locations = [];
+            Dictionary<int, (long Offset, int Length)>? timedTags = null;
+            Id3ReadLimits metadataLimits = leading?.RemainingLimits ?? options.MetadataLimits;
             long position = leading?.EncodedBytes ?? 0;
             long blocks = 0;
             long payload = 0;
@@ -136,13 +142,23 @@ namespace Mediana.Containers.Adts
                 {
                     await using RandomAccessCursorByteSource cursor = new(source, position + AdtsFrameHeader.ByteLength, leaveOpen: true);
                     trailer = await AdtsMetadata.ReadTrailerAsync(cursor, scratch, allocator,
-                        options.MaxMetadataBytes - (leading?.EncodedBytes ?? 0), token).ConfigureAwait(false);
+                        metadataLimits.MaximumBytes, token).ConfigureAwait(false);
                     break;
+                }
+                if (Id3TagHeader.HasSignature(scratch.Span))
+                {
+                    await using RandomAccessCursorByteSource cursor = new(source, position + AdtsFrameHeader.ByteLength, leaveOpen: true);
+                    using Id3Tag tags = await AdtsMetadata.ReadTagsAsync(cursor, scratch, allocator, metadataLimits,
+                        token, sourceOffset: position).ConfigureAwait(false);
+                    timedTags ??= [];
+                    timedTags.Add(locations.Count, (position, checked((int)tags.EncodedBytes)));
+                    metadataLimits = tags.RemainingLimits;
+                    position += tags.EncodedBytes;
                 }
                 header = AdtsFrameHeader.Read(scratch.Span);
             }
             token.ThrowIfCancellationRequested();
-            return new(source, allocator, first, locations, options.PacketFraming, leading, trailer, payload, blocks);
+            return new(source, allocator, first, locations, options.PacketFraming, leading, trailer, payload, blocks, timedTags);
         }
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
@@ -175,13 +191,24 @@ namespace Mediana.Containers.Adts
         private async ValueTask<MediaPacket> ReadCoreAsync(int index, CancellationToken token)
         {
             AdtsFrameLocation location = locations[index];
+            using MediaPacketSideData? metadata = timedTags is not null && timedTags.TryGetValue(index, out (long Offset, int Length) tags)
+                ? await ReadTimedTagsAsync(tags.Offset, tags.Length, token).ConfigureAwait(false)
+                : null;
             int prefixBytes = framing == AdtsPacketFraming.RawAccessUnit && location.HasCrc
                 ? AdtsPacketProtection.PrefixByteLength : 0;
             using WritableMediaBuffer writable = allocator.AllocateForOverwrite(location.ByteLength + prefixBytes);
             await source.ReadExactlyAtAsync(location.Offset - prefixBytes, writable.Memory, token).ConfigureAwait(false);
             MediaTimestamp timestamp = new(location.SampleOffset, Streams[0].TimeBase);
             MediaDuration duration = new(location.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, timestamp.TimeBase);
-            return AdtsPacketFactory.Create(writable, location.HasCrc, timestamp, duration, framing);
+            return AdtsPacketFactory.Create(writable, location.HasCrc, timestamp, duration, framing, metadata);
+        }
+
+        private async ValueTask<MediaPacketSideData> ReadTimedTagsAsync(long offset, int length, CancellationToken token)
+        {
+            using WritableMediaBuffer writable = allocator.AllocateForOverwrite(length);
+            await source.ReadExactlyAtAsync(offset, writable.Memory, token).ConfigureAwait(false);
+            using MediaBuffer data = writable.Publish();
+            return new(TimedId3.SideDataKind, data);
         }
 
         private MediaTimestamp Timestamp(int index) => new(locations[index].SampleOffset, Streams[0].TimeBase);
@@ -221,6 +248,7 @@ namespace Mediana.Containers.Adts
             {
                 disposed = true;
                 leadingTag?.Dispose();
+                timedTags?.Clear();
                 locations.Clear();
                 locations.Capacity = 0;
             }

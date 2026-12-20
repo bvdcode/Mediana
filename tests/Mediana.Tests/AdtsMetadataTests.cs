@@ -7,6 +7,8 @@ using Mediana.Containers.Flac;
 using Mediana.Containers.Mp3;
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Formats.Audio;
+using Mediana.Formats.Metadata;
 using Mediana.IO;
 
 namespace Mediana.Tests
@@ -15,6 +17,104 @@ namespace Mediana.Tests
     {
         private static readonly byte[] Audio = Convert.FromHexString("FFF15080013FFC1122FFF05080017FFC12343344");
         private static readonly byte[] Artwork = [3, 2, 7, 9];
+
+        [Theory]
+        [InlineData(false, AdtsPacketFraming.TransportFrame)]
+        [InlineData(true, AdtsPacketFraming.TransportFrame)]
+        [InlineData(false, AdtsPacketFraming.RawAccessUnit)]
+        [InlineData(true, AdtsPacketFraming.RawAccessUnit)]
+        public async Task InterleavedTagsTravelWithOnlyTheFollowingFrame(bool indexed, AdtsPacketFraming framing)
+        {
+            byte[] leading = Mp3TestInput.Tag(3, Mp3TestInput.MetadataFrame("TIT2", [0, .. "Title"u8], 3));
+            byte[] text = Mp3TestInput.MetadataFrame("TIT2", [0, 0xff, 0xe1], 3);
+            byte[] first = Mp3TestInput.Tag(3, [.. text[..^1], 0, text[^1]], 0x80);
+            byte[] second = Mp3TestInput.Tag(4, Mp3TestInput.MetadataFrame("APIC", Mp3TestInput.Picture(Artwork)), 0x10);
+            byte[] timed = [.. first, .. second];
+            byte[] file = [.. leading, .. Audio[..9], .. timed, .. Audio[9..], .. Audio[..9]];
+            MediaBufferAllocator allocator = new(65536);
+            await using IByteSource source = indexed ? new TrackingRandomAccessSource(file, maxRead: 2) : new ShortReadSource(file);
+            MediaEngine engine = new MediaEngineBuilder().AddContainer(new AdtsReaderFactory(new() { PacketFraming = framing })).Build();
+            MediaPacket retained;
+            await using (ContainerSession session = await engine.OpenContainerAsync(source, allocator, new()))
+            {
+                if (indexed)
+                {
+                    using MediaPacket random = await session.ReadPacketAtAsync(0, 1);
+                    AssertTimedPacket(random, timed, framing);
+                }
+                using MediaPacket? a = await session.ReadPacketAsync();
+                using MediaPacket? b = await session.ReadPacketAsync();
+                using MediaPacket? c = await session.ReadPacketAsync();
+                Assert.NotNull(a);
+                Assert.NotNull(b);
+                Assert.NotNull(c);
+                Assert.Equal(0, a.SideDataCount);
+                Assert.Equal(0, c.SideDataCount);
+                Assert.Equal(2048, c.PresentationTime!.Value.Value);
+                Assert.Null(await session.ReadPacketAsync());
+                Assert.Equal("Title", Assert.Single(Assert.Single(session.Info.Tags!).Values));
+                Assert.Empty(session.Pictures!);
+                retained = b.Retain();
+            }
+            using (retained)
+            {
+                AssertTimedPacket(retained, timed, framing);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static void AssertTimedPacket(MediaPacket packet, byte[] timed, AdtsPacketFraming framing)
+        {
+            Assert.Equal(1024, packet.PresentationTime!.Value.Value);
+            Assert.True(packet.TryGetSideData(TimedId3.SideDataKind, out MediaPacketSideDataView tags));
+            Assert.Equal(timed, tags.Data.ToArray());
+            if (framing == AdtsPacketFraming.RawAccessUnit)
+            {
+                Assert.True(packet.TryGetSideData(AdtsPacketProtection.SideDataKind, out MediaPacketSideDataView crc));
+                Assert.Equal(Audio[9..18], crc.Data.ToArray());
+                Assert.Equal(Audio[18..], packet.Data.ToArray());
+            }
+            else
+            {
+                Assert.Equal(1, packet.SideDataCount);
+                Assert.Equal(Audio[9..], packet.Data.ToArray());
+            }
+        }
+
+        [Fact]
+        public async Task IndexedPayloadRangesSkipTimedTagsAndPreserveTheCursor()
+        {
+            byte[] tags = Mp3TestInput.Tag(4, Mp3TestInput.MetadataFrame("TIT2", [3, .. "Interlude"u8]));
+            byte[] file = [.. Audio[..9], .. tags, .. Audio[9..]];
+            MediaBufferAllocator allocator = new(65536);
+            await using TrackingRandomAccessSource source = new(file);
+            await using AdtsIndexedReader reader = await AdtsIndexedReader.OpenAsync(source, allocator);
+            source.Reads.Clear();
+            Assert.Equal(11, await reader.GetPacketSizeAsync(0, 1));
+            Assert.Empty(source.Reads);
+            byte[] range = new byte[2];
+            Assert.Equal(2, await reader.ReadPacketRangeAtAsync(0, 1, 9, range));
+            Assert.Equal(Audio[18..], range);
+            Assert.Equal((18L + tags.Length, 2), Assert.Single(source.Reads));
+            using MediaPacket? first = await reader.ReadPacketAsync();
+            Assert.Equal(Audio[..9], first!.Data.ToArray());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task InterleavedTagsShareBudgetsAndRejectCorruptFooters(bool indexed)
+        {
+            byte[] cover = Mp3TestInput.Tag(4, Mp3TestInput.MetadataFrame("APIC", Mp3TestInput.Picture(Artwork)), 0x10);
+            byte[] file = [.. cover, .. Audio[..9], .. cover, .. Audio, .. cover, .. Audio, .. "TAG"u8, .. new byte[125]];
+            int bytes = 3 * cover.Length + 128;
+            await ReadAllAsync(file, indexed, bytes, 3, 3);
+            await Assert.ThrowsAsync<NotSupportedException>(() => ReadAllAsync(file, indexed, bytes - 1));
+            await Assert.ThrowsAsync<NotSupportedException>(() => ReadAllAsync(file, indexed, bytes, 2, 3));
+            await Assert.ThrowsAsync<NotSupportedException>(() => ReadAllAsync(file, indexed, bytes, 3, 2));
+            cover[^1] ^= 1;
+            await Assert.ThrowsAsync<InvalidDataException>(() => ReadAllAsync([.. Audio, .. cover, .. Audio], indexed, bytes));
+        }
 
         [Theory]
         [InlineData(true)]
@@ -72,11 +172,12 @@ namespace Mediana.Tests
             await ReadAllAsync(file, indexed, leading.Length + 128);
         }
 
-        private static async Task ReadAllAsync(byte[] file, bool indexed, int maximum)
+        private static async Task ReadAllAsync(byte[] file, bool indexed, int maximum, int frames = int.MaxValue,
+            int pictures = int.MaxValue)
         {
             MediaBufferAllocator allocator = new(65536);
             await using IByteSource source = indexed ? new TrackingRandomAccessSource(file, maxRead: 2) : new ShortReadSource(file);
-            AdtsReaderFactory factory = new(new() { MaxMetadataBytes = maximum });
+            AdtsReaderFactory factory = new(new() { MaxMetadataBytes = maximum, MaxMetadataFrames = frames, MaxPictures = pictures });
             try
             {
                 await using IContainerReader reader = await factory.OpenAsync(source, allocator);

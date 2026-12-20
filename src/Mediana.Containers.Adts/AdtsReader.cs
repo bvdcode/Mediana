@@ -7,6 +7,7 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
+using Mediana.Formats.Metadata;
 using Mediana.IO;
 
 namespace Mediana.Containers.Adts
@@ -21,7 +22,8 @@ namespace Mediana.Containers.Adts
         private readonly WritableMediaBuffer scratch;
         private readonly AdtsPacketFraming framing;
         private Id3Tag? leadingTag;
-        private readonly int maxMetadataBytes;
+        private Id3ReadLimits metadataLimits;
+        private long position;
         private AdtsFrameHeader? next;
         private long rawDataBlocks;
         private bool ended;
@@ -43,7 +45,7 @@ namespace Mediana.Containers.Adts
             this.source = source;
             this.allocator = allocator;
             framing = options.PacketFraming;
-            maxMetadataBytes = options.MaxMetadataBytes;
+            metadataLimits = options.MetadataLimits;
             scratch = allocator.Allocate(AdtsFrameHeader.ByteLength);
         }
 
@@ -72,8 +74,10 @@ namespace Mediana.Containers.Adts
                 await source.ReadExactlyAsync(prefix, cancellationToken).ConfigureAwait(false);
                 if (Id3TagHeader.HasSignature(prefix.Span))
                 {
-                    reader.leadingTag = await AdtsMetadata.ReadLeadingAsync(source, prefix, allocator, options, cancellationToken)
+                    reader.leadingTag = await AdtsMetadata.ReadTagsAsync(source, prefix, allocator, reader.metadataLimits, cancellationToken)
                         .ConfigureAwait(false);
+                    reader.position = reader.leadingTag.EncodedBytes;
+                    reader.metadataLimits = reader.leadingTag.RemainingLimits;
                     reader.Info = new("adts", tags: reader.leadingTag.Tags);
                 }
                 reader.FirstFrame = AdtsFrameHeader.Read(reader.scratch.Memory.Span);
@@ -96,20 +100,29 @@ namespace Mediana.Containers.Adts
                 RequireActive();
                 cancellationToken.ThrowIfCancellationRequested();
                 if (ended) { success = true; return null; }
-                AdtsFrameHeader? header = next ?? await ReadHeaderAsync(cancellationToken).ConfigureAwait(false);
-                if (header is null) { ended = true; success = true; return null; }
-                AdtsFrameValidation.RequireConfiguration(FirstFrame, header.Value, framing);
-                bool includeHeader = framing == AdtsPacketFraming.TransportFrame || header.Value.HasCrc;
-                int allocationBytes = header.Value.FrameBytes - (includeHeader ? 0 : header.Value.HeaderBytes);
+                if (next is null && !await ReadPrefixAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    ended = true;
+                    success = true;
+                    return null;
+                }
+                using MediaPacketSideData? metadata = Id3TagHeader.HasSignature(scratch.Span)
+                    ? await ReadTimedTagsAsync(cancellationToken).ConfigureAwait(false)
+                    : null;
+                AdtsFrameHeader header = next ?? AdtsFrameHeader.Read(scratch.Span);
+                AdtsFrameValidation.RequireConfiguration(FirstFrame, header, framing);
+                bool includeHeader = framing == AdtsPacketFraming.TransportFrame || header.HasCrc;
+                int allocationBytes = header.FrameBytes - (includeHeader ? 0 : header.HeaderBytes);
                 using WritableMediaBuffer writable = allocator.AllocateForOverwrite(allocationBytes);
                 int prefixBytes = includeHeader ? AdtsFrameHeader.ByteLength : 0;
                 scratch.Memory[..prefixBytes].CopyTo(writable.Memory);
                 await source.ReadExactlyAsync(writable.Memory[prefixBytes..], cancellationToken).ConfigureAwait(false);
                 MediaTimestamp timestamp = new(checked(rawDataBlocks * AdtsFrameValidation.SamplesPerFrame), Streams[0].TimeBase);
-                MediaPacket packet = AdtsPacketFactory.Create(writable, header.Value.HasCrc, timestamp,
-                    new MediaDuration(header.Value.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, timestamp.TimeBase), framing);
+                position = checked(position + header.FrameBytes);
+                MediaPacket packet = AdtsPacketFactory.Create(writable, header.HasCrc, timestamp,
+                    new MediaDuration(header.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, timestamp.TimeBase), framing, metadata);
                 next = null;
-                rawDataBlocks += header.Value.RawDataBlockCount;
+                rawDataBlocks += header.RawDataBlockCount;
                 success = true;
                 return packet;
             }
@@ -120,7 +133,18 @@ namespace Mediana.Containers.Adts
             }
         }
 
-        private async ValueTask<AdtsFrameHeader?> ReadHeaderAsync(CancellationToken token)
+        private async ValueTask<MediaPacketSideData> ReadTimedTagsAsync(CancellationToken token)
+        {
+            using MediaBufferBuilder encoded = new(allocator);
+            using Id3Tag tags = await AdtsMetadata.ReadTagsAsync(source, scratch.Memory, allocator, metadataLimits,
+                token, encoded, position).ConfigureAwait(false);
+            position = checked(position + tags.EncodedBytes);
+            metadataLimits = tags.RemainingLimits;
+            using MediaBuffer data = encoded.Publish();
+            return new(TimedId3.SideDataKind, data);
+        }
+
+        private async ValueTask<bool> ReadPrefixAsync(CancellationToken token)
         {
             int count = await source.ReadAsync(scratch.Memory[..AdtsFrameHeader.ByteLength], token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
@@ -128,16 +152,16 @@ namespace Mediana.Containers.Adts
             {
                 throw new InvalidDataException("The ADTS source returned an invalid read count.");
             }
-            if (count == 0) { return null; }
+            if (count == 0) { return false; }
             await source.ReadExactlyAsync(scratch.Memory.Slice(count, AdtsFrameHeader.ByteLength - count), token).ConfigureAwait(false);
             if (Id3v1Metadata.HasSignature(scratch.Memory.Span))
             {
                 Id3v1Metadata trailer = await AdtsMetadata.ReadTrailerAsync(source, scratch.Memory[..AdtsFrameHeader.ByteLength],
-                    allocator, maxMetadataBytes - (leadingTag?.EncodedBytes ?? 0), token).ConfigureAwait(false);
+                    allocator, metadataLimits.MaximumBytes, token).ConfigureAwait(false);
                 Info = new("adts", tags: AdtsMetadata.Tags(leadingTag, trailer));
-                return null;
+                return false;
             }
-            return AdtsFrameHeader.Read(scratch.Memory.Span);
+            return true;
         }
 
         private void RequireActive()
