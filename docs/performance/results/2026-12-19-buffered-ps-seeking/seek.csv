@@ -1,0 +1,10 @@
+input,available_bytes,mode,requests,mediana_jit_matches,mediana_aot_matches,peer_jit_returns,peer_aot_returns,peer_fresh_jit_returns
+320x240.mpg,293885,next,12,12,12,0,0,5
+320x240.mpg,293885,restart,12,12,12,0,0,5
+640x480.mpg,693245,next,12,12,12,0,0,5
+640x480.mpg,693245,restart,12,12,12,0,0,5
+motion-b.mpg,147453,next,12,12,12,0,0,5
+motion-b.mpg,147453,restart,12,12,12,0,0,5
+motion.mpg,126973,next,12,12,12,0,0,0
+motion.mpg,126973,restart,12,12,12,0,0,0
+matrixbench_mpeg2.lq1.mpg,105469,next,6,6,6,,,

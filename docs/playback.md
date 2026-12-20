@@ -133,6 +133,45 @@ the resulting session to `engine.OpenPlayback(container)`. For long streams
 that never replay, use `StreamByteSource` to avoid retaining the download. See the
 [replay and memory measurements](performance/results/2026-12-15-growing-input/README.md).
 
+## Seek within a download
+
+For MPEG-PS, use the indexed engine from the first example with
+`new MpegPsReaderFactory()`. Open a snapshot of the bytes received so far.
+The player builds one index for all requests on that snapshot.
+
+```csharp
+using Mediana.Core.Video;
+
+static async Task PreviewAsync(MediaEngine indexedEngine, AppendableByteSource download,
+    IEnumerable<TimeSpan> positions, Func<VideoFrame, Task> display, CancellationToken token)
+{
+    await using IRandomAccessByteSource snapshot = download.OpenSnapshot();
+    await using PlaybackSession player = await indexedEngine.OpenPlaybackAsync(snapshot,
+        new PlaybackOptions { EnableAudio = false }, cancellationToken: token);
+    foreach (TimeSpan position in positions)
+    {
+        using VideoFrame? picture = await player.SeekFrameAsync(position, cancellationToken: token);
+        if (picture is not null) { await display(picture); }
+    }
+}
+```
+
+The snapshot borrows storage from the download. Keep the download alive.
+Its progressive reader can continue or wait for input independently. The
+snapshot has a fixed length and never waits for later bytes. To include
+later data, open a new snapshot and player. Each opening indexes the prefix
+again. For synchronized playback leave audio enabled and use `SeekAsync` or
+`SeekFrameAsync` followed by `AdvanceAsync`.
+
+While `snapshot.IsPartial` is true the indexed MPEG-PS reader stops at an
+unfinished system packet. The MPEG-1/2 picture index holds back pictures
+whose display order still depends on future B pictures. The MP2 index
+includes only complete audio frames. A very early snapshot may lack enough
+data to open a player. A target beyond the indexed pictures returns no
+frame with `AtOrAfter`. After `Complete()`, new snapshots use the ordinary
+end-of-file checks and include the final reference picture. See the
+[buffered seek measurements](performance/results/2026-12-19-buffered-ps-seeking/README.md).
+
 ## Show one frame and continue playing
 
 Use `SeekFrameAsync` to display a picture immediately while paused. The

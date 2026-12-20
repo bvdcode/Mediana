@@ -25,6 +25,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 | Matroska HLS size screening | Packet bounds and written MPEG-TS segments | [Cue estimates, source reads and byte limits](results/2026-12-16-hls-cue-sizes/README.md) |
 | Deferred MKV and AVI video seeks, HLS VOD | Complete packet indexes and FFmpeg playback | [Opening cost, request count, memory and segment validation](results/2026-12-15-hls-seek/README.md) |
 | Growing MPEG-PS downloads | PLMpegSharp, FFmpeg and earlier Mediana | [Replay during loading, block sizes and retained memory](results/2026-12-15-growing-input/README.md) |
+| Seeking within a buffered MPEG-PS prefix | PLMpegSharp, FFmpeg and full-file Mediana | [Frame selection, audio and playback costs in JIT and Native AOT](results/2026-12-19-buffered-ps-seeking/README.md) |
 | Short sequential MPEG-PS reads | PLMpegSharp, FFmpeg and earlier Mediana | [Read sizes, delayed input and packet timing in JIT and Native AOT](results/2026-12-15-ps-short-reads/README.md) |
 | Sequential MPEG-PS packet inspection | PLMpegSharp, FFmpeg and earlier Mediana | [Scoped views, packet ownership and short reads](results/2026-12-15-pes-reads/README.md) |
 | Forward MPEG-PS playback | PLMpegSharp, FFmpeg and earlier Mediana | [Startup bytes and clocked playback](results/2026-12-15-ps-streaming/README.md) |
