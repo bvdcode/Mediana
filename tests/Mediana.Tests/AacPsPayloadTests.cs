@@ -1,12 +1,48 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
 using Mediana.Codecs.Aac;
+using Mediana.Core.Memory;
 
 namespace Mediana.Tests
 {
     public class AacPsPayloadTests
     {
+        [Fact]
+        public void SequentialStereoUsesDeltasAfterAnEmptyHeaderBeforeTheNextIndependentFrame()
+        {
+            AacPsData sequential = new();
+            Read(sequential, Header(0, null, false).Write(0, 3).ToArray());
+            AacTestBitWriter delta = new AacTestBitWriter().Write(0, 2).Write(1, 2).Write(1, 1);
+            Repeat(delta, "110", 10);
+            Read(sequential, delta.ToArray());
+            Assert.False(sequential.Independent);
+
+            AacPsData independent = new();
+            AacTestBitWriter absolute = Header(0, null, false).Write(0, 1).Write(1, 2).Write(0, 1);
+            WriteWord(absolute, "100");
+            Repeat(absolute, "0", 9);
+            Read(independent, absolute.ToArray());
+            Assert.True(independent.Independent);
+            Assert.Equal(independent.Envelopes[0].Intensity, sequential.Envelopes[0].Intensity);
+            float[] expected = Render(independent);
+            Assert.Contains(Enumerable.Range(0, 2048), i => expected[2 * i] != expected[2 * i + 1]);
+            Assert.Equal(expected, Render(sequential));
+
+            static float[] Render(AacPsData parameters)
+            {
+                MediaBufferAllocator allocator = new(256 * 1024);
+                using AacPsState state = new(allocator, 64);
+                using AacSbrQmf left = new(allocator);
+                Complex[] input = new Complex[38 * 64];
+                input[8 * 64 + 12] = new(1, -2);
+                float[] output = new float[2 * 2048];
+                state.Process(input, parameters, true, 64, left, output, CancellationToken.None);
+                return output;
+            }
+        }
+
         [Theory]
         [InlineData(0, 10)]
         [InlineData(1, 20)]

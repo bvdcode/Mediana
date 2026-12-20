@@ -19,13 +19,21 @@ produce 48 kHz output through the 64-band QMF bank or explicitly signaled
 24 kHz output through the 32-band synthesis bank. Single-rate decoding does
 not first synthesize and then downsample 48 kHz PCM.
 
+The default `MediaValidationMode.Compatible` also accepts SBR layouts with
+six patches, as used in the Coding Technologies decoder check stream. Pass a
+warning handler to `AacDecoderFactory` to receive a diagnostic when the
+decoder builds such a layout. `MediaValidationMode.Strict` enforces the
+five-patch limit during packet inspection and decoding. Both modes exclude
+a final patch narrower than three bands when other patches precede it.
+
 The PS path supports 10, 20 and 34 parameters, coarse and fine IID grids,
 both ICC mixing procedures, fixed and variable envelope borders, IPD/OPD
 phase parameters and resolution changes. Its hybrid filterbank, transient
 reduction, decorrelating delays, all-pass filters and mixing histories persist
-across access units. Before the first independently coded PS parameter set,
-the mono signal is presented in both channels, as specified for PS startup.
-Empty envelopes hold enabled parameters; disabled parameters use their default
+across access units. Sequential decoding starts with neutral stereo
+parameters. Once the PS header is available, it applies parameter changes
+immediately, including deltas after an empty initial envelope. Empty
+envelopes hold enabled parameters. Disabled parameters use their default
 values. SBR CRC-10 payloads are verified before their syntax is consumed.
 
 Each compressed packet contains one complete AAC raw data block. Output is

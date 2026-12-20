@@ -17,7 +17,6 @@ namespace Mediana.Codecs.Aac
         private readonly AacSbrQmf right;
         private int previousBands = 20;
         private int clock;
-        private bool started;
 
         public AacPsState(MediaBufferAllocator allocator, int synthesisBands)
         {
@@ -53,10 +52,6 @@ namespace Mediana.Codecs.Aac
             Span<double> realState = MemoryMarshal.Cast<byte, double>(storage.Memory.Span[(ComplexSamples * 16)..]);
             Span<double> transients = realState[..(3 * AacPsMixing.MaximumBands)];
             Span<double> realCoefficients = realState[(3 * AacPsMixing.MaximumBands)..];
-            if (hasData && data?.Independent == true)
-            {
-                started = true;
-            }
             int bands = data?.StereoBands ?? 20;
             Span<Complex> target = stackalloc Complex[AacPsMixing.CoefficientCount];
             if (bands != previousBands)
@@ -89,7 +84,7 @@ namespace Mediana.Codecs.Aac
             ReadOnlySpan<sbyte> map = AacPsBandMapping.Parameters(bands);
             int envelopeIndex = 0;
             int start = 0;
-            int end = NextEnvelope(data, hasData, envelopeIndex, started, previous, phases, target, realCoefficients);
+            int end = NextEnvelope(data, hasData, envelopeIndex, previous, phases, target, realCoefficients);
             if (hasData && data?.TransmittedEnvelopeCount == 0)
             {
                 target.CopyTo(previous);
@@ -101,7 +96,7 @@ namespace Mediana.Codecs.Aac
                 {
                     target.CopyTo(previous);
                     start = end;
-                    end = NextEnvelope(data, hasData, ++envelopeIndex, started, previous, phases, target, realCoefficients);
+                    end = NextEnvelope(data, hasData, ++envelopeIndex, previous, phases, target, realCoefficients);
                 }
                 AacPsHybrid.Analyze(input, history, slot, bands, mono);
                 AacPsDecorrelator.Process(mono, diffuse, decorrelation, transients, clock, bands);
@@ -129,10 +124,10 @@ namespace Mediana.Codecs.Aac
             storage.Dispose();
         }
 
-        private static int NextEnvelope(AacPsData? data, bool hasData, int index, bool started,
+        private static int NextEnvelope(AacPsData? data, bool hasData, int index,
             ReadOnlySpan<Complex> previous, Span<Complex> phases, Span<Complex> target, Span<double> realCoefficients)
         {
-            if (!started || !hasData || data is null || index >= data.EnvelopeCount)
+            if (!hasData || data?.Header is null || index >= data.EnvelopeCount)
             {
                 previous.CopyTo(target);
                 return 32;
