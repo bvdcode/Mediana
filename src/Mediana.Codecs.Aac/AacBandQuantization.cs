@@ -7,7 +7,7 @@ namespace Mediana.Codecs.Aac
     {
         public static AacBandQuantization Measure(ReadOnlySpan<double> spectrum, ReadOnlySpan<double> powered, Span<int> quantized, int scale)
         {
-            double error = AacQuantizer.Quantize(spectrum, powered, quantized, scale);
+            double error = AacForwardQuantizer.Quantize(spectrum, powered, quantized, scale);
             if (!double.IsFinite(error))
             {
                 return new(scale, 0, 0, double.PositiveInfinity);

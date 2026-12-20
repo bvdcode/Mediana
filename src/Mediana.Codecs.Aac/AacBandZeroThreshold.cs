@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Aac
                 maximum = Math.Max(maximum, Math.Abs(value));
                 energy += value * value;
             }
-            return new(AacQuantizer.CoarsestNonzeroScale(maximum), normalization == 0 ? energy : energy / normalization);
+            return new(AacForwardQuantizer.CoarsestNonzeroScale(maximum), normalization == 0 ? energy : energy / normalization);
         }
     }
 }

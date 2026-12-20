@@ -45,11 +45,11 @@ namespace Mediana.Tests
             AacBandZeroThreshold band = AacBandZeroThreshold.Measure(spectrum, normalization);
             for (int scale = band.LastNonzeroScale + 1; scale <= AacQuantizer.MaximumScale; scale++)
             {
-                double error = AacQuantizer.Quantize(spectrum, powered, levels, scale);
+                double error = AacForwardQuantizer.Quantize(spectrum, powered, levels, scale);
                 Assert.Equal(band.ZeroError, normalization == 0 ? error : error / normalization);
                 Assert.All(levels, value => Assert.Equal(0, value));
             }
-            _ = AacQuantizer.Quantize(spectrum, powered, levels, band.LastNonzeroScale);
+            _ = AacForwardQuantizer.Quantize(spectrum, powered, levels, band.LastNonzeroScale);
             Assert.Contains(levels, value => value != 0);
         }
 
@@ -77,7 +77,7 @@ namespace Mediana.Tests
                 {
                     powered[index] = Math.Pow(Math.Abs(spectrum[index]), 0.75);
                 }
-                double error = AacQuantizer.Quantize(spectrum, powered, quantized, scale);
+                double error = AacForwardQuantizer.Quantize(spectrum, powered, quantized, scale);
                 Assert.Equal(new[] { value, value + 1, -value, -value - 1 }, quantized);
                 double expected = 2 * Math.Pow(midpoint - margin - lower, 2) + 2 * Math.Pow(midpoint + margin - upper, 2);
                 Assert.InRange(Math.Abs(error - expected), 0, expected * 1e-10 + double.Epsilon);
@@ -90,7 +90,7 @@ namespace Mediana.Tests
             double[] spectrum = [Math.Pow(8193, 4.0 / 3)];
             double[] powered = [8193];
             int[] quantized = new int[1];
-            Assert.Equal(double.PositiveInfinity, AacQuantizer.Quantize(spectrum, powered, quantized, 100));
+            Assert.Equal(double.PositiveInfinity, AacForwardQuantizer.Quantize(spectrum, powered, quantized, 100));
         }
 
         [Fact]
@@ -117,7 +117,7 @@ namespace Mediana.Tests
                     double error = 0;
                     for (int bin = 0; bin < spectrum.Length; bin++)
                     {
-                        error += AacQuantizer.Quantize(spectrum.AsSpan(bin, 1), powered.AsSpan(bin, 1),
+                        error += AacForwardQuantizer.Quantize(spectrum.AsSpan(bin, 1), powered.AsSpan(bin, 1),
                             expected.AsSpan(bin, 1), scale);
                         if (double.IsPositiveInfinity(error))
                         {
@@ -125,7 +125,7 @@ namespace Mediana.Tests
                         }
                     }
 
-                    double groupedError = AacQuantizer.Quantize(spectrum, powered, actual, scale);
+                    double groupedError = AacForwardQuantizer.Quantize(spectrum, powered, actual, scale);
                     Assert.Equal(BitConverter.DoubleToInt64Bits(error), BitConverter.DoubleToInt64Bits(groupedError));
                     Assert.Equal(expected, actual);
                 }
