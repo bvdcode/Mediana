@@ -1,6 +1,6 @@
 # Additional performance reports
 
-[Performance index](README.md) · [Measurement contract](methodology.md)
+[Performance index](README.md) · [Measurement contract](methodology.md) · [Managed library comparisons](managed.md)
 
 ## Baseline series
 
