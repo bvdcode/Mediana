@@ -23,9 +23,9 @@ namespace Mediana.Codecs.Aac
                 }
                 return;
             }
-            if (channels <= 2 && Avx.IsSupported && samples.Length % Vector256<double>.Count == 0)
+            if (channels <= 2 && Sse2.IsSupported && samples.Length % Vector256<double>.Count == 0)
             {
-                WriteChannelAvx(samples, output, channelIndex);
+                WriteChannelPairs(samples, output, channelIndex);
                 return;
             }
             for (int index = 0; index < samples.Length; index++)
@@ -39,8 +39,18 @@ namespace Mediana.Codecs.Aac
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<float> Narrow(Vector256<double> samples)
+        {
+            if (Avx.IsSupported)
+            {
+                return Avx.ConvertToVector128Single(samples);
+            }
+            return Vector128.Narrow(samples.GetLower(), samples.GetUpper());
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private static void WriteChannelAvx(ReadOnlySpan<double> samples, Span<float> output, int channelIndex)
+        private static void WriteChannelPairs(ReadOnlySpan<double> samples, Span<float> output, int channelIndex)
         {
             ReadOnlySpan<Vector256<double>> source = MemoryMarshal.Cast<double, Vector256<double>>(samples);
             Vector128<int> finite = Vector128<int>.AllBitsSet;
@@ -49,7 +59,7 @@ namespace Mediana.Codecs.Aac
             {
                 for (int i = 0; i < source.Length; i++)
                 {
-                    Vector128<float> values = Avx.ConvertToVector128Single(source[i]);
+                    Vector128<float> values = Narrow(source[i]);
                     finite &= Vector128.LessThanOrEqual(Vector128.Abs(values), Vector128.Create(float.MaxValue)).AsInt32();
                     destination[i] = values;
                 }
@@ -59,7 +69,7 @@ namespace Mediana.Codecs.Aac
                 // The first half contains the left channel. Expand from the end to interleave in place.
                 for (int i = source.Length - 1; i >= 0; i--)
                 {
-                    Vector128<float> right = Avx.ConvertToVector128Single(source[i]);
+                    Vector128<float> right = Narrow(source[i]);
                     finite &= Vector128.LessThanOrEqual(Vector128.Abs(right), Vector128.Create(float.MaxValue)).AsInt32();
                     Vector128<float> left = destination[i];
                     destination[i * 2] = Sse.UnpackLow(left, right);
