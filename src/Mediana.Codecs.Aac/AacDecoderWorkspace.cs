@@ -45,6 +45,7 @@ namespace Mediana.Codecs.Aac
 
         public AacChannelLayout Layout { get; }
         public Span<int> ElementTags => elementTags;
+        public bool ReportedPadding { get; set; }
         public AacChannelState[] Channels { get; }
         public AacSbrElement?[] SbrElements { get; private set; } = [];
         public AacSbrChannelState?[] SbrChannels { get; private set; } = [];

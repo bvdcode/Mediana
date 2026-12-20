@@ -152,7 +152,7 @@ namespace Mediana.Tests
         [Fact]
         public void TrailingDataLayoutMismatchAndForbiddenIntensityMaskAreRejected()
         {
-            foreach (byte[] invalid in new[] { AacTestPackets.Stereo(), AacTestPackets.Mono().Concat(new byte[] { 0 }).ToArray() })
+            foreach (byte[] invalid in new[] { AacTestPackets.Stereo(), AacTestPackets.Mono().Concat(new byte[] { 0, 1 }).ToArray() })
             {
                 MediaBufferAllocator allocator = new(256 * 1024);
                 using MediaPacket packet = Packet(allocator, invalid);
@@ -165,6 +165,36 @@ namespace Mediana.Tests
             using IMediaCodec<MediaPacket, AudioFrame> stereoDecoder = new AacDecoderFactory().Create(Stream(true), stereoAllocator);
             Assert.Throws<InvalidDataException>(() => stereoDecoder.TrySend(stereo));
             Assert.Equal(stereo.Data.Length, stereoAllocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(17)]
+        public void PaddingAfterCompleteBlockPreservesPcmAndWarnsOnce(int length)
+        {
+            MediaBufferAllocator allocator = new(256 * 1024);
+            List<string> warnings = [];
+            EncodedStreamInfo stream = Stream(false);
+            AacDecoderFactory compatible = new(MediaValidationMode.Compatible, warnings.Add);
+            AacDecoderFactory strict = new(MediaValidationMode.Strict);
+            byte[] raw = AacTestPackets.Mono();
+            using MediaPacket plain = Packet(allocator, raw);
+            using MediaPacket padded = Packet(allocator, [.. raw, .. new byte[length]]);
+            Assert.True(compatible.CreateRandomAccessInspector(stream).IsRandomAccess(padded));
+            Assert.Throws<InvalidDataException>(() => strict.CreateRandomAccessInspector(stream).IsRandomAccess(padded));
+            using IMediaCodec<MediaPacket, AudioFrame> reference = strict.Create(stream, allocator);
+            using IMediaCodec<MediaPacket, AudioFrame> decoder = compatible.Create(stream, allocator);
+            for (int index = 0; index < 3; index++)
+            {
+                reference.TrySend(plain);
+                decoder.TrySend(padded);
+                using AudioFrame expected = reference.Receive().Value;
+                using AudioFrame actual = decoder.Receive().Value;
+                Assert.Equal(expected.Timestamp, actual.Timestamp);
+                Assert.True(expected.GetPlane(0).Span.SequenceEqual(actual.GetPlane(0).Span));
+            }
+            Assert.Contains("zero padding", Assert.Single(warnings), StringComparison.Ordinal);
+            Assert.Throws<InvalidDataException>(() => reference.TrySend(padded));
         }
 
         [Theory]
