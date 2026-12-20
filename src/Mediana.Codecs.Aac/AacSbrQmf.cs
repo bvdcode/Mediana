@@ -97,43 +97,44 @@ namespace Mediana.Codecs.Aac
                 Modulate(input, current);
             }
             ReadOnlySpan<double> window = bands == 64 ? AacSbrTables.QmfWindow : HalfRateWindow;
-            ApplySynthesisWindow(MemoryMarshal.Cast<double, Vector<double>>(history),
-                MemoryMarshal.Cast<double, Vector<double>>(window), MemoryMarshal.Cast<double, Vector<double>>(output));
+            ApplySynthesisWindow(history, window, output);
         }
 
-        private void ApplySynthesisWindow(ReadOnlySpan<Vector<double>> samples, ReadOnlySpan<Vector<double>> weights,
-            Span<Vector<double>> destination)
+        private void ApplySynthesisWindow(ReadOnlySpan<double> history, ReadOnlySpan<double> window, Span<double> destination)
         {
-            int stride = destination.Length;
-            int head = synthesisHead;
-            int Offset(int delta)
+            nuint stride = (nuint)destination.Length;
+            nuint head = (nuint)synthesisHead * stride;
+            ref double samples = ref MemoryMarshal.GetReference(history);
+            ref double weights = ref MemoryMarshal.GetReference(window);
+            ref double output = ref MemoryMarshal.GetReference(destination);
+
+            // A 32- or 64-band row holds complete groups of four vectors.
+            for (nuint i = 0; i < stride; i += 16)
             {
-                int row = head + delta;
-                return (row >= SynthesisRows ? row - SynthesisRows : row) * stride;
-            }
-            int row0 = Offset(0);
-            int row3 = Offset(3);
-            int row4 = Offset(4);
-            int row7 = Offset(7);
-            int row8 = Offset(8);
-            int row11 = Offset(11);
-            int row12 = Offset(12);
-            int row15 = Offset(15);
-            int row16 = Offset(16);
-            int row19 = Offset(19);
-            for (int i = 0; i < stride; i++)
-            {
-                Vector<double> sum = samples[row0 + i] * weights[i];
-                sum += samples[row3 + i] * weights[stride + i];
-                sum += samples[row4 + i] * weights[2 * stride + i];
-                sum += samples[row7 + i] * weights[3 * stride + i];
-                sum += samples[row8 + i] * weights[4 * stride + i];
-                sum += samples[row11 + i] * weights[5 * stride + i];
-                sum += samples[row12 + i] * weights[6 * stride + i];
-                sum += samples[row15 + i] * weights[7 * stride + i];
-                sum += samples[row16 + i] * weights[8 * stride + i];
-                sum += samples[row19 + i] * weights[9 * stride + i];
-                destination[i] = sum * (1.0 / 32768);
+                nuint row = head + i;
+                nuint coefficient = i;
+                Vector256<double> a = Vector256.LoadUnsafe(ref samples, row) * Vector256.LoadUnsafe(ref weights, coefficient);
+                Vector256<double> b = Vector256.LoadUnsafe(ref samples, row + 4) * Vector256.LoadUnsafe(ref weights, coefficient + 4);
+                Vector256<double> c = Vector256.LoadUnsafe(ref samples, row + 8) * Vector256.LoadUnsafe(ref weights, coefficient + 8);
+                Vector256<double> d = Vector256.LoadUnsafe(ref samples, row + 12) * Vector256.LoadUnsafe(ref weights, coefficient + 12);
+                // Successive taps select history rows 0, 3, 4, 7, ..., 16, 19 relative to the head.
+                for (int tap = 1; tap < SynthesisRows / 2; tap++)
+                {
+                    row += (tap & 1) == 0 ? stride : 3 * stride;
+                    if (row >= (nuint)history.Length)
+                    {
+                        row -= (nuint)history.Length;
+                    }
+                    coefficient += stride;
+                    a += Vector256.LoadUnsafe(ref samples, row) * Vector256.LoadUnsafe(ref weights, coefficient);
+                    b += Vector256.LoadUnsafe(ref samples, row + 4) * Vector256.LoadUnsafe(ref weights, coefficient + 4);
+                    c += Vector256.LoadUnsafe(ref samples, row + 8) * Vector256.LoadUnsafe(ref weights, coefficient + 8);
+                    d += Vector256.LoadUnsafe(ref samples, row + 12) * Vector256.LoadUnsafe(ref weights, coefficient + 12);
+                }
+                (a * (1.0 / 32768)).StoreUnsafe(ref output, i);
+                (b * (1.0 / 32768)).StoreUnsafe(ref output, i + 4);
+                (c * (1.0 / 32768)).StoreUnsafe(ref output, i + 8);
+                (d * (1.0 / 32768)).StoreUnsafe(ref output, i + 12);
             }
         }
 

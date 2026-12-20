@@ -50,7 +50,10 @@ namespace Mediana.Tests
                 Complex[] fastBands = new Complex[32];
                 Complex[] directBands = new Complex[32];
                 Complex[] synthesisInput = new Complex[64];
-                double[] fastPcm = new double[synthesisBands];
+                double[] guarded = new double[synthesisBands + 2];
+                guarded[0] = double.MinValue;
+                guarded[^1] = double.MaxValue;
+                Span<double> fastPcm = guarded.AsSpan(1, synthesisBands);
                 double[] directPcm = new double[64];
                 for (int slot = 0; slot < 96; slot++)
                 {
@@ -70,6 +73,8 @@ namespace Mediana.Tests
                             random.NextDouble() * 65536 - 32768);
                     }
                     fast.Synthesize(synthesisInput.AsSpan(0, synthesisBands), fastPcm);
+                    Assert.Equal(double.MinValue, guarded[0]);
+                    Assert.Equal(double.MaxValue, guarded[^1]);
                     direct.Synthesize(synthesisInput, directPcm);
                     // Single-rate synthesis keeps the even samples of a full-rate bank with silent upper bands.
                     int stride = directPcm.Length / fastPcm.Length;
