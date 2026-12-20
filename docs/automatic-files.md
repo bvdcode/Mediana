@@ -38,15 +38,14 @@ identifier rejects the entire registration and leaves the builder unchanged.
 using Mediana;
 
 await using FileStream input = File.OpenRead("movie.mkv");
-MediaInfo info = await MediaFile.ProbeAsync(input);
-foreach (var stream in info.Streams)
-{
-    Console.WriteLine($"{stream.StreamIndex} {stream.Kind} {stream.CodecId}");
-}
+const long budget = 128L * 1024 * 1024;
+MediaInfo info = await MediaFile.ProbeAsync(input, new MediaOpenOptions { BufferBudgetBytes = budget });
+Console.WriteLine(info.PrimaryVideoStream?.CodecId);
+Console.WriteLine(info.PrimaryAudioStream?.CodecId);
 
 await using FileStream frame = File.Create("preview.webp");
-await MediaFile.ExtractFrameAsync(input, frame, TimeSpan.FromSeconds(1),
-    new() { Format = MediaFrameFormat.Webp, MaximumWidth = 640, Quality = 82 });
+VisualExportResult preview = await MediaFile.ExtractFrameAsync(input, frame, TimeSpan.FromSeconds(1),
+    new() { BufferBudgetBytes = budget, Format = MediaFrameFormat.Webp, MaximumWidth = 640, Quality = 82 });
 ```
 
 The input signature chooses the reader. `MediaInfo` remains valid after closing the
@@ -54,6 +53,26 @@ input. For an image or a document, inspect `info.Image` and `info.Metadata`.
 The frame API also accepts a still image, animation time or zero-based document
 `PageIndex`. PNG is the default. JPEG and lossy WebP accept a quality setting.
 WebP without a quality setting is lossless. Width and height are upper bounds.
+
+Probe, frame extraction and HLS can run independently. Each takes its own
+`BufferBudgetBytes` limit. The read cache (512 KiB), inspection and processing
+share one media buffer budget per operation. Exceeding it throws
+`MediaMemoryLimitException`. The limit excludes caller streams, managed metadata,
+runtime overhead and temporary file storage.
+
+The primary tracks are the first video and audio tracks in container order.
+Embedded covers and attachments do not supply a video track. Use `info.Streams`
+to inspect the other tracks. Set `MediaFrameOptions.StreamIndex` to select a
+specific video track. The result reports the source `StreamIndex` and `FirstTimestamp`.
+HLS reports the selected input tracks as `VideoStream` and `AudioStream`.
+
+For MP4, the automatic APIs use movie time including an initial empty edit.
+`info.Container.StreamInfo[index].PresentationRange` gives the declared visible
+interval when available. If the edits cannot be represented on a linear timeline,
+inspection preserves native track metadata and reports `PresentationRestriction`.
+Frame extraction and HLS planning report unsupported operations separately.
+For example, HLS can copy compatible AVC packets even when decoding those
+pictures for a preview would require an unsupported codec feature.
 
 ## Convert a file
 
@@ -70,8 +89,8 @@ MediaConversionResult result = await MediaFile.ConvertAsync(input, movie,
     });
 ```
 
-Each operation selects the first track of each requested kind in container order.
-Choose zero-based `VideoStreamIndex` or `AudioStreamIndex` to override this.
+Choose zero-based `VideoStreamIndex` or `AudioStreamIndex` to override the
+primary tracks for conversion or HLS.
 Use `IncludeAudio = false` for silent video. The output formats are MP4,
 MPEG-TS, audio-only M4A, MP3 and signed PCM16 WAVE. WAVE preserves the
 sample rate and channel layout. `CopiedVideo` and `CopiedAudio` are true for
