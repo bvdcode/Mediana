@@ -11,12 +11,18 @@ namespace Mediana
     /// position without moving it. Forward-only input is consumed once into a temporary file.</summary>
     public static partial class MediaFile
     {
-        public static async ValueTask<MediaInfo> ProbeAsync(Stream input, CancellationToken cancellationToken = default,
-            Action<string>? warningHandler = null)
+        public static ValueTask<MediaInfo> ProbeAsync(Stream input, CancellationToken cancellationToken = default,
+            Action<string>? warningHandler = null) => ProbeAsync(input, new MediaOpenOptions(), cancellationToken, warningHandler);
+
+        /// <summary>Inspects the input with one buffer budget for read-ahead, recognition and metadata parsing.</summary>
+        public static async ValueTask<MediaInfo> ProbeAsync(Stream input, MediaOpenOptions options,
+            CancellationToken cancellationToken = default, Action<string>? warningHandler = null)
         {
-            await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken).ConfigureAwait(false);
+            ArgumentNullException.ThrowIfNull(options);
+            options.Validate();
+            await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken, options.BufferBudgetBytes).ConfigureAwait(false);
             MediaEngine engine = MediaCatalog.Probe(warningHandler);
-            return await engine.ProbeAsync(file.Source, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await engine.ProbeCoreAsync(file.Source, file.Allocator, options, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Writes one frame or zero-based document page. The dimensions bound the displayed image.</summary>
@@ -45,7 +51,7 @@ namespace Mediana
                     Request = new() { PageIndex = options.PageIndex, Time = new MediaTimestamp(time.Ticks, TimeBase.TimeSpanTicks) }
                 }
             };
-            await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken).ConfigureAwait(false);
+            await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken, options.BufferBudgetBytes).ConfigureAwait(false);
             MediaEngine engine = MediaCatalog.Preview(options.WarningHandler);
             return await engine.ExportPreviewAsync(file.Source, destination, encoder, file.Allocator, export, cancellationToken)
                 .ConfigureAwait(false);

@@ -15,7 +15,6 @@ namespace Mediana
         {
             options ??= new();
             options.Validate();
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.BufferBudgetBytes);
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(options.SegmentDuration, TimeSpan.Zero, nameof(options.SegmentDuration));
             if (options.MaximumSegmentDuration <= TimeSpan.Zero || options.MaximumSegmentBytes <= 0)
             {

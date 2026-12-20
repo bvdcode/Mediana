@@ -5,6 +5,8 @@ namespace Mediana
 {
     public record MediaFrameOptions
     {
+        /// <summary>Maximum live media buffer capacity for this operation, including the input cache.</summary>
+        public long BufferBudgetBytes { get; init; } = long.MaxValue;
         public MediaFrameFormat Format { get; init; }
         public int MaximumWidth { get; init; } = int.MaxValue;
         public int MaximumHeight { get; init; } = int.MaxValue;
