@@ -13,9 +13,11 @@ namespace Mediana.Codecs.Aac
         private const int FourierOffset = OutputOffset + 1024 * sizeof(double);
         private readonly WritableMediaBuffer storage;
         private readonly int[] elementTags;
+        private readonly bool startsAtOrigin;
 
-        public AacDecoderWorkspace(MediaBufferAllocator allocator, AacChannelLayout layout)
+        public AacDecoderWorkspace(MediaBufferAllocator allocator, AacChannelLayout layout, bool startsAtOrigin = true)
         {
+            this.startsAtOrigin = startsAtOrigin;
             Layout = layout;
             Channels = new AacChannelState[layout.ChannelCount];
             elementTags = new int[layout.Elements.Length];
@@ -71,7 +73,7 @@ namespace Mediana.Codecs.Aac
                 SbrElements = new AacSbrElement?[Layout.Elements.Length];
                 SbrChannels = new AacSbrChannelState?[Channels.Length];
             }
-            return SbrElements[index] ??= new AacSbrElement(Layout.Elements[index] == 1 ? 2 : 1, sampleRate);
+            return SbrElements[index] ??= new AacSbrElement(Layout.Elements[index] == 1 ? 2 : 1, sampleRate, startsAtOrigin);
         }
 
         public void Dispose()

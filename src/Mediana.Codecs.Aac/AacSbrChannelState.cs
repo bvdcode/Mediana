@@ -53,22 +53,30 @@ namespace Mediana.Codecs.Aac
                 cancellationToken.ThrowIfCancellationRequested();
                 qmf.Analyze(core.Slice(slot * 32, 32), low.Slice((slot + 8) * 32, 32));
             }
-            AacSbrHighFrequency.Generate(low, high, data, element.Tables, patches, chirp, previousFiltering);
-            AacSbrHeader header = element.Header ?? throw new InvalidOperationException("The SBR header is missing.");
-            adjustment.Process(high, data, header, element.Tables, patches, history[..HistoryLength], history[HistoryLength..], element.FrequencyReset);
+            int currentCrossover = 32;
+            int currentStop = 32;
+            if (element.Header is AacSbrHeader header)
+            {
+                AacSbrHighFrequency.Generate(low, high, data, element.Tables, patches, chirp, previousFiltering);
+                adjustment.Process(high, data, header, element.Tables, patches, history[..HistoryLength], history[HistoryLength..], element.FrequencyReset);
+                currentCrossover = element.Tables.CrossoverBand;
+                currentStop = element.Tables.StopBand;
+            }
+            AacPsData? stereo = stereoReconstruction && element.ParametricStereo?.Header is not null ? element.ParametricStereo : null;
             Span<Complex> localBands = stackalloc Complex[64];
             Span<double> samples = stackalloc double[64];
-            Span<Complex> psInput = stackalloc Complex[stereoReconstruction ? 38 * 64 : 0];
+            Span<Complex> psInput = stackalloc Complex[stereo is null ? 0 : 38 * 64];
+            int transition = data.Grid.Borders[0] * 2;
             for (int slot = 0; slot < 32; slot++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                int crossover = slot < data.Grid.Borders[0] * 2 ? previousCrossover : element.Tables.CrossoverBand;
-                int stop = slot < data.Grid.Borders[0] * 2 ? previousStop : element.Tables.StopBand;
-                Span<Complex> subbands = stereoReconstruction ? psInput.Slice(slot * 64, 64) : localBands;
+                int crossover = slot < transition ? previousCrossover : currentCrossover;
+                int stop = slot < transition ? previousStop : currentStop;
+                Span<Complex> subbands = stereo is null ? localBands : psInput.Slice(slot * 64, 64);
                 subbands[stop..].Clear();
                 low.Slice((slot + 2) * 32, crossover).CopyTo(subbands);
                 high.Slice((slot + 2) * 64 + crossover, stop - crossover).CopyTo(subbands[crossover..]);
-                if (stereoReconstruction)
+                if (stereo is not null)
                 {
                     continue;
                 }
@@ -77,20 +85,24 @@ namespace Mediana.Codecs.Aac
                 int length = bands * channelCount;
                 Span<float> destination = output.IsEmpty ? [] : output.Slice(slot * length, length);
                 AacPcmWriter.WriteChannel(samples[..bands], destination, channelIndex, channelCount);
+                if (stereoReconstruction)
+                {
+                    AacPcmWriter.WriteChannel(samples[..bands], destination, 1, channelCount);
+                }
             }
-            if (stereoReconstruction)
+            if (stereo is not null)
             {
                 psInput[(32 * 64)..].Clear();
                 for (int slot = 32; slot < 38; slot++)
                 {
                     low.Slice((slot + 2) * 32, 5).CopyTo(psInput.Slice(slot * 64, 5));
                 }
-                parametricStereo ??= new AacPsState(allocator, qmf.SynthesisBands);
-                parametricStereo.Process(psInput, element.ParametricStereo, element.HasParametricStereoData,
+                parametricStereo ??= new AacPsState(allocator, qmf, stereo);
+                parametricStereo.Process(psInput, stereo, element.HasParametricStereoData,
                     element.Tables.StopBand, qmf, output, cancellationToken);
             }
-            previousCrossover = element.Tables.CrossoverBand;
-            previousStop = element.Tables.StopBand;
+            previousCrossover = currentCrossover;
+            previousStop = currentStop;
             low.Slice(32 * 32, 8 * 32).CopyTo(low);
             high.Slice(32 * 64, 8 * 64).CopyTo(high);
         }

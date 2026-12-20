@@ -11,6 +11,35 @@ namespace Mediana.Tests
 {
     public class AacSbrQmfTests
     {
+        [Theory]
+        [InlineData(32)]
+        [InlineData(64)]
+        public void ASecondChannelContinuesTheExistingSynthesisHistory(int bands)
+        {
+            MediaBufferAllocator allocator = new(64 * 1024);
+            using AacSbrQmf left = new(allocator, bands);
+            Complex[] input = new Complex[bands];
+            double[] first = new double[bands];
+            double[] second = new double[bands];
+            for (int slot = 0; slot < 13; slot++)
+            {
+                input[slot] = new Complex(slot + 1, -slot);
+                left.Synthesize(input, first);
+            }
+            using AacSbrQmf right = left.ForkSynthesis(allocator);
+            Array.Clear(input);
+            bool overlap = false;
+            for (int slot = 0; slot < 10; slot++)
+            {
+                left.Synthesize(input, first);
+                right.Synthesize(input, second);
+                overlap |= first.AsSpan().ContainsAnyExcept(0.0);
+                Assert.Equal(first, second);
+            }
+            Assert.True(overlap);
+            Assert.All(first, sample => Assert.Equal(0, sample));
+        }
+
         [Fact]
         public void EveryAnalysisPhaseMatchesTheDirectMatrixAcrossTheFullFilterHistory()
         {

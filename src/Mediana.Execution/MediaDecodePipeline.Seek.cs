@@ -117,7 +117,17 @@ namespace Mediana.Execution
 
         private RandomAccessRecovery? InspectRestart(MediaPacket packet, CancellationToken cancellationToken, bool atOrigin)
         {
-            if (atOrigin && originRecovery.HasValue) { return originRecovery; }
+            if (atOrigin && randomAccessInspector is IRandomAccessOriginInspector origin)
+            {
+                if (!originInspected)
+                {
+                    InspectOrigin(origin, packet, cancellationToken);
+                }
+                if (originRecovery.HasValue)
+                {
+                    return originRecovery;
+                }
+            }
             if (randomAccessInspector is IRandomAccessRecoveryInspector recovery)
             {
                 return recovery.InspectRecovery(packet, cancellationToken);
@@ -143,6 +153,11 @@ namespace Mediana.Execution
             {
                 throw new InvalidDataException("The opening packet differs from its indexed stream.");
             }
+            InspectOrigin(origin, packet, cancellationToken);
+        }
+
+        private void InspectOrigin(IRandomAccessOriginInspector origin, MediaPacket packet, CancellationToken cancellationToken)
+        {
             RandomAccessRecovery? recovery = origin.InspectOrigin(packet, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             originRecovery = recovery;

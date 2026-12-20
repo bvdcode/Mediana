@@ -18,7 +18,7 @@ namespace Mediana.Codecs.Aac
         private int previousBands = 20;
         private int clock;
 
-        public AacPsState(MediaBufferAllocator allocator, int synthesisBands)
+        public AacPsState(MediaBufferAllocator allocator, AacSbrQmf left, AacPsData first)
         {
             storage = allocator.Allocate(ComplexSamples * 16 + (3 * AacPsMixing.MaximumBands + AacPsMixing.CoefficientCount) * sizeof(double));
             bool succeeded = false;
@@ -26,10 +26,14 @@ namespace Mediana.Codecs.Aac
             {
                 Span<Complex> state = MemoryMarshal.Cast<byte, Complex>(storage.Memory.Span[..(ComplexSamples * 16)]);
                 state.Slice(PhaseHistory, AacPsMixing.CoefficientCount).Fill(Complex.One);
-                state.Slice(Coefficients, 2 * AacPsMixing.MaximumBands).Fill(Complex.One);
-                MemoryMarshal.Cast<byte, double>(storage.Memory.Span[(ComplexSamples * 16)..]).Slice(3 * AacPsMixing.MaximumBands,
-                    2 * AacPsMixing.MaximumBands).Fill(1);
-                right = new AacSbrQmf(allocator, synthesisBands);
+                // An empty opening envelope holds the neutral mix. An explicit first envelope ramps up from zero.
+                if (first.TransmittedEnvelopeCount == 0)
+                {
+                    state.Slice(Coefficients, 2 * AacPsMixing.MaximumBands).Fill(Complex.One);
+                    MemoryMarshal.Cast<byte, double>(storage.Memory.Span[(ComplexSamples * 16)..]).Slice(3 * AacPsMixing.MaximumBands,
+                        2 * AacPsMixing.MaximumBands).Fill(1);
+                }
+                right = left.ForkSynthesis(allocator);
                 succeeded = true;
             }
             finally

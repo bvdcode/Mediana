@@ -38,6 +38,15 @@ namespace Mediana.Codecs.Aac
 
         public int SynthesisBands { get; }
 
+        public AacSbrQmf ForkSynthesis(MediaBufferAllocator allocator)
+        {
+            AacSbrQmf other = new(allocator, SynthesisBands);
+            int offset = AnalysisLength * sizeof(double);
+            storage.Span[offset..].CopyTo(other.storage.Span[offset..]);
+            other.synthesisHead = synthesisHead;
+            return other;
+        }
+
         public void Analyze(ReadOnlySpan<double> input, Span<Complex> output)
         {
             if (input.Length != 32 || output.Length != 32)

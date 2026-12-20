@@ -75,7 +75,7 @@ namespace Mediana.Tests
             using MediaPacket first = Packet(allocator, packets[0], 0);
             using MediaPacket truncated = Packet(allocator, packets[0][..^1], 0);
             using MediaPacket following = Packet(allocator, packets[1], 1);
-            using IMediaCodec<MediaPacket, AudioFrame> decoder = new AacDecoderFactory().Create(Stream(2, true), allocator);
+            using IMediaCodec<MediaPacket, AudioFrame> decoder = new AacDecoderFactory(MediaValidationMode.Strict).Create(Stream(2, true), allocator);
             long inputBytes = allocator.AllocatedBytes;
             Assert.Throws<InvalidDataException>(() => decoder.TrySend(truncated));
             Assert.Equal(inputBytes, allocator.AllocatedBytes);

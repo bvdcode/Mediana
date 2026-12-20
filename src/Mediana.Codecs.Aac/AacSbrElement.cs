@@ -5,8 +5,9 @@ using Mediana.Core;
 
 namespace Mediana.Codecs.Aac
 {
-    internal class AacSbrElement(int channelCount, int outputSampleRate)
+    internal class AacSbrElement(int channelCount, int outputSampleRate, bool startsAtOrigin = false)
     {
+        private bool reportedMissingHeader;
         public AacSbrHeader? Header { get; private set; }
         public AacSbrFrequencyTables Tables { get; } = new();
         public AacSbrPatches Patches { get; } = new();
@@ -29,6 +30,7 @@ namespace Mediana.Codecs.Aac
             if (header.Read(1) == 0)
             {
                 bits.Skip(bits.Remaining);
+                canStartFromOrigin = validationMode.AllowsRecovery();
                 return false;
             }
             AacSbrElement element = new(channelCount, outputSampleRate);
@@ -64,7 +66,20 @@ namespace Mediana.Codecs.Aac
                 }
                 Header = next;
             }
-            AacSbrHeader header = Header ?? throw new InvalidDataException("SBR decoding requires a header from the beginning of the stream.");
+            if (Header is not AacSbrHeader header)
+            {
+                if (!startsAtOrigin || !validationMode.AllowsRecovery())
+                {
+                    throw new InvalidDataException("SBR decoding requires a header from the beginning of the stream.");
+                }
+                bits.Skip(bits.Remaining);
+                if (!reportedMissingHeader)
+                {
+                    warningHandler?.Invoke("Using the AAC core at the output sample rate until the first SBR header.");
+                    reportedMissingHeader = true;
+                }
+                return;
+            }
             if (bits.Read(1) != 0)
             {
                 bits.Skip(Channels.Length == 2 ? 8 : 4);
