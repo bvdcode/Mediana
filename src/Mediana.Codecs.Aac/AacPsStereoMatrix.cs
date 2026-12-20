@@ -4,7 +4,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
@@ -14,9 +13,9 @@ namespace Mediana.Codecs.Aac
             Span<Complex> rightHybrid, ReadOnlySpan<sbyte> map, ReadOnlySpan<Complex> previous, ReadOnlySpan<Complex> target,
             double fraction)
         {
-            if (Avx.IsSupported)
+            if (Vector128.IsHardwareAccelerated)
             {
-                ApplyAvx(MemoryMarshal.Cast<Complex, Vector128<double>>(mono), MemoryMarshal.Cast<Complex, Vector128<double>>(diffuse),
+                ApplyPairs(MemoryMarshal.Cast<Complex, Vector128<double>>(mono), MemoryMarshal.Cast<Complex, Vector128<double>>(diffuse),
                     MemoryMarshal.Cast<Complex, Vector128<double>>(leftHybrid), MemoryMarshal.Cast<Complex, Vector128<double>>(rightHybrid),
                     map, MemoryMarshal.Cast<Complex, Vector128<double>>(previous), MemoryMarshal.Cast<Complex, Vector128<double>>(target), fraction);
                 return;
@@ -47,7 +46,7 @@ namespace Mediana.Codecs.Aac
             return conjugate ? Complex.Conjugate(value) : value;
         }
 
-        private static void ApplyAvx(ReadOnlySpan<Vector128<double>> mono, ReadOnlySpan<Vector128<double>> diffuse,
+        private static void ApplyPairs(ReadOnlySpan<Vector128<double>> mono, ReadOnlySpan<Vector128<double>> diffuse,
             Span<Vector128<double>> left, Span<Vector128<double>> right, ReadOnlySpan<sbyte> map,
             ReadOnlySpan<Vector128<double>> previous, ReadOnlySpan<Vector128<double>> target, double fraction)
         {
@@ -68,7 +67,7 @@ namespace Mediana.Codecs.Aac
                 {
                     Vector256<double> signal = Vector256.Create(mono[band], mono[band]);
                     Vector256<double> echo = Vector256.Create(diffuse[band], diffuse[band]);
-                    Vector256<double> stereo = AacFourier.RotateAvx(signal, direct) + AacFourier.RotateAvx(echo, ambient);
+                    Vector256<double> stereo = AacComplex.Multiply(signal, direct) + AacComplex.Multiply(echo, ambient);
                     left[band] = stereo.GetLower();
                     right[band] = stereo.GetUpper();
                     band++;

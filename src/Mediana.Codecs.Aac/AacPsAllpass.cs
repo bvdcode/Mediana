@@ -4,7 +4,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
@@ -52,7 +51,7 @@ namespace Mediana.Codecs.Aac
             Span<Complex> first = state.Slice((InputDelay + clock % FirstDelay) * Bands, Bands);
             Span<Complex> second = state.Slice((InputDelay + FirstDelay + clock % SecondDelay) * Bands, Bands);
             Span<Complex> third = state.Slice((InputDelay + FirstDelay + SecondDelay + clock % ThirdDelay) * Bands, Bands);
-            if (Avx.IsSupported)
+            if (Vector128.IsHardwareAccelerated)
             {
                 ProcessPairs(input, output, delay, first, second, third);
                 return;
@@ -89,7 +88,7 @@ namespace Mediana.Codecs.Aac
             int pairs = history.Length;
             for (int i = 0; i < pairs; i++)
             {
-                Vector256<double> sample = AacFourier.RotateAvx(history[i], phase[i]);
+                Vector256<double> sample = AacComplex.Multiply(history[i], phase[i]);
                 history[i] = source[i];
                 sample = FilterPair(sample, ref link1[i], phase[pairs + i], gain[i]);
                 sample = FilterPair(sample, ref link2[i], phase[2 * pairs + i], gain[pairs + i]);
@@ -100,7 +99,7 @@ namespace Mediana.Codecs.Aac
         private static Vector256<double> FilterPair(Vector256<double> sample, ref Vector256<double> state,
             Vector256<double> rotation, Vector256<double> gain)
         {
-            Vector256<double> next = AacFourier.RotateAvx(state, rotation) - sample * gain;
+            Vector256<double> next = AacComplex.Multiply(state, rotation) - sample * gain;
             state = sample + next * gain;
             return next;
         }

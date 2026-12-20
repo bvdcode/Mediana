@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
-using System.Runtime.Intrinsics.X86;
+using System.Runtime.Intrinsics;
 
 namespace Mediana.Codecs.Aac
 {
@@ -49,7 +49,7 @@ namespace Mediana.Codecs.Aac
                     band += width - 1;
                     continue;
                 }
-                if (Avx.IsSupported && band + 1 < tables.Noise[noiseBand + 1] && patches.SourceBands[band + 1] == source + 1)
+                if (Vector128.IsHardwareAccelerated && band + 1 < tables.Noise[noiseBand + 1] && patches.SourceBands[band + 1] == source + 1)
                 {
                     uint pairMask = 3u << source;
                     if ((predicted & pairMask) != pairMask)

@@ -20,7 +20,7 @@ namespace Mediana.Codecs.Aac
             ReadOnlySpan<Vector256<double>> source = MemoryMarshal.Cast<double, Vector256<double>>(input);
             for (int index = 0; index < source.Length; index++)
             {
-                samples[source.Length - 1 - index] = Avx2.Permute4x64(source[index], 0b00011011) * 32768;
+                samples[source.Length - 1 - index] = AacVector.Reverse(source[index]) * 32768;
             }
             Span<Complex> work = stackalloc Complex[64];
             Span<Vector256<double>> target = MemoryMarshal.Cast<Complex, Vector256<double>>(work);
@@ -45,7 +45,7 @@ namespace Mediana.Codecs.Aac
             ReadOnlySpan<Vector256<double>> post = MemoryMarshal.Cast<Complex, Vector256<double>>(AnalysisPostRotation);
             for (int index = 0; index < result.Length; index++)
             {
-                result[index] = AacFourier.RotateAvx(target[index] ^ Conjugation, post[index]);
+                result[index] = AacComplex.Multiply(target[index] ^ Conjugation, post[index]);
             }
         }
 
@@ -64,9 +64,9 @@ namespace Mediana.Codecs.Aac
         private static void RotateAndStore(Span<Vector256<double>> target, ReadOnlySpan<Vector256<double>> rotations,
             ReadOnlySpan<int> reversed, int pair, Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d)
         {
-            AacFourier.ButterflyAvx(a * rotations[pair], b * rotations[pair + 16], c * rotations[pair + 8], d * rotations[pair + 24],
+            AacFourier.ButterflyPair(a * rotations[pair], b * rotations[pair + 16], c * rotations[pair + 8], d * rotations[pair + 24],
                 out a, out b, out c, out d);
-            AacFourier.StorePairAvx(target, reversed, 2 * pair, a, b, c, d);
+            AacFourier.StorePair(target, reversed, 2 * pair, a, b, c, d);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -83,24 +83,24 @@ namespace Mediana.Codecs.Aac
             for (int pair = 0; pair < half / 2; pair++)
             {
                 int mirror = half - 1 - pair;
-                Vector256<double> low = AacFourier.RotateAvx(bands[pair], pre[pair]);
-                Vector256<double> high = AacFourier.RotateAvx(bands[pair + half], pre[pair + half]);
-                Vector256<double> lowMirror = AacFourier.RotateAvx(bands[mirror], pre[mirror]);
-                Vector256<double> highMirror = AacFourier.RotateAvx(bands[mirror + half], pre[mirror + half]);
+                Vector256<double> low = AacComplex.Multiply(bands[pair], pre[pair]);
+                Vector256<double> high = AacComplex.Multiply(bands[pair + half], pre[pair + half]);
+                Vector256<double> lowMirror = AacComplex.Multiply(bands[mirror], pre[mirror]);
+                Vector256<double> highMirror = AacComplex.Multiply(bands[mirror + half], pre[mirror + half]);
                 Vector256<double> a = Avx.Permute2x128(low, lowMirror, 0x20) ^ Conjugation;
                 Vector256<double> b = Avx.Permute2x128(highMirror, high, 0x31);
                 Vector256<double> c = Avx.Permute2x128(high, highMirror, 0x20) ^ Conjugation;
                 Vector256<double> d = Avx.Permute2x128(lowMirror, low, 0x31);
-                AacFourier.ButterflyAvx(a, b, c, d, out a, out b, out c, out d);
-                AacFourier.StorePairAvx(values, reversed[pair] / 2, reversed[mirror] / 2, a, b, c, d);
+                AacFourier.ButterflyPair(a, b, c, d, out a, out b, out c, out d);
+                AacFourier.StorePair(values, reversed[pair] / 2, reversed[mirror] / 2, a, b, c, d);
             }
             AacFourier.TransformRemainingStages(work, synthesisPlan.Rotations, default);
             ReadOnlySpan<Vector256<double>> post = MemoryMarshal.Cast<Complex, Vector256<double>>(synthesisPostRotation);
             Span<Vector256<double>> result = MemoryMarshal.Cast<double, Vector256<double>>(history);
             for (int index = 0; index < values.Length; index += 2)
             {
-                Vector256<double> first = AacFourier.RotateAvx(values[index], post[index]);
-                Vector256<double> second = AacFourier.RotateAvx(values[index + 1], post[index + 1]);
+                Vector256<double> first = AacComplex.Multiply(values[index], post[index]);
+                Vector256<double> second = AacComplex.Multiply(values[index + 1], post[index + 1]);
                 result[index / 2] = Avx2.Permute4x64(Avx.UnpackLow(first, second), 0xd8) * (1.0 / 32);
                 result[half + index / 2] = Avx2.Permute4x64(Avx.UnpackHigh(first, second), 0xd8) * (1.0 / 32);
             }

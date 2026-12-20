@@ -4,7 +4,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
@@ -25,7 +24,7 @@ namespace Mediana.Codecs.Aac
             for (int slot = start; slot < end; slot++)
             {
                 Vector256<double> current = input[slot * LowPairs];
-                output[slot * HighPairs] = current + AacFourier.RotateAvx(previous, a) + AacFourier.RotateAvx(older, b);
+                output[slot * HighPairs] = current + AacComplex.Multiply(previous, a) + AacComplex.Multiply(older, b);
                 older = previous;
                 previous = current;
             }
@@ -42,17 +41,17 @@ namespace Mediana.Codecs.Aac
             Vector256<double> conjugate = Vector256.Create(0.0, -0.0, 0.0, -0.0);
             Vector256<double> older = samples[0];
             Vector256<double> previous = samples[LowPairs];
-            Vector256<double> product = AacFourier.RotateAvx(previous, older ^ conjugate);
+            Vector256<double> product = AacComplex.Multiply(previous, older ^ conjugate);
             Vector256<double> energy = Energy(older);
             for (int slot = 2; slot < 40; slot++)
             {
                 Vector256<double> current = samples[slot * LowPairs];
                 r12 += product;
                 r22 += energy;
-                product = AacFourier.RotateAvx(current, previous ^ conjugate);
+                product = AacComplex.Multiply(current, previous ^ conjugate);
                 energy = Energy(previous);
                 r01 += product;
-                r02 += AacFourier.RotateAvx(current, older ^ conjugate);
+                r02 += AacComplex.Multiply(current, older ^ conjugate);
                 r11 += energy;
                 older = previous;
                 previous = current;
@@ -64,7 +63,7 @@ namespace Mediana.Codecs.Aac
         private static Vector256<double> Energy(Vector256<double> sample)
         {
             Vector256<double> squares = sample * sample;
-            return squares + Avx.Permute(squares, 0b0101);
+            return squares + AacVector.SwapComponents(squares);
         }
     }
 }
