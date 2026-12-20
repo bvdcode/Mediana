@@ -44,6 +44,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| AAC block padding, delayed SBR headers and APEv2 trailers | ManagedCodecs 0.19.0, FFmpeg 6.1.1 and earlier Mediana | [64 distinct inputs, 30 seeks, waveform checks and Native AOT timing](results/2026-12-20-aac-coverage/README.md) |
 | AAC spectral decoding and SIMD transforms | ManagedCodecs 0.19.0 and earlier Mediana | [JIT and Native AOT on 22 timed files and 24 waveform checks](results/2026-12-20-aac-simd/README.md) |
 | AAC analysis and synthesis by core | ManagedCodecs 0.19.0 and earlier Mediana | [JIT and Native AOT on 19 timed files and 21 waveform checks](results/2026-12-19-aac-filterbank/README.md) |
 | AAC synthesis and stereo on 128-bit SIMD | ManagedCodecs 0.19.0 and earlier Mediana | [Native AOT and JIT on 15 timed inputs, vector dispatch and output checks](results/2026-12-19-aac-portable/README.md) |
