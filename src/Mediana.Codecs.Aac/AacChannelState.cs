@@ -14,7 +14,7 @@ namespace Mediana.Codecs.Aac
         private const int OverlapOffset = SpectrumOffset + 1024 * sizeof(double);
         private readonly WritableMediaBuffer storage = allocator.Allocate(OverlapOffset + 1024 * sizeof(double));
 
-        public AacWindowInfo Info { get; set; } = null!;
+        public AacWindowInfo Info { get; set; }
         public bool HasZeroSpectrum { get; set; }
         public int PreviousShape { get; set; }
         public List<AacTnsFilter> TnsFilters { get; } = [];

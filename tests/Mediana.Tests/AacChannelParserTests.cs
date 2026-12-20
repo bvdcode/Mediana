@@ -9,6 +9,25 @@ namespace Mediana.Tests
     public class AacChannelParserTests
     {
         [Fact]
+        public void EveryShortWindowGroupingRoundTripsThroughTheEncoder()
+        {
+            int[] offsets = new int[8 * 15 + 1];
+            for (int grouping = 0; grouping < 128; grouping++)
+            {
+                byte[] data = new AacTestBitWriter().Write(0, 1).Write(2, 2).Write(1, 1)
+                    .Write(14, 4).Write(grouping, 7).Write(1, 1).ToArray();
+                AacBitReader bits = new(data);
+                AacWindowInfo info = AacWindowInfo.Read(ref bits, 4);
+                Assert.Equal(2, info.Sequence);
+                Assert.Equal(1, info.Shape);
+                Assert.Equal(14, info.MaxBands);
+                Assert.Equal(1, bits.Read(1));
+                AacEncodingWindow encoded = new(4, info.Sequence, info.Shape, info.Groups, offsets);
+                Assert.Equal(grouping, encoded.Grouping);
+            }
+        }
+
+        [Fact]
         public void LongChannelKeepsScaleAndSpectrumSeparateFromOverlap()
         {
             byte[] data = Header(1).Write(1, 4).Write(1, 5).Write(0, 1).Write(0, 3)

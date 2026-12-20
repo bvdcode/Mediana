@@ -123,7 +123,8 @@ namespace Mediana.Codecs.Aac
             AacWindowInfo? info = null;
             if (commonWindow)
             {
-                info = AacWindowInfo.Read(ref bits, frequencyIndex);
+                AacWindowInfo window = AacWindowInfo.Read(ref bits, frequencyIndex);
+                info = window;
                 maskMode = bits.Read(2);
                 if (maskMode == 3)
                 {
@@ -131,9 +132,9 @@ namespace Mediana.Codecs.Aac
                 }
                 if (maskMode == 1)
                 {
-                    for (int group = 0; group < info.Groups.Length; group++)
+                    for (int group = 0; group < window.Groups.Length; group++)
                     {
-                        for (int band = 0; band < info.MaxBands; band++)
+                        for (int band = 0; band < window.MaxBands; band++)
                         {
                             mask[group * 64 + band] = (byte)bits.Read(1);
                         }

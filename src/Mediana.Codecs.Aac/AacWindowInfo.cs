@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
+
 namespace Mediana.Codecs.Aac
 {
-    internal class AacWindowInfo(int frequencyIndex, int sequence, int shape, int maxBands, int[] groups)
+    internal readonly struct AacWindowInfo(int frequencyIndex, int sequence, int shape, int maxBands, int[] groups)
     {
-        private static readonly int[] singleWindow = [1];
+        private static readonly int[] SingleWindow = [1];
 
         public int FrequencyIndex { get; } = frequencyIndex;
         public int Sequence { get; } = sequence;
@@ -18,41 +20,30 @@ namespace Mediana.Codecs.Aac
 
         public static AacWindowInfo Read(ref AacBitReader bits, int frequencyIndex)
         {
-            if (bits.Read(1) != 0)
+            int header = bits.Read(4);
+            if ((header & 8) != 0)
             {
                 throw new InvalidDataException("The AAC reserved ICS bit must be zero.");
             }
-            int sequence = bits.Read(2);
-            int shape = bits.Read(1);
+            int sequence = header >> 1;
+            int shape = header & 1;
             int maxBands;
             int[] groups;
             if (sequence == 2)
             {
-                maxBands = bits.Read(4);
-                Span<int> lengths = stackalloc int[8];
-                int group = 0;
-                lengths[group] = 1;
-                for (int index = 0; index < 7; index++)
-                {
-                    if (bits.Read(1) != 0)
-                    {
-                        lengths[group]++;
-                    }
-                    else
-                    {
-                        lengths[++group] = 1;
-                    }
-                }
-                groups = lengths[..(group + 1)].ToArray();
+                int fields = bits.Read(11);
+                maxBands = fields >> 7;
+                groups = ReadGroups(fields & 127);
             }
             else
             {
-                maxBands = bits.Read(6);
-                if (bits.Read(1) != 0)
+                int fields = bits.Read(7);
+                maxBands = fields >> 1;
+                if ((fields & 1) != 0)
                 {
                     throw new InvalidDataException("Prediction data is not permitted in an AAC-LC ICS.");
                 }
-                groups = singleWindow;
+                groups = SingleWindow;
             }
             AacWindowInfo result = new(frequencyIndex, sequence, shape, maxBands, groups);
             if (maxBands >= result.Bands.Length)
@@ -60,6 +51,22 @@ namespace Mediana.Codecs.Aac
                 throw new InvalidDataException("The AAC active bands exceed the sampling frequency band table.");
             }
             return result;
+        }
+
+        private static int[] ReadGroups(int grouping)
+        {
+            int[] lengths = new int[8 - BitOperations.PopCount((uint)grouping)];
+            int group = 0;
+            lengths[0] = 1;
+            for (int mask = 64; mask != 0; mask >>= 1)
+            {
+                if ((grouping & mask) == 0)
+                {
+                    group++;
+                }
+                lengths[group]++;
+            }
+            return lengths;
         }
     }
 }
