@@ -4,6 +4,7 @@
 using Mediana.Containers.Id3;
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
@@ -154,10 +155,10 @@ namespace Mediana.Containers.Adts
             }
             if (count == 0) { return false; }
             await source.ReadExactlyAsync(scratch.Memory.Slice(count, AdtsFrameHeader.ByteLength - count), token).ConfigureAwait(false);
-            if (Id3v1Metadata.HasSignature(scratch.Memory.Span))
+            if (AdtsMetadata.HasTrailerPrefix(scratch.Span))
             {
-                Id3v1Metadata trailer = await AdtsMetadata.ReadTrailerAsync(source, scratch.Memory[..AdtsFrameHeader.ByteLength],
-                    allocator, metadataLimits.MaximumBytes, token).ConfigureAwait(false);
+                IEnumerable<MediaTag> trailer = await AdtsMetadata.ReadTrailerAsync(source,
+                    scratch.Memory[..AdtsFrameHeader.ByteLength], position, allocator, metadataLimits, token).ConfigureAwait(false);
                 Info = new("adts", tags: AdtsMetadata.Tags(leadingTag, trailer));
                 return false;
             }

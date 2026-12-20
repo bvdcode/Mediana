@@ -4,6 +4,7 @@
 using Mediana.Containers.Id3;
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Formats;
 using Mediana.Formats.Audio;
@@ -39,7 +40,7 @@ namespace Mediana.Containers.Adts
 
         private AdtsIndexedReader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
             AdtsFrameHeader first, List<AdtsFrameLocation> locations, AdtsPacketFraming framing,
-            Id3Tag? leadingTag, Id3v1Metadata? trailer, long payload, long blockCount,
+            Id3Tag? leadingTag, IEnumerable<MediaTag>? trailer, long payload, long blockCount,
             Dictionary<int, (long Offset, int Length)>? timedTags)
         {
             this.source = source;
@@ -112,7 +113,7 @@ namespace Mediana.Containers.Adts
             long blocks = 0;
             long payload = 0;
             bool raw = options.PacketFraming == AdtsPacketFraming.RawAccessUnit;
-            Id3v1Metadata? trailer = null;
+            IEnumerable<MediaTag>? trailer = null;
             AdtsFrameHeader first = AdtsFrameHeader.Read(scratch.Span);
             AdtsFrameHeader header = first;
             while (true)
@@ -138,11 +139,11 @@ namespace Mediana.Containers.Adts
                     throw new InvalidDataException("The final ADTS header is truncated.");
                 }
                 await source.ReadExactlyAtAsync(position, scratch, token).ConfigureAwait(false);
-                if (length - position == Id3v1Metadata.EncodedBytes && Id3v1Metadata.HasSignature(scratch.Span))
+                if (AdtsMetadata.HasTrailerPrefix(scratch.Span))
                 {
                     await using RandomAccessCursorByteSource cursor = new(source, position + AdtsFrameHeader.ByteLength, leaveOpen: true);
-                    trailer = await AdtsMetadata.ReadTrailerAsync(cursor, scratch, allocator,
-                        metadataLimits.MaximumBytes, token).ConfigureAwait(false);
+                    trailer = await AdtsMetadata.ReadTrailerAsync(cursor, scratch, position, allocator,
+                        metadataLimits, token).ConfigureAwait(false);
                     break;
                 }
                 if (Id3TagHeader.HasSignature(scratch.Span))

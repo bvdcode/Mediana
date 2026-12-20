@@ -13,9 +13,14 @@ using AudioFrame? frame = await session.ReadFrameAsync();
 ```
 
 Both readers accept consecutive leading ID3v2.3 and ID3v2.4 tags. Text and cover
-art are available through the common container metadata and picture APIs. A
-terminal 128-byte ID3v1 tag appears at open for indexed sources and at EOF
-for forward readers. Tags do not count toward packet sizes or audio time.
+art are available through the common container metadata and picture APIs.
+After the last frame, the readers accept an APEv2 tag with matching header
+and footer, a 128-byte ID3v1 tag, or both in that order. Trailer metadata
+appears at open for indexed sources and at EOF for forward readers. APEv2
+text and locators retain their keys and ordered UTF-8 values in the
+`apev2` namespace. Locators are never fetched. The reader skips binary
+items in bounded chunks. Tags do not count toward packet sizes or audio time.
+
 ID3v2 tags between frames accompany the following audio packet. Retrieve
 them with `packet.TryGetSideData(TimedId3.SideDataKind, out var tags)`
 from either packet framing. `tags.Data` contains the original, consecutive
@@ -24,8 +29,9 @@ bytes. Timed tags do not replace the opening text or pictures. A timed tag
 requires a following frame.
 
 `AdtsReaderOptions` applies the byte budget across leading, interleaved
-and trailing tags and the frame and picture budgets across all ID3v2 tags.
-The text budget applies per text field.
+and trailing tags. ID3v2 frames and APEv2 items share the frame budget.
+The picture budget covers ID3v2 pictures. The text budget applies per
+text field, including all values of a single APEv2 item.
 
 After leading tags, sequential opening reads seven header bytes. For complete random-access
 sources, the factory selects `AdtsIndexedReader`, which reads each seven-byte header
