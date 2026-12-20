@@ -62,7 +62,9 @@ clock and expresses priming, padding and delayed track starts using edit lists.
 
 ## Connecting modules
 
-Applications supply container and decoder factories; none are registered implicitly.
+Choose container readers explicitly. Register individual decoder factories or use
+[`AddAudioVideoDecoders()`](automatic-files.md#register-decoders-on-a-custom-engine)
+from `Mediana.Auto` to register the built-in audio and video catalog.
 Factories declare stable implementation identifiers, and decoder factories also
 declare the codec identifier and validate a specific stream configuration.
 Factories must have immutable descriptors and support independent session creation.
