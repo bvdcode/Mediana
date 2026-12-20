@@ -43,7 +43,7 @@ namespace Mediana
                         AvcPreparation = new(engine) { Encoder = options.VideoEncoder(), Preparation = options.Preparation() }
                     };
                     HlsVodPlan plan = await HlsVodPlanner.CreateAsync(container, settings, cancellationToken).ConfigureAwait(false);
-                    session = new(file, container, plan);
+                    session = new(file, container, plan, tracks);
                     return session;
                 }
                 finally
@@ -101,7 +101,7 @@ namespace Mediana
                             throw new InvalidOperationException("Unknown segment size status.");
                     }
                 }
-                session = new(file, cues, plan);
+                session = new(file, cues, plan, tracks);
                 return session;
             }
             catch (CueIndexUnavailableException error)

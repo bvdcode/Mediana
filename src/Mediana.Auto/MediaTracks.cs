@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Containers;
 using Mediana.Core;
 
 namespace Mediana
@@ -24,8 +25,7 @@ namespace Mediana
 
             EncodedStreamInfo? Find(MediaKind kind, int? index)
             {
-                EncodedStreamInfo? match = streams.FirstOrDefault(stream =>
-                    stream.Kind == kind && (index is null || stream.StreamIndex == index));
+                EncodedStreamInfo? match = new ContainerStreamSelection(kind, index).Find(streams);
                 if (match is null && index.HasValue)
                 {
                     throw new ArgumentException($"Stream {index} is not a {kind} stream.", nameof(options));

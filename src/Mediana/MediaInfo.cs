@@ -24,6 +24,8 @@ namespace Mediana
             }
             Container = container;
             Streams = Array.AsReadOnly(streams.ToArray());
+            PrimaryVideoStream = new ContainerStreamSelection(MediaKind.Video).Find(Streams);
+            PrimaryAudioStream = new ContainerStreamSelection(MediaKind.Audio).Find(Streams);
             StreamMetadata = new ReadOnlyDictionary<int, StreamMetadata>(streamMetadata);
         }
 
@@ -43,6 +45,10 @@ namespace Mediana
         /// <summary>Container presentation duration from a declaration or complete packet index.</summary>
         public MediaDuration? Duration => Container?.DeclaredDuration ?? Container?.IndexedDuration;
         public IReadOnlyList<EncodedStreamInfo> Streams { get; }
+        /// <summary>Default video track in container order. Pictures and attachments are not tracks.</summary>
+        public EncodedStreamInfo? PrimaryVideoStream { get; }
+        /// <summary>Default audio track in container order, independent of decoder availability.</summary>
+        public EncodedStreamInfo? PrimaryAudioStream { get; }
         /// <summary>Codec header facts keyed by stream index. Missing entries mean neither container framing
         /// nor registered codec metadata readers established parameters for that stream.</summary>
         public IReadOnlyDictionary<int, StreamMetadata> StreamMetadata { get; }

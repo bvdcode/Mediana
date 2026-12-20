@@ -11,6 +11,7 @@ namespace Mediana
     {
         private bool opening = true;
         public override bool IsImage => false;
+        public override int? StreamIndex => session.Stream.StreamIndex;
         public override VideoDisplayMatrix? DisplayMatrix => session.Stream.DisplayMatrix;
         public override MediaDuration? CodedDuration => session.Stream.CodedDuration;
 

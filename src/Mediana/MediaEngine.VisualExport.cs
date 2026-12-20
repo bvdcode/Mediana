@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using Mediana.Codecs;
+using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -51,14 +52,16 @@ namespace Mediana
             ValidateVideoVisualRequest(options.Input);
             return container.UseIndexedReaderAsync(async _ =>
             {
-                await using VideoSession video = new(CreateDecodeSession(container, options.Input.StreamIndex,
-                    MediaKind.Video, decoders, cancellationToken, ownsContainer: false));
+                ContainerStreamSelection selection = new(MediaKind.Video, options.Input.StreamIndex);
+                await using VideoSession video = new(CreateDecodeSession(container, selection, decoders,
+                    cancellationToken, ownsContainer: false));
                 MediaTimestamp? start = await PositionVisualVideoAsync(video, options.Input.Request.Time, cancellationToken).ConfigureAwait(false);
                 using VideoFrame? frame = start is MediaTimestamp target
                     ? await video.ReadFrameAtOrAfterAsync(target, cancellationToken).ConfigureAwait(false)
                     : await video.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
-                return await ExportVisualFrameAsync(frame, video.Stream.DisplayMatrix, false,
+                VisualExportResult result = await ExportVisualFrameAsync(frame, video.Stream.DisplayMatrix, false,
                     destination, encoder, container.Allocator, options, cancellationToken).ConfigureAwait(false);
+                return result with { StreamIndex = video.Stream.StreamIndex };
             });
         }
 
@@ -67,8 +70,9 @@ namespace Mediana
         {
             using VideoFrame? frame = await session.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
             bool preserveAspect = session.IsImage && (encoder.Features & ImageEncoderFeatures.SampleAspectRatio) != 0;
-            return await ExportVisualFrameAsync(frame, session.DisplayMatrix, preserveAspect,
+            VisualExportResult result = await ExportVisualFrameAsync(frame, session.DisplayMatrix, preserveAspect,
                 destination, encoder, allocator, options, cancellationToken).ConfigureAwait(false);
+            return result with { StreamIndex = session.StreamIndex };
         }
 
         private static Task<VisualExportResult> ExportVisualFrameAsync(VideoFrame? frame, VideoDisplayMatrix? displayMatrix,
@@ -123,7 +127,7 @@ namespace Mediana
             long bytes = await encoder.EncodeAsync(PrepareAsync(cancellationToken), output, allocator, cancellationToken).ConfigureAwait(false);
             MediaDuration duration = new(ticks, encoder.DurationTimeBase);
             progress?.Invoke(new(duration, bytes, true, session.CodedDuration));
-            return new(count, bytes, width, height, first, duration);
+            return new(count, bytes, width, height, first, duration) { StreamIndex = session.StreamIndex };
 
             async IAsyncEnumerable<VideoFrame> PrepareAsync([EnumeratorCancellation] CancellationToken token)
             {

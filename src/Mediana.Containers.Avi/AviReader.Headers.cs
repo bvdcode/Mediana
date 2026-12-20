@@ -112,8 +112,7 @@ namespace Mediana.Containers.Avi
 
         private void ApplySelection(ContainerStreamSelection selection)
         {
-            int? selectedIndex = selection.StreamIndex ??
-                tracks.FirstOrDefault(track => track.Stream.Kind == selection.Kind)?.Stream.StreamIndex;
+            int? selectedIndex = selection.Find(tracks.Select(track => track.Stream))?.StreamIndex;
             foreach (AviTrack track in tracks)
             {
                 if (track.Stream.StreamIndex != selectedIndex || track.Stream.Kind != selection.Kind)

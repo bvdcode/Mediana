@@ -128,12 +128,13 @@ namespace Mediana
             MediaBufferAllocator? allocator = null, IDisposable? ownedStorage = null)
             where TFrame : class, IDisposable
         {
+            ContainerStreamSelection selection = new(kind, streamIndex);
             ContainerSession container = await OpenContainerForStreamAsync(source, allocator, options,
-                new(kind, streamIndex), cancellationToken).ConfigureAwait(false);
+                selection, cancellationToken).ConfigureAwait(false);
             bool transferred = false;
             try
             {
-                MediaDecodeSession<TFrame> session = CreateDecodeSession(container, streamIndex, kind, factories,
+                MediaDecodeSession<TFrame> session = CreateDecodeSession(container, selection, factories,
                     cancellationToken, ownedStorage: ownedStorage);
                 transferred = true;
                 return session;
@@ -144,12 +145,11 @@ namespace Mediana
             }
         }
 
-        private static MediaDecodeSession<TFrame> CreateDecodeSession<TFrame>(ContainerSession container, int? streamIndex,
-            MediaKind kind, IReadOnlyList<IDecoderFactory<TFrame>> factories, CancellationToken cancellationToken,
+        private static MediaDecodeSession<TFrame> CreateDecodeSession<TFrame>(ContainerSession container, ContainerStreamSelection selection,
+            IReadOnlyList<IDecoderFactory<TFrame>> factories, CancellationToken cancellationToken,
             bool ownsContainer = true, IDisposable? ownedStorage = null)
             where TFrame : class, IDisposable
         {
-            if (streamIndex is < 0) { throw new ArgumentOutOfRangeException(nameof(streamIndex)); }
             IContainerReader reader = container.Reader;
             MediaBufferAllocator allocator = container.Allocator;
             MediaOpenOptions options = container.Options;
@@ -159,20 +159,18 @@ namespace Mediana
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                EncodedStreamInfo stream;
-                if (streamIndex is int selectedIndex)
+                EncodedStreamInfo? stream = selection.Find(reader.Streams);
+                if (stream is null)
                 {
-                    stream = reader.Streams.SingleOrDefault(item => item.StreamIndex == selectedIndex)
-                        ?? throw new ArgumentException("The requested stream does not exist.", nameof(streamIndex));
-                }
-                else
-                {
-                    stream = reader.Streams.FirstOrDefault(item => item.Kind == kind)
-                        ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
-                }
-                if (stream.Kind != kind)
-                {
-                    throw new NotSupportedException("The requested stream has a different media kind.");
+                    if (selection.StreamIndex is not int index)
+                    {
+                        throw new NotSupportedException($"The input contains no {selection.Kind} stream.");
+                    }
+                    if (reader.Streams.Any(item => item.StreamIndex == index))
+                    {
+                        throw new NotSupportedException($"Stream {index} is not a {selection.Kind} stream.");
+                    }
+                    throw new ArgumentException($"Stream {index} does not exist.", nameof(selection));
                 }
                 IDecoderFactory<TFrame> decoderFactory = SelectDecoder(stream, factories);
                 decoder = decoderFactory.Create(stream, allocator);

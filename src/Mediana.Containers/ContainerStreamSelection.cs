@@ -24,5 +24,19 @@ namespace Mediana.Containers
 
         public MediaKind Kind { get; }
         public int? StreamIndex { get; }
+
+        /// <summary>Resolves a track in declaration order, independently of decoder availability.</summary>
+        public EncodedStreamInfo? Find(IEnumerable<EncodedStreamInfo> streams)
+        {
+            ArgumentNullException.ThrowIfNull(streams);
+            foreach (EncodedStreamInfo stream in streams)
+            {
+                if (stream.Kind == Kind && (StreamIndex is null || stream.StreamIndex == StreamIndex))
+                {
+                    return stream;
+                }
+            }
+            return null;
+        }
     }
 }

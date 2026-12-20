@@ -16,6 +16,7 @@ namespace Mediana
         private bool faulted;
 
         public abstract bool IsImage { get; }
+        public virtual int? StreamIndex => null;
         public abstract VideoDisplayMatrix? DisplayMatrix { get; }
         public abstract MediaDuration? CodedDuration { get; }
 

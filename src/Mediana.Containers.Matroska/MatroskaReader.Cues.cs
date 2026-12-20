@@ -31,8 +31,8 @@ namespace Mediana.Containers.Matroska
             {
                 MatroskaDocument document = await ReadSegmentAsync(source, allocator, options, directory,
                     cancellationToken, cuesOnly: true).ConfigureAwait(false);
-                int selected = videoStreamIndex ?? document.Configurations
-                    .FirstOrDefault(item => item.Stream.Kind == Core.MediaKind.Video)?.Stream.StreamIndex
+                int selected = videoStreamIndex ?? new ContainerStreamSelection(Core.MediaKind.Video)
+                    .Find(document.Configurations.Select(item => item.Stream))?.StreamIndex
                     ?? throw new NotSupportedException("The input contains no video stream.");
                 MatroskaCueIndex index = new(source, allocator, selected, options, document, directory, cancellationToken);
                 transferred = true;
