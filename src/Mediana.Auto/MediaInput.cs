@@ -47,6 +47,11 @@ namespace Mediana
                 return new(stream, leaveOpen: true, allocator);
             }
 
+            const int cacheBytes = WindowBytes * WindowCount;
+            if (bufferBudgetBytes < cacheBytes)
+            {
+                throw new MediaMemoryLimitException(cacheBytes, bufferBudgetBytes);
+            }
             FileStream temporary = CreateTemporaryFile();
             MediaInput? result = null;
             try

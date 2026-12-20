@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using Mediana.Codecs;
 using Mediana.Codecs.Webp;
 using Mediana.Core.Timing;
@@ -15,10 +16,11 @@ namespace Mediana
             Action<string>? warningHandler = null) => ProbeAsync(input, new MediaOpenOptions(), cancellationToken, warningHandler);
 
         /// <summary>Inspects the input with one buffer budget for read-ahead, recognition and metadata parsing.</summary>
-        public static async ValueTask<MediaInfo> ProbeAsync(Stream input, MediaOpenOptions options,
+        [OverloadResolutionPriority(1)]
+        public static async ValueTask<MediaInfo> ProbeAsync(Stream input, MediaOpenOptions? options,
             CancellationToken cancellationToken = default, Action<string>? warningHandler = null)
         {
-            ArgumentNullException.ThrowIfNull(options);
+            options ??= new();
             options.Validate();
             await using MediaInput file = await MediaInput.OpenAsync(input, cancellationToken, options.BufferBudgetBytes).ConfigureAwait(false);
             MediaEngine engine = MediaCatalog.Probe(warningHandler);
