@@ -197,9 +197,53 @@ namespace Mediana.Tests
             Assert.Throws<InvalidDataException>(() => ReadTruncatedBand(encoded, codebook, expected.Length, truncatedBits));
         }
 
-        private static void ReadTruncatedBand(byte[] encoded, int codebook, int length, int bitCount)
+        [Fact]
+        public void SpectralWindowsRespectUnalignedBandLimitsAndEscapeSuffixes()
+        {
+            for (int codebook = 1; codebook <= 11; codebook++)
+            {
+                AacSpectralCodebook book = AacSpectralCodebook.Get(codebook);
+                int[] coefficients = new int[37 * book.Dimensions];
+                for (int index = 0; index < coefficients.Length; index++)
+                {
+                    int magnitude = index * 7 % (book.MaximumSymbolMagnitude + 1);
+                    if (codebook == 11 && index % 5 == 0)
+                    {
+                        magnitude = 8191;
+                    }
+                    coefficients[index] = (index & 1) == 0 ? magnitude : -magnitude;
+                }
+                for (int alignment = 0; alignment < 8; alignment++)
+                {
+                    VerifyBand(codebook, coefficients, alignment);
+                }
+            }
+        }
+
+        private static void VerifyBand(int codebook, int[] coefficients, int alignment)
+        {
+            byte[] encoded = new byte[512];
+            AacBitWriter writer = new(encoded);
+            writer.Write(0, alignment);
+            AacHuffmanEncoder.Write(ref writer, codebook, coefficients);
+            int length = writer.Position - alignment;
+            writer.Write(0x5b, 7);
+
+            AacBitReader reader = new(encoded.AsSpan(0, (writer.Position + 7) / 8));
+            reader.Skip(alignment);
+            AacBitReader band = reader.ReadSubstream(length);
+            int[] actual = new int[coefficients.Length];
+            AacHuffman.ReadSpectrum(ref band, codebook, actual);
+            Assert.Equal(coefficients, actual);
+            Assert.Equal(0, band.Remaining);
+            Assert.Equal(0x5b, reader.Read(7));
+            Assert.Throws<InvalidDataException>(() => ReadTruncatedBand(encoded, codebook, coefficients.Length, length - 1, alignment));
+        }
+
+        private static void ReadTruncatedBand(byte[] encoded, int codebook, int length, int bitCount, int alignment = 0)
         {
             AacBitReader reader = new(encoded);
+            reader.Skip(alignment);
             AacBitReader band = reader.ReadSubstream(bitCount);
             AacHuffman.ReadSpectrum(ref band, codebook, new int[length]);
         }
