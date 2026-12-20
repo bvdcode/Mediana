@@ -11,11 +11,13 @@ namespace Mediana.Tests
 {
     public class AacSbrQmfTests
     {
-        [Fact]
-        public void FastModulationMatchesDirectMatricesOverIndependentRandomSequences()
+        [Theory]
+        [InlineData(32)]
+        [InlineData(64)]
+        public void FastModulationMatchesDirectMatricesOverIndependentRandomSequences(int synthesisBands)
         {
             MediaBufferAllocator allocator = new(64 * 1024);
-            using (AacSbrQmf fast = new(allocator))
+            using (AacSbrQmf fast = new(allocator, synthesisBands))
             using (AacSbrQmfReference direct = new(allocator))
             {
                 Random random = new(15279);
@@ -23,7 +25,7 @@ namespace Mediana.Tests
                 Complex[] fastBands = new Complex[32];
                 Complex[] directBands = new Complex[32];
                 Complex[] synthesisInput = new Complex[64];
-                double[] fastPcm = new double[64];
+                double[] fastPcm = new double[synthesisBands];
                 double[] directPcm = new double[64];
                 for (int slot = 0; slot < 96; slot++)
                 {
@@ -37,16 +39,18 @@ namespace Mediana.Tests
                     {
                         Assert.InRange(Complex.Abs(fastBands[band] - directBands[band]), 0, 2e-8);
                     }
-                    for (int band = 0; band < synthesisInput.Length; band++)
+                    for (int band = 0; band < synthesisBands; band++)
                     {
                         synthesisInput[band] = new Complex(random.NextDouble() * 65536 - 32768,
                             random.NextDouble() * 65536 - 32768);
                     }
-                    fast.Synthesize(synthesisInput, fastPcm);
+                    fast.Synthesize(synthesisInput.AsSpan(0, synthesisBands), fastPcm);
                     direct.Synthesize(synthesisInput, directPcm);
+                    // Single-rate synthesis keeps the even samples of a full-rate bank with silent upper bands.
+                    int stride = directPcm.Length / fastPcm.Length;
                     for (int index = 0; index < fastPcm.Length; index++)
                     {
-                        Assert.InRange(Math.Abs(fastPcm[index] - directPcm[index]), 0, 2e-12);
+                        Assert.InRange(Math.Abs(fastPcm[index] - directPcm[index * stride]), 0, 2e-12);
                     }
                 }
             }

@@ -14,13 +14,12 @@ namespace Mediana.Codecs.Aac
         private const int SynthesisRows = 20;
         private int synthesisHead;
         private static readonly double[] HalfRateWindow = CreateHalfRateWindow();
-        private static readonly AacFourierPlan AnalysisPlan = new(64);
-        private static readonly AacFourierPlan SynthesisPlan = new(128);
+        private static readonly AacFourierPlan FullRatePlan = new(64);
+        private static readonly AacFourierPlan HalfRatePlan = new(32);
         private static readonly Complex[] AnalysisPreRotation = CreateRotation(64, -Math.PI / 64, 0);
         private static readonly Complex[] AnalysisPostRotation = CreateRotation(32, -Math.PI / 128, -Math.PI / 256);
-        private static readonly Complex[] SynthesisPreRotation = CreateRotation(64, -255 * Math.PI / 128, 0);
-        private static readonly Complex[] SynthesisPostRotation = CreateRotation(128, Math.PI / 128, -127.5 * Math.PI / 128);
-        private static readonly Complex[] SingleRatePostRotation = CreateRotation(64, Math.PI / 64, -127.5 * Math.PI / 128);
+        private static readonly Complex[] SynthesisPreRotation = CreateRotation(64, Math.PI / 128, -127.5 * Math.PI / 128);
+        private static readonly Complex[] SynthesisPostRotation = CreateRotation(64, -Math.PI / 128, 0);
         private readonly WritableMediaBuffer storage;
         private readonly AacFourierPlan synthesisPlan;
         private readonly Complex[] synthesisPostRotation;
@@ -29,8 +28,8 @@ namespace Mediana.Codecs.Aac
         {
             (synthesisPlan, synthesisPostRotation) = synthesisBands switch
             {
-                32 => (AnalysisPlan, SingleRatePostRotation),
-                64 => (SynthesisPlan, SynthesisPostRotation),
+                32 => (HalfRatePlan, AnalysisPreRotation),
+                64 => (FullRatePlan, SynthesisPostRotation),
                 _ => throw new ArgumentOutOfRangeException(nameof(synthesisBands))
             };
             SynthesisBands = synthesisBands;
@@ -71,10 +70,10 @@ namespace Mediana.Codecs.Aac
                 {
                     int band = index * Vector<double>.Count + lane;
                     Complex factor = AnalysisPreRotation[band];
-                    work[AnalysisPlan.Reversed[band]] = new(sum[lane] * factor.Real, sum[lane] * factor.Imaginary);
+                    work[FullRatePlan.Reversed[band]] = new(sum[lane] * factor.Real, sum[lane] * factor.Imaginary);
                 }
             }
-            AacFourier.Transform(work, AnalysisPlan.Rotations, default);
+            AacFourier.Transform(work, FullRatePlan.Rotations, default);
             for (int band = 0; band < 32; band++)
             {
                 output[band] = AacComplex.Multiply(Complex.Conjugate(work[band]), AnalysisPostRotation[band]);
@@ -143,27 +142,24 @@ namespace Mediana.Codecs.Aac
         private void Modulate(ReadOnlySpan<Complex> input, Span<double> history)
         {
             int bands = SynthesisBands;
-            Span<Complex> work = stackalloc Complex[128];
-            work = work[..(2 * bands)];
-            // The second half of the spectrum is zero. Bit reversal places these zeros in every odd slot.
-            int half = bands / 2;
-            for (int band = 0; band < half; band++)
+            Span<Complex> work = stackalloc Complex[64];
+            work = work[..bands];
+            // At an offset of N samples even subbands turn by -i and odd subbands by +i.
+            // Fold the odd frequencies in reverse order so one N-point FFT yields both halves.
+            for (int pair = 0; pair < bands / 2; pair++)
             {
-                Complex a = Complex.Conjugate(AacComplex.Multiply(input[band], SynthesisPreRotation[band]));
-                Complex b = Complex.Conjugate(AacComplex.Multiply(input[band + half], SynthesisPreRotation[band + half]));
-                Complex rotated = new(b.Imaginary, -b.Real);
-                int start = synthesisPlan.Reversed[band];
-                work[start] = a + b;
-                work[start + 1] = a + rotated;
-                work[start + 2] = a - b;
-                work[start + 3] = a - rotated;
+                int even = 2 * pair;
+                int odd = even + 1;
+                int destination = synthesisPlan.Reversed[pair];
+                work[destination] = Complex.Conjugate(AacComplex.Multiply(input[even], SynthesisPreRotation[even]));
+                work[bands - 1 - destination] = AacComplex.Multiply(input[odd], SynthesisPreRotation[odd]);
             }
-            AacFourier.TransformRemainingStages(work, synthesisPlan.Rotations, default);
-            for (int index = 0; index < work.Length; index++)
+            AacFourier.Transform(work, synthesisPlan.Rotations, default);
+            for (int index = 0; index < bands; index++)
             {
-                Complex value = work[index];
-                Complex factor = synthesisPostRotation[index];
-                history[index] = (value.Real * factor.Real + value.Imaginary * factor.Imaginary) / 32;
+                Complex value = AacComplex.Multiply(work[index], synthesisPostRotation[index]);
+                history[index] = value.Real / 32;
+                history[bands + index] = value.Imaginary / 32;
             }
         }
 
