@@ -3,7 +3,7 @@
 
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics.X86;
+using System.Runtime.Intrinsics;
 using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.Aac
@@ -46,9 +46,9 @@ namespace Mediana.Codecs.Aac
             }
             Span<double> history = MemoryMarshal.Cast<byte, double>(storage.Memory.Span)[..AnalysisLength];
             history[..288].CopyTo(history[32..]);
-            if (Avx2.IsSupported)
+            if (Vector128.IsHardwareAccelerated)
             {
-                AnalyzeAvx(input, output, history);
+                AnalyzePairs(input, output, history);
                 return;
             }
             for (int index = 0; index < 32; index++)
@@ -90,9 +90,9 @@ namespace Mediana.Codecs.Aac
             Span<double> history = MemoryMarshal.Cast<byte, double>(storage.Memory.Span)[AnalysisLength..];
             synthesisHead = (synthesisHead == 0 ? SynthesisRows : synthesisHead) - 2;
             Span<double> current = history.Slice(synthesisHead * bands, 2 * bands);
-            if (Avx2.IsSupported)
+            if (Vector128.IsHardwareAccelerated)
             {
-                ModulateAvx(input, current);
+                ModulatePairs(input, current);
             }
             else
             {

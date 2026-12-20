@@ -4,7 +4,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
@@ -35,9 +34,9 @@ namespace Mediana.Codecs.Aac
                 case 0:
                 case 1:
                 case 3:
-                    if (sequence == 0 && Avx2.IsSupported)
+                    if (sequence == 0 && Vector128.IsHardwareAccelerated)
                     {
-                        AacImdct.SynthesizeLongAvx(spectrum, work, overlap, output, previousShape, shape, cancellationToken);
+                        AacImdct.SynthesizeLongPairs(spectrum, work, overlap, output, previousShape, shape, cancellationToken);
                         return;
                     }
                     AacImdct.Transform(spectrum, time, work, cancellationToken);

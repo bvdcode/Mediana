@@ -12,7 +12,7 @@ namespace Mediana.Codecs.Aac
     internal static partial class AacImdct
     {
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private static void PreRotateAvx(ReadOnlySpan<double> spectrum, Span<Complex> work, AacImdctPlan plan)
+        private static void PreRotatePairs(ReadOnlySpan<double> spectrum, Span<Complex> work, AacImdctPlan plan)
         {
             ref double input = ref MemoryMarshal.GetReference(spectrum);
             ref double factors = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(plan.PreRotation.AsSpan()));
@@ -38,12 +38,14 @@ namespace Mediana.Codecs.Aac
         {
             Vector256<double> first = Vector256.LoadUnsafe(ref input, index);
             Vector256<double> last = Vector256.LoadUnsafe(ref input, size - index - 4);
-            Vector256<double> pairs = Avx.Shuffle(first, Avx.Permute2x128(last, last, 1), 0b1010);
+            Vector256<double> pairs = Avx.IsSupported
+                ? Avx.Shuffle(first, Avx.Permute2x128(last, last, 1), 0b1010)
+                : Vector256.Create(first[0], last[3], first[2], last[1]);
             return AacComplex.Multiply(pairs, Vector256.LoadUnsafe(ref factors, index));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private static void PostRotateAvx(ReadOnlySpan<Complex> work, Span<double> output, ReadOnlySpan<Complex> post)
+        private static void PostRotatePairs(ReadOnlySpan<Complex> work, Span<double> output, ReadOnlySpan<Complex> post)
         {
             ref double source = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(work));
             ref double factors = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(post));
@@ -66,6 +68,12 @@ namespace Mediana.Codecs.Aac
             nuint opposite = 2 * quarter - i - 4;
             Vector256<double> a = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, i), Vector256.LoadUnsafe(ref factors, i));
             Vector256<double> b = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, opposite), Vector256.LoadUnsafe(ref factors, opposite));
+            if (!Avx.IsSupported)
+            {
+                left = Vector256.Create(a[1], b[2], a[3], b[0]) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
+                right = Vector256.Create(a[0], b[3], a[2], b[1]) ^ Vector256.Create(-0.0, 0.0, -0.0, 0.0);
+                return;
+            }
             b = Avx.Permute2x128(b, b, 1);
 
             // Paired FFT bins produce two mirrored sample groups around N/2 and 3N/2.
@@ -74,7 +82,7 @@ namespace Mediana.Codecs.Aac
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        public static void SynthesizeLongAvx(ReadOnlySpan<double> spectrum, Span<Complex> work, Span<double> overlap,
+        public static void SynthesizeLongPairs(ReadOnlySpan<double> spectrum, Span<Complex> work, Span<double> overlap,
             Span<double> output, int previousShape, int shape, CancellationToken cancellationToken)
         {
             const nuint half = 512;
@@ -84,7 +92,7 @@ namespace Mediana.Codecs.Aac
             }
             cancellationToken.ThrowIfCancellationRequested();
             work = work[..512];
-            PreRotateAvx(spectrum, work, Long);
+            PreRotatePairs(spectrum, work, Long);
             AacFourier.TransformRemainingStages(work, Long.Rotations, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             ref double source = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(work));
