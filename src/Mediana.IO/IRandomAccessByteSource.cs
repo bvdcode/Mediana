@@ -7,6 +7,10 @@ namespace Mediana.IO
     /// Reads and disposal must not overlap. A zero read for a nonempty destination means EOF.</summary>
     public interface IRandomAccessByteSource : IByteSource
     {
+        /// <summary>True for a fixed view ending at a download boundary. Its last container packet or
+        /// codec unit may still be incomplete. Ordinary files and complete views return false.</summary>
+        bool IsPartial => false;
+
         ValueTask<int> ReadAtAsync(long offset, Memory<byte> destination, CancellationToken cancellationToken = default);
     }
 }

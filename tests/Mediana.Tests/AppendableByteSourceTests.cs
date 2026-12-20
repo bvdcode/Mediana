@@ -9,6 +9,68 @@ namespace Mediana.Tests
     public class AppendableByteSourceTests
     {
         [Fact]
+        public async Task SnapshotsHoldTheOpeningExtentAcrossAppendsWithoutBlockingTheLiveCursor()
+        {
+            MediaBufferAllocator budget = new(32);
+            await using AppendableByteSource source = new(budget, 4);
+            await using IRandomAccessByteSource empty = source.OpenSnapshot();
+            source.Append("abcdef"u8);
+            byte[] data = new byte[16];
+            Assert.Equal(0, await empty.ReadAsync(data));
+            Assert.Equal(6, await source.ReadAsync(data));
+            Task<int> live = source.ReadAsync(data).AsTask();
+            await using IRandomAccessByteSource prefix = source.OpenSnapshot();
+            Assert.Equal(8, budget.AllocatedBytes);
+            Assert.Equal(6, prefix.Length);
+            Assert.True(prefix.IsPartial);
+            byte[] view = new byte[16];
+            Assert.Equal(6, await prefix.ReadAtAsync(0, view));
+            Assert.Equal("abcdef"u8.ToArray(), view[..6]);
+            Assert.False(live.IsCompleted);
+            source.Append("ghijkl"u8);
+            source.Complete();
+            Assert.Equal(6, await live);
+            Assert.Equal("ghijkl"u8.ToArray(), data[..6]);
+            Assert.Equal(6, await prefix.ReadAsync(view));
+            Assert.Equal(0, await prefix.ReadAsync(view));
+            Assert.Equal(0, await prefix.ReadAtAsync(long.MaxValue, view));
+            Assert.Equal(3, await prefix.ReadAtAsync(3, view));
+            Assert.Equal("def"u8.ToArray(), view[..3]);
+            await using IRandomAccessByteSource complete = source.OpenSnapshot();
+            Assert.False(complete.IsPartial);
+            Assert.True(prefix.IsPartial);
+            Assert.Equal(12, await complete.ReadAsync(view));
+            Assert.Equal(12, source.Position);
+            await using ReadAheadByteSource buffered = new(prefix, budget, 4);
+            await using RandomAccessCursorByteSource cursor = new(buffered, leaveOpen: true);
+            Assert.True(cursor.IsPartial);
+            Assert.Equal(2, await cursor.ReadAtAsync(4, view));
+            Assert.Equal(0, await cursor.ReadAtAsync(6, view));
+        }
+
+        [Fact]
+        public async Task SnapshotsRespectCancellationOwnershipAndProducerFailure()
+        {
+            MediaBufferAllocator budget = new(4);
+            await using AppendableByteSource source = new(budget, 4);
+            source.Append("abcd"u8);
+            await using IRandomAccessByteSource snapshot = source.OpenSnapshot();
+            byte[] data = new byte[8];
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await snapshot.ReadAsync(data, new(true)));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await snapshot.ReadAtAsync(-1, data));
+            IOException failure = new("Interrupted download");
+            source.Complete(failure);
+            Assert.Same(failure, Assert.Throws<IOException>(() => source.OpenSnapshot()));
+            Assert.Equal(4, await snapshot.ReadAsync(data));
+            Assert.Equal(0, await snapshot.ReadAsync(data));
+            await source.DisposeAsync();
+            Assert.Equal(0, budget.AllocatedBytes);
+            await Assert.ThrowsAsync<ObjectDisposedException>(async () => await snapshot.ReadAtAsync(0, data));
+            await snapshot.DisposeAsync();
+            await Assert.ThrowsAsync<ObjectDisposedException>(async () => await snapshot.ReadAsync(data));
+        }
+
+        [Fact]
         public async Task SplitWritesAndIndependentRangesReadAcrossBlocksBeforeAndAfterCompletion()
         {
             MediaBufferAllocator budget = new(15);

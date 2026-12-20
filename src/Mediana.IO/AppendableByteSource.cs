@@ -54,6 +54,28 @@ namespace Mediana.IO
             get { lock (gate) { return position; } }
         }
 
+        /// <summary>Borrow the bytes available now without copying them or moving the read cursor.
+        /// The view has a fixed length and independent reads, even while the original reader waits.
+        /// Keep this source alive until all views are disposed. Reopen to include later appends.</summary>
+        public IRandomAccessByteSource OpenSnapshot()
+        {
+            lock (gate)
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                failure?.Throw();
+                return new BufferedSnapshot(this, buffered, !completed);
+            }
+        }
+
+        internal int ReadSnapshot(long offset, Span<byte> destination)
+        {
+            lock (gate)
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                return Copy(offset, destination, advance: false);
+            }
+        }
+
         /// <summary>Copies a chunk into retained storage. A failed reservation leaves the prefix unchanged.</summary>
         public void Append(ReadOnlySpan<byte> data)
         {
