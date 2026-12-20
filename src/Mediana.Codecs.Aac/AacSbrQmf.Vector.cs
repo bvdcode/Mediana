@@ -20,7 +20,7 @@ namespace Mediana.Codecs.Aac
             {
                 return Avx2.Permute4x64(value, 0x50);
             }
-            return Vector256.Create(Vector128.Create(value[0]), Vector128.Create(value[1]));
+            return DuplicateComponents(value.GetLower());
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -30,7 +30,13 @@ namespace Mediana.Codecs.Aac
             {
                 return Avx2.Permute4x64(value, 0xfa);
             }
-            return Vector256.Create(Vector128.Create(value[2]), Vector128.Create(value[3]));
+            return DuplicateComponents(value.GetUpper());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector256<double> DuplicateComponents(Vector128<double> value)
+        {
+            return Vector256.Create(Vector128.Shuffle(value, Vector128.Create(0L)), Vector128.Shuffle(value, Vector128.Create(1L)));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -124,16 +130,32 @@ namespace Mediana.Codecs.Aac
             {
                 Vector256<double> first = AacComplex.Multiply(values[index], post[index]);
                 Vector256<double> second = AacComplex.Multiply(values[index + 1], post[index + 1]);
-                if (Avx2.IsSupported)
-                {
-                    result[index / 2] = Avx2.Permute4x64(Avx.UnpackLow(first, second), 0xd8) * (1.0 / 32);
-                    result[half + index / 2] = Avx2.Permute4x64(Avx.UnpackHigh(first, second), 0xd8) * (1.0 / 32);
-                }
-                else
-                {
-                    result[index / 2] = Vector256.Create(first[0], first[2], second[0], second[2]) * (1.0 / 32);
-                    result[half + index / 2] = Vector256.Create(first[1], first[3], second[1], second[3]) * (1.0 / 32);
-                }
+                SplitComponents(first, second, out Vector256<double> real, out Vector256<double> imaginary);
+                result[index / 2] = real * (1.0 / 32);
+                result[half + index / 2] = imaginary * (1.0 / 32);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void SplitComponents(Vector256<double> first, Vector256<double> second,
+            out Vector256<double> real, out Vector256<double> imaginary)
+        {
+            if (Avx2.IsSupported)
+            {
+                real = Avx2.Permute4x64(Avx.UnpackLow(first, second), 0xd8);
+                imaginary = Avx2.Permute4x64(Avx.UnpackHigh(first, second), 0xd8);
+            }
+            else if (Sse2.IsSupported)
+            {
+                real = Vector256.Create(Sse2.UnpackLow(first.GetLower(), first.GetUpper()),
+                    Sse2.UnpackLow(second.GetLower(), second.GetUpper()));
+                imaginary = Vector256.Create(Sse2.UnpackHigh(first.GetLower(), first.GetUpper()),
+                    Sse2.UnpackHigh(second.GetLower(), second.GetUpper()));
+            }
+            else
+            {
+                real = Vector256.Create(first[0], first[2], second[0], second[2]);
+                imaginary = Vector256.Create(first[1], first[3], second[1], second[3]);
             }
         }
     }

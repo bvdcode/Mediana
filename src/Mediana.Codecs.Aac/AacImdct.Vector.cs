@@ -5,7 +5,6 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
@@ -38,9 +37,7 @@ namespace Mediana.Codecs.Aac
         {
             Vector256<double> first = Vector256.LoadUnsafe(ref input, index);
             Vector256<double> last = Vector256.LoadUnsafe(ref input, size - index - 4);
-            Vector256<double> pairs = Avx.IsSupported
-                ? Avx.Shuffle(first, Avx.Permute2x128(last, last, 1), 0b1010)
-                : Vector256.Create(first[0], last[3], first[2], last[1]);
+            Vector256<double> pairs = AacVector.PairEvenOdd(first, AacVector.SwapPairs(last));
             return AacComplex.Multiply(pairs, Vector256.LoadUnsafe(ref factors, index));
         }
 
@@ -68,17 +65,9 @@ namespace Mediana.Codecs.Aac
             nuint opposite = 2 * quarter - i - 4;
             Vector256<double> a = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, i), Vector256.LoadUnsafe(ref factors, i));
             Vector256<double> b = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, opposite), Vector256.LoadUnsafe(ref factors, opposite));
-            if (!Avx.IsSupported)
-            {
-                left = Vector256.Create(a[1], b[2], a[3], b[0]) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
-                right = Vector256.Create(a[0], b[3], a[2], b[1]) ^ Vector256.Create(-0.0, 0.0, -0.0, 0.0);
-                return;
-            }
-            b = Avx.Permute2x128(b, b, 1);
-
-            // Paired FFT bins produce two mirrored sample groups around N/2 and 3N/2.
-            left = Avx.Shuffle(a, b, 0b0101) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
-            right = Avx.Shuffle(a, b, 0b1010) ^ Vector256.Create(-0.0, 0.0, -0.0, 0.0);
+            b = AacVector.SwapPairs(b);
+            left = AacVector.PairOddEven(a, b) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
+            right = AacVector.PairEvenOdd(a, b) ^ Vector256.Create(-0.0, 0.0, -0.0, 0.0);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]

@@ -35,6 +35,10 @@ namespace Mediana.Codecs.Aac
         {
             Vector128<double> real = value * Vector128.Shuffle(rotation, Vector128.Create(0L));
             Vector128<double> imaginary = AacVector.SwapComponents(value) * Vector128.Shuffle(rotation, Vector128.Create(1L));
+            if (Sse3.IsSupported)
+            {
+                return Sse3.AddSubtract(real, imaginary);
+            }
             return real + (imaginary ^ Vector128.Create(-0.0, 0.0));
         }
     }

@@ -2,12 +2,33 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using Mediana.Codecs.Aac;
 
 namespace Mediana.Tests
 {
     public class AacFourierTests
     {
+        [Fact]
+        public void PairedRotationPreservesComponentOrderAndSignedZeros()
+        {
+            Complex[] values = [new(2.5, -3), new(-0.0, 0.0), new(0.0, -0.0), new(-1, -1)];
+            foreach (Complex a in values)
+            {
+                foreach (Complex b in values)
+                {
+                    Vector256<double> input = Vector256.Create(a.Real, a.Imaginary, b.Real, b.Imaginary);
+                    Complex quarterTurn = new(-a.Imaginary, a.Real);
+                    Vector256<double> rotation = Vector256.Create(b.Real, b.Imaginary, quarterTurn.Real, quarterTurn.Imaginary);
+                    Complex first = AacComplex.Multiply(a, b);
+                    Complex second = AacComplex.Multiply(b, quarterTurn);
+                    Vector256<double> actual = AacComplex.Multiply(input, rotation);
+                    Assert.Equal(Vector256.Create(first.Real, first.Imaginary, second.Real, second.Imaginary).AsInt64(),
+                        actual.AsInt64());
+                }
+            }
+        }
+
         [Theory]
         [InlineData(32)]
         [InlineData(64)]
