@@ -4,12 +4,23 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
     internal static class AacSynthesis
     {
+        public static void DrainOverlap(Span<double> overlap, Span<double> output, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ReadOnlySpan<Vector<double>> history = MemoryMarshal.Cast<double, Vector<double>>(overlap);
+            Span<Vector<double>> samples = MemoryMarshal.Cast<double, Vector<double>>(output);
+            for (int index = 0; index < samples.Length; index++)
+            {
+                samples[index] = history[index] * (1.0 / 32768);
+            }
+            overlap.Clear();
+        }
+
         public static void Process(ReadOnlySpan<double> spectrum, int sequence, int shape, int previousShape,
             Span<double> overlap, Span<double> output, Span<double> time, Span<Complex> work,
             CancellationToken cancellationToken)
@@ -23,9 +34,9 @@ namespace Mediana.Codecs.Aac
                 case 0:
                 case 1:
                 case 3:
-                    if (sequence == 0 && Avx2.IsSupported)
+                    if (sequence == 0 && Vector128.IsHardwareAccelerated)
                     {
-                        AacImdct.SynthesizeLongAvx(spectrum, work, overlap, output, previousShape, shape, cancellationToken);
+                        AacImdct.SynthesizeLongPairs(spectrum, work, overlap, output, previousShape, shape, cancellationToken);
                         return;
                     }
                     AacImdct.Transform(spectrum, time, work, cancellationToken);

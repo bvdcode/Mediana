@@ -36,6 +36,9 @@ namespace Mediana.Codecs.Aac
         public readonly uint PeekWord() => MsbLookahead.PeekWord(data, position);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly ulong PeekWindow() => MsbLookahead.PeekDoubleWord(data, position);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Read(int count)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(count);

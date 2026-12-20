@@ -1,6 +1,6 @@
 # Additional performance reports
 
-[Performance index](README.md) · [Measurement contract](methodology.md)
+[Performance index](README.md) · [Measurement contract](methodology.md) · [Managed library comparisons](managed.md)
 
 ## Baseline series
 
@@ -25,6 +25,7 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 | Matroska HLS size screening | Packet bounds and written MPEG-TS segments | [Cue estimates, source reads and byte limits](results/2026-12-16-hls-cue-sizes/README.md) |
 | Deferred MKV and AVI video seeks, HLS VOD | Complete packet indexes and FFmpeg playback | [Opening cost, request count, memory and segment validation](results/2026-12-15-hls-seek/README.md) |
 | Growing MPEG-PS downloads | PLMpegSharp, FFmpeg and earlier Mediana | [Replay during loading, block sizes and retained memory](results/2026-12-15-growing-input/README.md) |
+| Seeking within a buffered MPEG-PS prefix | PLMpegSharp, FFmpeg and full-file Mediana | [Frame selection, audio and playback costs in JIT and Native AOT](results/2026-12-19-buffered-ps-seeking/README.md) |
 | Short sequential MPEG-PS reads | PLMpegSharp, FFmpeg and earlier Mediana | [Read sizes, delayed input and packet timing in JIT and Native AOT](results/2026-12-15-ps-short-reads/README.md) |
 | Sequential MPEG-PS packet inspection | PLMpegSharp, FFmpeg and earlier Mediana | [Scoped views, packet ownership and short reads](results/2026-12-15-pes-reads/README.md) |
 | Forward MPEG-PS playback | PLMpegSharp, FFmpeg and earlier Mediana | [Startup bytes and clocked playback](results/2026-12-15-ps-streaming/README.md) |
@@ -43,6 +44,10 @@ use an Intel Core i5-12450H with Ubuntu 24.04 x64 and .NET 11.
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| AAC analysis and synthesis by core | ManagedCodecs 0.19.0 and earlier Mediana | [JIT and Native AOT on 19 timed files and 21 waveform checks](results/2026-12-19-aac-filterbank/README.md) |
+| AAC synthesis and stereo on 128-bit SIMD | ManagedCodecs 0.19.0 and earlier Mediana | [Native AOT and JIT on 15 timed inputs, vector dispatch and output checks](results/2026-12-19-aac-portable/README.md) |
+| AAC session startup, phase processing and silent bands | ManagedCodecs 0.19.0, FFmpeg 6.1.1 and earlier Mediana | [JIT and Native AOT results on 21 verification inputs and 12 timed inputs](results/2026-12-19-aac-startup/README.md) |
+| HE-AAC synthesis, stereo startup and six-patch SBR | ManagedCodecs 0.19.0, FFmpeg 6.1.1 and earlier Mediana | [17 inputs, timing, CPU, memory and waveform checks](results/2026-12-19-he-aac/README.md) |
 | HE-AAC v1 and v2, AAC-LC controls | ManagedCodecs 0.19.0 and earlier Mediana | [Full decode, startup, CPU, memory and sample identity](results/2026-12-15-he-aac/README.md) |
 | ADTS and M4A input, AAC-LC, HE-AAC and parametric stereo | ManagedCodecs 0.19.0 and earlier Mediana | [Full-file decoding, seek, memory and sample checks](results/2026-12-15-aac-files/README.md) |
 | MP3 encoding, two 30-second stereo inputs at 192 kbit/s | FFmpeg 6.1.1 with libmp3lame | [CPU, elapsed time, peak RSS, size and SNR](results/2026-12-01-mp3/README.md) |

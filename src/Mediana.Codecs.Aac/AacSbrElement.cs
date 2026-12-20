@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
+
 namespace Mediana.Codecs.Aac
 {
     internal class AacSbrElement(int channelCount, int outputSampleRate)
@@ -15,7 +17,7 @@ namespace Mediana.Codecs.Aac
         public bool HasParametricStereoData { get; private set; }
 
         public static bool InspectRandomAccess(ref AacBitReader bits, bool crc, int channelCount, int outputSampleRate,
-            out bool hasParametricStereo, out bool canStartFromOrigin)
+            MediaValidationMode validationMode, out bool hasParametricStereo, out bool canStartFromOrigin)
         {
             hasParametricStereo = false;
             canStartFromOrigin = false;
@@ -30,13 +32,14 @@ namespace Mediana.Codecs.Aac
                 return false;
             }
             AacSbrElement element = new(channelCount, outputSampleRate);
-            element.Read(ref bits, false);
+            element.Read(ref bits, false, validationMode);
             hasParametricStereo = element.HasParametricStereoData;
             canStartFromOrigin = true;
             return element.ParametricStereo is null || element.ParametricStereo.Independent;
         }
 
-        public void Read(ref AacBitReader bits, bool crc)
+        public void Read(ref AacBitReader bits, bool crc, MediaValidationMode validationMode = MediaValidationMode.Compatible,
+            Action<string>? warningHandler = null)
         {
             if (Present)
             {
@@ -57,7 +60,7 @@ namespace Mediana.Codecs.Aac
                 if (FrequencyReset)
                 {
                     Tables.Update(next, outputSampleRate);
-                    Patches.Update(Tables, outputSampleRate);
+                    Patches.Update(Tables, outputSampleRate, validationMode, warningHandler);
                 }
                 Header = next;
             }

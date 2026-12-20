@@ -79,21 +79,24 @@ namespace Mediana.Codecs.Aac
                 warningHandler?.Invoke("Ignored zero padding after the AAC AudioSpecificConfig.");
             }
             bool adts = stream.Format == StreamFormats.AacAdts;
+            AacAccessUnitParser parser = new(validationMode, warningHandler);
             return configuration.SpectralBandReplication == true ?
-                new AacSbrDecoder(stream.StreamIndex, configuration, allocator, maxAccessUnitBytes, adts) :
-                new AacDecoder(stream.StreamIndex, configuration, allocator, maxAccessUnitBytes, adts);
+                new AacSbrDecoder(stream.StreamIndex, configuration, allocator, maxAccessUnitBytes, adts, parser) :
+                new AacDecoder(stream.StreamIndex, configuration, allocator, maxAccessUnitBytes, adts, parser);
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)
         {
             AacConfiguration configuration = RequireConfiguration(stream);
-            return new AacRandomAccessInspector(stream.StreamIndex, configuration, maxAccessUnitBytes, stream.Format == StreamFormats.AacAdts);
+            return new AacRandomAccessInspector(stream.StreamIndex, configuration, maxAccessUnitBytes,
+                stream.Format == StreamFormats.AacAdts, new(validationMode));
         }
 
         public IPacketIntegrityValidator CreateIntegrityValidator(EncodedStreamInfo stream)
         {
             AacConfiguration configuration = RequireConfiguration(stream);
-            return new AacPacketIntegrityValidator(stream.StreamIndex, configuration, maxAccessUnitBytes, stream.Format == StreamFormats.AacAdts);
+            return new AacPacketIntegrityValidator(stream.StreamIndex, configuration, maxAccessUnitBytes,
+                stream.Format == StreamFormats.AacAdts, new(validationMode));
         }
 
         private AacConfiguration RequireConfiguration(EncodedStreamInfo stream)

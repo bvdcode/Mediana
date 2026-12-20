@@ -92,6 +92,21 @@ namespace Mediana
             return this;
         }
 
+        internal MediaEngineBuilder AddDecodersFrom(MediaEngineBuilder source)
+        {
+            foreach (IAudioDecoderFactory factory in source.audioDecoders)
+            {
+                ValidateDecoder<AudioFrame>(factory, audioDecoders);
+            }
+            foreach (IVideoDecoderFactory factory in source.decoders)
+            {
+                ValidateDecoder<VideoFrame>(factory, decoders);
+            }
+            audioDecoders.AddRange(source.audioDecoders);
+            decoders.AddRange(source.decoders);
+            return this;
+        }
+
         public MediaEngineBuilder AddStreamMetadataReader(IStreamMetadataReader reader)
         {
             ArgumentNullException.ThrowIfNull(reader);

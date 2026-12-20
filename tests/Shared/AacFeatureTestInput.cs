@@ -58,7 +58,7 @@ namespace Mediana.Tests
                         continue;
                     }
                     midSideBands += CountMidSideBands(packet.Data.Span, configuration.FrequencyIndex);
-                    AacAccessUnitParser.Read(packet.Data.Span, configuration.FrequencyIndex,
+                    new AacAccessUnitParser().Read(packet.Data.Span, configuration.FrequencyIndex,
                         configuration.ExtensionSampleRate ?? configuration.SampleRate * 2, workspace, ref noiseState, default);
                     foreach (AacChannelState channel in workspace.Channels)
                     {

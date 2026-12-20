@@ -6,7 +6,8 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Aac
 {
-    internal class AacRandomAccessInspector(int streamIndex, AacConfiguration configuration, int maxAccessUnitBytes, bool adts = false)
+    internal class AacRandomAccessInspector(int streamIndex, AacConfiguration configuration, int maxAccessUnitBytes,
+        bool adts = false, AacAccessUnitParser parser = default)
         : IRandomAccessRecoveryInspector, IRandomAccessOriginInspector
     {
         private readonly AacChannelLayout layout = new(configuration.ChannelConfiguration);
@@ -49,12 +50,12 @@ namespace Mediana.Codecs.Aac
             bool hasParametricStereo;
             if (adts)
             {
-                inspection = AacAdtsPacketParser.Inspect(packet.Data.Span, configuration, layout, maxAccessUnitBytes,
+                inspection = parser.InspectAdts(packet.Data.Span, configuration, layout, maxAccessUnitBytes,
                     cancellationToken, out hasParametricStereo);
             }
             else
             {
-                inspection = AacAccessUnitParser.Inspect(packet.Data.Span, configuration.FrequencyIndex,
+                inspection = parser.Inspect(packet.Data.Span, configuration.FrequencyIndex,
                     configuration.SampleRate * 2, layout, cancellationToken, AacPacketProtection.GetPrefix(packet));
                 inspection.RequireConfiguration(configuration, layout.ChannelCount);
                 hasParametricStereo = inspection.HasParametricStereo;

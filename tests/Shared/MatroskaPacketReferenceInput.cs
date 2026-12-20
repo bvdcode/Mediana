@@ -120,7 +120,7 @@ namespace Mediana.Tests
                         {
                             if (inspection is not null)
                             {
-                                AacAccessUnitParser.Read(packet.Data.Span, aac!.FrequencyIndex,
+                                new AacAccessUnitParser().Read(packet.Data.Span, aac!.FrequencyIndex,
                                     aac.ExtensionSampleRate ?? aac.SampleRate * 2, inspection, ref noiseState, default);
                                 hasNoise |= inspection.Channels.Any(channel => channel.Books.Contains((byte)13));
                             }

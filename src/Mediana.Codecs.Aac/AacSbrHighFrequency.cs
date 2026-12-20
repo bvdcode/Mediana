@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.Intrinsics;
 
 namespace Mediana.Codecs.Aac
 {
-    internal static class AacSbrHighFrequency
+    internal static partial class AacSbrHighFrequency
     {
         public static void Generate(ReadOnlySpan<Complex> low, Span<Complex> high, AacSbrChannelData data,
             AacSbrFrequencyTables tables, AacSbrPatches patches, Span<double> chirp, Span<int> previousFiltering)
@@ -46,6 +47,18 @@ namespace Mediana.Codecs.Aac
                         low.Slice(slot * 32 + source, width).CopyTo(high[(slot * 64 + band)..]);
                     }
                     band += width - 1;
+                    continue;
+                }
+                if (Vector128.IsHardwareAccelerated && band + 1 < tables.Noise[noiseBand + 1] && patches.SourceBands[band + 1] == source + 1)
+                {
+                    uint pairMask = 3u << source;
+                    if ((predicted & pairMask) != pairMask)
+                    {
+                        PredictPair(low[source..], first.Slice(source, 2), second.Slice(source, 2));
+                        predicted |= pairMask;
+                    }
+                    GeneratePair(low[source..], high[band..], first.Slice(source, 2), second.Slice(source, 2), gain, start, end);
+                    band++;
                     continue;
                 }
                 uint mask = 1u << source;
@@ -112,6 +125,11 @@ namespace Mediana.Codecs.Aac
                 older = previous;
                 previous = current;
             }
+            Solve(r01, r02, r12, r11, r22, out first, out second);
+        }
+
+        private static void Solve(Complex r01, Complex r02, Complex r12, double r11, double r22, out Complex first, out Complex second)
+        {
             double determinant = r11 * r22 - (r12.Real * r12.Real + r12.Imaginary * r12.Imaginary) / 1.000001;
             second = determinant == 0 ? Complex.Zero : (AacComplex.Multiply(r01, r12) - AacComplex.Scale(r02, r11)) / determinant;
             first = r11 == 0 ? Complex.Zero : -(r01 + AacComplex.Multiply(second, Complex.Conjugate(r12))) / r11;

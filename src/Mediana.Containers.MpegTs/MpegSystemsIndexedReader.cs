@@ -29,9 +29,9 @@ namespace Mediana.Containers.MpegTs
                 MpegSystemsTrack track = builder.Description;
                 int i = track.Stream.StreamIndex;
                 tracks[i] = track;
-                MpegSystemsTrackIndex index = builder.Complete(token);
+                MpegSystemsTrackIndex index = builder.Complete(source.IsPartial, token);
                 indices[i] = index;
-                descriptions[i] = track.ApplyIndex(index);
+                descriptions[i] = track.ApplyIndex(index, source.IsPartial);
                 packets.AddRange(index.Packets);
                 if (index.Presentation is MediaTimeRange range)
                 {

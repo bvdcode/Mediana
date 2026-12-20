@@ -66,15 +66,23 @@ namespace Mediana.Containers.MpegTs
 
         public async ValueTask<int> ReadUnboundedAsync(CancellationToken token)
         {
-            await RequireHeaderAsync(7, token).ConfigureAwait(false);
-            int start = 7;
-            if ((Available.Span[6] & 0xc0) == 0x80)
+            int required;
+            while (!TryReadUnboundedStart(Available.Span, out required))
             {
-                await RequireHeaderAsync(9, token).ConfigureAwait(false);
-                start = 9 + Available.Span[8];
-                await RequireHeaderAsync(start, token).ConfigureAwait(false);
+                await RequireHeaderAsync(required, token).ConfigureAwait(false);
             }
-            return await FindEndAsync(start, 4, MpegProgramSyntax.FindPacketStart, token).ConfigureAwait(false);
+            return await FindEndAsync(required, 4, MpegProgramSyntax.FindPacketStart, token).ConfigureAwait(false);
+        }
+
+        public static bool TryReadUnboundedStart(ReadOnlySpan<byte> data, out int required)
+        {
+            required = 7;
+            if (data.Length < required) { return false; }
+            if ((data[6] & 0xc0) != 0x80) { return true; }
+            required = 9;
+            if (data.Length < required) { return false; }
+            required += data[8];
+            return data.Length >= required;
         }
 
         private async ValueTask RequireHeaderAsync(int size, CancellationToken token)

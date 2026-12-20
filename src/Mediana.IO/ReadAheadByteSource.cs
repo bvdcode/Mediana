@@ -43,6 +43,7 @@ namespace Mediana.IO
             }
         }
 
+        public bool IsPartial => source.IsPartial;
         public long? Length => source.Length;
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)

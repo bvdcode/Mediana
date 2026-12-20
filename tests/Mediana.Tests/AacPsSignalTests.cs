@@ -11,6 +11,48 @@ namespace Mediana.Tests
         [Theory]
         [InlineData(20)]
         [InlineData(34)]
+        public void StereoMixingPreservesInterpolatedChannelPhasesForEveryHybridBand(int bands)
+        {
+            ReadOnlySpan<sbyte> map = AacPsBandMapping.Parameters(bands);
+            Complex[] previous = new Complex[AacPsMixing.CoefficientCount];
+            Complex[] target = new Complex[AacPsMixing.CoefficientCount];
+            Complex[] input = new Complex[map.Length];
+            Complex[] diffuse = new Complex[map.Length];
+            Complex[] left = new Complex[map.Length];
+            Complex[] right = new Complex[map.Length];
+            for (int i = 0; i < previous.Length; i++)
+            {
+                previous[i] = new(Math.Sin(i), Math.Cos(i));
+                target[i] = new(Math.Cos(i * 0.7), Math.Sin(i * 0.3));
+            }
+            for (int i = 0; i < input.Length; i++)
+            {
+                input[i] = new(Math.Sin(i * 0.4), Math.Cos(i * 0.9));
+                diffuse[i] = new(Math.Cos(i * 0.6), Math.Sin(i * 0.1));
+            }
+            foreach (double fraction in new[] { 0.0, 0.375, 1.0 })
+            {
+                AacPsStereoMatrix.Apply(input, diffuse, left, right, map, previous, target, fraction);
+                for (int i = 0; i < map.Length; i++)
+                {
+                    int group = map[i];
+                    Complex Coefficient(int row)
+                    {
+                        int index = row * AacPsMixing.MaximumBands + (group < 0 ? ~group : group);
+                        Complex value = previous[index] * (1 - fraction) + target[index] * fraction;
+                        return group < 0 ? Complex.Conjugate(value) : value;
+                    }
+                    Complex expectedLeft = input[i] * Coefficient(0) + diffuse[i] * Coefficient(2);
+                    Complex expectedRight = input[i] * Coefficient(1) + diffuse[i] * Coefficient(3);
+                    Assert.InRange(Complex.Abs(expectedLeft - left[i]), 0, 1e-14);
+                    Assert.InRange(Complex.Abs(expectedRight - right[i]), 0, 1e-14);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(20)]
+        [InlineData(34)]
         public void HybridAnalysisAndSummingSynthesisRecoverAllComplexQmfSlots(int bands)
         {
             Complex[] input = new Complex[38 * 64];

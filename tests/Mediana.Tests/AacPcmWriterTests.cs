@@ -7,6 +7,24 @@ namespace Mediana.Tests
 {
     public class AacPcmWriterTests
     {
+        [Fact]
+        public void StereoNarrowingPreservesSignedZeroAndRoundsEachLaneLikeAScalarCast()
+        {
+            double midpoint = 1 + Math.ScaleB(1, -24);
+            double[] left = [-0.0, midpoint, double.BitIncrement(midpoint), float.MaxValue, 0.0, -midpoint, -float.Epsilon, -0.25];
+            double[] right = [0.0, -midpoint, -double.BitIncrement(midpoint), -float.MaxValue, -0.0, midpoint, float.Epsilon, 0.25];
+            float[] output = new float[left.Length * 2];
+
+            AacPcmWriter.WriteChannel(left, output, 0, 2);
+            AacPcmWriter.WriteChannel(right, output, 1, 2);
+
+            for (int index = 0; index < left.Length; index++)
+            {
+                Assert.Equal(BitConverter.SingleToInt32Bits((float)left[index]), BitConverter.SingleToInt32Bits(output[2 * index]));
+                Assert.Equal(BitConverter.SingleToInt32Bits((float)right[index]), BitConverter.SingleToInt32Bits(output[2 * index + 1]));
+            }
+        }
+
         [Theory]
         [InlineData(1, 32)]
         [InlineData(2, 64)]

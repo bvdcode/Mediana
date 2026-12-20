@@ -3,7 +3,7 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.Intrinsics.X86;
+using System.Runtime.Intrinsics;
 
 namespace Mediana.Codecs.Aac
 {
@@ -28,11 +28,11 @@ namespace Mediana.Codecs.Aac
                 _ => throw new InvalidOperationException()
             };
             work = work[..(size / 2)];
-            if (Avx2.IsSupported)
+            if (Vector128.IsHardwareAccelerated)
             {
-                PreRotateAvx(spectrum, work, plan);
+                PreRotatePairs(spectrum, work, plan);
                 AacFourier.TransformRemainingStages(work, plan.Rotations, cancellationToken);
-                PostRotateAvx(work, output[..(2 * size)], plan.PostRotation);
+                PostRotatePairs(work, output[..(2 * size)], plan.PostRotation);
                 return;
             }
             ReadOnlySpan<Complex> pre = plan.PreRotation;

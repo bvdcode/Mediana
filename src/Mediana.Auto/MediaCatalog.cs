@@ -50,8 +50,10 @@ namespace Mediana
         private static MediaEngine CreateStreaming(Action<string>? warning)
         {
             MediaCatalog catalog = new(warning, Mp4TimestampMode.LinearMovie);
-            return catalog.AddVideoDecoders(catalog.AddAudioDecoders(catalog.AddContainers(new()))).Build();
+            return catalog.AddContainers(catalog.CreateDecoderBuilder()).Build();
         }
+
+        internal MediaEngineBuilder CreateDecoderBuilder() => AddVideoDecoders(AddAudioDecoders(new()));
 
         [CatalogProvider]
         private Mp4ReaderFactory Mp4 => new(new Mp4ReadOptions { TimestampMode = timestampMode, WarningHandler = warningHandler });

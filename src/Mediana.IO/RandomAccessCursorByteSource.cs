@@ -37,6 +37,7 @@ namespace Mediana.IO
         /// By default the cursor reports the source's current length.</summary>
         public bool PreserveOpeningLength { get; init; }
 
+        public bool IsPartial => source.IsPartial;
         public long? Length => PreserveOpeningLength ? openingLength : source.Length;
 
         /// <summary>Returns this cursor to the source origin without changing the source cursor.</summary>

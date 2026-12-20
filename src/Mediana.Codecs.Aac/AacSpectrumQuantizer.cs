@@ -65,7 +65,7 @@ namespace Mediana.Codecs.Aac
                     }
                     else
                     {
-                        _ = AacQuantizer.Quantize(spectrum.Slice(start, length), powered.Slice(start, length), output, selected.Scale);
+                        _ = AacForwardQuantizer.Quantize(spectrum.Slice(start, length), powered.Slice(start, length), output, selected.Scale);
                     }
                     books[channel * ChannelBands + band] = selected.Book;
                     scales[channel * ChannelBands + band] = (byte)selected.Scale;

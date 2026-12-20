@@ -5,9 +5,9 @@ using Mediana.Formats.Audio;
 
 namespace Mediana.Codecs.Aac
 {
-    internal static class AacAdtsPacketParser
+    internal readonly partial struct AacAccessUnitParser
     {
-        public static AacAccessUnitInspection Inspect(ReadOnlySpan<byte> data, AacConfiguration configuration,
+        public AacAccessUnitInspection InspectAdts(ReadOnlySpan<byte> data, AacConfiguration configuration,
             AacChannelLayout layout, int maximumBytes, CancellationToken cancellationToken, out bool hasParametricStereo)
         {
             AacAdtsBlockReader blocks = new(data, configuration, maximumBytes);
@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Aac
             while (blocks.Index < blocks.BlockCount)
             {
                 ReadOnlySpan<byte> payload = blocks.Read(out ReadOnlySpan<byte> protection, out ushort? crc, out bool trailing);
-                AacAccessUnitInspection current = AacAccessUnitParser.Inspect(payload, configuration.FrequencyIndex,
+                AacAccessUnitInspection current = Inspect(payload, configuration.FrequencyIndex,
                     configuration.SampleRate * 2, layout, cancellationToken, protection, trailing, crc);
                 current.RequireConfiguration(configuration, layout.ChannelCount);
                 if (blocks.Index == 0)

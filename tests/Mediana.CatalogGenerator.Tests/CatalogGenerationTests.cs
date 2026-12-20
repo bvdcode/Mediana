@@ -32,6 +32,19 @@ namespace Mediana.CatalogGenerator.Tests
         }
 
         [Fact]
+        public void NewAudioAndVideoFactoriesJoinTheirDecoderGroupsWithoutProviders()
+        {
+            GeneratorRunResult result = Generate("", "", decoders: """
+                public class NewAudio : IAudioDecoderFactory { }
+                public class NewVideo : IVideoDecoderFactory { }
+                """);
+            Assert.Empty(result.Diagnostics);
+            string code = Assert.Single(result.GeneratedSources).SourceText.ToString();
+            Assert.Contains("builder.AddAudioDecoder(new global::Mediana.Codecs.NewAudio())", code);
+            Assert.Contains("builder.AddVideoDecoder(new global::Mediana.Codecs.NewVideo())", code);
+        }
+
+        [Fact]
         public void DuplicateProvidersPointToTheSecondDeclaration()
         {
             GeneratorRunResult result = Generate("public class Reader : IContainerReaderFactory { }", """
@@ -60,7 +73,7 @@ namespace Mediana.CatalogGenerator.Tests
             Assert.Equal("MED003", Assert.Single(result.Diagnostics).Id);
         }
 
-        private static GeneratorRunResult Generate(string readers, string members, string attributes = "")
+        private static GeneratorRunResult Generate(string readers, string members, string attributes = "", string decoders = "")
         {
             CSharpCompilation module = CSharpCompilation.Create("Mediana.Containers.Sample",
                 [CSharpSyntaxTree.ParseText($$"""
@@ -68,6 +81,12 @@ namespace Mediana.CatalogGenerator.Tests
                     {
                         public interface IContainerReaderFactory { }
                         {{readers}}
+                    }
+                    namespace Mediana.Codecs
+                    {
+                        public interface IAudioDecoderFactory { }
+                        public interface IVideoDecoderFactory { }
+                        {{decoders}}
                     }
                     """)], [Runtime], new(OutputKind.DynamicallyLinkedLibrary));
             using MemoryStream image = new();
@@ -82,6 +101,8 @@ namespace Mediana.CatalogGenerator.Tests
                         internal class MediaEngineBuilder
                         {
                             public void AddContainer(IContainerReaderFactory factory) { }
+                            public void AddAudioDecoder(Codecs.IAudioDecoderFactory factory) { }
+                            public void AddVideoDecoder(Codecs.IVideoDecoderFactory factory) { }
                         }
                         {{attributes}}
                         internal partial class MediaCatalog

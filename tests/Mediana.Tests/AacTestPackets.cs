@@ -20,7 +20,30 @@ namespace Mediana.Tests
             return writer.Write(7, 3).ToArray();
         }
 
-        public static byte[] Stereo(bool intensity = false, int maskMode = 0)
+        public static byte[] ZeroSpectrum(int sequence, bool coded)
+        {
+            AacTestBitWriter writer = new AacTestBitWriter().Write(0, 7).Write(100, 8).Write(sequence, 3).Write(1, 1);
+            if (sequence == 2)
+            {
+                writer.Write(1, 4).Write(127, 7);
+            }
+            else
+            {
+                writer.Write(1, 6).Write(0, 1);
+            }
+            writer.Write(coded ? 1 : 0, 4).Write(1, sequence == 2 ? 3 : 5);
+            if (coded)
+            {
+                writer.Write(0, 1).Write(0, 3).Write(0, sequence == 2 ? 8 : 1);
+            }
+            else
+            {
+                writer.Write(0, 3);
+            }
+            return writer.Write(7, 3).ToArray();
+        }
+
+        public static byte[] Stereo(bool intensity = false, int maskMode = 0, bool emptySide = false)
         {
             AacTestBitWriter writer = new AacTestBitWriter().Write(1, 3).Write(0, 4).Write(1, 1);
             Window(writer);
@@ -35,6 +58,10 @@ namespace Mediana.Tests
             if (intensity)
             {
                 writer.Write(15, 4).Write(1, 5).Write(0, 1).Write(0, 3);
+            }
+            else if (emptySide)
+            {
+                writer.Write(0, 4).Write(1, 5).Write(0, 3);
             }
             else
             {

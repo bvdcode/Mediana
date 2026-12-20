@@ -95,10 +95,10 @@ namespace Mediana.Containers.MpegTs
             position += advance;
         }
 
-        public MpegSystemsTrackIndex Complete(CancellationToken token)
+        public MpegSystemsTrackIndex Complete(bool partial, CancellationToken token)
         {
-            if (work is not null) { ProcessWindow(final: true); }
-            if (video is not null) { return MpegSystemsVideoIndex.Build(payload!, Description, video.Complete(payload!, token), token); }
+            if (work is not null) { ProcessWindow(final: !partial); }
+            if (video is not null) { return MpegSystemsVideoIndex.Build(payload!, Description, video.Complete(payload!, partial, token), token); }
             if (audio is not null) { return audio.Complete(); }
             if (work is not null)
             {

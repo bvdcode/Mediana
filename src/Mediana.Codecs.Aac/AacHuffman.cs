@@ -19,6 +19,8 @@ namespace Mediana.Codecs.Aac
         public static void ReadSpectrum(ref AacBitReader bits, int codebook, scoped Span<int> values)
         {
             ReadOnlySpan<int> table = AacHuffmanLookup.Get(codebook);
+            ulong window = bits.PeekWindow();
+            int consumed = 0;
             if (codebook <= 4)
             {
                 if ((values.Length & 3) != 0)
@@ -27,10 +29,10 @@ namespace Mediana.Codecs.Aac
                 }
                 for (int index = 0; index < values.Length; index += 4)
                 {
-                    int entry = HuffmanPrefixTable.Lookup(table, bits.PeekWord());
-                    bits.Skip(entry & HuffmanPrefixTable.LengthMask);
+                    int entry = ReadTuple(ref bits, table, ref window, ref consumed);
                     HuffmanPrefixTable.UnpackQuad(entry, values[index..]);
                 }
+                bits.Skip(consumed);
                 return;
             }
             if ((values.Length & 1) != 0)
@@ -39,17 +41,37 @@ namespace Mediana.Codecs.Aac
             }
             for (int index = 0; index < values.Length; index += 2)
             {
-                int entry = HuffmanPrefixTable.Lookup(table, bits.PeekWord());
-                bits.Skip(entry & HuffmanPrefixTable.LengthMask);
+                int entry = ReadTuple(ref bits, table, ref window, ref consumed);
                 (int first, int second) = HuffmanPrefixTable.UnpackPair(entry);
                 if ((entry & HuffmanPrefixTable.Escape) != 0)
                 {
+                    bits.Skip(consumed);
                     first = ReadEscape(ref bits, first);
                     second = ReadEscape(ref bits, second);
+                    window = bits.PeekWindow();
+                    consumed = 0;
                 }
                 values[index] = first;
                 values[index + 1] = second;
             }
+            bits.Skip(consumed);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static int ReadTuple(ref AacBitReader bits, ReadOnlySpan<int> table, ref ulong window, ref int consumed)
+        {
+            // The 57-bit window must retain the same 25 high bits as PeekWord.
+            if (consumed > 32)
+            {
+                bits.Skip(consumed);
+                window = bits.PeekWindow();
+                consumed = 0;
+            }
+            int entry = HuffmanPrefixTable.Lookup(table, (uint)(window >> 32));
+            int length = entry & HuffmanPrefixTable.LengthMask;
+            consumed += length;
+            window <<= length;
+            return entry;
         }
 
         private static int ReadEscape(ref AacBitReader bits, int value)

@@ -3,7 +3,7 @@
 
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics.X86;
+using System.Runtime.Intrinsics;
 using Mediana.Core.Memory;
 
 namespace Mediana.Codecs.Aac
@@ -14,13 +14,12 @@ namespace Mediana.Codecs.Aac
         private const int SynthesisRows = 20;
         private int synthesisHead;
         private static readonly double[] HalfRateWindow = CreateHalfRateWindow();
-        private static readonly AacFourierPlan AnalysisPlan = new(64);
-        private static readonly AacFourierPlan SynthesisPlan = new(128);
+        private static readonly AacFourierPlan FullRatePlan = new(64);
+        private static readonly AacFourierPlan HalfRatePlan = new(32);
         private static readonly Complex[] AnalysisPreRotation = CreateRotation(64, -Math.PI / 64, 0);
         private static readonly Complex[] AnalysisPostRotation = CreateRotation(32, -Math.PI / 128, -Math.PI / 256);
-        private static readonly Complex[] SynthesisPreRotation = CreateRotation(64, -255 * Math.PI / 128, 0);
-        private static readonly Complex[] SynthesisPostRotation = CreateRotation(128, Math.PI / 128, -127.5 * Math.PI / 128);
-        private static readonly Complex[] SingleRatePostRotation = CreateRotation(64, Math.PI / 64, -127.5 * Math.PI / 128);
+        private static readonly Complex[] SynthesisPreRotation = CreateRotation(64, Math.PI / 128, -127.5 * Math.PI / 128);
+        private static readonly Complex[] SynthesisPostRotation = CreateRotation(64, -Math.PI / 128, 0);
         private readonly WritableMediaBuffer storage;
         private readonly AacFourierPlan synthesisPlan;
         private readonly Complex[] synthesisPostRotation;
@@ -29,8 +28,8 @@ namespace Mediana.Codecs.Aac
         {
             (synthesisPlan, synthesisPostRotation) = synthesisBands switch
             {
-                32 => (AnalysisPlan, SingleRatePostRotation),
-                64 => (SynthesisPlan, SynthesisPostRotation),
+                32 => (HalfRatePlan, AnalysisPreRotation),
+                64 => (FullRatePlan, SynthesisPostRotation),
                 _ => throw new ArgumentOutOfRangeException(nameof(synthesisBands))
             };
             SynthesisBands = synthesisBands;
@@ -47,37 +46,35 @@ namespace Mediana.Codecs.Aac
             }
             Span<double> history = MemoryMarshal.Cast<byte, double>(storage.Memory.Span)[..AnalysisLength];
             history[..288].CopyTo(history[32..]);
-            if (Avx2.IsSupported)
+            // The half-bin shift gives X[63-k] = conjugate(X[k]) for real input.
+            // Folding the two halves computes just the even bins in a 32-point FFT.
+            if (Vector128.IsHardwareAccelerated)
             {
-                AnalyzeAvx(input, output, history);
+                AnalyzePairs(input, output, history);
                 return;
             }
             for (int index = 0; index < 32; index++)
             {
                 history[31 - index] = input[index] * 32768;
             }
-            ReadOnlySpan<Vector<double>> samples = MemoryMarshal.Cast<double, Vector<double>>(history);
-            ReadOnlySpan<Vector<double>> weights = MemoryMarshal.Cast<double, Vector<double>>(HalfRateWindow);
-            Span<Complex> work = stackalloc Complex[64];
-            int stride = 64 / Vector<double>.Count;
-            for (int index = 0; index < stride; index++)
+            Span<Complex> work = stackalloc Complex[32];
+            for (int band = 0; band < work.Length; band++)
             {
-                Vector<double> sum = samples[index] * weights[index];
-                for (int offset = index + stride; offset < samples.Length; offset += stride)
+                double low = 0;
+                double high = 0;
+                for (int offset = band; offset < AnalysisLength; offset += 64)
                 {
-                    sum += samples[offset] * weights[offset];
+                    low += history[offset] * HalfRateWindow[offset];
+                    high += history[offset + 32] * HalfRateWindow[offset + 32];
                 }
-                for (int lane = 0; lane < Vector<double>.Count; lane++)
-                {
-                    int band = index * Vector<double>.Count + lane;
-                    Complex factor = AnalysisPreRotation[band];
-                    work[AnalysisPlan.Reversed[band]] = new(sum[lane] * factor.Real, sum[lane] * factor.Imaginary);
-                }
+                work[HalfRatePlan.Reversed[band]] = AacComplex.Scale(AnalysisPreRotation[band], low)
+                    + AacComplex.Scale(AnalysisPreRotation[band + 32], high);
             }
-            AacFourier.Transform(work, AnalysisPlan.Rotations, default);
-            for (int band = 0; band < 32; band++)
+            AacFourier.Transform(work, HalfRatePlan.Rotations, default);
+            for (int index = 0; index < work.Length / 2; index++)
             {
-                output[band] = AacComplex.Multiply(Complex.Conjugate(work[band]), AnalysisPostRotation[band]);
+                output[2 * index] = AacComplex.Multiply(Complex.Conjugate(work[index]), AnalysisPostRotation[2 * index]);
+                output[2 * index + 1] = AacComplex.Multiply(work[work.Length - index - 1], AnalysisPostRotation[2 * index + 1]);
             }
         }
 
@@ -91,79 +88,77 @@ namespace Mediana.Codecs.Aac
             Span<double> history = MemoryMarshal.Cast<byte, double>(storage.Memory.Span)[AnalysisLength..];
             synthesisHead = (synthesisHead == 0 ? SynthesisRows : synthesisHead) - 2;
             Span<double> current = history.Slice(synthesisHead * bands, 2 * bands);
-            if (Avx2.IsSupported)
+            if (Vector128.IsHardwareAccelerated)
             {
-                ModulateAvx(input, current);
+                ModulatePairs(input, current);
             }
             else
             {
                 Modulate(input, current);
             }
             ReadOnlySpan<double> window = bands == 64 ? AacSbrTables.QmfWindow : HalfRateWindow;
-            ApplySynthesisWindow(MemoryMarshal.Cast<double, Vector<double>>(history),
-                MemoryMarshal.Cast<double, Vector<double>>(window), MemoryMarshal.Cast<double, Vector<double>>(output));
+            ApplySynthesisWindow(history, window, output);
         }
 
-        private void ApplySynthesisWindow(ReadOnlySpan<Vector<double>> samples, ReadOnlySpan<Vector<double>> weights,
-            Span<Vector<double>> destination)
+        private void ApplySynthesisWindow(ReadOnlySpan<double> history, ReadOnlySpan<double> window, Span<double> destination)
         {
-            int stride = destination.Length;
-            int head = synthesisHead;
-            int Offset(int delta)
+            nuint stride = (nuint)destination.Length;
+            nuint head = (nuint)synthesisHead * stride;
+            ref double samples = ref MemoryMarshal.GetReference(history);
+            ref double weights = ref MemoryMarshal.GetReference(window);
+            ref double output = ref MemoryMarshal.GetReference(destination);
+
+            // A 32- or 64-band row holds complete groups of four vectors.
+            for (nuint i = 0; i < stride; i += 16)
             {
-                int row = head + delta;
-                return (row >= SynthesisRows ? row - SynthesisRows : row) * stride;
-            }
-            int row0 = Offset(0);
-            int row3 = Offset(3);
-            int row4 = Offset(4);
-            int row7 = Offset(7);
-            int row8 = Offset(8);
-            int row11 = Offset(11);
-            int row12 = Offset(12);
-            int row15 = Offset(15);
-            int row16 = Offset(16);
-            int row19 = Offset(19);
-            for (int i = 0; i < stride; i++)
-            {
-                Vector<double> sum = samples[row0 + i] * weights[i];
-                sum += samples[row3 + i] * weights[stride + i];
-                sum += samples[row4 + i] * weights[2 * stride + i];
-                sum += samples[row7 + i] * weights[3 * stride + i];
-                sum += samples[row8 + i] * weights[4 * stride + i];
-                sum += samples[row11 + i] * weights[5 * stride + i];
-                sum += samples[row12 + i] * weights[6 * stride + i];
-                sum += samples[row15 + i] * weights[7 * stride + i];
-                sum += samples[row16 + i] * weights[8 * stride + i];
-                sum += samples[row19 + i] * weights[9 * stride + i];
-                destination[i] = sum * (1.0 / 32768);
+                nuint row = head + i;
+                nuint coefficient = i;
+                Vector256<double> a = Vector256.LoadUnsafe(ref samples, row) * Vector256.LoadUnsafe(ref weights, coefficient);
+                Vector256<double> b = Vector256.LoadUnsafe(ref samples, row + 4) * Vector256.LoadUnsafe(ref weights, coefficient + 4);
+                Vector256<double> c = Vector256.LoadUnsafe(ref samples, row + 8) * Vector256.LoadUnsafe(ref weights, coefficient + 8);
+                Vector256<double> d = Vector256.LoadUnsafe(ref samples, row + 12) * Vector256.LoadUnsafe(ref weights, coefficient + 12);
+                // Successive taps select history rows 0, 3, 4, 7, ..., 16, 19 relative to the head.
+                for (int tap = 1; tap < SynthesisRows / 2; tap++)
+                {
+                    row += (tap & 1) == 0 ? stride : 3 * stride;
+                    if (row >= (nuint)history.Length)
+                    {
+                        row -= (nuint)history.Length;
+                    }
+                    coefficient += stride;
+                    a += Vector256.LoadUnsafe(ref samples, row) * Vector256.LoadUnsafe(ref weights, coefficient);
+                    b += Vector256.LoadUnsafe(ref samples, row + 4) * Vector256.LoadUnsafe(ref weights, coefficient + 4);
+                    c += Vector256.LoadUnsafe(ref samples, row + 8) * Vector256.LoadUnsafe(ref weights, coefficient + 8);
+                    d += Vector256.LoadUnsafe(ref samples, row + 12) * Vector256.LoadUnsafe(ref weights, coefficient + 12);
+                }
+                (a * (1.0 / 32768)).StoreUnsafe(ref output, i);
+                (b * (1.0 / 32768)).StoreUnsafe(ref output, i + 4);
+                (c * (1.0 / 32768)).StoreUnsafe(ref output, i + 8);
+                (d * (1.0 / 32768)).StoreUnsafe(ref output, i + 12);
             }
         }
 
         private void Modulate(ReadOnlySpan<Complex> input, Span<double> history)
         {
             int bands = SynthesisBands;
-            Span<Complex> work = stackalloc Complex[128];
-            work = work[..(2 * bands)];
-            // The second half of the spectrum is zero. Bit reversal places these zeros in every odd slot.
-            int half = bands / 2;
-            for (int band = 0; band < half; band++)
+            Span<Complex> work = stackalloc Complex[64];
+            work = work[..bands];
+            // At an offset of N samples even subbands turn by -i and odd subbands by +i.
+            // Fold the odd frequencies in reverse order so one N-point FFT yields both halves.
+            for (int pair = 0; pair < bands / 2; pair++)
             {
-                Complex a = Complex.Conjugate(AacComplex.Multiply(input[band], SynthesisPreRotation[band]));
-                Complex b = Complex.Conjugate(AacComplex.Multiply(input[band + half], SynthesisPreRotation[band + half]));
-                Complex rotated = new(b.Imaginary, -b.Real);
-                int start = synthesisPlan.Reversed[band];
-                work[start] = a + b;
-                work[start + 1] = a + rotated;
-                work[start + 2] = a - b;
-                work[start + 3] = a - rotated;
+                int even = 2 * pair;
+                int odd = even + 1;
+                int destination = synthesisPlan.Reversed[pair];
+                work[destination] = Complex.Conjugate(AacComplex.Multiply(input[even], SynthesisPreRotation[even]));
+                work[bands - 1 - destination] = AacComplex.Multiply(input[odd], SynthesisPreRotation[odd]);
             }
-            AacFourier.TransformRemainingStages(work, synthesisPlan.Rotations, default);
-            for (int index = 0; index < work.Length; index++)
+            AacFourier.Transform(work, synthesisPlan.Rotations, default);
+            for (int index = 0; index < bands; index++)
             {
-                Complex value = work[index];
-                Complex factor = synthesisPostRotation[index];
-                history[index] = (value.Real * factor.Real + value.Imaginary * factor.Imaginary) / 32;
+                Complex value = AacComplex.Multiply(work[index], synthesisPostRotation[index]);
+                history[index] = value.Real / 32;
+                history[bands + index] = value.Imaginary / 32;
             }
         }
 

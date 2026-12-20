@@ -28,13 +28,17 @@ namespace Mediana.Codecs.Aac
             int coherenceBands = header.CoherenceMode is int iccMode ? AacPsHeader.ParameterCount(iccMode) : 20;
             AacPsBandMapping.Map<int>(envelope.Intensity, intensityBands, intensity, bands);
             AacPsBandMapping.Map<int>(envelope.Coherence, coherenceBands, coherence, bands);
-            Span<int> padded = stackalloc int[MaximumBands];
-            padded.Clear();
-            envelope.PhaseDifference.CopyTo(padded);
-            AacPsBandMapping.Map<int>(padded, intensityBands, phase, bands);
-            padded.Clear();
-            envelope.OverallPhase.CopyTo(padded);
-            AacPsBandMapping.Map<int>(padded, intensityBands, overall, bands);
+            bool updatePhase = data.PhaseEnabled && advancePhase;
+            if (updatePhase)
+            {
+                Span<int> padded = stackalloc int[MaximumBands];
+                padded.Clear();
+                envelope.PhaseDifference.CopyTo(padded);
+                AacPsBandMapping.Map<int>(padded, intensityBands, phase, bands);
+                padded.Clear();
+                envelope.OverallPhase.CopyTo(padded);
+                AacPsBandMapping.Map<int>(padded, intensityBands, overall, bands);
+            }
             bool fine = header.IntensityMode >= 3;
             bool procedureB = header.CoherenceMode >= 3;
             Span<double> real = stackalloc double[4];
@@ -51,17 +55,15 @@ namespace Mediana.Codecs.Aac
                 {
                     ProcedureA(ratio, rho, real);
                 }
-                Complex ipd = UnitPhase(phase[band]);
-                Complex opd = UnitPhase(overall[band]);
-                Complex smoothedIpd = Complex.One;
-                Complex smoothedOpd = Complex.One;
-                if (data.PhaseEnabled && advancePhase)
+                Complex leftPhase = Complex.One;
+                Complex rightPhase = Complex.One;
+                if (updatePhase)
                 {
-                    smoothedIpd = Smooth(ipd, phaseHistory.Slice(band, 1), phaseHistory.Slice(MaximumBands + band, 1));
-                    smoothedOpd = Smooth(opd, phaseHistory.Slice(2 * MaximumBands + band, 1), phaseHistory.Slice(3 * MaximumBands + band, 1));
+                    Complex ipd = Smooth(UnitPhase(phase[band]), phaseHistory.Slice(band, 1), phaseHistory.Slice(MaximumBands + band, 1));
+                    leftPhase = Smooth(UnitPhase(overall[band]), phaseHistory.Slice(2 * MaximumBands + band, 1),
+                        phaseHistory.Slice(3 * MaximumBands + band, 1));
+                    rightPhase = leftPhase * Complex.Conjugate(ipd);
                 }
-                Complex leftPhase = data.PhaseEnabled ? smoothedOpd : Complex.One;
-                Complex rightPhase = data.PhaseEnabled ? smoothedOpd * Complex.Conjugate(smoothedIpd) : Complex.One;
                 coefficients[band] = real[0] * leftPhase;
                 coefficients[MaximumBands + band] = real[1] * rightPhase;
                 coefficients[2 * MaximumBands + band] = real[2] * leftPhase;

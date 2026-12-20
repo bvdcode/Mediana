@@ -4,8 +4,33 @@
 
 Install `Mediana.Auto` to use the built-in readers and decoders through `MediaFile`.
 The package targets .NET 11. Its catalog is generated when the library is built.
-Updating the package brings in new built-in readers without application registration,
+Updating the package brings in new built-in readers and decoders without application registration,
 assembly scanning or a generator in the consumer project. The CLI uses the same catalog.
+
+## Register decoders on a custom engine
+
+Use `AddAudioVideoDecoders()` to combine your own container selection with the
+audio and video decoders used by HLS and the video decoders used by frame
+extraction. Set the media buffer budget separately for each session.
+
+```csharp
+using Mediana;
+using Mediana.Containers.Mp4;
+using Mediana.IO;
+
+MediaEngine engine = new MediaEngineBuilder()
+    .AddContainer(new Mp4ReaderFactory())
+    .AddAudioVideoDecoders(Console.Error.WriteLine)
+    .Build();
+
+await using RandomAccessStreamByteSource input = new(File.OpenRead("movie.mp4"));
+await using PlaybackSession playback = await engine.OpenPlaybackAsync(input,
+    inputOptions: new MediaOpenOptions { BufferBudgetBytes = 128L * 1024 * 1024 });
+```
+
+The optional callback receives decoder warnings. Container readers, image
+decoders and encoders remain explicit. A duplicate decoder implementation
+identifier rejects the entire registration and leaves the builder unchanged.
 
 ## Inspect a file and export a frame
 

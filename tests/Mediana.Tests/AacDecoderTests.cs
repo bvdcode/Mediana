@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.InteropServices;
 using Mediana.Codecs;
 using Mediana.Codecs.Aac;
 using Mediana.Core;
@@ -164,6 +165,55 @@ namespace Mediana.Tests
             using IMediaCodec<MediaPacket, AudioFrame> stereoDecoder = new AacDecoderFactory().Create(Stream(true), stereoAllocator);
             Assert.Throws<InvalidDataException>(() => stereoDecoder.TrySend(stereo));
             Assert.Equal(stereo.Data.Length, stereoAllocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void ZeroBandsDrainPriorOverlapAndKeepWindowShapeForTheNextFrame(int sequence)
+        {
+            float[][] explicitZeros = DecodeSequence(true);
+            float[][] zeroBands = DecodeSequence(false);
+            Assert.Contains(zeroBands[1], value => value != 0);
+            Assert.All(zeroBands[2], value => Assert.Equal(0, value));
+            Assert.Contains(zeroBands[3], value => value != 0);
+            Assert.Equal(explicitZeros, zeroBands);
+
+            float[][] DecodeSequence(bool coded)
+            {
+                MediaBufferAllocator allocator = new(128 * 1024);
+                using IMediaCodec<MediaPacket, AudioFrame> decoder = new AacDecoderFactory().Create(Stream(false), allocator);
+                using MediaPacket signal = Packet(allocator, AacTestPackets.Mono());
+                using MediaPacket zeros = Packet(allocator, AacTestPackets.ZeroSpectrum(sequence, coded));
+                return [Decode(signal), Decode(zeros), Decode(zeros), Decode(signal)];
+
+                float[] Decode(MediaPacket packet)
+                {
+                    Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(packet));
+                    using AudioFrame frame = decoder.Receive().Value;
+                    return MemoryMarshal.Cast<byte, float>(frame.GetPlane(0).Span).ToArray();
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void MidSideMixingCanPopulateAnUncodedSideChannel(int maskMode)
+        {
+            MediaBufferAllocator allocator = new(128 * 1024);
+            using IMediaCodec<MediaPacket, AudioFrame> decoder = new AacDecoderFactory().Create(Stream(true), allocator);
+            using MediaPacket input = Packet(allocator, AacTestPackets.Stereo(maskMode: maskMode, emptySide: true));
+            Assert.Equal(CodecInputStatus.Accepted, decoder.TrySend(input));
+            using AudioFrame frame = decoder.Receive().Value;
+            ReadOnlySpan<float> samples = MemoryMarshal.Cast<byte, float>(frame.GetPlane(0).Span);
+            Assert.True(samples.ContainsAnyExcept(0f));
+            for (int i = 0; i < samples.Length; i += 2)
+            {
+                Assert.Equal(samples[i], samples[i + 1]);
+            }
         }
 
         private static EncodedStreamInfo Stream(bool stereo) => new(0, MediaKind.Audio, "aac", StreamFormats.Aac, new TimeBase(1, 48000),

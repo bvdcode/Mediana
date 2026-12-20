@@ -5,26 +5,30 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Aac
 {
     internal static partial class AacFourier
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void StorePairAvx(Span<Vector256<double>> target, ReadOnlySpan<int> reversed, int index,
+        internal static void StorePair(Span<Vector256<double>> target, ReadOnlySpan<int> reversed, int index,
             Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d)
         {
-            int first = reversed[index] / 2;
-            int second = reversed[index + 1] / 2;
-            target[first] = Avx.Permute2x128(a, b, 0x20);
-            target[first + 1] = Avx.Permute2x128(c, d, 0x20);
-            target[second] = Avx.Permute2x128(a, b, 0x31);
-            target[second + 1] = Avx.Permute2x128(c, d, 0x31);
+            StorePair(target, reversed[index] / 2, reversed[index + 1] / 2, a, b, c, d);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void StorePair(Span<Vector256<double>> target, int first, int second,
+            Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d)
+        {
+            target[first] = AacVector.LowerPair(a, b);
+            target[first + 1] = AacVector.LowerPair(c, d);
+            target[second] = AacVector.UpperPair(a, b);
+            target[second + 1] = AacVector.UpperPair(c, d);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private static void TransformRadixFourAvx(Span<Complex> values, ReadOnlySpan<Complex> stage, int quarter)
+        private static void TransformRadixFourPairs(Span<Complex> values, ReadOnlySpan<Complex> stage, int quarter)
         {
             Span<double> samples = MemoryMarshal.Cast<Complex, double>(values);
             ref double source = ref MemoryMarshal.GetReference(samples);
@@ -40,13 +44,13 @@ namespace Mediana.Codecs.Aac
                     nuint third = second + stride;
                     nuint fourth = third + stride;
                     Vector256<double> a = Vector256.LoadUnsafe(ref source, first);
-                    Vector256<double> b = RotateAvx(Vector256.LoadUnsafe(ref source, second),
+                    Vector256<double> b = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, second),
                         Vector256.LoadUnsafe(ref factors, stride + offset));
-                    Vector256<double> c = RotateAvx(Vector256.LoadUnsafe(ref source, third),
+                    Vector256<double> c = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, third),
                         Vector256.LoadUnsafe(ref factors, offset));
-                    Vector256<double> d = RotateAvx(Vector256.LoadUnsafe(ref source, fourth),
+                    Vector256<double> d = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, fourth),
                         Vector256.LoadUnsafe(ref factors, 2 * stride + offset));
-                    ButterflyAvx(a, b, c, d, out a, out b, out c, out d);
+                    ButterflyPair(a, b, c, d, out a, out b, out c, out d);
                     a.StoreUnsafe(ref source, first);
                     b.StoreUnsafe(ref source, second);
                     c.StoreUnsafe(ref source, third);
@@ -56,13 +60,13 @@ namespace Mediana.Codecs.Aac
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void ButterflyAvx(Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d,
+        internal static void ButterflyPair(Vector256<double> a, Vector256<double> b, Vector256<double> c, Vector256<double> d,
             out Vector256<double> first, out Vector256<double> second, out Vector256<double> third, out Vector256<double> fourth)
         {
             Vector256<double> evenSum = a + b;
             Vector256<double> evenDifference = a - b;
             Vector256<double> oddSum = c + d;
-            Vector256<double> oddDifference = Avx.Permute(c - d, 0b0101) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
+            Vector256<double> oddDifference = AacVector.SwapComponents(c - d) ^ Vector256.Create(0.0, -0.0, 0.0, -0.0);
             first = evenSum + oddSum;
             second = evenDifference + oddDifference;
             third = evenSum - oddSum;
@@ -70,7 +74,7 @@ namespace Mediana.Codecs.Aac
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private static void TransformRadixTwoAvx(Span<Complex> values, ReadOnlySpan<Complex> stage, int half)
+        private static void TransformRadixTwoPairs(Span<Complex> values, ReadOnlySpan<Complex> stage, int half)
         {
             ref double source = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(values));
             ref double factors = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<Complex, double>(stage));
@@ -78,19 +82,11 @@ namespace Mediana.Codecs.Aac
             for (nuint offset = 0; offset < stride; offset += (nuint)Vector256<double>.Count)
             {
                 Vector256<double> original = Vector256.LoadUnsafe(ref source, offset);
-                Vector256<double> rotated = RotateAvx(Vector256.LoadUnsafe(ref source, stride + offset),
+                Vector256<double> rotated = AacComplex.Multiply(Vector256.LoadUnsafe(ref source, stride + offset),
                     Vector256.LoadUnsafe(ref factors, offset));
                 (original + rotated).StoreUnsafe(ref source, offset);
                 (original - rotated).StoreUnsafe(ref source, stride + offset);
             }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static Vector256<double> RotateAvx(Vector256<double> value, Vector256<double> rotation)
-        {
-            Vector256<double> real = value * Avx.Permute(rotation, 0b0000);
-            Vector256<double> imaginary = Avx.Permute(value, 0b0101) * Avx.Permute(rotation, 0b1111);
-            return Avx.AddSubtract(real, imaginary);
         }
     }
 }

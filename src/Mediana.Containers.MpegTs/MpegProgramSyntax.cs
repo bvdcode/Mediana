@@ -28,12 +28,6 @@ namespace Mediana.Containers.MpegTs
             return -1;
         }
 
-        public static int ReadPackLength(ReadOnlySpan<byte> pack)
-        {
-            if (TryReadPackLength(pack, out int length)) { return length; }
-            throw new InvalidDataException("Truncated MPEG program stream pack header.");
-        }
-
         public static bool TryReadPackLength(ReadOnlySpan<byte> pack, out int required)
         {
             required = 12;
