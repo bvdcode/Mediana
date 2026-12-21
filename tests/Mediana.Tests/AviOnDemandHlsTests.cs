@@ -97,5 +97,62 @@ namespace Mediana.Tests
             }
             Assert.Equal(0, allocator.AllocatedBytes);
         }
+
+        [Fact]
+        public async Task HlsOpeningAnIndexlessAviDoesNotReadVideoPayload()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Avi", "h264-avcc.avi");
+            byte[] input = CreateIndexlessPaddedAvi(await File.ReadAllBytesAsync(path));
+            await using CountingSeekableStream source = new(input);
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(source, new()
+            {
+                SegmentDuration = TimeSpan.FromSeconds(1)
+            });
+
+            Assert.True(source.BytesRead < input.Length / 2, $"Read {source.BytesRead} of {input.Length} bytes while opening HLS.");
+            using MemoryStream segment = new();
+            await session.WriteSegmentAsync(0, segment);
+            Assert.True(segment.Length > 0);
+            Assert.True(source.BytesRead <= input.Length, $"Read {source.BytesRead} of {input.Length} bytes for the first HLS segment.");
+            long beforeSkippedSegment = source.BytesRead;
+            segment.SetLength(0);
+            segment.Position = 0;
+            await session.WriteSegmentAsync(2, segment);
+            Assert.True(segment.Length > 0);
+            Assert.True(source.BytesRead - beforeSkippedSegment < input.Length / 4,
+                $"Read {source.BytesRead - beforeSkippedSegment} bytes while seeking to a later HLS segment.");
+        }
+
+        [Fact]
+        public async Task HlsOpeningAnIndexlessMjpegAviDefersTranscodingToTheRequestedSegment()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Data", "Avi", "mjpeg-mp3.avi");
+            byte[] input = CreateIndexlessPaddedAvi(await File.ReadAllBytesAsync(path));
+            await using CountingSeekableStream source = new(input);
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(source, new()
+            {
+                SegmentDuration = TimeSpan.FromMilliseconds(500),
+                IncludeAudio = false
+            });
+
+            Assert.True(source.BytesRead < input.Length / 4, $"Read {source.BytesRead} of {input.Length} bytes while opening HLS.");
+            using MemoryStream segment = new();
+            await session.WriteSegmentAsync(1, segment);
+            Assert.True(segment.Length > 0);
+            Assert.True(source.BytesRead < input.Length / 2, $"Read {source.BytesRead} of {input.Length} bytes for one HLS segment.");
+        }
+
+        private static byte[] CreateIndexlessPaddedAvi(byte[] sourceBytes)
+        {
+            int indexOffset = sourceBytes.AsSpan().IndexOf("idx1"u8);
+            Assert.True(indexOffset > 0);
+            byte[] input = new byte[indexOffset + 1024 * 1024 + 8];
+            sourceBytes.AsSpan(0, indexOffset).CopyTo(input);
+            BinaryPrimitives.WriteUInt32LittleEndian(input.AsSpan(4), checked((uint)(indexOffset - 8)));
+            "JUNK"u8.CopyTo(input.AsSpan(indexOffset));
+            BinaryPrimitives.WriteUInt32LittleEndian(input.AsSpan(indexOffset + 4), 1024 * 1024u);
+            return input;
+        }
+
     }
 }
