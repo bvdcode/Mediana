@@ -76,7 +76,7 @@ namespace Mediana
         }
 
         /// <summary>Processes selected tracks from an open indexed container, reusing its index across calls.
-        /// Borrows the container, destination and output allocator. Adjacent complete-frame intervals can share a video decoder.
+        /// Borrows the container, destination and output allocator. Forward complete-frame intervals can share a video decoder.
         /// Each output starts with a fresh encoder and writer. The container owns the retained decoder until a discontinuity or disposal.
         /// Calls on the same container must not overlap, including planning, packet reads and disposal.
         /// Input budgets in options apply to processing; opening the index uses the container's original options.</summary>

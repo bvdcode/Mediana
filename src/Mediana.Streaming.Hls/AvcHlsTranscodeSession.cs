@@ -16,7 +16,7 @@ namespace Mediana.Streaming.Hls
 {
     /// <summary>Encodes requested AVC video windows with optional copied or encoded AAC audio and no preceding encoding pass.
     /// Borrows the indexed reader and allocator. Calls, disposal and other reader operations must not overlap.
-    /// Adjacent windows can share video decoder state. Each request buffers only its own compressed output.</summary>
+    /// Forward requests can share video decoder state. Each request buffers only its own compressed output.</summary>
     public class AvcHlsTranscodeSession : IAsyncDisposable
     {
         private readonly IIndexedContainerReader reader;
@@ -53,7 +53,7 @@ namespace Mediana.Streaming.Hls
             Windows = Array.AsReadOnly(windows);
         }
 
-        /// <summary>Retain the decoder for adjacent windows. Disabling reuse releases any retained video state.</summary>
+        /// <summary>Retain the decoder for forward requests. Disabling reuse releases any retained video state.</summary>
         public bool ReuseVideoDecoder
         {
             get;

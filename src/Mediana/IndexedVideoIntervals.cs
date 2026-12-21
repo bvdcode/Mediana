@@ -30,11 +30,7 @@ namespace Mediana
                 Clear();
                 return null;
             }
-            if (current?.CanResume(engine, video, options.Input, range.Start) == true)
-            {
-                current.Budget.Reset();
-            }
-            else
+            if (current?.TryResume(engine, video, options.Input, range.Start) != true)
             {
                 Clear();
                 current = new(engine, video.InputStreamIndex, options.Input,

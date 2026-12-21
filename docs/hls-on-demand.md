@@ -83,8 +83,13 @@ and decodes the necessary preroll. Each request creates a fresh encoder for the
 selected window. The first output picture is an inspected IDR.
 
 Adjacent frame-aligned requests on the same session reuse video decoder state
-and the first frame of the next window. A repeated or nonadjacent request uses
-the indexed restart path. Closing the session releases retained pictures.
+and the first frame of the next window. For a forward jump, the reader
+compares the next unread packet with the latest restart candidate before the
+target. It continues decoding through the gap unless a codec-validated restart
+can skip more packets. The encoder receives only the requested window.
+Repeated and backward requests use the indexed restart path. A cold request
+inside a long prediction chain still needs the reference pictures from its
+preceding access point. Closing the session releases retained pictures.
 Setting `AvcHlsTranscodeSession.ReuseVideoDecoder` to false releases them
 immediately and selects independent decoding for subsequent requests. Parallel
 indexed group encoding manages its own group decoders.
