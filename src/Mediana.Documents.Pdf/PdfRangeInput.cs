@@ -14,7 +14,7 @@ namespace Mediana.Documents.Pdf
             CheckRange(offset, count);
             if (count > Array.MaxLength) { throw new InvalidDataException("PDF range exceeds the supported array size."); }
             byte[] data = new byte[count];
-            await source.ReadExactlyAtAsync(offset, data, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, data, token).ConfigureAwait(false);
             return data;
         }
 
@@ -42,7 +42,7 @@ namespace Mediana.Documents.Pdf
                 int next = (int)Math.Min(maximum, 2L * data.Length);
                 int previous = data.Length;
                 Array.Resize(ref data, next);
-                await source.ReadExactlyAtAsync(offset + previous, data.AsMemory(previous), token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(offset + previous, data.AsMemory(previous), token).ConfigureAwait(false);
             }
         }
     }

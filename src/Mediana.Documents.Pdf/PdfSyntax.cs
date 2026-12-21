@@ -38,7 +38,7 @@ namespace Mediana.Documents.Pdf
         {
             budget.Value(depth, token);
             Skip();
-            if (Position >= Data.Length) { throw new EndOfStreamException("Truncated PDF value."); }
+            if (Position >= Data.Length) { throw Incomplete("Truncated PDF value."); }
             byte first = Data.Span[Position++];
             if (first == '/')
             {
@@ -65,7 +65,7 @@ namespace Mediana.Documents.Pdf
                 while (true)
                 {
                     Skip();
-                    if (Position >= Data.Length) { throw new EndOfStreamException("Unterminated PDF array."); }
+                    if (Position >= Data.Length) { throw Incomplete("Unterminated PDF array."); }
                     if (Data.Span[Position] == ']') { Position++; break; }
                     items.Add(Read(depth + 1));
                 }
@@ -93,7 +93,7 @@ namespace Mediana.Documents.Pdf
                 int high = -1;
                 while (true)
                 {
-                    if (Position >= Data.Length) { throw new EndOfStreamException("Unterminated PDF hexadecimal string."); }
+                    if (Position >= Data.Length) { throw Incomplete("Unterminated PDF hexadecimal string."); }
                     byte c = Data.Span[Position++];
                     if (c == '>') { break; }
                     if (White(c)) { continue; }
@@ -135,6 +135,9 @@ namespace Mediana.Documents.Pdf
             return new(PdfValueKind.Keyword) { Text = word };
         }
 
+        private Exception Incomplete(string message) =>
+            complete ? new InvalidDataException(message) : new EndOfStreamException(message);
+
         internal void RequireLookahead(int count = 1)
         {
             if (!complete && count > Data.Length - Position) { throw new EndOfStreamException("PDF syntax needs more source bytes."); }
@@ -166,7 +169,7 @@ namespace Mediana.Documents.Pdf
                 { if (Position < Data.Length && Data.Span[Position] == 10) { Position++; } c = 10; }
                 bytes.Add(c);
             }
-            throw new EndOfStreamException("Unterminated PDF literal string.");
+            throw Incomplete("Unterminated PDF literal string.");
         }
         internal static int Hex(byte c) => c switch
         { >= (byte)'0' and <= (byte)'9' => c - '0', >= (byte)'a' and <= (byte)'f' => c - 'a' + 10, >= (byte)'A' and <= (byte)'F' => c - 'A' + 10, _ => throw new InvalidDataException("Invalid hexadecimal digit.") };

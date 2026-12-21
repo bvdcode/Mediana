@@ -42,7 +42,7 @@ namespace Mediana.Images.Metadata
             }
             if (movie is not Mp4DataRange metadata) { throw new InvalidDataException("Canon RAW movie is missing."); }
             byte[] movieBytes = GC.AllocateUninitializedArray<byte>(checked((int)metadata.Length));
-            await source.ReadExactlyAtAsync(metadata.Offset, movieBytes, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(metadata.Offset, movieBytes, token).ConfigureAwait(false);
             Cr3CameraMetadata camera = Cr3CameraMetadata.Read(movieBytes, (int)metadata.Offset, declared.Add, false, token);
             foreach (Cr3PreviewExtent entry in declared)
             {
@@ -59,7 +59,7 @@ namespace Mediana.Images.Metadata
             if (selected is not Cr3PreviewExtent image) { return null; }
 
             byte[] jpeg = GC.AllocateUninitializedArray<byte>(image.Length);
-            await source.ReadExactlyAtAsync(image.Offset, jpeg, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(image.Offset, jpeg, token).ConfigureAwait(false);
             RawJpegPreviews.InspectJpeg(jpeg, image.Width, image.Height, token);
             return new(jpeg, camera.Orientation, camera.ColorSpace, requestedSize);
         }
@@ -68,10 +68,10 @@ namespace Mediana.Images.Metadata
             byte[] scratch, CancellationToken token)
         {
             if (remaining < 8) { throw new InvalidDataException("Truncated ISO BMFF box header."); }
-            await source.ReadExactlyAtAsync(offset, scratch.AsMemory(0, 8), token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, scratch.AsMemory(0, 8), token).ConfigureAwait(false);
             int required = IsoBmffBoxHeader.RequiredBytes(scratch);
             if (required > remaining) { throw new InvalidDataException("Truncated ISO BMFF box header."); }
-            await source.ReadExactlyAtAsync(offset + 8, scratch.AsMemory(8, required - 8), token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset + 8, scratch.AsMemory(8, required - 8), token).ConfigureAwait(false);
             return IsoBmffBoxHeader.Read(scratch.AsMemory(0, required), remaining);
         }
 
@@ -79,7 +79,7 @@ namespace Mediana.Images.Metadata
             byte[] scratch, Action<Cr3PreviewExtent> consider, CancellationToken token)
         {
             if (end - start < 8) { throw new InvalidDataException("Truncated Canon preview container."); }
-            await source.ReadExactlyAtAsync(start, scratch.AsMemory(0, 8), token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(start, scratch.AsMemory(0, 8), token).ConfigureAwait(false);
             if (BinaryPrimitives.ReadUInt32BigEndian(scratch) != 0) { throw new NotSupportedException("Unknown Canon preview container version."); }
             uint count = BinaryPrimitives.ReadUInt32BigEndian(scratch.AsSpan(4));
             uint read = 0;
@@ -90,7 +90,7 @@ namespace Mediana.Images.Metadata
                 const int declarationBytes = 16;
                 int payloadLength = box.Length - box.HeaderLength, payloadOffset = offset + box.HeaderLength;
                 if (payloadLength < declarationBytes) { throw new InvalidDataException("Truncated Canon JPEG preview declaration."); }
-                await source.ReadExactlyAtAsync(payloadOffset, scratch.AsMemory(0, declarationBytes), token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(payloadOffset, scratch.AsMemory(0, declarationBytes), token).ConfigureAwait(false);
                 consider(Cr3PreviewExtent.FromBox(box.Type, payloadOffset, payloadLength, scratch.AsMemory(0, declarationBytes)));
                 offset += box.Length;
             }

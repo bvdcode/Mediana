@@ -25,7 +25,7 @@ namespace Mediana.Images.Metadata
                     if (count > buffer.Length) { buffer = new byte[count]; }
                     valid = Math.Min(buffer.Length, length - at);
                     window = at;
-                    await source.ReadExactlyAtAsync(offset + at, buffer.AsMemory(0, valid), token).ConfigureAwait(false);
+                    await source.ReadRequiredAtAsync(offset + at, buffer.AsMemory(0, valid), token).ConfigureAwait(false);
                 }
                 return buffer.AsMemory(at - window, count);
             }
