@@ -29,6 +29,10 @@ namespace Mediana.Processing
                 throw new NotSupportedException("HDR preview requires a tone mapping operation.");
             }
             VideoColorInfo resolved = VideoColorPolicy.ResolveChromaLocation(format);
+            if (format.PixelFormat.GetGrayBitDepth().HasValue && declared.Range == ColorRange.Unspecified)
+            {
+                resolved = resolved with { Range = ColorRange.Full };
+            }
             if (declared.Primaries != ColorPrimaries.Unspecified && declared.Transfer != TransferFunction.Unspecified &&
                 declared.Matrix != MatrixCoefficients.Unspecified)
             {
@@ -52,6 +56,10 @@ namespace Mediana.Processing
 
         private static VideoColorInfo SelectDefaults(VideoFormat format, VideoColorInfo declared)
         {
+            if (format.PixelFormat.GetGrayBitDepth().HasValue)
+            {
+                return VideoColorInfo.Srgb with { Matrix = MatrixCoefficients.Bt709 };
+            }
             if (RgbBytePacking.IsRgb(format.PixelFormat))
             {
                 return VideoColorInfo.Srgb;

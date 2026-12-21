@@ -17,7 +17,8 @@ namespace Mediana.Processing
         private readonly VideoFormat inputFormat;
         private readonly OrthogonalTransform orientation;
         private readonly MediaBufferAllocator allocator;
-        private readonly PlanarVideoPixelFormat inputPixels;
+        private readonly PlanarVideoPixelFormat? inputPixels;
+        private readonly int lumaDepth;
         private readonly PlanarVideoPixelFormat outputPixels;
         private readonly int inputSubsamplingX;
         private readonly int inputSubsamplingY;
@@ -32,16 +33,19 @@ namespace Mediana.Processing
             VideoScanGeometry.RequireProgressive(inputFormat);
             ArgumentNullException.ThrowIfNull(outputPixelFormat);
             ArgumentNullException.ThrowIfNull(allocator);
-            inputPixels = RequirePlanarYuv(inputFormat.PixelFormat);
+            int? grayDepth = inputFormat.PixelFormat.GetGrayBitDepth();
+            inputPixels = grayDepth.HasValue ? null : RequirePlanarYuv(inputFormat.PixelFormat);
+            lumaDepth = grayDepth ?? inputPixels!.BitDepth;
             outputPixels = RequirePlanarYuv(outputPixelFormat);
             if (outputPixels.HorizontalSubsampling != 2 || outputPixels.VerticalSubsampling != 2) { throw new NotSupportedException("YUV420 transform output requires 4:2:0 subsampling."); }
-            if (inputPixels.AlphaBitDepth != 0 || outputPixels.AlphaBitDepth != 0)
+            if (inputPixels is { AlphaBitDepth: > 0 } || outputPixels.AlphaBitDepth != 0)
             {
                 throw new NotSupportedException("YUV420 preparation requires explicit alpha compositing before conversion.");
             }
-            inputSubsamplingX = inputPixels.HorizontalSubsampling; inputSubsamplingY = inputPixels.VerticalSubsampling;
+            inputSubsamplingX = inputPixels?.HorizontalSubsampling ?? 2;
+            inputSubsamplingY = inputPixels?.VerticalSubsampling ?? 2;
             resampleChroma = inputSubsamplingX != 2 || inputSubsamplingY != 2;
-            if (outputPixels.BitDepth > inputPixels.BitDepth || outputPixels.ChromaBitDepth > inputPixels.ChromaBitDepth)
+            if (outputPixels.BitDepth > lumaDepth || outputPixels.ChromaBitDepth > inputPixels?.ChromaBitDepth)
             {
                 throw new NotSupportedException("YUV precision expansion must be performed explicitly by a precision-expansion converter.");
             }
@@ -49,7 +53,11 @@ namespace Mediana.Processing
             this.allocator = allocator;
             orientation = OrthogonalTransform.FromMatrix(sourceDisplayMatrix);
             VideoColorInfo color = inputFormat.Color;
-            if (orientation != OrthogonalTransform.Identity || resampleChroma)
+            if (grayDepth.HasValue)
+            {
+                color = color with { ChromaLocation = ChromaLocation.Center };
+            }
+            else if (orientation != OrthogonalTransform.Identity || resampleChroma)
             {
                 if (inputSubsamplingX != 1 || inputSubsamplingY != 1)
                 { (horizontalPhase, verticalPhase) = ChromaSamplePosition.InHalfLumaSamples(color.ChromaLocation); }
@@ -82,9 +90,16 @@ namespace Mediana.Processing
             for (int plane = 0; plane < planes.Length; plane++)
             {
                 PlaneLayout target = planes[plane];
-                int inputDepth = inputPixels.GetPlaneBitDepth(plane);
+                if (inputPixels is null && plane != 0)
+                {
+                    Span<byte> chroma = writable.Span.Slice(target.Offset, target.Stride * target.Height);
+                    if (outputPixels.ChromaBitDepth == 8) { chroma.Fill(128); }
+                    else { MemoryMarshal.Cast<byte, ushort>(chroma).Fill((ushort)(1 << (outputPixels.ChromaBitDepth - 1))); }
+                    continue;
+                }
+                int inputDepth = plane == 0 ? lumaDepth : inputPixels!.ChromaBitDepth;
                 int outputDepth = outputPixels.GetPlaneBitDepth(plane);
-                int inputBytes = inputPixels.Planes[plane].BytesPerElement;
+                int inputBytes = inputFormat.PixelFormat.Planes[plane].BytesPerElement;
                 int outputBytes = outputPixels.Planes[plane].BytesPerElement;
                 int outputMaximum = (1 << outputDepth) - 1;
                 for (int y = 0; y < target.Height; y++)
