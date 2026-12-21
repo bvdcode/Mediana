@@ -4,6 +4,7 @@
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
 using Mediana.Formats.Video;
 
 namespace Mediana.Containers.Avi
@@ -21,12 +22,13 @@ namespace Mediana.Containers.Avi
         public long DecodeTimeLead { get; set; }
         public void SetConfiguration(ReadOnlySpan<byte> configuration) => SetRepresentation(Stream.Format, configuration);
 
-        public void SetRepresentation(EncodedStreamFormat format, ReadOnlySpan<byte> configuration)
+        public void SetRepresentation(EncodedStreamFormat format, ReadOnlySpan<byte> configuration, VideoFormat? videoFormat = null)
         {
             Stream = new(Stream.StreamIndex, Stream.Kind, Stream.CodecId, format, Stream.TimeBase, configuration,
                 Stream.DisplayMatrix, Stream.CodedDuration, Stream.ColorDescription, Stream.AspectRatioDescription)
             {
-                CodecFourCc = Stream.CodecFourCc
+                CodecFourCc = Stream.CodecFourCc,
+                VideoFormat = videoFormat
             };
         }
         public uint SampleSize { get; } = sampleSize;

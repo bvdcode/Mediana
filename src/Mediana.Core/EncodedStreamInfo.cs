@@ -50,7 +50,7 @@ namespace Mediana.Core
 
         public int StreamIndex { get; }
         public MediaKind Kind { get; }
-        /// <summary>Declared output geometry and sample format when supplied by the video encoder.</summary>
+        /// <summary>Opening picture geometry and sample format when known from the bitstream or supplied by the encoder.</summary>
         public VideoFormat? VideoFormat { get; init; }
         /// <summary>Opening picture geometry when known before decoding. A declared video format supplies its own dimensions.</summary>
         public VideoDimensions? VideoDimensions

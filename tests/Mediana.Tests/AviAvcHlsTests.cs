@@ -221,6 +221,11 @@ namespace Mediana.Tests
 
             await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
             {
+                VideoFormat opening = Assert.IsType<VideoFormat>(reader.Streams[0].VideoFormat);
+                Assert.Equal((format.Width, format.Height, format.ScanMode), (opening.Width, opening.Height, opening.ScanMode));
+                Assert.Equal(format.PixelFormat, opening.PixelFormat);
+                Assert.Equal(format.Color, opening.Color);
+                Assert.Equal(format.SampleAspectRatio, opening.SampleAspectRatio);
                 Assert.Equal(48, reader.GetPacketCount(0));
                 int keyFrames = 0;
                 bool reordered = false;
