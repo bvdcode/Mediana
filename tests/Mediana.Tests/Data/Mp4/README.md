@@ -1,5 +1,16 @@
 # MP4/MOV fixtures
 
+## ProRes with a fine media clock
+
+`prores-fine-clock.mov` contains four 64×48 ProRes pictures at 8 fps. The
+track has a 1 MHz media clock and no edit list.
+
+```sh
+ffmpeg -f lavfi -i 'testsrc2=size=64x48:rate=8' -frames:v 4 \
+  -c:v prores_ks -pix_fmt yuv422p10le -threads 1 -video_track_timescale 1000000 \
+  -use_editlist 0 prores-fine-clock.mov
+```
+
 ## Monochrome H.264
 
 Both `avc-monochrome` clips contain twelve 48×32 pictures at 12 fps, with

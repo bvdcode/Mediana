@@ -75,34 +75,15 @@ namespace Mediana.Streaming.Hls
             options ??= new() { VideoStreamIndex = index.VideoStreamIndex };
             cancellationToken.ThrowIfCancellationRequested();
             options.Validate();
-            if (options.VideoStreamIndex != index.VideoStreamIndex)
+            if (options.VideoStreamIndex != index.VideoStreamIndex || options.VideoMode == HlsTrackMode.Encode || options.AvcPreparation is not null)
             {
-                throw new ArgumentException("Deferred processing requires the indexed video stream.", nameof(options));
+                throw new ArgumentException("Deferred copy requires the indexed video stream.", nameof(options));
             }
-            EncodedStreamInfo video = index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex);
-            string? reason = VideoRestriction(video, allocator, options);
-            if (options.VideoMode == HlsTrackMode.Copy && reason is not null)
+            if (VideoRestriction(index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex), allocator, options) is string reason)
             {
                 throw new CueIndexUnavailableException(reason);
             }
-            if (options.VideoMode == HlsTrackMode.Encode && options.VideoEncoding is null && options.AvcPreparation is null)
-            {
-                throw new ArgumentException("Deferred encoding requires video encoding settings.", nameof(options));
-            }
-            if (options.VideoMode == HlsTrackMode.Automatic && reason is not null &&
-                options.VideoEncoding is null && options.AvcPreparation is null)
-            {
-                throw new CueIndexUnavailableException(reason);
-            }
-            HlsTrackMode mode = options.VideoMode switch
-            {
-                HlsTrackMode.Copy => HlsTrackMode.Copy,
-                HlsTrackMode.Encode => HlsTrackMode.Encode,
-                HlsTrackMode.Automatic when reason is null => HlsTrackMode.Copy,
-                HlsTrackMode.Automatic => HlsTrackMode.Encode,
-                _ => throw new ArgumentOutOfRangeException(nameof(options.VideoMode))
-            };
-            return options with { VideoMode = mode };
+            return options with { VideoMode = HlsTrackMode.Copy };
         }
 
         internal static ValueTask<HlsVodPlan> ResolveAsync(HlsCueSelection selection, MediaBufferAllocator allocator,
@@ -203,28 +184,18 @@ namespace Mediana.Streaming.Hls
                     throw new NotSupportedException("On-demand video encoding requires decoder restart inspection.");
                 }
                 engine.AddVideoDecoder(settings.Decoder);
-                FrameRate peakFrameRate;
-                if (cue is HlsCueSelection selected)
+                using VideoSegmentPlan intervals = VideoSegmentPlanner.Create(reader, video.StreamIndex,
+                    options.Planning.TargetDuration, options.MaximumSegmentDuration, allocator, cancellationToken);
+                if (intervals.Count > options.Planning.MaximumSegments)
                 {
-                    windows = [selected.Window];
-                    peakFrameRate = new(video.TimeBase.Denominator, video.TimeBase.Numerator);
+                    throw new NotSupportedException("The video segment count exceeds the configured limit.");
                 }
-                else
-                {
-                    using VideoSegmentPlan intervals = VideoSegmentPlanner.Create(reader, video.StreamIndex,
-                        options.Planning.TargetDuration, options.MaximumSegmentDuration, allocator, cancellationToken);
-                    if (intervals.Count > options.Planning.MaximumSegments)
-                    {
-                        throw new NotSupportedException("The video segment count exceeds the configured limit.");
-                    }
-                    windows = intervals.Select((range, number) => new HlsVideoWindow(number, range.Start, range.Duration)).ToArray();
-                    peakFrameRate = intervals.PeakFrameRate;
-                }
+                windows = intervals.Select((range, number) => new HlsVideoWindow(number, range.Start, range.Duration)).ToArray();
                 VideoDisplayMatrix matrix = video.DisplayMatrix ??
                     throw new NotSupportedException("Video encoding requires a declared display transform.");
                 if (options.BrowserCompatible)
                 {
-                    settings = HlsBrowserProfile.Fit(settings, matrix, peakFrameRate, allocator);
+                    settings = HlsBrowserProfile.Fit(settings, matrix, intervals.PeakFrameRate, allocator);
                     options = options with { VideoEncoding = settings };
                 }
                 using VideoPreparation prepared = new(settings.InputFormat, matrix, allocator, settings.Preparation);

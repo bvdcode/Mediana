@@ -8,7 +8,7 @@ using Mediana.Core.Timing;
 
 namespace Mediana.Streaming.Hls
 {
-    /// <summary>A sparse VOD schedule. Borrows the cue index. Cue estimates use only declarations. Packet
+    /// <summary>A sparse AVC copy schedule. Borrows the cue index. Cue estimates use only declarations. Packet
     /// verification and writing materialize and release the requested window on each call.</summary>
     public class HlsDeferredVodPlan : HlsVodSchedule
     {
@@ -72,8 +72,8 @@ namespace Mediana.Streaming.Hls
         }
 
         public IReadOnlyList<HlsVideoWindow> Windows { get; }
-        public override bool CopiesVideo => options.VideoMode == HlsTrackMode.Copy;
-        public override bool CopiesAudio => CopiesVideo && options.AudioStreamIndex.HasValue && AudioEncoding is null;
+        public override bool CopiesVideo => true;
+        public override bool CopiesAudio => options.AudioStreamIndex.HasValue && AudioEncoding is null;
         public override int SegmentCount => Windows.Count;
         public override long TargetDurationSeconds { get; }
         private protected override MediaDuration DurationAt(int number) => Windows[number].Duration;
@@ -90,10 +90,9 @@ namespace Mediana.Streaming.Hls
         public HlsAacEncoding? AudioEncoding => HlsVodPlanner.ResolveAudio(HlsVodPlanner.SelectAudio(index.Streams, options),
             allocator, options, out _, declarationsOnly: true);
 
-        /// <summary>Uses declared cue times. Each request starts a fresh transport timeline.</summary>
+        /// <summary>Uses declared cue times. Each independent request restarts its transport counters.</summary>
         public override string CreateMediaPlaylist(Func<int, string> segmentUri, int maximumUriCharacters = int.MaxValue) =>
-            HlsVodPlaylist.Create(Windows, static window => window.Duration, segmentUri, maximumUriCharacters,
-                resetTransport: !CopiesVideo || AudioEncoding is not null);
+            HlsVodPlaylist.Create(Windows, static window => window.Duration, segmentUri, maximumUriCharacters, resetTransport: true);
 
         public ValueTask<string> CreateMasterPlaylistAsync(string playlistUri, long bandwidth, long? averageBandwidth = null,
             int? displayWidth = null, int? displayHeight = null, CancellationToken cancellationToken = default) =>
@@ -144,7 +143,7 @@ namespace Mediana.Streaming.Hls
             return maximum;
         }
 
-        /// <summary>Resolve the local packet index before materializing one output segment.</summary>
+        /// <summary>Resolve the local packet index and validate copy constraints before returning a transport bound.</summary>
         public ValueTask<MpegTsSizeEstimate> EstimateSizeAsync(int number, CancellationToken cancellationToken = default) =>
             UseWindowAsync(number, static plan => ValueTask.FromResult(plan.Segments[0].Size), cancellationToken);
 

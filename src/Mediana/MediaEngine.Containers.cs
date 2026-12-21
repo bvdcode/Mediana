@@ -3,7 +3,6 @@
 
 using Mediana.Containers;
 using Mediana.Containers.Id3;
-using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.IO;
 
@@ -127,29 +126,11 @@ namespace Mediana
             int length = containers.Max(factory => factory.ProbeLength);
             using WritableMediaBuffer prefix = allocator.Allocate(length);
             int read = await MediaInputProbe.ReadPrefixAsync(source, prefix.Memory, length, token).ConfigureAwait(false);
-            if (FindContainer(prefix.Memory.Span[..read], false) is not IContainerReaderFactory factory)
+            if (FindContainer(prefix.Memory.Span[..read], false) is not IContainerCueIndexFactory factory)
             {
                 return null;
             }
-            if (factory is IContainerCueIndexFactory cueFactory)
-            {
-                return await cueFactory.OpenCueIndexAsync(source, allocator, videoStreamIndex, token).ConfigureAwait(false);
-            }
-            IContainerReader reader = await factory.OpenAsync(source, allocator, token).ConfigureAwait(false);
-            if (reader is not IIndexedPacketTimingReader indexed || !indexed.Streams.Any(stream => stream.Kind == MediaKind.Video))
-            {
-                await reader.DisposeAsync().ConfigureAwait(false);
-                return null;
-            }
-            try
-            {
-                return IndexedCueIndex.Create(indexed, videoStreamIndex, token);
-            }
-            catch
-            {
-                await reader.DisposeAsync().ConfigureAwait(false);
-                throw;
-            }
+            return await factory.OpenCueIndexAsync(source, allocator, videoStreamIndex, token).ConfigureAwait(false);
         }
 
         private IContainerReaderFactory? FindContainer(ReadOnlySpan<byte> prefix, bool leadingId3)

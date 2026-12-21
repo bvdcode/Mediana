@@ -63,6 +63,38 @@ namespace Mediana.Containers.Avi.Tests
             Assert.Equal(new MediaTimestamp(5, new(1001, 30000)), packet.PresentationTime);
         }
 
+        [Fact]
+        public async Task IndexlessScanCanBeRetriedAfterReadingPartOfTheMovie()
+        {
+            byte[] bytes = AviTestData.Build(AviIndexKind.None);
+            int firstChunk = bytes.AsSpan().IndexOf("movi"u8) + 4;
+            int firstSize = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(firstChunk + 4));
+            int secondChunk = firstChunk + 8 + firstSize + (firstSize & 1);
+            IOException failure = new("The input stream temporarily stopped reading.");
+            bool injectFailure = false;
+            await using AviTestSource source = new(bytes, onOffset: offset =>
+            {
+                if (injectFailure && offset == secondChunk)
+                {
+                    injectFailure = false;
+                    throw failure;
+                }
+            });
+            MediaBufferAllocator allocator = new(65536);
+            await using (IContainerSeekIndex directory = await AviReader.OpenSeekIndexAsync(source, allocator))
+            {
+                injectFailure = true;
+                Assert.Same(failure, await Assert.ThrowsAsync<IOException>(async () =>
+                {
+                    await using IIndexedPacketTimingReader unused = await directory.OpenFullAsync();
+                }));
+                await using IIndexedPacketTimingReader reader = await directory.OpenFullAsync();
+                Assert.Equal(3, reader.GetPacketCount(0));
+                Assert.Equal(new MediaTimestamp(5, new(1001, 30000)), reader.GetPacketTiming(0, 2).PresentationTime);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
         [Theory]
         [InlineData("h264-annexb.avi")]
         [InlineData("h264-avcc.avi")]
