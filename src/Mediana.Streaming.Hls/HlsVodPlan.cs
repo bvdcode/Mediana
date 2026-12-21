@@ -178,7 +178,7 @@ namespace Mediana.Streaming.Hls
             if (encodedAudio is not null && streams.Count == 1) { streams = [streams[0], encodedAudio.Definition.Stream]; }
             await using MpegTsWriter writer = ContinuousCopy
                 ? MpegTsWriter.CreateIndexedSegment(destination, streams, allocator, segment.Preceding, options.Transport)
-                : MpegTsWriter.Create(destination, streams, allocator, options.Transport);
+                : MpegTsWriter.CreateDiscontinuousSegment(destination, streams, allocator, options.Transport);
             IContainerWriter sink = ContinuousCopy ? new HlsCopySegmentWriter(writer, segment) : writer;
             await session.WriteAsync(sink, cancellationToken).ConfigureAwait(false);
             return new(number, segment.Video.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven),

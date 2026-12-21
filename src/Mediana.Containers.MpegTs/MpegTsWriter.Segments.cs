@@ -1,12 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Memory;
 
 namespace Mediana.Containers.MpegTs
 {
     public partial class MpegTsWriter
     {
+        private bool initialDiscontinuity;
+
+        /// <summary>Starts an independent segment with fresh counters. The first transport packet
+        /// of each PID signals the reset, including a standalone PCR preceding the first video packet.</summary>
+        public static MpegTsWriter CreateDiscontinuousSegment(Stream destination, IReadOnlyList<EncodedStreamInfo> streams,
+            MediaBufferAllocator allocator, MpegTsWriteOptions? options = null)
+        {
+            MpegTsWriter writer = Create(destination, streams, allocator, options);
+            writer.initialDiscontinuity = true;
+            return writer;
+        }
+
         /// <summary>Flushes the previous destination and continues the same program in a borrowed writable stream.
         /// Requires a preceding packet and either one audio track or exactly one AVC track with optional audio.
         /// The next packet must belong to the clock track; AVC requires an IDR access unit.

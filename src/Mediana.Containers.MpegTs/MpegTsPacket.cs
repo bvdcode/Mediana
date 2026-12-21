@@ -7,11 +7,15 @@ namespace Mediana.Containers.MpegTs
     {
         public const int Size = 188;
         public const int PayloadSize = 184;
+        public const byte DiscontinuityIndicator = 0x80;
+
+        public static int MinimumAdaptationBytes(long? pcr, bool randomAccess, bool discontinuity) =>
+            pcr.HasValue ? 8 : randomAccess || discontinuity ? 2 : 0;
 
         public static int Payload(Span<byte> packet, int pid, int counter, bool start, ReadOnlySpan<byte> payload,
-            long? pcr = null, bool randomAccess = false)
+            long? pcr = null, bool randomAccess = false, bool discontinuity = false)
         {
-            int minimumAdaptation = pcr.HasValue ? 8 : randomAccess ? 2 : 0;
+            int minimumAdaptation = MinimumAdaptationBytes(pcr, randomAccess, discontinuity);
             int count = Math.Min(payload.Length, PayloadSize - minimumAdaptation);
             int adaptation = PayloadSize - count;
             Header(packet, pid, counter, start, adaptation == 0 ? 1 : 3);
@@ -21,7 +25,8 @@ namespace Mediana.Containers.MpegTs
                 packet[offset++] = (byte)(adaptation - 1);
                 if (adaptation > 1)
                 {
-                    packet[offset++] = (byte)((pcr.HasValue ? 0x10 : 0) | (randomAccess ? 0x40 : 0));
+                    packet[offset++] = (byte)((pcr.HasValue ? 0x10 : 0) | (randomAccess ? 0x40 : 0) |
+                        (discontinuity ? DiscontinuityIndicator : 0));
                     if (pcr.HasValue)
                     {
                         ClockReference(packet[offset..], pcr.Value);
@@ -34,11 +39,11 @@ namespace Mediana.Containers.MpegTs
             return count;
         }
 
-        public static void Clock(Span<byte> packet, int pid, int counter, long pcr)
+        public static void Clock(Span<byte> packet, int pid, int counter, long pcr, bool discontinuity = false)
         {
             Header(packet, pid, counter, false, 2);
             packet[4] = 183;
-            packet[5] = 0x10;
+            packet[5] = (byte)(0x10 | (discontinuity ? DiscontinuityIndicator : 0));
             ClockReference(packet[6..], pcr);
         }
 

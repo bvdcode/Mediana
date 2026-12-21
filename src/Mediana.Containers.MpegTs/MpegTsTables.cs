@@ -11,20 +11,29 @@ namespace Mediana.Containers.MpegTs
         public const int ProgramMapPid = 0x1000;
         public const int FirstMediaPid = 0x100;
 
-        public static void Pat(Span<byte> packet, int counter)
+        private static Span<byte> BeginSection(Span<byte> packet, int pid, int counter, bool discontinuity, int length)
         {
-            MpegTsPacket.Header(packet, 0, counter, true, 1);
-            packet[4] = 0;
-            Span<byte> section = packet.Slice(5, 16);
+            MpegTsPacket.Header(packet, pid, counter, true, discontinuity ? 3 : 1);
+            int offset = 4;
+            if (discontinuity)
+            {
+                packet[offset++] = 1;
+                packet[offset++] = MpegTsPacket.DiscontinuityIndicator;
+            }
+            packet[offset++] = 0;
+            return packet.Slice(offset, length);
+        }
+
+        public static void Pat(Span<byte> packet, int counter, bool discontinuity = false)
+        {
+            Span<byte> section = BeginSection(packet, 0, counter, discontinuity, 16);
             new byte[] { 0, 0xB0, 13, 0, 1, 0xC1, 0, 0, 0, 1, 0xF0, 0 }.CopyTo(section);
             BinaryPrimitives.WriteUInt32BigEndian(section[12..], Crc(section[..12]));
         }
 
-        public static void Pmt(Span<byte> packet, int counter, int pcrPid, ReadOnlySpan<byte> streamTypes)
+        public static void Pmt(Span<byte> packet, int counter, int pcrPid, ReadOnlySpan<byte> streamTypes, bool discontinuity = false)
         {
-            MpegTsPacket.Header(packet, ProgramMapPid, counter, true, 1);
-            packet[4] = 0;
-            Span<byte> section = packet.Slice(5, 16 + streamTypes.Length * 5);
+            Span<byte> section = BeginSection(packet, ProgramMapPid, counter, discontinuity, 16 + streamTypes.Length * 5);
             section.Clear();
             section[0] = 2;
             BinaryPrimitives.WriteUInt16BigEndian(section[1..], (ushort)(0xB000 | section.Length - 3));
