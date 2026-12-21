@@ -12,10 +12,7 @@ namespace Mediana.Codecs.Lagarith
 {
     internal class LagarithPictureDecoder(EncodedStreamInfo stream, LagarithConfiguration configuration, MediaBufferAllocator allocator)
     {
-        private LagarithPictureLayout? rgb;
-        private LagarithPictureLayout? rgba;
-        private LagarithPictureLayout? yuv422;
-        private LagarithPictureLayout? yuv420;
+        private readonly Dictionary<VideoPixelFormat, LagarithPictureLayout> layouts = [];
 
         internal VideoFrame Decode(MediaPacket packet, CancellationToken cancellationToken)
         {
@@ -50,18 +47,16 @@ namespace Mediana.Codecs.Lagarith
             return new(layout.Format, buffer, layout.Planes, packet.PresentationTime ?? packet.DecodeTime, packet.Duration);
         }
 
-        private LagarithPictureLayout GetLayout(LagarithFrameType type) => type switch
+        private LagarithPictureLayout GetLayout(LagarithFrameType type)
         {
-            LagarithFrameType.Yuy2 => yuv422 ??= new(stream, configuration, VideoPixelFormat.Yuv422P8),
-            LagarithFrameType.Yv12 => yuv420 ??= new(stream, configuration, VideoPixelFormat.Yuv420P8),
-            LagarithFrameType.Rgba or LagarithFrameType.SolidRgba => Rgba(),
-            LagarithFrameType.Gray or LagarithFrameType.SolidRgb when configuration.NominalBitsPerPixel == 32 => Rgba(),
-            LagarithFrameType.Rgb or LagarithFrameType.UnalignedRgb or LagarithFrameType.Gray or LagarithFrameType.SolidRgb =>
-                rgb ??= new(stream, configuration, VideoPixelFormat.GbrP8),
-            _ => throw new NotSupportedException($"Lagarith frame type {(byte)type} is not supported."),
-        };
-
-        private LagarithPictureLayout Rgba() => rgba ??= new(stream, configuration, VideoPixelFormat.GbraP8);
+            VideoPixelFormat pixels = LagarithPictureLayout.GetPixelFormat(type, configuration);
+            if (!layouts.TryGetValue(pixels, out LagarithPictureLayout? layout))
+            {
+                layout = new(stream, configuration, pixels);
+                layouts.Add(pixels, layout);
+            }
+            return layout;
+        }
 
         private static void DecodePlanes(ReadOnlySpan<byte> input, Span<byte> samples, PlaneLayout[] planes,
             ReadOnlySpan<int> offsets, LagarithFrameType type, CancellationToken token)

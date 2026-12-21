@@ -74,6 +74,27 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public void DiscontinuityPreservesTablesClockAndPayloadAtPacketCapacity()
+        {
+            byte[] packet = new byte[188];
+            MpegTsTables.Pat(packet, 0, discontinuity: true);
+            Assert.Equal(new byte[] { 1, 0x80, 0 }, packet[4..7]);
+            Assert.Equal(0u, MpegTsTables.Crc(packet.AsSpan(7, 16)));
+            MpegTsTables.Pmt(packet, 0, 0x100, [0x1B, 0x0F], discontinuity: true);
+            Assert.Equal(new byte[] { 1, 0x80, 0 }, packet[4..7]);
+            Assert.Equal(0u, MpegTsTables.Crc(packet.AsSpan(7, 26)));
+            MpegTsPacket.Clock(packet, 0x100, 15, 90000, discontinuity: true);
+            Assert.Equal(0x90, packet[5]);
+            Assert.Equal(Convert.FromHexString("0000AFC87E00"), packet[6..12]);
+
+            byte[] data = Enumerable.Range(0, 184).Select(value => (byte)value).ToArray();
+            int consumed = MpegTsPacket.Payload(packet, 0x101, 0, true, data, discontinuity: true);
+            Assert.Equal(182, consumed);
+            Assert.Equal(new byte[] { 1, 0x80 }, packet[4..6]);
+            Assert.Equal(data[..consumed], packet[6..]);
+        }
+
+        [Fact]
         public void PcrOnlyPacketCarriesNoPayloadAndPreservesCounter()
         {
             byte[] packet = new byte[188];

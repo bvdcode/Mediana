@@ -171,7 +171,10 @@ unlimited check or set it to zero to disallow new reads.
 - Video encoding selects complete frames, decodes the necessary preroll and starts
   a new encoder at each requested interval. AAC encoding uses a shared sample grid.
   The media playlist signals transport resets with `EXT-X-DISCONTINUITY` when
-  either track is encoded. Pure copy aligns TS continuity counters and bridges PCR
+  either track is encoded. Each such segment also sets the MPEG-TS
+  `discontinuity_indicator` on the first packet of each PID so demultiplexers
+  can distinguish the counter reset from packet loss.
+  Pure copy aligns TS continuity counters and bridges PCR
   from the index.
 - `TARGETDURATION` rounds the longest planned interval up to seconds. Only
   video-only renditions advertise independent segments. Audio can have decoder

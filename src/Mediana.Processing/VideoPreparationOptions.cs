@@ -71,7 +71,9 @@ namespace Mediana.Processing
         /// <summary>Null preserves decoded precision. Selecting a lower sample precision explicitly permits rounded
         /// sample conversion; it does not permit changing colorimetry or tone mapping.</summary>
         public VideoPixelFormat? OutputPixelFormat { get; init; }
-        /// <summary>Explicitly permits opaque packed RGB or planar GBR conversion to YUV420P8 before orientation and scaling.</summary>
+        /// <summary>Composite straight alpha over this background for opaque output. Null requires opaque input.</summary>
+        public VideoBackgroundColor? BackgroundColor { get; init; }
+        /// <summary>Explicitly permits packed RGB or planar GBR conversion to YUV420P8 before orientation and scaling.</summary>
         public RgbVideoConversionOptions? RgbConversion { get; init; }
     }
 }

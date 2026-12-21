@@ -115,6 +115,7 @@ does not return an in-memory copy of the file.
 await using MediaHlsSession hls = await MediaFile.OpenHlsAsync(input, new()
 {
     BrowserCompatible = true,
+    BackgroundColor = new(255, 255, 255),
     SegmentDuration = TimeSpan.FromSeconds(6),
     MaximumSegmentBytes = 64L * 1024 * 1024,
     BufferBudgetBytes = 512L * 1024 * 1024
@@ -125,6 +126,11 @@ int number = hls.SegmentCount - 1;
 await using FileStream segment = File.Create($"{number}.ts");
 await hls.WriteSegmentAsync(number, segment);
 ```
+
+H.264 output is opaque. The example composites transparent video over white.
+`BackgroundColor` defaults to black and takes three RGB bytes in the source
+color space. Set it to `null` to reject transparency. PNG frame extraction
+preserves the source alpha independently of the HLS background.
 
 The optional browser profile targets progressive 8-bit H.264 4:2:0
 (Baseline, Main or High through level 4.1), up to 1920 × 1080 or its portrait

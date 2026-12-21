@@ -22,10 +22,7 @@ namespace Mediana.Codecs.UtVideo
         {
             this.configuration = configuration;
             this.allocator = allocator;
-            ColorRange range = configuration.Matrix == MatrixCoefficients.Rgb ? ColorRange.Full : ColorRange.Unspecified;
-            VideoColorInfo color = new(Matrix: configuration.Matrix, Range: range);
-            format = new(configuration.Width, configuration.Height, configuration.PixelFormat, color,
-                stream.AspectRatioDescription?.Value, stream.ColorDescription);
+            format = BitmapVideoFormat.Create(stream, configuration.Width, configuration.Height, configuration.PixelFormat, configuration.Matrix);
             planes = format.CreateTightLayout();
             bufferBytes = checked((int)planes[^1].EndOffset);
         }

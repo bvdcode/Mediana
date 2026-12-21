@@ -85,16 +85,24 @@ encoding, complete HLS rendition packages and independently requested AVC HLS wi
 are unpacked at their original precision. For RGB input, set
 `VideoPreparationOptions.RgbConversion`. Supported formats include RGB24,
 BGR24, RGBA32, BGRA32, ARGB32, ABGR32, RGBX32, BGRX32, XRGB32, XBGR32
-and planar integer GBR. Packed alpha must be opaque and X bytes are ignored.
+and planar integer GBR. X bytes are ignored.
 `RgbaToYuv420.Apply` returns an owned frame. `Write` accepts a separate
 caller buffer for tightly packed Y, Cb and Cr planes. Both preserve the
 source primaries and transfer function and convert stored RGB samples to the selected matrix
 and range. Chroma cells are averaged before rounding, including odd image edges.
-Transparency requires explicit compositing before conversion. Without this option,
-video preparation does not implicitly discard alpha or select a YUV color matrix.
-Its options select storage bounds and an optional output pixel format. By default decoded
-precision is preserved. Selecting `VideoPixelFormat.Yuv420P8` explicitly permits rounded,
-saturating reduction of ten-bit samples. This operation preserves transfer functions and
+Set `VideoPreparationOptions.BackgroundColor` to composite straight RGB or YUV
+alpha before resizing. It accepts full-range RGB bytes in the source primaries
+and transfer function. The low-level default requires opaque input. For
+subsampled YUV, chroma coverage is averaged over the visible pixels in each cell.
+
+Integer monochrome input such as 16-bit FFVHUFF supplies luma directly.
+Preparation fills both chroma planes with neutral samples. The automatic
+SDR policy assumes full range for unlabelled monochrome input.
+
+`VideoPreparationOptions` selects storage bounds and an optional output pixel format.
+By default, monochrome and YUV inputs retain their decoded precision.
+Selecting `VideoPixelFormat.Yuv420P8` explicitly permits rounded,
+saturating reduction of higher-precision samples. This operation preserves transfer functions and
 color primaries and performs no HDR tone mapping. Dimension changes use the exact area
 filter and preserve display aspect through SAR. Oriented chroma is bilinearly resited to
 center using its declared source location. Unknown chroma siting is rejected when orientation

@@ -44,6 +44,7 @@ namespace Mediana.Cli
                     ColorResolver = VideoColorPolicy.ResolveForEncoding,
                     InterlacedField = VideoFieldSelection.Leading,
                     WarningHandler = message => logger.LogWarning("{Warning}", message),
+                    BackgroundColor = VideoBackgroundColor.Black,
                     RgbConversion = new()
                 },
                 VideoProfiles = widths.Select((width, index) => new HlsVideoProfile(width,

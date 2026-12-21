@@ -176,17 +176,19 @@ namespace Mediana.Containers.MpegTs
                 }
                 long? pcr = track == clockTrack && (!lastPcr.HasValue || clock > lastPcr.Value) ? clock : null;
                 bool randomAccess = idr && (track != clockTrack || pcr.HasValue);
+                bool discontinuity = initialDiscontinuity && !track.LastDecodeTime.HasValue && (track != clockTrack || !lastPcr.HasValue);
                 int headerLength = MpegTsPes.Write(scratch.Memory.Span[MpegTsPacket.Size..], track.PesStreamId,
                     framed.Memory.Length, pts, dts, track.Type == 0x1B);
                 int offset = 0;
                 int total = checked(headerLength + framed.Memory.Length);
-                int packetsRemaining = finalTrackPacket ? AlignedPacketCount(total, pcr.HasValue ? 8 : randomAccess ? 2 : 0, track.Counter) : 0;
+                int packetsRemaining = finalTrackPacket
+                    ? AlignedPacketCount(total, MpegTsPacket.MinimumAdaptationBytes(pcr, randomAccess, discontinuity), track.Counter) : 0;
                 while (offset < total)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     track.Counter = (track.Counter + 1) & 15;
                     int payloadLimit = finalTrackPacket ? total - offset - (--packetsRemaining) : MpegTsPacket.PayloadSize;
-                    int count = FillPesPacket(track, framed.Memory.Span, headerLength, offset, pcr, randomAccess, payloadLimit);
+                    int count = FillPesPacket(track, framed.Memory.Span, headerLength, offset, pcr, randomAccess, discontinuity, payloadLimit);
                     await WriteScratchAsync(cancellationToken).ConfigureAwait(false);
                     if (pcr.HasValue)
                     {
@@ -194,6 +196,7 @@ namespace Mediana.Containers.MpegTs
                     }
                     pcr = null;
                     randomAccess = false;
+                    discontinuity = false;
                     offset += count;
                 }
                 if (finalTrackPacket) { finishedTracks.Add(track.StreamIndex); }
@@ -256,10 +259,11 @@ namespace Mediana.Containers.MpegTs
             return ValueTask.CompletedTask;
         }
 
-        private int FillPesPacket(MpegTsTrack track, ReadOnlySpan<byte> data, int headerLength, int offset, long? pcr, bool randomAccess, int payloadLimit)
+        private int FillPesPacket(MpegTsTrack track, ReadOnlySpan<byte> data, int headerLength, int offset,
+            long? pcr, bool randomAccess, bool discontinuity, int payloadLimit)
         {
             Span<byte> payload = stackalloc byte[MpegTsPacket.PayloadSize];
-            int capacity = MpegTsPacket.PayloadSize - (pcr.HasValue ? 8 : randomAccess ? 2 : 0);
+            int capacity = MpegTsPacket.PayloadSize - MpegTsPacket.MinimumAdaptationBytes(pcr, randomAccess, discontinuity);
             int count = Math.Min(Math.Min(capacity, payloadLimit), headerLength + data.Length - offset);
             int headerBytes = Math.Clamp(headerLength - offset, 0, count);
             if (headerBytes != 0)
@@ -268,16 +272,17 @@ namespace Mediana.Containers.MpegTs
             }
             data.Slice(Math.Max(0, offset - headerLength), count - headerBytes).CopyTo(payload[headerBytes..]);
             return MpegTsPacket.Payload(scratch.Memory.Span[..MpegTsPacket.Size], track.Pid, track.Counter,
-                offset == 0, payload[..count], pcr, randomAccess);
+                offset == 0, payload[..count], pcr, randomAccess, discontinuity);
         }
 
         private async ValueTask WriteTablesAsync(long clock, CancellationToken cancellationToken)
         {
+            bool discontinuity = initialDiscontinuity && !lastTables.HasValue;
             patCounter = (patCounter + 1) & 15;
-            MpegTsTables.Pat(scratch.Memory.Span[..MpegTsPacket.Size], patCounter);
+            MpegTsTables.Pat(scratch.Memory.Span[..MpegTsPacket.Size], patCounter, discontinuity);
             await WriteScratchAsync(cancellationToken).ConfigureAwait(false);
             pmtCounter = (pmtCounter + 1) & 15;
-            MpegTsTables.Pmt(scratch.Memory.Span[..MpegTsPacket.Size], pmtCounter, clockTrack.Pid, streamTypes);
+            MpegTsTables.Pmt(scratch.Memory.Span[..MpegTsPacket.Size], pmtCounter, clockTrack.Pid, streamTypes, discontinuity);
             await WriteScratchAsync(cancellationToken).ConfigureAwait(false);
             lastTables = clock;
         }
@@ -288,7 +293,8 @@ namespace Mediana.Containers.MpegTs
             {
                 await WriteTablesAsync(clock, cancellationToken).ConfigureAwait(false);
             }
-            MpegTsPacket.Clock(scratch.Memory.Span[..MpegTsPacket.Size], clockTrack.Pid, clockTrack.Counter, clock);
+            MpegTsPacket.Clock(scratch.Memory.Span[..MpegTsPacket.Size], clockTrack.Pid, clockTrack.Counter, clock,
+                initialDiscontinuity && !lastPcr.HasValue);
             await WriteScratchAsync(cancellationToken).ConfigureAwait(false);
             lastPcr = clock;
         }

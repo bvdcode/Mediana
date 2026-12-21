@@ -48,6 +48,7 @@ namespace Mediana.Cli
                     VideoChromaSampling.Sampling420 => "4:2:0",
                     VideoChromaSampling.Sampling422 => "4:2:2",
                     VideoChromaSampling.Sampling440 => "4:4:0",
+                    VideoChromaSampling.Sampling410 => "4:1:0",
                     VideoChromaSampling.Sampling411 => "4:1:1",
                     VideoChromaSampling.Sampling444 => "4:4:4",
                     _ => throw new ArgumentOutOfRangeException(nameof(video), "The video chroma sampling is invalid.")

@@ -252,12 +252,28 @@ namespace Mediana.Tests
                 int number = plan.Segments.Count - 1;
                 source.Reads.Clear();
                 await plan.WriteSegmentAsync(number, first);
+                byte[] expected = first.ToArray();
+                AssertInitialDiscontinuities(expected);
                 Assert.True(source.Reads.Sum(read => read.Length) < source.Length / 2);
                 await plan.WriteSegmentAsync(0, Stream.Null);
                 await plan.WriteSegmentAsync(number, again);
-                Assert.Equal(first.ToArray(), again.ToArray());
+                Assert.Equal(expected, again.ToArray());
             }
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        private static void AssertInitialDiscontinuities(ReadOnlySpan<byte> segment)
+        {
+            HashSet<int> seen = [];
+            while (!segment.IsEmpty)
+            {
+                ReadOnlySpan<byte> packet = segment[..188];
+                int pid = ((packet[1] & 0x1f) << 8) | packet[2];
+                bool hasFlags = (packet[3] & 0x20) != 0 && packet[4] > 0;
+                Assert.Equal(seen.Add(pid), hasFlags && (packet[5] & 0x80) != 0);
+                segment = segment[188..];
+            }
+            Assert.True(seen.SetEquals([0, 0x1000, 0x100, 0x101]));
         }
 
         private static void VerifyExplicitRates(HlsVodPlan plan) =>

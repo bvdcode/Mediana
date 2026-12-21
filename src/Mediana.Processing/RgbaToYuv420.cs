@@ -18,12 +18,22 @@ namespace Mediana.Processing
         private const int Unit = 1 << Precision;
         private readonly RgbBytePacking packing;
         private readonly bool planarRgb;
+        private readonly VideoAlpha alpha;
+        private readonly bool planarAlpha;
+        private readonly bool canComposite;
+        private readonly int backgroundRed, backgroundGreen, backgroundBlue;
         private readonly int sourceBytes, sourceMaximum;
         private readonly VideoFrameConversion conversion;
         private readonly int redY, greenY, blueY, offsetY;
         private readonly int redCb, greenCb, blueCb, redCr, greenCr, blueCr;
 
         public RgbaToYuv420(VideoFormat inputFormat, RgbVideoConversionOptions options, MediaBufferAllocator allocator)
+            : this(inputFormat, options, allocator, null)
+        {
+        }
+
+        internal RgbaToYuv420(VideoFormat inputFormat, RgbVideoConversionOptions options, MediaBufferAllocator allocator,
+            VideoBackgroundColor? background)
         {
             ArgumentNullException.ThrowIfNull(inputFormat);
             VideoScanGeometry.RequireProgressive(inputFormat);
@@ -31,13 +41,22 @@ namespace Mediana.Processing
             ArgumentNullException.ThrowIfNull(allocator);
             VideoColorInfo color = inputFormat.GetColorInterpretation();
             PlanarVideoPixelFormat? planar = inputFormat.PixelFormat as PlanarVideoPixelFormat;
-            if (planar is { AlphaBitDepth: > 0 })
+            planarAlpha = planar is { AlphaBitDepth: > 0 };
+            if (planarAlpha && background is null)
             {
                 throw new NotSupportedException("RGB video conversion requires explicit alpha compositing before conversion.");
             }
             planarRgb = planar?.ColorModel == PlanarColorModel.Gbr;
             sourceBytes = planarRgb && planar!.BitDepth > 8 ? 2 : 1;
             sourceMaximum = planarRgb ? (1 << planar!.BitDepth) - 1 : 255;
+            alpha = new(planarAlpha ? planar!.AlphaBitDepth : 8);
+            if (background is VideoBackgroundColor colorKey)
+            {
+                canComposite = true;
+                backgroundRed = (colorKey.Red * sourceMaximum + 127) / 255;
+                backgroundGreen = (colorKey.Green * sourceMaximum + 127) / 255;
+                backgroundBlue = (colorKey.Blue * sourceMaximum + 127) / 255;
+            }
             bool packed = RgbBytePacking.TryGetLayout(inputFormat.PixelFormat, out PackedRgbLayout layout);
             if ((!packed && !planarRgb) || color.Matrix != MatrixCoefficients.Rgb ||
                 color.Range != ColorRange.Full || color.ChromaLocation != ChromaLocation.Unspecified)
@@ -103,15 +122,17 @@ namespace Mediana.Processing
                     r0 = input.GetRow(2, top);
                     r1 = input.GetRow(2, bottom);
                 }
+                ReadOnlySpan<byte> a0 = planarAlpha ? input.GetRow(3, top) : default;
+                ReadOnlySpan<byte> a1 = planarAlpha ? input.GetRow(3, bottom) : default;
                 for (; left < width; left += 2)
                 {
                     if ((left & 1023) == 0) { token.ThrowIfCancellationRequested(); }
                     int right = Math.Min(left + 1, width - 1);
                     int red = 0, green = 0, blue = 0;
-                    y0[left] = Accumulate(first, r0, b0, left, ref red, ref green, ref blue);
-                    y0[right] = Accumulate(first, r0, b0, right, ref red, ref green, ref blue);
-                    y1[left] = Accumulate(second, r1, b1, left, ref red, ref green, ref blue);
-                    y1[right] = Accumulate(second, r1, b1, right, ref red, ref green, ref blue);
+                    y0[left] = Accumulate(first, r0, b0, a0, left, ref red, ref green, ref blue);
+                    y0[right] = Accumulate(first, r0, b0, a0, right, ref red, ref green, ref blue);
+                    y1[left] = Accumulate(second, r1, b1, a1, left, ref red, ref green, ref blue);
+                    y1[right] = Accumulate(second, r1, b1, a1, right, ref red, ref green, ref blue);
                     const int Center = 128 << (Precision + 2);
                     cb[left / 2] = Quantize(red * redCb + green * greenCb + blue * blueCb + Center, Precision + 2);
                     cr[left / 2] = Quantize(red * redCr + green * greenCr + blue * blueCr + Center, Precision + 2);
@@ -120,22 +141,30 @@ namespace Mediana.Processing
         }
 
         private byte Accumulate(ReadOnlySpan<byte> row, ReadOnlySpan<byte> redRow, ReadOnlySpan<byte> blueRow,
-            int x, ref int red, ref int green, ref int blue)
+            ReadOnlySpan<byte> alphaRow, int x, ref int red, ref int green, ref int blue)
         {
-            int r, g, b;
+            int r, g, b, coverage;
             if (planarRgb)
             {
                 r = Sample(redRow, x);
                 g = Sample(row, x);
                 b = Sample(blueRow, x);
+                coverage = planarAlpha ? alpha.Read(alphaRow, x) : alpha.Maximum;
             }
             else
             {
-                packing.Read(row[(x * packing.Bytes)..], out byte pr, out byte pg, out byte pb, out byte alpha);
-                if (alpha != 255) { RejectTransparency(); }
+                packing.Read(row[(x * packing.Bytes)..], out byte pr, out byte pg, out byte pb, out byte opacity);
+                coverage = opacity;
                 r = pr;
                 g = pg;
                 b = pb;
+            }
+            if (coverage != alpha.Maximum)
+            {
+                if (!canComposite) { RejectTransparency(); }
+                r = VideoBackgroundColor.Blend(r, backgroundRed, coverage, alpha.Maximum);
+                g = VideoBackgroundColor.Blend(g, backgroundGreen, coverage, alpha.Maximum);
+                b = VideoBackgroundColor.Blend(b, backgroundBlue, coverage, alpha.Maximum);
             }
             red += r;
             green += g;
@@ -157,7 +186,12 @@ namespace Mediana.Processing
                 if ((x & 1023) == 0) { token.ThrowIfCancellationRequested(); }
                 Vector128<int> a = packing.ReadFour(first[i..]).AsInt32();
                 Vector128<int> b = packing.ReadFour(second[i..]).AsInt32();
-                if (!Vector128.EqualsAll((a & b) >>> 24, Vector128.Create(255))) { RejectTransparency(); }
+                if (!Vector128.EqualsAll((a & b) >>> 24, Vector128.Create(255)))
+                {
+                    if (!canComposite) { RejectTransparency(); }
+                    a = Composite(a);
+                    b = Composite(b);
+                }
                 Vector128<int> r0 = a & Vector128.Create(255), r1 = b & Vector128.Create(255);
                 Vector128<int> g0 = (a >>> 8) & Vector128.Create(255), g1 = (b >>> 8) & Vector128.Create(255);
                 Vector128<int> b0 = (a >>> 16) & Vector128.Create(255), b1 = (b >>> 16) & Vector128.Create(255);
@@ -187,6 +221,21 @@ namespace Mediana.Processing
         {
             Vector128<byte> clipped = Vector128.Clamp(samples, Vector128<int>.Zero, Vector128.Create(255)).AsByte();
             return Vector128.Shuffle(clipped, Vector128.Create((byte)0, 4, 8, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)).AsUInt32().ToScalar();
+        }
+
+        private Vector128<int> Composite(Vector128<int> pixels)
+        {
+            Vector128<int> mask = Vector128.Create(255);
+            Vector128<int> coverage = pixels >>> 24;
+            Vector128<int> inverse = mask - coverage;
+            return Channel(pixels, backgroundRed) | (Channel(pixels >>> 8, backgroundGreen) << 8) |
+                (Channel(pixels >>> 16, backgroundBlue) << 16);
+
+            Vector128<int> Channel(Vector128<int> values, int background)
+            {
+                Vector128<int> biased = (values & mask) * coverage + inverse * background + Vector128.Create(128);
+                return (biased + (biased >>> 8)) >>> 8;
+            }
         }
 
         private static void RejectTransparency() =>

@@ -10,6 +10,7 @@ namespace Mediana.Core.Metadata
         Sampling422,
         Sampling444,
         Sampling411,
-        Sampling440
+        Sampling440,
+        Sampling410
     }
 }

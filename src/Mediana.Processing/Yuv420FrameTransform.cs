@@ -17,7 +17,9 @@ namespace Mediana.Processing
         private readonly VideoFormat inputFormat;
         private readonly OrthogonalTransform orientation;
         private readonly MediaBufferAllocator allocator;
-        private readonly PlanarVideoPixelFormat inputPixels;
+        private readonly PlanarVideoPixelFormat? inputPixels;
+        private readonly int lumaDepth;
+        private readonly YuvAlphaComposite? composite;
         private readonly PlanarVideoPixelFormat outputPixels;
         private readonly int inputSubsamplingX;
         private readonly int inputSubsamplingY;
@@ -27,21 +29,35 @@ namespace Mediana.Processing
 
         public Yuv420FrameTransform(VideoFormat inputFormat, VideoDisplayMatrix sourceDisplayMatrix,
             VideoPixelFormat outputPixelFormat, MediaBufferAllocator allocator)
+            : this(inputFormat, sourceDisplayMatrix, outputPixelFormat, allocator, null)
+        {
+        }
+
+        internal Yuv420FrameTransform(VideoFormat inputFormat, VideoDisplayMatrix sourceDisplayMatrix,
+            VideoPixelFormat outputPixelFormat, MediaBufferAllocator allocator, VideoBackgroundColor? background)
         {
             ArgumentNullException.ThrowIfNull(inputFormat);
             VideoScanGeometry.RequireProgressive(inputFormat);
             ArgumentNullException.ThrowIfNull(outputPixelFormat);
             ArgumentNullException.ThrowIfNull(allocator);
-            inputPixels = RequirePlanarYuv(inputFormat.PixelFormat);
+            int? grayDepth = inputFormat.PixelFormat.GetGrayBitDepth();
+            inputPixels = grayDepth.HasValue ? null : RequirePlanarYuv(inputFormat.PixelFormat);
+            lumaDepth = grayDepth ?? inputPixels!.BitDepth;
             outputPixels = RequirePlanarYuv(outputPixelFormat);
             if (outputPixels.HorizontalSubsampling != 2 || outputPixels.VerticalSubsampling != 2) { throw new NotSupportedException("YUV420 transform output requires 4:2:0 subsampling."); }
-            if (inputPixels.AlphaBitDepth != 0 || outputPixels.AlphaBitDepth != 0)
+            if (outputPixels.AlphaBitDepth != 0)
             {
-                throw new NotSupportedException("YUV420 preparation requires explicit alpha compositing before conversion.");
+                throw new NotSupportedException("YUV420 preparation requires opaque output.");
             }
-            inputSubsamplingX = inputPixels.HorizontalSubsampling; inputSubsamplingY = inputPixels.VerticalSubsampling;
+            if (inputPixels is { AlphaBitDepth: > 0 })
+            {
+                composite = new(inputPixels, inputFormat.GetColorInterpretation(),
+                    background ?? throw new NotSupportedException("YUV420 preparation requires a background for alpha video."));
+            }
+            inputSubsamplingX = inputPixels?.HorizontalSubsampling ?? 2;
+            inputSubsamplingY = inputPixels?.VerticalSubsampling ?? 2;
             resampleChroma = inputSubsamplingX != 2 || inputSubsamplingY != 2;
-            if (outputPixels.BitDepth > inputPixels.BitDepth || outputPixels.ChromaBitDepth > inputPixels.ChromaBitDepth)
+            if (outputPixels.BitDepth > lumaDepth || outputPixels.ChromaBitDepth > inputPixels?.ChromaBitDepth)
             {
                 throw new NotSupportedException("YUV precision expansion must be performed explicitly by a precision-expansion converter.");
             }
@@ -49,7 +65,11 @@ namespace Mediana.Processing
             this.allocator = allocator;
             orientation = OrthogonalTransform.FromMatrix(sourceDisplayMatrix);
             VideoColorInfo color = inputFormat.Color;
-            if (orientation != OrthogonalTransform.Identity || resampleChroma)
+            if (grayDepth.HasValue)
+            {
+                color = color with { ChromaLocation = ChromaLocation.Center };
+            }
+            else if (orientation != OrthogonalTransform.Identity || resampleChroma)
             {
                 if (inputSubsamplingX != 1 || inputSubsamplingY != 1)
                 { (horizontalPhase, verticalPhase) = ChromaSamplePosition.InHalfLumaSamples(color.ChromaLocation); }
@@ -82,16 +102,23 @@ namespace Mediana.Processing
             for (int plane = 0; plane < planes.Length; plane++)
             {
                 PlaneLayout target = planes[plane];
-                int inputDepth = inputPixels.GetPlaneBitDepth(plane);
+                if (inputPixels is null && plane != 0)
+                {
+                    Span<byte> chroma = writable.Span.Slice(target.Offset, target.Stride * target.Height);
+                    if (outputPixels.ChromaBitDepth == 8) { chroma.Fill(128); }
+                    else { MemoryMarshal.Cast<byte, ushort>(chroma).Fill((ushort)(1 << (outputPixels.ChromaBitDepth - 1))); }
+                    continue;
+                }
+                int inputDepth = plane == 0 ? lumaDepth : inputPixels!.ChromaBitDepth;
                 int outputDepth = outputPixels.GetPlaneBitDepth(plane);
-                int inputBytes = inputPixels.Planes[plane].BytesPerElement;
+                int inputBytes = inputFormat.PixelFormat.Planes[plane].BytesPerElement;
                 int outputBytes = outputPixels.Planes[plane].BytesPerElement;
                 int outputMaximum = (1 << outputDepth) - 1;
                 for (int y = 0; y < target.Height; y++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     Span<byte> output = writable.Memory.Span.Slice(target.Offset + y * target.Stride, target.RowBytes);
-                    if (orientation == OrthogonalTransform.Identity && (plane == 0 || !resampleChroma))
+                    if (composite is null && orientation == OrthogonalTransform.Identity && (plane == 0 || !resampleChroma))
                     {
                         if (inputDepth == outputDepth) { input.GetRow(plane, y).CopyTo(output); }
                         else { ReduceRow(input.GetRow(plane, y), output, inputDepth, outputDepth, outputBytes, cancellationToken); }
@@ -102,11 +129,12 @@ namespace Mediana.Processing
                         if ((x & 1023) == 0) { cancellationToken.ThrowIfCancellationRequested(); }
                         int value;
                         int fractionalBits;
-                        if (plane == 0)
+                        if (plane == 0 || (orientation == OrthogonalTransform.Identity && !resampleChroma))
                         {
                             int sourceX = orientation.SourceX(x, y, inputFormat.Width);
                             int sourceY = orientation.SourceY(x, y, inputFormat.Height);
                             value = ReadSample(input.GetRow(plane, sourceY), sourceX, inputBytes, inputDepth);
+                            if (composite is not null) { value = composite.Blend(input, plane, sourceX, sourceY, value); }
                             fractionalBits = 0;
                         }
                         else
@@ -146,9 +174,15 @@ namespace Mediana.Processing
             int fractionY = (int)(y & 3);
             ReadOnlySpan<byte> upper = input.GetRow(plane, top);
             ReadOnlySpan<byte> lower = input.GetRow(plane, bottom);
-            int a = ReadSample(upper, left, inputBytes, inputDepth) * (4 - fractionX) + ReadSample(upper, right, inputBytes, inputDepth) * fractionX;
-            int b = ReadSample(lower, left, inputBytes, inputDepth) * (4 - fractionX) + ReadSample(lower, right, inputBytes, inputDepth) * fractionX;
+            int a = Chroma(upper, left, top) * (4 - fractionX) + Chroma(upper, right, top) * fractionX;
+            int b = Chroma(lower, left, bottom) * (4 - fractionX) + Chroma(lower, right, bottom) * fractionX;
             return a * (4 - fractionY) + b * fractionY;
+
+            int Chroma(ReadOnlySpan<byte> row, int column, int line)
+            {
+                int sample = ReadSample(row, column, inputBytes, inputDepth);
+                return composite?.Blend(input, plane, column, line, sample) ?? sample;
+            }
         }
 
         private static void ReduceRow(ReadOnlySpan<byte> input, Span<byte> output, int inputDepth, int outputDepth, int outputBytes,
