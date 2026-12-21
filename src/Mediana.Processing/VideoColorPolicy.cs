@@ -52,6 +52,10 @@ namespace Mediana.Processing
             if (IsYuv(format.PixelFormat))
             {
                 VideoColorInfo color = ResolveChromaLocation(format);
+                if (format.PixelFormat is PlanarVideoPixelFormat { AlphaBitDepth: > 0 } && color.Matrix == MatrixCoefficients.Unspecified)
+                {
+                    color = color with { Matrix = PreviewColorPolicy.Resolve(format).Matrix };
+                }
                 return color.Range == ColorRange.Unspecified ? color with { Range = ColorRange.Limited } : color;
             }
             return SdrPreviewColorPolicy.Resolve(format);

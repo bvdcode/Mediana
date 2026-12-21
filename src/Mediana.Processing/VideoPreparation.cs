@@ -60,10 +60,11 @@ namespace Mediana.Processing
             }
             if (options.RgbConversion is not null && RgbBytePacking.IsRgb(planar.PixelFormat))
             {
-                rgb = new(planar, options.RgbConversion, allocator);
+                rgb = new(planar, options.RgbConversion, allocator, options.BackgroundColor);
                 planar = rgb.OutputFormat;
             }
-            transform = new(planar, sourceDisplayMatrix, options.OutputPixelFormat ?? DefaultOutput(planar.PixelFormat), allocator);
+            transform = new(planar, sourceDisplayMatrix, options.OutputPixelFormat ?? DefaultOutput(planar.PixelFormat),
+                allocator, options.BackgroundColor);
             if (options.WarningHandler is not null && sourcePixels.GetGrayBitDepth() is int grayDepth &&
                 transform.OutputFormat.PixelFormat is PlanarVideoPixelFormat grayOutput && grayDepth > grayOutput.BitDepth)
             {
@@ -103,11 +104,11 @@ namespace Mediana.Processing
         {
             if (input.GetGrayBitDepth() is int depth) { return Yuv420(depth); }
             if (input is not PlanarVideoPixelFormat planar || planar.ColorModel != PlanarColorModel.Yuv ||
-                planar.HorizontalSubsampling == 2 && planar.VerticalSubsampling == 2) { return input; }
+                planar.HorizontalSubsampling == 2 && planar.VerticalSubsampling == 2 && planar.AlphaBitDepth == 0) { return input; }
             if (planar.BitDepth != planar.ChromaBitDepth)
             {
                 return new PlanarVideoPixelFormat($"yuv420p{planar.BitDepth}c{planar.ChromaBitDepth}", PlanarColorModel.Yuv,
-                    planar.BitDepth, 2, 2, planar.AlphaBitDepth, planar.ChromaBitDepth);
+                    planar.BitDepth, 2, 2, 0, planar.ChromaBitDepth);
             }
             return Yuv420(planar.BitDepth);
         }

@@ -18,6 +18,8 @@ namespace Mediana
         public int? MaximumHeight { get; init; }
         /// <summary>H.264 quantizer, 0–51. Lower values retain more detail.</summary>
         public int? VideoQuantizer { get; init; }
+        /// <summary>Background for alpha video encoded to H.264. Defaults to black. Null requires opaque input.</summary>
+        public VideoBackgroundColor? BackgroundColor { get; init; } = VideoBackgroundColor.Black;
         public int? VideoBitRate { get; init; }
         public int? AudioBitRate { get; init; }
         public int? AudioChannels { get; init; }
@@ -67,6 +69,7 @@ namespace Mediana
             FitEvenDimensions = true,
             OutputPixelFormat = VideoPixelFormat.Yuv420P8,
             RgbConversion = new(),
+            BackgroundColor = BackgroundColor,
             WarningHandler = WarningHandler
         };
 

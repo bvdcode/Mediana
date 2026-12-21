@@ -19,6 +19,7 @@ namespace Mediana.Processing
         private readonly MediaBufferAllocator allocator;
         private readonly PlanarVideoPixelFormat? inputPixels;
         private readonly int lumaDepth;
+        private readonly YuvAlphaComposite? composite;
         private readonly PlanarVideoPixelFormat outputPixels;
         private readonly int inputSubsamplingX;
         private readonly int inputSubsamplingY;
@@ -28,6 +29,12 @@ namespace Mediana.Processing
 
         public Yuv420FrameTransform(VideoFormat inputFormat, VideoDisplayMatrix sourceDisplayMatrix,
             VideoPixelFormat outputPixelFormat, MediaBufferAllocator allocator)
+            : this(inputFormat, sourceDisplayMatrix, outputPixelFormat, allocator, null)
+        {
+        }
+
+        internal Yuv420FrameTransform(VideoFormat inputFormat, VideoDisplayMatrix sourceDisplayMatrix,
+            VideoPixelFormat outputPixelFormat, MediaBufferAllocator allocator, VideoBackgroundColor? background)
         {
             ArgumentNullException.ThrowIfNull(inputFormat);
             VideoScanGeometry.RequireProgressive(inputFormat);
@@ -38,9 +45,14 @@ namespace Mediana.Processing
             lumaDepth = grayDepth ?? inputPixels!.BitDepth;
             outputPixels = RequirePlanarYuv(outputPixelFormat);
             if (outputPixels.HorizontalSubsampling != 2 || outputPixels.VerticalSubsampling != 2) { throw new NotSupportedException("YUV420 transform output requires 4:2:0 subsampling."); }
-            if (inputPixels is { AlphaBitDepth: > 0 } || outputPixels.AlphaBitDepth != 0)
+            if (outputPixels.AlphaBitDepth != 0)
             {
-                throw new NotSupportedException("YUV420 preparation requires explicit alpha compositing before conversion.");
+                throw new NotSupportedException("YUV420 preparation requires opaque output.");
+            }
+            if (inputPixels is { AlphaBitDepth: > 0 })
+            {
+                composite = new(inputPixels, inputFormat.GetColorInterpretation(),
+                    background ?? throw new NotSupportedException("YUV420 preparation requires a background for alpha video."));
             }
             inputSubsamplingX = inputPixels?.HorizontalSubsampling ?? 2;
             inputSubsamplingY = inputPixels?.VerticalSubsampling ?? 2;
@@ -106,7 +118,7 @@ namespace Mediana.Processing
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     Span<byte> output = writable.Memory.Span.Slice(target.Offset + y * target.Stride, target.RowBytes);
-                    if (orientation == OrthogonalTransform.Identity && (plane == 0 || !resampleChroma))
+                    if (composite is null && orientation == OrthogonalTransform.Identity && (plane == 0 || !resampleChroma))
                     {
                         if (inputDepth == outputDepth) { input.GetRow(plane, y).CopyTo(output); }
                         else { ReduceRow(input.GetRow(plane, y), output, inputDepth, outputDepth, outputBytes, cancellationToken); }
@@ -117,11 +129,12 @@ namespace Mediana.Processing
                         if ((x & 1023) == 0) { cancellationToken.ThrowIfCancellationRequested(); }
                         int value;
                         int fractionalBits;
-                        if (plane == 0)
+                        if (plane == 0 || (orientation == OrthogonalTransform.Identity && !resampleChroma))
                         {
                             int sourceX = orientation.SourceX(x, y, inputFormat.Width);
                             int sourceY = orientation.SourceY(x, y, inputFormat.Height);
                             value = ReadSample(input.GetRow(plane, sourceY), sourceX, inputBytes, inputDepth);
+                            if (composite is not null) { value = composite.Blend(input, plane, sourceX, sourceY, value); }
                             fractionalBits = 0;
                         }
                         else
@@ -161,9 +174,15 @@ namespace Mediana.Processing
             int fractionY = (int)(y & 3);
             ReadOnlySpan<byte> upper = input.GetRow(plane, top);
             ReadOnlySpan<byte> lower = input.GetRow(plane, bottom);
-            int a = ReadSample(upper, left, inputBytes, inputDepth) * (4 - fractionX) + ReadSample(upper, right, inputBytes, inputDepth) * fractionX;
-            int b = ReadSample(lower, left, inputBytes, inputDepth) * (4 - fractionX) + ReadSample(lower, right, inputBytes, inputDepth) * fractionX;
+            int a = Chroma(upper, left, top) * (4 - fractionX) + Chroma(upper, right, top) * fractionX;
+            int b = Chroma(lower, left, bottom) * (4 - fractionX) + Chroma(lower, right, bottom) * fractionX;
             return a * (4 - fractionY) + b * fractionY;
+
+            int Chroma(ReadOnlySpan<byte> row, int column, int line)
+            {
+                int sample = ReadSample(row, column, inputBytes, inputDepth);
+                return composite?.Blend(input, plane, column, line, sample) ?? sample;
+            }
         }
 
         private static void ReduceRow(ReadOnlySpan<byte> input, Span<byte> output, int inputDepth, int outputDepth, int outputBytes,
