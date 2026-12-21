@@ -12,15 +12,11 @@ namespace Mediana.Codecs
         MediaBufferAllocator allocator)
         : IMediaEncoder<AudioFrame>
     {
-        private readonly int sampleTicks = stream.TimeBase.Denominator / format.SampleRate;
         private readonly int sampleBytes = format.GetBufferSize(1);
         private readonly int blockBytes = format.GetBufferSize(blockSamples);
         private WritableMediaBuffer? workspace;
-        private AudioFrame? input;
-        private int inputOffset;
+        private PcmEncoderInput input = new(format, stream.TimeBase);
         private int buffered;
-        private long? origin;
-        private long accepted;
         private long encoded;
         private bool completed;
         private bool faulted;
@@ -38,9 +34,8 @@ namespace Mediana.Codecs
                 ArgumentNullException.ThrowIfNull(frame);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (completed) { throw new InvalidOperationException("Audio encoding input is complete."); }
-                if (input is not null || buffered == blockSamples) { return CodecInputStatus.OutputRequired; }
-                if (frame.Format.SampleRate != format.SampleRate || frame.Format.SampleFormat != format.SampleFormat ||
-                    frame.Format.Layout != format.Layout || !frame.Format.Channels.SequenceEqual(format.Channels))
+                if (input.HasPending || buffered == blockSamples) { return CodecInputStatus.OutputRequired; }
+                if (!input.MatchesFormat(frame.Format))
                 {
                     throw new NotSupportedException("The input PCM format changed.");
                 }
@@ -48,16 +43,7 @@ namespace Mediana.Codecs
                 {
                     throw new InvalidDataException("Audio encoding input requires sample-exact timestamps.");
                 }
-                MediaTimestamp start = timestamp.Rescale(stream.TimeBase, TimestampRounding.TowardZero);
-                if (start != timestamp || (origin is long first && start.Value != checked(first + accepted * sampleTicks)))
-                {
-                    throw new InvalidDataException("Audio encoding input timestamps must be contiguous on the sample clock.");
-                }
-                long next = checked(accepted + frame.SamplesPerChannel);
-                input = frame.Retain();
-                origin ??= start.Value;
-                accepted = next;
-                inputOffset = 0;
+                input.Accept(frame, timestamp, "Audio encoding input timestamps must be contiguous on the sample clock.");
                 return CodecInputStatus.Accepted;
             }
             finally { Exit(); }
@@ -70,28 +56,27 @@ namespace Mediana.Codecs
             {
                 EnsureUsable();
                 cancellationToken.ThrowIfCancellationRequested();
-                if (input is null && buffered == 0)
+                if (!input.HasPending && buffered == 0)
                 {
                     return completed ? CodecOutput<MediaPacket>.EndOfStream : CodecOutput<MediaPacket>.InputRequired;
                 }
                 workspace ??= allocator.Allocate(checked(blockBytes + scratchBytes));
                 Span<byte> storage = workspace.Span;
-                if (input is AudioFrame frame && buffered != blockSamples)
+                if (input.HasPending && buffered != blockSamples)
                 {
-                    ReadOnlySpan<byte> pcm = frame.GetPlane(0).Span[(inputOffset * sampleBytes)..];
-                    int remaining = frame.SamplesPerChannel - inputOffset;
+                    int remaining = input.RemainingSamples;
                     if (buffered == 0 && remaining >= blockSamples)
                     {
-                        MediaPacket packet = Encode(pcm[..blockBytes], blockSamples, storage[blockBytes..], cancellationToken);
-                        Consume(frame, blockSamples, packet);
+                        MediaPacket packet = Encode(input.GetSamples(blockSamples), blockSamples, storage[blockBytes..], cancellationToken);
+                        Consume(blockSamples, packet);
                         return CodecOutput<MediaPacket>.Available(packet);
                     }
                     int copy = Math.Min(blockSamples - buffered, remaining);
-                    pcm[..(copy * sampleBytes)].CopyTo(storage[(buffered * sampleBytes)..]);
+                    input.GetSamples(copy).CopyTo(storage[(buffered * sampleBytes)..]);
                     buffered += copy;
-                    Consume(frame, copy);
+                    Consume(copy);
                 }
-                if (buffered != blockSamples && !(completed && input is null))
+                if (buffered != blockSamples && !(completed && !input.HasPending))
                 {
                     return CodecOutput<MediaPacket>.InputRequired;
                 }
@@ -105,8 +90,8 @@ namespace Mediana.Codecs
         private MediaPacket Encode(ReadOnlySpan<byte> pcm, int count, Span<byte> scratch, CancellationToken token)
         {
             long next = checked(encoded + count);
-            MediaTimestamp timestamp = new(checked(origin!.Value + encoded * sampleTicks), stream.TimeBase);
-            MediaDuration duration = new(checked((long)count * sampleTicks), stream.TimeBase);
+            MediaTimestamp timestamp = new(checked(input.Origin!.Value + encoded * input.SampleTicks), stream.TimeBase);
+            MediaDuration duration = new(checked(count * input.SampleTicks), stream.TimeBase);
             int capacity = MaximumPacketBytes(count);
             using WritableMediaBuffer storage = allocator.Allocate(capacity);
             int length = WritePacket(pcm, count, encoded, scratch, storage.Span, token);
@@ -123,19 +108,14 @@ namespace Mediana.Codecs
         protected abstract int WritePacket(ReadOnlySpan<byte> pcm, int samples, long firstSample,
             Span<byte> scratch, Span<byte> destination, CancellationToken token);
 
-        private void Consume(AudioFrame frame, int samples, MediaPacket? unpublished = null)
+        private void Consume(int samples, MediaPacket? unpublished = null)
         {
-            inputOffset += samples;
-            if (inputOffset == frame.SamplesPerChannel)
+            try { input.Consume(samples); }
+            catch (Exception error)
             {
-                input = null;
-                try { frame.Dispose(); }
-                catch (Exception error)
-                {
-                    faulted = true;
-                    AudioEncoderStorage.Release(ref input, ref workspace, error, unpublished);
-                    throw;
-                }
+                faulted = true;
+                input.Release(ref workspace, error, unpublished);
+                throw;
             }
         }
 
@@ -157,10 +137,10 @@ namespace Mediana.Codecs
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 faulted = true;
-                AudioEncoderStorage.Release(ref input, ref workspace);
-                inputOffset = buffered = 0;
-                origin = null;
-                accepted = encoded = 0;
+                input.Release(ref workspace);
+                input.ResetTiming();
+                buffered = 0;
+                encoded = 0;
                 completed = faulted = false;
             }
             finally { Exit(); }
@@ -172,7 +152,7 @@ namespace Mediana.Codecs
             try
             {
                 disposed = true;
-                AudioEncoderStorage.Release(ref input, ref workspace);
+                input.Release(ref workspace);
             }
             finally { Exit(); }
         }

@@ -5,9 +5,11 @@ using Mediana.Codecs;
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Mp3;
+using Mediana.Codecs.Pcm;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
+using Mediana.Core.Timing;
 using Mediana.Core.Video;
 
 namespace Mediana.Tests
@@ -64,6 +66,40 @@ namespace Mediana.Tests
             encoder.Reset();
             first.Dispose();
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Fact]
+        public void FailedPcmInputReturnReleasesTheEncodedPacketAndAllowsReset()
+        {
+            const int samples = 3;
+            TimeBase clock = new(1, 8000);
+            AudioFormat format = new(8000, AudioSampleFormat.Signed16, AudioStorageLayout.Interleaved, "mono");
+            using FailingReturnMemoryPool pool = new(format.GetBufferSize(samples));
+            MediaBufferAllocator allocator = new(65536, pool);
+            using IMediaEncoder<AudioFrame> encoder = new G711EncoderFactory(G711.MuLaw, samples).Create(format, clock, allocator);
+
+            Send();
+            Assert.Throws<IOException>(() => encoder.Receive());
+            Assert.Equal(0, allocator.AllocatedBytes);
+            Assert.Throws<InvalidOperationException>(() => encoder.Receive());
+
+            encoder.Reset();
+            Send();
+            using (MediaPacket packet = encoder.Receive().Value)
+            {
+                Assert.Equal(new MediaTimestamp(7, clock), packet.PresentationTime);
+                Assert.Equal(new MediaDuration(samples, clock), packet.Duration);
+            }
+            encoder.Dispose();
+            Assert.Equal(0, allocator.AllocatedBytes);
+
+            void Send()
+            {
+                using WritableMediaBuffer storage = allocator.Allocate(format.GetBufferSize(samples));
+                using MediaBuffer data = storage.Publish();
+                using AudioFrame frame = new(format, samples, data, new(7, clock));
+                Assert.Equal(CodecInputStatus.Accepted, encoder.TrySend(frame));
+            }
         }
 
         [Fact]
