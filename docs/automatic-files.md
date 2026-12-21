@@ -174,6 +174,28 @@ The session checks the remaining length. The caller must guarantee identical
 bytes, for example by pinning a storage object version. A changed file needs
 a new session. Forward-only inputs already use session-owned temporary storage.
 
+## Classify read failures
+
+Use `MediaReadErrors.Classify(error)` from `Mediana.IO` in exception filters for
+metadata, frame extraction, preview export and HLS, including segment writes.
+
+| `MediaReadErrorKind` | Meaning |
+| --- | --- |
+| `InvalidData` | A recognized structure is malformed or ends before its required bytes. Container readers throw `InvalidDataException`. XML and JSON syntax errors also belong to this category. |
+| `Unsupported` | The signature is unknown or too short to identify, or the requested operation, codec or feature is unavailable. |
+| `Source` | The input stream failed during a read or seek. The original exception is preserved, including `EndOfStreamException`, `InvalidDataException` and `NotSupportedException`. |
+| `Other` | Cancellation, a buffer budget limit or another failure outside these categories. |
+
+Pass the exception caught from the operation directly to the classifier.
+The stream adapters record the origin of a failure without changing the exception.
+Cancellation keeps its normal `OperationCanceledException` semantics.
+An ordinary zero-byte read signals EOF. An exception thrown by the stream
+signals a source failure even at the same byte offset.
+
+Only the data needed by the operation is checked. A readable header can supply
+metadata even if a later frame is incomplete. HLS may first read a damaged
+packet when the segment is requested. Check each operation independently.
+
 ## Streams and costs
 
 - Use distinct readable and writable streams. All caller streams remain open.

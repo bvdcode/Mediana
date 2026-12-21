@@ -8,6 +8,7 @@ using Mediana.Core;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
+using Mediana.IO;
 using Mediana.Processing;
 
 namespace Mediana
@@ -78,7 +79,7 @@ namespace Mediana
                     range = await container.UseIndexedReaderAsync(reader => engine.PlanCopyRangeAsync(reader,
                         stream, interval, PacketCopyAlignment.Exact, null, container.Allocator, token).AsTask()).ConfigureAwait(false);
                 }
-                catch (NotSupportedException error)
+                catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
                 {
                     options.WarningHandler?.Invoke($"Encoding stream {source}: {error.Message}");
                     return null;

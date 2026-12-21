@@ -3,6 +3,7 @@
 
 using Mediana.Containers;
 using Mediana.Core.Timing;
+using Mediana.IO;
 using Mediana.Streaming.Hls;
 
 namespace Mediana
@@ -54,7 +55,7 @@ namespace Mediana
                     }
                 }
             }
-            catch (NotSupportedException error)
+            catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
             {
                 throw Unsupported("HLS planning", error);
             }
@@ -108,7 +109,7 @@ namespace Mediana
                 session = new(file, cues, plan, tracks);
                 return session;
             }
-            catch (CueIndexUnavailableException error)
+            catch (CueIndexUnavailableException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
             {
                 options.WarningHandler?.Invoke($"Using the packet index for HLS: {error.Message}");
                 return null;

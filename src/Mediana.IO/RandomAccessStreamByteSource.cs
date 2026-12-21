@@ -9,7 +9,6 @@ namespace Mediana.IO
         : StreamByteSource(stream, leaveOpen), IRandomAccessByteSource
     {
         private readonly Stream innerStream = Validate(stream);
-        private readonly long origin = stream.Position;
 
         public async ValueTask<int> ReadAtAsync(long offset, Memory<byte> destination,
             CancellationToken cancellationToken = default)
@@ -24,15 +23,24 @@ namespace Mediana.IO
             }
 
             int count = (int)Math.Min(destination.Length, length - offset);
-            long position = innerStream.Position;
-            innerStream.Seek(checked(origin + offset), SeekOrigin.Begin);
+            long target = checked(Origin + offset);
             try
             {
-                return await innerStream.ReadAsync(destination[..count], cancellationToken).ConfigureAwait(false);
+                long position = innerStream.Position;
+                innerStream.Seek(target, SeekOrigin.Begin);
+                try
+                {
+                    return await innerStream.ReadAsync(destination[..count], cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    innerStream.Seek(position, SeekOrigin.Begin);
+                }
             }
-            finally
+            catch (Exception error) when (error is not OperationCanceledException)
             {
-                innerStream.Seek(position, SeekOrigin.Begin);
+                MediaReadErrors.RecordSourceFailure(error);
+                throw;
             }
         }
 

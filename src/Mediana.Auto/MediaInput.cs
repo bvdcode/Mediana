@@ -56,10 +56,11 @@ namespace Mediana
             MediaInput? result = null;
             try
             {
+                await using StreamByteSource source = new(stream, leaveOpen: true);
                 using (WritableMediaBuffer window = allocator.Allocate(WindowBytes))
                 {
                     int read;
-                    while ((read = await stream.ReadAsync(window.Memory, cancellationToken).ConfigureAwait(false)) != 0)
+                    while ((read = await source.ReadAsync(window.Memory, cancellationToken).ConfigureAwait(false)) != 0)
                     {
                         await temporary.WriteAsync(window.Memory[..read], cancellationToken).ConfigureAwait(false);
                     }

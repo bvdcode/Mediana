@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Containers.MpegTs;
+using Mediana.IO;
 
 namespace Mediana.Streaming.Hls
 {
@@ -62,7 +63,8 @@ namespace Mediana.Streaming.Hls
                         opened++;
                         bound = await InspectAsync(i, cancellationToken).ConfigureAwait(false);
                     }
-                    catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+                    catch (Exception error) when (MediaReadErrors.Classify(error) is
+                        MediaReadErrorKind.InvalidData or MediaReadErrorKind.Unsupported)
                     {
                         return Problem(HlsSegmentSizeStatus.InvalidSegment, null, error.Message);
                     }

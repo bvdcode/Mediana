@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using Mediana.Codecs;
 using Mediana.Codecs.Webp;
 using Mediana.Core.Timing;
+using Mediana.IO;
 
 namespace Mediana
 {
@@ -28,7 +29,7 @@ namespace Mediana
             {
                 return await engine.ProbeCoreAsync(file.Source, file.Allocator, options, cancellationToken).ConfigureAwait(false);
             }
-            catch (NotSupportedException error)
+            catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
             {
                 throw Unsupported("Metadata inspection", error);
             }
@@ -68,7 +69,7 @@ namespace Mediana
                 return await engine.ExportPreviewAsync(file.Source, destination, encoder, file.Allocator, export, cancellationToken)
                     .ConfigureAwait(false);
             }
-            catch (NotSupportedException error)
+            catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
             {
                 throw Unsupported("Frame extraction", error);
             }

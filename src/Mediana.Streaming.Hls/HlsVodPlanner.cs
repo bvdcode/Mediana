@@ -11,6 +11,7 @@ using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
 using Mediana.Formats.Audio;
+using Mediana.IO;
 using Mediana.Processing;
 
 namespace Mediana.Streaming.Hls
@@ -123,7 +124,8 @@ namespace Mediana.Streaming.Hls
                         copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
                             cancellationToken, cue).ConfigureAwait(false);
                     }
-                    catch (NotSupportedException error) when (options.VideoMode == HlsTrackMode.Automatic &&
+                    catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported &&
+                        options.VideoMode == HlsTrackMode.Automatic &&
                         (options.VideoEncoding is not null || options.AvcPreparation is not null))
                     {
                         videoReason = error.Message;
