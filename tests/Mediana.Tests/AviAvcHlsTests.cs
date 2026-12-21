@@ -64,6 +64,28 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task PlanningAnAvcRenditionNeedsLessThanOneDecodedPicture()
+        {
+            await using FileStream source = File.OpenRead(Path.Combine(Directory, "h264-5472x3648.avi"));
+            MediaHlsOptions options = new()
+            {
+                MaximumWidth = 1920,
+                MaximumHeight = 1080,
+                BufferBudgetBytes = 2 * 1024 * 1024
+            };
+            MediaHlsSession session = await MediaFile.OpenHlsAsync(source, options);
+            await using (session)
+            {
+                Assert.False(session.Plan.CopiesVideo);
+                Assert.Equal(1, session.SegmentCount);
+                VideoFormat format = Assert.IsType<VideoFormat>(session.VideoStream.VideoFormat);
+                Assert.Equal((5472, 3648), (format.Width, format.Height));
+                Assert.InRange(session.AllocatedBufferBytes, 1, options.BufferBudgetBytes);
+            }
+            Assert.Equal(0, session.AllocatedBufferBytes);
+        }
+
+        [Fact]
         public async Task LargeAviProducesAnHlsSegmentAtThePlannedSize()
         {
             MediaBufferAllocator allocator = new(long.MaxValue);
