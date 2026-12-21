@@ -183,11 +183,11 @@ namespace Mediana.Containers.Avi
                 }
                 offset = chunk.Next;
             }
-            if (header is null || format is null || header.Value.Length < StreamHeaderBytes || format.Value.Length > int.MaxValue || format.Value.Length == 0)
+            if (header is null || format is null || format.Value.Length is 0 or > int.MaxValue)
             {
                 throw new InvalidDataException("An AVI stream requires a complete stream header and format.");
             }
-            await ReadHeaderAsync(header.Value.Data, scratch.Memory[..StreamHeaderBytes], cancellationToken).ConfigureAwait(false);
+            await ReadStreamHeaderFieldsAsync(header.Value, cancellationToken).ConfigureAwait(false);
             uint type = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span);
             uint scale = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[20..]);
             uint rate = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[24..]);

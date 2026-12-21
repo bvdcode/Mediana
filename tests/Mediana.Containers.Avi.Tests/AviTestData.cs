@@ -8,9 +8,10 @@ namespace Mediana.Containers.Avi.Tests
 {
     internal static class AviTestData
     {
-        public static byte[] Build(AviIndexKind kind, bool records = false, uint videoStart = 3, bool dropped = false, string fourCc = "MJPG", uint? extendedFrames = null)
+        public static byte[] Build(AviIndexKind kind, bool records = false, uint videoStart = 3, bool dropped = false,
+            string fourCc = "MJPG", uint? extendedFrames = null, int streamHeaderBytes = 56)
         {
-            byte[] videoHeader = new byte[56];
+            byte[] videoHeader = new byte[streamHeaderBytes];
             Encoding.ASCII.GetBytes("vids" + fourCc).CopyTo(videoHeader, 0);
             Put(videoHeader, 20, 1001); Put(videoHeader, 24, 30000); Put(videoHeader, 28, videoStart); Put(videoHeader, 32, dropped ? 4u : 3u);
             byte[] videoFormat = new byte[40];

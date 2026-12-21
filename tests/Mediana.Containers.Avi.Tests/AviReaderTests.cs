@@ -201,6 +201,36 @@ namespace Mediana.Containers.Avi.Tests
         }
 
         [Theory]
+        [InlineData(47)]
+        [InlineData(48)]
+        [InlineData(49)]
+        [InlineData(55)]
+        public async Task OnlyTheWholeFrameRectangleCanBeOmittedInCompatibleMode(int size)
+        {
+            byte[] bytes = AviTestData.Build(AviIndexKind.None, streamHeaderBytes: size);
+            await using AviTestSource source = new(bytes, maximumRead: 3);
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await AviReader.OpenAsync(source, allocator));
+
+            List<string> warnings = [];
+            AviReaderFactory factory = new(new() { ValidationMode = MediaValidationMode.Compatible, WarningHandler = warnings.Add });
+            if (size == 48)
+            {
+                await using IContainerReader reader = await factory.OpenAsync(source, allocator);
+                Assert.Contains("rcFrame", Assert.Single(warnings), StringComparison.Ordinal);
+                Assert.Equal("mjpeg", Assert.Single(reader.Streams).CodecId);
+                using MediaPacket packet = Assert.IsType<MediaPacket>(await reader.ReadPacketAsync());
+                Assert.Equal(new MediaTimestamp(3, new(1001, 30000)), packet.PresentationTime);
+            }
+            else
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(async () => await factory.OpenAsync(source, allocator));
+                Assert.Empty(warnings);
+            }
+            Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
         [InlineData(3)]
         [InlineData(128)]
         public async Task CompatibleReaderIgnoresOnlyZeroPaddingAfterTheFinalRiff(int paddingBytes)
