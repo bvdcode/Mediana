@@ -3,11 +3,12 @@
 
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Containers;
 using Mediana.IO;
 
 namespace Mediana.Containers.Avi
 {
-    public class AviReaderFactory : IContainerReaderFactory
+    public class AviReaderFactory : IContainerCueIndexFactory
     {
         private readonly AviReadOptions options;
 
@@ -26,6 +27,10 @@ namespace Mediana.Containers.Avi
         public int ProbeLength => 12;
         public bool CanRead(ReadOnlySpan<byte> prefix) => prefix.Length >= ProbeLength
             && prefix[..4].SequenceEqual("RIFF"u8) && prefix.Slice(8, 4).SequenceEqual("AVI "u8);
+
+        public ValueTask<IContainerCueIndex> OpenCueIndexAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            int? videoStreamIndex = null, CancellationToken cancellationToken = default) =>
+            AviReader.OpenCueIndexAsync(source, allocator, options, videoStreamIndex, cancellationToken);
 
         public ValueTask<IContainerReader> OpenAsync(IByteSource source, MediaBufferAllocator allocator,
             CancellationToken cancellationToken = default) => OpenCoreAsync(source, allocator, null, cancellationToken);

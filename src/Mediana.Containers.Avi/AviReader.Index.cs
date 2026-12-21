@@ -16,37 +16,9 @@ namespace Mediana.Containers.Avi
 
         private async ValueTask ReadIndexesAsync(CancellationToken cancellationToken)
         {
-            foreach (AviTrack track in tracks)
-            {
-                if (track.IndexPackets && track.Index is AviChunk index)
-                {
-                    await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
-            {
-                await ReadOldIndexAsync(index, movie, firstChild, cancellationToken).ConfigureAwait(false);
-            }
-            bool missing = false;
-            foreach (AviTrack track in tracks)
-            {
-                if (!track.IndexPackets) { continue; }
-                bool durationKnown = track.Stream.Kind == MediaKind.Video || track.SampleSize > 0;
-                bool truncated = durationKnown && track.Time - track.Start < track.DeclaredDuration.Value;
-                if (track.Packets.Count == 0 || truncated)
-                {
-                    missing = true;
-                    if (track.Time != track.Start || track.Packets.Count != 0) { track.RestartIndex(allocator); }
-                    track.RebuiltFromMovie = true;
-                }
-            }
-            if (missing)
-            {
-                foreach (AviChunk movie in movies)
-                {
-                    await ScanMovieAsync(movie.Data + 4, movie.End, 0, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            await PrepareIndexesAsync(cancellationToken).ConfigureAwait(false);
+            await ScanMissingAsync(null, null, cancellationToken).ConfigureAwait(false);
+            addressesReady = true;
         }
 
         private async ValueTask ReadOldIndexAsync(AviChunk index, AviChunk movie, AviChunk? firstChild, CancellationToken cancellationToken)
@@ -188,7 +160,8 @@ namespace Mediana.Containers.Avi
             }
         }
 
-        private async ValueTask ScanMovieAsync(long position, long end, int depth, CancellationToken cancellationToken)
+        private async ValueTask<(long Position, bool Stopped)> ScanMovieAsync(long position, long end, int depth,
+            CancellationToken cancellationToken, Func<bool>? stop = null)
         {
             while (position < end)
             {
@@ -199,7 +172,10 @@ namespace Mediana.Containers.Avi
                     {
                         throw new NotSupportedException("An AVI movie list supports data chunks and one level of record lists.");
                     }
-                    await ScanMovieAsync(chunk.Data + 4, chunk.End, depth + 1, cancellationToken).ConfigureAwait(false);
+                    await ScanMovieAsync(chunk.Data + 4, chunk.End, depth + 1,
+                        cancellationToken).ConfigureAwait(false);
+                    position = chunk.Next;
+                    if (stop?.Invoke() == true) { return (position, true); }
                 }
                 else if (HasStreamNumber(chunk.Id))
                 {
@@ -212,7 +188,9 @@ namespace Mediana.Containers.Avi
                     }
                 }
                 position = chunk.Next;
+                if (stop?.Invoke() == true) { return (position, true); }
             }
+            return (position, false);
         }
 
         private static bool HasStreamNumber(uint id) => (id & 0xff) is >= 48 and <= 57 && ((id >> 8) & 0xff) is >= 48 and <= 57;
