@@ -113,50 +113,75 @@ namespace Mediana.Streaming.Hls
                 options = await preparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
             }
             string? videoReason = VideoRestriction(video, allocator, options);
-            if (ShouldCopy(options.VideoMode, videoReason))
+            (HlsVodPlan? copy, videoReason) = await TryCreateCopyPlanAsync(reader, allocator, options, container,
+                video, audio, videoReason, cue, inspectSize, cancellationToken).ConfigureAwait(false);
+            if (copy is not null)
             {
-                HlsPlanningOptions planning = options.Planning;
-                while (true)
-                {
-                    Mp4AvcSegment[] copies;
-                    try
-                    {
-                        copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
-                            cancellationToken, cue).ConfigureAwait(false);
-                    }
-                    catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported &&
-                        options.VideoMode == HlsTrackMode.Automatic &&
-                        (options.VideoEncoding is not null || options.AvcPreparation is not null))
-                    {
-                        videoReason = error.Message;
-                        break;
-                    }
-                    HlsVodPlan copy = await BuildAsync(copies, null).ConfigureAwait(false);
-                    videoReason = SegmentRestriction(copy, options, inspectSize);
-                    if (videoReason is null) { return copy; }
-                    if (cue is not null || planning != options.Planning ||
-                        !HasInnerKeyFrame(reader, video.StreamIndex, copies, cancellationToken))
-                    {
-                        break;
-                    }
-                    planning = options.Planning with { TargetDuration = new(1, video.TimeBase) };
-                    if (planning == options.Planning) { break; }
-                }
-                if (options.VideoMode == HlsTrackMode.Copy) { throw new NotSupportedException(videoReason); }
+                return copy;
             }
             if (options.AvcPreparation is HlsAvcPreparation encodingPreparation)
             {
                 options = await encodingPreparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
             }
-            HlsVodPlan encoded = await BuildAsync(null, videoReason).ConfigureAwait(false);
+            HlsVodPlan encoded = await BuildRenditionAsync(reader, allocator, options, container, video, audio,
+                null, videoReason, cue, cancellationToken).ConfigureAwait(false);
             if (SegmentRestriction(encoded, options) is string restriction)
             {
                 throw new NotSupportedException(restriction);
             }
             return encoded;
+        }
 
-            ValueTask<HlsVodPlan> BuildAsync(Mp4AvcSegment[]? copies, string? reason) =>
-                BuildRenditionAsync(reader, allocator, options, container, video, audio, copies, reason, cue, cancellationToken);
+        private static async ValueTask<(HlsVodPlan? Plan, string? Reason)> TryCreateCopyPlanAsync(
+            IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, HlsVodOptions options,
+            ContainerSession? container, EncodedStreamInfo video, EncodedStreamInfo? audio, string? videoReason,
+            HlsCueSelection? cue, bool inspectSize, CancellationToken cancellationToken)
+        {
+            if (!ShouldCopy(options.VideoMode, videoReason))
+            {
+                return (null, videoReason);
+            }
+
+            HlsPlanningOptions planning = options.Planning;
+            while (true)
+            {
+                Mp4AvcSegment[] copies;
+                try
+                {
+                    copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
+                        cancellationToken, cue).ConfigureAwait(false);
+                }
+                catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported &&
+                    options.VideoMode == HlsTrackMode.Automatic &&
+                    (options.VideoEncoding is not null || options.AvcPreparation is not null))
+                {
+                    return (null, error.Message);
+                }
+
+                HlsVodPlan copy = await BuildRenditionAsync(reader, allocator, options, container, video, audio,
+                    copies, null, cue, cancellationToken).ConfigureAwait(false);
+                videoReason = SegmentRestriction(copy, options, inspectSize);
+                if (videoReason is null)
+                {
+                    return (copy, null);
+                }
+                if (cue is not null || planning != options.Planning ||
+                    !HasInnerKeyFrame(reader, video.StreamIndex, copies, cancellationToken))
+                {
+                    break;
+                }
+                planning = options.Planning with { TargetDuration = new(1, video.TimeBase) };
+                if (planning == options.Planning)
+                {
+                    break;
+                }
+            }
+
+            if (options.VideoMode == HlsTrackMode.Copy)
+            {
+                throw new NotSupportedException(videoReason);
+            }
+            return (null, videoReason);
         }
 
         private static async ValueTask<HlsVodPlan> BuildRenditionAsync(IIndexedPacketTimingReader reader,
