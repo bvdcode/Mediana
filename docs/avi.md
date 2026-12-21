@@ -12,6 +12,12 @@ OpenDML `AVIX` continuations. `AviReaderFactory` identifies content by its RIFF
 signature; filenames do not select the reader. Register the factory with
 `MediaEngineBuilder.AddContainer`.
 
+For [OpenDML AVI](https://www.jmcgowan.com/odmlff2.pdf), the main header
+(`avih`) can count only the first RIFF segment. The reader uses the full
+`odml/dmlh` frame count and the first video track's rational clock. If a
+multi-segment file omits that count or sets it to zero, the track length
+from `strh` supplies the frame count.
+
 The reader implements `IIndexedPacketTimingReader`,
 `IIndexedPresentationTimingReader` and `IIndexedPacketRangeReader`.
 Opening reads stream headers and indexes into allocator-backed packet tables. MJPEG, PCM, Microsoft MPEG-4 v3 and WMV2
@@ -91,6 +97,11 @@ Golomb–Rice and range entropy coding. Versions 0 and 1 carry parameters in
 the opening picture. Version 3 uses its external configuration and verifies
 slice CRCs when present. Seeking restarts at an indexed FFV1 keyframe and
 rebuilds entropy contexts through the requested picture. See [RFC 9043](https://www.rfc-editor.org/rfc/rfc9043.html).
+
+`MediaFile.ProbeAsync` reports dimensions, pixel format, sample depth and
+chroma sampling in `MediaInfo.StreamMetadata` for HuffYUV, FFVHUFF, Ut Video
+and Lagarith. Lagarith uses the first byte of the opening packet to identify
+its picture layout. The other three formats supply it in the stream headers.
 
 `HFYU` and `hfyu` tracks use [`HuffYuvDecoderFactory`](huffyuv.md).
 Each variable-size video chunk carries an independently decodable picture.
