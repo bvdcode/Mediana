@@ -13,18 +13,33 @@ using AudioFrame? frame = await session.ReadFrameAsync();
 ```
 
 Both readers accept consecutive leading ID3v2.3 and ID3v2.4 tags. Text and cover
-art are available through the common container metadata and picture APIs. A
-terminal 128-byte ID3v1 tag appears at open for indexed sources and at EOF
-for forward readers. Tags do not count toward packet sizes or audio time.
-`AdtsReaderOptions` applies the byte budget across leading and trailing tags
-and the frame and picture budgets across all leading tags. The text budget
-applies per text field.
+art are available through the common container metadata and picture APIs.
+After the last frame, the readers accept an APEv2 tag with matching header
+and footer, a 128-byte ID3v1 tag, or both in that order. Trailer metadata
+appears at open for indexed sources and at EOF for forward readers. APEv2
+text and locators retain their keys and ordered UTF-8 values in the
+`apev2` namespace. Locators are never fetched. The reader skips binary
+items in bounded chunks. Tags do not count toward packet sizes or audio time.
+
+ID3v2 tags between frames accompany the following audio packet. Retrieve
+them with `packet.TryGetSideData(TimedId3.SideDataKind, out var tags)`
+from either packet framing. `tags.Data` contains the original, consecutive
+tags in wire order, including headers, optional footers and unsynchronisation
+bytes. Timed tags do not replace the opening text or pictures. A timed tag
+requires a following frame.
+
+`AdtsReaderOptions` applies the byte budget across leading, interleaved
+and trailing tags. ID3v2 frames and APEv2 items share the frame budget.
+The picture budget covers ID3v2 pictures. The text budget applies per
+text field, including all values of a single APEv2 item.
 
 After leading tags, sequential opening reads seven header bytes. For complete random-access
 sources, the factory selects `AdtsIndexedReader`, which reads each seven-byte header
 and skips the compressed payload and optional CRC words. Its index retains payload
 positions, lengths and block timing in 16 bytes per frame before collection
-overhead. `IIndexedPacketRangeReader` reads only the requested bytes of the
+overhead. Only packets with timed tags need a separate tag offset and length.
+The reader validates the tags during indexing and retrieves the original
+bytes on complete packet reads. `IIndexedPacketRangeReader` reads only the requested bytes of the
 logical packet. Raw access units exclude protection side data. Transport
 frames include the original headers. Range reads preserve both cursors and
 do not validate the full payload. Size, clock and seek-point queries perform
@@ -53,8 +68,8 @@ same frame allocation. It does not split or concatenate codec access units.
 The header parser validates sync, layer, indexed frequency, reserved MPEG-2
 profile and declared frame capacity. The reader detects truncated payloads and
 configuration changes; transport reads also validate protected block positions
-and their header CRC. Interleaved metadata and resynchronization remain
-open. The AAC decoder validates protected packets during its existing syntax
+and their header CRC. The reader expects a valid header or tag at each frame
+boundary and does not scan ahead for sync. The AAC decoder validates protected packets during its existing syntax
 parse, before emitting PCM. Invalid protection faults the decoder and requires
 reset or disposal. SBR decoding remains separate from ADTS transport support.
 

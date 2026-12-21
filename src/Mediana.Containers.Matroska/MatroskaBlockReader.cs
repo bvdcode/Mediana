@@ -189,7 +189,7 @@ namespace Mediana.Containers.Matroska
             {
                 storage.Memory.Slice((int)offset, available).CopyTo(prefix);
             }
-            await source.ReadExactlyAtAsync(frame.Offset + available, prefix[available..], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(frame.Offset + available, prefix[available..], token).ConfigureAwait(false);
             return prefix;
         }
 
@@ -242,7 +242,7 @@ namespace Mediana.Containers.Matroska
             cancellationToken.ThrowIfCancellationRequested();
             if (count > blockEnd - position)
             {
-                throw new EndOfStreamException("The Matroska block header is truncated.");
+                throw new InvalidDataException("The Matroska block header is truncated.");
             }
             long remainingHeader = framing.MaximumHeaderBytes - (position - blockStart);
             if (count > remainingHeader)
@@ -257,7 +257,7 @@ namespace Mediana.Containers.Matroska
             storage.Memory.Span.Slice(cacheOffset, available).CopyTo(storage.Memory.Span);
             int requested = position == blockStart ? Math.Max(count, ShortBlockHeaderBytes + prefixBytes) : readAhead;
             int capacity = (int)Math.Min(Math.Min(requested, blockEnd - position), remainingHeader + prefixBytes);
-            await source.ReadExactlyAtAsync(position + available, storage.Memory.Slice(available, capacity - available), cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(position + available, storage.Memory.Slice(available, capacity - available), cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             cacheOffset = 0;
             cacheCount = capacity;

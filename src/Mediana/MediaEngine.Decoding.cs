@@ -16,7 +16,7 @@ namespace Mediana
             MediaOpenOptions? options = null, CancellationToken cancellationToken = default)
         {
             ContainerSession container = AttachReader(reader, allocator, options, cancellationToken);
-            return new(CreateDecodeSession(container, streamIndex, MediaKind.Audio, audioDecoders, cancellationToken));
+            return new(CreateDecodeSession(container, new(MediaKind.Audio, streamIndex), audioDecoders, cancellationToken));
         }
 
         /// <summary>Starts video decoding with an already opened reader and its allocation budget.
@@ -26,7 +26,7 @@ namespace Mediana
             MediaOpenOptions? options = null, CancellationToken cancellationToken = default)
         {
             ContainerSession container = AttachReader(reader, allocator, options, cancellationToken);
-            return new(CreateDecodeSession(container, streamIndex, MediaKind.Video, decoders, cancellationToken));
+            return new(CreateDecodeSession(container, new(MediaKind.Video, streamIndex), decoders, cancellationToken));
         }
 
         /// <summary>Starts video decoding using an already opened container, without reading its headers or index again.
@@ -37,7 +37,7 @@ namespace Mediana
         public VideoSession OpenVideo(ContainerSession container, int? streamIndex = null, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(container);
-            return container.Transfer(owner => new VideoSession(CreateDecodeSession(owner, streamIndex, MediaKind.Video, decoders, cancellationToken)));
+            return container.Transfer(owner => new VideoSession(CreateDecodeSession(owner, new(MediaKind.Video, streamIndex), decoders, cancellationToken)));
         }
 
         /// <summary>Starts audio decoding using the existing container reader and allocator.
@@ -46,7 +46,7 @@ namespace Mediana
         public AudioSession OpenAudio(ContainerSession container, int? streamIndex = null, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(container);
-            return container.Transfer(owner => new AudioSession(CreateDecodeSession(owner, streamIndex, MediaKind.Audio, audioDecoders, cancellationToken)));
+            return container.Transfer(owner => new AudioSession(CreateDecodeSession(owner, new(MediaKind.Audio, streamIndex), audioDecoders, cancellationToken)));
         }
         private static ContainerSession AttachReader(IContainerReader reader, MediaBufferAllocator allocator, MediaOpenOptions? options,
             CancellationToken cancellationToken)

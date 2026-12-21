@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Mediana.Core;
-
 namespace Mediana.NativeTests
 {
     internal static class NativeMediaFileTests
@@ -10,18 +8,21 @@ namespace Mediana.NativeTests
         internal static async Task RunAsync(string root)
         {
             using FileStream input = File.OpenRead(Path.Combine(root, "avc-aac-on-demand.mp4"));
-            MediaInfo info = await MediaFile.ProbeAsync(input);
+            const long budget = 32L * 1024 * 1024;
+            MediaInfo info = await MediaFile.ProbeAsync(input, new MediaOpenOptions { BufferBudgetBytes = budget });
             MediaEngine decoders = new MediaEngineBuilder().AddAudioVideoDecoders().Build();
-            decoders.GetAudioDecoderFactory(info.Streams.Single(stream => stream.Kind == MediaKind.Audio));
-            decoders.GetVideoDecoderFactory(info.Streams.Single(stream => stream.Kind == MediaKind.Video));
+            decoders.GetAudioDecoderFactory(info.PrimaryAudioStream ?? throw new InvalidDataException("Missing primary audio track."));
+            decoders.GetVideoDecoderFactory(info.PrimaryVideoStream ?? throw new InvalidDataException("Missing primary video track."));
             using MemoryStream image = new();
             VisualExportResult preview = await MediaFile.ExtractFrameAsync(input, image,
-                TimeSpan.FromMilliseconds(250), new() { MaximumWidth = 32 });
+                TimeSpan.FromMilliseconds(250), new() { MaximumWidth = 32, BufferBudgetBytes = budget });
             MediaConversionResult conversion = await MediaFile.ConvertAsync(input, Stream.Null,
                 new(MediaOutputFormat.MpegTs) { AudioBitRate = 64000 });
-            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(input);
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(input, new() { BufferBudgetBytes = budget });
             await session.WriteSegmentAsync(session.SegmentCount - 1, Stream.Null);
             if (input.Position != 0 || info.Streams.Count != 2 || preview.Width != 32 ||
+                preview.StreamIndex != info.PrimaryVideoStream.StreamIndex || preview.StreamIndex != session.VideoStream.StreamIndex ||
+                info.PrimaryAudioStream.StreamIndex != session.AudioStream?.StreamIndex ||
                 conversion is not { CopiedVideo: true, CopiedAudio: false } || !session.Plan.CopiesVideo ||
                 !session.CreateMediaPlaylist().Contains("#EXTINF", StringComparison.Ordinal))
             {
@@ -33,7 +34,7 @@ namespace Mediana.NativeTests
                 BrowserCompatible = true,
                 MaximumWidth = 32,
                 SegmentDuration = TimeSpan.FromSeconds(1),
-                BufferBudgetBytes = 32 * 1024 * 1024
+                BufferBudgetBytes = budget
             });
             await browser.CreateMasterPlaylistAsync();
             await browser.DetachInputAsync();

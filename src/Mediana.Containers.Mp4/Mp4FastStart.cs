@@ -39,7 +39,7 @@ namespace Mediana.Containers.Mp4
             {
                 using WritableMediaBuffer prefix = allocator.Allocate(Reader.ProbeLength);
                 Memory<byte> header = prefix.Memory[..(int)Math.Min(Reader.ProbeLength, length)];
-                await source.ReadExactlyAtAsync(0, header, cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(0, header, cancellationToken).ConfigureAwait(false);
                 if (!Reader.CanRead(header.Span))
                 {
                     return false;
@@ -69,7 +69,7 @@ namespace Mediana.Containers.Mp4
                     case "meta":
                         using (WritableMediaBuffer metadata = allocator.Allocate(checked((int)(box.Size - box.HeaderSize))))
                         {
-                            await source.ReadExactlyAtAsync(offset + box.HeaderSize, metadata.Memory, cancellationToken).ConfigureAwait(false);
+                            await source.ReadRequiredAtAsync(offset + box.HeaderSize, metadata.Memory, cancellationToken).ConfigureAwait(false);
                             Mp4ChunkRelocation.ValidateMetadata(metadata.Memory);
                         }
                         break;
@@ -83,7 +83,7 @@ namespace Mediana.Containers.Mp4
                 return true;
             }
             using WritableMediaBuffer original = allocator.Allocate(checked((int)(movieBox.Size - movieBox.HeaderSize)));
-            await source.ReadExactlyAtAsync(movie + movieBox.HeaderSize, original.Memory, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(movie + movieBox.HeaderSize, original.Memory, cancellationToken).ConfigureAwait(false);
             Mp4BoxWriter measure = new(default);
             bool promoteOffsets = length > uint.MaxValue;
             Mp4ChunkRelocation.WriteMovie(measure, original.Memory, promoteOffsets, null, cancellationToken);
@@ -117,7 +117,7 @@ namespace Mediana.Containers.Mp4
                 while (count > 0)
                 {
                     Memory<byte> chunk = buffer.Memory[..(int)Math.Min(count, buffer.Memory.Length)];
-                    await source.ReadExactlyAtAsync(offset, chunk, cancellationToken).ConfigureAwait(false);
+                    await source.ReadRequiredAtAsync(offset, chunk, cancellationToken).ConfigureAwait(false);
                     await destination.WriteAsync(chunk, cancellationToken).ConfigureAwait(false);
                     offset += chunk.Length;
                     count -= chunk.Length;

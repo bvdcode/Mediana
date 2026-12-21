@@ -8,7 +8,7 @@ using Mediana.IO;
 namespace Mediana.Containers.Mxf
 {
     internal class MxfAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator)
-        : AvcHeaderProbe(source.ReadExactlyAtAsync, allocator)
+        : AvcHeaderProbe(source.ReadRequiredAtAsync, allocator)
     {
         private static int PrefixLength(in MxfPacket packet, bool first = false) =>
             Math.Min(packet.Length, first || packet.SequenceHeaderHint ? HeaderBytes : InitialSliceBytes);

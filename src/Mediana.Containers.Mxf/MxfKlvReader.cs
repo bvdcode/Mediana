@@ -28,7 +28,7 @@ namespace Mediana.Containers.Mxf
             {
                 throw new InvalidDataException("Incomplete MXF partition pack.");
             }
-            await source.ReadExactlyAtAsync(klv.Offset, header, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(klv.Offset, header, token).ConfigureAwait(false);
             return MxfPartitionPack.Read(header.Span);
         }
 
@@ -43,7 +43,7 @@ namespace Mediana.Containers.Mxf
             ReadOnlyMemory<byte> key = Cached(position, prefix);
             if (key.IsEmpty)
             {
-                await source.ReadExactlyAtAsync(position, header[..prefix], token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(position, header[..prefix], token).ConfigureAwait(false);
                 key = header[..prefix];
             }
             MxfKlvHeader packet = MxfKlvHeader.ReadKey(key.Span);
@@ -59,7 +59,7 @@ namespace Mediana.Containers.Mxf
             }
             if (required > prefix)
             {
-                await source.ReadExactlyAtAsync(position + prefix, header[prefix..required], token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(position + prefix, header[prefix..required], token).ConfigureAwait(false);
                 key.Span.CopyTo(header.Span);
                 key = header[..required];
             }

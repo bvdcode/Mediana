@@ -14,7 +14,7 @@ namespace Mediana.Containers.Mp4
             {
                 throw new InvalidDataException("The final MP4 box header is truncated.");
             }
-            await source.ReadExactlyAtAsync(offset, header[..8], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, header[..8], token).ConfigureAwait(false);
             uint shortSize = Mp4Binary.UInt32(header.Span, 0);
             string type = Mp4Binary.FourCc(header.Span, 4);
             int headerSize = 8;
@@ -25,7 +25,7 @@ namespace Mediana.Containers.Mp4
                 {
                     throw new InvalidDataException("The extended MP4 box header is truncated.");
                 }
-                await source.ReadExactlyAtAsync(offset + 8, header.Slice(8, 8), token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(offset + 8, header.Slice(8, 8), token).ConfigureAwait(false);
                 size = Mp4Binary.Offset64(Mp4Binary.UInt64(header.Span, 8));
                 headerSize = 16;
             }

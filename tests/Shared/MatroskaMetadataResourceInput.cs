@@ -128,7 +128,7 @@ namespace Mediana.Tests
                 MediaBufferAllocator allocator = new(4108);
                 using (MatroskaMetadataReader reader = new(truncated, allocator, new(1, 10, 10)))
                 {
-                    await RejectAsync<EndOfStreamException>(async () => await MatroskaInfoReader.ReadAsync(reader, new(0x1549A966, 0, input.Length)));
+                    await RejectAsync<InvalidDataException>(async () => await MatroskaInfoReader.ReadAsync(reader, new(0x1549A966, 0, input.Length)));
                 }
                 Require(allocator.AllocatedBytes == 0 && !truncated.IsDisposed);
             }

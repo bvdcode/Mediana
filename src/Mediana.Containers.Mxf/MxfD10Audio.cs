@@ -20,7 +20,7 @@ namespace Mediana.Containers.Mxf
             int skip = offset % pcm.BlockAlignment;
             int count = (int)(((long)skip + destination.Length + pcm.BlockAlignment - 1) / pcm.BlockAlignment);
             using WritableMediaBuffer input = allocator.Allocate(checked(count * BytesPerSample));
-            await source.ReadExactlyAtAsync(packet.Offset + HeaderSize + first * (long)BytesPerSample,
+            await source.ReadRequiredAtAsync(packet.Offset + HeaderSize + first * (long)BytesPerSample,
                 input.Memory, token).ConfigureAwait(false);
             int sampleBytes = pcm.BitsPerSample / 8;
             int shift = 28 - pcm.BitsPerSample;

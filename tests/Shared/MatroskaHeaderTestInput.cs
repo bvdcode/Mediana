@@ -105,7 +105,7 @@ namespace Mediana.Tests
             await RejectAsync<InvalidDataException>([]);
             for (int length = 1; length < valid.Length; length++)
             {
-                await RejectAsync<EndOfStreamException>(valid[..length], knownLength: false);
+                await RejectAsync<InvalidDataException>(valid[..length], knownLength: false);
             }
         }
 

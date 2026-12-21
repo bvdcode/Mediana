@@ -44,7 +44,7 @@ namespace Mediana.Containers.MpegTs
             ArgumentOutOfRangeException.ThrowIfNegative(StreamDiscoveryBytes);
             IRandomAccessByteSource random = MpegSystemsReader.RequireRandomAccess(source);
             byte[] prefix = new byte[(int)Math.Min(ProbeLength, random.Length!.Value)];
-            await random.ReadExactlyAtAsync(0, prefix, cancellationToken).ConfigureAwait(false);
+            await random.ReadRequiredAtAsync(0, prefix, cancellationToken).ConfigureAwait(false);
             int stride = Detect(prefix);
             if (stride == 0) { throw new InvalidDataException("MPEG-TS packet spacing could not be recognized."); }
             int syncOffset = stride == 192 ? 4 : 0;

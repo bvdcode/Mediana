@@ -33,7 +33,7 @@ namespace Mediana.Images.Metadata
                 }
                 await using RandomAccessStreamByteSource indexedSource = new(source, leaveOpen: true);
                 byte[] prefix = new byte[Math.Min((int)length, ProbeLength)];
-                await indexedSource.ReadExactlyAtAsync(0, prefix, cancellationToken).ConfigureAwait(false);
+                await indexedSource.ReadRequiredAtAsync(0, prefix, cancellationToken).ConfigureAwait(false);
                 foreach (ImageMetadataReader reader in Readers)
                 {
                     if (reader is IIndexedRawPreviewReader indexed && reader.CanRead(prefix, length))

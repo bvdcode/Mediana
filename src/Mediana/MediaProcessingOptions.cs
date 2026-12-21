@@ -13,7 +13,7 @@ namespace Mediana
         /// <summary>Apply container-declared edits to copied tracks and present the start of a selection at zero.
         /// Requires an output writer supporting presentation edits. Packet timestamps remain unchanged.</summary>
         public bool ApplyPresentationEdits { get; init; }
-        /// <summary>Retain a video decoder and its boundary frame between adjacent complete-frame
+        /// <summary>Retain a video decoder and its boundary frame between forward complete-frame
         /// intervals on the same indexed container. A false value also releases previously retained state.</summary>
         public bool ReuseVideoDecoder { get; init; } = true;
         public MediaOpenOptions Input { get; init; } = new();

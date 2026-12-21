@@ -12,9 +12,9 @@ namespace Mediana
         private const int WindowCount = 8;
         internal MediaStreamBinding Binding { get; }
 
-        private MediaInput(Stream stream, bool leaveOpen, long bufferBudgetBytes)
+        private MediaInput(Stream stream, bool leaveOpen, MediaBufferAllocator allocator)
         {
-            Allocator = new(bufferBudgetBytes, System.Buffers.MemoryPool<byte>.Shared);
+            Allocator = allocator;
             Binding = new(stream, leaveOpen);
             Source = new ReadAheadByteSource(Binding, Allocator, WindowBytes, WindowCount);
         }
@@ -35,24 +35,39 @@ namespace Mediana
             long bufferBudgetBytes = long.MaxValue)
         {
             ArgumentNullException.ThrowIfNull(stream);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferBudgetBytes);
             cancellationToken.ThrowIfCancellationRequested();
             if (!stream.CanRead)
             {
                 throw new ArgumentException("A readable input is required.", nameof(stream));
             }
+            MediaBufferAllocator allocator = new(bufferBudgetBytes, System.Buffers.MemoryPool<byte>.Shared);
             if (stream.CanSeek)
             {
-                return new(stream, leaveOpen: true, bufferBudgetBytes);
+                return new(stream, leaveOpen: true, allocator);
             }
 
+            const int cacheBytes = WindowBytes * WindowCount;
+            if (bufferBudgetBytes < cacheBytes)
+            {
+                throw new MediaMemoryLimitException(cacheBytes, bufferBudgetBytes);
+            }
             FileStream temporary = CreateTemporaryFile();
             MediaInput? result = null;
             try
             {
-                await stream.CopyToAsync(temporary, WindowBytes, cancellationToken).ConfigureAwait(false);
+                await using StreamByteSource source = new(stream, leaveOpen: true);
+                using (WritableMediaBuffer window = allocator.Allocate(WindowBytes))
+                {
+                    int read;
+                    while ((read = await source.ReadAsync(window.Memory, cancellationToken).ConfigureAwait(false)) != 0)
+                    {
+                        await temporary.WriteAsync(window.Memory[..read], cancellationToken).ConfigureAwait(false);
+                    }
+                }
                 await temporary.FlushAsync(cancellationToken).ConfigureAwait(false);
                 temporary.Position = 0;
-                result = new(temporary, leaveOpen: false, bufferBudgetBytes);
+                result = new(temporary, leaveOpen: false, allocator);
                 return result;
             }
             finally

@@ -41,7 +41,7 @@ resolution-state rules:
 
 No AAC spectral reconstruction, SBR processing or QMF synthesis module was
 changed for this mathematical control. The complete comparison achieves
-103.88 dB signal/error ratio with maximum absolute error below 0.000029.
+112.93 dB signal/error ratio with maximum absolute error below 0.0000062.
 Unmodified FFmpeg differs on this deliberately changing phase sequence;
 that output is not used as the conformance target. The separate analytic
 tests verify hybrid reconstruction, energy conservation, IID ratios, phase

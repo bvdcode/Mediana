@@ -116,7 +116,7 @@ namespace Mediana.Containers.Matroska
             const int bufferSize = 4096;
             using WritableMediaBuffer buffer = allocator.Allocate(bufferSize);
             int first = (int)Math.Min(bufferSize, inputEnd - offset);
-            await source.ReadExactlyAtAsync(offset, buffer.Memory[..first], cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, buffer.Memory[..first], cancellationToken).ConfigureAwait(false);
             if (buffer.Span[0] != 0)
             {
                 return false;
@@ -128,7 +128,7 @@ namespace Mediana.Containers.Matroska
             for (offset += first; offset < inputEnd;)
             {
                 int count = (int)Math.Min(bufferSize, inputEnd - offset);
-                await source.ReadExactlyAtAsync(offset, buffer.Memory[..count], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(offset, buffer.Memory[..count], cancellationToken).ConfigureAwait(false);
                 if (buffer.Span[..count].ContainsAnyExcept((byte)0))
                 {
                     throw new InvalidDataException("Nonzero data follows the Matroska Segment padding.");

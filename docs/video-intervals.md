@@ -32,7 +32,10 @@ run serially and may request intervals in any order. For a single video encoding
 with `VideoIntervalAlignment.CompleteFrames`, adjacent requests reuse the decoder,
 its packet cursor, reference pictures and one boundary frame. Each output starts
 a new encoder and writer, so output size or encoder settings can change between
-windows. A repeat or jump restarts at an indexed, codec-validated access point.
+windows. Forward jumps reuse the current decode position unless a later
+codec-validated access point saves packet reads. The comparison uses packet
+order because display reordering can put the decoder ahead of the boundary
+timestamp. Repeats and backward jumps restart from the index.
 Decoder allocations are charged to the open container and per-operation read
 limits restart for each request. Set `MediaProcessingOptions.ReuseVideoDecoder`
 to false for independent decoding and release at the end of the request.

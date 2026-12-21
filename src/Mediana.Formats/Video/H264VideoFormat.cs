@@ -1,12 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Core.Video;
 
-namespace Mediana.Codecs.H264
+namespace Mediana.Formats.Video
 {
     internal static class H264VideoFormat
     {
+        internal static VideoFormat? FromProgressiveSequence(H264SequenceParameterSet sequence, EncodedStreamInfo stream)
+        {
+            if (!sequence.FrameMbsOnly || H264SliceHeaderReader.GetUnsupportedReason(sequence) is not null ||
+                (sequence.ChromaFormat == 1 && (sequence.Vui?.ChromaLocationTop ?? 0) != (sequence.Vui?.ChromaLocationBottom ?? 0)))
+            {
+                return null;
+            }
+            return Create(sequence, stream.ColorDescription, stream.AspectRatioDescription);
+        }
+
         public static VideoFormat Create(H264SequenceParameterSet sequence, VideoColorDescription? colorDescription = null,
             VideoAspectRatioDescription? aspectRatioDescription = null, VideoScanMode scanMode = VideoScanMode.Progressive,
             int alphaBitDepth = 0)

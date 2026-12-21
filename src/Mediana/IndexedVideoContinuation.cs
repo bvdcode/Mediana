@@ -20,9 +20,20 @@ namespace Mediana
         public MediaTimestamp IntervalEnd { get; set; }
         public bool HasBoundary => boundary is not null;
 
-        public bool CanResume(MediaEngine nextEngine, VideoEncodingRequest request, MediaOpenOptions nextOptions, MediaTimestamp start) =>
-            nextEngine == engine && request.InputStreamIndex == streamIndex && request.BufferPreparedFrames == buffered &&
-            nextOptions == options && boundary?.Timestamp == start;
+        public bool TryResume(MediaEngine nextEngine, VideoEncodingRequest request, MediaOpenOptions nextOptions, MediaTimestamp start)
+        {
+            if (nextEngine != engine || request.InputStreamIndex != streamIndex || request.BufferPreparedFrames != buffered ||
+                nextOptions != options || boundary?.Timestamp is not MediaTimestamp time || time.CompareTo(start) > 0)
+            {
+                return false;
+            }
+            if (time != start)
+            {
+                TakeBoundary()?.Dispose();
+            }
+            Budget.Reset();
+            return true;
+        }
 
         public void RetainBoundary(VideoFrame frame)
         {

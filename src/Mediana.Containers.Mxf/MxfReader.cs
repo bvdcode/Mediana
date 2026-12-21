@@ -147,7 +147,7 @@ namespace Mediana.Containers.Mxf
                 return MxfD10Audio.ReadAsync(source, allocator, (PcmSampleBlockFormat)track.Essence.Format,
                     packet, offset, destination, token);
             }
-            return source.ReadExactlyAtAsync(packet.Offset + offset, destination, token);
+            return source.ReadRequiredAtAsync(packet.Offset + offset, destination, token);
         }
 
         private MxfTrack Track(int index)

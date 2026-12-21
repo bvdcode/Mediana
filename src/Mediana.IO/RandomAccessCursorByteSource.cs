@@ -37,6 +37,14 @@ namespace Mediana.IO
         /// By default the cursor reports the source's current length.</summary>
         public bool PreserveOpeningLength { get; init; }
 
+        int IRandomAccessByteSource.ReadAheadBytes => source.ReadAheadBytes;
+
+        ValueTask IRandomAccessByteSource.ReadSparseRangeAsync(long offset, Memory<byte> destination, CancellationToken token)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return source.ReadSparseRangeAsync(offset, destination, token);
+        }
+
         public bool IsPartial => source.IsPartial;
         public long? Length => PreserveOpeningLength ? openingLength : source.Length;
 

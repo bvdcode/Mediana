@@ -38,7 +38,7 @@ namespace Mediana.Containers.Matroska
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, frame.Length);
                 int count = Math.Min(destination.Length, frame.Length - offset);
                 long start = checked(frame.Offset + offset);
-                await source.ReadExactlyAtAsync(start, destination[..count], token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(start, destination[..count], token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 return count;
             }

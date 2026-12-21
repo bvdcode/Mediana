@@ -23,6 +23,10 @@ namespace Mediana
             if (continuation?.Decoder is { } resumed)
             {
                 pipeline = resumed;
+                if (!continuation.HasBoundary && input.Selection is MediaTimeRange target)
+                {
+                    await pipeline.AdvanceVideoAsync(target.Start, token).ConfigureAwait(false);
+                }
             }
             else
             {
@@ -30,10 +34,10 @@ namespace Mediana
                 if (continuation is null) { input.Resources.Own(pipeline); }
                 else { continuation.Decoder = pipeline; }
                 if (input.Selection is MediaTimeRange requested) { await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false); }
-                if (request.DiscardUnusedPreroll && selection is MediaTimeRange presentationRange)
-                {
-                    pipeline.SetVideoPresentationStart(presentationRange.Start);
-                }
+            }
+            if (request.DiscardUnusedPreroll && selection is MediaTimeRange presentationRange)
+            {
+                pipeline.SetVideoPresentationStart(presentationRange.Start);
             }
             return input.Resources.OwnAsync(new VideoPresentationReader(ReadDecodedAsync, selection,
                 request.IntervalAlignment, sourcePresentation)

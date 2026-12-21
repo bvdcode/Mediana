@@ -3,7 +3,7 @@
 
 using Mediana.Core.Video;
 
-namespace Mediana.Codecs
+namespace Mediana.Formats.Video
 {
     internal static class H26xPixelFormats
     {

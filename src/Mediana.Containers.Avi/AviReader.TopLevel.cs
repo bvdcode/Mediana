@@ -25,7 +25,7 @@ namespace Mediana.Containers.Avi
             while (offset < sourceLength)
             {
                 int count = (int)Math.Min(sourceLength - offset, scratch.Memory.Length);
-                await source.ReadExactlyAtAsync(offset, scratch.Memory[..count], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(offset, scratch.Memory[..count], cancellationToken).ConfigureAwait(false);
                 if (scratch.Span[..count].ContainsAnyExcept((byte)0))
                 {
                     throw new InvalidDataException("Unexpected data follows the top-level AVI chunks.");

@@ -99,7 +99,7 @@ namespace Mediana.Containers.MpegTs
         {
             if (work is not null) { ProcessWindow(final: !partial); }
             if (video is not null) { return MpegSystemsVideoIndex.Build(payload!, Description, video.Complete(payload!, partial, token), token); }
-            if (audio is not null) { return audio.Complete(); }
+            if (audio is not null) { return audio.Complete(partial); }
             if (work is not null)
             {
                 Description.ReadPacketMetadata(work.Span[..PrefixLength]);

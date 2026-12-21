@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core;
 using Mediana.Streaming.Hls;
 
 namespace Mediana
@@ -15,11 +16,13 @@ namespace Mediana
         private bool disposed;
         private int busy;
 
-        internal MediaHlsSession(MediaInput file, IAsyncDisposable index, HlsVodSchedule plan)
+        internal MediaHlsSession(MediaInput file, IAsyncDisposable index, HlsVodSchedule plan, MediaTracks tracks)
         {
             this.file = file;
             this.index = index;
             this.plan = plan;
+            VideoStream = tracks.Video ?? throw new ArgumentException("HLS requires a video stream.", nameof(tracks));
+            AudioStream = tracks.Audio;
         }
 
         public HlsVodSchedule Plan
@@ -32,6 +35,10 @@ namespace Mediana
         }
 
         public int SegmentCount => Plan.SegmentCount;
+        /// <summary>Selected source video track, before any transcoding.</summary>
+        public EncodedStreamInfo VideoStream { get; }
+        /// <summary>Selected source audio track, or null for video-only output.</summary>
+        public EncodedStreamInfo? AudioStream { get; }
         public long BufferBudgetBytes => file.Allocator.LimitBytes;
         /// <summary>Live allocator charges including retained decoder buffers, read cache and any captured segment.</summary>
         public long AllocatedBufferBytes => file.Allocator.AllocatedBytes;

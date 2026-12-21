@@ -64,6 +64,28 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task PlanningAnAvcRenditionNeedsLessThanOneDecodedPicture()
+        {
+            await using FileStream source = File.OpenRead(Path.Combine(Directory, "h264-5472x3648.avi"));
+            MediaHlsOptions options = new()
+            {
+                MaximumWidth = 1920,
+                MaximumHeight = 1080,
+                BufferBudgetBytes = 2 * 1024 * 1024
+            };
+            MediaHlsSession session = await MediaFile.OpenHlsAsync(source, options);
+            await using (session)
+            {
+                Assert.False(session.Plan.CopiesVideo);
+                Assert.Equal(1, session.SegmentCount);
+                VideoFormat format = Assert.IsType<VideoFormat>(session.VideoStream.VideoFormat);
+                Assert.Equal((5472, 3648), (format.Width, format.Height));
+                Assert.InRange(session.AllocatedBufferBytes, 1, options.BufferBudgetBytes);
+            }
+            Assert.Equal(0, session.AllocatedBufferBytes);
+        }
+
+        [Fact]
         public async Task LargeAviProducesAnHlsSegmentAtThePlannedSize()
         {
             MediaBufferAllocator allocator = new(long.MaxValue);
@@ -221,6 +243,11 @@ namespace Mediana.Tests
 
             await using (AviReader reader = await AviReader.OpenAsync(source, allocator))
             {
+                VideoFormat opening = Assert.IsType<VideoFormat>(reader.Streams[0].VideoFormat);
+                Assert.Equal((format.Width, format.Height, format.ScanMode), (opening.Width, opening.Height, opening.ScanMode));
+                Assert.Equal(format.PixelFormat, opening.PixelFormat);
+                Assert.Equal(format.Color, opening.Color);
+                Assert.Equal(format.SampleAspectRatio, opening.SampleAspectRatio);
                 Assert.Equal(48, reader.GetPacketCount(0));
                 int keyFrames = 0;
                 bool reordered = false;

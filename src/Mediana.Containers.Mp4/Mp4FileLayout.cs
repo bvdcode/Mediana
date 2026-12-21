@@ -53,7 +53,7 @@ namespace Mediana.Containers.Mp4
                         }
                         using (WritableMediaBuffer brands = allocator.Allocate((int)brandBytes))
                         {
-                            await source.ReadExactlyAtAsync(offset + headerSize, brands.Memory, cancellationToken).ConfigureAwait(false);
+                            await source.ReadRequiredAtAsync(offset + headerSize, brands.Memory, cancellationToken).ConfigureAwait(false);
                             majorBrand = Mp4Binary.FourCc(brands.Memory.Span, 0);
                             quickTimeCompatible = majorBrand == "qt  ";
                             for (int index = 8; index < brands.Memory.Length; index += 4)
@@ -95,14 +95,14 @@ namespace Mediana.Containers.Mp4
             }
             using WritableMediaBuffer writable = allocator.Allocate(metadataBytes);
             int movieLength = (int)movie.Value.Length;
-            await source.ReadExactlyAtAsync(movie.Value.Offset, writable.Memory[..movieLength], cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(movie.Value.Offset, writable.Memory[..movieLength], cancellationToken).ConfigureAwait(false);
             Mp4MovieFragment[] headers = new Mp4MovieFragment[fragments.Count];
             int destination = movieLength;
             for (int index = 0; index < fragments.Count; index++)
             {
                 (long fragmentOffset, Mp4DataRange payload) = fragments[index];
                 Memory<byte> bytes = writable.Memory.Slice(destination, (int)payload.Length);
-                await source.ReadExactlyAtAsync(payload.Offset, bytes, cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(payload.Offset, bytes, cancellationToken).ConfigureAwait(false);
                 headers[index] = new(fragmentOffset, bytes);
                 destination += bytes.Length;
             }

@@ -86,6 +86,6 @@ namespace Mediana.Containers.MpegTs
 
         private static ValueTask CopyRangeAsync(IRandomAccessByteSource source, MpegProgramWindow? window,
             long offset, Memory<byte> destination, CancellationToken token) =>
-            window is null ? source.ReadExactlyAtAsync(offset, destination, token) : window.CopyAsync(offset, destination, token);
+            window is null ? source.ReadRequiredAtAsync(offset, destination, token) : window.CopyAsync(offset, destination, token);
     }
 }

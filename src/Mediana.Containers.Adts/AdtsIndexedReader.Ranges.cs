@@ -39,7 +39,7 @@ namespace Mediana.Containers.Adts
                 int count = Math.Min(destination.Length, location.ByteLength - offset);
                 if (count != 0)
                 {
-                    await source.ReadExactlyAtAsync(location.Offset + offset, destination[..count], cancellationToken)
+                    await source.ReadRequiredAtAsync(location.Offset + offset, destination[..count], cancellationToken)
                         .ConfigureAwait(false);
                 }
                 return count;

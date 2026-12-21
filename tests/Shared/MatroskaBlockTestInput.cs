@@ -87,10 +87,10 @@ namespace Mediana.Tests
             byte[] maximum = [1, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0x80];
             for (int count = 0; count < maximum.Length; count++)
             {
-                await RejectInputAsync<EndOfStreamException>(maximum[..count]);
+                await RejectInputAsync<InvalidDataException>(maximum[..count]);
             }
-            await RejectInputAsync<EndOfStreamException>([0x81, 0, 0, 0x82, 1, 255]);
-            await RejectInputAsync<EndOfStreamException>([0x81, 0, 0, 0x86, 1, 0x40]);
+            await RejectInputAsync<InvalidDataException>([0x81, 0, 0, 0x82, 1, 255]);
+            await RejectInputAsync<InvalidDataException>([0x81, 0, 0, 0x86, 1, 0x40]);
             await RejectInputAsync<NotSupportedException>([0x81, 0, 0, 0x80, .. new byte[1025]]);
             await RejectInputAsync<NotSupportedException>([0x81, 0, 0, 0x82, 1, 255, 255, 255, 255, 5]);
             byte[] reserved = [0x81, 0, 0, 0x80];

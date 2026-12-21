@@ -9,8 +9,13 @@ namespace Mediana.Containers.Mp4
     {
         public static Mp4LinearTimeline Identity(TimeBase timeBase) => new(timeBase, 1, 0, 0);
 
-        public static Mp4LinearTimeline Create(TimeBase mediaTimeBase, IReadOnlyList<Mp4Edit> edits, long decodeTimeLead)
+        public static Mp4LinearTimeline Create(TimeBase mediaTimeBase, IReadOnlyList<Mp4Edit> edits, long decodeTimeLead) =>
+            Resolve(mediaTimeBase, edits, decodeTimeLead, out string? reason) ?? throw new NotSupportedException(reason);
+
+        internal static Mp4LinearTimeline? Resolve(TimeBase mediaTimeBase, IReadOnlyList<Mp4Edit> edits,
+            long decodeTimeLead, out string? restriction)
         {
+            restriction = null;
             if (edits.Count == 0)
             {
                 return new(mediaTimeBase, 1, 0, decodeTimeLead);
@@ -19,7 +24,8 @@ namespace Mediana.Containers.Mp4
             if (edits.Count != mediaIndex + 1 || edits[mediaIndex].MediaTime < 0 ||
                 edits.Any(edit => edit.Rate != 65536))
             {
-                throw new NotSupportedException("Linear movie timestamps require one unit-rate media edit, optionally preceded by one empty edit.");
+                restriction = "Linear movie timestamps require one unit-rate media edit, optionally preceded by one empty edit.";
+                return null;
             }
             Int128 delayNumerator = 0;
             int delayDenominator = 1;
@@ -37,7 +43,8 @@ namespace Mediana.Containers.Mp4
                 * delayDenominator;
             if (denominator > int.MaxValue)
             {
-                throw new NotSupportedException("The exact linear movie time base exceeds the signed 32-bit range.");
+                restriction = "The exact linear movie time base exceeds the signed 32-bit range.";
+                return null;
             }
             int scale = (int)denominator / mediaDenominator;
             Int128 offset = delayNumerator * (denominator / delayDenominator)

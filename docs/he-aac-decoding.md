@@ -30,14 +30,26 @@ The PS path supports 10, 20 and 34 parameters, coarse and fine IID grids,
 both ICC mixing procedures, fixed and variable envelope borders, IPD/OPD
 phase parameters and resolution changes. Its hybrid filterbank, transient
 reduction, decorrelating delays, all-pass filters and mixing histories persist
-across access units. Sequential decoding starts with neutral stereo
-parameters. Once the PS header is available, it applies parameter changes
+across access units. The first transmitted envelope ramps the mixing coefficients
+up from zero. An empty opening envelope starts with a neutral mix.
+Once the PS header is available, the decoder applies parameter changes
 immediately, including deltas after an empty initial envelope. Empty
 envelopes hold enabled parameters. Disabled parameters use their default
 values. SBR CRC-10 payloads are verified before their syntax is consumed.
 
-Each compressed packet contains one complete AAC raw data block. Output is
-interleaved native-endian float32 PCM. Timestamps remain in the source clock;
+If an SBR payload precedes its first header, compatible mode synthesizes
+the core bands at the output rate until the frequency tables are known.
+The filter history continues across that boundary. Explicit stereo signaling
+keeps both channels available before the first PS header. This recovery only
+applies at the stream origin. Strict mode rejects the missing initial header.
+
+Raw packets contain one complete AAC block. ADTS can carry multiple blocks.
+Compatible mode accepts zero bytes after a complete byte-aligned block at a
+known packet or protected block boundary. Strict mode rejects these bytes.
+Both modes reject nonzero trailing data. The optional diagnostic handler
+reports each recovery once per decoder initialization.
+
+Output is interleaved native-endian float32 PCM. Timestamps remain in the source clock;
 output duration uses the actual sample count and rate. Decoder priming and
 container edit trimming are separate from spectral reconstruction. Reset
 clears the AAC overlap, SBR and PS histories. Cancellation or failure requires
@@ -73,5 +85,5 @@ MP4/ADTS restarts. The [PS references](../tests/Mediana.Tests/Data/AacPs/README.
 distinguish unmodified independent decoder interoperability from the separate
 normative mathematical control. Complete real HE-AAC v2 sequence comparisons
 achieve 63.70–102.76 dB signal/error ratio; the changing-parameter mathematical
-control achieves 103.88 dB. Analytic tests also check hybrid reconstruction,
+control achieves 112.93 dB. Analytic tests also check hybrid reconstruction,
 energy conservation, IID ratios, phase smoothing and alias mappings.

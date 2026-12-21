@@ -222,7 +222,7 @@ namespace Mediana.Tests
             MediaBufferAllocator allocator = new(131072);
             await using (MatroskaSequentialReader reader = await MatroskaSequentialReader.OpenAsync(source, allocator))
             {
-                await Assert.ThrowsAsync<EndOfStreamException>(async () => await reader.ReadPacketAsync());
+                await Assert.ThrowsAsync<InvalidDataException>(async () => await reader.ReadPacketAsync());
                 await Assert.ThrowsAsync<InvalidOperationException>(async () => await reader.ReadPacketAsync());
             }
             Assert.Equal(0, allocator.AllocatedBytes);

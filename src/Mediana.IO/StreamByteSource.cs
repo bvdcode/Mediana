@@ -20,17 +20,35 @@ namespace Mediana.IO
             this.leaveOpen = leaveOpen;
             if (stream.CanSeek)
             {
-                Length = stream.Length - stream.Position;
+                try
+                {
+                    Origin = stream.Position;
+                    Length = stream.Length - Origin;
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    MediaReadErrors.RecordSourceFailure(error);
+                    throw;
+                }
             }
         }
 
+        private protected long Origin { get; }
         public long? Length { get; }
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
         {
             ThrowIfDisposed();
             cancellationToken.ThrowIfCancellationRequested();
-            return await stream.ReadAsync(destination, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await stream.ReadAsync(destination, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                MediaReadErrors.RecordSourceFailure(error);
+                throw;
+            }
         }
 
         protected void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);

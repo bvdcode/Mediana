@@ -43,6 +43,23 @@ namespace Mediana.IO
             }
         }
 
+        int IRandomAccessByteSource.ReadAheadBytes => windowBytes;
+
+        ValueTask IRandomAccessByteSource.ReadSparseRangeAsync(long offset, Memory<byte> destination, CancellationToken token)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(offset);
+            int slot = (int)(offset / windowBytes % ranges.Length);
+            (long start, int available) = ranges[slot];
+            if (offset >= start && offset - start <= available - destination.Length)
+            {
+                token.ThrowIfCancellationRequested();
+                buffer.Memory.Slice(slot * windowBytes + (int)(offset - start), destination.Length).CopyTo(destination);
+                return ValueTask.CompletedTask;
+            }
+            return source.ReadRequiredAtAsync(offset, destination, token);
+        }
+
         public bool IsPartial => source.IsPartial;
         public long? Length => source.Length;
 

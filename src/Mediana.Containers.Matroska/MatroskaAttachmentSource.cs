@@ -22,7 +22,7 @@ namespace Mediana.Containers.Matroska
             {
                 throw new NotSupportedException("The Matroska attachment prefix exceeds the configured read byte limit.");
             }
-            await source.ReadExactlyAtAsync(attachment.Data.DataOffset, destination[..length], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(attachment.Data.DataOffset, destination[..length], token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             return length;
         }
@@ -39,7 +39,7 @@ namespace Mediana.Containers.Matroska
             }
             int length = (int)attachment.ByteLength;
             using WritableMediaBuffer writable = allocator.Allocate(Math.Max(1, length));
-            await source.ReadExactlyAtAsync(attachment.Data.DataOffset, writable.Memory[..length], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(attachment.Data.DataOffset, writable.Memory[..length], token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             using MediaBuffer buffer = writable.Publish();
             return buffer.Slice(0, length);

@@ -15,7 +15,7 @@ namespace Mediana.Codecs.Aac
             CancellationToken cancellationToken, ReadOnlySpan<byte> protection = default,
             bool allowTrailingBlocks = false, ushort? rawDataBlockCrc = null)
         {
-            workspace ??= new AacDecoderWorkspace(allocator, layout);
+            workspace ??= new AacDecoderWorkspace(allocator, layout, startsAtOrigin: !nonOriginPreroll);
             int sbrRate = configuration.SampleRate * 2;
             int byteLength = parser.Read(data, configuration.FrequencyIndex, sbrRate, workspace, ref noiseState,
                 cancellationToken, protection, allowTrailingBlocks, rawDataBlockCrc);

@@ -35,7 +35,8 @@ namespace Mediana.Containers.Avi
                 if (index == 0)
                 {
                     EncodedStreamFormat format = parameters.LengthSize == 0 ? StreamFormats.AvcAnnexBAccessUnit : StreamFormats.Avc;
-                    track.SetRepresentation(format, parameters.SaveOpening());
+                    track.SetRepresentation(format, parameters.SaveOpening(),
+                        H264VideoFormat.FromProgressiveSequence(picture.Sequence, track.Stream));
                 }
 
                 bool keyFrame = picture.IsIdr && parameters.CanRestart(picture);

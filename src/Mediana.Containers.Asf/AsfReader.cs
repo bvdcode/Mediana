@@ -72,7 +72,7 @@ namespace Mediana.Containers.Asf
                     using WritableMediaBuffer buffer = allocator.Allocate(packet.Length);
                     foreach (AsfPayload fragment in packet.Parts)
                     {
-                        await source.ReadExactlyAtAsync(fragment.Position, buffer.Memory.Slice(fragment.Offset, fragment.Length),
+                        await source.ReadRequiredAtAsync(fragment.Position, buffer.Memory.Slice(fragment.Offset, fragment.Length),
                             cancellationToken).ConfigureAwait(false);
                     }
                     using MediaBuffer data = buffer.Publish();

@@ -12,6 +12,9 @@ namespace Mediana.Containers.Mp4
         public Action<string>? WarningHandler { get; init; }
 
         public Mp4TimestampMode TimestampMode { get; init; } = Mp4TimestampMode.Media;
+        /// <summary>Report movie clocks during metadata inspection. Tracks without a linear mapping
+        /// retain their native declarations and expose a presentation restriction.</summary>
+        public bool ProbeMovieTimeline { get; init; }
         public int MaxMetadataBytes { get; init; } = int.MaxValue;
         public int MaxCodecConfigurationBytes { get; init; } = int.MaxValue;
         public int MaxMetadataValues { get; init; } = int.MaxValue;

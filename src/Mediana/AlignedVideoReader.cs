@@ -7,10 +7,11 @@ using Mediana.Execution;
 
 namespace Mediana
 {
-    internal class AlignedVideoReader(MediaDecodePipeline<VideoFrame> pipeline, MediaReadBudget? budget, MediaTimeRange range)
+    internal class AlignedVideoReader(MediaDecodePipeline<VideoFrame> pipeline, MediaReadBudget? budget, MediaTimeRange range,
+        bool clip)
         : DecodedFrameReader<VideoFrame>(pipeline, budget)
     {
-        private MediaDuration? shift;
+        private MediaDuration? shift = clip ? new MediaDuration(0, range.Start.TimeBase) : null;
         private bool opening = true;
         private bool ended = range.Start == range.End;
 
@@ -36,9 +37,13 @@ namespace Mediana
                 try
                 {
                     MediaTimestamp time = frame.Timestamp
-                        ?? throw new NotSupportedException("Frame-aligned presentation requires video timestamps.");
+                        ?? throw new NotSupportedException("Video presentation requires frame timestamps.");
                     if (time.CompareTo(range.Start) < 0)
                     {
+                        if (clip && ClipOpening(frame, time) is VideoFrame partial)
+                        {
+                            return partial;
+                        }
                         continue;
                     }
                     if (time.CompareTo(range.End) >= 0)
@@ -68,6 +73,20 @@ namespace Mediana
                 }
             }
             return null;
+        }
+
+        private VideoFrame? ClipOpening(VideoFrame frame, MediaTimestamp time)
+        {
+            MediaDuration length = frame.Duration ??
+                throw new NotSupportedException("Clipping a leading video picture requires its duration.");
+            MediaTimestamp end = PlaybackClock.Add(time, length);
+            if (end.CompareTo(range.Start) <= 0)
+            {
+                return null;
+            }
+            MediaTimestamp after = end.CompareTo(range.End) > 0 ? range.End : end;
+            MediaTimeRange interval = new(range.Start.ReduceClock(), after.ReduceClock());
+            return frame.WithTiming(interval.Start, interval.Duration);
         }
 
         public override async ValueTask SeekAsync(MediaTimestamp target, CancellationToken token)
@@ -123,7 +142,10 @@ namespace Mediana
         private async ValueTask RestartAsync(MediaTimestamp target, CancellationToken token)
         {
             await base.SeekAsync(target, token).ConfigureAwait(false);
-            Pipeline.SetVideoPresentationStart(range.Start);
+            if (!clip)
+            {
+                Pipeline.SetVideoPresentationStart(range.Start);
+            }
             opening = false;
         }
     }

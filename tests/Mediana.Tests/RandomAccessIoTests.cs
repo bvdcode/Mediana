@@ -123,7 +123,20 @@ namespace Mediana.Tests
             Assert.Equal(new byte[] { 20, 30, 40 }, data);
             Assert.Equal(1, stream.Position);
             await Assert.ThrowsAsync<EndOfStreamException>(async () => await source.ReadExactlyAtAsync(2, data));
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await source.ReadRequiredAtAsync(2, data));
             Assert.Equal(1, stream.Position);
+        }
+
+        [Fact]
+        public async Task RequiredRangeDistinguishesDownloadBoundaryFromTruncatedFile()
+        {
+            await using AppendableByteSource input = new();
+            input.Append([1, 2]);
+            await using IRandomAccessByteSource partial = input.OpenSnapshot();
+            await Assert.ThrowsAsync<EndOfStreamException>(() => partial.ReadRequiredAtAsync(0, new byte[3]).AsTask());
+            input.Complete();
+            await using IRandomAccessByteSource complete = input.OpenSnapshot();
+            await Assert.ThrowsAsync<InvalidDataException>(() => complete.ReadRequiredAtAsync(0, new byte[3]).AsTask());
         }
 
         [Theory]

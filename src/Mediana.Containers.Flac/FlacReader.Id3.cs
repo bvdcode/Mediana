@@ -37,7 +37,7 @@ namespace Mediana.Containers.Flac
                 return;
             }
             long offset = length - bytes;
-            await random.ReadExactlyAtAsync(offset, scratch.Memory[..bytes], token).ConfigureAwait(false);
+            await random.ReadRequiredAtAsync(offset, scratch.Memory[..bytes], token).ConfigureAwait(false);
             if (Id3v1Metadata.HasSignature(scratch.Memory.Span[..bytes]))
             {
                 trailingTag = Id3v1Metadata.Read(scratch.Memory.Span[..bytes]);

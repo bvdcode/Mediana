@@ -30,7 +30,7 @@ namespace Mediana.Containers.Mp4
         private int busy;
 
         private Mp4Reader(IRandomAccessByteSource source, MediaBufferAllocator allocator,
-            MediaBuffer metadata, Mp4Movie movie, Mp4TimestampMode timestampMode, string? majorBrand)
+            MediaBuffer metadata, Mp4Movie movie, Mp4ReadOptions options, string? majorBrand)
         {
             this.source = source;
             fragmented = movie.IsFragmented;
@@ -51,48 +51,27 @@ namespace Mediana.Containers.Mp4
             MediaDuration? declaredDuration = movie.Duration;
             info = new Lazy<ContainerInfo>(() => new ContainerInfo("mp4", declaredDuration,
                 metadataScope.Tags,
-                movie.Tracks.Select(track => new ContainerStreamInfo(track.Stream.StreamIndex,
-                    track.PresentationDuration, track.MetadataScope.Tags, track.PacketIndex,
-                    track.Language.Language, dates: track.HeaderDates.GetTags("tkhd", "trak/tkhd")
-                        .Concat(track.MediaDates.GetTags("mdhd", "trak/mdia/mdhd")), averageFrameRate: track.AverageFrameRate)
-                {
-                    DeclaredCodecProfile = track.SampleEntry switch
-                    {
-                        "apco" => new("Proxy"),
-                        "apcs" => new("LT"),
-                        "apcn" => new("Standard"),
-                        "apch" => new("HQ"),
-                        "ap4h" => new("4444"),
-                        "ap4x" => new("4444 XQ"),
-                        _ => null
-                    }
-                }),
+                movie.Tracks.Select(DescribeTrack),
                 dates: HeaderDates.GetTags("mvhd", "moov/mvhd"), metadata: GetTypedMetadata(movie.Tracks)));
             CoverArt = Array.AsReadOnly(Mp4MetadataParser.GetCoverArt(metadataScope.Values));
             InitializePictureInfo();
-            TimestampMode = timestampMode;
+            TimestampMode = options.TimestampMode;
+            probeMovieTimeline = options.ProbeMovieTimeline;
             timelines = new Mp4LinearTimeline[movie.Tracks.Length];
             EncodedStreamInfo[] streams = new EncodedStreamInfo[movie.Tracks.Length];
             for (int index = 0; index < streams.Length; index++)
             {
                 Mp4TrackInfo track = movie.Tracks[index];
                 EncodedStreamInfo original = track.Stream;
-                Mp4LinearTimeline timeline = timestampMode switch
+                Mp4LinearTimeline timeline = TimestampMode switch
                 {
                     Mp4TimestampMode.Media => Mp4LinearTimeline.Identity(original.TimeBase),
                     Mp4TimestampMode.LinearMovie => Mp4LinearTimeline.Create(original.TimeBase, track.Edits,
                         movie.Tables[index].DecodeTimeLeadTicks),
-                    _ => throw new ArgumentOutOfRangeException(nameof(timestampMode))
+                    _ => throw new ArgumentOutOfRangeException(nameof(options))
                 };
                 timelines[index] = timeline;
-                streams[index] = timeline.TimeBase == original.TimeBase ? original :
-                    new EncodedStreamInfo(original.StreamIndex, original.Kind, original.CodecId, original.Format,
-                        timeline.TimeBase, original.Configuration.Span, original.DisplayMatrix, original.CodedDuration, original.ColorDescription,
-                        original.AspectRatioDescription)
-                    {
-                        CodecFourCc = original.CodecFourCc,
-                        PresentationOrigin = original.PresentationOrigin
-                    };
+                streams[index] = ProjectStream(original, timeline.TimeBase);
             }
             Streams = Array.AsReadOnly(streams);
             this.metadata = metadata.Retain();
@@ -149,7 +128,7 @@ namespace Mediana.Containers.Mp4
                 options, budget, layout.QuickTimeCompatible, calendarKind, selection, cancellationToken);
             await Mp4AudioConfiguration.ReadAsync(movie, source, allocator, options, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            return new Mp4Reader(source, allocator, layout.Metadata, movie, options.TimestampMode, layout.MajorBrand);
+            return new Mp4Reader(source, allocator, layout.Metadata, movie, options, layout.MajorBrand);
         }
 
         public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken cancellationToken = default)
@@ -285,7 +264,7 @@ namespace Mediana.Containers.Mp4
             MediaTimestamp decodeTime = timeline.MapDecode(location.DecodeTime);
             MediaDuration duration = timeline.MapDuration(location.Duration);
             using WritableMediaBuffer writable = allocator.AllocateForOverwrite(location.Size);
-            await source.ReadExactlyAtAsync(location.Offset, writable.Memory, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(location.Offset, writable.Memory, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return new(streamIndex, writable, location.Size, presentationTime, location.IsSync, decodeTime, duration);
         }

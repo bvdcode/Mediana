@@ -9,6 +9,8 @@ namespace Mediana.Codecs
     /// An inspector belongs to one stream; ordinary sequential decoding does not require this inspection.</summary>
     public interface IRandomAccessOriginInspector : IRandomAccessInspector
     {
+        /// <summary>Whether inspection of packet zero must precede all restart checks.
+        /// Otherwise the pipeline inspects the origin only if the search reaches it.</summary>
         bool RequiresOriginPacket { get; }
         /// <summary>Inspects packet zero without retaining its payload. Absence of opening signaling does not
         /// establish absence throughout the stream. A returned recovery describes startup at packet zero only;

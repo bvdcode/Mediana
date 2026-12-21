@@ -21,7 +21,7 @@ namespace Mediana.Tests
                 for (int length = 0; length < padded[index].Length; length++)
                 {
                     int truncated = length;
-                    Reject<EndOfStreamException>(() => EbmlInteger.ReadVint(padded[index].AsSpan(0, truncated)));
+                    Reject<InvalidDataException>(() => EbmlInteger.ReadVint(padded[index].AsSpan(0, truncated)));
                 }
             }
             byte[][] unknown = [[0xFF], [0x7F, 0xFF], [0x3F, 0xFF, 0xFF], [0x1F, 0xFF, 0xFF, 0xFF],

@@ -21,6 +21,9 @@ namespace Mediana.Streaming.Hls
             int video = stream.StreamIndex;
             int count = checked((int)reader.GetPacketCount(video));
             if (count == 0) { throw new NotSupportedException("AVC segment planning requires a nonempty video track."); }
+            MediaTimeRange? visible = (reader as IContainerPresentationReader)?.GetPresentationRange(video, token);
+            long firstVisible = visible?.Start.Rescale(stream.TimeBase, TimestampRounding.Ceiling).Value ?? long.MinValue;
+            long afterVisible = visible?.End.Rescale(stream.TimeBase, TimestampRounding.Ceiling).Value ?? long.MaxValue;
             long interval = new MediaTimestamp(options.TargetDuration.Value, options.TargetDuration.TimeBase)
                 .Rescale(stream.TimeBase, TimestampRounding.Ceiling).Value;
             List<Mp4AvcSegment> segments = [];
@@ -48,6 +51,10 @@ namespace Mediana.Streaming.Hls
                     display.TimeBase != stream.TimeBase || (packet > opening && dts.CompareTo(previous) <= 0) || pts.CompareTo(dts) < 0)
                 {
                     throw new NotSupportedException("AVC copy requires positive picture intervals and increasing DTS at or before PTS.");
+                }
+                if (pts.Value < firstVisible || pts.Value >= afterVisible)
+                {
+                    throw new NotSupportedException("AVC stream copy would include pictures outside the track presentation interval.");
                 }
                 bool candidate = packet == opening || window is null && info.IsKeyFrame == true &&
                     (inspectionWorkspace is null || (Int128)pts.Value - start >= interval);
@@ -88,7 +95,7 @@ namespace Mediana.Streaming.Hls
             }
             else
             {
-                Add(exclusive, end, new(checked(previous.Value + decodeDuration), previous.TimeBase));
+                Add(exclusive, Math.Min(end, afterVisible), new(checked(previous.Value + decodeDuration), previous.TimeBase));
             }
             token.ThrowIfCancellationRequested();
             return segments.ToArray();

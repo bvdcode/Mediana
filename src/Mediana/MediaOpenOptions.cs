@@ -10,6 +10,10 @@ namespace Mediana
         /// delays, relative frame spacing and audio timing. Has no effect without a presentation interval.</summary>
         public bool AlignVideoToFirstFrame { get; init; }
 
+        /// <summary>Intersect video frame intervals with the container's presentation range.
+        /// Preserve partial opening and closing pictures without shifting later timestamps.</summary>
+        public bool ClipVideoToPresentationRange { get; init; }
+
         public long BufferBudgetBytes { get; init; } = long.MaxValue;
         /// <summary>Maximum complete encoded input retained when inspecting an image or document.</summary>
         public int MaxImageInputBytes { get; init; } = Array.MaxLength;
@@ -21,6 +25,10 @@ namespace Mediana
 
         internal void Validate()
         {
+            if (AlignVideoToFirstFrame && ClipVideoToPresentationRange)
+            {
+                throw new ArgumentException("Choose either frame alignment or presentation clipping.");
+            }
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(BufferBudgetBytes);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxProbeBytes);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxImageInputBytes);

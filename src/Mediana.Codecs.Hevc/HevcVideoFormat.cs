@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Mediana.Core.Video;
+using H26xPixelFormats = Mediana.Formats.Video.H26xPixelFormats;
 
 namespace Mediana.Codecs.Hevc
 {

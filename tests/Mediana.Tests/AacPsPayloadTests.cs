@@ -33,8 +33,8 @@ namespace Mediana.Tests
             static float[] Render(AacPsData parameters)
             {
                 MediaBufferAllocator allocator = new(256 * 1024);
-                using AacPsState state = new(allocator, 64);
                 using AacSbrQmf left = new(allocator);
+                using AacPsState state = new(allocator, left, parameters);
                 Complex[] input = new Complex[38 * 64];
                 input[8 * 64 + 12] = new(1, -2);
                 float[] output = new float[2 * 2048];

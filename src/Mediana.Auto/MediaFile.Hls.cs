@@ -3,6 +3,7 @@
 
 using Mediana.Containers;
 using Mediana.Core.Timing;
+using Mediana.IO;
 using Mediana.Streaming.Hls;
 
 namespace Mediana
@@ -15,7 +16,6 @@ namespace Mediana
         {
             options ??= new();
             options.Validate();
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.BufferBudgetBytes);
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(options.SegmentDuration, TimeSpan.Zero, nameof(options.SegmentDuration));
             if (options.MaximumSegmentDuration <= TimeSpan.Zero || options.MaximumSegmentBytes <= 0)
             {
@@ -44,7 +44,7 @@ namespace Mediana
                         AvcPreparation = new(engine) { Encoder = options.VideoEncoder(), Preparation = options.Preparation() }
                     };
                     HlsVodPlan plan = await HlsVodPlanner.CreateAsync(container, settings, cancellationToken).ConfigureAwait(false);
-                    session = new(file, container, plan);
+                    session = new(file, container, plan, tracks);
                     return session;
                 }
                 finally
@@ -54,6 +54,10 @@ namespace Mediana
                         await container.DisposeAsync().ConfigureAwait(false);
                     }
                 }
+            }
+            catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
+            {
+                throw Unsupported("HLS planning", error);
             }
             finally
             {
@@ -102,10 +106,10 @@ namespace Mediana
                             throw new InvalidOperationException("Unknown segment size status.");
                     }
                 }
-                session = new(file, cues, plan);
+                session = new(file, cues, plan, tracks);
                 return session;
             }
-            catch (CueIndexUnavailableException error)
+            catch (CueIndexUnavailableException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
             {
                 options.WarningHandler?.Invoke($"Using the packet index for HLS: {error.Message}");
                 return null;

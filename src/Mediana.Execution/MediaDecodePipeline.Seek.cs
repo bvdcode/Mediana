@@ -33,7 +33,15 @@ namespace Mediana.Execution
         /// <summary>Restarts at a container candidate at or before target using codec inspection or required preroll,
         /// or at the first packet when target precedes its PTS. Preroll output is suppressed by the decoder;
         /// other frames before target remain available. Read budgets remain cumulative across seeks.</summary>
-        public async ValueTask SeekAsync(MediaTimestamp target, CancellationToken cancellationToken = default)
+        public ValueTask SeekAsync(MediaTimestamp target, CancellationToken cancellationToken = default) =>
+            SeekCoreAsync(target, false, cancellationToken);
+
+        /// <summary>For a retained video position before the target, restart only if a later access point
+        /// can skip packets. The presentation reader consumes any remaining preroll.</summary>
+        internal ValueTask AdvanceVideoAsync(MediaTimestamp target, CancellationToken cancellationToken) =>
+            SeekCoreAsync(target, true, cancellationToken);
+
+        private async ValueTask SeekCoreAsync(MediaTimestamp target, bool forward, CancellationToken cancellationToken)
         {
             target.TimeBase.Validate();
             Enter();
@@ -64,12 +72,24 @@ namespace Mediana.Execution
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    ContainerSeekPoint point = indexed.FindSeekPoint(target, before, cancellationToken)
+                    ContainerSeekPoint? candidate = indexed.FindSeekPoint(target, before, cancellationToken);
+                    if (forward && candidate is null)
+                    {
+                        succeeded = true;
+                        return;
+                    }
+                    ContainerSeekPoint point = candidate
                         ?? throw new NotSupportedException("No independently decodable packet is available for the requested seek.");
                     if (point.StreamIndex != streamIndex || point.PacketIndex < 0 || point.PacketIndex >= before ||
                         (point.PacketIndex != 0 && point.PresentationTime.CompareTo(target) > 0))
                     {
                         throw new InvalidDataException("The container returned an invalid seek candidate.");
+                    }
+                    // The decoder may have consumed later packets while reordering pictures.
+                    if (forward && point.PacketIndex <= indexed.NextPacketIndex)
+                    {
+                        succeeded = true;
+                        return;
                     }
                     CountPacketRead();
                     using MediaPacket packet = await indexed.ReadPacketAtAsync(point.PacketIndex, cancellationToken).ConfigureAwait(false);
@@ -117,7 +137,17 @@ namespace Mediana.Execution
 
         private RandomAccessRecovery? InspectRestart(MediaPacket packet, CancellationToken cancellationToken, bool atOrigin)
         {
-            if (atOrigin && originRecovery.HasValue) { return originRecovery; }
+            if (atOrigin && randomAccessInspector is IRandomAccessOriginInspector origin)
+            {
+                if (!originInspected)
+                {
+                    InspectOrigin(origin, packet, cancellationToken);
+                }
+                if (originRecovery.HasValue)
+                {
+                    return originRecovery;
+                }
+            }
             if (randomAccessInspector is IRandomAccessRecoveryInspector recovery)
             {
                 return recovery.InspectRecovery(packet, cancellationToken);
@@ -143,6 +173,11 @@ namespace Mediana.Execution
             {
                 throw new InvalidDataException("The opening packet differs from its indexed stream.");
             }
+            InspectOrigin(origin, packet, cancellationToken);
+        }
+
+        private void InspectOrigin(IRandomAccessOriginInspector origin, MediaPacket packet, CancellationToken cancellationToken)
+        {
             RandomAccessRecovery? recovery = origin.InspectOrigin(packet, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             originRecovery = recovery;

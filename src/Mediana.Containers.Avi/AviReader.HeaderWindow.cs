@@ -22,7 +22,7 @@ namespace Mediana.Containers.Avi
             headerStart = list.Data + ListTypeBytes;
             int size = (int)Math.Min(list.End - headerStart, count);
             Memory<byte> prefix = scratch.Memory[^size..];
-            await source.ReadExactlyAtAsync(headerStart, prefix, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(headerStart, prefix, token).ConfigureAwait(false);
             headerPrefix = prefix;
         }
 
@@ -44,7 +44,7 @@ namespace Mediana.Containers.Avi
                 position += cached.Length;
                 target = target[cached.Length..];
             }
-            return source.ReadExactlyAtAsync(position, target, token);
+            return source.ReadRequiredAtAsync(position, target, token);
         }
     }
 }

@@ -15,16 +15,22 @@ namespace Mediana
         /// Readers may index the complete input and inspect codec headers or configured payload checksums.
         /// Borrows the source; random access preserves its cursor.
         /// Metadata is independent of source lifetime. Sequential input is consumed on failure.</summary>
-        public async ValueTask<MediaInfo> ProbeAsync(IByteSource source, MediaOpenOptions? options = null,
+        public ValueTask<MediaInfo> ProbeAsync(IByteSource source, MediaOpenOptions? options = null,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(source);
             options ??= new MediaOpenOptions();
             options.Validate();
+            return ProbeCoreAsync(source, new(options.BufferBudgetBytes), options, cancellationToken);
+        }
+
+        internal async ValueTask<MediaInfo> ProbeCoreAsync(IByteSource source, MediaBufferAllocator allocator,
+            MediaOpenOptions options, CancellationToken cancellationToken)
+        {
             cancellationToken.ThrowIfCancellationRequested();
             if (imageDecoders.Length == 0 && imageInspectors.Length == 0)
             {
-                await using ContainerSession session = await OpenContainerAsync(source, options, cancellationToken).ConfigureAwait(false);
+                await using ContainerSession session = await OpenContainerCoreAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
                 return await ReadContainerInfoAsync(session.Reader, session.Allocator, options.MaxProbeBytes, cancellationToken).ConfigureAwait(false);
             }
             int probeLength = Math.Max(ImageInspectionProbeLength, containers.Select(factory => factory.ProbeLength).DefaultIfEmpty().Max());
@@ -32,7 +38,6 @@ namespace Mediana
             {
                 throw new NotSupportedException("Registered media recognition exceeds the configured probe byte limit.");
             }
-            MediaBufferAllocator allocator = new(options.BufferBudgetBytes);
             (MediaBuffer signature, int read, IByteSource inputSource, bool leadingId3) =
                 await OpenProbeInputAsync(source, allocator, probeLength, options.MaxProbeBytes, cancellationToken).ConfigureAwait(false);
             using MediaBuffer prefix = signature;

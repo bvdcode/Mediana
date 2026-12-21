@@ -30,7 +30,7 @@ namespace Mediana.Containers.Asf
             {
                 throw new InvalidDataException("The ASF Header object is missing.");
             }
-            await source.ReadExactlyAtAsync(root.PayloadStart, header.AsMemory(0, 6), token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(root.PayloadStart, header.AsMemory(0, 6), token).ConfigureAwait(false);
             uint count = BinaryPrimitives.ReadUInt32LittleEndian(header);
             long position = root.PayloadStart + 6;
             for (uint index = 0; index < count; index++)
@@ -59,7 +59,7 @@ namespace Mediana.Containers.Asf
         private async ValueTask<AsfObject> ReadObjectAsync(long offset, long end, CancellationToken token)
         {
             if (end - offset < header.Length) { throw new InvalidDataException("Truncated ASF object header."); }
-            await source.ReadExactlyAtAsync(offset, header, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, header, token).ConfigureAwait(false);
             return AsfObject.Read(header, offset, end);
         }
 
@@ -79,7 +79,7 @@ namespace Mediana.Containers.Asf
 
             if (entry.PayloadLength is 0 or > int.MaxValue) { throw new InvalidDataException("Invalid ASF header object size."); }
             using WritableMediaBuffer data = allocator.Allocate((int)entry.PayloadLength);
-            await source.ReadExactlyAtAsync(entry.PayloadStart, data.Memory, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(entry.PayloadStart, data.Memory, token).ConfigureAwait(false);
             if (id == AsfObjects.FileProperties)
             {
                 if (properties is not null) { throw new InvalidDataException("Duplicate ASF File Properties object."); }
@@ -110,7 +110,7 @@ namespace Mediana.Containers.Asf
             {
                 throw new InvalidDataException("Truncated ASF Header Extension object.");
             }
-            await source.ReadExactlyAtAsync(entry.PayloadStart, header.AsMemory(0, extensionHeaderLength), token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(entry.PayloadStart, header.AsMemory(0, extensionHeaderLength), token).ConfigureAwait(false);
             uint size = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(18));
             if (size != entry.PayloadLength - extensionHeaderLength)
             {
@@ -126,7 +126,7 @@ namespace Mediana.Containers.Asf
                         throw new InvalidDataException("Invalid ASF extended stream metadata length.");
                     }
                     using WritableMediaBuffer data = allocator.Allocate((int)nested.PayloadLength);
-                    await source.ReadExactlyAtAsync(nested.PayloadStart, data.Memory, token).ConfigureAwait(false);
+                    await source.ReadRequiredAtAsync(nested.PayloadStart, data.Memory, token).ConfigureAwait(false);
                     if (nested.Id == AsfObjects.ExtendedStreamProperties)
                     {
                         AsfStreamDescription description = AsfStreamDescription.Read(data.Span);
@@ -172,7 +172,7 @@ namespace Mediana.Containers.Asf
             if (entry.PayloadLength < dataHeaderLength) { throw new InvalidDataException("Truncated ASF Data header."); }
             AsfFileProperties file = Properties;
             byte[] identity = new byte[dataHeaderLength];
-            await source.ReadExactlyAtAsync(entry.PayloadStart, identity, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(entry.PayloadStart, identity, token).ConfigureAwait(false);
             ulong packetCount = BinaryPrimitives.ReadUInt64LittleEndian(identity.AsSpan(16));
             if (new Guid(identity.AsSpan(0, 16)) != file.Id || packetCount != file.PacketCount)
             {
@@ -185,7 +185,7 @@ namespace Mediana.Containers.Asf
             {
                 int count = (int)Math.Min(file.PacketMaximum, entry.End - position);
                 if (count < file.PacketMinimum) { throw new InvalidDataException("ASF transport packets exceed their Data object."); }
-                await source.ReadExactlyAtAsync(position, buffer.Memory[..count], token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(position, buffer.Memory[..count], token).ConfigureAwait(false);
                 position += AsfPacketParser.Parse(buffer.Span[..count], position, file.PacketMinimum, file.PacketMaximum, receive);
             }
             if (position != entry.End) { throw new InvalidDataException("Unaccounted bytes at the end of the ASF Data object."); }

@@ -28,14 +28,18 @@ namespace Mediana.Tests
         }
 
         [Fact]
-        public async Task MissingInitialSbrHeaderHasNoStreamOriginGuarantee()
+        public async Task HeaderlessSbrCanOnlyStartAtTheOriginInCompatibleMode()
         {
             byte[][] packets = await AacPsDecodeTestInput.ReadPacketsAsync(Root, "transients");
             MediaBufferAllocator allocator = new(256 * 1024);
             IRandomAccessOriginInspector origin = Assert.IsAssignableFrom<IRandomAccessOriginInspector>(
                 new AacDecoderFactory().CreateRandomAccessInspector(AacPsDecodeTestInput.Stream(true)));
             using MediaPacket packet = AacSbrDecodeTestInput.Packet(allocator, packets[1], 1);
-            Assert.Null(origin.InspectOrigin(packet));
+            Assert.Equal(2, origin.InspectOrigin(packet)?.RequiredPrerollPackets);
+            Assert.False(origin.IsRandomAccess(packet));
+            IRandomAccessOriginInspector strict = Assert.IsAssignableFrom<IRandomAccessOriginInspector>(
+                new AacDecoderFactory(MediaValidationMode.Strict).CreateRandomAccessInspector(AacPsDecodeTestInput.Stream(true)));
+            Assert.Null(strict.InspectOrigin(packet));
         }
 
         [Fact]

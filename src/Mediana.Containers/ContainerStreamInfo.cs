@@ -44,6 +44,10 @@ namespace Mediana.Containers
         public int StreamIndex { get; }
         /// <summary>Track duration declared by the container in its original time base. Not a scan result or a packet timestamp span.</summary>
         public MediaDuration? DeclaredDuration { get; }
+        /// <summary>Declared visible interval on the presentation timeline when available, excluding any initial delay.</summary>
+        public MediaTimeRange? PresentationRange { get; init; }
+        /// <summary>Reason the container cannot project the track onto a linear presentation clock.</summary>
+        public string? PresentationRestriction { get; init; }
         /// <summary>Native track text tags. Null means unavailable; an empty list means none were found in supported metadata.</summary>
         public IReadOnlyList<MediaTag>? Tags { get; }
         /// <summary>Declared calendar dates scoped to this stream, with native keys and locations.

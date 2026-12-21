@@ -97,7 +97,7 @@ namespace Mediana.Containers.Matroska
             {
                 if (limit is not null)
                 {
-                    throw new EndOfStreamException("The EBML element header is truncated.");
+                    throw new InvalidDataException("The EBML element header is truncated.");
                 }
                 return null;
             }

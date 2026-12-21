@@ -14,7 +14,7 @@ namespace Mediana.Tests
 {
     public class Av1ElementaryReaderTests
     {
-        private static ReadOnlySpan<byte> AnnexBBlackPicture =>
+        internal static ReadOnlySpan<byte> AnnexBBlackPicture =>
         [
             0x95, 0x80, 0x80, 0x00, 0x14,
             0x01, 0x10,

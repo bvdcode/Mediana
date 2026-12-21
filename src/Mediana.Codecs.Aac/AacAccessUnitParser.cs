@@ -105,11 +105,24 @@ namespace Mediana.Codecs.Aac
                 previousType = type;
             }
             bits.Align();
-            if (element != layout.Elements.Length || !allowTrailingBlocks && bits.Remaining != 0)
+            if (element != layout.Elements.Length)
             {
                 throw new InvalidDataException("An AAC packet must contain one complete raw data block for the configured channels.");
             }
             crc.Verify();
+            if (!allowTrailingBlocks && bits.Remaining != 0)
+            {
+                if (!validationMode.AllowsRecovery() || data[(bits.Position / 8)..].ContainsAnyExcept((byte)0))
+                {
+                    throw new InvalidDataException("Unexpected data follows the AAC raw data block.");
+                }
+                bits.Skip(bits.Remaining);
+                if (workspace is { ReportedPadding: false } && warningHandler is not null)
+                {
+                    warningHandler("Ignored zero padding after an AAC raw data block.");
+                    workspace.ReportedPadding = true;
+                }
+            }
             return new(independent, hasSbr, hasParametricStereo, originIndependent, bits.Position / 8);
         }
 

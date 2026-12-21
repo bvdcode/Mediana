@@ -30,6 +30,17 @@ namespace Mediana.Tests
             {
                 using VideoSegmentPlan plan = container.PlanVideoSegments(0, new(3, new(1, 12)), allocator);
                 long indexBytes = allocator.AllocatedBytes;
+                source.Reads.Clear();
+                await EncodeAsync(container, plan[0], 48, true);
+                (long Offset, int Length)[] opening = [.. source.Reads];
+                source.Reads.Clear();
+                reference.Reads.Clear();
+                byte[] jumped = await EncodeAsync(container, plan[2], 32, true);
+                Assert.Equal(await EncodeAsync(cold, plan[2], 32, false), jumped);
+                Assert.NotEmpty(opening);
+                Assert.NotEmpty(source.Reads);
+                Assert.Equal(reference.Reads, opening.Concat(source.Reads));
+
                 foreach (int number in new[] { 0, 1, 2, 13, 1, 2, plan.Count - 1 })
                 {
                     int width = number % 2 == 0 ? 48 : 32;
@@ -63,6 +74,9 @@ namespace Mediana.Tests
                 {
                     await EncodeAsync(container, plan[number], 48, true, limits: limits);
                 }
+                await Assert.ThrowsAsync<InvalidOperationException>(() => EncodeAsync(container, plan[2], 48, true, limits: limits));
+                Assert.Equal(indexBytes, allocator.AllocatedBytes);
+                await EncodeAsync(container, plan[0], 48, true, limits: limits);
                 await Assert.ThrowsAsync<InvalidOperationException>(() => EncodeAsync(container, plan[2], 48, true, limits: limits));
                 Assert.Equal(indexBytes, allocator.AllocatedBytes);
             }

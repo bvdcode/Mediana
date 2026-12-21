@@ -67,14 +67,18 @@ namespace Mediana.Containers.MpegTs
             return read;
         }
 
-        public MpegSystemsTrackIndex Complete()
+        public MpegSystemsTrackIndex Complete(bool partial)
         {
             if (timeline is null)
             {
                 timeline = new(clock, 0);
                 AppendUnmarked(timeline);
             }
-            if (packets.Count == 0) { throw new EndOfStreamException("No complete MPEG Layer II frame is available."); }
+            if (packets.Count == 0)
+            {
+                if (partial) { throw new EndOfStreamException("No complete MPEG Layer II frame is available yet."); }
+                throw new InvalidDataException("The input contains no complete MPEG Layer II frame.");
+            }
             return new(packets, presentation: timeline.Presentation, framed: true);
         }
 
