@@ -9,7 +9,7 @@ using Mediana.IO;
 namespace Mediana.Containers.Avi
 {
     internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator, bool coalesceHeaders)
-        : AvcHeaderProbe(source.ReadExactlyAtAsync, allocator)
+        : AvcHeaderProbe(source.ReadRequiredAtAsync, allocator)
     {
         private readonly int windowBytes = source.ReadAheadBytes;
         private readonly Func<long, Memory<byte>, CancellationToken, ValueTask>? sparseRead =

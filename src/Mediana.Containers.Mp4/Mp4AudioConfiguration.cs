@@ -43,7 +43,7 @@ namespace Mediana.Containers.Mp4
                 throw new InvalidDataException("The first MP4 MPEG audio sample has a truncated frame header.");
             }
             using WritableMediaBuffer bytes = allocator.Allocate(Mp3FrameHeader.HeaderBytes);
-            await source.ReadExactlyAtAsync(first.Offset, bytes.Memory, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(first.Offset, bytes.Memory, cancellationToken).ConfigureAwait(false);
             Mp3FrameHeader header = Mp3FrameHeader.Read(bytes.Memory.Span);
             if (header.FrameBytes != first.Size)
             {

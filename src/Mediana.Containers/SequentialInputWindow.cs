@@ -70,7 +70,7 @@ namespace Mediana.Containers
             }
             if (count > available.Length && !await FillAsync((int)count, token).ConfigureAwait(false))
             {
-                throw new EndOfStreamException("The input ended inside an element.");
+                throw new InvalidDataException("The input ended inside an element.");
             }
         }
 
@@ -163,7 +163,7 @@ namespace Mediana.Containers
             }
             if (read == 0)
             {
-                if (Length.HasValue) { throw new EndOfStreamException("The input ended before its declared length."); }
+                if (Length.HasValue) { throw new InvalidDataException("The input ended before its declared length."); }
                 ended = true;
             }
         }

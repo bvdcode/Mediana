@@ -182,7 +182,7 @@ namespace Mediana.Containers.Matroska
                 throw new NotSupportedException("The Matroska metadata binary field exceeds the supported storage range.");
             }
             byte[] bytes = new byte[(int)element.DataSize!.Value];
-            await source.ReadExactlyAtAsync(element.DataOffset, bytes, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(element.DataOffset, bytes, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             return bytes;
         }
@@ -208,7 +208,7 @@ namespace Mediana.Containers.Matroska
                 return DecodeText(data.Span, utf8);
             }
             using WritableMediaBuffer text = allocator.Allocate(count);
-            await source.ReadExactlyAtAsync(element.DataOffset, text.Memory, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(element.DataOffset, text.Memory, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             return DecodeText(text.Memory.Span, utf8);
         }
@@ -235,7 +235,7 @@ namespace Mediana.Containers.Matroska
                 return window.GetPayload(element);
             }
             Memory<byte> destination = storage!.Memory[..(int)element.DataSize!.Value];
-            await source.ReadExactlyAtAsync(element.DataOffset, destination, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(element.DataOffset, destination, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             return destination;
         }
@@ -256,7 +256,7 @@ namespace Mediana.Containers.Matroska
                 {
                     int count = (int)Math.Min(ScratchBytes, end - position);
                     Memory<byte> chunk = storage!.Memory[..count];
-                    await source.ReadExactlyAtAsync(position, chunk, token).ConfigureAwait(false);
+                    await source.ReadRequiredAtAsync(position, chunk, token).ConfigureAwait(false);
                     actual = IeeeCrc32.Append(actual, chunk.Span, token);
                     position += count;
                 }

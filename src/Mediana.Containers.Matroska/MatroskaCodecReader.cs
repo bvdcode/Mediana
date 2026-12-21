@@ -57,7 +57,7 @@ namespace Mediana.Containers.Matroska
                 }
                 else
                 {
-                    await source.ReadExactlyAtAsync(element.DataOffset, temporary!.Memory, token).ConfigureAwait(false);
+                    await source.ReadRequiredAtAsync(element.DataOffset, temporary!.Memory, token).ConfigureAwait(false);
                     token.ThrowIfCancellationRequested();
                     bytes = temporary.Memory;
                 }

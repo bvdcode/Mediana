@@ -25,7 +25,8 @@ namespace Mediana.Containers.MpegTs
             }
             if (minimum < 1 || minimum > capacity || offset < 0 || offset > Length - minimum)
             {
-                throw new EndOfStreamException("The MPEG read exceeds the available input.");
+                if (source.IsPartial) { throw new EndOfStreamException("The MPEG read exceeds the available input."); }
+                throw new InvalidDataException("The MPEG structure extends beyond the input.");
             }
             // A PES ending in the next window may still reference the preceding transport packets.
             int history = retainPrevious && relative >= 0 && relative <= length ? (int)Math.Min(relative, capacity) : 0;
@@ -38,7 +39,7 @@ namespace Mediana.Containers.MpegTs
             int available = (int)Math.Min(capacity, Length - offset);
             start = offset - history;
             length = saved;
-            await source.ReadExactlyAtAsync(offset + remaining, buffer.Memory.Slice(saved, available - remaining), token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset + remaining, buffer.Memory.Slice(saved, available - remaining), token).ConfigureAwait(false);
             length = history + available;
             return buffer.Memory.Slice(history, available);
         }

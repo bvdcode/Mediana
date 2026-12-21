@@ -90,20 +90,20 @@ namespace Mediana.Containers.Matroska
             workspace ??= allocator.Allocate(Vp9SuperframeIndex.MaximumIndexBytes);
             Memory<byte> buffer = workspace.Memory;
             long end = frame.Offset + frame.Length;
-            await source.ReadExactlyAtAsync(end - 1, buffer[^1..], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(end - 1, buffer[^1..], token).ConfigureAwait(false);
             int bytes = Vp9SuperframeIndex.GetIndexLength(buffer.Span[^1]);
             if (bytes == 0 || bytes > frame.Length)
             {
                 return firstVisible;
             }
             Memory<byte> tail = buffer[^bytes..];
-            await source.ReadExactlyAtAsync(end - bytes, tail[..^1], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(end - bytes, tail[..^1], token).ConfigureAwait(false);
             int count = Vp9SuperframeIndex.Read(tail.Span, frame.Length, members);
             bool visible = firstVisible;
             for (int member = 1; member < count; member++)
             {
                 int offset = members[member].Start.GetOffset(frame.Length);
-                await source.ReadExactlyAtAsync(frame.Offset + offset, buffer[..1], token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(frame.Offset + offset, buffer[..1], token).ConfigureAwait(false);
                 visible = IncludeMember(visible, Vp9FramePrefix.Read(buffer.Span[..1]).ShowFrame);
             }
             return visible;

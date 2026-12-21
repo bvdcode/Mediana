@@ -166,7 +166,7 @@ namespace Mediana.Containers.Avi
             {
                 buffer?.Dispose(); buffer = null; buffer = allocator.Allocate(Math.Max(LayerBytes, length));
             }
-            await source.ReadExactlyAtAsync(offset, buffer.Memory[..length], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, buffer.Memory[..length], token).ConfigureAwait(false);
         }
         public void Dispose() { buffer?.Dispose(); buffer = null; }
     }

@@ -264,7 +264,7 @@ namespace Mediana.Containers.Mp4
             MediaTimestamp decodeTime = timeline.MapDecode(location.DecodeTime);
             MediaDuration duration = timeline.MapDuration(location.Duration);
             using WritableMediaBuffer writable = allocator.AllocateForOverwrite(location.Size);
-            await source.ReadExactlyAtAsync(location.Offset, writable.Memory, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(location.Offset, writable.Memory, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return new(streamIndex, writable, location.Size, presentationTime, location.IsSync, decodeTime, duration);
         }

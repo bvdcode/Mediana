@@ -237,7 +237,7 @@ namespace Mediana.Containers.Avi
                 int start = checked((int)(entry.Offset - chunks[index].Offset) + offset);
                 return ReadAudioBytesAsync(chunks, index, start, target, cancellationToken);
             }
-            return source.ReadExactlyAtAsync(checked(entry.Offset + offset), target, cancellationToken);
+            return source.ReadRequiredAtAsync(checked(entry.Offset + offset), target, cancellationToken);
         }
 
         private async ValueTask ValidatePacketExtentAsync(AviPacketEntry entry, CancellationToken cancellationToken)

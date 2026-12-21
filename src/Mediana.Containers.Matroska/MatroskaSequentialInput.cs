@@ -48,7 +48,7 @@ namespace Mediana.Containers.Matroska
             {
                 if (boundary is not null)
                 {
-                    throw new EndOfStreamException("The input ends inside a Matroska element.");
+                    throw new InvalidDataException("The input ends inside a Matroska element.");
                 }
                 return null;
             }

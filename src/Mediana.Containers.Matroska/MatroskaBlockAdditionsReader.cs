@@ -62,7 +62,7 @@ namespace Mediana.Containers.Matroska
                 string kind = MatroskaBlockAdditional.GetKind(id);
                 int length = (int)payload.DataSize!.Value;
                 using WritableMediaBuffer writable = allocator.Allocate(Math.Max(1, length));
-                await source.ReadExactlyAtAsync(payload.DataOffset, writable.Memory[..length], token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(payload.DataOffset, writable.Memory[..length], token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 using MediaBuffer buffer = writable.Publish();
                 using MediaBuffer data = buffer.Slice(0, length);

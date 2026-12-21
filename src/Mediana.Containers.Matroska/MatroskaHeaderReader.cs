@@ -29,7 +29,7 @@ namespace Mediana.Containers.Matroska
                 throw new NotSupportedException("The EBML document header exceeds the configured byte limit.");
             }
             using WritableMediaBuffer storage = allocator.Allocate((int)length);
-            await source.ReadExactlyAtAsync(header.DataOffset, storage.Memory, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(header.DataOffset, storage.Memory, cancellationToken).ConfigureAwait(false);
             return Parse(storage.Memory.Span, bodyOffset, cancellationToken);
         }
 

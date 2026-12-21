@@ -98,7 +98,7 @@ namespace Mediana.Containers.Avi
                 if (chunk.Id != entry.ChunkId || chunk.Length != entry.ChunkLength)
                 { throw new InvalidDataException("The AVI audio index disagrees with its data chunk."); }
                 int take = Math.Min(destination.Length - written, entry.Length - offset);
-                await source.ReadExactlyAtAsync(entry.Offset + offset, destination.Slice(written, take), token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(entry.Offset + offset, destination.Slice(written, take), token).ConfigureAwait(false);
                 written += take;
                 chunkIndex++;
                 offset = 0;

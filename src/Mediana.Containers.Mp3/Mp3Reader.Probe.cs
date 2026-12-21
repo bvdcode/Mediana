@@ -51,7 +51,7 @@ namespace Mediana.Containers.Mp3
                 {
                     return null;
                 }
-                await random.ReadExactlyAtAsync(offset, header, token).ConfigureAwait(false);
+                await random.ReadRequiredAtAsync(offset, header, token).ConfigureAwait(false);
                 if (remaining == scratch.Memory.Length && header.Span[..3].SequenceEqual("TAG"u8))
                 {
                     break;

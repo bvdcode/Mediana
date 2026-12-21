@@ -128,7 +128,7 @@ namespace Mediana.Containers.Matroska
             MatroskaAudioFrameTiming? audio = audioTiming?.Get(block.StreamIndex, packetIndex);
             MatroskaPacketTiming timing = GetTiming(block, frameIndex, extra, packetIndex, audio);
             using WritableMediaBuffer writable = allocator.AllocateForOverwrite(Math.Max(1, frame.Length));
-            await source.ReadExactlyAtAsync(frame.Offset, writable.Memory[..frame.Length], token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(frame.Offset, writable.Memory[..frame.Length], token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             configuration.ValidatePacket(writable.Memory.Span[..frame.Length]);
             if (configuration.FrameDuration is null && audio is MatroskaAudioFrameTiming samples)

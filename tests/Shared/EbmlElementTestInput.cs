@@ -47,7 +47,7 @@ namespace Mediana.Tests
                 MediaBufferAllocator allocator = new(12);
                 using (EbmlElementReader reader = new(source, allocator))
                 {
-                    await RejectAsync<EndOfStreamException>(async () => await reader.ReadAsync(0, length));
+                    await RejectAsync<InvalidDataException>(async () => await reader.ReadAsync(0, length));
                 }
                 Require(allocator.AllocatedBytes == 0);
             }

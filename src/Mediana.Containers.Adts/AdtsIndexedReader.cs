@@ -78,7 +78,7 @@ namespace Mediana.Containers.Adts
             if (length < AdtsFrameHeader.ByteLength) { throw new InvalidDataException("The ADTS source is empty or truncated."); }
             cancellationToken.ThrowIfCancellationRequested();
             using WritableMediaBuffer scratch = allocator.Allocate(AdtsFrameHeader.ByteLength);
-            await source.ReadExactlyAtAsync(0, scratch.Memory, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(0, scratch.Memory, cancellationToken).ConfigureAwait(false);
             Id3Tag? leading = null;
             bool complete = false;
             try
@@ -138,7 +138,7 @@ namespace Mediana.Containers.Adts
                 {
                     throw new InvalidDataException("The final ADTS header is truncated.");
                 }
-                await source.ReadExactlyAtAsync(position, scratch, token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(position, scratch, token).ConfigureAwait(false);
                 if (AdtsMetadata.HasTrailerPrefix(scratch.Span))
                 {
                     await using RandomAccessCursorByteSource cursor = new(source, position + AdtsFrameHeader.ByteLength, leaveOpen: true);
@@ -198,7 +198,7 @@ namespace Mediana.Containers.Adts
             int prefixBytes = framing == AdtsPacketFraming.RawAccessUnit && location.HasCrc
                 ? AdtsPacketProtection.PrefixByteLength : 0;
             using WritableMediaBuffer writable = allocator.AllocateForOverwrite(location.ByteLength + prefixBytes);
-            await source.ReadExactlyAtAsync(location.Offset - prefixBytes, writable.Memory, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(location.Offset - prefixBytes, writable.Memory, token).ConfigureAwait(false);
             MediaTimestamp timestamp = new(location.SampleOffset, Streams[0].TimeBase);
             MediaDuration duration = new(location.RawDataBlockCount * AdtsFrameValidation.SamplesPerFrame, timestamp.TimeBase);
             return AdtsPacketFactory.Create(writable, location.HasCrc, timestamp, duration, framing, metadata);
@@ -207,7 +207,7 @@ namespace Mediana.Containers.Adts
         private async ValueTask<MediaPacketSideData> ReadTimedTagsAsync(long offset, int length, CancellationToken token)
         {
             using WritableMediaBuffer writable = allocator.AllocateForOverwrite(length);
-            await source.ReadExactlyAtAsync(offset, writable.Memory, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, writable.Memory, token).ConfigureAwait(false);
             using MediaBuffer data = writable.Publish();
             return new(TimedId3.SideDataKind, data);
         }

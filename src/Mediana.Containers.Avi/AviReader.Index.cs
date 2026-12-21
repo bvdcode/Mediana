@@ -57,7 +57,7 @@ namespace Mediana.Containers.Avi
             for (long position = index.Data; position < index.End;)
             {
                 int bytes = (int)Math.Min(entries.Memory.Length, index.End - position);
-                await source.ReadExactlyAtAsync(position, entries.Memory[..bytes], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(position, entries.Memory[..bytes], cancellationToken).ConfigureAwait(false);
                 for (int offset = 0; offset < bytes; offset += 16)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -95,7 +95,7 @@ namespace Mediana.Containers.Avi
             {
                 return first.Id == id && first.Length == size;
             }
-            await source.ReadExactlyAtAsync(offset, scratch.Memory[..8], cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(offset, scratch.Memory[..8], cancellationToken).ConfigureAwait(false);
             AviChunk candidate = ParseChunkHeader(scratch.Span, offset);
             return candidate.Id == id && candidate.Length == size;
         }
@@ -112,7 +112,7 @@ namespace Mediana.Containers.Avi
             for (long position = 0; position < count;)
             {
                 int batch = (int)Math.Min(entries.Memory.Length / 16, count - position);
-                await source.ReadExactlyAtAsync(chunk.Data + 24 + position * 16, entries.Memory[..(batch * 16)], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(chunk.Data + 24 + position * 16, entries.Memory[..(batch * 16)], cancellationToken).ConfigureAwait(false);
                 for (int index = 0; index < batch; index++)
                 {
                     ReadOnlySpan<byte> entry = entries.Span.Slice(index * 16, 16);
@@ -138,7 +138,7 @@ namespace Mediana.Containers.Avi
         private async ValueTask<(int Type, uint Count, uint Id, ulong Base)> ReadIndexHeaderAsync(AviTrack track, AviChunk chunk, CancellationToken cancellationToken)
         {
             if (chunk.Length < 24) { throw new InvalidDataException("An AVI OpenDML index header is truncated."); }
-            await source.ReadExactlyAtAsync(chunk.Data, scratch.Memory[..24], cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(chunk.Data, scratch.Memory[..24], cancellationToken).ConfigureAwait(false);
             ushort longs = BinaryPrimitives.ReadUInt16LittleEndian(scratch.Span);
             int subtype = scratch.Span[2];
             int type = scratch.Span[3];
@@ -166,7 +166,7 @@ namespace Mediana.Containers.Avi
             for (long position = 0; position < count;)
             {
                 int batch = (int)Math.Min(entries.Memory.Length / 8, count - position);
-                await source.ReadExactlyAtAsync(chunk.Data + 24 + position * 8, entries.Memory[..(batch * 8)], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(chunk.Data + 24 + position * 8, entries.Memory[..(batch * 8)], cancellationToken).ConfigureAwait(false);
                 for (int index = 0; index < batch; index++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();

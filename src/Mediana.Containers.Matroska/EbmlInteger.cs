@@ -15,7 +15,7 @@ namespace Mediana.Containers.Matroska
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumWidth, 8);
             if (source.IsEmpty)
             {
-                throw new EndOfStreamException("The EBML variable integer is truncated.");
+                throw new InvalidDataException("The EBML variable integer is truncated.");
             }
             int width = GetWidth(source[0]);
             if (width > maximumWidth)
@@ -24,7 +24,7 @@ namespace Mediana.Containers.Matroska
             }
             if (source.Length < width)
             {
-                throw new EndOfStreamException("The EBML variable integer is truncated.");
+                throw new InvalidDataException("The EBML variable integer is truncated.");
             }
             ulong value = (uint)(source[0] & (0xFF >> width));
             for (int index = 1; index < width; index++)

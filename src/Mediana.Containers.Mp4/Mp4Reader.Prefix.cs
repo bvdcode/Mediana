@@ -29,7 +29,7 @@ namespace Mediana.Containers.Mp4
                 ArgumentOutOfRangeException.ThrowIfNegative(offset);
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, location.Size);
                 int length = Math.Min(destination.Length, location.Size - offset);
-                await source.ReadExactlyAtAsync(checked(location.Offset + offset), destination[..length], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(checked(location.Offset + offset), destination[..length], cancellationToken).ConfigureAwait(false);
                 return length;
             }
             finally

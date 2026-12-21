@@ -191,7 +191,7 @@ namespace Mediana.Containers.Mxf
         {
             WritableMediaBuffer value = allocator.AllocateForOverwrite(size);
             storage.Add(value);
-            await source.ReadExactlyAtAsync(position, value.Memory, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(position, value.Memory, token).ConfigureAwait(false);
             return value.Memory;
         }
 

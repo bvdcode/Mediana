@@ -62,7 +62,7 @@ namespace Mediana.Containers.Ac3
                 cancellationToken.ThrowIfCancellationRequested();
                 if (length - position < Ac3FrameHeader.HeaderBytes)
                 { throw new InvalidDataException("The final AC-3 syncframe header is truncated."); }
-                await source.ReadExactlyAtAsync(position, scratch.Memory[..Ac3FrameHeader.HeaderBytes], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(position, scratch.Memory[..Ac3FrameHeader.HeaderBytes], cancellationToken).ConfigureAwait(false);
                 Ac3FrameHeader header = Ac3FrameHeader.Read(scratch.Memory.Span);
                 first ??= header;
                 if (header.FrameBytes > length - position)
@@ -96,7 +96,7 @@ namespace Mediana.Containers.Ac3
                         program.Add(new(first, null, null, null));
                     }
                     int bytes = Math.Min(header.FrameBytes, Eac3FrameMetadata.MaximumPrefixBytes);
-                    await source.ReadExactlyAtAsync(position + Ac3FrameHeader.HeaderBytes,
+                    await source.ReadRequiredAtAsync(position + Ac3FrameHeader.HeaderBytes,
                         scratch.Memory.Slice(Ac3FrameHeader.HeaderBytes, bytes - Ac3FrameHeader.HeaderBytes), cancellationToken).ConfigureAwait(false);
                     program.Add(Eac3FrameMetadata.Read(scratch.Memory.Span[..bytes]));
                 }
@@ -144,7 +144,7 @@ namespace Mediana.Containers.Ac3
             token.ThrowIfCancellationRequested();
             Ac3FrameLocation location = locations[index];
             using WritableMediaBuffer writable = allocator.Allocate(location.ByteLength);
-            await source.ReadExactlyAtAsync(location.Offset, writable.Memory, token).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(location.Offset, writable.Memory, token).ConfigureAwait(false);
             Ac3FrameHeader header = Ac3FrameHeader.Read(writable.Span);
             RequireConfiguration(FirstFrame, header);
             if (header.SamplesPerFrame != location.Samples)

@@ -45,7 +45,7 @@ namespace Mediana.Containers.MpegTs
             long length, CancellationToken cancellationToken)
         {
             byte[] configuration = new byte[Mp2FrameHeader.HeaderBytes];
-            await source.ReadExactlyAtAsync(0, configuration, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(0, configuration, cancellationToken).ConfigureAwait(false);
             Mp2FrameHeader opening = Mp2FrameHeader.Read(configuration);
             Mp2FrameHeader header = opening;
             using WritableMediaBuffer scratch = allocator.Allocate(Mp2FrameHeader.HeaderBytes);
@@ -67,7 +67,7 @@ namespace Mediana.Containers.MpegTs
                 {
                     break;
                 }
-                await source.ReadExactlyAtAsync(end, scratch.Memory, cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(end, scratch.Memory, cancellationToken).ConfigureAwait(false);
                 header = Mp2FrameHeader.Read(scratch.Span);
             }
             return new(source, allocator, boundaries, opening, configuration);
@@ -154,7 +154,7 @@ namespace Mediana.Containers.MpegTs
             long position = boundaries[index];
             int length = (int)(boundaries[index + 1] - position);
             using WritableMediaBuffer writable = allocator.Allocate(length);
-            await source.ReadExactlyAtAsync(position, writable.Memory, cancellationToken).ConfigureAwait(false);
+            await source.ReadRequiredAtAsync(position, writable.Memory, cancellationToken).ConfigureAwait(false);
             using MediaBuffer data = writable.Publish();
             MediaTimestamp timestamp = Timestamp(index);
             return new(0, data, timestamp, timestamp, duration);

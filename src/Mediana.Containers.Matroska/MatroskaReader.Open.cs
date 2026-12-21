@@ -247,8 +247,8 @@ namespace Mediana.Containers.Matroska
                 int count = (int)Math.Min(compareBytes, length - offset);
                 Memory<byte> original = storage.Memory[..count];
                 Memory<byte> repeated = storage.Memory.Slice(compareBytes, count);
-                await source.ReadExactlyAtAsync(first.DataOffset + offset, original, token).ConfigureAwait(false);
-                await source.ReadExactlyAtAsync(next.DataOffset + offset, repeated, token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(first.DataOffset + offset, original, token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(next.DataOffset + offset, repeated, token).ConfigureAwait(false);
                 if (!original.Span.SequenceEqual(repeated.Span))
                 {
                     throw new NotSupportedException("Differently encoded recurring Matroska metadata is not supported.");

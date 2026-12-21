@@ -16,7 +16,7 @@ namespace Mediana.Containers.Ac3
                 Ac3FrameLocation frame = locations[RequirePacket(streamIndex, packetIndex)];
                 cancellationToken.ThrowIfCancellationRequested();
                 int count = Math.Min(destination.Length, frame.ByteLength);
-                await source.ReadExactlyAtAsync(frame.Offset, destination[..count], cancellationToken).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(frame.Offset, destination[..count], cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 return count;
             }
