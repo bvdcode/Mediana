@@ -4,6 +4,7 @@
 
 | Workload | Compared with | Results |
 | --- | --- | --- |
+| On-demand HLS across gaps in 5472×3648 H.264 AVI | Mediana.Auto 0.1.98 | [Forward skips, cold seeks, input bytes, memory and transport clocks](results/2026-12-20-avi-forward/README.md) |
 | Complete 30-minute H.264 Baseline/CAVLC transcode with residual masks | FFmpeg 6.1.1 / libx264 `veryfast` | [Three complete pairs, CPU, peak RSS, transport size, PSNR and clocks](results/2026-12-10-sustained-avc-cavlc/README.md) |
 | Raw H.264 Main and High encoding on Xiph and UVG | FFmpeg 6.1.1 / libx264 `veryfast` | [Separate PSNR and payload-size calibrations, CPU, time, peak RSS and SSIM](results/2026-12-10-avc-corpus-encode/README.md) |
 | Complete MKV to faststart MP4 with adaptive H.264 and AAC | Mediana 0.1.75 and FFmpeg/libx264 `veryfast` at matched PSNR | [Elapsed time, CPU, peak RSS, file size and decoded quality](results/2026-12-04-mp4-adaptive/README.md) |
