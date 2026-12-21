@@ -12,6 +12,27 @@ namespace Mediana.Containers.Avi
     public partial class AviReader
     {
         private bool addressesReady;
+        private bool indexesPrepared;
+        private long[]? scanPositions;
+
+        internal int FindDefaultVideoStream()
+        {
+            for (int index = 0; index < tracks.Count; index++)
+            {
+                if (tracks[index].Stream.Kind == MediaKind.Video) { return index; }
+            }
+            throw new CueIndexUnavailableException("AVI does not contain a video stream.");
+        }
+
+        internal AviCueIndex CreateCueIndex(int videoStreamIndex)
+        {
+            AviTrack track = Track(videoStreamIndex);
+            if (track.Stream.Kind != MediaKind.Video)
+            {
+                throw new ArgumentException("An AVI cue index requires a video stream.", nameof(videoStreamIndex));
+            }
+            return new(this, track);
+        }
 
         public static async ValueTask<IContainerSeekIndex> OpenSeekIndexAsync(IRandomAccessByteSource source,
             MediaBufferAllocator allocator, AviReadOptions? options = null, CancellationToken cancellationToken = default)
@@ -33,15 +54,38 @@ namespace Mediana.Containers.Avi
             }
         }
 
+        public static async ValueTask<IContainerCueIndex> OpenCueIndexAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, AviReadOptions? options = null, int? videoStreamIndex = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            ArgumentNullException.ThrowIfNull(allocator);
+            cancellationToken.ThrowIfCancellationRequested();
+            AviReader reader = new(source, allocator, options ?? new());
+            bool success = false;
+            try
+            {
+                await reader.InitializeAsync(null, cancellationToken, declarationsOnly: true).ConfigureAwait(false);
+                int video = videoStreamIndex ?? reader.FindDefaultVideoStream();
+                AviCueIndex index = reader.CreateCueIndex(video);
+                success = true;
+                return index;
+            }
+            finally
+            {
+                if (!success) { await reader.DisposeAsync().ConfigureAwait(false); }
+            }
+        }
+
         internal async ValueTask<IIndexedPacketTimingReader> OpenIndexedViewAsync(int? video, MediaTimeRange interval,
-            CancellationToken token)
+            CancellationToken token, bool includeOtherTracks = false)
         {
             Enter();
             try
             {
                 EnsureReadable();
                 token.ThrowIfCancellationRequested();
-                await EnsureAddressesAsync(token).ConfigureAwait(false);
+                await EnsureAddressesAsync(video, interval, includeOtherTracks, token).ConfigureAwait(false);
                 AviReader view = new(source, allocator, options) { sourceLength = sourceLength };
                 bool success = false;
                 try
@@ -51,7 +95,7 @@ namespace Mediana.Containers.Avi
                         AviTrack copy = new(track.Stream, track.SampleSize, checked((uint)track.Start),
                             checked((uint)track.DeclaredDuration.Value), new(allocator));
                         view.tracks.Add(copy);
-                        if (video is int selected && track.Stream.StreamIndex != selected)
+                        if (video is int selected && !includeOtherTracks && track.Stream.StreamIndex != selected)
                         {
                             copy.LeaveUnselected(NativeFormat);
                             continue;
@@ -81,20 +125,97 @@ namespace Mediana.Containers.Avi
             finally { Volatile.Write(ref busy, 0); }
         }
 
-        private async ValueTask EnsureAddressesAsync(CancellationToken token)
+        private async ValueTask EnsureAddressesAsync(int? video, MediaTimeRange interval, bool includeOtherTracks,
+            CancellationToken token)
         {
+            await PrepareIndexesAsync(token).ConfigureAwait(false);
             if (addressesReady) { return; }
+            if (video is null)
+            {
+                await ScanMissingAsync(null, null, token).ConfigureAwait(false);
+                addressesReady = true;
+                return;
+            }
+            AviTrack track = Track(video.Value);
+            bool missingVideo = track.RebuiltFromMovie;
+            bool missingOther = includeOtherTracks && tracks.Any(static item => item.RebuiltFromMovie);
+            bool videoReached = !missingVideo ||
+                new MediaTimestamp(track.Time, track.Stream.TimeBase).CompareTo(interval.End) >= 0;
+            if (!missingOther && videoReached)
+            {
+                return;
+            }
+            if (videoReached)
+            {
+                await ScanMissingAsync(null, null, token).ConfigureAwait(false);
+            }
+            else
+            {
+                await ScanMissingAsync(video, interval, token).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask PrepareIndexesAsync(CancellationToken token)
+        {
+            if (indexesPrepared) { return; }
             try
             {
-                await ReadIndexesAsync(token).ConfigureAwait(false);
-                addressesReady = true;
-            }
-            finally
-            {
-                if (!addressesReady)
+                foreach (AviTrack track in tracks)
                 {
-                    foreach (AviTrack track in tracks) { track.RestartIndex(allocator); }
+                    if (track.IndexPackets && track.Index is AviChunk index)
+                    {
+                        await ReadOpenDmlIndexAsync(track, index, token).ConfigureAwait(false);
+                    }
                 }
+                foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
+                {
+                    await ReadOldIndexAsync(index, movie, firstChild, token).ConfigureAwait(false);
+                }
+                foreach (AviTrack track in tracks)
+                {
+                    if (!track.IndexPackets) { continue; }
+                    bool durationKnown = track.Stream.Kind == MediaKind.Video || track.SampleSize > 0;
+                    bool truncated = durationKnown && track.Time - track.Start < track.DeclaredDuration.Value;
+                    if (track.Packets.Count == 0 || truncated)
+                    {
+                        if (track.Time != track.Start || track.Packets.Count != 0) { track.RestartIndex(allocator); }
+                        track.RebuiltFromMovie = true;
+                    }
+                }
+                scanPositions = movies.Select(movie => movie.Data + 4).ToArray();
+                indexesPrepared = true;
+            }
+            catch
+            {
+                foreach (AviTrack track in tracks) { track.RestartIndex(allocator); }
+                throw;
+            }
+        }
+
+        private async ValueTask ScanMissingAsync(int? video, MediaTimeRange? interval, CancellationToken token)
+        {
+            if (scanPositions is not long[] positions) { throw new InvalidOperationException("AVI packet scanning is not initialized."); }
+            if (!tracks.Any(static track => track.RebuiltFromMovie))
+            {
+                addressesReady = true;
+                return;
+            }
+            Func<bool>? stop = video is int selected && interval is MediaTimeRange target
+                ? () => new MediaTimestamp(Track(selected).Time, Track(selected).Stream.TimeBase).CompareTo(target.End) >= 0
+                : null;
+            for (int index = 0; index < movies.Count; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                long position = positions[index];
+                if (position >= movies[index].End) { continue; }
+                (long next, bool stopped) = await ScanMovieAsync(position, movies[index].End, 0, token, stop).ConfigureAwait(false);
+                positions[index] = next;
+                if (stopped) { break; }
+            }
+            if (positions.Length != 0 && positions[^1] >= movies[^1].End &&
+                movies.Select((movie, index) => positions[index] >= movie.End).All(static complete => complete))
+            {
+                addressesReady = true;
             }
         }
 
