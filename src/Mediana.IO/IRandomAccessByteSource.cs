@@ -14,7 +14,7 @@ namespace Mediana.IO
         internal int ReadAheadBytes => 0;
 
         internal ValueTask ReadSparseRangeAsync(long offset, Memory<byte> destination, CancellationToken token) =>
-            this.ReadExactlyAtAsync(offset, destination, token);
+            this.ReadRequiredAtAsync(offset, destination, token);
 
         ValueTask<int> ReadAtAsync(long offset, Memory<byte> destination, CancellationToken cancellationToken = default);
     }

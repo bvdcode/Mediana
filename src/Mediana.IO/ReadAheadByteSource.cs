@@ -57,7 +57,7 @@ namespace Mediana.IO
                 buffer.Memory.Slice(slot * windowBytes + (int)(offset - start), destination.Length).CopyTo(destination);
                 return ValueTask.CompletedTask;
             }
-            return source.ReadExactlyAtAsync(offset, destination, token);
+            return source.ReadRequiredAtAsync(offset, destination, token);
         }
 
         public bool IsPartial => source.IsPartial;
