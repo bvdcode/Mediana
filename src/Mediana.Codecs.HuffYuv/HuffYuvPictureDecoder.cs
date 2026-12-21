@@ -23,11 +23,7 @@ namespace Mediana.Codecs.HuffYuv
             this.configuration = configuration;
             this.allocator = allocator;
             tables = HuffYuvTables.Read(configuration);
-            VideoColorInfo? color = configuration.PixelFormat == VideoPixelFormat.Rgba32
-                ? new(ColorPrimaries.Unspecified, TransferFunction.Unspecified, MatrixCoefficients.Rgb, ColorRange.Full,
-                    ChromaLocation.Unspecified) : null;
-            format = new(configuration.Width, configuration.Height, configuration.PixelFormat, color,
-                stream.AspectRatioDescription?.Value, stream.ColorDescription);
+            format = BitmapVideoFormat.Create(stream, configuration.Width, configuration.Height, configuration.PixelFormat);
             layout = format.CreateTightLayout();
             bufferBytes = checked(layout[^1].Offset + layout[^1].Stride * layout[^1].Height);
         }
