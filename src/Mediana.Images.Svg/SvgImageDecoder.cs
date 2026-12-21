@@ -35,10 +35,29 @@ namespace Mediana.Images.Svg
             {
                 prefix = prefix[3..];
             }
+            if (prefix.StartsWith<byte>([0xff, 0xfe, 0, 0])) { return HasMarkup(prefix[4..], 4, 0); }
+            if (prefix.StartsWith<byte>([0, 0, 0xfe, 0xff])) { return HasMarkup(prefix[4..], 4, 3); }
+            if (prefix.StartsWith<byte>([0xff, 0xfe])) { return HasMarkup(prefix[2..], 2, 0); }
+            if (prefix.StartsWith<byte>([0xfe, 0xff])) { return HasMarkup(prefix[2..], 2, 1); }
             return prefix.TrimStart(" \r\n\t"u8).StartsWith("<"u8)
-                || prefix.StartsWith<byte>([0xfe, 0xff]) || prefix.StartsWith<byte>([0xff, 0xfe])
-                || prefix.StartsWith<byte>([0, 0, 0xfe, 0xff]) || prefix.StartsWith<byte>([0, 0, 0, 0x3c])
+                || prefix.StartsWith<byte>([0, 0, 0, 0x3c])
                 || prefix.StartsWith<byte>([0, 0x3c, 0, 0x3f]);
+        }
+
+        private static bool HasMarkup(ReadOnlySpan<byte> prefix, int width, int lowByte)
+        {
+            while (prefix.Length >= width)
+            {
+                if (prefix[..lowByte].ContainsAnyExcept((byte)0) || prefix[(lowByte + 1)..width].ContainsAnyExcept((byte)0))
+                {
+                    return false;
+                }
+                byte value = prefix[lowByte];
+                if (value == '<') { return true; }
+                if (!" \r\n\t"u8.Contains(value)) { return false; }
+                prefix = prefix[width..];
+            }
+            return false;
         }
 
         public ValueTask<ImageInfo> ReadInfoAsync(ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken = default) =>
