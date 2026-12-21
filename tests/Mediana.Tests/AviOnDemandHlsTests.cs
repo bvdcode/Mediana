@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers.Binary;
 using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.Pcm;
 using Mediana.Containers.Avi;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Formats.Audio;
@@ -16,6 +18,37 @@ namespace Mediana.Tests
 {
     public class AviOnDemandHlsTests
     {
+        [Fact]
+        public async Task ShortStreamHeaderSupportsAutomaticProbePreviewAndHls()
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", "Avi", "mjpeg-pcm.avi"));
+            int header = bytes.AsSpan().IndexOf("strh"u8);
+            Assert.Equal(56u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(header + 4)));
+            // A zero-length JUNK chunk occupies the omitted rectangle's space, preserving every index offset.
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(header + 4), 48);
+            "JUNK\0\0\0\0"u8.CopyTo(bytes.AsSpan(header + 8 + 48));
+            using MemoryStream source = new(bytes, writable: false);
+            List<string> warnings = [];
+            MediaInfo info = await MediaFile.ProbeAsync(source, warningHandler: warnings.Add);
+            Assert.Contains(warnings, message => message.Contains("rcFrame", StringComparison.Ordinal));
+            Assert.NotNull(info.PrimaryVideoStream);
+            VideoStreamMetadata metadata = Assert.IsType<VideoStreamMetadata>(info.StreamMetadata[info.PrimaryVideoStream.StreamIndex]);
+            VideoStreamConfiguration configuration = Assert.Single(metadata.Configurations);
+            Assert.Equal((64, 48), (configuration.Width, configuration.Height));
+
+            using MemoryStream png = new();
+            VisualExportResult frame = await MediaFile.ExtractFrameAsync(source, png, TimeSpan.FromSeconds(1));
+            Assert.Equal((64, 48), (frame.Width, frame.Height));
+            Assert.True(png.Length > 0);
+
+            await using MediaHlsSession hls = await MediaFile.OpenHlsAsync(source, new() { SegmentDuration = TimeSpan.FromMilliseconds(500) });
+            Assert.Equal(3, hls.SegmentCount);
+            using MemoryStream segment = new();
+            await hls.WriteSegmentAsync(1, segment);
+            Assert.True(segment.Length > 0);
+            Assert.Equal(0, source.Position);
+        }
+
         [Fact]
         public async Task AudiovisualColdSegmentsAreIndependentOfRequestOrderAndReadOnlyLocalPayload()
         {
