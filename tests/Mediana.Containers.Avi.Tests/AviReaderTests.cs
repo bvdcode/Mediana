@@ -142,6 +142,23 @@ namespace Mediana.Containers.Avi.Tests
             Assert.Equal(4, reader.Info.StreamInfo![0].PacketIndex!.DecodeDuration!.Value.Value);
         }
 
+        [Theory]
+        [InlineData(null)]
+        [InlineData(0u)]
+        [InlineData(4u)]
+        public async Task ExtendedDurationUsesTheWholeMovieAndExactVideoClock(uint? extendedFrames)
+        {
+            byte[] bytes = AviTestData.BuildAvix(extendedFrames);
+            if (extendedFrames is > 0)
+            {
+                int stream = bytes.AsSpan().IndexOf("strh"u8);
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(stream + 40), 3);
+            }
+            await using AviTestSource source = new(bytes);
+            await using AviReader reader = await AviReader.OpenAsync(source, new MediaBufferAllocator(1024 * 1024));
+            Assert.Equal(new MediaDuration(4, new(1001, 30000)), reader.Info.DeclaredDuration);
+        }
+
         [Fact]
         public async Task OpenDmlSuperIndexSpansAnAvixContinuationWithoutReadingTheMoviePayload()
         {

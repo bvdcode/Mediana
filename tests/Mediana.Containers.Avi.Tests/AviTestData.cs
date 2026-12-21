@@ -8,7 +8,7 @@ namespace Mediana.Containers.Avi.Tests
 {
     internal static class AviTestData
     {
-        public static byte[] Build(AviIndexKind kind, bool records = false, uint videoStart = 3, bool dropped = false, string fourCc = "MJPG")
+        public static byte[] Build(AviIndexKind kind, bool records = false, uint videoStart = 3, bool dropped = false, string fourCc = "MJPG", uint? extendedFrames = null)
         {
             byte[] videoHeader = new byte[56];
             Encoding.ASCII.GetBytes("vids" + fourCc).CopyTo(videoHeader, 0);
@@ -35,7 +35,14 @@ namespace Mediana.Containers.Avi.Tests
             byte[] Header(byte[] index)
             {
                 byte[] stream = Join("strl", Chunk("strh", videoHeader), Chunk("strf", videoFormat), index);
-                return Chunk("LIST", Join("hdrl", Chunk("avih", main), Chunk("LIST", stream)));
+                byte[] extension = [];
+                if (extendedFrames.HasValue)
+                {
+                    byte[] dmlh = new byte[248];
+                    Put(dmlh, 0, extendedFrames.Value);
+                    extension = Chunk("LIST", Join("odml", Chunk("dmlh", dmlh)));
+                }
+                return Chunk("LIST", Join("hdrl", Chunk("avih", main), Chunk("LIST", stream), extension));
             }
             byte[] indexHeader = kind switch
             {
@@ -69,9 +76,9 @@ namespace Mediana.Containers.Avi.Tests
             return Chunk("RIFF", Join("AVI ", header, movie, tail));
         }
 
-        public static byte[] BuildAvix()
+        public static byte[] BuildAvix(uint? extendedFrames = null)
         {
-            byte[] original = Build(AviIndexKind.Super);
+            byte[] original = Build(AviIndexKind.Super, extendedFrames: extendedFrames);
             int index = original.AsSpan().IndexOf("indx"u8);
             int insert = index + 48;
             byte[] first = new byte[original.Length + 16];
@@ -98,8 +105,6 @@ namespace Mediana.Containers.Avi.Tests
             byte[] continuation = Chunk("RIFF", Join("AVIX", movie, Chunk("ix00", last)));
             BinaryPrimitives.WriteUInt64LittleEndian(first.AsSpan(index + 48), (ulong)(first.Length + 12 + movie.Length));
             Put(first, index + 56, (uint)(last.Length + 8)); Put(first, index + 60, 1);
-            int main = first.AsSpan().IndexOf("avih"u8);
-            Put(first, main + 24, 4);
             int header = first.AsSpan().IndexOf("strh"u8);
             Put(first, header + 40, 4);
             return Join("", first, continuation);
