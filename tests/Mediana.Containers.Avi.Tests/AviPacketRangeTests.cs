@@ -9,6 +9,7 @@ using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Execution;
+using Mediana.IO;
 
 namespace Mediana.Containers.Avi.Tests
 {
@@ -59,6 +60,37 @@ namespace Mediana.Containers.Avi.Tests
                 Assert.NotNull(reader.GetPacketTiming(0, 47).PresentationTime);
             }
             Assert.Equal(0, allocator.AllocatedBytes);
+        }
+
+        [Theory]
+        [InlineData("h264-avcc.avi")]
+        [InlineData("h264-annexb.avi")]
+        public async Task SparseAvcProbesAvoidFillingReadAheadWindows(string file)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Data", file));
+            MediaBufferAllocator allocator = new(1024 * 1024);
+            int index = bytes.AsSpan().LastIndexOf("idx1"u8) + 8;
+            int relativeOffset = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(index + 16 + 8));
+            int secondChunk = bytes.AsSpan().IndexOf("movi"u8) + relativeOffset;
+            int prefix = 0;
+            await using AviTestSource input = new(bytes, onRange: (offset, count) =>
+            {
+                if (offset == secondChunk)
+                {
+                    prefix += count;
+                }
+            });
+            await using ReadAheadByteSource cached = new(input, allocator, windowBytes: 64);
+            await using RandomAccessCursorByteSource replay = new(cached, leaveOpen: true);
+            AviReaderFactory factory = new(new() { CoalesceAvcHeaders = false });
+            await using IContainerReader container = await factory.OpenAsync(replay, allocator);
+            AviReader reader = Assert.IsType<AviReader>(container);
+            Assert.Equal(48, reader.GetPacketCount(0));
+            Assert.InRange(prefix, 8, 8 + 24);
+            long before = input.ReadBytes;
+            using MediaPacket packet = await reader.ReadPacketAtAsync(0, 1);
+            Assert.Equal(await reader.GetPacketSizeAsync(0, 1), packet.Data.Length);
+            Assert.True(input.ReadBytes > before);
         }
 
         [Theory]

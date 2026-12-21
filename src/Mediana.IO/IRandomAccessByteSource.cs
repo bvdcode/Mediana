@@ -11,6 +11,11 @@ namespace Mediana.IO
         /// codec unit may still be incomplete. Ordinary files and complete views return false.</summary>
         bool IsPartial => false;
 
+        internal int ReadAheadBytes => 0;
+
+        internal ValueTask ReadSparseRangeAsync(long offset, Memory<byte> destination, CancellationToken token) =>
+            this.ReadExactlyAtAsync(offset, destination, token);
+
         ValueTask<int> ReadAtAsync(long offset, Memory<byte> destination, CancellationToken cancellationToken = default);
     }
 }

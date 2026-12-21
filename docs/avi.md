@@ -53,6 +53,9 @@ By default, the reader groups nearby H.264 chunk headers into reads of up to
 This reads each chunk header and an initial slice prefix separately from
 other chunks. The parser requests more bytes within the packet when needed.
 Both modes validate the chunk identifier and length against the index.
+For non-key chunks at least as large as the read-ahead window, the initial
+probe uses cached bytes when available and avoids filling a whole window
+on a miss.
 
 `MJPG` maps to the shared complete-picture `mjpeg` decoder representation. PCM
 uses the existing WAVE configuration and sample decoder. Other compression
@@ -165,6 +168,8 @@ earlier by the largest positive difference between a picture's decode and displa
 slots. Presentation timestamps and decode intervals are preserved. Full remuxing
 interleaves the indexed tracks by DTS. Keyframe selection uses IDR pictures validated
 against opening SPS/PPS and parameter sets carried by the restart packet.
+For progressive AVC, the active sequence of the first slice supplies the
+opening video format for HLS planning without decoding a picture.
 The indexed source supports elapsed previews and on-demand HLS transcoding.
 For a selected random access candidate, length prefixes let the inspector skip
 slice bodies. Annex B requires scanning the candidate for all start codes.

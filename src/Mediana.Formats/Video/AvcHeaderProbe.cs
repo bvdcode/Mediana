@@ -190,7 +190,8 @@ namespace Mediana.Formats.Video
             return buffer.Memory[..length];
         }
 
-        protected async ValueTask ReadWindowAsync(long position, int length, CancellationToken token)
+        protected async ValueTask ReadWindowAsync(long position, int length, CancellationToken token,
+            Func<long, Memory<byte>, CancellationToken, ValueTask>? readRange = null)
         {
             if (length > buffer.Memory.Length)
             {
@@ -199,7 +200,7 @@ namespace Mediana.Formats.Video
                 buffer = larger;
                 available = 0;
             }
-            await readExactlyAsync(position, buffer.Memory[..length], token).ConfigureAwait(false);
+            await (readRange ?? readExactlyAsync)(position, buffer.Memory[..length], token).ConfigureAwait(false);
             window = position;
             available = length;
         }

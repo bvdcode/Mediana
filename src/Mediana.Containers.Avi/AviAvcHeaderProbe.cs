@@ -11,6 +11,10 @@ namespace Mediana.Containers.Avi
     internal class AviAvcHeaderProbe(IRandomAccessByteSource source, MediaBufferAllocator allocator, bool coalesceHeaders)
         : AvcHeaderProbe(source.ReadExactlyAtAsync, allocator)
     {
+        private readonly int windowBytes = source.ReadAheadBytes;
+        private readonly Func<long, Memory<byte>, CancellationToken, ValueTask>? sparseRead =
+            source.ReadAheadBytes > 0 ? source.ReadSparseRangeAsync : null;
+
         private static int PrefixLength(in AviPacketEntry entry) =>
             Math.Min(entry.Length, entry.KeyFrame ? HeaderBytes : InitialSliceBytes);
 
@@ -25,7 +29,9 @@ namespace Mediana.Containers.Avi
                     ? PacketReadWindow.Measure(packets, packetIndex, start, prefixLength, ReadAheadBytes,
                         static next => checked(next.Offset + PrefixLength(next)), token)
                     : prefixLength;
-                await ReadWindowAsync(start, length, token).ConfigureAwait(false);
+                // An isolated slice prefix cannot share its cache window with the next chunk.
+                bool isolated = !entry.KeyFrame && entry.Length >= windowBytes;
+                await ReadWindowAsync(start, length, token, isolated ? sparseRead : null).ConfigureAwait(false);
             }
             ReadOnlySpan<byte> chunk = WindowAt(start);
             if (BinaryPrimitives.ReadUInt32LittleEndian(chunk) != entry.ChunkId ||
