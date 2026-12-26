@@ -153,20 +153,32 @@ namespace Mediana.Codecs.Av1
             if (block.Width == 0 || !block.IsInter) { return false; }
             if (secondReference != 0)
             {
-                if (block.Reference != reference || block.SecondReference != secondReference) { return false; }
-                if (HasNewMotion(block.Mode)) { newCount++; }
-                bool global = block.Mode == 23;
-                int y = global && header.GlobalMotion[reference].Affine ? Global.Row : block.Row;
-                int x = global && header.GlobalMotion[reference].Affine ? Global.Column : block.Column;
-                int secondY = global && header.GlobalMotion[secondReference].Affine ? Global.SecondRow : block.SecondRow;
-                int secondX = global && header.GlobalMotion[secondReference].Affine ? Global.SecondColumn : block.SecondColumn;
-                AddVector(Lower(y), Lower(x), weight, Lower(secondY), Lower(secondX));
-                return true;
+                return AddCompound(block, weight);
             }
+            return AddSingle(block, weight);
+        }
+
+        private bool AddCompound(Av1MotionBlock block, int weight)
+        {
+            if (block.Reference != reference || block.SecondReference != secondReference) { return false; }
+            if (HasNewMotion(block.Mode)) { newCount++; }
+            bool global = block.Mode == 23;
+            (int firstRow, int firstColumn) = MotionForReference(global && header.GlobalMotion[reference].Affine,
+                Global.Row, Global.Column, block.Row, block.Column);
+            (int secondRow, int secondColumn) = MotionForReference(global && header.GlobalMotion[secondReference].Affine,
+                Global.SecondRow, Global.SecondColumn, block.SecondRow, block.SecondColumn);
+            AddVector(Lower(firstRow), Lower(firstColumn), weight, Lower(secondRow), Lower(secondColumn));
+            return true;
+        }
+
+        private bool AddSingle(Av1MotionBlock block, int weight)
+        {
             bool matched = false;
-            for (int list = 0; list < (block.SecondReference == 0 ? 1 : 2); list++)
+            int references = block.SecondReference == 0 ? 1 : 2;
+            for (int list = 0; list < references; list++)
             {
-                if ((list == 0 ? block.Reference : block.SecondReference) != reference) { continue; }
+                int candidateReference = list == 0 ? block.Reference : block.SecondReference;
+                if (candidateReference != reference) { continue; }
                 if (HasNewMotion(block.Mode)) { newCount++; }
                 bool global = reference != 0 && block.Mode is 15 or 23 && Math.Min(block.Width, block.Height) >= 2 && header.GlobalMotion[reference].Affine;
                 int y = global ? Global.Row : list == 0 ? block.Row : block.SecondRow;
@@ -175,6 +187,12 @@ namespace Mediana.Codecs.Av1
                 matched = true;
             }
             return matched;
+        }
+
+        private static (int Row, int Column) MotionForReference(bool useGlobal, int globalRow, int globalColumn,
+            int blockRow, int blockColumn)
+        {
+            return useGlobal ? (globalRow, globalColumn) : (blockRow, blockColumn);
         }
 
         private void AddVector(int y, int x, int weight, int secondY = 0, int secondX = 0)

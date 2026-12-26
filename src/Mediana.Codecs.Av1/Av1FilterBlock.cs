@@ -5,6 +5,8 @@ namespace Mediana.Codecs.Av1
 {
     internal struct Av1FilterBlock
     {
+        private static ReadOnlySpan<byte> Widths4 => [1, 1, 2, 2, 2, 4, 4, 4, 8, 8, 8, 16, 16, 16, 32, 32, 1, 4, 2, 8, 4, 16];
+        private static ReadOnlySpan<byte> Heights4 => [1, 2, 1, 2, 4, 2, 4, 8, 4, 8, 16, 8, 16, 32, 16, 32, 4, 1, 8, 2, 16, 4];
         internal byte BlockSize;
         internal byte LumaTransform;
         internal byte ChromaTransform;
@@ -25,19 +27,11 @@ namespace Mediana.Codecs.Av1
         };
         internal int Width4
         {
-            get
-            {
-                ReadOnlySpan<byte> values = [1, 1, 2, 2, 2, 4, 4, 4, 8, 8, 8, 16, 16, 16, 32, 32, 1, 4, 2, 8, 4, 16];
-                return values[BlockSize];
-            }
+            get => Widths4[BlockSize];
         }
         internal int Height4
         {
-            get
-            {
-                ReadOnlySpan<byte> values = [1, 2, 1, 2, 4, 2, 4, 8, 4, 8, 16, 8, 16, 32, 16, 32, 4, 1, 8, 2, 16, 4];
-                return values[BlockSize];
-            }
+            get => Heights4[BlockSize];
         }
     }
 }

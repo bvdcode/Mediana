@@ -7,6 +7,17 @@ namespace Mediana.Codecs.Av1
 {
     internal static partial class Av1InverseTransform
     {
+        private static ReadOnlySpan<byte> BitReversal8 => [0, 4, 2, 6, 1, 5, 3, 7];
+        private static ReadOnlySpan<byte> BitReversal16 => [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
+        private static ReadOnlySpan<byte> BitReversal32 =>
+            [0, 16, 8, 24, 4, 20, 12, 28, 2, 18, 10, 26, 6, 22, 14, 30,
+             1, 17, 9, 25, 5, 21, 13, 29, 3, 19, 11, 27, 7, 23, 15, 31];
+        private static ReadOnlySpan<byte> BitReversal64 =>
+            [0, 32, 16, 48, 8, 40, 24, 56, 4, 36, 20, 52, 12, 44, 28, 60,
+             2, 34, 18, 50, 10, 42, 26, 58, 6, 38, 22, 54, 14, 46, 30, 62,
+             1, 33, 17, 49, 9, 41, 25, 57, 5, 37, 21, 53, 13, 45, 29, 61,
+             3, 35, 19, 51, 11, 43, 27, 59, 7, 39, 23, 55, 15, 47, 31, 63];
+
         private static void Dct<T, TKernel>(Span<T> values, TKernel kernel)
             where T : unmanaged where TKernel : struct, IInverseDctKernel<T>
         {
@@ -16,9 +27,7 @@ namespace Mediana.Codecs.Av1
                 return;
             }
             int n = BitOperations.Log2((uint)values.Length);
-            Span<T> copy = stackalloc T[64];
-            values.CopyTo(copy);
-            for (int index = 0; index < values.Length; index++) { values[index] = copy[Reverse(n, index)]; }
+            ApplyBitReversalPermutation(values, BitReversalPermutation(values.Length));
             if (n == 6)
             {
                 for (int i = 0; i < 16; i++) { kernel.Rotate(values, 32 + i, 63 - i, 63 - 4 * Reverse(4, i), false); }
@@ -156,6 +165,27 @@ namespace Mediana.Codecs.Av1
                 for (int i = 0; i < 32; i++) { kernel.Hadamard(values, i, 63 - i, false); }
             }
         }
+        private static ReadOnlySpan<byte> BitReversalPermutation(int length) => length switch
+        {
+            8 => BitReversal8,
+            16 => BitReversal16,
+            32 => BitReversal32,
+            64 => BitReversal64,
+            _ => throw new ArgumentOutOfRangeException(nameof(length))
+        };
+
+        private static void ApplyBitReversalPermutation<T>(Span<T> values, ReadOnlySpan<byte> permutation) where T : unmanaged
+        {
+            for (int index = 0; index < values.Length; index++)
+            {
+                int target = permutation[index];
+                if (target > index)
+                {
+                    (values[index], values[target]) = (values[target], values[index]);
+                }
+            }
+        }
+
         private static void Dct4(Span<int> values, int maximum)
         {
             int first = Round((long)(values[0] + values[2]) * CosPiOverFour);

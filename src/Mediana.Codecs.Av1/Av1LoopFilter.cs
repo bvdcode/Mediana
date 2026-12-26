@@ -67,12 +67,7 @@ namespace Mediana.Codecs.Av1
                     Av1TransformSize transform = Av1TransformSize.FromIndex(chroma ? current.ChromaTransform : current.LumaTransform);
                     int transformExtent = vertical ? transform.Width : transform.Height;
                     int coordinate = vertical ? x : y;
-                    if ((coordinate & (transformExtent - 1)) != 0) { continue; }
-                    if (current.Skip && current.Reference != 0)
-                    {
-                        int blockExtent = Math.Max(4, ((vertical ? current.Width4 : current.Height4) * 4) >> subAcross);
-                        if ((coordinate & (blockExtent - 1)) != 0) { continue; }
-                    }
+                    if (!IsFilterBoundary(current, coordinate, transformExtent, vertical, subAcross)) { continue; }
 
                     Av1FilterBlock previous = blocks[blockIndex - previousOffset];
                     int level = parameters.LevelForIndex(index, baseLevel, current, segmentation);
@@ -87,6 +82,21 @@ namespace Mediana.Codecs.Av1
                         limit, boundaryLimit, level >> 4, coefficientShift);
                 }
             }
+        }
+
+        private static bool IsFilterBoundary(Av1FilterBlock current, int coordinate, int transformExtent,
+            bool vertical, int subAcross)
+        {
+            if ((coordinate & (transformExtent - 1)) != 0)
+            {
+                return false;
+            }
+            if (!current.Skip || current.Reference == 0)
+            {
+                return true;
+            }
+            int blockExtent = Math.Max(4, ((vertical ? current.Width4 : current.Height4) * 4) >> subAcross);
+            return (coordinate & (blockExtent - 1)) == 0;
         }
     }
 }

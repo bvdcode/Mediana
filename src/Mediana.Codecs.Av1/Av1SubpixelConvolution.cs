@@ -15,12 +15,7 @@ namespace Mediana.Codecs.Av1
             int rounding = 1 << (shift - 1);
             if (step != Av1InterpolationKernel.UnitStep)
             {
-                for (int column = 0; column < output.Length; column++, position += step)
-                {
-                    Av1InterpolationKernel scaled = new(filter, position);
-                    int first = (position >> Av1InterpolationKernel.PositionBits) + scaled.Offset;
-                    output[column] = (ClampedSum(source, first, scaled.Coefficients) + rounding) >> shift;
-                }
+                HorizontalScaled(source, output, position, step, filter, shift, rounding);
                 return;
             }
 
@@ -34,27 +29,46 @@ namespace Mediana.Codecs.Av1
             }
 
             int next = firstInterior;
-            if (Vector128.IsHardwareAccelerated && typeof(T) == typeof(byte))
-            {
-                next = HorizontalBytes(MemoryMarshal.AsBytes(source), output, start, next, endInterior, coefficients, shift);
-            }
-            else if (Vector128.IsHardwareAccelerated && typeof(T) == typeof(ushort))
-            {
-                next = HorizontalWords(MemoryMarshal.Cast<T, ushort>(source), output, start, next, endInterior, coefficients, shift);
-            }
-            for (; next < endInterior; next++)
-            {
-                int sum = 0;
-                for (int tap = 0; tap < coefficients.Length; tap++)
-                {
-                    sum += coefficients[tap] * int.CreateTruncating(source[start + next + tap]);
-                }
-                output[next] = (sum + rounding) >> shift;
-            }
+            next = HorizontalInterior(source, output, start, next, endInterior, coefficients, shift, rounding);
             for (; next < output.Length; next++)
             {
                 output[next] = (ClampedSum(source, start + next, coefficients) + rounding) >> shift;
             }
+        }
+
+        private static void HorizontalScaled<T>(ReadOnlySpan<T> source, Span<int> output, int position,
+            int step, int filter, int shift, int rounding) where T : unmanaged, IBinaryInteger<T>
+        {
+            for (int column = 0; column < output.Length; column++, position += step)
+            {
+                Av1InterpolationKernel scaled = new(filter, position);
+                int first = (position >> Av1InterpolationKernel.PositionBits) + scaled.Offset;
+                output[column] = (ClampedSum(source, first, scaled.Coefficients) + rounding) >> shift;
+            }
+        }
+
+        private static int HorizontalInterior<T>(ReadOnlySpan<T> source, Span<int> output, int start,
+            int column, int end, ReadOnlySpan<short> coefficients, int shift, int rounding)
+            where T : unmanaged, IBinaryInteger<T>
+        {
+            if (Vector128.IsHardwareAccelerated && typeof(T) == typeof(byte))
+            {
+                return HorizontalBytes(MemoryMarshal.AsBytes(source), output, start, column, end, coefficients, shift);
+            }
+            if (Vector128.IsHardwareAccelerated && typeof(T) == typeof(ushort))
+            {
+                return HorizontalWords(MemoryMarshal.Cast<T, ushort>(source), output, start, column, end, coefficients, shift);
+            }
+            for (; column < end; column++)
+            {
+                int sum = 0;
+                for (int tap = 0; tap < coefficients.Length; tap++)
+                {
+                    sum += coefficients[tap] * int.CreateTruncating(source[start + column + tap]);
+                }
+                output[column] = (sum + rounding) >> shift;
+            }
+            return column;
         }
 
         internal static void Vertical(ReadOnlySpan<int> input, Span<int> output, int firstRow, ReadOnlySpan<short> coefficients)

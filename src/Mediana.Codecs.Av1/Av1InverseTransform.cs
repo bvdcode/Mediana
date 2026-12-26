@@ -58,19 +58,11 @@ namespace Mediana.Codecs.Av1
             }
             if (type is 4 or 6 or 8 or 14)
             {
-                for (int y = 0; y < height / 2; y++)
-                {
-                    for (int x = 0; x < width; x++)
-                    {
-                        int first = y * width + x;
-                        int last = (height - 1 - y) * width + x;
-                        (values[first], values[last]) = (values[last], values[first]);
-                    }
-                }
+                FlipRows(values, width, height);
             }
             if (type is 5 or 6 or 7 or 15)
             {
-                for (int y = 0; y < height; y++) { values.Slice(y * width, width).Reverse(); }
+                ReverseRows(values, width, height);
             }
         }
 
@@ -163,6 +155,27 @@ namespace Mediana.Codecs.Av1
 
         private static bool NeedsRectangularScaling(int width, int height) =>
             width == height * 2 || height == width * 2;
+
+        private static void FlipRows(Span<int> values, int width, int height)
+        {
+            for (int y = 0; y < height / 2; y++)
+            {
+                Span<int> first = values.Slice(y * width, width);
+                Span<int> last = values.Slice((height - 1 - y) * width, width);
+                for (int x = 0; x < width; x++)
+                {
+                    (first[x], last[x]) = (last[x], first[x]);
+                }
+            }
+        }
+
+        private static void ReverseRows(Span<int> values, int width, int height)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                values.Slice(y * width, width).Reverse();
+            }
+        }
 
         private static int Horizontal(int type) => type switch
         {
