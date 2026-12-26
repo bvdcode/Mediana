@@ -1,0 +1,16 @@
+{
+  "case": "vp9-decode-boolean-half-split-720p60",
+  "input_name": "vp9-720p-60s.webm",
+  "input_sha256": "f73f62b93e8eacf6b8b299bd0ce9beda57da2ceb9e577aaa267e9fafcf85d8d6",
+  "frames": 1440,
+  "width": 1280,
+  "height": 720,
+  "frame_rate": "24/1",
+  "pixel_format": "yuv420p",
+  "alternative": "FFmpeg 6.1.1 with libvpx-vp9 reference output",
+  "mediana": "Release JIT operation consumer, VP9 decoder, one worker",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes for each Mediana build pinned to logical CPU 0, FFmpeg reference reused from the exact-input VP9 corpus measurement",
+  "optimization": "Use (range + 1) >> 1 for the exact probability-128 split and retain the general arithmetic formula for all other probabilities.",
+  "interpretation": "The common probability path gives a reproducible low-single-digit improvement while preserving the complete framehash output.",
+  "output_sha256": "36589132586057525f7e7cefec92ffc77b2c9b9a46e7e4d547474c8af6414ab6"
+}

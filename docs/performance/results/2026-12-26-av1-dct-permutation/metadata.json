@@ -1,0 +1,80 @@
+{
+  "revision": "current-build",
+  "mediana_sha256": "eb6438274aa49cd5adbbe98ce3f257b53382e9dead5ffd94b8f78661e7a880c2",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2
+  ],
+  "repeats": 5,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system for the measured child",
+    "peak_rss": "GNU time child resident high-water mark when available, otherwise bundled probe /proc resident high-water mark with wait4 fallback, KiB converted to bytes",
+    "resource_timer_sha256": null
+  },
+  "manifest": [
+    {
+      "id": "av1-dct-dinner-main10",
+      "input": "reference.mp4",
+      "output_extension": ".framehash",
+      "description": "Decode AV1 Main 10 Netflix Dinner Scene to frame hashes",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "1",
+          "-copyts",
+          "-i",
+          "{input}",
+          "-map",
+          "0:v:0",
+          "-an",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "case": "av1-dct-dinner-main10",
+      "filename": "reference.mp4",
+      "bytes": 690940,
+      "sha256": "645671f610676067208e9a5abb0b135330f4f59a9330a2411ef670568d9ba9cc"
+    }
+  ],
+  "comparison_baseline": "baseline-measurements.jsonl",
+  "baseline_revision": "pre-optimization",
+  "optimization": "Replace the temporary stackalloc copy used by AV1 inverse-DCT bit-reversal with in-place symmetric swaps. The transform output remains byte-identical."
+}

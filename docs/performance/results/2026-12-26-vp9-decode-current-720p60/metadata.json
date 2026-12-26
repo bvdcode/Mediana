@@ -1,0 +1,84 @@
+{
+  "revision": "current-build",
+  "mediana_sha256": "15c36607bbd1c1b5996233f5b9875c97d8dc5ebbd903d6f9746cc282bb7e8244",
+  "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpus": [
+    2,
+    4
+  ],
+  "repeats": 5,
+  "require_identical_frames": true,
+  "scope": "fresh process, complete command, warm filesystem cache",
+  "output_storage": "temporary decoded pair, validation and removal outside timing",
+  "resource_accounting": {
+    "cpu": "wait4 user + system for the measured child",
+    "peak_rss": "GNU time child resident high-water mark when available, otherwise bundled probe /proc resident high-water mark with wait4 fallback, KiB converted to bytes",
+    "resource_timer_sha256": null
+  },
+  "manifest": [
+    {
+      "id": "vp9-decode-current-720p60",
+      "input": "vp9-720p-60s.webm",
+      "output_extension": ".framehash",
+      "description": "Decode all 1440 VP9 Profile 0 1280x720 frames to frame hashes",
+      "mediana": {
+        "tool": "mediana_operations",
+        "arguments": [
+          "video-corpus",
+          "{input}",
+          "{output}",
+          "0"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "alternative": {
+        "tool": "ffmpeg",
+        "arguments": [
+          "-nostdin",
+          "-v",
+          "error",
+          "-xerror",
+          "-threads",
+          "2",
+          "-copyts",
+          "-noautorotate",
+          "-i",
+          "{input}",
+          "-map",
+          "0:0",
+          "-an",
+          "-sn",
+          "-dn",
+          "-c:v",
+          "rawvideo",
+          "-pix_fmt",
+          "yuv420p",
+          "-fps_mode",
+          "passthrough",
+          "-threads",
+          "1",
+          "-f",
+          "framehash",
+          "-hash",
+          "sha256",
+          "{output}"
+        ],
+        "environment": {},
+        "output": "{output}"
+      },
+      "input_sha256": "f73f62b93e8eacf6b8b299bd0ce9beda57da2ceb9e577aaa267e9fafcf85d8d6"
+    }
+  ],
+  "inputs": [
+    {
+      "case": "vp9-decode-current-720p60",
+      "filename": "vp9-720p-60s.webm",
+      "bytes": 29158584,
+      "sha256": "f73f62b93e8eacf6b8b299bd0ce9beda57da2ceb9e577aaa267e9fafcf85d8d6"
+    }
+  ],
+  "comparison_baseline": "baseline-measurements.jsonl",
+  "optimization": "Reuse VP9 transform workspace and dispatch the 8-bit loop filter through direct byte samples; high-bit-depth decoding keeps the generic path."
+}

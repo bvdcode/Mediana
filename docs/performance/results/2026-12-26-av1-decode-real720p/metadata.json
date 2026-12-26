@@ -1,0 +1,15 @@
+{
+  "case": "av1-decode-real720p",
+  "input_name": "av1-real720p-reference.mp4",
+  "input_sha256": "b4ab051034dfcf7ac8850a732658e7c946b7d01871c0390c7d7bf816f0f1ba54",
+  "frames": 60,
+  "width": 720,
+  "height": 404,
+  "frame_rate": "30/1",
+  "pixel_format": "yuv420p",
+  "alternative": "FFmpeg 6.1.1 with libdav1d, one thread, raw YUV420P output",
+  "mediana": "Native AOT operation consumer with the automatic video corpus catalog",
+  "measurement_scope": "Linux wait4 direct-child accounting, three fresh processes per engine pinned to logical CPU 0",
+  "output_sha256": "ce7d3631d4331e2327f5f72abd6a49636aa86ebadfed8950990394347b2b14fb",
+  "validation": "All 60 decoded frames are byte-identical in raw YUV420P output"
+}

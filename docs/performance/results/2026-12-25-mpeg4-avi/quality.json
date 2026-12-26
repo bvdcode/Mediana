@@ -1,0 +1,11 @@
+{
+  "difference_rate": 0.003972373428658693,
+  "different_bytes": 7907629,
+  "maximum_byte_error": 1,
+  "maximum_frame_mse": 0.01,
+  "mean_mse": 0.002826388888888889,
+  "mean_psnr_db": 72.34440972222222,
+  "minimum_frame_psnr_db": 69.78,
+  "raw_yuv_bytes": 1990656000,
+  "raw_yuv_comparison_repetition": 1
+}

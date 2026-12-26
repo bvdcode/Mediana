@@ -1,0 +1,13 @@
+{
+  "case": "vp9-transform-workspace-reuse-720p",
+  "format": "VP9 Profile 0 with alpha in WebM",
+  "input": "park-town-vp9-alpha.webm",
+  "input_sha256": "2bd8eaee82b19ee6d109607991cab63d1f16fdb4357aabd8f012da7cb2ca2e2b",
+  "pictures": 100,
+  "geometry": "1280x720",
+  "reference": "FFmpeg 6.1.1 libvpx-vp9",
+  "mediana_revision": "ded40ed960307270c0e82ca50c2d772260606bc2",
+  "repetitions": 3,
+  "thread_limit": 1,
+  "validation": "complete native framehash comparison"
+}

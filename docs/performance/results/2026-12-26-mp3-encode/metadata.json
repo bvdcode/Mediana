@@ -1,0 +1,20 @@
+{
+  "case": "mp3-encode-pcm16-stereo",
+  "format": "MP3 MPEG-1 Layer III encoding",
+  "input": "tests/Mediana.Tests/Data/Waveform/music.wav",
+  "input_sha256": "d1deb04f9706e5b2c9528bed9bdab46bf14efea44c1dc2ca7794104d2da7ec97",
+  "input_sample_rate": 48000,
+  "input_channels": 2,
+  "input_duration_seconds": 5.73,
+  "bit_rate": 128000,
+  "reference": "FFmpeg 6.1.1 / libmp3lame",
+  "mediana_revision": "ded40ed960307270c0e82ca50c2d772260606bc2",
+  "repetitions": 3,
+  "thread_limit": 1,
+  "cpu_affinity": [
+    0
+  ],
+  "measurement_scope": "fresh direct child processes, Linux wait4, warm filesystem cache",
+  "validation": "decoded Float32 PCM against source with iTunSMPB priming/padding applied",
+  "source_bytes": 1100204
+}

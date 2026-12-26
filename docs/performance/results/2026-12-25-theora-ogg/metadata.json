@@ -1,0 +1,28 @@
+{
+  "commands": {
+    "mediana": "video-corpus <input> <output.framehash> 0",
+    "reference": "ffmpeg -nostdin -v error -xerror -threads 2 -copyts -noautorotate -i <input> -map 0:0 -an -sn -dn -c:v rawvideo -pix_fmt yuv420p -fps_mode passthrough -threads 1 -f framehash -hash sha256 <output.framehash>"
+  },
+  "cpu_model": "12th Gen Intel(R) Core(TM) i5-12450H",
+  "dotnet_sdk": "11.0.101",
+  "inputs": {
+    "theora-decode-corpus-720p60": {
+      "file": "theora-720p-60s.ogv",
+      "fps": "24/1",
+      "frames": 1440,
+      "height": 720,
+      "sha256": "d9b0acb5df5238ecbe136644ffc2863b36db16b2bca6367cfc6a5fefcd059881",
+      "width": 1280
+    }
+  },
+  "logical_cpus": [
+    2,
+    4
+  ],
+  "mediana_executable_sha256": "ac8132c9da4ea79935b02c00e845cc02bd7fc9293aa562e233b0aba5ec5282bd",
+  "reference": "FFmpeg 6.1.1",
+  "repeats": 3,
+  "revision": "ded40ed960307270c0e82ca50c2d772260606bc2",
+  "source_collection": "Mediana refresh corpus",
+  "target": "linux-x64 Native AOT"
+}

@@ -1,0 +1,22 @@
+{
+  "case": "audio-pcm16-float64",
+  "input_name": "long-session.mp3",
+  "input_sha256": "b0db6f3d5a7551fc576e59ce8f16178497996a64742dd75320fd6ed3c6df6992",
+  "input_bytes": 39362454,
+  "duration_seconds": 2460.096,
+  "input_sample_rate": 48000,
+  "output_sample_rate": 16000,
+  "input_channels": 2,
+  "output_channels": 1,
+  "output_format": "PCM16LE",
+  "alternative": "FFmpeg with libswresample, two threads, matching command from the adjacent audio benchmark",
+  "measurement_scope": "Five fresh Release JIT CLI processes per Mediana build, two pinned logical CPUs (0,6), Linux wait4 accounting",
+  "optimization": "Reuse one generic finite floating-point PCM16 conversion routine for float scalar tails and Float64 input, while retaining the SIMD Float32 fast path and routing interleaved Float64 frames directly to it.",
+  "quality": {
+    "mediana_output_sha256": "b7b31a4e4f3a84418a67b1f3f6f1ff831b45853d505643f126e18e61af7b1e39",
+    "ffmpeg_output_sha256": "d8db012fffdf190a7a7b3be55e562b14b9eb61b77c8b34dc217ff86fb3ade146",
+    "different_samples": 16624693,
+    "rmse": 5.464957885443459,
+    "maximum_absolute_error": 609
+  }
+}

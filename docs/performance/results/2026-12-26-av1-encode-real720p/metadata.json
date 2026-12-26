@@ -1,0 +1,15 @@
+{
+  "case": "av1-encode-real720p",
+  "input_name": "real-720p.y4m",
+  "input_sha256": "f66856db5e6cacc3d065c47a28ce03cfe1ef8dd7104e3fc1be541db1f9928acb",
+  "frames": 60,
+  "width": 720,
+  "height": 404,
+  "frame_rate": "30/1",
+  "pixel_format": "yuv420p",
+  "alternative": "FFmpeg 6.1.1 libaom AV1, CRF 32, cpu-used 8, no lookahead, one thread, GOP 30",
+  "mediana": "Native AOT operation consumer, AV1 quantizer index 55, key-frame interval 30",
+  "measurement_scope": "Linux wait4 direct-child accounting, three fresh processes per engine pinned to logical CPU 0",
+  "quality_calibration": "Mediana quantizer 55 was the closest PSNR among tested indices 50, 55, 60, 65, 70, 75 and 80",
+  "validation": "ffprobe packet clocks and full AV1 decode quality comparison against the Y4M source"
+}

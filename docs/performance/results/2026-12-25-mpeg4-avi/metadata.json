@@ -1,0 +1,29 @@
+{
+  "commands": {
+    "mediana": "video-corpus <input> <output.framehash> 0",
+    "quality": "video-corpus-yuv <input> <output.yuv> 0 and FFmpeg rawvideo output, followed by FFmpeg psnr filter",
+    "reference": "ffmpeg -nostdin -v error -xerror -threads 2 -copyts -noautorotate -i <input> -map 0:0 -an -sn -dn -c:v rawvideo -pix_fmt yuv420p -fps_mode passthrough -threads 1 -f framehash -hash sha256 <output.framehash>"
+  },
+  "cpu_model": "12th Gen Intel(R) Core(TM) i5-12450H",
+  "dotnet_sdk": "11.0.101",
+  "inputs": {
+    "mpeg4-decode-corpus-720p60": {
+      "file": "mpeg4-720p-60s.avi",
+      "fps": "24/1",
+      "frames": 1440,
+      "height": 720,
+      "sha256": "654d9b4b772ad36bb563b9b77a6011ed978fc7d7ca052e266f59c092f8b7e326",
+      "width": 1280
+    }
+  },
+  "logical_cpus": [
+    2,
+    4
+  ],
+  "mediana_executable_sha256": "ac8132c9da4ea79935b02c00e845cc02bd7fc9293aa562e233b0aba5ec5282bd",
+  "reference": "FFmpeg 6.1.1",
+  "repeats": 3,
+  "revision": "ded40ed960307270c0e82ca50c2d772260606bc2",
+  "source_collection": "Mediana refresh corpus",
+  "target": "linux-x64 Native AOT"
+}

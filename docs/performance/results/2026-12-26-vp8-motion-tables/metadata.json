@@ -1,0 +1,20 @@
+{
+  "case": "vp8-decode-motion-tables-720p60",
+  "input_name": "vp8-720p-60s.webm",
+  "input_sha256": "da6971ac03867aca274598a30a6036a8c85a4bfad0a8248973c722ba9580fc44",
+  "input_bytes": 1904934,
+  "frames": 1440,
+  "width": 1280,
+  "height": 720,
+  "frame_rate": "24/1",
+  "pixel_format": "yuv420p",
+  "alternative": "FFmpeg 6.1.1 VP8 decoder, one thread",
+  "mediana": "Release JIT operation consumer, VP8 decoder, one worker",
+  "measurement_scope": "Linux wait4 direct-child accounting, ten fresh processes for each Mediana build and three for FFmpeg, pinned to logical CPU 0",
+  "optimization": "Replace repeated VP8 motion-reader collection literals with named immutable span tables for partition, subblock and magnitude trees.",
+  "interpretation": "The refactor simplifies the decoder without a measurable speedup in this series. Decoder output remains byte-identical.",
+  "commands": {
+    "mediana": "Mediana.OperationComparison video-corpus vp8-720p-60s.webm output.framehash 0",
+    "alternative": "ffmpeg -nostdin -v error -xerror -threads 1 -copyts -noautorotate -i vp8-720p-60s.webm -map 0:0 -an -sn -dn -c:v rawvideo -pix_fmt yuv420p -fps_mode passthrough -threads 1 -f framehash -hash sha256 reference.framehash"
+  }
+}

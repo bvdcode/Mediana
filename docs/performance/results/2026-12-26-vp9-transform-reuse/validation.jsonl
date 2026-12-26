@@ -1,0 +1,3 @@
+{"case":"vp9-transform-workspace-reuse-720p","engine":"mediana-optimized","repetition":1,"validation_succeeded":true,"frames":100,"different_frame_hashes":0,"validation_method":"complete native framehash comparison with FFmpeg reference"}
+{"case":"vp9-transform-workspace-reuse-720p","engine":"mediana-optimized","repetition":2,"validation_succeeded":true,"frames":100,"different_frame_hashes":0,"validation_method":"complete output fingerprint matches optimized repetition 1"}
+{"case":"vp9-transform-workspace-reuse-720p","engine":"mediana-optimized","repetition":3,"validation_succeeded":true,"frames":100,"different_frame_hashes":0,"validation_method":"complete output fingerprint matches optimized repetition 1"}

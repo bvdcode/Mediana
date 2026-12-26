@@ -1,0 +1,18 @@
+{
+  "revision": "current-build",
+  "input": {
+    "filename": "vp9-720p-60s.webm",
+    "bytes": 29158584,
+    "sha256": "f73f62b93e8eacf6b8b299bd0ce9beda57da2ceb9e577aaa267e9fafcf85d8d6",
+    "description": "VP9 Profile 0, 1280x720, 1440 frames at 24 fps"
+  },
+  "repeats": 3,
+  "baseline": "baseline-measurements.jsonl",
+  "validation": "validation.jsonl",
+  "affinity": "two logical CPUs, 2 and 4",
+  "optimization": "Apply the VP9 DCT permutation in place. Keep the temporary workspace for ADST, which still requires a copied input order.",
+  "commands": {
+    "mediana": "Mediana.OperationComparison video-corpus vp9-720p-60s.webm output.framehash 0",
+    "alternative": "ffmpeg -nostdin -v error -xerror -threads 2 -copyts -noautorotate -i vp9-720p-60s.webm -map 0:0 -an -sn -dn -c:v rawvideo -pix_fmt yuv420p -fps_mode passthrough -threads 1 -f framehash -hash sha256 reference.framehash"
+  }
+}

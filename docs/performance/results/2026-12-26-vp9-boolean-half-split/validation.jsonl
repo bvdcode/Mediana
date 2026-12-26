@@ -1,0 +1,5 @@
+{"case":"vp9-decode-boolean-half-split-720p60","repetition":1,"validation_succeeded":true,"frames":1440,"different_frame_hashes_vs_baseline":0,"validation_method":"complete VP9 framehash comparison"}
+{"case":"vp9-decode-boolean-half-split-720p60","repetition":2,"validation_succeeded":true,"frames":1440,"different_frame_hashes_vs_baseline":0,"validation_method":"complete VP9 framehash comparison"}
+{"case":"vp9-decode-boolean-half-split-720p60","repetition":3,"validation_succeeded":true,"frames":1440,"different_frame_hashes_vs_baseline":0,"validation_method":"complete VP9 framehash comparison"}
+{"case":"vp9-decode-boolean-half-split-720p60","repetition":4,"validation_succeeded":true,"frames":1440,"different_frame_hashes_vs_baseline":0,"validation_method":"complete VP9 framehash comparison"}
+{"case":"vp9-decode-boolean-half-split-720p60","repetition":5,"validation_succeeded":true,"frames":1440,"different_frame_hashes_vs_baseline":0,"validation_method":"complete VP9 framehash comparison"}

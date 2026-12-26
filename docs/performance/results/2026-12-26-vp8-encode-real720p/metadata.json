@@ -1,0 +1,14 @@
+{
+  "case": "vp8-encode-real720p",
+  "input_name": "real-720p.y4m",
+  "input_sha256": "f66856db5e6cacc3d065c47a28ce03cfe1ef8dd7104e3fc1be541db1f9928acb",
+  "frames": 60,
+  "width": 720,
+  "height": 404,
+  "frame_rate": "30/1",
+  "pixel_format": "yuv420p",
+  "alternative": "FFmpeg 6.1.1 libvpx, CRF 32, deadline good, cpu-used 4, one thread",
+  "mediana": "Native AOT operation consumer, VP8 quantizer 32, key-frame interval 30, one worker",
+  "measurement_scope": "Linux wait4 direct-child accounting, three fresh processes per engine pinned to logical CPU 0",
+  "source_quality_reference": "FFV1 Matroska generated outside timing from the Y4M source"
+}

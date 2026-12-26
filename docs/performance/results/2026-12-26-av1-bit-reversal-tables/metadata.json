@@ -1,0 +1,19 @@
+{
+  "case": "av1-decode-bit-reversal-tables-dinner-main10",
+  "input_name": "netflix-dinner-scene-av1-main10.mp4",
+  "input_sha256": "645671f610676067208e9a5abb0b135330f4f59a9330a2411ef670568d9ba9cc",
+  "input_bytes": 690940,
+  "frames": 600,
+  "width": 1280,
+  "height": 720,
+  "frame_rate": "30/1",
+  "pixel_format": "yuv420p10le",
+  "alternative": "FFmpeg 6.1.1 with libdav1d, one thread",
+  "mediana": "Release JIT operation consumer, AV1 decoder, one worker",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes for each Mediana build and three for FFmpeg, pinned to logical CPU 0",
+  "optimization": "Use immutable bit-reversal permutations for AV1 DCT sizes 8, 16, 32 and 64 instead of recalculating each target index.",
+  "commands": {
+    "mediana": "Mediana.OperationComparison video-corpus netflix-dinner-scene-av1-main10.mp4 output.framehash 0",
+    "alternative": "ffmpeg -nostdin -v error -xerror -threads 1 -copyts -i netflix-dinner-scene-av1-main10.mp4 -map 0:v:0 -an -c:v rawvideo -pix_fmt yuv420p10le -fps_mode passthrough -threads 1 -f framehash -hash sha256 reference.framehash"
+  }
+}

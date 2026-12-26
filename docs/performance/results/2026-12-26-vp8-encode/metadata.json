@@ -1,0 +1,18 @@
+{
+  "case": "vp8-encode-altref-webm",
+  "format": "VP8 WebM encoding",
+  "input": "tests/Mediana.Tests/Data/Vp8/altref.yuv",
+  "input_sha256": "af68eeef2ea87c7fe2140789490cfdf762464306d5e123aeb18773756986c8cf",
+  "wrapped_input_sha256": "3d23143806782547cc6f30170516034dcf7f0c1a5dd8800db56fe20184c7eea3",
+  "pictures": 72,
+  "geometry": "128x80",
+  "frame_rate": "24/1",
+  "pixel_format": "I420",
+  "reference": "FFmpeg 6.1.1/libvpx",
+  "mediana_revision": "ded40ed9",
+  "quantizer": 32,
+  "key_frame_interval": 30,
+  "repetitions": 3,
+  "thread_limit": 1,
+  "validation": "complete FFmpeg decode and full-frame YUV PSNR"
+}

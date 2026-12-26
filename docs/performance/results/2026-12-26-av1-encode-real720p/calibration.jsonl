@@ -1,0 +1,8 @@
+{"mediana_quantizer":50,"source_psnr_db":51.651832,"source_ssim":0.993738,"video_payload_bytes":141592,"mp4_bytes":143074}
+{"mediana_quantizer":55,"source_psnr_db":51.68221,"source_ssim":0.993849,"video_payload_bytes":127201,"mp4_bytes":128683}
+{"mediana_quantizer":60,"source_psnr_db":51.669084,"source_ssim":0.993894,"video_payload_bytes":113509,"mp4_bytes":114991}
+{"mediana_quantizer":65,"source_psnr_db":51.57125,"source_ssim":0.993856,"video_payload_bytes":104732,"mp4_bytes":106214}
+{"mediana_quantizer":70,"source_psnr_db":51.535406,"source_ssim":0.993873,"video_payload_bytes":96733,"mp4_bytes":98215}
+{"mediana_quantizer":75,"source_psnr_db":51.436244,"source_ssim":0.993838,"video_payload_bytes":90641,"mp4_bytes":92123}
+{"mediana_quantizer":80,"source_psnr_db":51.303924,"source_ssim":0.993788,"video_payload_bytes":86089,"mp4_bytes":87571}
+{"alternative":"FFmpeg 6.1.1 libaom CRF 32","source_psnr_db":51.781034,"source_ssim":0.994141,"video_payload_bytes":15301,"mp4_bytes":16391}
