@@ -79,117 +79,23 @@ namespace Mediana.Documents.Pdf
             System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
             if (depth >= storage.Budget.Options.MaximumDepth) { throw new InvalidDataException("Excessive PDF Form nesting."); }
             PdfSyntax syntax = new(bytes, storage.Budget, token);
-            Matrix3x2 patternSpace = _state.Transform;
-            List<PdfValue> operands = [];
-            Stack<PdfGraphicsState> saved = [];
-            int compatibility = 0;
-            Stack<bool> visibility = [];
-            bool glyphMetrics = false;
+            PdfExecutionContext context = new(this, resources, depth, glyph, _state.Transform);
             while (true)
             {
                 syntax.Skip(); if (syntax.Position == bytes.Length) { break; }
                 PdfValue value = syntax.Read();
                 if (value.Kind != PdfValueKind.Keyword)
-                { operands.Add(value); continue; }
+                { context.Operands.Add(value); continue; }
                 if (++_operations > storage.Budget.Options.MaximumOperations) { throw new InvalidDataException("PDF page exceeds its operation limit."); }
-                double N(int i) => Resolve(operands[i]).Numeric();
-                float F(int i) => Float(N(i));
-                string Name(int i) => Resolve(operands[i]).Name();
-                void Count(int expected) { if (operands.Count != expected) { throw new InvalidDataException("Invalid operand count for PDF operator " + value.Text); } }
-                Vector2 Point(int i) => Vector2.Transform(new(F(i), F(i + 1)), _state.Transform);
-                if (glyph && !glyphMetrics && value.Text is not ("d0" or "d1"))
-                {
-                    throw new InvalidDataException("A Type 3 glyph must begin with d0 or d1.");
-                }
-                switch (value.Text)
-                {
-                    case "d0":
-                    case "d1":
-                        if (!glyph || glyphMetrics) { throw new InvalidDataException("Type 3 metrics outside a glyph header."); }
-                        Count(value.Text == "d0" ? 2 : 6);
-                        if (N(1) != 0) { throw new InvalidDataException("A Type 3 glyph requires a horizontal width."); }
-                        for (int i = 0; i < operands.Count; i++) { _ = N(i); }
-                        _state = _state with { UncoloredGlyph = _state.UncoloredGlyph || value.Text == "d1" };
-                        glyphMetrics = true;
-                        break;
-                    case "q":
-                        Count(0); if (saved.Count >= storage.Budget.Options.MaximumDepth) { throw new InvalidDataException("Excessive PDF graphics state stack."); }
-                        saved.Push(_state); _commands.Add(new StateCommand(true)); break;
-                    case "Q":
-                        Count(0); if (!saved.TryPop(out PdfGraphicsState? restore)) { throw new InvalidDataException("Unbalanced PDF graphics state."); }
-                        _state = restore; _commands.Add(new StateCommand(false)); break;
-                    case "cm": Count(6); _state = _state with { Transform = new Matrix3x2(F(0), F(1), F(2), F(3), F(4), F(5)) * _state.Transform }; break;
-                    case "m": Count(2); _current = _start = Point(0); _path.MoveTo(_current.X, _current.Y); _hasPoint = true; break;
-                    case "l": Count(2); RequirePoint(); _current = Point(0); _path.LineTo(_current.X, _current.Y); break;
-                    case "c": Count(6); RequirePoint(); Curve(Point(0), Point(2), Point(4)); break;
-                    case "v": Count(4); RequirePoint(); Curve(_current, Point(0), Point(2)); break;
-                    case "y": Count(4); RequirePoint(); Curve(Point(0), Point(2), Point(2)); break;
-                    case "h": Count(0); Close(); break;
-                    case "re":
-                        Count(4); Vector2 a = Point(0), b = Vector2.Transform(new(F(0) + F(2), F(1)), _state.Transform), c = Vector2.Transform(new(F(0) + F(2), F(1) + F(3)), _state.Transform), d = Vector2.Transform(new(F(0), F(1) + F(3)), _state.Transform);
-                        _path.MoveTo(a.X, a.Y).LineTo(b.X, b.Y).LineTo(c.X, c.Y).LineTo(d.X, d.Y).Close(); _current = _start = a; _hasPoint = true; break;
-                    case "W": Count(0); _pendingClip = FillRule.NonZero; break;
-                    case "W*": Count(0); _pendingClip = FillRule.EvenOdd; break;
-                    case "n": Count(0); Finish(false, false, FillRule.NonZero); break;
-                    case "f": case "F": Count(0); Finish(true, false, FillRule.NonZero); break;
-                    case "f*": Count(0); Finish(true, false, FillRule.EvenOdd); break;
-                    case "S": Count(0); Finish(false, true, FillRule.NonZero); break;
-                    case "s": Count(0); Close(); Finish(false, true, FillRule.NonZero); break;
-                    case "B": case "B*": Count(0); Finish(true, true, value.Text == "B" ? FillRule.NonZero : FillRule.EvenOdd); break;
-                    case "b": case "b*": Count(0); Close(); Finish(true, true, value.Text == "b" ? FillRule.NonZero : FillRule.EvenOdd); break;
-                    case "w": Count(1); SetLineWidth(F(0)); break;
-                    case "J": Count(1); SetLineCap((int)N(0)); break;
-                    case "j": Count(1); SetLineJoin((int)N(0)); break;
-                    case "M": Count(1); SetMiterLimit(F(0)); break;
-                    case "d": Count(2); float[] dash = Resolve(operands[0]).Items.Select(x => Float(x.Numeric())).ToArray(); if (dash.Any(x => x < 0) || dash.Length > 0 && dash.All(x => x == 0)) { throw new InvalidDataException("Invalid PDF dash array."); } _state = _state with { Pen = _state.Pen with { Dashes = dash, DashOffset = F(1) } }; break;
-                    case "CS": case "cs": Count(1); SelectColorSpace(Name(0), resources, value.Text == "CS"); break;
-                    case "SC": case "sc": case "SCN": case "scn": SetColor(operands, value.Text is "SC" or "SCN", resources, patternSpace, depth); break;
-                    case "rg": case "RG": Count(3); Color(new(Channel(N(0)), Channel(N(1)), Channel(N(2))), value.Text == "RG", PdfColorSpace.DeviceRgb); break;
-                    case "g": case "G": Count(1); Color(new(Channel(N(0)), Channel(N(0)), Channel(N(0))), value.Text == "G", PdfColorSpace.DeviceGray); break;
-                    case "k": case "K": Count(4); Color(new(Channel(1 - Math.Min(1, N(0) + N(3))), Channel(1 - Math.Min(1, N(1) + N(3))), Channel(1 - Math.Min(1, N(2) + N(3)))), value.Text == "K", PdfColorSpace.DeviceCmyk); break;
-                    case "sh": Count(1); Shading(Name(0), resources); break;
-                    case "gs": Count(1); ExtState(Get(Get(resources, "ExtGState"), Name(0)), resources, depth); break;
-                    case "Do": Count(1); XObject(Name(0), resources, depth); break;
-                    case "BT": Count(0); if (_inText) { throw new InvalidDataException("Nested PDF text object."); } _inText = true; _text = _textLine = Matrix3x2.Identity; break;
-                    case "ET": Count(0); RequireText(); _inText = false; if (_hasTextClip) { _commands.Add(new ClipCommand(_textClip, FillRule.NonZero)); _hasTextClip = false; _textClip = new(); } break;
-                    case "Tf": Count(2); _state = _state with { Font = ReadFont(Get(Get(resources, "Font"), Name(0))), FontSize = F(1) }; break;
-                    case "Tm": Count(6); RequireText(); _text = _textLine = new(F(0), F(1), F(2), F(3), F(4), F(5)); break;
-                    case "Td": case "TD": Count(2); RequireText(); if (value.Text == "TD") { _state = _state with { Leading = -F(1) }; } MoveText(F(0), F(1)); break;
-                    case "T*": Count(0); RequireText(); MoveText(0, -_state.Leading); break;
-                    case "Tc": Count(1); _state = _state with { CharacterSpace = F(0) }; break;
-                    case "Tw": Count(1); _state = _state with { WordSpace = F(0) }; break;
-                    case "Tz": Count(1); _state = _state with { HorizontalScale = F(0) / 100 }; break;
-                    case "TL": Count(1); _state = _state with { Leading = F(0) }; break;
-                    case "Ts": Count(1); _state = _state with { Rise = F(0) }; break;
-                    case "Tr": Count(1); int mode = Resolve(operands[0]).Integer(); if (mode is < 0 or > 7) { throw new InvalidDataException("Invalid PDF text mode."); } _state = _state with { TextMode = mode }; break;
-                    case "Tj": Count(1); Show(Resolve(operands[0]), depth); break;
-                    case "TJ": Count(1); RequireText(); foreach (PdfValue part in Resolve(operands[0]).Items) { if (part.Kind == PdfValueKind.Number) { Advance(-Float(part.Number) * _state.FontSize * _state.HorizontalScale / 1000); } else { Show(part, depth); } } break;
-                    case "'": Count(1); MoveText(0, -_state.Leading); Show(Resolve(operands[0]), depth); break;
-                    case "\"": Count(3); _state = _state with { WordSpace = F(0), CharacterSpace = F(1) }; MoveText(0, -_state.Leading); Show(Resolve(operands[2]), depth); break;
-                    case "BMC": Count(1); BeginMarkedContent(visibility, Name(0), PdfValue.Null, resources); break;
-                    case "BDC": Count(2); BeginMarkedContent(visibility, Name(0), Resolve(operands[1]), resources); break;
-                    case "EMC":
-                        Count(0);
-                        if (!visibility.TryPop(out bool visible)) { throw new InvalidDataException("Unbalanced PDF marked content."); }
-                        _contentVisible = visible;
-                        break;
-                    case "MP": Count(1); _ = Name(0); break;
-                    case "DP": Count(2); _ = Name(0); break;
-                    case "BX": Count(0); compatibility++; break;
-                    case "EX": Count(0); if (--compatibility < 0) { throw new InvalidDataException("Unbalanced PDF compatibility section."); } break;
-                    case "ri": Count(1); _unsupported.Add("Rendering intent: " + Name(0)); break;
-                    case "i": Count(1); break;
-                    case "BI":
-                        Count(0);
-                        PdfObject? inline = PdfInlineImage.Read(syntax, storage, resources, _contentVisible, token);
-                        if (inline is not null) { PaintImage(inline, "inline image"); }
-                        break;
-                    case "ID" or "EI": throw new InvalidDataException("Unexpected PDF inline image operator.");
-                    default: if (compatibility == 0) { _unsupported.Add("Content operator: " + value.Text); } break;
-                }
-                operands.Clear();
+                context.Operator = value;
+                ExecuteOperator(ref context, ref syntax);
+                context.Operands.Clear();
             }
-            if (operands.Count != 0 || saved.Count != 0 || visibility.Count != 0 || compatibility != 0 || _inText || glyph && !glyphMetrics) { throw new InvalidDataException("Unbalanced PDF content stream."); }
+            if (context.Operands.Count != 0 || context.Saved.Count != 0 || context.Visibility.Count != 0 ||
+                context.Compatibility != 0 || _inText || glyph && !context.GlyphMetrics)
+            {
+                throw new InvalidDataException("Unbalanced PDF content stream.");
+            }
         }
         private void RequirePoint() { if (!_hasPoint) { throw new InvalidDataException("PDF path has no current point."); } }
         private void Close() { RequirePoint(); _path.Close(); _current = _start; }
