@@ -148,19 +148,69 @@ namespace Mediana.Processing.Audio
                     inputOffset = 0;
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                int channels = inputFormat!.Channels.Count;
-                int index = (int)(inputSamples % filter!.Taps) * channels;
-                Span<double> ring = MemoryMarshal.Cast<byte, double>(history!.Memory.Span);
+                CopyAvailableSamples(lastSample);
+            }
+        }
+
+        private void CopyAvailableSamples(long lastSample)
+        {
+            AudioFrame current = input!;
+            int available = Math.Min(current.SamplesPerChannel - inputOffset,
+                checked((int)(lastSample - inputSamples + 1)));
+            if (available <= 0)
+            {
+                current.Dispose();
+                input = null;
+                return;
+            }
+            if (inputFormat!.Layout == AudioStorageLayout.Interleaved && inputFormat.SampleFormat == AudioSampleFormat.Float32)
+            {
+                CopyInterleavedFloat32(current, available);
+            }
+            else
+            {
+                CopySamples(current, available);
+            }
+            inputSamples = checked(inputSamples + available);
+            inputOffset += available;
+            if (inputOffset == current.SamplesPerChannel)
+            {
+                current.Dispose();
+                input = null;
+            }
+        }
+
+        private void CopyInterleavedFloat32(AudioFrame current, int count)
+        {
+            int channels = inputFormat!.Channels.Count;
+            ReadOnlySpan<float> source = MemoryMarshal.Cast<byte, float>(current.GetPlane(0).Span);
+            Span<double> ring = MemoryMarshal.Cast<byte, double>(history!.Memory.Span);
+            for (int sample = 0; sample < count; sample++)
+            {
+                int sourceOffset = checked((inputOffset + sample) * channels);
+                int ringOffset = (int)((inputSamples + sample) % filter!.Taps) * channels;
                 for (int channel = 0; channel < channels; channel++)
                 {
-                    ring[index + channel] = PcmSampleAccess.Read(input, inputOffset, channel);
+                    float value = source[sourceOffset + channel];
+                    if (!float.IsFinite(value))
+                    {
+                        throw new InvalidDataException("Audio processing requires finite PCM samples.");
+                    }
+                    ring[ringOffset + channel] = value;
                 }
-                inputSamples = checked(inputSamples + 1);
-                inputOffset++;
-                if (inputOffset == input.SamplesPerChannel)
+            }
+        }
+
+        private void CopySamples(AudioFrame current, int count)
+        {
+            int channels = inputFormat!.Channels.Count;
+            Span<double> ring = MemoryMarshal.Cast<byte, double>(history!.Memory.Span);
+            for (int sample = 0; sample < count; sample++)
+            {
+                int index = (int)((inputSamples + sample) % filter!.Taps) * channels;
+                for (int channel = 0; channel < channels; channel++)
                 {
-                    input.Dispose();
-                    input = null;
+                    ring[index + channel] = PcmSampleAccess.Read(current, inputOffset + sample, channel);
                 }
             }
         }
@@ -168,12 +218,50 @@ namespace Mediana.Processing.Audio
         private void Convolve(Span<byte> output, long center, int phase, CancellationToken cancellationToken)
         {
             ReadOnlySpan<double> weights = filter!.GetPhase(phase);
+            long firstSample = checked(center - filter.Radius);
+            long lastSample = checked(center + filter.Radius);
+            if (firstSample >= 0 && lastSample < inputSamples)
+            {
+                ConvolveInterior(output, firstSample, weights, cancellationToken);
+                return;
+            }
+            ConvolveBoundary(output, center, weights, cancellationToken);
+        }
+
+        private void ConvolveInterior(Span<byte> output, long firstSample, ReadOnlySpan<double> weights,
+            CancellationToken cancellationToken)
+        {
+            ReadOnlySpan<double> ring = MemoryMarshal.Cast<byte, double>(history!.Memory.Span);
+            int channels = inputFormat!.Channels.Count;
+            int ringLength = filter!.Taps * channels;
+            int firstIndex = checked((int)(firstSample % filter.Taps) * channels);
+            for (int channel = 0; channel < channels; channel++)
+            {
+                double value = 0;
+                int index = firstIndex + channel;
+                for (int tap = 0; tap < weights.Length; tap++)
+                {
+                    if ((tap & 1023) == 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                    value += ring[index] * weights[tap];
+                    index += channels;
+                    if (index >= ringLength) { index -= ringLength; }
+                }
+                PcmSampleAccess.Write(output[(channel * sizeof(double))..], AudioSampleFormat.Float64, value);
+            }
+        }
+
+        private void ConvolveBoundary(Span<byte> output, long center, ReadOnlySpan<double> weights,
+            CancellationToken cancellationToken)
+        {
             ReadOnlySpan<double> ring = MemoryMarshal.Cast<byte, double>(history!.Memory.Span);
             int channels = inputFormat!.Channels.Count;
             for (int channel = 0; channel < channels; channel++)
             {
                 double value = 0;
-                for (int tap = 0; tap < filter.Taps; tap++)
+                for (int tap = 0; tap < filter!.Taps; tap++)
                 {
                     if ((tap & 1023) == 0)
                     {

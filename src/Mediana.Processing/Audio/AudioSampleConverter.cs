@@ -70,7 +70,7 @@ namespace Mediana.Processing.Audio
                     MemoryMarshal.Cast<byte, float>(writable.Span), format.PlaneCount, cancellationToken);
             }
             else if (input.Format.Layout == AudioStorageLayout.Interleaved && layout == AudioStorageLayout.Interleaved &&
-                sampleFormat == AudioSampleFormat.Signed16 && input.Format.SampleFormat is AudioSampleFormat.Float32 or AudioSampleFormat.Signed32)
+                sampleFormat == AudioSampleFormat.Signed16 && input.Format.SampleFormat is AudioSampleFormat.Float32 or AudioSampleFormat.Float64 or AudioSampleFormat.Signed32)
             {
                 ReadOnlySpan<byte> source = input.GetPlane(0).Span;
                 Span<short> destination = MemoryMarshal.Cast<byte, short>(writable.Memory.Span);
@@ -81,6 +81,9 @@ namespace Mediana.Processing.Audio
                         break;
                     case AudioSampleFormat.Signed32:
                         Pcm16Converter.Convert(MemoryMarshal.Cast<byte, int>(source), destination, cancellationToken);
+                        break;
+                    case AudioSampleFormat.Float64:
+                        Pcm16Converter.Convert(MemoryMarshal.Cast<byte, double>(source), destination, cancellationToken);
                         break;
                     default:
                         throw new ArgumentOutOfRangeException(nameof(input));

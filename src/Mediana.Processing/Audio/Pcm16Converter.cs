@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 
@@ -26,15 +27,7 @@ namespace Mediana.Processing.Audio
                 Vector128<short> result = Vector128.NarrowWithSaturation(Quantize(first), Quantize(second));
                 result.CopyTo(output[index..]);
             }
-            for (; index < input.Length; index++)
-            {
-                float value = input[index];
-                if (!float.IsFinite(value))
-                {
-                    throw new InvalidDataException("Audio processing requires finite PCM samples.");
-                }
-                output[index] = (short)Math.Clamp(Math.Round(Math.Clamp((double)value, -1, 1) * Scale), short.MinValue, short.MaxValue);
-            }
+            ConvertFloating(input[index..], output[index..], token);
         }
 
         public static void Convert(ReadOnlySpan<int> input, Span<short> output, CancellationToken token)
@@ -54,6 +47,30 @@ namespace Mediana.Processing.Audio
             for (; index < input.Length; index++)
             {
                 output[index] = (short)Math.Clamp(Math.Round(input[index] / (double)(1 << FractionBits)), short.MinValue, short.MaxValue);
+            }
+        }
+
+        public static void Convert(ReadOnlySpan<double> input, Span<short> output, CancellationToken token)
+        {
+            ConvertFloating(input, output, token);
+        }
+
+        private static void ConvertFloating<T>(ReadOnlySpan<T> input, Span<short> output, CancellationToken token)
+            where T : IFloatingPointIeee754<T>
+        {
+            for (int index = 0; index < input.Length; index++)
+            {
+                if (index % CancellationInterval == 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+                T sample = input[index];
+                if (!T.IsFinite(sample))
+                {
+                    throw new InvalidDataException("Audio processing requires finite PCM samples.");
+                }
+                double value = double.CreateChecked(sample);
+                output[index] = (short)Math.Clamp(Math.Round(Math.Clamp(value, -1, 1) * Scale), short.MinValue, short.MaxValue);
             }
         }
 

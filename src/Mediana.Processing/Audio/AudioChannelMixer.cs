@@ -3,6 +3,7 @@
 
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
+using System.Runtime.InteropServices;
 
 namespace Mediana.Processing.Audio
 {
@@ -53,6 +54,58 @@ namespace Mediana.Processing.Audio
             PcmSampleAccess.RequireFormat(input.Format, InputFormat);
             cancellationToken.ThrowIfCancellationRequested();
             using WritableMediaBuffer writable = allocator.Allocate(OutputFormat.GetBufferSize(input.SamplesPerChannel));
+            if (InputFormat.Layout == AudioStorageLayout.Interleaved && InputFormat.SampleFormat == AudioSampleFormat.Float32 &&
+                OutputFormat.Layout == AudioStorageLayout.Interleaved && OutputFormat.SampleFormat == AudioSampleFormat.Float64)
+            {
+                MixInterleavedFloat32(input, writable.Memory.Span, cancellationToken);
+            }
+            else
+            {
+                MixGeneral(input, writable.Memory.Span, cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            using MediaBuffer buffer = writable.Publish();
+            return new AudioFrame(OutputFormat, input.SamplesPerChannel, buffer, input.Timestamp);
+        }
+
+        private void MixInterleavedFloat32(AudioFrame input, Span<byte> output, CancellationToken cancellationToken)
+        {
+            ReadOnlySpan<float> source = MemoryMarshal.Cast<byte, float>(input.GetPlane(0).Span);
+            Span<double> destination = MemoryMarshal.Cast<byte, double>(output);
+            int inputChannels = InputFormat.Channels.Count;
+            int outputChannels = OutputFormat.Channels.Count;
+            for (int sample = 0; sample < input.SamplesPerChannel; sample++)
+            {
+                if ((sample & 255) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                int sourceOffset = sample * inputChannels;
+                int destinationOffset = sample * outputChannels;
+                for (int outputChannel = 0; outputChannel < outputChannels; outputChannel++)
+                {
+                    double value = 0;
+                    int coefficientOffset = outputChannel * inputChannels;
+                    for (int inputChannel = 0; inputChannel < inputChannels; inputChannel++)
+                    {
+                        float sampleValue = source[sourceOffset + inputChannel];
+                        if (!float.IsFinite(sampleValue))
+                        {
+                            throw new InvalidDataException("Audio processing requires finite PCM samples.");
+                        }
+                        value += (double)sampleValue * coefficients[coefficientOffset + inputChannel];
+                    }
+                    if (!double.IsFinite(value))
+                    {
+                        throw new InvalidDataException("Audio processing produced a non-finite sample.");
+                    }
+                    destination[destinationOffset + outputChannel] = value;
+                }
+            }
+        }
+
+        private void MixGeneral(AudioFrame input, Span<byte> destination, CancellationToken cancellationToken)
+        {
             for (int sample = 0; sample < input.SamplesPerChannel; sample++)
             {
                 if ((sample & 255) == 0)
@@ -68,12 +121,9 @@ namespace Mediana.Processing.Audio
                             * coefficients[output * InputFormat.Channels.Count + channel];
                     }
                     int offset = (sample * OutputFormat.Channels.Count + output) * OutputFormat.BytesPerSample;
-                    PcmSampleAccess.Write(writable.Memory.Span[offset..], OutputFormat.SampleFormat, value);
+                    PcmSampleAccess.Write(destination[offset..], OutputFormat.SampleFormat, value);
                 }
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            using MediaBuffer buffer = writable.Publish();
-            return new AudioFrame(OutputFormat, input.SamplesPerChannel, buffer, input.Timestamp);
         }
     }
 }
