@@ -137,10 +137,10 @@ namespace Mediana.Documents.Pdf
                     case "s": Count(0); Close(); Finish(false, true, FillRule.NonZero); break;
                     case "B": case "B*": Count(0); Finish(true, true, value.Text == "B" ? FillRule.NonZero : FillRule.EvenOdd); break;
                     case "b": case "b*": Count(0); Close(); Finish(true, true, value.Text == "b" ? FillRule.NonZero : FillRule.EvenOdd); break;
-                    case "w": Count(1); if (F(0) < 0) { throw new InvalidDataException("Negative PDF line width."); } _state = _state with { Pen = _state.Pen with { Width = F(0) } }; break;
-                    case "J": Count(1); _state = _state with { Pen = _state.Pen with { Cap = (int)N(0) switch { 0 => StrokeCap.Butt, 1 => StrokeCap.Round, 2 => StrokeCap.Square, _ => throw new InvalidDataException("Invalid PDF line cap.") } } }; break;
-                    case "j": Count(1); _state = _state with { Pen = _state.Pen with { Join = (int)N(0) switch { 0 => StrokeJoin.Miter, 1 => StrokeJoin.Round, 2 => StrokeJoin.Bevel, _ => throw new InvalidDataException("Invalid PDF line join.") } } }; break;
-                    case "M": Count(1); if (F(0) < 1) { throw new InvalidDataException("Invalid PDF miter limit."); } _state = _state with { Pen = _state.Pen with { MiterLimit = F(0) } }; break;
+                    case "w": Count(1); SetLineWidth(F(0)); break;
+                    case "J": Count(1); SetLineCap((int)N(0)); break;
+                    case "j": Count(1); SetLineJoin((int)N(0)); break;
+                    case "M": Count(1); SetMiterLimit(F(0)); break;
                     case "d": Count(2); float[] dash = Resolve(operands[0]).Items.Select(x => Float(x.Numeric())).ToArray(); if (dash.Any(x => x < 0) || dash.Length > 0 && dash.All(x => x == 0)) { throw new InvalidDataException("Invalid PDF dash array."); } _state = _state with { Pen = _state.Pen with { Dashes = dash, DashOffset = F(1) } }; break;
                     case "CS": case "cs": Count(1); SelectColorSpace(Name(0), resources, value.Text == "CS"); break;
                     case "SC": case "sc": case "SCN": case "scn": SetColor(operands, value.Text is "SC" or "SCN", resources, patternSpace, depth); break;
@@ -242,6 +242,10 @@ namespace Mediana.Documents.Pdf
                     case "OPM":
                         if (value.Integer() is not (0 or 1)) { throw new InvalidDataException("Invalid PDF overprint mode."); }
                         break;
+                    case "LW": SetLineWidth(Float(value.Numeric())); break;
+                    case "LC": SetLineCap(value.Integer()); break;
+                    case "LJ": SetLineJoin(value.Integer()); break;
+                    case "ML": SetMiterLimit(Float(value.Numeric())); break;
                     case "ca": _state = _state with { FillAlpha = Math.Clamp(Float(value.Numeric()), 0, 1) }; break;
                     case "CA": _state = _state with { StrokeAlpha = Math.Clamp(Float(value.Numeric()), 0, 1) }; break;
                     case "BM":
@@ -255,6 +259,38 @@ namespace Mediana.Documents.Pdf
                     default: _unsupported.Add("Extended graphics state: " + key); break;
                 }
             }
+        }
+        private void SetLineWidth(float width)
+        {
+            if (width < 0) { throw new InvalidDataException("Negative PDF line width."); }
+            _state = _state with { Pen = _state.Pen with { Width = width } };
+        }
+        private void SetLineCap(int cap)
+        {
+            StrokeCap value = cap switch
+            {
+                0 => StrokeCap.Butt,
+                1 => StrokeCap.Round,
+                2 => StrokeCap.Square,
+                _ => throw new InvalidDataException("Invalid PDF line cap.")
+            };
+            _state = _state with { Pen = _state.Pen with { Cap = value } };
+        }
+        private void SetLineJoin(int join)
+        {
+            StrokeJoin value = join switch
+            {
+                0 => StrokeJoin.Miter,
+                1 => StrokeJoin.Round,
+                2 => StrokeJoin.Bevel,
+                _ => throw new InvalidDataException("Invalid PDF line join.")
+            };
+            _state = _state with { Pen = _state.Pen with { Join = value } };
+        }
+        private void SetMiterLimit(float limit)
+        {
+            if (limit < 1) { throw new InvalidDataException("Invalid PDF miter limit."); }
+            _state = _state with { Pen = _state.Pen with { MiterLimit = limit } };
         }
         private static ColorBlendMode Blend(string name) => name switch
         {

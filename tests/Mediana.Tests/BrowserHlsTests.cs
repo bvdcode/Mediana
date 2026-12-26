@@ -4,6 +4,7 @@
 using Mediana.Codecs.H264;
 using Mediana.Core;
 using Mediana.Core.Metadata;
+using Mediana.Core.Timing;
 using Mediana.Streaming.Hls;
 
 namespace Mediana.Tests
@@ -54,6 +55,20 @@ namespace Mediana.Tests
             await using MediaHlsSession session = await MediaFile.OpenHlsAsync(input);
             Assert.True(session.Plan.CopiesVideo);
             await session.WriteSegmentAsync(0, Stream.Null);
+        }
+
+        [Fact]
+        public async Task ProResBrowserRenditionUsesPictureCadenceWithAFineMediaClock()
+        {
+            using MemoryStream input = new(await Mp4TestData.ReadAsync("prores-fine-clock.mov"));
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(input, new() { BrowserCompatible = true });
+            Assert.False(session.Plan.CopiesVideo);
+            using MemoryStream output = new();
+            HlsMediaSegment segment = await session.WriteSegmentAsync(0, output);
+            Assert.Equal(new MediaDuration(45000, new(1, 90000)), segment.Duration);
+            output.Position = 0;
+            MediaInfo result = await MediaFile.ProbeAsync(output);
+            Assert.Equal("h264", Assert.Single(result.Streams).CodecId);
         }
     }
 }

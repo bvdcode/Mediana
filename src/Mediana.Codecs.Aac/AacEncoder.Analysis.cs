@@ -15,16 +15,16 @@ namespace Mediana.Codecs.Aac
                 return CodecOutput<MediaPacket>.EndOfStream;
             }
             BufferInput(token);
-            if (buffered < 2 * FrameSamples && (!completed || input is not null))
+            if (buffered < 2 * FrameSamples && (!completed || input.HasPending))
             {
                 return CodecOutput<MediaPacket>.InputRequired;
             }
-            if (firstTimestamp is null)
+            if (input.Origin is null)
             {
                 drained = true;
                 return CodecOutput<MediaPacket>.EndOfStream;
             }
-            bool final = completed && input is null && buffered == 0;
+            bool final = completed && !input.HasPending && buffered == 0;
             if (!currentAnalyzed)
             {
                 currentTransient = Analyze(FrameSamples, token);
@@ -52,13 +52,13 @@ namespace Mediana.Codecs.Aac
 
         private void BufferInput(CancellationToken token)
         {
-            if (input is null)
+            if (!input.HasPending)
             {
                 return;
             }
             workspace ??= new(allocator, format.Channels.Count);
-            int count = Math.Min(2 * FrameSamples - buffered, input.SamplesPerChannel - inputOffset);
-            ReadOnlySpan<float> pcm = MemoryMarshal.Cast<byte, float>(input.GetPlane(0).Span);
+            int count = Math.Min(2 * FrameSamples - buffered, input.RemainingSamples);
+            ReadOnlySpan<float> pcm = MemoryMarshal.Cast<byte, float>(input.GetSamples(count));
             for (int sample = 0; sample < count; sample++)
             {
                 if ((sample & 255) == 0)
@@ -67,7 +67,7 @@ namespace Mediana.Codecs.Aac
                 }
                 for (int channel = 0; channel < format.Channels.Count; channel++)
                 {
-                    float value = pcm[(inputOffset + sample) * format.Channels.Count + channel];
+                    float value = pcm[sample * format.Channels.Count + channel];
                     if (!float.IsFinite(value))
                     {
                         throw new InvalidDataException("AAC encoding requires finite PCM samples.");
@@ -76,12 +76,7 @@ namespace Mediana.Codecs.Aac
                 }
             }
             buffered += count;
-            inputOffset += count;
-            if (inputOffset == input.SamplesPerChannel)
-            {
-                input.Dispose();
-                input = null;
-            }
+            input.Consume(count);
         }
 
         private bool Analyze(int start, CancellationToken token)

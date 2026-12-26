@@ -75,34 +75,15 @@ namespace Mediana.Streaming.Hls
             options ??= new() { VideoStreamIndex = index.VideoStreamIndex };
             cancellationToken.ThrowIfCancellationRequested();
             options.Validate();
-            if (options.VideoStreamIndex != index.VideoStreamIndex)
+            if (options.VideoStreamIndex != index.VideoStreamIndex || options.VideoMode == HlsTrackMode.Encode || options.AvcPreparation is not null)
             {
-                throw new ArgumentException("Deferred processing requires the indexed video stream.", nameof(options));
+                throw new ArgumentException("Deferred copy requires the indexed video stream.", nameof(options));
             }
-            EncodedStreamInfo video = index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex);
-            string? reason = VideoRestriction(video, allocator, options);
-            if (options.VideoMode == HlsTrackMode.Copy && reason is not null)
+            if (VideoRestriction(index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex), allocator, options) is string reason)
             {
                 throw new CueIndexUnavailableException(reason);
             }
-            if (options.VideoMode == HlsTrackMode.Encode && options.VideoEncoding is null && options.AvcPreparation is null)
-            {
-                throw new ArgumentException("Deferred encoding requires video encoding settings.", nameof(options));
-            }
-            if (options.VideoMode == HlsTrackMode.Automatic && reason is not null &&
-                options.VideoEncoding is null && options.AvcPreparation is null)
-            {
-                throw new CueIndexUnavailableException(reason);
-            }
-            HlsTrackMode mode = options.VideoMode switch
-            {
-                HlsTrackMode.Copy => HlsTrackMode.Copy,
-                HlsTrackMode.Encode => HlsTrackMode.Encode,
-                HlsTrackMode.Automatic when reason is null => HlsTrackMode.Copy,
-                HlsTrackMode.Automatic => HlsTrackMode.Encode,
-                _ => throw new ArgumentOutOfRangeException(nameof(options.VideoMode))
-            };
-            return options with { VideoMode = mode };
+            return options with { VideoMode = HlsTrackMode.Copy };
         }
 
         internal static ValueTask<HlsVodPlan> ResolveAsync(HlsCueSelection selection, MediaBufferAllocator allocator,
@@ -132,50 +113,75 @@ namespace Mediana.Streaming.Hls
                 options = await preparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
             }
             string? videoReason = VideoRestriction(video, allocator, options);
-            if (ShouldCopy(options.VideoMode, videoReason))
+            (HlsVodPlan? copy, videoReason) = await TryCreateCopyPlanAsync(reader, allocator, options, container,
+                video, audio, videoReason, cue, inspectSize, cancellationToken).ConfigureAwait(false);
+            if (copy is not null)
             {
-                HlsPlanningOptions planning = options.Planning;
-                while (true)
-                {
-                    Mp4AvcSegment[] copies;
-                    try
-                    {
-                        copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
-                            cancellationToken, cue).ConfigureAwait(false);
-                    }
-                    catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported &&
-                        options.VideoMode == HlsTrackMode.Automatic &&
-                        (options.VideoEncoding is not null || options.AvcPreparation is not null))
-                    {
-                        videoReason = error.Message;
-                        break;
-                    }
-                    HlsVodPlan copy = await BuildAsync(copies, null).ConfigureAwait(false);
-                    videoReason = SegmentRestriction(copy, options, inspectSize);
-                    if (videoReason is null) { return copy; }
-                    if (cue is not null || planning != options.Planning ||
-                        !HasInnerKeyFrame(reader, video.StreamIndex, copies, cancellationToken))
-                    {
-                        break;
-                    }
-                    planning = options.Planning with { TargetDuration = new(1, video.TimeBase) };
-                    if (planning == options.Planning) { break; }
-                }
-                if (options.VideoMode == HlsTrackMode.Copy) { throw new NotSupportedException(videoReason); }
+                return copy;
             }
             if (options.AvcPreparation is HlsAvcPreparation encodingPreparation)
             {
                 options = await encodingPreparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
             }
-            HlsVodPlan encoded = await BuildAsync(null, videoReason).ConfigureAwait(false);
+            HlsVodPlan encoded = await BuildRenditionAsync(reader, allocator, options, container, video, audio,
+                null, videoReason, cue, cancellationToken).ConfigureAwait(false);
             if (SegmentRestriction(encoded, options) is string restriction)
             {
                 throw new NotSupportedException(restriction);
             }
             return encoded;
+        }
 
-            ValueTask<HlsVodPlan> BuildAsync(Mp4AvcSegment[]? copies, string? reason) =>
-                BuildRenditionAsync(reader, allocator, options, container, video, audio, copies, reason, cue, cancellationToken);
+        private static async ValueTask<(HlsVodPlan? Plan, string? Reason)> TryCreateCopyPlanAsync(
+            IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, HlsVodOptions options,
+            ContainerSession? container, EncodedStreamInfo video, EncodedStreamInfo? audio, string? videoReason,
+            HlsCueSelection? cue, bool inspectSize, CancellationToken cancellationToken)
+        {
+            if (!ShouldCopy(options.VideoMode, videoReason))
+            {
+                return (null, videoReason);
+            }
+
+            HlsPlanningOptions planning = options.Planning;
+            while (true)
+            {
+                Mp4AvcSegment[] copies;
+                try
+                {
+                    copies = await AvcSegmentPlanner.CreateAsync(reader, video, planning, true, allocator,
+                        cancellationToken, cue).ConfigureAwait(false);
+                }
+                catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported &&
+                    options.VideoMode == HlsTrackMode.Automatic &&
+                    (options.VideoEncoding is not null || options.AvcPreparation is not null))
+                {
+                    return (null, error.Message);
+                }
+
+                HlsVodPlan copy = await BuildRenditionAsync(reader, allocator, options, container, video, audio,
+                    copies, null, cue, cancellationToken).ConfigureAwait(false);
+                videoReason = SegmentRestriction(copy, options, inspectSize);
+                if (videoReason is null)
+                {
+                    return (copy, null);
+                }
+                if (cue is not null || planning != options.Planning ||
+                    !HasInnerKeyFrame(reader, video.StreamIndex, copies, cancellationToken))
+                {
+                    break;
+                }
+                planning = options.Planning with { TargetDuration = new(1, video.TimeBase) };
+                if (planning == options.Planning)
+                {
+                    break;
+                }
+            }
+
+            if (options.VideoMode == HlsTrackMode.Copy)
+            {
+                throw new NotSupportedException(videoReason);
+            }
+            return (null, videoReason);
         }
 
         private static async ValueTask<HlsVodPlan> BuildRenditionAsync(IIndexedPacketTimingReader reader,
@@ -203,28 +209,18 @@ namespace Mediana.Streaming.Hls
                     throw new NotSupportedException("On-demand video encoding requires decoder restart inspection.");
                 }
                 engine.AddVideoDecoder(settings.Decoder);
-                FrameRate peakFrameRate;
-                if (cue is HlsCueSelection selected)
+                using VideoSegmentPlan intervals = VideoSegmentPlanner.Create(reader, video.StreamIndex,
+                    options.Planning.TargetDuration, options.MaximumSegmentDuration, allocator, cancellationToken);
+                if (intervals.Count > options.Planning.MaximumSegments)
                 {
-                    windows = [selected.Window];
-                    peakFrameRate = new(video.TimeBase.Denominator, video.TimeBase.Numerator);
+                    throw new NotSupportedException("The video segment count exceeds the configured limit.");
                 }
-                else
-                {
-                    using VideoSegmentPlan intervals = VideoSegmentPlanner.Create(reader, video.StreamIndex,
-                        options.Planning.TargetDuration, options.MaximumSegmentDuration, allocator, cancellationToken);
-                    if (intervals.Count > options.Planning.MaximumSegments)
-                    {
-                        throw new NotSupportedException("The video segment count exceeds the configured limit.");
-                    }
-                    windows = intervals.Select((range, number) => new HlsVideoWindow(number, range.Start, range.Duration)).ToArray();
-                    peakFrameRate = intervals.PeakFrameRate;
-                }
+                windows = intervals.Select((range, number) => new HlsVideoWindow(number, range.Start, range.Duration)).ToArray();
                 VideoDisplayMatrix matrix = video.DisplayMatrix ??
                     throw new NotSupportedException("Video encoding requires a declared display transform.");
                 if (options.BrowserCompatible)
                 {
-                    settings = HlsBrowserProfile.Fit(settings, matrix, peakFrameRate, allocator);
+                    settings = HlsBrowserProfile.Fit(settings, matrix, intervals.PeakFrameRate, allocator);
                     options = options with { VideoEncoding = settings };
                 }
                 using VideoPreparation prepared = new(settings.InputFormat, matrix, allocator, settings.Preparation);

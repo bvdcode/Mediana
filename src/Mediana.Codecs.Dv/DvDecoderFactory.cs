@@ -26,7 +26,8 @@ namespace Mediana.Codecs.Dv
         {
             ArgumentNullException.ThrowIfNull(allocator);
             Validate(stream);
-            return new DvDecoder(stream, allocator);
+            return new IntraPictureVideoDecoder(stream.StreamIndex,
+                (packet, token) => DvPictureDecoder.Decode(packet, stream, allocator, token));
         }
 
         public IRandomAccessInspector CreateRandomAccessInspector(EncodedStreamInfo stream)

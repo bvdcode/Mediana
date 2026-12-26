@@ -25,13 +25,14 @@ namespace Mediana.Codecs.Aac
             token.ThrowIfCancellationRequested();
             if (final)
             {
-                AudioEncoderStorage.Release(ref input, ref workspace);
+                input.Release(ref workspace);
             }
             using WritableMediaBuffer storage = allocator.Allocate(length);
             encoded[..length].CopyTo(storage.Memory.Span);
             using MediaBuffer buffer = storage.Publish();
-            MediaTimestamp timestamp = new(checked(firstTimestamp!.Value + (packets - 1) * FrameSamples * sampleTicks), Stream.TimeBase);
-            return new(Stream.StreamIndex, buffer, timestamp, timestamp, new(FrameSamples * sampleTicks, Stream.TimeBase));
+            long duration = FrameSamples * input.SampleTicks;
+            MediaTimestamp timestamp = new(checked(input.Origin!.Value + (packets - 1) * duration), Stream.TimeBase);
+            return new(Stream.StreamIndex, buffer, timestamp, timestamp, new(duration, Stream.TimeBase));
         }
     }
 }

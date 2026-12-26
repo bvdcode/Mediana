@@ -21,12 +21,9 @@ namespace Mediana.Codecs.Mp3
         private readonly Mp3FrameHeader header;
         private readonly MediaBufferAllocator allocator;
         private readonly Mp3EncoderOptions options;
-        private readonly long sampleTicks;
         private Mp3EncoderWorkspace? workspace;
-        private AudioFrame? input;
-        private int inputOffset;
+        private PcmEncoderInput input;
         private int buffered;
-        private long? firstTimestamp;
         private long packets;
         private long budgetRemainder;
         private bool completed;
@@ -44,12 +41,12 @@ namespace Mediana.Codecs.Mp3
             this.options = options;
             Stream = stream;
             frameSamples = header.SamplesPerFrame;
-            sampleTicks = stream.TimeBase.Denominator / format.SampleRate;
+            input = new(format, stream.TimeBase);
         }
 
         public EncodedStreamInfo Stream { get; }
         public int PrimingSamples => Mp3AnalysisFilter.DelaySamples + Mp3HybridAnalysis.DelaySamples;
-        public long InputSamplesPerChannel { get; private set; }
+        public long InputSamplesPerChannel => input.AcceptedSamples;
         public int? PaddingSamples => drained ? (InputSamplesPerChannel == 0 ? 0 : checked((int)(packets * frameSamples - InputSamplesPerChannel - PrimingSamples))) : null;
 
         public static Mp3Encoder Create(AudioFormat format, TimeBase clock, MediaBufferAllocator allocator,
@@ -90,26 +87,16 @@ namespace Mediana.Codecs.Mp3
                 {
                     throw new InvalidOperationException("MP3 encoding input is complete.");
                 }
-                if (input is not null || buffered == frameSamples)
+                if (input.HasPending || buffered == frameSamples)
                 {
                     return CodecInputStatus.OutputRequired;
                 }
-                if (frame.Format.SampleRate != format.SampleRate || frame.Format.SampleFormat != format.SampleFormat ||
-                    frame.Format.Layout != format.Layout || !frame.Format.Channels.SequenceEqual(format.Channels) ||
+                if (!input.MatchesFormat(frame.Format) ||
                     frame.SamplesPerChannel > options.MaximumInputSamplesPerChannel || frame.Timestamp is not MediaTimestamp timestamp)
                 {
                     throw new NotSupportedException("MP3 input must keep its configured PCM format, known timestamp and input sample budget.");
                 }
-                long start = timestamp.Rescale(Stream.TimeBase, TimestampRounding.TowardZero).Value;
-                if (new MediaTimestamp(start, Stream.TimeBase) != timestamp ||
-                    (firstTimestamp is long first && start != checked(first + InputSamplesPerChannel * sampleTicks)))
-                {
-                    throw new InvalidDataException("MP3 input timestamps must be sample-exact and contiguous.");
-                }
-                firstTimestamp ??= start;
-                input = frame.Retain();
-                inputOffset = 0;
-                InputSamplesPerChannel = checked(InputSamplesPerChannel + frame.SamplesPerChannel);
+                input.Accept(frame, timestamp, "MP3 input timestamps must be sample-exact and contiguous.");
                 return CodecInputStatus.Accepted;
             }
             catch (Exception error)
@@ -164,12 +151,12 @@ namespace Mediana.Codecs.Mp3
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 faulted = true;
-                AudioEncoderStorage.Release(ref input, ref workspace);
+                input.Release(ref workspace);
                 completed = drained = faulted = false;
-                firstTimestamp = null;
-                InputSamplesPerChannel = packets = 0;
+                input.ResetTiming();
+                packets = 0;
                 budgetRemainder = 0;
-                buffered = inputOffset = 0;
+                buffered = 0;
             }
             finally
             {
@@ -180,7 +167,7 @@ namespace Mediana.Codecs.Mp3
         private void Fault(Exception error)
         {
             faulted = true;
-            AudioEncoderStorage.Release(ref input, ref workspace, error);
+            input.Release(ref workspace, error);
         }
 
         private void EnsureUsable()
@@ -206,7 +193,7 @@ namespace Mediana.Codecs.Mp3
             try
             {
                 disposed = true;
-                AudioEncoderStorage.Release(ref input, ref workspace);
+                input.Release(ref workspace);
             }
             finally
             {

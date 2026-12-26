@@ -83,14 +83,7 @@ namespace Mediana
                     return null;
                 }
                 MediaTracks tracks = MediaTracks.Select(cues.Streams, options);
-                HlsVodOptions settings = PlanOptions(engine, tracks, options) with
-                {
-                    AvcPreparation = new(engine)
-                    {
-                        Encoder = options.VideoEncoder(),
-                        Preparation = options.Preparation()
-                    }
-                };
+                HlsVodOptions settings = PlanOptions(engine, tracks, options);
                 HlsDeferredVodPlan plan = await HlsVodPlanner.CreateDeferredAsync(cues, file.Allocator, settings, token)
                     .ConfigureAwait(false);
                 if (options.MaximumSegmentBytes.HasValue)

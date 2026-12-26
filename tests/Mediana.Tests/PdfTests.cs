@@ -61,6 +61,18 @@ namespace Mediana.Tests
             Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(page));
         }
         [Fact]
+        public async Task ExtendedGraphicsStateLinePropertiesAreApplied()
+        {
+            byte[] input = PdfTestDocument.Create("/Line gs 0 0 m 100 100 l S",
+                resources: "/ExtGState << /Line << /LW 2 /LC 1 /LJ 2 /ML 5 >> >>");
+            using PdfDocument document = await Read(input);
+            using PdfPage page = document.GetPage(1);
+            Assert.Empty(page.UnsupportedFeatures);
+            using PixelBuffer image = PdfRenderer.Render(page, Exact);
+            Assert.Contains(Enumerable.Range(0, image.Width * image.Height),
+                index => image[index % image.Width, index / image.Width] != new Rgba32(255, 255, 255));
+        }
+        [Fact]
         public async Task LimitsCancellationMalformedInputAndBorrowedStreamsAreChecked()
         {
             byte[] data = PdfTestDocument.Create("0 0 m 10 10 l S");

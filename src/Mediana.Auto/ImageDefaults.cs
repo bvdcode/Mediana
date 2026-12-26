@@ -29,6 +29,7 @@ namespace Mediana
 
         internal static PdfRenderOptions PdfRenderOptions { get; } = new()
         {
+            AllowPartialRendering = true,
             MaximumSamples = Array.MaxLength / 4,
             MaximumWorkingBytes = long.MaxValue
         };

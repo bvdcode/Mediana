@@ -16,11 +16,11 @@ namespace Mediana.Codecs.Mp3
         {
             if (drained) { return CodecOutput<MediaPacket>.EndOfStream; }
             BufferInput(token);
-            if (buffered < frameSamples && (!completed || input is not null)) { return CodecOutput<MediaPacket>.InputRequired; }
-            if (firstTimestamp is null || (completed && input is null && packets * frameSamples >= InputSamplesPerChannel + PrimingSamples))
+            if (buffered < frameSamples && (!completed || input.HasPending)) { return CodecOutput<MediaPacket>.InputRequired; }
+            if (input.Origin is null || (completed && !input.HasPending && packets * frameSamples >= InputSamplesPerChannel + PrimingSamples))
             {
                 drained = true;
-                AudioEncoderStorage.Release(ref input, ref workspace);
+                input.Release(ref workspace);
                 return CodecOutput<MediaPacket>.EndOfStream;
             }
             workspace ??= new(allocator, format.Channels.Count, frameSamples);
@@ -33,11 +33,10 @@ namespace Mediana.Codecs.Mp3
 
         private void BufferInput(CancellationToken token)
         {
-            if (input is null) { return; }
+            if (!input.HasPending) { return; }
             workspace ??= new(allocator, format.Channels.Count, frameSamples);
-            int count = Math.Min(frameSamples - buffered, input.SamplesPerChannel - inputOffset);
-            ReadOnlySpan<float> source = MemoryMarshal.Cast<byte, float>(input.GetPlane(0).Span)
-                .Slice(inputOffset * format.Channels.Count, count * format.Channels.Count);
+            int count = Math.Min(frameSamples - buffered, input.RemainingSamples);
+            ReadOnlySpan<float> source = MemoryMarshal.Cast<byte, float>(input.GetSamples(count));
             foreach (float value in source)
             {
                 if (!float.IsFinite(value)) { throw new InvalidDataException("MP3 encoding requires finite PCM samples."); }
@@ -45,12 +44,7 @@ namespace Mediana.Codecs.Mp3
             token.ThrowIfCancellationRequested();
             source.CopyTo(workspace.Pcm[(buffered * format.Channels.Count)..]);
             buffered += count;
-            inputOffset += count;
-            if (inputOffset == input.SamplesPerChannel)
-            {
-                input.Dispose();
-                input = null;
-            }
+            input.Consume(count);
         }
 
         private MediaPacket Encode(CancellationToken token)
@@ -82,8 +76,9 @@ namespace Mediana.Codecs.Mp3
             if (length > header.FrameBytes) { storage.Memory.Span[2] |= 2; }
             WriteFrame(storage.Memory.Span, granules[..count], current.Quantized);
             using MediaBuffer buffer = storage.Publish();
-            MediaTimestamp time = new(checked(firstTimestamp!.Value + (packets * frameSamples - PrimingSamples) * sampleTicks), Stream.TimeBase);
-            bool final = completed && input is null && (packets + 1) * frameSamples >= InputSamplesPerChannel + PrimingSamples;
+            long sampleTicks = input.SampleTicks;
+            MediaTimestamp time = new(checked(input.Origin!.Value + (packets * frameSamples - PrimingSamples) * sampleTicks), Stream.TimeBase);
+            bool final = completed && !input.HasPending && (packets + 1) * frameSamples >= InputSamplesPerChannel + PrimingSamples;
             int padding = final ? checked((int)((packets + 1) * frameSamples - InputSamplesPerChannel - PrimingSamples)) : 0;
             if (packets != 0 && !final) { return new(Stream.StreamIndex, buffer, time, time, new(frameSamples * sampleTicks, Stream.TimeBase)); }
             using MediaPacketSideData trim = new AudioPacketTrim(packets == 0 ? PrimingSamples : 0, padding).CreateSideData(allocator);

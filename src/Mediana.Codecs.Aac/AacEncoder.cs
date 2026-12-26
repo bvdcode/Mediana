@@ -22,15 +22,12 @@ namespace Mediana.Codecs.Aac
         private readonly AacConfiguration configuration;
         private readonly MediaBufferAllocator allocator;
         private readonly AacEncoderOptions options;
-        private readonly long sampleTicks;
         private AacEncoderWorkspace? workspace;
-        private AudioFrame? input;
-        private int inputOffset;
+        private PcmEncoderInput input;
         private int buffered;
         private AacWindowSelector windowSelector;
         private bool currentAnalyzed;
         private bool currentTransient;
-        private long? firstTimestamp;
         private long packets;
         private long budgetRemainder;
         private readonly long initialBudgetRemainder;
@@ -48,7 +45,7 @@ namespace Mediana.Codecs.Aac
             this.allocator = allocator;
             this.options = options;
             Stream = stream;
-            sampleTicks = stream.TimeBase.Denominator / format.SampleRate;
+            input = new(format, stream.TimeBase);
             initialBudgetRemainder = (long)((Int128)frameOffset * options.BitRate * FrameSamples % format.SampleRate);
             budgetRemainder = initialBudgetRemainder;
         }
@@ -57,7 +54,7 @@ namespace Mediana.Codecs.Aac
         /// <summary>Upper bound for one raw AAC access unit, including the fractional bit budget carried between frames.</summary>
         public int MaximumPacketBytes => (int)(((long)options.BitRate * FrameSamples + format.SampleRate - 1) / format.SampleRate / 8);
         public int PrimingSamples => FrameSamples;
-        public long InputSamplesPerChannel { get; private set; }
+        public long InputSamplesPerChannel => input.AcceptedSamples;
         public int? PaddingSamples => drained ? (int)((FrameSamples - InputSamplesPerChannel % FrameSamples) % FrameSamples) : null;
 
         public static AacEncoder Create(AudioFormat format, TimeBase clock, MediaBufferAllocator allocator,
@@ -103,26 +100,16 @@ namespace Mediana.Codecs.Aac
                 {
                     throw new InvalidOperationException("AAC encoding input is complete.");
                 }
-                if (input is not null || buffered == 2 * FrameSamples)
+                if (input.HasPending || buffered == 2 * FrameSamples)
                 {
                     return CodecInputStatus.OutputRequired;
                 }
-                if (frame.Format.SampleRate != format.SampleRate || frame.Format.SampleFormat != format.SampleFormat ||
-                    frame.Format.Layout != format.Layout || !frame.Format.Channels.SequenceEqual(format.Channels) ||
+                if (!input.MatchesFormat(frame.Format) ||
                     frame.SamplesPerChannel > options.MaximumInputSamplesPerChannel || frame.Timestamp is not MediaTimestamp timestamp)
                 {
                     throw new NotSupportedException("AAC input must keep its configured PCM format, known timestamp and input sample budget.");
                 }
-                long start = timestamp.Rescale(Stream.TimeBase, TimestampRounding.TowardZero).Value;
-                if (new MediaTimestamp(start, Stream.TimeBase) != timestamp ||
-                    (firstTimestamp is long first && start != checked(first + InputSamplesPerChannel * sampleTicks)))
-                {
-                    throw new InvalidDataException("AAC input timestamps must be sample-exact and contiguous.");
-                }
-                firstTimestamp ??= start;
-                input = frame.Retain();
-                inputOffset = 0;
-                InputSamplesPerChannel = checked(InputSamplesPerChannel + frame.SamplesPerChannel);
+                input.Accept(frame, timestamp, "AAC input timestamps must be sample-exact and contiguous.");
                 return CodecInputStatus.Accepted;
             }
             catch (Exception error)
@@ -177,12 +164,12 @@ namespace Mediana.Codecs.Aac
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 faulted = true;
-                AudioEncoderStorage.Release(ref input, ref workspace);
+                input.Release(ref workspace);
                 completed = drained = faulted = false;
-                firstTimestamp = null;
-                InputSamplesPerChannel = packets = 0;
+                input.ResetTiming();
+                packets = 0;
                 budgetRemainder = initialBudgetRemainder;
-                buffered = inputOffset = 0;
+                buffered = 0;
                 windowSelector = default;
                 currentAnalyzed = currentTransient = false;
             }
@@ -195,7 +182,7 @@ namespace Mediana.Codecs.Aac
         private void Fault(Exception error)
         {
             faulted = true;
-            AudioEncoderStorage.Release(ref input, ref workspace, error);
+            input.Release(ref workspace, error);
         }
 
         private void EnsureUsable()
@@ -221,7 +208,7 @@ namespace Mediana.Codecs.Aac
             try
             {
                 disposed = true;
-                AudioEncoderStorage.Release(ref input, ref workspace);
+                input.Release(ref workspace);
             }
             finally
             {
