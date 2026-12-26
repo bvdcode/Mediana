@@ -131,83 +131,122 @@ namespace Mediana.Containers.MpegTs
                 EnsureWritable();
                 ArgumentNullException.ThrowIfNull(packet);
                 cancellationToken.ThrowIfCancellationRequested();
-                MpegTsTrack track = tracks.FirstOrDefault(candidate => candidate.StreamIndex == packet.StreamIndex)
-                    ?? throw new ArgumentException("The packet stream is not configured in this TS program.", nameof(packet));
-                if (finishedTracks.Contains(packet.StreamIndex))
-                {
-                    throw new InvalidOperationException("The track has already written its final segment packet.");
-                }
-                if (packet.Data.Length > options.MaximumPacketBytes)
-                {
-                    throw new NotSupportedException("The input packet exceeds the TS byte limit.");
-                }
-                long pts = Timestamp(packet.PresentationTime);
-                long dts = Timestamp(packet.DecodeTime);
-                if (pts < dts || dts < PcrLead || track.LastDecodeTime >= dts || lastDecodeTime > dts ||
-                    (lastDecodeTime.HasValue && dts - lastDecodeTime.Value > maximumGap))
-                {
-                    throw new InvalidDataException("TS packets require ordered decode times, PTS >= DTS and a sufficient timeline offset without excessive gaps.");
-                }
+                MpegTsTrack track = FindTrack(packet);
+                (long pts, long dts) = ValidatePacket(track, packet);
                 using MediaBuffer framed = track.Frame(packet, allocator, options.MaximumPacketBytes, out bool idr);
-                if (track.Type == 0x1B && !track.LastDecodeTime.HasValue && !idr)
-                {
-                    throw new InvalidDataException("Each AVC track must start with an IDR access unit.");
-                }
-                if (segmentPending && (track != clockTrack || (track.Type == 0x1B && !idr)))
-                {
-                    throw new InvalidDataException("A new TS segment must start with the program's clock track and, for AVC, an IDR access unit.");
-                }
-                long clock = dts - PcrLead;
-                if (!lastTables.HasValue || segmentPending)
-                {
-                    await WriteTablesAsync(clock, cancellationToken).ConfigureAwait(false);
-                }
-                if (!lastPcr.HasValue && track != clockTrack)
-                {
-                    await WriteClockAsync(clock, cancellationToken).ConfigureAwait(false);
-                }
-                while (lastPcr.HasValue && clock - lastPcr.Value > PcrInterval)
-                {
-                    await WriteClockAsync(lastPcr.Value + PcrInterval, cancellationToken).ConfigureAwait(false);
-                }
-                if (!segmentPending && ((lastTables.HasValue && clock - lastTables.Value >= TableInterval) || idr))
-                {
-                    await WriteTablesAsync(clock, cancellationToken).ConfigureAwait(false);
-                }
-                long? pcr = track == clockTrack && (!lastPcr.HasValue || clock > lastPcr.Value) ? clock : null;
-                bool randomAccess = idr && (track != clockTrack || pcr.HasValue);
-                bool discontinuity = initialDiscontinuity && !track.LastDecodeTime.HasValue && (track != clockTrack || !lastPcr.HasValue);
-                int headerLength = MpegTsPes.Write(scratch.Memory.Span[MpegTsPacket.Size..], track.PesStreamId,
-                    framed.Memory.Length, pts, dts, track.Type == 0x1B);
-                int offset = 0;
-                int total = checked(headerLength + framed.Memory.Length);
-                int packetsRemaining = finalTrackPacket
-                    ? AlignedPacketCount(total, MpegTsPacket.MinimumAdaptationBytes(pcr, randomAccess, discontinuity), track.Counter) : 0;
-                while (offset < total)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    track.Counter = (track.Counter + 1) & 15;
-                    int payloadLimit = finalTrackPacket ? total - offset - (--packetsRemaining) : MpegTsPacket.PayloadSize;
-                    int count = FillPesPacket(track, framed.Memory.Span, headerLength, offset, pcr, randomAccess, discontinuity, payloadLimit);
-                    await WriteScratchAsync(cancellationToken).ConfigureAwait(false);
-                    if (pcr.HasValue)
-                    {
-                        lastPcr = pcr.Value;
-                    }
-                    pcr = null;
-                    randomAccess = false;
-                    discontinuity = false;
-                    offset += count;
-                }
-                if (finalTrackPacket) { finishedTracks.Add(track.StreamIndex); }
-                track.LastDecodeTime = dts;
-                lastDecodeTime = dts;
-                segmentPending = false;
+                ValidateTrackBoundary(track, idr);
+                await WritePesAsync(track, framed, pts, dts, idr, finalTrackPacket, cancellationToken).ConfigureAwait(false);
                 success = true;
             }
             finally
             {
                 FinishOperation(success);
+            }
+        }
+
+        private MpegTsTrack FindTrack(MediaPacket packet)
+        {
+            MpegTsTrack track = tracks.FirstOrDefault(candidate => candidate.StreamIndex == packet.StreamIndex)
+                ?? throw new ArgumentException("The packet stream is not configured in this TS program.", nameof(packet));
+            if (finishedTracks.Contains(packet.StreamIndex))
+            {
+                throw new InvalidOperationException("The track has already written its final segment packet.");
+            }
+            return track;
+        }
+
+        private (long Presentation, long Decode) ValidatePacket(MpegTsTrack track, MediaPacket packet)
+        {
+            if (packet.Data.Length > options.MaximumPacketBytes)
+            {
+                throw new NotSupportedException("The input packet exceeds the TS byte limit.");
+            }
+            long presentation = Timestamp(packet.PresentationTime);
+            long decode = Timestamp(packet.DecodeTime);
+            if (presentation < decode || decode < PcrLead || track.LastDecodeTime >= decode || lastDecodeTime > decode ||
+                (lastDecodeTime.HasValue && decode - lastDecodeTime.Value > maximumGap))
+            {
+                throw new InvalidDataException("TS packets require ordered decode times, PTS >= DTS and a sufficient timeline offset without excessive gaps.");
+            }
+            return (presentation, decode);
+        }
+
+        private void ValidateTrackBoundary(MpegTsTrack track, bool idr)
+        {
+            if (track.Type == 0x1B && !track.LastDecodeTime.HasValue && !idr)
+            {
+                throw new InvalidDataException("Each AVC track must start with an IDR access unit.");
+            }
+            if (segmentPending && (track != clockTrack || (track.Type == 0x1B && !idr)))
+            {
+                throw new InvalidDataException("A new TS segment must start with the program's clock track and, for AVC, an IDR access unit.");
+            }
+        }
+
+        private async ValueTask WritePesAsync(MpegTsTrack track, MediaBuffer framed, long pts, long dts, bool idr,
+            bool finalTrackPacket, CancellationToken cancellationToken)
+        {
+            long clock = dts - PcrLead;
+            await PrepareClockAsync(track, clock, idr, cancellationToken).ConfigureAwait(false);
+            long? pcr = track == clockTrack && (!lastPcr.HasValue || clock > lastPcr.Value) ? clock : null;
+            bool randomAccess = idr && (track != clockTrack || pcr.HasValue);
+            bool discontinuity = initialDiscontinuity && !track.LastDecodeTime.HasValue && (track != clockTrack || !lastPcr.HasValue);
+            int headerLength = MpegTsPes.Write(scratch.Memory.Span[MpegTsPacket.Size..], track.PesStreamId,
+                framed.Memory.Length, pts, dts, track.Type == 0x1B);
+            await WritePesPacketsAsync(track, framed, headerLength, pcr, randomAccess, discontinuity,
+                finalTrackPacket, cancellationToken).ConfigureAwait(false);
+            if (finalTrackPacket)
+            {
+                finishedTracks.Add(track.StreamIndex);
+            }
+            track.LastDecodeTime = dts;
+            lastDecodeTime = dts;
+            segmentPending = false;
+        }
+
+        private async ValueTask PrepareClockAsync(MpegTsTrack track, long clock, bool idr, CancellationToken cancellationToken)
+        {
+            if (!lastTables.HasValue || segmentPending)
+            {
+                await WriteTablesAsync(clock, cancellationToken).ConfigureAwait(false);
+            }
+            if (!lastPcr.HasValue && track != clockTrack)
+            {
+                await WriteClockAsync(clock, cancellationToken).ConfigureAwait(false);
+            }
+            while (lastPcr.HasValue && clock - lastPcr.Value > PcrInterval)
+            {
+                await WriteClockAsync(lastPcr.Value + PcrInterval, cancellationToken).ConfigureAwait(false);
+            }
+            if (!segmentPending && ((lastTables.HasValue && clock - lastTables.Value >= TableInterval) || idr))
+            {
+                await WriteTablesAsync(clock, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask WritePesPacketsAsync(MpegTsTrack track, MediaBuffer framed, int headerLength,
+            long? pcr, bool randomAccess, bool discontinuity, bool finalTrackPacket, CancellationToken cancellationToken)
+        {
+            int offset = 0;
+            int total = checked(headerLength + framed.Memory.Length);
+            int packetsRemaining = finalTrackPacket
+                ? AlignedPacketCount(total, MpegTsPacket.MinimumAdaptationBytes(pcr, randomAccess, discontinuity), track.Counter) : 0;
+            while (offset < total)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                track.Counter = (track.Counter + 1) & 15;
+                int payloadLimit = finalTrackPacket ? total - offset - (--packetsRemaining) : MpegTsPacket.PayloadSize;
+                int count = FillPesPacket(track, framed.Memory.Span, headerLength, offset, pcr,
+                    randomAccess, discontinuity, payloadLimit);
+                await WriteScratchAsync(cancellationToken).ConfigureAwait(false);
+                if (pcr.HasValue)
+                {
+                    lastPcr = pcr.Value;
+                }
+                pcr = null;
+                randomAccess = false;
+                discontinuity = false;
+                offset += count;
             }
         }
 
