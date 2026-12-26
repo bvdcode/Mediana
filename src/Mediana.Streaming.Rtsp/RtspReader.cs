@@ -226,11 +226,11 @@ namespace Mediana.Streaming.Rtsp
             {
                 return false;
             }
-            if (record.Response is RtspMessage response)
+            if (await TryHandleControlRecordAsync(record, cancellationToken).ConfigureAwait(false))
             {
-                await controller.HandleResponseAsync(response, cancellationToken).ConfigureAwait(false);
+                return true;
             }
-            else if (interleaved[record.Channel] is RtspTrack track)
+            if (interleaved[record.Channel] is RtspTrack track)
             {
                 bool control = record.Channel == track.ControlChannel;
                 Memory<byte> payload = record.Payload;
@@ -284,9 +284,9 @@ namespace Mediana.Streaming.Rtsp
                 {
                     return false;
                 }
-                if (received.Response is RtspMessage response)
+                if (await TryHandleControlRecordAsync(received, cancellationToken).ConfigureAwait(false))
                 {
-                    await controller.HandleResponseAsync(response, cancellationToken).ConfigureAwait(false);
+                    return true;
                 }
                 return true;
             }
@@ -298,6 +298,16 @@ namespace Mediana.Streaming.Rtsp
             int bytes = await ((Task<int>)completed).ConfigureAwait(false);
             Accept(input.Track, input.IsControl, input.Take(bytes));
             await input.Track.SendTransportFeedbackAsync(canonicalName, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        private async ValueTask<bool> TryHandleControlRecordAsync(RtspRecord record, CancellationToken cancellationToken)
+        {
+            if (record.Response is not RtspMessage response)
+            {
+                return false;
+            }
+            await controller.HandleResponseAsync(response, cancellationToken).ConfigureAwait(false);
             return true;
         }
 
