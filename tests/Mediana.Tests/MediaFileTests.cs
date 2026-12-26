@@ -47,6 +47,23 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task AutomaticPdfPreviewKeepsSupportedContentWhenAFeatureIsOmitted()
+        {
+            byte[] inputBytes = PdfTestDocument.Create("/RelativeColorimetric ri 0 0 10 10 re f");
+            List<string> warnings = [];
+            using MemoryStream input = new(inputBytes);
+            using MemoryStream output = new();
+            VisualExportResult result = await MediaFile.ExtractFrameAsync(input, output, options: new()
+            {
+                MaximumWidth = 32,
+                WarningHandler = warnings.Add
+            });
+            Assert.Equal(32, result.Width);
+            Assert.Contains(warnings, warning => warning.Contains("Unsupported PDF feature omitted", StringComparison.Ordinal));
+            Assert.NotEmpty(output.ToArray());
+        }
+
+        [Fact]
         public async Task ForwardOnlyInputIsConsumedOnceAndRemainsOpen()
         {
             using MemoryStream bytes = new(await Mp4TestData.ReadAsync("avc-aac-on-demand.mp4"));

@@ -59,6 +59,13 @@ namespace Mediana.Documents.Pdf
             {
                 options.WarningHandler?.Invoke(warning);
             }
+            if (options.AllowPartialRendering)
+            {
+                foreach (string feature in page.UnsupportedFeatures)
+                {
+                    options.WarningHandler?.Invoke("Unsupported PDF feature omitted: " + feature);
+                }
+            }
             (int width, int height, double scale) = plan;
             int samples = options.Supersampling;
             allocator ??= new MediaBufferAllocator(options.MaximumWorkingBytes);
