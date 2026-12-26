@@ -129,19 +129,7 @@ namespace Mediana.Codecs.H264
                 MediaTimestamp timestamp = ValidateFrame(input);
                 long durationTicks = DurationTicks(input.Duration!.Value);
                 MediaTimestamp endTime = new(checked(timestamp.Value + durationTicks), Stream.TimeBase);
-                if (options.TemporalQuantization)
-                {
-                    temporalQuantization ??= new(sequence.WidthInMbs, sequence.HeightInMapUnits, allocator);
-                    temporalQuantization.Add(input, cancellationToken);
-                    if (temporalQuantization.Count == H264TemporalQuantization.Capacity)
-                    {
-                        EncodePrepared(temporalQuantization, cancellationToken);
-                    }
-                }
-                else
-                {
-                    SubmitPicture(input, timestamp, durationTicks, RequiresKeyFrame(timestamp), options.Quantizer, [], cancellationToken);
-                }
+                SubmitInput(input, timestamp, durationTicks, cancellationToken);
                 previousTimestamp = timestamp;
                 previousEnd = endTime;
                 return CodecInputStatus.Accepted;
@@ -154,6 +142,22 @@ namespace Mediana.Codecs.H264
             finally
             {
                 Volatile.Write(ref busy, 0);
+            }
+        }
+
+        private void SubmitInput(VideoFrame input, MediaTimestamp timestamp, long durationTicks, CancellationToken cancellationToken)
+        {
+            if (!options.TemporalQuantization)
+            {
+                SubmitPicture(input, timestamp, durationTicks, RequiresKeyFrame(timestamp), options.Quantizer, [], cancellationToken);
+                return;
+            }
+
+            temporalQuantization ??= new(sequence.WidthInMbs, sequence.HeightInMapUnits, allocator);
+            temporalQuantization.Add(input, cancellationToken);
+            if (temporalQuantization.Count == H264TemporalQuantization.Capacity)
+            {
+                EncodePrepared(temporalQuantization, cancellationToken);
             }
         }
 
