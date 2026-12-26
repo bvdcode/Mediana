@@ -10,7 +10,6 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
-using Mediana.Formats.Audio;
 using Mediana.IO;
 using Mediana.Processing;
 
@@ -79,7 +78,8 @@ namespace Mediana.Streaming.Hls
             {
                 throw new ArgumentException("Deferred copy requires the indexed video stream.", nameof(options));
             }
-            if (VideoRestriction(index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex), allocator, options) is string reason)
+            HlsTrackCompatibility compatibility = new(allocator, options);
+            if (compatibility.Video(index.Streams.Single(s => s.StreamIndex == index.VideoStreamIndex)) is string reason)
             {
                 throw new CueIndexUnavailableException(reason);
             }
@@ -112,7 +112,8 @@ namespace Mediana.Streaming.Hls
             {
                 options = await preparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
             }
-            string? videoReason = VideoRestriction(video, allocator, options);
+            HlsTrackCompatibility compatibility = new(allocator, options);
+            string? videoReason = compatibility.Video(video);
             (HlsVodPlan? copy, videoReason) = await TryCreateCopyPlanAsync(reader, allocator, options, container,
                 video, audio, videoReason, cue, inspectSize, cancellationToken).ConfigureAwait(false);
             if (copy is not null)
@@ -314,93 +315,13 @@ namespace Mediana.Streaming.Hls
             }
         }
 
-        private static string? VideoRestriction(EncodedStreamInfo video, MediaBufferAllocator allocator, HlsVodOptions options)
-        {
-            if (video.DisplayMatrix is VideoDisplayMatrix matrix && matrix != VideoDisplayMatrix.Identity)
-            {
-                return "MPEG-TS copy cannot apply the video display transform.";
-            }
-            if (options.BrowserCompatible && !HlsBrowserProfile.CanCopyVideo(video))
-            {
-                return "The video requires conversion to the browser AVC profile.";
-            }
-            VideoPreparationOptions? settings = options.VideoEncoding?.Preparation ?? options.AvcPreparation?.Preparation;
-            VideoFormat? format = options.VideoEncoding?.InputFormat ?? video.VideoFormat;
-            if (settings?.SourceColorInterpretation is not null)
-            {
-                return "The requested color interpretation requires encoding.";
-            }
-            if (RequiresVideoPreparation(settings, format))
-            {
-                return "The requested video preparation requires encoding.";
-            }
-            return MpegTsWriter.GetUnsupportedReason(video, allocator, options.Transport);
-        }
-
-        private static bool RequiresVideoPreparation(VideoPreparationOptions? settings, VideoFormat? format)
-        {
-            if (settings is null || format is null)
-            {
-                return false;
-            }
-            if (!settings.FitsDimensions(format, VideoDisplayMatrix.Identity))
-            {
-                return true;
-            }
-            if (settings.FitEvenDimensions && ((format.Width | format.Height) & 1) != 0)
-            {
-                return true;
-            }
-            if (settings.InterlacedField.HasValue && format.ScanMode != VideoScanMode.Progressive)
-            {
-                return true;
-            }
-            return settings.OutputPixelFormat is VideoPixelFormat pixel && pixel != format.PixelFormat;
-        }
-
         private static bool NeedsPreparation(IReadOnlyList<EncodedStreamInfo> streams, MediaBufferAllocator allocator,
             HlsVodOptions options, bool declarationsOnly) =>
             options.AacPreparation is not null && !ShouldCopy(options.AudioMode,
-                AudioRestriction(SelectAudio(streams, options)!, allocator, options, declarationsOnly));
+                new HlsTrackCompatibility(allocator, options).Audio(SelectAudio(streams, options)!, declarationsOnly));
 
         private static HlsVodOptions Prepared(HlsVodOptions options, HlsAacEncoding encoding) =>
             options with { AacPreparation = null, AudioEncoding = encoding, RequireAac = true };
-
-        private static string? AudioRestriction(EncodedStreamInfo audio, MediaBufferAllocator allocator, HlsVodOptions options,
-            bool declarationsOnly)
-        {
-            if (options.BrowserCompatible && !HlsBrowserProfile.CanCopyAudio(audio))
-            {
-                return "The browser profile requires mono or stereo AAC-LC.";
-            }
-            if ((options.RequireAac || options.AacPreparation is { PreserveCompatibleAudio: false }) && audio.CodecId != AacConfiguration.CodecId)
-            {
-                return "The rendition requires AAC.";
-            }
-            if (RequiresAudioPreparation(options.AudioEncoding))
-            {
-                return "The requested audio preparation requires encoding.";
-            }
-            if (declarationsOnly && audio.Configuration.IsEmpty &&
-                audio.CodecId is AacConfiguration.CodecId or Mp2FrameHeader.CodecId or Mp3FrameHeader.CodecId)
-            {
-                return null;
-            }
-            return MpegTsWriter.GetUnsupportedReason(audio, allocator, options.Transport);
-        }
-
-        private static bool RequiresAudioPreparation(HlsAacEncoding? settings)
-        {
-            if (settings is null)
-            {
-                return false;
-            }
-            if (settings.FillGapsWithSilence)
-            {
-                return true;
-            }
-            return settings.Channels is int channels && channels != settings.InputFormat.Channels.Count;
-        }
 
         internal static EncodedStreamInfo? SelectAudio(IReadOnlyList<EncodedStreamInfo> streams, HlsVodOptions options)
         {
@@ -416,7 +337,7 @@ namespace Mediana.Streaming.Hls
         internal static HlsAacEncoding? ResolveAudio(EncodedStreamInfo? audio, MediaBufferAllocator allocator,
             HlsVodOptions options, out string? reason, bool declarationsOnly = false)
         {
-            reason = audio is null ? null : AudioRestriction(audio, allocator, options, declarationsOnly);
+            reason = audio is null ? null : new HlsTrackCompatibility(allocator, options).Audio(audio, declarationsOnly);
             if (audio is null || ShouldCopy(options.AudioMode, reason)) { return null; }
             return options.AudioEncoding ?? throw new NotSupportedException($"Supply audio encoding settings. {reason}");
         }
