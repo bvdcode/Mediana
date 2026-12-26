@@ -38,22 +38,38 @@ namespace Mediana
         private static MediaEngine CreateProbe(Action<string>? warning)
         {
             MediaCatalog catalog = new(warning, probeMovieTimeline: true);
-            return catalog.AddMetadata(catalog.AddVisuals(catalog.AddContainers(new()))).Build();
+            MediaEngineBuilder builder = new();
+            catalog.AddContainers(builder);
+            catalog.AddVisuals(builder);
+            catalog.AddMetadata(builder);
+            return builder.Build();
         }
 
         private static MediaEngine CreatePreview(Action<string>? warning)
         {
             MediaCatalog catalog = new(warning, Mp4TimestampMode.LinearMovie);
-            return catalog.AddVisuals(catalog.AddVideoDecoders(catalog.AddContainers(new()))).Build();
+            MediaEngineBuilder builder = new();
+            catalog.AddContainers(builder);
+            catalog.AddVideoDecoders(builder);
+            catalog.AddVisuals(builder);
+            return builder.Build();
         }
 
         private static MediaEngine CreateStreaming(Action<string>? warning)
         {
             MediaCatalog catalog = new(warning, Mp4TimestampMode.LinearMovie);
-            return catalog.AddContainers(catalog.CreateDecoderBuilder()).Build();
+            MediaEngineBuilder builder = catalog.CreateDecoderBuilder();
+            catalog.AddContainers(builder);
+            return builder.Build();
         }
 
-        internal MediaEngineBuilder CreateDecoderBuilder() => AddVideoDecoders(AddAudioDecoders(new()));
+        internal MediaEngineBuilder CreateDecoderBuilder()
+        {
+            MediaEngineBuilder builder = new();
+            AddAudioDecoders(builder);
+            AddVideoDecoders(builder);
+            return builder;
+        }
 
         [CatalogProvider]
         private Mp4ReaderFactory Mp4 => new(new Mp4ReadOptions

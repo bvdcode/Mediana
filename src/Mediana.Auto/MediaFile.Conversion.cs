@@ -34,7 +34,9 @@ namespace Mediana
             MediaConversionOptions options, CancellationToken token)
         {
             MediaCatalog catalog = new(options.WarningHandler, Mp4TimestampMode.LinearMovie);
-            MediaEngineBuilder builder = catalog.AddAudioDecoders(catalog.AddContainers(new()));
+            MediaEngineBuilder builder = new();
+            catalog.AddContainers(builder);
+            catalog.AddAudioDecoders(builder);
             MediaOutputProfile? output = null;
             if (options.Format != MediaOutputFormat.Wave)
             {

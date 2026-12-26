@@ -190,44 +190,9 @@ namespace Mediana.Streaming.Hls
             CancellationToken cancellationToken)
         {
             MediaEngineBuilder engine = new();
-            HlsVideoWindow[] windows;
-            EncodedStreamInfo outputVideo;
-            if (copies is not null)
-            {
-                windows = cue is null
-                    ? copies.Select(item => new HlsVideoWindow(item.Number, item.PresentationStart, item.Duration)).ToArray()
-                    : [cue.Window];
-                outputVideo = video;
-            }
-            else
-            {
-                HlsAvcEncoding settings = options.VideoEncoding ?? throw new NotSupportedException(
-                    $"Supply video encoding settings. {videoReason}");
-                if (settings.Decoder.GetUnsupportedReason(video) is string reason) { throw new NotSupportedException(reason); }
-                if (settings.Decoder is not IRandomAccessDecoderFactory)
-                {
-                    throw new NotSupportedException("On-demand video encoding requires decoder restart inspection.");
-                }
-                engine.AddVideoDecoder(settings.Decoder);
-                using VideoSegmentPlan intervals = VideoSegmentPlanner.Create(reader, video.StreamIndex,
-                    options.Planning.TargetDuration, options.MaximumSegmentDuration, allocator, cancellationToken);
-                if (intervals.Count > options.Planning.MaximumSegments)
-                {
-                    throw new NotSupportedException("The video segment count exceeds the configured limit.");
-                }
-                windows = intervals.Select((range, number) => new HlsVideoWindow(number, range.Start, range.Duration)).ToArray();
-                VideoDisplayMatrix matrix = video.DisplayMatrix ??
-                    throw new NotSupportedException("Video encoding requires a declared display transform.");
-                if (options.BrowserCompatible)
-                {
-                    settings = HlsBrowserProfile.Fit(settings, matrix, intervals.PeakFrameRate, allocator);
-                    options = options with { VideoEncoding = settings };
-                }
-                using VideoPreparation prepared = new(settings.InputFormat, matrix, allocator, settings.Preparation);
-                using H264Encoder encoder = H264Encoder.Create(prepared.OutputFormat, windows[0].Start.TimeBase, allocator, settings.Encoder);
-                outputVideo = encoder.Stream;
-                RequireTransport(outputVideo, allocator, options);
-            }
+            (HlsVideoWindow[] windows, EncodedStreamInfo outputVideo, HlsVodOptions preparedOptions) = PrepareVideo(
+                reader, allocator, options, video, copies, videoReason, cue, engine, cancellationToken);
+            options = preparedOptions;
 
             HlsEncodedAudioTrack? encodedAudio = null;
             EncodedStreamInfo? outputAudio = audio;
@@ -243,6 +208,53 @@ namespace Mediana.Streaming.Hls
                 encodedAudio is null ? audio : null, encodedAudio, cancellationToken, cue).ConfigureAwait(false);
             return new(reader, allocator, engine.Build(), options, segments, outputVideo, outputAudio, encodedAudio,
                 videoReason, audioReason, container);
+        }
+
+        private static (HlsVideoWindow[] Windows, EncodedStreamInfo Output, HlsVodOptions Options) PrepareVideo(
+            IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, HlsVodOptions options,
+            EncodedStreamInfo video, Mp4AvcSegment[]? copies, string? videoReason, HlsCueSelection? cue,
+            MediaEngineBuilder engine, CancellationToken cancellationToken)
+        {
+            if (copies is not null)
+            {
+                HlsVideoWindow[] copyWindows = cue is null
+                    ? copies.Select(item => new HlsVideoWindow(item.Number, item.PresentationStart, item.Duration)).ToArray()
+                    : [cue.Window];
+                return (copyWindows, video, options);
+            }
+
+            HlsAvcEncoding settings = options.VideoEncoding ?? throw new NotSupportedException(
+                $"Supply video encoding settings. {videoReason}");
+            if (settings.Decoder.GetUnsupportedReason(video) is string reason)
+            {
+                throw new NotSupportedException(reason);
+            }
+            if (settings.Decoder is not IRandomAccessDecoderFactory)
+            {
+                throw new NotSupportedException("On-demand video encoding requires decoder restart inspection.");
+            }
+            engine.AddVideoDecoder(settings.Decoder);
+            using VideoSegmentPlan intervals = VideoSegmentPlanner.Create(reader, video.StreamIndex,
+                options.Planning.TargetDuration, options.MaximumSegmentDuration, allocator, cancellationToken);
+            if (intervals.Count > options.Planning.MaximumSegments)
+            {
+                throw new NotSupportedException("The video segment count exceeds the configured limit.");
+            }
+
+            HlsVideoWindow[] windows = intervals
+                .Select((range, number) => new HlsVideoWindow(number, range.Start, range.Duration)).ToArray();
+            VideoDisplayMatrix matrix = video.DisplayMatrix ??
+                throw new NotSupportedException("Video encoding requires a declared display transform.");
+            if (options.BrowserCompatible)
+            {
+                settings = HlsBrowserProfile.Fit(settings, matrix, intervals.PeakFrameRate, allocator);
+                options = options with { VideoEncoding = settings };
+            }
+            using VideoPreparation prepared = new(settings.InputFormat, matrix, allocator, settings.Preparation);
+            using H264Encoder encoder = H264Encoder.Create(prepared.OutputFormat, windows[0].Start.TimeBase, allocator, settings.Encoder);
+            EncodedStreamInfo output = encoder.Stream;
+            RequireTransport(output, allocator, options);
+            return (windows, output, options);
         }
 
         private static bool HasInnerKeyFrame(IIndexedPacketTimingReader reader, int stream, Mp4AvcSegment[] groups,
@@ -263,21 +275,35 @@ namespace Mediana.Streaming.Hls
             if (options.MaximumSegmentDuration is null && options.Transport.MaximumOutputBytes is null) { return null; }
             foreach (HlsVodSegment segment in plan.Segments)
             {
-                if (options.MaximumSegmentDuration is MediaDuration maximum)
+                if (ExceedsMaximumDuration(segment, options.MaximumSegmentDuration))
                 {
-                    MediaTimestamp limit = new(maximum.Value, maximum.TimeBase);
-                    if (new MediaTimestamp(segment.Duration.Value, segment.Duration.TimeBase).CompareTo(limit) > 0 ||
-                        new MediaTimestamp(segment.Video.Duration.Value, segment.Video.Duration.TimeBase).CompareTo(limit) > 0)
-                    {
-                        return $"Segment {segment.Number} exceeds the maximum segment duration.";
-                    }
+                    return $"Segment {segment.Number} exceeds the maximum segment duration.";
                 }
-                if (!inspectSize && plan.CopiesVideo && options.Transport.MaximumOutputBytes is long bytes && !segment.Size.GuaranteesFit(bytes))
+                if (ExceedsMaximumBytes(plan, segment, options, inspectSize))
                 {
                     return $"Stream copy cannot guarantee the MPEG-TS byte limit for segment {segment.Number}.";
                 }
             }
             return null;
+        }
+
+        private static bool ExceedsMaximumDuration(HlsVodSegment segment, MediaDuration? maximum)
+        {
+            if (maximum is not MediaDuration limit)
+            {
+                return false;
+            }
+            MediaTimestamp boundary = new(limit.Value, limit.TimeBase);
+            MediaTimestamp segmentDuration = new(segment.Duration.Value, segment.Duration.TimeBase);
+            MediaTimestamp videoDuration = new(segment.Video.Duration.Value, segment.Video.Duration.TimeBase);
+            return segmentDuration.CompareTo(boundary) > 0 || videoDuration.CompareTo(boundary) > 0;
+        }
+
+        private static bool ExceedsMaximumBytes(HlsVodPlan plan, HlsVodSegment segment, HlsVodOptions options,
+            bool inspectSize)
+        {
+            return !inspectSize && plan.CopiesVideo && options.Transport.MaximumOutputBytes is long bytes &&
+                !segment.Size.GuaranteesFit(bytes);
         }
 
         private static void RequireTransport(EncodedStreamInfo output, MediaBufferAllocator allocator, HlsVodOptions options)
@@ -304,15 +330,32 @@ namespace Mediana.Streaming.Hls
             {
                 return "The requested color interpretation requires encoding.";
             }
-            if (settings is not null && format is not null &&
-                (!settings.FitsDimensions(format, VideoDisplayMatrix.Identity) ||
-                 settings.FitEvenDimensions && ((format.Width | format.Height) & 1) != 0 ||
-                 settings.InterlacedField.HasValue && format.ScanMode != VideoScanMode.Progressive ||
-                 settings.OutputPixelFormat is VideoPixelFormat pixel && pixel != format.PixelFormat))
+            if (RequiresVideoPreparation(settings, format))
             {
                 return "The requested video preparation requires encoding.";
             }
             return MpegTsWriter.GetUnsupportedReason(video, allocator, options.Transport);
+        }
+
+        private static bool RequiresVideoPreparation(VideoPreparationOptions? settings, VideoFormat? format)
+        {
+            if (settings is null || format is null)
+            {
+                return false;
+            }
+            if (!settings.FitsDimensions(format, VideoDisplayMatrix.Identity))
+            {
+                return true;
+            }
+            if (settings.FitEvenDimensions && ((format.Width | format.Height) & 1) != 0)
+            {
+                return true;
+            }
+            if (settings.InterlacedField.HasValue && format.ScanMode != VideoScanMode.Progressive)
+            {
+                return true;
+            }
+            return settings.OutputPixelFormat is VideoPixelFormat pixel && pixel != format.PixelFormat;
         }
 
         private static bool NeedsPreparation(IReadOnlyList<EncodedStreamInfo> streams, MediaBufferAllocator allocator,
@@ -334,8 +377,7 @@ namespace Mediana.Streaming.Hls
             {
                 return "The rendition requires AAC.";
             }
-            if (options.AudioEncoding is HlsAacEncoding settings &&
-                (settings.FillGapsWithSilence || settings.Channels is int channels && channels != settings.InputFormat.Channels.Count))
+            if (RequiresAudioPreparation(options.AudioEncoding))
             {
                 return "The requested audio preparation requires encoding.";
             }
@@ -345,6 +387,19 @@ namespace Mediana.Streaming.Hls
                 return null;
             }
             return MpegTsWriter.GetUnsupportedReason(audio, allocator, options.Transport);
+        }
+
+        private static bool RequiresAudioPreparation(HlsAacEncoding? settings)
+        {
+            if (settings is null)
+            {
+                return false;
+            }
+            if (settings.FillGapsWithSilence)
+            {
+                return true;
+            }
+            return settings.Channels is int channels && channels != settings.InputFormat.Channels.Count;
         }
 
         internal static EncodedStreamInfo? SelectAudio(IReadOnlyList<EncodedStreamInfo> streams, HlsVodOptions options)

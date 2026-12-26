@@ -34,26 +34,8 @@ namespace Mediana
                         return session;
                     }
                 }
-                ContainerSession container = await engine.OpenContainerAsync(file.Source, file.Allocator, new(), cancellationToken)
-                    .ConfigureAwait(false);
-                try
-                {
-                    MediaTracks tracks = MediaTracks.Select(container.Streams, options);
-                    HlsVodOptions settings = PlanOptions(engine, tracks, options) with
-                    {
-                        AvcPreparation = new(engine) { Encoder = options.VideoEncoder(), Preparation = options.Preparation() }
-                    };
-                    HlsVodPlan plan = await HlsVodPlanner.CreateAsync(container, settings, cancellationToken).ConfigureAwait(false);
-                    session = new(file, container, plan, tracks);
-                    return session;
-                }
-                finally
-                {
-                    if (session is null)
-                    {
-                        await container.DisposeAsync().ConfigureAwait(false);
-                    }
-                }
+                session = await OpenIndexedAsync(file, engine, options, cancellationToken).ConfigureAwait(false);
+                return session;
             }
             catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
             {
@@ -64,6 +46,32 @@ namespace Mediana
                 if (session is null)
                 {
                     await file.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+        }
+
+        private static async Task<MediaHlsSession> OpenIndexedAsync(MediaInput file, MediaEngine engine,
+            MediaHlsOptions options, CancellationToken cancellationToken)
+        {
+            ContainerSession container = await engine.OpenContainerAsync(file.Source, file.Allocator, new(), cancellationToken)
+                .ConfigureAwait(false);
+            MediaHlsSession? session = null;
+            try
+            {
+                MediaTracks tracks = MediaTracks.Select(container.Streams, options);
+                HlsVodOptions settings = PlanOptions(engine, tracks, options) with
+                {
+                    AvcPreparation = new(engine) { Encoder = options.VideoEncoder(), Preparation = options.Preparation() }
+                };
+                HlsVodPlan plan = await HlsVodPlanner.CreateAsync(container, settings, cancellationToken).ConfigureAwait(false);
+                session = new(file, container, plan, tracks);
+                return session;
+            }
+            finally
+            {
+                if (session is null)
+                {
+                    await container.DisposeAsync().ConfigureAwait(false);
                 }
             }
         }
