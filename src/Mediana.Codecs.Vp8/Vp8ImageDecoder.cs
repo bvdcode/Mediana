@@ -12,6 +12,8 @@ namespace Mediana.Codecs.Vp8
         private static ReadOnlySpan<sbyte> BlockTree => [0, 2, -1, 4, -2, 6, 8, 12, -3, 10, -5, -6, -4, 14, -7, 16, -8, -9];
         private static ReadOnlySpan<sbyte> LumaTree => [-4, 2, 4, 6, 0, -1, -2, -3];
         private static ReadOnlySpan<sbyte> ChromaTree => [0, 2, -1, 4, -2, -3];
+        private static ReadOnlySpan<sbyte> InterLumaTree => [0, 2, 4, 6, -1, -2, -3, -4];
+        private static ReadOnlySpan<byte> InterBlockProbabilities => [120, 90, 79, 133, 87, 85, 80, 111, 151];
         internal static void Decode(ReadOnlyMemory<byte> encoded, Span<byte> planes, int width, int height, MediaBufferWorkspace workspace, CancellationToken token)
         {
             Vp8FrameHeader header = new(encoded, token);
@@ -71,7 +73,7 @@ namespace Mediana.Codecs.Vp8
                     else
                     {
                         mode = header.KeyFrame ? header.Control.Tree(LumaTree, Vp8CodingState.KeyLuma)
-                            : header.Control.Tree([0, 2, 4, 6, -1, -2, -3, -4], header.LumaProbabilities);
+                            : header.Control.Tree(InterLumaTree, header.LumaProbabilities);
                         block.Mode = mode;
                     }
                     bool blocks = mode == 4 && !inter;
@@ -83,7 +85,10 @@ namespace Mediana.Codecs.Vp8
                             for (int bx = 0; bx < 4; bx++)
                             {
                                 int index = column * 4 + bx;
-                                byte blockMode = (byte)header.Control.Tree(BlockTree, header.KeyFrame ? Vp8ProbabilityTables.BlockModes.Slice((aboveModes[index] * 10 + leftModes[by]) * 9, 9) : [120, 90, 79, 133, 87, 85, 80, 111, 151]);
+                                ReadOnlySpan<byte> probabilities = header.KeyFrame
+                                    ? Vp8ProbabilityTables.BlockModes.Slice((aboveModes[index] * 10 + leftModes[by]) * 9, 9)
+                                    : InterBlockProbabilities;
+                                byte blockMode = (byte)header.Control.Tree(BlockTree, probabilities);
                                 modes[by * 4 + bx] = blockMode; aboveModes[index] = blockMode; leftModes[by] = blockMode;
                             }
                         }

@@ -10,14 +10,14 @@ namespace Mediana.Codecs.Vp9
         {
             ReadOnlySpan<ushort> scan = Vp9Scan.Get(size, type);
             Span<byte> cache = stackalloc byte[scan.Length]; output = output[..scan.Length]; output.Clear();
-            int side = 4 << size, end = 0; bool checkEnd = true;
+            int side = 4 << size, sideShift = size + 2, end = 0; bool checkEnd = true;
             for (int c = 0; c < scan.Length; c++)
             {
                 int position = scan[c], context;
                 if (c == 0) { context = initialContext; }
                 else
                 {
-                    int row = position / side, column = position % side, a, b;
+                    int row = position >> sideShift, column = position & (side - 1), a, b;
                     if (row == 0) { a = b = position - 1; }
                     else if (column == 0) { a = b = position - side; }
                     else

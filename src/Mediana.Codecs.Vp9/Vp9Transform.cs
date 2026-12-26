@@ -9,9 +9,20 @@ namespace Mediana.Codecs.Vp9
     {
         internal static void Inverse(Span<int> coefficients, int logSize, Vp9TransformType type, bool lossless)
         {
+            Span<int> scratch = stackalloc int[64];
+            Inverse(coefficients, logSize, type, lossless, scratch);
+        }
+
+        internal static void Inverse(Span<int> coefficients, int logSize, Vp9TransformType type, bool lossless,
+            Span<int> scratch)
+        {
             if (logSize < 2 || logSize > 5 || (logSize == 5 && type != Vp9TransformType.DctDct) ||
                 (lossless && (logSize != 2 || type != Vp9TransformType.DctDct)))
             { throw new InvalidDataException("Invalid VP9 transform configuration."); }
+            if (scratch.Length < 64)
+            {
+                throw new ArgumentException("The VP9 transform scratch buffer must contain at least 64 integers.", nameof(scratch));
+            }
             (bool rowAdst, bool columnAdst) = type switch
             {
                 Vp9TransformType.DctDct => (false, false),
@@ -22,16 +33,43 @@ namespace Mediana.Codecs.Vp9
             };
             int size = 1 << logSize, shift = Math.Min(6, logSize + 2);
             coefficients = coefficients[..(size * size)];
+            Span<int> temporary = scratch[..32];
+            Span<int> column = scratch[32..(32 + size)];
+            ApplyRowTransforms(coefficients, size, logSize, rowAdst, lossless, temporary);
+            ApplyColumnTransforms(coefficients, size, logSize, columnAdst, lossless, shift, column, temporary);
+        }
+
+        private static void ApplyRowTransforms(Span<int> coefficients, int size, int logSize, bool adst,
+            bool lossless, Span<int> temporary)
+        {
             for (int row = 0; row < size; row++)
             {
                 Span<int> values = coefficients.Slice(row * size, size);
-                if (lossless) { Walsh(values, 2); } else { OneDimension(values, logSize, rowAdst); }
+                if (lossless)
+                {
+                    Walsh(values, 2);
+                }
+                else
+                {
+                    OneDimension(values, logSize, adst, temporary);
+                }
             }
-            Span<int> column = stackalloc int[32]; column = column[..size];
+        }
+
+        private static void ApplyColumnTransforms(Span<int> coefficients, int size, int logSize, bool adst,
+            bool lossless, int shift, Span<int> column, Span<int> temporary)
+        {
             for (int x = 0; x < size; x++)
             {
                 for (int y = 0; y < size; y++) { column[y] = coefficients[y * size + x]; }
-                if (lossless) { Walsh(column, 0); } else { OneDimension(column, logSize, columnAdst); }
+                if (lossless)
+                {
+                    Walsh(column, 0);
+                }
+                else
+                {
+                    OneDimension(column, logSize, adst, temporary);
+                }
                 for (int y = 0; y < size; y++)
                 { coefficients[y * size + x] = lossless ? column[y] : (column[y] + (1 << (shift - 1))) >> shift; }
             }
@@ -39,10 +77,17 @@ namespace Mediana.Codecs.Vp9
 
         internal static void OneDimension(Span<int> values, int logSize, bool adst)
         {
-            Span<int> temporary = stackalloc int[32]; int size = 1 << logSize;
-            values = values[..size]; values.CopyTo(temporary);
+            Span<int> temporary = stackalloc int[32];
+            OneDimension(values, logSize, adst, temporary);
+        }
+
+        private static void OneDimension(Span<int> values, int logSize, bool adst, Span<int> temporary)
+        {
+            int size = 1 << logSize;
+            values = values[..size];
             if (adst)
             {
+                values.CopyTo(temporary);
                 switch (logSize)
                 {
                     case 2: Adst4(values); return;
@@ -62,7 +107,7 @@ namespace Mediana.Codecs.Vp9
                 5 => [0, 16, 8, 24, 4, 20, 12, 28, 2, 18, 10, 26, 6, 22, 14, 30, 1, 17, 9, 25, 5, 21, 13, 29, 3, 19, 11, 27, 7, 23, 15, 31],
                 _ => throw new InvalidDataException("Invalid VP9 DCT size.")
             };
-            for (int i = 0; i < size; i++) { values[i] = temporary[permutation[i]]; }
+            ApplyPermutation(values, permutation);
             switch (logSize)
             {
                 case 2: Dct4(values); break;
@@ -70,6 +115,18 @@ namespace Mediana.Codecs.Vp9
                 case 4: Dct16(values); break;
                 case 5: Dct32(values); break;
                 default: throw new InvalidDataException("Invalid VP9 DCT size.");
+            }
+        }
+
+        private static void ApplyPermutation(Span<int> values, ReadOnlySpan<byte> permutation)
+        {
+            for (int index = 0; index < values.Length; index++)
+            {
+                int target = permutation[index];
+                if (target > index)
+                {
+                    (values[index], values[target]) = (values[target], values[index]);
+                }
             }
         }
 

@@ -7,6 +7,10 @@ namespace Mediana.Codecs.Vp8
     {
         private static ReadOnlySpan<sbyte> ReferenceTree => [0, 2, -1, 4, -2, 6, -3, -4];
         private static ReadOnlySpan<byte> SubContexts => [147, 136, 18, 106, 145, 1, 179, 121, 1, 223, 1, 34, 208, 1, 1];
+        private static ReadOnlySpan<sbyte> PartitionTree => [-3, 2, -2, 4, 0, -1];
+        private static ReadOnlySpan<byte> PartitionProbabilities => [110, 111, 150];
+        private static ReadOnlySpan<sbyte> SubblockTree => [0, 2, -1, 4, -2, -3];
+        private static ReadOnlySpan<sbyte> MagnitudeTree => [2, 8, 4, 6, 0, -1, -2, -3, 10, 12, -4, -5, -6, -7];
         private static ReadOnlySpan<byte> Partitions =>
         [0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,
          0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,
@@ -36,7 +40,7 @@ namespace Mediana.Codecs.Vp8
         private static void ReadSplit(Vp8FrameHeader header, ref Vp8Macroblock current, in Vp8Macroblock left,
             in Vp8Macroblock above, Vp8MotionVector best)
         {
-            int partition = header.Control.Tree([-3, 2, -2, 4, 0, -1], [110, 111, 150]);
+            int partition = header.Control.Tree(PartitionTree, PartitionProbabilities);
             ReadOnlySpan<byte> map = Partitions.Slice(partition * 16, 16);
             int count = partition switch { 0 or 1 => 2, 2 => 4, 3 => 16, _ => throw new InvalidDataException("Invalid VP8 motion partition.") };
             for (int group = 0; group < count; group++)
@@ -45,7 +49,7 @@ namespace Mediana.Codecs.Vp8
                 Vp8MotionVector l = (first & 3) != 0 ? current.Blocks[first - 1] : Vp8MotionContext.IsSplit(left) != 0 ? left.Blocks[first + 3] : left.Motion;
                 Vp8MotionVector a = first >= 4 ? current.Blocks[first - 4] : Vp8MotionContext.IsSplit(above) != 0 ? above.Blocks[first + 12] : above.Motion;
                 int context = l == a ? l == default ? 4 : 3 : a == default ? 2 : l == default ? 1 : 0;
-                int mode = header.Control.Tree([0, 2, -1, 4, -2, -3], SubContexts.Slice(context * 3, 3));
+                int mode = header.Control.Tree(SubblockTree, SubContexts.Slice(context * 3, 3));
                 Vp8MotionVector motion = mode switch
                 {
                     0 => l,
@@ -73,7 +77,7 @@ namespace Mediana.Codecs.Vp8
                 for (int bit = 9; bit > 3; bit--) { if (control.Read(probabilities[9 + bit])) { magnitude |= 1 << bit; } }
                 if ((magnitude & 0xfff0) == 0 || control.Read(probabilities[12])) { magnitude |= 8; }
             }
-            else { magnitude = control.Tree([2, 8, 4, 6, 0, -1, -2, -3, 10, 12, -4, -5, -6, -7], probabilities[2..9]); }
+            else { magnitude = control.Tree(MagnitudeTree, probabilities[2..9]); }
             if (magnitude != 0 && control.Read(probabilities[1])) { magnitude = -magnitude; }
             return magnitude * 2;
         }

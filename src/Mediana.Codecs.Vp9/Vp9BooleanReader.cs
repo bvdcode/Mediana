@@ -20,7 +20,7 @@ namespace Mediana.Codecs.Vp9
 
         internal bool Read(int probability = 128)
         {
-            int split = 1 + (((range - 1) * probability) >> 8);
+            int split = probability == 128 ? (range + 1) >> 1 : 1 + (((range - 1) * probability) >> 8);
             bool result = value >= split;
             if (result) { value -= split; range -= split; } else { range = split; }
             int shift = BitOperations.LeadingZeroCount((uint)range) - 24;
@@ -32,8 +32,15 @@ namespace Mediana.Codecs.Vp9
                     if (position >= encoded.Length) { throw new InvalidDataException("Truncated VP9 arithmetic partition."); }
                     cache = encoded[position++]; available = 8;
                 }
-                int take = Math.Min(shift, available); available -= take;
-                value = (value << take) | ((cache >> available) & ((1 << take) - 1)); shift -= take;
+                if (shift <= available)
+                {
+                    available -= shift;
+                    value = (value << shift) | ((cache >> available) & ((1 << shift) - 1));
+                    break;
+                }
+                value = (value << available) | (cache & ((1 << available) - 1));
+                shift -= available;
+                available = 0;
             }
             return result;
         }

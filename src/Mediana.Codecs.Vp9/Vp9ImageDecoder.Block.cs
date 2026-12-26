@@ -124,14 +124,15 @@ namespace Mediana.Codecs.Vp9
                                 }
                                 Vp9TransformType type = plane != 0 || transform == 3 || header.Lossless || block.Inter ? Vp9TransformType.DctDct : TransformTypes[mode];
                                 int probabilityContext = ((transform * 2 + (plane == 0 ? 0 : 1)) * 2 + (block.Inter ? 1 : 0)) * 36;
-                                end = Vp9CoefficientReader.Read(ref bits, coefficients, transform, type, depth, probabilities.Coefficient, probabilityContext, upper + lower, counts);
+                                end = Vp9CoefficientReader.Read(ref bits, coefficients, transform, type, depth, probabilities.Coefficient,
+                                    probabilityContext, upper + lower, counts);
                                 if (end > 0)
                                 {
                                     totalNonzero++;
                                     Dequantize(coefficients, transform, type, dc, ac, depth, end);
                                     if (reconstruct)
                                     {
-                                        Vp9Transform.Inverse(coefficients, transform + 2, type, header.Lossless);
+                                        Vp9Transform.Inverse(coefficients, transform + 2, type, header.Lossless, transformWorkspace);
                                         for (int iy = 0; iy < size; iy++)
                                         {
                                             Span<T> destination = samples.Slice((startY + iy) * planeStride + startX, size);
@@ -157,9 +158,13 @@ namespace Mediana.Codecs.Vp9
         private static void Dequantize(Span<int> coefficients, int transform, Vp9TransformType type, int dc, int ac, int depth, int end)
         {
             ReadOnlySpan<ushort> scan = Vp9Scan.Get(transform, type); int denominator = transform == 3 ? 2 : 1, limit = 1 << (depth + 7);
-            for (int i = 0; i < end; i++)
+            int position = scan[0];
+            long value = (long)coefficients[position] * dc / denominator;
+            if (value < -limit || value >= limit) { throw new InvalidDataException("A VP9 dequantized coefficient exceeds the permitted precision."); }
+            coefficients[position] = (int)value;
+            for (int i = 1; i < end; i++)
             {
-                int position = scan[i]; long value = (long)coefficients[position] * (position == 0 ? dc : ac) / denominator;
+                position = scan[i]; value = (long)coefficients[position] * ac / denominator;
                 if (value < -limit || value >= limit) { throw new InvalidDataException("A VP9 dequantized coefficient exceeds the permitted precision."); }
                 coefficients[position] = (int)value;
             }
