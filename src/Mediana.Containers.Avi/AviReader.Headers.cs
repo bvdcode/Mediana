@@ -155,62 +155,14 @@ namespace Mediana.Containers.Avi
             {
                 await ReadHeaderPrefixAsync(list, TrackPrefixBytes, cancellationToken).ConfigureAwait(false);
             }
-            AviChunk? header = null;
-            AviChunk? format = null;
-            AviChunk? index = null;
-            AviChunk? videoProperties = null;
-            for (long offset = list.Data + 4; offset < list.End;)
-            {
-                AviChunk chunk = await ReadChunkAsync(offset, list.End, cancellationToken).ConfigureAwait(false);
-                switch (chunk.Id)
-                {
-                    case 0x68727473:
-                        if (header is not null || format is not null) { throw new InvalidDataException("The AVI stream header is duplicated or follows its format."); }
-                        header = chunk;
-                        break;
-                    case 0x66727473:
-                        if (header is null || format is not null) { throw new InvalidDataException("The AVI stream format is duplicated or precedes its header."); }
-                        format = chunk;
-                        break;
-                    case 0x78646e69:
-                        if (index is not null) { throw new InvalidDataException("An AVI stream has multiple OpenDML indexes."); }
-                        index = chunk;
-                        break;
-                    case 0x70727076:
-                        if (videoProperties is not null) { throw new InvalidDataException("An AVI stream has multiple video properties headers."); }
-                        videoProperties = chunk;
-                        break;
-                }
-                offset = chunk.Next;
-            }
-            if (header is null || format is null || format.Value.Length is 0 or > int.MaxValue)
-            {
-                throw new InvalidDataException("An AVI stream requires a complete stream header and format.");
-            }
-            await ReadStreamHeaderFieldsAsync(header.Value, cancellationToken).ConfigureAwait(false);
-            uint type = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span);
-            uint scale = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[20..]);
-            uint rate = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[24..]);
-            uint start = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[28..]);
-            uint length = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[32..]);
-            uint sampleSize = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Span[44..]);
-            if (scale == 0 || rate == 0) { throw new InvalidDataException("An AVI stream requires a positive rational clock."); }
-            uint a = scale;
-            uint b = rate;
-            while (b != 0) { (a, b) = (b, a % b); }
-            if (scale / a > int.MaxValue || rate / a > int.MaxValue) { throw new NotSupportedException("The reduced AVI clock exceeds the supported rational terms."); }
-            TimeBase clock = new((int)(scale / a), (int)(rate / a));
+            (AviChunk header, AviChunk format, AviChunk? index, AviChunk? videoProperties) =
+                await ReadTrackChunksAsync(list, cancellationToken).ConfigureAwait(false);
+            (uint type, uint sampleSize, TimeBase clock, uint start, uint length) =
+                await ReadStreamTimingAsync(header, cancellationToken).ConfigureAwait(false);
             VideoAspectRatioDescription? aspectRatio = type == 0x73646976 && videoProperties is AviChunk properties
                 ? await ReadAspectRatioAsync(properties, cancellationToken).ConfigureAwait(false) : null;
-            int formatSize = (int)format.Value.Length;
-            ReadOnlyMemory<byte> bytes = CachedHeader(format.Value.Data, formatSize);
-            using WritableMediaBuffer? storage = bytes.Length == formatSize ? null : allocator.AllocateForOverwrite(formatSize);
-            if (storage is not null)
-            {
-                await ReadHeaderAsync(format.Value.Data, storage.Memory, cancellationToken).ConfigureAwait(false);
-                bytes = storage.Memory;
-            }
-            EncodedStreamInfo stream = CreateStream(type, sampleSize, clock, length, bytes.Span, aspectRatio);
+            EncodedStreamInfo stream = await CreateTrackStreamAsync(format, type, sampleSize, clock, length,
+                aspectRatio, cancellationToken).ConfigureAwait(false);
             AviTrack track = new(stream, sampleSize, start, length, new(allocator)) { Index = index };
             bool added = false;
             try { tracks.Add(track); added = true; }
