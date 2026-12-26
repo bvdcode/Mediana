@@ -87,11 +87,7 @@ namespace Mediana.Codecs.H264
                 }
                 if (unit.EndSequence)
                 {
-                    frames.Drain();
-                    references.Dispose();
-                    references = new H264ReferenceBuffer();
-                    ReleaseAdditionalPlanes();
-                    order = new H264PictureOrderState();
+                    EndSequence();
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 configuration = unit.Configuration;
@@ -132,9 +128,7 @@ namespace Mediana.Codecs.H264
             try
             {
                 EnsureAvailable();
-                frames.Drain();
-                references.Dispose();
-                ReleaseAdditionalPlanes();
+                CompleteDecodedInput();
                 inputCompleted = true;
                 succeeded = true;
             }
@@ -171,12 +165,7 @@ namespace Mediana.Codecs.H264
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                frames.Dispose();
-                references.Dispose();
-                ReleaseAdditionalPlanes();
-                frames = new H264FrameQueue(allocator);
-                references = new H264ReferenceBuffer();
-                order = new H264PictureOrderState();
+                ResetDecodedState();
                 if (resetConfiguration) { configuration = startupConfiguration; }
                 presentationStart = null;
                 inputCompleted = false;
@@ -197,9 +186,7 @@ namespace Mediana.Codecs.H264
                 if (!disposed)
                 {
                     disposed = true;
-                    frames.Dispose();
-                    references.Dispose();
-                    ReleaseAdditionalPlanes();
+                    DisposeDecodedState();
                 }
             }
             finally
@@ -336,6 +323,41 @@ namespace Mediana.Codecs.H264
             colourDecoder = null;
         }
 
+        private void EndSequence()
+        {
+            frames.Drain();
+            ReleaseDecodedState();
+            references = new H264ReferenceBuffer();
+            order = new H264PictureOrderState();
+        }
+
+        private void CompleteDecodedInput()
+        {
+            frames.Drain();
+            ReleaseDecodedState();
+        }
+
+        private void ResetDecodedState()
+        {
+            frames.Dispose();
+            ReleaseDecodedState();
+            frames = new H264FrameQueue(allocator);
+            references = new H264ReferenceBuffer();
+            order = new H264PictureOrderState();
+        }
+
+        private void DisposeDecodedState()
+        {
+            frames.Dispose();
+            ReleaseDecodedState();
+        }
+
+        private void ReleaseDecodedState()
+        {
+            references.Dispose();
+            ReleaseAdditionalPlanes();
+        }
+
         private void ReportUnderstatedBufferLevel(H264SequenceParameterSet sequence)
         {
             if (warningHandler is null || reportedBufferLevel || ReferenceEquals(checkedBufferLevel, sequence))
@@ -383,9 +405,7 @@ namespace Mediana.Codecs.H264
                 if (!succeeded)
                 {
                     faulted = true;
-                    frames.Dispose();
-                    references.Dispose();
-                    ReleaseAdditionalPlanes();
+                    DisposeDecodedState();
                 }
             }
             finally
