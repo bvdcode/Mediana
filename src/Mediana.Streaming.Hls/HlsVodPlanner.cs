@@ -218,12 +218,25 @@ namespace Mediana.Streaming.Hls
         {
             if (copies is not null)
             {
-                HlsVideoWindow[] copyWindows = cue is null
-                    ? copies.Select(item => new HlsVideoWindow(item.Number, item.PresentationStart, item.Duration)).ToArray()
-                    : [cue.Window];
-                return (copyWindows, video, options);
+                return PrepareCopiedVideo(video, copies, cue, options);
             }
 
+            return PrepareEncodedVideo(reader, allocator, options, video, videoReason, engine, cancellationToken);
+        }
+
+        private static (HlsVideoWindow[] Windows, EncodedStreamInfo Output, HlsVodOptions Options) PrepareCopiedVideo(
+            EncodedStreamInfo video, Mp4AvcSegment[] copies, HlsCueSelection? cue, HlsVodOptions options)
+        {
+            HlsVideoWindow[] windows = cue is null
+                ? copies.Select(item => new HlsVideoWindow(item.Number, item.PresentationStart, item.Duration)).ToArray()
+                : [cue.Window];
+            return (windows, video, options);
+        }
+
+        private static (HlsVideoWindow[] Windows, EncodedStreamInfo Output, HlsVodOptions Options) PrepareEncodedVideo(
+            IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, HlsVodOptions options,
+            EncodedStreamInfo video, string? videoReason, MediaEngineBuilder engine, CancellationToken cancellationToken)
+        {
             HlsAvcEncoding settings = options.VideoEncoding ?? throw new NotSupportedException(
                 $"Supply video encoding settings. {videoReason}");
             if (settings.Decoder.GetUnsupportedReason(video) is string reason)
