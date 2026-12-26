@@ -33,11 +33,31 @@ namespace Mediana
         private static async Task<MediaConversionResult> WriteAsync(MediaInput file, Stream destination,
             MediaConversionOptions options, CancellationToken token)
         {
+            MediaOutputProfile? output = null;
+            MediaEngine engine = CreateConversionEngine(options, ref output);
+            await using ContainerSession container = await engine.OpenContainerAsync(file.Source, file.Allocator, new(), token)
+                .ConfigureAwait(false);
+            MediaTracks tracks = MediaTracks.Select(container.Streams, options, options.AudioOnly);
+            MediaTimeRange? range = options.Selection(container.Info.DeclaredDuration ?? container.Info.IndexedDuration);
+            if (output is null)
+            {
+                return await WritePcmAsync(engine, container, destination, file, tracks, range, token).ConfigureAwait(false);
+            }
+            if (!container.CanReadPacketsAt)
+            {
+                return await WriteSequentialAsync(engine, container, destination, output, tracks, range, token).ConfigureAwait(false);
+            }
+
+            return await WriteIndexedAsync(engine, container, destination, file, output, tracks, range, token)
+                .ConfigureAwait(false);
+        }
+
+        private static MediaEngine CreateConversionEngine(MediaConversionOptions options, ref MediaOutputProfile? output)
+        {
             MediaCatalog catalog = new(options.WarningHandler, Mp4TimestampMode.LinearMovie);
             MediaEngineBuilder builder = new();
             catalog.AddContainers(builder);
             catalog.AddAudioDecoders(builder);
-            MediaOutputProfile? output = null;
             if (options.Format != MediaOutputFormat.Wave)
             {
                 output = new(options);
@@ -47,42 +67,46 @@ namespace Mediana
             {
                 catalog.AddVideoDecoders(builder);
             }
-            MediaEngine engine = builder.Build();
-            await using ContainerSession container = await engine.OpenContainerAsync(file.Source, file.Allocator, new(), token)
-                .ConfigureAwait(false);
-            MediaTracks tracks = MediaTracks.Select(container.Streams, options, options.AudioOnly);
-            MediaTimeRange? range = options.Selection(container.Info.DeclaredDuration ?? container.Info.IndexedDuration);
-            if (output is null)
+            return builder.Build();
+        }
+
+        private static async Task<MediaConversionResult> WritePcmAsync(MediaEngine engine, ContainerSession container,
+            Stream destination, MediaInput file, MediaTracks tracks, MediaTimeRange? range, CancellationToken token)
+        {
+            int index = tracks.Audio!.StreamIndex;
+            if (container.GetPresentationRange(index, token) is MediaTimeRange declared)
             {
-                int index = tracks.Audio!.StreamIndex;
-                if (container.GetPresentationRange(index, token) is MediaTimeRange declared)
-                {
-                    range = range is MediaTimeRange requested ? MediaTrackInput.Intersect(declared, requested) : declared;
-                }
-                await using AudioSession session = engine.OpenAudio(container, index, token);
-                await MediaEngine.ExportPcmCoreAsync(session, destination, new WavePcmWriterFactory(), file.Allocator,
-                    new() { Selection = range }, null, token).ConfigureAwait(false);
-                return new(null, false);
+                range = range is MediaTimeRange requested ? MediaTrackInput.Intersect(declared, requested) : declared;
             }
-            if (!container.CanReadPacketsAt)
-            {
-                return await WriteSequentialAsync(engine, container, destination, output, tracks, range, token).ConfigureAwait(false);
-            }
+            await using AudioSession session = engine.OpenAudio(container, index, token);
+            await MediaEngine.ExportPcmCoreAsync(session, destination, new WavePcmWriterFactory(), file.Allocator,
+                new() { Selection = range }, null, token).ConfigureAwait(false);
+            return new(null, false);
+        }
+
+        private static async Task<MediaConversionResult> WriteIndexedAsync(MediaEngine engine, ContainerSession container,
+            Stream destination, MediaInput file, MediaOutputProfile output, MediaTracks tracks, MediaTimeRange? range,
+            CancellationToken token)
+        {
 
             MediaConversionPlanner planner = new(engine, container, output, range);
             List<MediaTrackRequest> requests = [];
+            MediaTrackRequest? videoRequest = null;
+            MediaTrackRequest? audioRequest = null;
             if (tracks.Video is not null)
             {
-                requests.Add(await planner.VideoAsync(tracks.Video, token).ConfigureAwait(false));
+                videoRequest = await planner.VideoAsync(tracks.Video, token).ConfigureAwait(false);
+                requests.Add(videoRequest);
             }
             if (tracks.Audio is not null)
             {
-                requests.Add(await planner.AudioAsync(tracks.Audio, requests.Count, token).ConfigureAwait(false));
+                audioRequest = await planner.AudioAsync(tracks.Audio, requests.Count, token).ConfigureAwait(false);
+                requests.Add(audioRequest);
             }
             await engine.ProcessIndexedAsync(container, destination, output.Writer.FormatId, requests, file.Allocator,
                 new() { Selection = range, ApplyPresentationEdits = output.Writer is Mp4WriterFactory }, token).ConfigureAwait(false);
-            return new(tracks.Video is null ? null : requests[0] is PacketCopyRequest,
-                tracks.Audio is null ? null : requests[^1] is PacketCopyRequest);
+            return new(videoRequest is null ? null : videoRequest is PacketCopyRequest,
+                audioRequest is null ? null : audioRequest is PacketCopyRequest);
         }
 
         private static async Task<MediaConversionResult> WriteSequentialAsync(MediaEngine engine, ContainerSession container,
