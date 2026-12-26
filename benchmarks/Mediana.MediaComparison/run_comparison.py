@@ -13,6 +13,7 @@ import platform
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -38,15 +39,28 @@ def measure(
     environment: dict[str, str],
     log: Path,
     timeout: float,
-    resource_timer: str = "time",
+    resource_timer: str | None = "time",
 ) -> tuple[float, float, int, int, bool]:
     """Retain precise CPU time and child RSS without Python's inherited RSS floor."""
     expired = threading.Event()
     resident = log.with_suffix(".rss")
     resident.unlink(missing_ok=True)
+    resource_metrics = log.with_suffix(".resources")
+    resource_metrics.unlink(missing_ok=True)
+    resource_executable = shutil.which(resource_timer) if resource_timer else None
+    command = (
+        [resource_executable, "-q", "-f", "%M", "-o", str(resident), *arguments]
+        if resource_executable is not None
+        else [
+            sys.executable,
+            str(Path(__file__).with_name("resource_probe.py")),
+            str(resource_metrics),
+            *arguments,
+        ]
+    )
     started = time.perf_counter()
     with log.open("wb") as output, subprocess.Popen(
-        [resource_timer, "-q", "-f", "%M", "-o", str(resident), *arguments],
+        command,
         env=environment,
         stdout=output,
         stderr=output,
@@ -72,14 +86,22 @@ def measure(
         elapsed = time.perf_counter() - started
         if expired.is_set():
             peak = 0
+            cpu = usage.ru_utime + usage.ru_stime
+        elif resource_executable is None:
+            measurement = json.loads(resource_metrics.read_text())
+            peak = int(measurement["peak_rss_bytes"])
+            cpu = float(measurement["cpu_seconds"])
+            process.returncode = int(measurement["returncode"])
         else:
             peak = int(resident.read_text()) * 1024
+            cpu = usage.ru_utime + usage.ru_stime
         resident.unlink(missing_ok=True)
+        resource_metrics.unlink(missing_ok=True)
         if process.returncode == 0 and peak <= 0:
             raise ValueError("Missing positive child resident high-water mark")
         return (
             elapsed,
-            usage.ru_utime + usage.ru_stime,
+            cpu,
             peak,
             process.returncode,
             expired.is_set(),
@@ -204,8 +226,6 @@ def main() -> None:
         key, value = item.split("=", 1)
         variables[key] = value
     resource_timer = shutil.which(variables["resource_timer"])
-    if resource_timer is None:
-        parser.error("GNU time is required; set --variable resource_timer=<executable>")
     validator = PairValidator(args.output, args.timeout, args.require_identical_frames)
     try:
         validator.check_available()
@@ -233,9 +253,9 @@ def main() -> None:
         "scope": "fresh process, complete command, warm filesystem cache",
         "output_storage": "temporary decoded pair, validation and removal outside timing",
         "resource_accounting": {
-            "cpu": "wait4 user + system, including GNU time and waited descendants",
-            "peak_rss": "GNU time child ru_maxrss, KiB converted to bytes",
-            "resource_timer_sha256": file_hash(Path(resource_timer)),
+            "cpu": "wait4 user + system for the measured child",
+            "peak_rss": "GNU time child resident high-water mark when available, otherwise bundled probe /proc resident high-water mark with wait4 fallback, KiB converted to bytes",
+            "resource_timer_sha256": file_hash(Path(resource_timer)) if resource_timer else None,
         },
         "manifest": json.loads(args.manifest.read_text(encoding="utf-8")),
         "inputs": [

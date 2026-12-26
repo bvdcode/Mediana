@@ -10,6 +10,8 @@ import io
 import json
 import math
 import re
+import subprocess
+import tempfile
 import wave
 from collections.abc import Callable
 from pathlib import Path
@@ -142,6 +144,160 @@ def compare_float_pcm(
     return metrics
 
 
+def decode_audio(path: Path, destination: Path) -> tuple[int, int, int, int, int]:
+    """Decode one audio stream to Float32 PCM outside the timed operation."""
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "a:0",
+            "-show_entries",
+            "stream=sample_rate,channels:format_tags=iTunSMPB",
+            "-of",
+            "json",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    streams = json.loads(probe.stdout).get("streams", [])
+    if len(streams) != 1:
+        raise ValueError(f"Expected one audio stream in {path}")
+    sample_rate = int(streams[0]["sample_rate"])
+    channels = int(streams[0]["channels"])
+    tags = json.loads(probe.stdout).get("format", {}).get("tags", {})
+    trim_start = trim_end = 0
+    if isinstance(tags, dict) and isinstance(tags.get("iTunSMPB"), str):
+        values = tags["iTunSMPB"].split()
+        if len(values) >= 3:
+            trim_start = int(values[1], 16)
+            trim_end = int(values[2], 16)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-i",
+            str(path),
+            "-map",
+            "0:a:0",
+            "-vn",
+            "-c:a",
+            "pcm_f32le",
+            "-f",
+            "f32le",
+            str(destination),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    frame_bytes = channels * 4
+    size = destination.stat().st_size
+    if size == 0 or size % frame_bytes:
+        raise ValueError(f"Decoded audio is empty or incomplete in {path}")
+    return sample_rate, channels, size // frame_bytes, trim_start, trim_end
+
+
+def compare_decoded_audio(
+    reference: Path, candidate: Path, channels: int, trim_start: int, trim_end: int
+) -> tuple[int, float, float, float]:
+    """Compare a candidate against the source without retaining decoded samples."""
+    frame_bytes = channels * 4
+    chunk_frames = max(1, 262144 // frame_bytes)
+    count = 0
+    error_energy = 0.0
+    reference_energy = 0.0
+    maximum = 0.0
+    with reference.open("rb") as first, candidate.open("rb") as second:
+        candidate_start = trim_start * frame_bytes
+        candidate_end = max(candidate_start, candidate.stat().st_size - trim_end * frame_bytes)
+        second.seek(candidate_start)
+        remaining = candidate_end - candidate_start
+        expected_bytes = reference.stat().st_size
+        if expected_bytes != remaining:
+            raise ValueError(
+                "Decoded audio frame counts differ after encoder delay trimming"
+            )
+        while True:
+            expected = first.read(chunk_frames * frame_bytes)
+            actual = second.read(min(chunk_frames * frame_bytes, max(0, remaining)))
+            remaining -= len(actual)
+            if not expected or not actual:
+                break
+            frames = min(len(expected), len(actual)) // frame_bytes
+            if frames == 0:
+                break
+            expected_values = np.frombuffer(
+                expected[: frames * frame_bytes], dtype="<f4"
+            ).astype(np.float64)
+            actual_values = np.frombuffer(
+                actual[: frames * frame_bytes], dtype="<f4"
+            ).astype(np.float64)
+            if not np.isfinite(expected_values).all() or not np.isfinite(actual_values).all():
+                raise ValueError("Decoded audio samples must be finite")
+            difference = actual_values - expected_values
+            count += difference.size
+            maximum = max(maximum, float(np.max(np.abs(difference))))
+            error_energy += float(np.sum(difference * difference))
+            reference_energy += float(np.sum(expected_values * expected_values))
+    if count == 0:
+        raise ValueError("Decoded audio comparison is empty")
+    rmse = math.sqrt(error_energy / count)
+    snr = math.inf if error_energy == 0.0 else 10.0 * math.log10(reference_energy / error_energy)
+    return count // channels, rmse, snr, maximum
+
+
+def compare_encoded_audio(
+    left: Path, right: Path, source: Path | None
+) -> dict[str, int | float | str]:
+    """Compare compressed audio by decoding both outputs against the source."""
+    if source is None:
+        raise ValueError("Original input is required for compressed audio validation")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        source_pcm, left_pcm, right_pcm = (
+            root / "source.f32le",
+            root / "left.f32le",
+            root / "right.f32le",
+        )
+        source_rate, source_channels, source_frames, _, _ = decode_audio(source, source_pcm)
+        left_rate, left_channels, left_frames, left_start, left_end = decode_audio(left, left_pcm)
+        right_rate, right_channels, right_frames, right_start, right_end = decode_audio(right, right_pcm)
+        if (left_rate, left_channels) != (source_rate, source_channels) or (
+            right_rate,
+            right_channels,
+        ) != (source_rate, source_channels):
+            raise ValueError("Decoded audio formats differ from the source")
+        left_count, left_rmse, left_snr, left_maximum = compare_decoded_audio(
+            source_pcm, left_pcm, source_channels, left_start, left_end
+        )
+        right_count, right_rmse, right_snr, right_maximum = compare_decoded_audio(
+            source_pcm, right_pcm, source_channels, right_start, right_end
+        )
+    return {
+        "representation": "decoded Float32 PCM against source",
+        "sample_rate": source_rate,
+        "channels": source_channels,
+        "source_frames": source_frames,
+        "mediana_frames": left_frames,
+        "alternative_frames": right_frames,
+        "mediana_quality_frames": left_count,
+        "alternative_quality_frames": right_count,
+        "mediana_source_rmse": left_rmse,
+        "alternative_source_rmse": right_rmse,
+        "mediana_source_snr_db": left_snr,
+        "alternative_source_snr_db": right_snr,
+        "mediana_source_max_absolute_error": left_maximum,
+        "alternative_source_max_absolute_error": right_maximum,
+        "validation_succeeded": True,
+    }
+
+
 def validate_pair(
     left: Path,
     right: Path,
@@ -189,11 +345,13 @@ def validate_pair(
         return compare_audio_hashes(left, right)
     if left.suffix == ".f32le":
         return compare_float_pcm(left, right, reference_pcm_order)
-    if left.suffix in {".ts", ".m3u8"}:
+    if left.suffix in {".mp3", ".aac"}:
+        return compare_encoded_audio(left, right, source)
+    if left.suffix in {".ts", ".m3u8", ".mp4", ".webm", ".mkv"}:
         if source is None:
             raise ValueError("Original input is required for transport validation")
         return compare_media(left, right, source)
-    if left.suffix in {".rgba", ".pcm", ".bin"}:
+    if left.suffix in {".rgba", ".pcm", ".bin", ".yuv"}:
         with left.open("rb") as first, right.open("rb") as second:
             return {
                 "representation": "PCM16LE" if left.suffix == ".pcm" else "raw bytes",

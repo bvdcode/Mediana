@@ -223,7 +223,7 @@ def compare_media(
         "frames": expected,
         "width": original.width,
         "height": original.height,
-        "representation": "full AVC decode; source PSNR and SSIM by frame order; packet clocks; copied AAC access units",
+        "representation": "full video decode; source PSNR and SSIM by frame order; packet clocks; copied AAC access units",
     }
     with tempfile.TemporaryDirectory() as directory:
         for engine, candidate in (("mediana", left), ("alternative", right)):

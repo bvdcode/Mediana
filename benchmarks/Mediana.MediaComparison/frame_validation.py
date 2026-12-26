@@ -11,6 +11,9 @@ from itertools import zip_longest
 from pathlib import Path
 
 
+FRAME_TIME_TOLERANCE = Fraction(1, 1_000_000)
+
+
 def frames(path: Path) -> Iterator[tuple[Fraction | None, Fraction | None, int, str]]:
     """Read framehash records with exact clocks when available."""
     clock: Fraction | None = None
@@ -33,7 +36,7 @@ def frames(path: Path) -> Iterator[tuple[Fraction | None, Fraction | None, int, 
 
 
 def compare_frames(left: Path, right: Path) -> dict[str, int | str]:
-    """Check every frame's visible bytes, presentation time and duration."""
+    """Check every frame's visible bytes and presentation timing."""
     count = different = timings = unknown_timestamps = unknown_durations = total = 0
     for first, second in zip_longest(frames(left), frames(right)):
         if first is None or second is None:
@@ -45,8 +48,8 @@ def compare_frames(left: Path, right: Path) -> dict[str, int | str]:
         unknown_timestamps += timestamp_missing
         duration_missing = first[1] is None or second[1] is None
         unknown_durations += duration_missing
-        timings += (not timestamp_missing and first[0] != second[0]) or (
-            not duration_missing and first[1] != second[1]
+        timings += (not timestamp_missing and not _timings_match(first[0], second[0])) or (
+            not duration_missing and not _timings_match(first[1], second[1])
         )
         count += 1
         total += first[2]
@@ -61,3 +64,10 @@ def compare_frames(left: Path, right: Path) -> dict[str, int | str]:
         "frames_with_unknown_timestamp": unknown_timestamps,
         "frames_with_unknown_duration": unknown_durations,
     }
+
+
+def _timings_match(first: Fraction | None, second: Fraction | None) -> bool:
+    """Treat equivalent frame clocks with sub-microsecond quantization error alike."""
+    if first is None or second is None:
+        return True
+    return abs(first - second) <= FRAME_TIME_TOLERANCE

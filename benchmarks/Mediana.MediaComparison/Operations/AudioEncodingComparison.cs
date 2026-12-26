@@ -10,10 +10,11 @@ using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Execution;
 using Mediana.IO;
+using Mediana.Processing.Audio;
 
 namespace Mediana.OperationComparison
 {
-    internal static class LosslessEncodingComparison
+    internal static class AudioEncodingComparison
     {
         internal static async Task RunAsync(string input, string destination, IAudioEncoderFactory encoderFactory,
             IContainerWriterFactory writerFactory)
@@ -26,7 +27,9 @@ namespace Mediana.OperationComparison
             await using (RandomAccessStreamByteSource source = new(File.OpenRead(input)))
             await using (AudioSession session = await engine.OpenAudioAsync(source, allocator, new(), streamIndex: null))
             {
-                using AudioFrame first = await session.ReadFrameAsync() ?? throw new InvalidDataException("The WAVE contains no PCM frames.");
+                using AudioFrame rawFirst = await session.ReadFrameAsync() ?? throw new InvalidDataException("The WAVE contains no PCM frames.");
+                AudioEncodingPcm preparation = new(rawFirst.Format, null);
+                using AudioFrame first = preparation.Apply(rawFirst, allocator, default);
                 using IMediaEncoder<AudioFrame> encoder = engine.CreateAudioEncoder(encoderFactory.CodecId, first.Format, new(1, first.Format.SampleRate), allocator);
                 await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
                 await using IContainerWriter writer = engine.CreateContainerWriter(writerFactory.FormatId, output, [encoder.Stream], allocator);
@@ -35,9 +38,18 @@ namespace Mediana.OperationComparison
 
                 ValueTask<AudioFrame?> ReadAsync(CancellationToken token)
                 {
-                    if (!opening) { return session.ReadFrameAsync(token); }
-                    opening = false;
-                    return ValueTask.FromResult<AudioFrame?>(first.Retain());
+                    if (opening)
+                    {
+                        opening = false;
+                        return ValueTask.FromResult<AudioFrame?>(first.Retain());
+                    }
+                    return ReadPreparedAsync(token);
+
+                    async ValueTask<AudioFrame?> ReadPreparedAsync(CancellationToken cancellationToken)
+                    {
+                        using AudioFrame? raw = await session.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
+                        return raw is null ? null : preparation.Apply(raw, allocator, cancellationToken);
+                    }
                 }
             }
             if (allocator.AllocatedBytes != 0) { throw new InvalidDataException("Retained lossless encoding storage."); }

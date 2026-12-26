@@ -7,12 +7,15 @@ using Mediana.Codecs.Av1;
 using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.Flac;
 using Mediana.Codecs.H264;
+using Mediana.Codecs.Mp3;
 using Mediana.Codecs.ProRes;
+using Mediana.Codecs.Vp8;
 using Mediana.Containers.Av1;
 using Mediana.Containers.Flac;
 using Mediana.Containers.Ivf;
 using Mediana.Containers.Matroska;
 using Mediana.Containers.Mp4;
+using Mediana.Containers.Mp3;
 using Mediana.Containers.Ogg;
 using Mediana.Core;
 using Mediana.Core.Audio;
@@ -50,8 +53,8 @@ namespace Mediana.OperationComparison
                 int precision = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 FlacEncoderFactory encoder = new(precision) { EnableLinearPrediction = arguments[0] == "flac-lpc-encode" };
                 return arguments[0] == "flac-ogg-encode"
-                    ? LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], encoder, new OggWriterFactory(1))
-                    : LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], encoder, new FlacWriterFactory());
+                    ? AudioEncodingComparison.RunAsync(arguments[1], arguments[2], encoder, new OggWriterFactory(1))
+                    : AudioEncodingComparison.RunAsync(arguments[1], arguments[2], encoder, new FlacWriterFactory());
             }
             if (arguments.Length == 4 && arguments[0] == "av1-lossless-encode")
             {
@@ -66,6 +69,14 @@ namespace Mediana.OperationComparison
                 return Yuv4MpegEncodingComparison.RunAsync(arguments[1], arguments[2], frames,
                     new Av1EncoderFactory(quantizer, interval), new Mp4WriterFactory());
             }
+            if (arguments.Length is 5 or 6 && arguments[0] == "vp8-encode")
+            {
+                int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                int quantizer = int.Parse(arguments[4], System.Globalization.CultureInfo.InvariantCulture);
+                int interval = arguments.Length == 6 ? int.Parse(arguments[5], System.Globalization.CultureInfo.InvariantCulture) : 30;
+                return Yuv4MpegEncodingComparison.RunAsync(arguments[1], arguments[2], frames,
+                    new Vp8EncoderFactory(quantizer, interval), new WebmWriterFactory());
+            }
             if (arguments.Length == 5 && arguments[0] == "prores-encode")
             {
                 int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
@@ -78,6 +89,12 @@ namespace Mediana.OperationComparison
                 int frames = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
                 return Yuv4MpegEncodingComparison.RunAsync(arguments[1], arguments[2], frames,
                     new Ffv1EncoderFactory(), new MatroskaWriterFactory());
+            }
+            if (arguments.Length == 4 && arguments[0] == "mp3-encode")
+            {
+                int bitRate = int.Parse(arguments[3], System.Globalization.CultureInfo.InvariantCulture);
+                return AudioEncodingComparison.RunAsync(arguments[1], arguments[2],
+                    new Mp3EncoderFactory(new() { BitRate = bitRate }), new Mp3WriterFactory());
             }
             if (arguments.Length is 4 or 5 && arguments[0] == "h264-baseline-transcode")
             {
@@ -281,9 +298,9 @@ namespace Mediana.OperationComparison
             return arguments[0] switch
             {
                 "audio" => AudioComparison.RunAsync(arguments[1], arguments[2]),
-                "alac-encode" => LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new AlacEncoderFactory(), new Mp4WriterFactory()),
-                "flac-encode" => LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(), new FlacWriterFactory()),
-                "flac-ogg-encode" => LosslessEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(), new OggWriterFactory(1)),
+                "alac-encode" => AudioEncodingComparison.RunAsync(arguments[1], arguments[2], new AlacEncoderFactory(), new Mp4WriterFactory()),
+                "flac-encode" => AudioEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(), new FlacWriterFactory()),
+                "flac-ogg-encode" => AudioEncodingComparison.RunAsync(arguments[1], arguments[2], new FlacEncoderFactory(), new OggWriterFactory(1)),
                 "video" => VideoComparison.RunAsync(arguments[1], arguments[2]),
                 "video-yuv" => VideoComparison.RunAsync(arguments[1], arguments[2], true, VideoComparisonOutput.NativePixels),
                 "video-pooled" => VideoComparison.RunAsync(arguments[1], arguments[2], true),

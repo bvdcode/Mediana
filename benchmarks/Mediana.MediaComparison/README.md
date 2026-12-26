@@ -5,8 +5,10 @@ order, records elapsed time, process CPU time and peak RSS, and validates every
 decoded sample outside the measured interval. See the
 [workload registry and measurements](../../docs/performance/README.md).
 
-The runner uses Python 3.12+, NumPy and Pillow for separate validation, `taskset`, GNU time,
-FFmpeg, and optional libheif **1.23.2** development headers/library. None of these
+The runner uses Python 3.12+, NumPy and Pillow for separate validation, `taskset`,
+FFmpeg, and optional libheif **1.23.2** development headers/library. GNU time is
+used when available for a separate child RSS high-water mark. The bundled
+Python probe measures the child directly when GNU time is unavailable. None of these
 reference tools are dependencies of the Mediana packages or CLI.
 
 ## Build
@@ -37,8 +39,10 @@ API definitions are in the
 Install validation dependencies with
 `python3 -m pip install -r benchmarks/Mediana.MediaComparison/requirements.txt`.
 The runner checks that its validation process starts before timing either engine.
-Install GNU time as the `time` executable, or supply its absolute path through
-`--variable resource_timer=<executable>`.
+Supply an alternate GNU time executable through `--variable resource_timer=<executable>`
+when the default command is unavailable. Without GNU time, the runner starts the
+bundled resource probe, which records the target child's `wait4` CPU usage and
+`/proc` resident high-water mark.
 
 Use the filenames and input hashes in the measurement report. `--case` is
 repeatable. Select two available logical CPUs on different physical cores. The
@@ -75,9 +79,10 @@ The validation record identifies the source repetition and method.
 Transport validation checks every video packet for strictly increasing DTS and
 reports the maximum PTS deviation from the source after normalizing the start.
 
-CPU is Linux `wait4` user + system time for the specific child, including the
-GNU time launcher and descendants it waits for. Peak RSS is GNU time's child
-resident high-water mark, converted from KiB to bytes; it does not sum simultaneous descendants.
+CPU is Linux `wait4` user + system time for the specific measured child. Peak RSS
+comes from GNU time's child resident high-water mark when GNU time is installed,
+otherwise from the bundled probe's `/proc` resident high-water mark with a
+`wait4` fallback, converted from KiB to bytes. It does not sum simultaneous descendants.
 Capturing RSS from the native launcher excludes Python memory inherited before
 the first executable starts. A regression check retains 64 MiB in the parent
 and requires the small child's reported peak to remain below half that amount.
@@ -203,7 +208,9 @@ scaling when source dimensions change. Strict framehash validation
 compares every visible frame, presentation timestamp and duration. Unsupported
 framing, decode errors and differing output appear in the per-case report.
 Missing timestamps and durations are counted separately and prevent strict
-agreement. For Annex B elementary video, the corpus operation compares
+agreement. Rational clocks are compared with a one-microsecond tolerance to
+absorb integer timestamp quantization between framehash writers. For Annex B
+elementary video, the corpus operation compares
 native samples in display order with packet timing left unknown.
 Bitstreams in conformance archives require extraction before probing.
 

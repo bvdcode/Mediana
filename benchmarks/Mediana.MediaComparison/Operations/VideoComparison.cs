@@ -8,17 +8,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
-using Mediana.Codecs.H264;
-using Mediana.Codecs.Jpeg;
-using Mediana.Codecs.ProRes;
-using Mediana.Codecs.Vp8;
-using Mediana.Codecs.Vp9;
-using Mediana.Codecs.Theora;
-using Mediana.Codecs.Mpeg4Visual;
-using Mediana.Containers.Ogg;
-using Mediana.Containers.Avi;
-using Mediana.Containers.Matroska;
-using Mediana.Containers.Mp4;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.IO;
@@ -40,11 +29,7 @@ namespace Mediana.OperationComparison
             long allocated = GC.GetTotalAllocatedBytes(true);
             TimeSpan cpu = process.TotalProcessorTime;
             Stopwatch watch = Stopwatch.StartNew();
-            engine ??= new MediaEngineBuilder()
-                .AddContainer(new Mp4ReaderFactory(new() { TimestampMode = Mp4TimestampMode.LinearMovie }))
-                .AddContainer(new OggReaderFactory()).AddContainer(new AviReaderFactory()).AddContainer(new MatroskaReaderFactory())
-                .AddVideoDecoder(new ProResDecoderFactory(new() { RecoverLegacyAlpha = true }))
-                .AddVideoDecoder(new Mpeg4DecoderFactory()).AddVideoDecoder(new TheoraDecoderFactory()).AddVideoDecoder(new Vp8DecoderFactory()).AddVideoDecoder(new Vp9DecoderFactory()).AddVideoDecoder(new MjpegDecoderFactory()).AddVideoDecoder(new H264DecoderFactory()).AddVideoDecoder(new H264AnnexBDecoderFactory()).Build();
+            engine ??= VideoCorpusEngine.Create();
             await using RandomAccessStreamByteSource source = new(File.OpenRead(input));
             if (frameLimit.HasValue)
             {

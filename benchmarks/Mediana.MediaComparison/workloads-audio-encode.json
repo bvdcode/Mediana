@@ -1,0 +1,45 @@
+[
+  {
+    "id": "mp3-encode-pcm16-stereo",
+    "input": "music.wav",
+    "output_extension": ".mp3",
+    "description": "Stereo WAVE to 128 kbit/s Layer III, decoded source quality and complete output size",
+    "mediana": {
+      "tool": "mediana_operations",
+      "arguments": [
+        "mp3-encode",
+        "{input}",
+        "{output}",
+        "128000"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "alternative": {
+      "tool": "ffmpeg",
+      "arguments": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-threads",
+        "1",
+        "-i",
+        "{input}",
+        "-map",
+        "0:a:0",
+        "-vn",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "128k",
+        "-threads",
+        "1",
+        "{output}"
+      ],
+      "environment": {},
+      "output": "{output}"
+    },
+    "input_sha256": "d1deb04f9706e5b2c9528bed9bdab46bf14efea44c1dc2ca7794104d2da7ec97"
+  }
+]

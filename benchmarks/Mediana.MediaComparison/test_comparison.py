@@ -31,7 +31,7 @@ from pair_validator import PairValidator
 from PIL import Image, ImageCms
 from prepare_video_corpus import VideoTrack, video_workload
 from run_comparison import measure
-from validate_outputs import compare_samples, validate_pair
+from validate_outputs import compare_decoded_audio, compare_samples, validate_pair
 
 
 class ProcessMeasurementTests(unittest.TestCase):
@@ -113,6 +113,26 @@ class SampleValidationTests(unittest.TestCase):
             right.write_bytes(struct.pack("<ff", 0.5, float("nan")))
             with self.assertRaisesRegex(ValueError, "samples must be finite"):
                 validate_pair(left, right)
+
+    def test_compressed_audio_quality_applies_encoder_trimming(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            reference = root / "reference.f32le"
+            candidate = root / "candidate.f32le"
+            samples = struct.pack("<8f", 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4)
+            reference.write_bytes(samples)
+            candidate.write_bytes(b"\0" * 16 + samples + b"\0" * 8)
+            frames, rmse, snr, maximum = compare_decoded_audio(
+                reference, candidate, 2, 2, 1
+            )
+            self.assertEqual(frames, 4)
+            self.assertEqual(rmse, 0.0)
+            self.assertTrue(snr == float("inf"))
+            self.assertEqual(maximum, 0.0)
+
+            candidate.write_bytes(b"\0" * 16 + samples[:-4] + b"\0" * 8)
+            with self.assertRaisesRegex(ValueError, "frame counts differ"):
+                compare_decoded_audio(reference, candidate, 2, 2, 1)
 
     def test_audio_hash_requires_a_complete_matching_digest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -261,6 +281,22 @@ class SampleValidationTests(unittest.TestCase):
                 f"0, 1, 1, 1, 1536, {digest}\n"
             )
             self.assertEqual(compare_frames(left, right)["different_frame_timings"], 0)
+
+    def test_frame_validation_accepts_equivalent_quantized_clocks(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            left = Path(directory) / "left.framehash"
+            right = Path(directory) / "right.framehash"
+            digest = "a" * 64
+            left.write_text(
+                "#tb 0: 1/1000000000\n"
+                f"0, 0, 0, 41666666, 1536, {digest}\n"
+            )
+            right.write_text(
+                "#tb 0: 1/24\n"
+                f"0, 0, 0, 1, 1536, {digest}\n"
+            )
+            result = compare_frames(left, right)
+            self.assertEqual(result["different_frame_timings"], 0)
 
     def test_strict_frame_validation_rejects_hash_and_clock_differences(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
