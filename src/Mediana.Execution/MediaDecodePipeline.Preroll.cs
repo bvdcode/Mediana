@@ -11,7 +11,7 @@ namespace Mediana.Execution
     public partial class MediaDecodePipeline<TFrame>
     {
         private async ValueTask SeekWithPrerollAsync(IndexedPacketReader indexed, IPacketPrerollDecoder preroll,
-            MediaTimestamp target, CancellationToken cancellationToken)
+            MediaTimestamp target, bool forward, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             int required = preroll.RequiredPrerollPackets;
@@ -31,6 +31,10 @@ namespace Mediana.Execution
                 (start.PacketIndex != 0 && output.PacketIndex - start.PacketIndex < required))
             {
                 throw new InvalidDataException("The container returned an invalid preroll position.");
+            }
+            if (forward && indexed.NextPacketIndex >= start.PacketIndex && indexed.NextPacketIndex <= output.PacketIndex)
+            {
+                return;
             }
             long before = start.PacketIndex + 1;
             while (true)
