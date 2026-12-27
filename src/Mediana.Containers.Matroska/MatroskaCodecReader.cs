@@ -29,91 +29,99 @@ namespace Mediana.Containers.Matroska
             {
                 token.ThrowIfCancellationRequested();
                 MatroskaTrack track = tracks[streamIndex];
-                if ((track.Type == 1 && track.Video is null) || (track.Type == 2 && track.Audio is null))
-                {
-                    throw new InvalidDataException("A Matroska video or audio track requires its corresponding settings.");
-                }
-                (MediaKind kind, string codecId, EncodedStreamFormat format, VideoAspectRatioDescription? aspectRatio) = Map(track);
-                bool native = format == MatroskaStreamFormats.StoredFrames;
-                bool mpegHeader = UsesMpegAudioHeader(format);
-                int configurationBytes = format.ConfigurationSyntax == "none" ? 0 : mpegHeader ? MatroskaMpegAudioHeader.HeaderBytes :
-                    GetConfigurationSize(track.CodecPrivate, source.Length, required: !native && codecId != Ffv1StreamConfiguration.CodecId);
-                if (configurationBytes > maximumConfigurationBytes || configurationBytes > maximumTotalConfigurationBytes - totalBytes)
-                {
-                    throw new NotSupportedException("Matroska codec configurations exceed the configured byte limits.");
-                }
-                totalBytes += configurationBytes;
-                if (configurationBytes == 0 || mpegHeader)
-                {
-                    configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, []), null);
-                    continue;
-                }
-                EbmlElement element = track.CodecPrivate!.Value;
-                using WritableMediaBuffer? temporary = source is MatroskaSequentialInput ? null : allocator.AllocateForOverwrite(configurationBytes);
-                ReadOnlyMemory<byte> bytes;
-                if (source is MatroskaSequentialInput window)
-                {
-                    bytes = window.GetPayload(element);
-                }
-                else
-                {
-                    await source.ReadRequiredAtAsync(element.DataOffset, temporary!.Memory, token).ConfigureAwait(false);
-                    token.ThrowIfCancellationRequested();
-                    bytes = temporary.Memory;
-                }
-                MediaDuration? duration = null;
-                ReadOnlySpan<byte> normalized = bytes.Span;
-                uint? fourCc = null;
-                if (native && MatroskaVideoMapping.MapBitmapVideo(track, normalized) is { } bitmap)
-                {
-                    codecId = bitmap.CodecId;
-                    format = bitmap.Format;
-                    native = false;
-                    aspectRatio = bitmap.AspectRatio;
-                    fourCc = bitmap.Compression;
-                    normalized = normalized[bitmap.ConfigurationOffset..];
-                }
-                if (!native)
-                {
-                    switch (codecId)
-                    {
-                        case "h264":
-                            if (bytes.Length < 7 || bytes.Span[0] != 1)
-                            {
-                                throw new InvalidDataException("Matroska AVC requires an AVCDecoderConfigurationRecord.");
-                            }
-                            break;
-                        case AacConfiguration.CodecId:
-                            AacConfiguration? aac = AacConfiguration.ReadAudioSpecificConfig(bytes.Span, out _);
-                            if (aac is not null)
-                            {
-                                duration = new(aac.SamplesPerFrame, new TimeBase(1, aac.SampleRate));
-                            }
-                            break;
-                        case HevcDecoderConfiguration.CodecId:
-                            HevcDecoderConfiguration.Read(bytes);
-                            break;
-                        case Av1CodecConfigurationRecord.CodecId:
-                            Av1CodecConfigurationRecord.Read(bytes.Span);
-                            break;
-                        case "mjpeg":
-                        case "vp8":
-                        case Ffv1StreamConfiguration.CodecId:
-                        case FfvHuffConfiguration.CodecId:
-                        case OpusConfiguration.CodecId:
-                        case VorbisIdentification.CodecId:
-                            break;
-                        case FlacConfiguration.CodecId:
-                            normalized = MatroskaFlacConfiguration.ReadStreamInfo(normalized);
-                            break;
-                        default:
-                            throw new InvalidOperationException("The Matroska codec mapping is inconsistent.");
-                    }
-                }
-                configurations[streamIndex] = new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, normalized, fourCc), duration);
+                (MatroskaCodecConfiguration configuration, int configurationBytes) = await ReadDeclaredTrackAsync(source, allocator,
+                    streamIndex, track, totalBytes, maximumConfigurationBytes, maximumTotalConfigurationBytes, token).ConfigureAwait(false);
+                configurations[streamIndex] = configuration;
+                totalBytes = checked(totalBytes + configurationBytes);
             }
             token.ThrowIfCancellationRequested();
             return configurations;
+        }
+
+        private static async ValueTask<(MatroskaCodecConfiguration Configuration, int ConfigurationBytes)> ReadDeclaredTrackAsync(
+            IRandomAccessByteSource source, MediaBufferAllocator allocator, int streamIndex, MatroskaTrack track, int totalBytes,
+            int maximumConfigurationBytes, int maximumTotalConfigurationBytes, CancellationToken token)
+        {
+            if ((track.Type == 1 && track.Video is null) || (track.Type == 2 && track.Audio is null))
+            {
+                throw new InvalidDataException("A Matroska video or audio track requires its corresponding settings.");
+            }
+            (MediaKind kind, string codecId, EncodedStreamFormat format, VideoAspectRatioDescription? aspectRatio) = Map(track);
+            bool native = format == MatroskaStreamFormats.StoredFrames;
+            bool mpegHeader = UsesMpegAudioHeader(format);
+            int configurationBytes = format.ConfigurationSyntax == "none" ? 0 : mpegHeader ? MatroskaMpegAudioHeader.HeaderBytes :
+                GetConfigurationSize(track.CodecPrivate, source.Length, required: !native && codecId != Ffv1StreamConfiguration.CodecId);
+            if (configurationBytes > maximumConfigurationBytes || configurationBytes > maximumTotalConfigurationBytes - totalBytes)
+            {
+                throw new NotSupportedException("Matroska codec configurations exceed the configured byte limits.");
+            }
+            if (configurationBytes == 0 || mpegHeader)
+            {
+                return (new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, []), null), configurationBytes);
+            }
+            EbmlElement element = track.CodecPrivate!.Value;
+            using WritableMediaBuffer? temporary = source is MatroskaSequentialInput ? null : allocator.AllocateForOverwrite(configurationBytes);
+            ReadOnlyMemory<byte> bytes;
+            if (source is MatroskaSequentialInput window)
+            {
+                bytes = window.GetPayload(element);
+            }
+            else
+            {
+                await source.ReadRequiredAtAsync(element.DataOffset, temporary!.Memory, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                bytes = temporary.Memory;
+            }
+            MediaDuration? duration = null;
+            ReadOnlySpan<byte> normalized = bytes.Span;
+            uint? fourCc = null;
+            if (native && MatroskaVideoMapping.MapBitmapVideo(track, normalized) is { } bitmap)
+            {
+                codecId = bitmap.CodecId;
+                format = bitmap.Format;
+                native = false;
+                aspectRatio = bitmap.AspectRatio;
+                fourCc = bitmap.Compression;
+                normalized = normalized[bitmap.ConfigurationOffset..];
+            }
+            if (!native)
+            {
+                switch (codecId)
+                {
+                    case "h264":
+                        if (bytes.Length < 7 || bytes.Span[0] != 1)
+                        {
+                            throw new InvalidDataException("Matroska AVC requires an AVCDecoderConfigurationRecord.");
+                        }
+                        break;
+                    case AacConfiguration.CodecId:
+                        AacConfiguration? aac = AacConfiguration.ReadAudioSpecificConfig(bytes.Span, out _);
+                        if (aac is not null)
+                        {
+                            duration = new(aac.SamplesPerFrame, new TimeBase(1, aac.SampleRate));
+                        }
+                        break;
+                    case HevcDecoderConfiguration.CodecId:
+                        HevcDecoderConfiguration.Read(bytes);
+                        break;
+                    case Av1CodecConfigurationRecord.CodecId:
+                        Av1CodecConfigurationRecord.Read(bytes.Span);
+                        break;
+                    case "mjpeg":
+                    case "vp8":
+                    case Ffv1StreamConfiguration.CodecId:
+                    case FfvHuffConfiguration.CodecId:
+                    case OpusConfiguration.CodecId:
+                    case VorbisIdentification.CodecId:
+                        break;
+                    case FlacConfiguration.CodecId:
+                        normalized = MatroskaFlacConfiguration.ReadStreamInfo(normalized);
+                        break;
+                    default:
+                        throw new InvalidOperationException("The Matroska codec mapping is inconsistent.");
+                }
+            }
+            return (new(CreateStream(streamIndex, kind, codecId, format, track, native, aspectRatio, normalized, fourCc), duration), configurationBytes);
         }
 
         private static EncodedStreamInfo CreateStream(int streamIndex, MediaKind kind, string codecId,
