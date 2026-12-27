@@ -174,22 +174,36 @@ namespace Mediana.Streaming.Hls
                 HlsCueRange range = new(cuts[number], cuts[number + 1], index.Count);
                 while (true)
                 {
-                    token.ThrowIfCancellationRequested();
-                    await using ContainerCueWindow packets = await index.OpenWindowAsync(range.Opening, range.End, token)
-                        .ConfigureAwait(false);
-                    HlsCueSelection selected = range.Select(packets, Windows[number], presentation);
-                    HlsVodPlan plan = await HlsVodPlanner.ResolveAsync(selected, allocator, options, token, inspectSize)
-                        .ConfigureAwait(false);
-                    if (prepareAudio && plan.ExtendAudioWindow(range, token)) { continue; }
-                    codecs ??= plan.Codecs;
-                    bounds[number] = plan.Segments[0].Size;
-                    return await operation(plan).ConfigureAwait(false);
+                    (bool retry, T? result) = await ExecuteWindowAttemptAsync(number, range, operation, token,
+                        inspectSize, prepareAudio).ConfigureAwait(false);
+                    if (!retry)
+                    {
+                        return result!;
+                    }
                 }
             }
             finally
             {
                 Volatile.Write(ref busy, 0);
             }
+        }
+
+        private async ValueTask<(bool Retry, T? Result)> ExecuteWindowAttemptAsync<T>(int number, HlsCueRange range,
+            Func<HlsVodPlan, ValueTask<T>> operation, CancellationToken token, bool inspectSize, bool prepareAudio)
+        {
+            token.ThrowIfCancellationRequested();
+            await using ContainerCueWindow packets = await index.OpenWindowAsync(range.Opening, range.End, token)
+                .ConfigureAwait(false);
+            HlsCueSelection selected = range.Select(packets, Windows[number], presentation);
+            HlsVodPlan plan = await HlsVodPlanner.ResolveAsync(selected, allocator, options, token, inspectSize)
+                .ConfigureAwait(false);
+            if (prepareAudio && plan.ExtendAudioWindow(range, token))
+            {
+                return (true, default);
+            }
+            codecs ??= plan.Codecs;
+            bounds[number] = plan.Segments[0].Size;
+            return (false, await operation(plan).ConfigureAwait(false));
         }
     }
 }
