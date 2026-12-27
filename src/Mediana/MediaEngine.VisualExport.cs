@@ -23,16 +23,7 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(encoder);
             ValidateDestination(destination);
             options ??= new(); options.Validate();
-            VisualOpenOptions input = options.Input with
-            {
-                ReadImageSequence = false,
-                Request = options.Input.Request with
-                {
-                    WarningHandler = options.Input.Request.WarningHandler + options.WarningHandler,
-                    PreferredPixelFormat = options.Input.Request.PreferredPixelFormat ??
-                        (encoder.Features.HasFlag(ImageEncoderFeatures.Bilevel1) ? VideoPixelFormat.Bilevel1 : null)
-                }
-            };
+            VisualOpenOptions input = CreateVisualOpenOptions(options, false, encoder.Features, options.WarningHandler);
             await using VisualSession session = await OpenVisualAsync(source, allocator, input, cancellationToken).ConfigureAwait(false);
             return await ExportVisualFrameAsync(session, destination, encoder, allocator, options, cancellationToken).ConfigureAwait(false);
         }
@@ -112,11 +103,7 @@ namespace Mediana
             Action<string>? handler = options.WarningHandler;
             void Warn(string message) { if (warnings.Add(message)) { handler?.Invoke(message); } }
             options = options with { WarningHandler = Warn };
-            VisualOpenOptions input = options.Input with
-            {
-                ReadImageSequence = true,
-                Request = options.Input.Request with { WarningHandler = options.Input.Request.WarningHandler + Warn }
-            };
+            VisualOpenOptions input = CreateVisualOpenOptions(options, true, ImageEncoderFeatures.None, Warn);
             await using VisualSession session = await OpenVisualAsync(source, allocator, input, cancellationToken).ConfigureAwait(false);
             using CountingWriteStream output = new(destination);
             VisualAnimationFrameReader frames = new(session, encoder, allocator, options,
@@ -130,6 +117,25 @@ namespace Mediana
             progress?.Invoke(new(duration, bytes, true, session.CodedDuration));
             return new(frames.Count, bytes, frames.Width, frames.Height, frames.FirstTimestamp, duration)
             { StreamIndex = session.StreamIndex };
+        }
+
+        private static VisualOpenOptions CreateVisualOpenOptions(VisualExportOptions options, bool readImageSequence,
+            ImageEncoderFeatures encoderFeatures, Action<string>? warningHandler)
+        {
+            VideoPixelFormat? preferredPixelFormat = options.Input.Request.PreferredPixelFormat;
+            if (preferredPixelFormat is null && encoderFeatures.HasFlag(ImageEncoderFeatures.Bilevel1))
+            {
+                preferredPixelFormat = VideoPixelFormat.Bilevel1;
+            }
+            return options.Input with
+            {
+                ReadImageSequence = readImageSequence,
+                Request = options.Input.Request with
+                {
+                    WarningHandler = options.Input.Request.WarningHandler + warningHandler,
+                    PreferredPixelFormat = preferredPixelFormat
+                }
+            };
         }
 
         private static void ValidateDestination(Stream destination)
