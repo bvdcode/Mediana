@@ -75,6 +75,38 @@ namespace Mediana.Codecs.H264
             return true;
         }
 
+        internal static bool TryApplyVerticalChroma16(Span<byte> pixels, int position, int stride, uint groups,
+            in H264DeblockingThresholds thresholds)
+        {
+            if (!Avx2.IsSupported)
+            {
+                return false;
+            }
+
+            Samples samples = ReadVertical16(pixels, position, stride);
+            ExpandStrengths16(groups, thresholds, out Vector256<short> expanded, out Vector256<short> clipping);
+            Vector256<short> beta = Vector256.Create((short)thresholds.Beta);
+            Vector256<short> difference = Vector256.Abs(samples.P0 - samples.Q0);
+            Vector256<short> enabled = Enabled(samples, expanded, beta, difference, thresholds.Alpha);
+            if (enabled == Vector256<short>.Zero)
+            {
+                return true;
+            }
+
+            Vector256<short> strong = Vector256.Equals(expanded, Vector256.Create((short)4)) & enabled;
+            Vector256<short> normal = Vector256.LessThan(expanded, Vector256.Create((short)4)) & enabled;
+            if (normal != Vector256<short>.Zero)
+            {
+                NormalChroma(ref samples, normal, clipping);
+            }
+            if (strong != Vector256<short>.Zero)
+            {
+                StrongChroma(ref samples, strong);
+            }
+            WriteVertical16(pixels, position, stride, samples);
+            return true;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vector256<short> Enabled(in Samples samples, Vector256<short> strengths,
             Vector256<short> beta, Vector256<short> difference, int alpha) =>
@@ -103,6 +135,16 @@ namespace Mediana.Codecs.H264
             Vector256<short> dq = Vector256.ShiftRightArithmetic(samples.Q2 + average - Vector256.ShiftLeft(samples.Q1, 1), 1);
             samples.P1 = Vector256.ConditionalSelect(mask & ap, samples.P1 + Clip(dp, clipping), samples.P1);
             samples.Q1 = Vector256.ConditionalSelect(mask & aq, samples.Q1 + Clip(dq, clipping), samples.Q1);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void NormalChroma(ref Samples samples, Vector256<short> mask, Vector256<short> clipping)
+        {
+            Vector256<short> delta = Vector256.ShiftRightArithmetic(
+                Vector256.ShiftLeft(samples.Q0 - samples.P0, 2) + samples.P1 - samples.Q1 + Vector256.Create((short)4), 3);
+            delta = Clip(delta, clipping + Vector256.Create((short)1));
+            samples.P0 = Vector256.ConditionalSelect(mask, samples.P0 + delta, samples.P0);
+            samples.Q0 = Vector256.ConditionalSelect(mask, samples.Q0 - delta, samples.Q0);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -139,6 +181,18 @@ namespace Mediana.Codecs.H264
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void StrongChroma(ref Samples samples, Vector256<short> mask)
+        {
+            Vector256<short> two = Vector256.Create((short)2);
+            Vector256<short> filteredP0 = Vector256.ShiftRightArithmetic(Vector256.ShiftLeft(samples.P1, 1)
+                + samples.P0 + samples.Q1 + two, 2);
+            Vector256<short> filteredQ0 = Vector256.ShiftRightArithmetic(Vector256.ShiftLeft(samples.Q1, 1)
+                + samples.Q0 + samples.P1 + two, 2);
+            samples.P0 = Vector256.ConditionalSelect(mask, filteredP0, samples.P0);
+            samples.Q0 = Vector256.ConditionalSelect(mask, filteredQ0, samples.Q0);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vector256<short> Clip(Vector256<short> value, Vector256<short> limit) =>
             Vector256.Min(Vector256.Max(value, -limit), limit);
 
@@ -150,6 +204,24 @@ namespace Mediana.Codecs.H264
             short second = strengths[1];
             short third = strengths[2];
             short fourth = strengths[3];
+            expanded = Vector256.Create(first, first, first, first, second, second, second, second,
+                third, third, third, third, fourth, fourth, fourth, fourth);
+            clipping = Vector256.Create(thresholds.Clipping(first), thresholds.Clipping(first),
+                thresholds.Clipping(first), thresholds.Clipping(first), thresholds.Clipping(second),
+                thresholds.Clipping(second), thresholds.Clipping(second), thresholds.Clipping(second),
+                thresholds.Clipping(third), thresholds.Clipping(third), thresholds.Clipping(third),
+                thresholds.Clipping(third), thresholds.Clipping(fourth), thresholds.Clipping(fourth),
+                thresholds.Clipping(fourth), thresholds.Clipping(fourth));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ExpandStrengths16(uint groups, in H264DeblockingThresholds thresholds,
+            out Vector256<short> expanded, out Vector256<short> clipping)
+        {
+            short first = (byte)groups;
+            short second = (byte)(groups >> 8);
+            short third = (byte)(groups >> 16);
+            short fourth = (byte)(groups >> 24);
             expanded = Vector256.Create(first, first, first, first, second, second, second, second,
                 third, third, third, third, fourth, fourth, fourth, fourth);
             clipping = Vector256.Create(thresholds.Clipping(first), thresholds.Clipping(first),
