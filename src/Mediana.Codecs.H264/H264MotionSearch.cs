@@ -16,6 +16,8 @@ namespace Mediana.Codecs.H264
         private readonly (int X, int Y) predicted;
         private readonly ReadOnlySpan<byte> source;
         private readonly ReadOnlySpan<byte> referenceLuma;
+        private readonly ReadOnlySpan<byte> referenceChromaU;
+        private readonly ReadOnlySpan<byte> referenceChromaV;
         private readonly Span<byte> prediction;
         private readonly H264MotionReference? interpolation;
         private readonly int motionBitWeight;
@@ -35,6 +37,8 @@ namespace Mediana.Codecs.H264
             this.predicted = predicted;
             this.source = source;
             referenceLuma = reference.ReadPlane(0);
+            referenceChromaU = reference.ReadPlane(1);
+            referenceChromaV = reference.ReadPlane(2);
             this.prediction = prediction;
             this.interpolation = interpolation;
             this.motionBitWeight = motionBitWeight;
@@ -42,7 +46,7 @@ namespace Mediana.Codecs.H264
             motionY = 0;
             ReadOnlySpan<byte> luma = referenceLuma[(position.Y * reference.Width + position.X)..];
             initialLumaDifference = BlockDifference.Sum16x16(source[..256], luma, reference.Width, int.MaxValue);
-            best = initialLumaDifference + H264ChromaDifference.Sum8x8(reference, position.X, position.Y, 0, 0, source[256..], int.MaxValue);
+            best = initialLumaDifference + ChromaDifference(0, 0, int.MaxValue);
             bestVectorBits = VectorBits(-predicted.X, -predicted.Y);
             bestCost = best + motionBitWeight * bestVectorBits;
         }
@@ -207,7 +211,7 @@ namespace Mediana.Codecs.H264
         {
             if (deferChroma)
             {
-                best += H264ChromaDifference.Sum8x8(reference, position.X, position.Y, motionX, motionY, source[256..], int.MaxValue);
+                best += ChromaDifference(motionX, motionY, int.MaxValue);
                 bestCost = best + motionBitWeight * bestVectorBits;
                 deferChroma = false;
             }
@@ -349,7 +353,7 @@ namespace Mediana.Codecs.H264
             }
             if (!deferChroma)
             {
-                difference += H264ChromaDifference.Sum8x8(reference, position.X, position.Y, nextX, nextY, source[256..], remaining);
+                difference += ChromaDifference(nextX, nextY, remaining);
             }
             int cost = difference + vectorCost;
             if (cost < bestCost || (cost == bestCost && vectorBits < bestVectorBits))
@@ -361,6 +365,10 @@ namespace Mediana.Codecs.H264
                 motionY = nextY;
             }
         }
+
+        private int ChromaDifference(int motionX, int motionY, int stop) =>
+            H264ChromaDifference.Sum8x8(referenceChromaU, referenceChromaV, reference.Width, reference.Height,
+                position.X, position.Y, motionX, motionY, source[256..], stop);
 
         private void WritePrediction(bool copyIntegerSamples)
         {

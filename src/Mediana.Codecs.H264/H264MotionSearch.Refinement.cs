@@ -65,8 +65,7 @@ namespace Mediana.Codecs.H264
             if (deferChroma)
             {
                 int remaining = maximumDifference - best;
-                int chroma = H264ChromaDifference.Sum8x8(reference, position.X, position.Y,
-                    motionX, motionY, source[256..], remaining);
+                int chroma = ChromaDifference(motionX, motionY, remaining);
                 if (chroma > remaining)
                 {
                     return false;

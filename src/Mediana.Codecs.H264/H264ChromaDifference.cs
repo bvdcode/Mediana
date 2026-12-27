@@ -12,8 +12,15 @@ namespace Mediana.Codecs.H264
         public static int Sum8x8(H264Picture reference, int x, int y, int motionX, int motionY,
             ReadOnlySpan<byte> source, int stop)
         {
-            int stride = reference.Width / 2;
-            int rows = reference.Height / 2;
+            return Sum8x8(reference.ReadPlane(1), reference.ReadPlane(2), reference.Width, reference.Height,
+                x, y, motionX, motionY, source, stop);
+        }
+
+        internal static int Sum8x8(ReadOnlySpan<byte> firstPlane, ReadOnlySpan<byte> secondPlane,
+            int width, int height, int x, int y, int motionX, int motionY, ReadOnlySpan<byte> source, int stop)
+        {
+            int stride = width / 2;
+            int rows = height / 2;
             long left = (long)x / 2 + (motionX >> 3);
             long top = (long)y / 2 + (motionY >> 3);
             int dx = motionX & 7;
@@ -22,18 +29,18 @@ namespace Mediana.Codecs.H264
             if (left >= 0 && left <= stride - side && top >= 0 && top <= rows - side)
             {
                 int start = checked((int)top * stride + (int)left);
-                return Sum(reference.ReadPlane(1)[start..], reference.ReadPlane(2)[start..], stride, dx, dy, source, stop);
+                return Sum(firstPlane[start..], secondPlane[start..], stride, dx, dy, source, stop);
             }
-            return Border(reference, left, top, side, dx, dy, source, stop);
+            return Border(firstPlane, secondPlane, stride, rows, left, top, side, dx, dy, source, stop);
         }
 
-        private static int Border(H264Picture reference, long left, long top, int side, int dx, int dy,
-            ReadOnlySpan<byte> source, int stop)
+        private static int Border(ReadOnlySpan<byte> firstPlane, ReadOnlySpan<byte> secondPlane, int stride,
+            int rows, long left, long top, int side, int dx, int dy, ReadOnlySpan<byte> source, int stop)
         {
             Span<byte> u = stackalloc byte[81];
             Span<byte> v = stackalloc byte[81];
-            H264BorderExtension.Copy(reference.ReadPlane(1), reference.Width / 2, reference.Height / 2, left, top, side, side, u);
-            H264BorderExtension.Copy(reference.ReadPlane(2), reference.Width / 2, reference.Height / 2, left, top, side, side, v);
+            H264BorderExtension.Copy(firstPlane, stride, rows, left, top, side, side, u);
+            H264BorderExtension.Copy(secondPlane, stride, rows, left, top, side, side, v);
             return Sum(u, v, side, dx, dy, source, stop);
         }
 
