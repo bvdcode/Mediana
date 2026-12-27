@@ -78,6 +78,24 @@ namespace Mediana.Streaming.Hls
 
         private HlsVodBandwidth? Calculate(CancellationToken token)
         {
+            SegmentSizeEstimate? estimate = CollectSegmentSizes(token);
+            if (estimate is null)
+            {
+                return null;
+            }
+
+            HlsBandwidthOptions options = new()
+            {
+                PeakMode = HlsPeakBandwidthMode.EstimateShortPresentation
+            };
+            (long peak, long average, bool hasWindow) = HlsBandwidth.Calculate(estimate.Value.Sizes.Length, DurationAt,
+                i => estimate.Value.Sizes[i],
+                TargetDurationSeconds, options, token);
+            return new(peak, average, estimate.Value.MeasuredCount, SegmentCount, hasWindow);
+        }
+
+        private SegmentSizeEstimate? CollectSegmentSizes(CancellationToken token)
+        {
             token.ThrowIfCancellationRequested();
             long[] sizes = new long[SegmentCount];
             int measured = 0;
@@ -94,28 +112,40 @@ namespace Mediana.Streaming.Hls
                     measuredDuration += DurationAt(i).Value;
                     measured++;
                 }
-                else if (ProjectBytes(i) is long bytes) { sizes[i] = bytes; }
-                else { incomplete = true; }
+                else if (ProjectBytes(i) is long bytes)
+                {
+                    sizes[i] = bytes;
+                }
+                else
+                {
+                    incomplete = true;
+                }
             }
             if (incomplete)
             {
-                if (measured == 0) { return null; }
-                for (int i = 0; i < sizes.Length; i++)
+                if (measured == 0)
                 {
-                    token.ThrowIfCancellationRequested();
-                    if (sizes[i] != 0) { continue; }
-                    Int128 scaled = checked(measuredBytes * DurationAt(i).Value);
-                    sizes[i] = checked((long)(1 + (scaled - 1) / measuredDuration));
+                    return null;
                 }
+                FillMissingSizes(sizes, measuredBytes, measuredDuration, token);
             }
-
-            HlsBandwidthOptions options = new()
-            {
-                PeakMode = HlsPeakBandwidthMode.EstimateShortPresentation
-            };
-            (long peak, long average, bool hasWindow) = HlsBandwidth.Calculate(sizes.Length, DurationAt, i => sizes[i],
-                TargetDurationSeconds, options, token);
-            return new(peak, average, measured, SegmentCount, hasWindow);
+            return new(sizes, measured);
         }
+
+        private void FillMissingSizes(long[] sizes, Int128 measuredBytes, Int128 measuredDuration, CancellationToken token)
+        {
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (sizes[i] != 0)
+                {
+                    continue;
+                }
+                Int128 scaled = checked(measuredBytes * DurationAt(i).Value);
+                sizes[i] = checked((long)(1 + (scaled - 1) / measuredDuration));
+            }
+        }
+
+        private readonly record struct SegmentSizeEstimate(long[] Sizes, int MeasuredCount);
     }
 }
