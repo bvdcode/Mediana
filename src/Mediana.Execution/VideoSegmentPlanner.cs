@@ -51,17 +51,17 @@ namespace Mediana.Execution
                     }
                     if (following is null || unit.Start.CompareTo(following.Value) < 0) { following = unit.Start; }
                 }
-                if (Project(unit, selection) is not VideoPresentationUnit displayed) { continue; }
-                clock = IncludeClock(clock, displayed);
+                if (VideoPresentationTimeline.Project(unit, selection) is not VideoPresentationUnit displayed) { continue; }
+                clock = VideoPresentationTimeline.IncludeClock(clock, displayed);
                 if (last is null || displayed.Start.CompareTo(last.Value.Start) > 0) { last = displayed; }
             }
-            if (preceding is VideoPresentationUnit previous && Project(previous, selection, following) is VideoPresentationUnit opening)
+            if (preceding is VideoPresentationUnit previous && VideoPresentationTimeline.Project(previous, selection, following) is VideoPresentationUnit opening)
             {
-                clock = IncludeClock(clock, opening);
+                clock = VideoPresentationTimeline.IncludeClock(clock, opening);
                 if (last is null) { last = opening; }
             }
             if (last is null) { throw new InvalidDataException("The video presentation range contains no indexed presentation units."); }
-            MediaDuration duration = FinalDuration(last.Value);
+            MediaDuration duration = VideoPresentationTimeline.FinalDuration(last.Value);
             return TimeBase.Common(clock, new MediaTimestamp(duration.Value, duration.TimeBase).ReduceClock().TimeBase);
         }
 
@@ -111,14 +111,14 @@ namespace Mediana.Execution
                 MediaTimestamp? following = index + 1 < units.Length ? units[index + 1].Start : null;
                 if (selection is MediaTimeRange range && unit.Start.CompareTo(range.Start) < 0 &&
                     following is MediaTimestamp next && next.CompareTo(range.Start) <= 0) { continue; }
-                if (Project(unit, selection, following) is not VideoPresentationUnit displayed) { continue; }
+                if (VideoPresentationTimeline.Project(unit, selection, following) is not VideoPresentationUnit displayed) { continue; }
                 units[selected++] = displayed;
-                clock = IncludeClock(clock, displayed);
+                clock = VideoPresentationTimeline.IncludeClock(clock, displayed);
             }
             if (selected == 0) { throw new InvalidDataException("The video presentation range contains no indexed presentation units."); }
             units = units[..selected];
             VideoPresentationUnit last = units[^1];
-            MediaDuration length = FinalDuration(last);
+            MediaDuration length = VideoPresentationTimeline.FinalDuration(last);
             clock = TimeBase.Common(clock, new MediaTimestamp(length.Value, length.TimeBase).ReduceClock().TimeBase);
             long shortest = long.MaxValue;
             for (int index = 0; index < units.Length; index++)
@@ -150,89 +150,14 @@ namespace Mediana.Execution
                     limit = bound.Rescale(clock, TimestampRounding.Floor).Value;
                 }
             }
-            int count = Split(units, end, clock, targetNumerator, targetDenominator, limit, [], cancellationToken);
+            int count = VideoPresentationTimeline.Split(units, end, clock, targetNumerator, targetDenominator, limit, [], cancellationToken);
             using WritableMediaBuffer output = allocator.Allocate(checked(count * Unsafe.SizeOf<MediaTimeRange>()));
             Span<MediaTimeRange> intervals = MemoryMarshal.Cast<byte, MediaTimeRange>(output.Memory.Span);
-            Split(units, end, clock, targetNumerator, targetDenominator, limit, intervals, cancellationToken);
+            VideoPresentationTimeline.Split(units, end, clock, targetNumerator, targetDenominator, limit, intervals, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             using MediaBuffer buffer = output.Publish();
             long period = units.Length == 1 ? finalLength : shortest;
             return new(buffer, count, new FrameRate(clock.Denominator, (Int128)period * clock.Numerator));
-        }
-
-        private static int Split(ReadOnlySpan<VideoPresentationUnit> units, long end, TimeBase clock,
-            BigInteger targetNumerator, BigInteger targetDenominator, long limit, Span<MediaTimeRange> intervals,
-            CancellationToken cancellationToken)
-        {
-            long first = units[0].Start.Value;
-            long total = checked(end - first);
-            long start = first;
-            int segment = 0;
-            long threshold = NextThreshold(0, total, targetNumerator, targetDenominator);
-            for (int index = 0; index < units.Length; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                long position = units[index].Start.Value;
-                long next = index + 1 < units.Length ? units[index + 1].Start.Value : end;
-                if (next - position > limit)
-                {
-                    throw new NotSupportedException("A single presentation interval exceeds the maximum segment duration.");
-                }
-                long elapsed = checked(position - first);
-                if (elapsed < threshold && next - start <= limit) { continue; }
-                if (!intervals.IsEmpty) { intervals[segment] = new(new(start, clock), new(position, clock)); }
-                segment++;
-                start = position;
-                threshold = elapsed < threshold
-                    ? checked(elapsed + NextThreshold(0, total - elapsed, targetNumerator, targetDenominator))
-                    : NextThreshold(elapsed, total, targetNumerator, targetDenominator);
-            }
-            if (!intervals.IsEmpty) { intervals[segment] = new(new(start, clock), new(end, clock)); }
-            return checked(segment + 1);
-        }
-
-        private static long NextThreshold(long elapsed, long total, BigInteger targetNumerator, BigInteger targetDenominator)
-        {
-            BigInteger multiple = elapsed * targetDenominator / targetNumerator + 1;
-            BigInteger ticks = (multiple * targetNumerator + targetDenominator - 1) / targetDenominator;
-            return ticks >= total ? total : (long)ticks;
-        }
-
-        private static TimeBase IncludeClock(TimeBase clock, VideoPresentationUnit unit)
-        {
-            clock = TimeBase.Common(clock, unit.Start.ReduceClock().TimeBase);
-            return unit.Duration is MediaDuration extent
-                ? TimeBase.Common(clock, new MediaTimestamp(extent.Value, extent.TimeBase).ReduceClock().TimeBase) : clock;
-        }
-
-        private static VideoPresentationUnit? Project(VideoPresentationUnit unit, MediaTimeRange? selection,
-            MediaTimestamp? following = null)
-        {
-            if (selection is not MediaTimeRange range) { return unit; }
-            if (unit.Start.CompareTo(range.End) >= 0 || range.Duration.Value == 0) { return null; }
-            if (unit.Duration is not MediaDuration duration)
-            {
-                if (unit.Start.CompareTo(range.Start) < 0)
-                { throw new NotSupportedException("The leading video presentation interval is unknown."); }
-                return unit;
-            }
-            TimeBase clock = TimeBase.Common(unit.Start.ReduceClock().TimeBase,
-                new MediaTimestamp(duration.Value, duration.TimeBase).ReduceClock().TimeBase);
-            MediaTimestamp end = new(checked(unit.Start.Rescale(clock, TimestampRounding.TowardZero).Value +
-                new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(clock, TimestampRounding.TowardZero).Value), clock);
-            if (following is MediaTimestamp next && unit.Start.CompareTo(range.Start) < 0 && next.CompareTo(end) < 0) { end = next; }
-            if (end.CompareTo(range.Start) <= 0) { return null; }
-            MediaTimestamp start = unit.Start.CompareTo(range.Start) < 0 ? range.Start : unit.Start;
-            if (range.End.CompareTo(end) < 0) { end = range.End; }
-            MediaTimeRange projected = new(start.ReduceClock(), end.ReduceClock());
-            return unit with { Start = projected.Start, Duration = projected.Duration };
-        }
-
-        private static MediaDuration FinalDuration(VideoPresentationUnit last)
-        {
-            MediaDuration duration = last.Duration ?? throw new NotSupportedException("The final video presentation interval is unknown.");
-            if (duration.Value == 0) { throw new InvalidDataException("The final video presentation interval must be positive."); }
-            return duration;
         }
 
         private static long UnitCount(IIndexedPacketTimingReader reader, int streamIndex) =>
