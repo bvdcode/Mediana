@@ -50,29 +50,9 @@ namespace Mediana.Streaming.Hls
             try
             {
                 using VideoPreparationSequence preparation = new(current.Format, stream.DisplayMatrix!.Value, allocator, options.FramePreparation);
-                if (options.SeparateAudio)
-                {
-                    for (int profile = 0; profile < audio!.ProfileCount; profile++)
-                    {
-                        audioOutputs.Add(HlsAudioOutput.Create(audio.GetStream(profile), allocator, options.TargetDuration, output, profile, options.Bandwidth));
-                    }
-                }
-                HashSet<(int Width, int Height)> dimensions = [];
-                for (int index = 0; index < profiles.Length; index++)
-                {
-                    HlsVideoProfile profile = profiles[index];
-                    HlsVideoRendition rendition = HlsVideoRendition.Create(preparation.OutputFormat, stream,
-                        options.SeparateAudio ? null : audio?.GetStream(index), allocator, profile.MaximumWidth,
-                        profile.EncoderOptions, options.TargetDuration, output, options.Bandwidth);
-                    video.Add(rendition);
-                    if (!dimensions.Add((rendition.Format.Width, rendition.Format.Height)))
-                    {
-                        throw new ArgumentException("The selected width bounds produce duplicate encoded dimensions.", nameof(options));
-                    }
-                }
-                IContainerWriter[] destinations = options.SeparateAudio
-                    ? audioOutputs.Select(rendition => (IContainerWriter)rendition.Writer).ToArray()
-                    : video.Select(rendition => (IContainerWriter)rendition.Writer).ToArray();
+                audioOutputs.AddRange(CreateAudioOutputs(audio, options, allocator, output));
+                video.AddRange(CreateVideoRenditions(preparation.OutputFormat, stream, profiles, options, allocator, output, audio));
+                IContainerWriter[] destinations = CreateDestinations(options.SeparateAudio, video, audioOutputs);
                 do
                 {
                     using (VideoFrame frame = current)
@@ -130,6 +110,51 @@ namespace Mediana.Streaming.Hls
                 if (!await input.MoveNextAsync().ConfigureAwait(false)) { return null; }
                 return input.Current;
             }
+        }
+
+        private static List<HlsAudioOutput> CreateAudioOutputs(HlsAudioSource? audio, HlsRenditionOptions options,
+            MediaBufferAllocator allocator, IHlsPackageOutput output)
+        {
+            List<HlsAudioOutput> outputs = [];
+            if (!options.SeparateAudio)
+            {
+                return outputs;
+            }
+            for (int profile = 0; profile < audio!.ProfileCount; profile++)
+            {
+                outputs.Add(HlsAudioOutput.Create(audio.GetStream(profile), allocator, options.TargetDuration, output,
+                    profile, options.Bandwidth));
+            }
+            return outputs;
+        }
+
+        private static List<HlsVideoRendition> CreateVideoRenditions(VideoFormat format, EncodedStreamInfo stream,
+            HlsVideoProfile[] profiles, HlsRenditionOptions options, MediaBufferAllocator allocator,
+            IHlsPackageOutput output, HlsAudioSource? audio)
+        {
+            List<HlsVideoRendition> renditions = [];
+            HashSet<(int Width, int Height)> dimensions = [];
+            for (int index = 0; index < profiles.Length; index++)
+            {
+                HlsVideoProfile profile = profiles[index];
+                HlsVideoRendition rendition = HlsVideoRendition.Create(format, stream,
+                    options.SeparateAudio ? null : audio?.GetStream(index), allocator, profile.MaximumWidth,
+                    profile.EncoderOptions, options.TargetDuration, output, options.Bandwidth);
+                if (!dimensions.Add((rendition.Format.Width, rendition.Format.Height)))
+                {
+                    throw new ArgumentException("The selected width bounds produce duplicate encoded dimensions.", nameof(options));
+                }
+                renditions.Add(rendition);
+            }
+            return renditions;
+        }
+
+        private static IContainerWriter[] CreateDestinations(bool separateAudio, IReadOnlyList<HlsVideoRendition> video,
+            IReadOnlyList<HlsAudioOutput> audio)
+        {
+            return separateAudio
+                ? audio.Select(rendition => (IContainerWriter)rendition.Writer).ToArray()
+                : video.Select(rendition => (IContainerWriter)rendition.Writer).ToArray();
         }
 
         private static async ValueTask InterleaveAsync(List<HlsVideoRendition> video, HlsAudioSource audio,
