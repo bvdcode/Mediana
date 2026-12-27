@@ -120,31 +120,37 @@ namespace Mediana
             await using IContainerWriter writer = CreateContainerWriter(containerFormatId, destination, session.Streams, allocator);
             if (options.ApplyPresentationEdits)
             {
-                IContainerPresentationWriter edits = writer as IContainerPresentationWriter
-                    ?? throw new NotSupportedException("The selected output cannot represent presentation edits.");
-                if (options.Selection is MediaTimeRange selection)
-                {
-                    edits.SetPresentationOrigin(selection.Start);
-                }
-                foreach (MediaTrackRequest request in tracks)
-                {
-                    MediaTimeRange? range = options.Selection;
-                    if (request is PacketCopyRequest copy)
-                    {
-                        range = copy.Selection ?? range;
-                        if (reader is IContainerPresentationReader presentation &&
-                            presentation.GetPresentationRange(request.InputStreamIndex, cancellationToken) is MediaTimeRange declared)
-                        {
-                            range = range.HasValue ? MediaTrackInput.Intersect(declared, range.Value) : declared;
-                        }
-                    }
-                    if (range.HasValue)
-                    {
-                        edits.SetPresentationRange(request.OutputStreamIndex, range.Value);
-                    }
-                }
+                ApplyPresentationEdits(writer, reader, tracks, options, cancellationToken);
             }
             return await session.WriteAsync(writer, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static void ApplyPresentationEdits(IContainerWriter writer, IIndexedContainerReader reader,
+            IReadOnlyList<MediaTrackRequest> tracks, MediaProcessingOptions options, CancellationToken cancellationToken)
+        {
+            IContainerPresentationWriter edits = writer as IContainerPresentationWriter
+                ?? throw new NotSupportedException("The selected output cannot represent presentation edits.");
+            if (options.Selection is MediaTimeRange selection)
+            {
+                edits.SetPresentationOrigin(selection.Start);
+            }
+            foreach (MediaTrackRequest request in tracks)
+            {
+                MediaTimeRange? range = options.Selection;
+                if (request is PacketCopyRequest copy)
+                {
+                    range = copy.Selection ?? range;
+                    if (reader is IContainerPresentationReader presentation &&
+                        presentation.GetPresentationRange(request.InputStreamIndex, cancellationToken) is MediaTimeRange declared)
+                    {
+                        range = range.HasValue ? MediaTrackInput.Intersect(declared, range.Value) : declared;
+                    }
+                }
+                if (range.HasValue)
+                {
+                    edits.SetPresentationRange(request.OutputStreamIndex, range.Value);
+                }
+            }
         }
     }
 }
