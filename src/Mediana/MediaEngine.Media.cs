@@ -16,11 +16,7 @@ namespace Mediana
         public async ValueTask<MediaSession> OpenMediaAsync(IByteSource source, IReadOnlyCollection<int>? streamIndices = null,
             MediaOpenOptions? options = null, CancellationToken cancellationToken = default)
         {
-            int[]? selected = streamIndices?.ToArray();
-            if (selected is not null && (selected.Length == 0 || selected.Distinct().Count() != selected.Length || selected.Any(index => index < 0)))
-            {
-                throw new ArgumentException("Select unique nonnegative stream indices.", nameof(streamIndices));
-            }
+            int[]? selected = ValidateStreamIndices(streamIndices);
             options ??= new();
             ContainerSession container = await OpenContainerAsync(source, options, cancellationToken).ConfigureAwait(false);
             List<MediaDecodeTrack> tracks = [];
@@ -59,13 +55,29 @@ namespace Mediana
             foreach (EncodedStreamInfo stream in streams)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                tracks.Add(stream.Kind switch
-                {
-                    MediaKind.Audio => MediaDecodeTrack.Audio(stream, SelectDecoder(stream, audioDecoders).Create(stream, container.Allocator)),
-                    MediaKind.Video => MediaDecodeTrack.Video(stream, SelectDecoder(stream, decoders).Create(stream, container.Allocator)),
-                    _ => throw new NotSupportedException("The selected stream is not audio or video.")
-                });
+                tracks.Add(CreateMediaDecodeTrack(stream, container));
             }
         }
+
+        private static int[]? ValidateStreamIndices(IReadOnlyCollection<int>? streamIndices)
+        {
+            if (streamIndices is null)
+            {
+                return null;
+            }
+            int[] selected = streamIndices.ToArray();
+            if (selected.Length == 0 || selected.Distinct().Count() != selected.Length || selected.Any(index => index < 0))
+            {
+                throw new ArgumentException("Select unique nonnegative stream indices.", nameof(streamIndices));
+            }
+            return selected;
+        }
+
+        private MediaDecodeTrack CreateMediaDecodeTrack(EncodedStreamInfo stream, ContainerSession container) => stream.Kind switch
+        {
+            MediaKind.Audio => MediaDecodeTrack.Audio(stream, SelectDecoder(stream, audioDecoders).Create(stream, container.Allocator)),
+            MediaKind.Video => MediaDecodeTrack.Video(stream, SelectDecoder(stream, decoders).Create(stream, container.Allocator)),
+            _ => throw new NotSupportedException("The selected stream is not audio or video.")
+        };
     }
 }
