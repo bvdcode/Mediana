@@ -19,22 +19,7 @@ namespace Mediana
             CancellationToken token)
         {
             IndexedVideoContinuation? continuation = input.Continuation;
-            MediaDecodePipeline<VideoFrame> pipeline;
-            if (continuation?.Decoder is { } resumed)
-            {
-                pipeline = resumed;
-                if (!continuation.HasBoundary && input.Selection is MediaTimeRange target)
-                {
-                    await pipeline.AdvanceVideoAsync(target.Start, token).ConfigureAwait(false);
-                }
-            }
-            else
-            {
-                pipeline = CreateProcessingDecoder(stream, decoders, input);
-                if (continuation is null) { input.Resources.Own(pipeline); }
-                else { continuation.Decoder = pipeline; }
-                if (input.Selection is MediaTimeRange requested) { await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false); }
-            }
+            MediaDecodePipeline<VideoFrame> pipeline = await OpenVideoPipelineAsync(input, stream, token).ConfigureAwait(false);
             if (request.DiscardUnusedPreroll && selection is MediaTimeRange presentationRange)
             {
                 pipeline.SetVideoPresentationStart(presentationRange.Start);
@@ -50,6 +35,35 @@ namespace Mediana
                 input.Budget.CountFrameRead();
                 return continuation?.TakeBoundary() ?? await pipeline.ReadAsync(cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        private async ValueTask<MediaDecodePipeline<VideoFrame>> OpenVideoPipelineAsync(MediaTrackInput input,
+            EncodedStreamInfo stream, CancellationToken token)
+        {
+            IndexedVideoContinuation? continuation = input.Continuation;
+            if (continuation?.Decoder is { } resumed)
+            {
+                if (!continuation.HasBoundary && input.Selection is MediaTimeRange target)
+                {
+                    await resumed.AdvanceVideoAsync(target.Start, token).ConfigureAwait(false);
+                }
+                return resumed;
+            }
+
+            MediaDecodePipeline<VideoFrame> pipeline = CreateProcessingDecoder(stream, decoders, input);
+            if (continuation is null)
+            {
+                input.Resources.Own(pipeline);
+            }
+            else
+            {
+                continuation.Decoder = pipeline;
+            }
+            if (input.Selection is MediaTimeRange requested)
+            {
+                await pipeline.SeekAsync(requested.Start, token).ConfigureAwait(false);
+            }
+            return pipeline;
         }
 
         internal Task<VideoFormat> ReadOpeningFormatAsync(ContainerSession container, EncodedStreamInfo stream,
