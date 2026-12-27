@@ -47,27 +47,9 @@ namespace Mediana
             AudioFramePreparation preparation = new(first.Format, format);
             using CountingWriteStream output = new(destination);
             await using IAudioFrameWriter writer = await factory.CreateAsync(output, format, allocator, cancellationToken).ConfigureAwait(false);
-            long samples = 0;
-            await WriteAsync(first).ConfigureAwait(false);
-            first.Dispose();
-            while (true)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                using AudioFrame? frame = await read(cancellationToken).ConfigureAwait(false);
-                if (frame is null) { break; }
-                await WriteAsync(frame).ConfigureAwait(false);
-            }
-            await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
-            progress?.Invoke(new(new(samples, new TimeBase(1, format.SampleRate)), output.BytesWritten, true, session.Stream.CodedDuration));
-            return new(samples, format, output.BytesWritten);
-
-            async ValueTask WriteAsync(AudioFrame frame)
-            {
-                using AudioFrame pcm = preparation.PrepareOrRetain(frame, allocator, cancellationToken);
-                await writer.WriteFrameAsync(pcm, cancellationToken).ConfigureAwait(false);
-                samples = checked(samples + pcm.SamplesPerChannel);
-                progress?.Invoke(new(new(samples, new TimeBase(1, format.SampleRate)), output.BytesWritten, false, session.Stream.CodedDuration));
-            }
+            PcmExportWriter export = new(read, preparation, writer, allocator, output, format,
+                session.Stream.CodedDuration, progress);
+            return await export.WriteAsync(first, cancellationToken).ConfigureAwait(false);
         }
     }
 }
