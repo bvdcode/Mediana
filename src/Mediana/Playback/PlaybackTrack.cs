@@ -41,53 +41,74 @@ namespace Mediana
                 }
                 try
                 {
-                    (MediaTimestamp start, MediaDuration duration) = Timing(frame);
-                    if (duration.Value == 0 || previous is MediaTimestamp last && start.CompareTo(last) < 0)
+                    if (PrepareFrame(frame, firstStart, token))
                     {
-                        throw new InvalidDataException("Playback requires ordered timestamps and positive frame durations.");
-                    }
-                    previous = start;
-                    if (range is MediaTimeRange limit && start.CompareTo(limit.End) >= 0)
-                    {
-                        ended = true;
                         break;
                     }
-                    MediaTimestamp end = PlaybackClock.Add(start, duration);
-                    if (range is null && (End is null || end.CompareTo(End.Value) > 0))
-                    {
-                        End = end;
-                    }
-                    if (minimum is MediaTimestamp lower && end.CompareTo(lower) <= 0)
-                    {
-                        continue;
-                    }
-                    MediaTimestamp first = minimum is MediaTimestamp from && start.CompareTo(from) < 0 ? from : start;
-                    MediaTimestamp after = range is MediaTimeRange until && end.CompareTo(until.End) > 0 ? until.End : end;
-                    if (first.CompareTo(after) >= 0 || firstStart is TimeSpan required && PlaybackClock.At(first) < required)
-                    {
-                        continue;
-                    }
-                    if (start == first && end == after)
-                    {
-                        pending = frame;
-                        frame = null;
-                    }
-                    else
-                    {
-                        pending = Clip(frame, first, after, token);
-                        if (pending is null)
-                        {
-                            continue;
-                        }
-                        first = Timing(pending).Start;
-                    }
-                    Start ??= first;
-                    Next = PlaybackClock.At(first);
                 }
                 finally
                 {
-                    frame?.Dispose();
+                    if (!ReferenceEquals(frame, pending))
+                    {
+                        frame.Dispose();
+                    }
                 }
+            }
+        }
+
+        private bool PrepareFrame(TFrame frame, TimeSpan? firstStart, CancellationToken token)
+        {
+            (MediaTimestamp start, MediaDuration duration) = Timing(frame);
+            if (duration.Value == 0 || previous is MediaTimestamp last && start.CompareTo(last) < 0)
+            {
+                throw new InvalidDataException("Playback requires ordered timestamps and positive frame durations.");
+            }
+            previous = start;
+            if (range is MediaTimeRange limit && start.CompareTo(limit.End) >= 0)
+            {
+                ended = true;
+                return true;
+            }
+            MediaTimestamp end = PlaybackClock.Add(start, duration);
+            if (range is null && (End is null || end.CompareTo(End.Value) > 0))
+            {
+                End = end;
+            }
+            if (minimum is MediaTimestamp lower && end.CompareTo(lower) <= 0)
+            {
+                return false;
+            }
+            MediaTimestamp first = minimum is MediaTimestamp from && start.CompareTo(from) < 0 ? from : start;
+            MediaTimestamp after = range is MediaTimeRange until && end.CompareTo(until.End) > 0 ? until.End : end;
+            if (first.CompareTo(after) >= 0 || firstStart is TimeSpan required && PlaybackClock.At(first) < required)
+            {
+                return false;
+            }
+            TFrame? selected = null;
+            try
+            {
+                if (start == first && end == after)
+                {
+                    selected = frame;
+                }
+                else
+                {
+                    selected = Clip(frame, first, after, token);
+                    if (selected is null)
+                    {
+                        return false;
+                    }
+                    first = Timing(selected).Start;
+                }
+                Start ??= first;
+                Next = PlaybackClock.At(first);
+                pending = selected;
+                selected = null;
+                return true;
+            }
+            finally
+            {
+                selected?.Dispose();
             }
         }
 
