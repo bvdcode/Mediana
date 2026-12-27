@@ -3,6 +3,7 @@
 
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
 {
@@ -37,6 +38,14 @@ namespace Mediana.Codecs.H264
             for (int row = 0; row < Patch; row++)
             {
                 int column = 0;
+                if (Avx2.IsSupported)
+                {
+                    for (; column <= Window - Vector256<short>.Count; column += Vector256<short>.Count)
+                    {
+                        H264LumaFilter.Sum16(samples, row * Patch + column, 1)
+                            .StoreUnsafe(ref MemoryMarshal.GetReference(intermediate), (nuint)(row * Window + column));
+                    }
+                }
                 for (; column <= Window - Vector128<short>.Count; column += Vector128<short>.Count)
                 {
                     Vector128<short> sum = H264LumaFilter.Sum8(samples, row * Patch + column, 1);
@@ -50,6 +59,26 @@ namespace Mediana.Codecs.H264
             for (int row = 0; row < Window; row++)
             {
                 int column = 0;
+                if (Avx2.IsSupported)
+                {
+                    for (; column <= Window - Vector256<short>.Count; column += Vector256<short>.Count)
+                    {
+                        int index = row * Window + column;
+                        Vector256<short> sum = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(intermediate),
+                            (nuint)((row + 2) * Window + column));
+                        H264VectorSamples.Write8(filtered, index, H264LumaFilter.Half8(sum.GetLower()));
+                        H264VectorSamples.Write8(filtered, index + Vector128<short>.Count,
+                            H264LumaFilter.Half8(sum.GetUpper()));
+                        Vector256<short> verticalSum = H264LumaFilter.Sum16(samples, row * Patch + column + 2, Patch);
+                        H264VectorSamples.Write8(filtered, Plane + index, H264LumaFilter.Half8(verticalSum.GetLower()));
+                        H264VectorSamples.Write8(filtered, Plane + index + Vector128<short>.Count,
+                            H264LumaFilter.Half8(verticalSum.GetUpper()));
+                        H264VectorSamples.Write8(filtered, 2 * Plane + index,
+                            H264LumaFilter.Diagonal8(intermediate, Window, index));
+                        H264VectorSamples.Write8(filtered, 2 * Plane + index + Vector128<short>.Count,
+                            H264LumaFilter.Diagonal8(intermediate, Window, index + Vector128<short>.Count));
+                    }
+                }
                 for (; column <= Window - Vector128<short>.Count; column += Vector128<short>.Count)
                 {
                     int index = row * Window + column;
