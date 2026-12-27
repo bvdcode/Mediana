@@ -99,6 +99,24 @@ namespace Mediana.Streaming.Hls
             options ??= new();
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
+            (EncodedStreamInfo video, EncodedStreamInfo? audio, options) = await PrepareTracksAsync(reader, allocator, options,
+                cancellationToken).ConfigureAwait(false);
+            HlsTrackCompatibility compatibility = new(allocator, options);
+            string? videoReason = compatibility.Video(video);
+            (HlsVodPlan? copy, videoReason) = await TryCreateCopyPlanAsync(reader, allocator, options, container,
+                video, audio, videoReason, cue, inspectSize, cancellationToken).ConfigureAwait(false);
+            if (copy is not null)
+            {
+                return copy;
+            }
+            return await BuildEncodedPlanAsync(reader, allocator, options, container, video, audio, videoReason, cue,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async ValueTask<(EncodedStreamInfo Video, EncodedStreamInfo? Audio, HlsVodOptions Options)> PrepareTracksAsync(
+            IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, HlsVodOptions options,
+            CancellationToken cancellationToken)
+        {
             EncodedStreamInfo video = HlsTrackPlanner.SelectVideo(reader.Streams, options.VideoStreamIndex);
             if (HlsTrackPlanner.NeedsAudioPreparation(reader.Streams, allocator, options, false))
             {
@@ -112,14 +130,13 @@ namespace Mediana.Streaming.Hls
             {
                 options = await preparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
             }
-            HlsTrackCompatibility compatibility = new(allocator, options);
-            string? videoReason = compatibility.Video(video);
-            (HlsVodPlan? copy, videoReason) = await TryCreateCopyPlanAsync(reader, allocator, options, container,
-                video, audio, videoReason, cue, inspectSize, cancellationToken).ConfigureAwait(false);
-            if (copy is not null)
-            {
-                return copy;
-            }
+            return (video, audio, options);
+        }
+
+        private static async ValueTask<HlsVodPlan> BuildEncodedPlanAsync(IIndexedPacketTimingReader reader,
+            MediaBufferAllocator allocator, HlsVodOptions options, ContainerSession? container, EncodedStreamInfo video,
+            EncodedStreamInfo? audio, string? videoReason, HlsCueSelection? cue, CancellationToken cancellationToken)
+        {
             if (options.AvcPreparation is HlsAvcPreparation encodingPreparation)
             {
                 options = await encodingPreparation.PrepareAsync(reader, video, allocator, options, cancellationToken).ConfigureAwait(false);
