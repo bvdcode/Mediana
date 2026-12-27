@@ -34,30 +34,8 @@ namespace Mediana
             bool accepted = false;
             try
             {
-                for (int index = 0; index < workers; index++)
-                {
-                    int start = (int)((long)index * groupCount / workers);
-                    int end = (int)((long)(index + 1) * groupCount / workers);
-                    (long packetIndex, MediaTimestamp time) = boundaries[start];
-                    (long endIndex, MediaTimestamp stop) = boundaries[end];
-                    using MediaPacket? opening = await ReadAccessPointAsync(packets, budget, inspector, packetIndex, time, token).ConfigureAwait(false);
-                    if (opening is null)
-                    {
-                        return null;
-                    }
-                    groups.Add(new(packets, budget, opening.Retain(), packetIndex, endIndex, start, new(time, stop)));
-                }
-                (long finalIndex, MediaTimestamp finalTime) = boundaries[^1];
-                if (finalIndex < packets.Count)
-                {
-                    using MediaPacket? closing = await ReadAccessPointAsync(packets, budget, inspector, finalIndex, finalTime, token).ConfigureAwait(false);
-                    if (closing is null)
-                    {
-                        return null;
-                    }
-                }
-                accepted = true;
-                return groups.ToArray();
+                accepted = await TryCreateGroupsAsync(groups, boundaries, workers, packets, budget, inspector, token).ConfigureAwait(false);
+                return accepted ? groups.ToArray() : null;
             }
             finally
             {
@@ -66,6 +44,36 @@ namespace Mediana
                     MediaResourceCleanup.DisposeAll(groups);
                 }
             }
+        }
+
+        private static async ValueTask<bool> TryCreateGroupsAsync(List<IndexedVideoDecodeGroup> groups,
+            IReadOnlyList<(long Packet, MediaTimestamp Time)> boundaries, int workers, IndexedPacketReader packets,
+            MediaReadBudget budget, IRandomAccessInspector inspector, CancellationToken token)
+        {
+            int groupCount = boundaries.Count - 1;
+            for (int index = 0; index < workers; index++)
+            {
+                int start = (int)((long)index * groupCount / workers);
+                int end = (int)((long)(index + 1) * groupCount / workers);
+                (long packetIndex, MediaTimestamp time) = boundaries[start];
+                (long endIndex, MediaTimestamp stop) = boundaries[end];
+                using MediaPacket? opening = await ReadAccessPointAsync(packets, budget, inspector, packetIndex, time, token).ConfigureAwait(false);
+                if (opening is null)
+                {
+                    return false;
+                }
+                groups.Add(new(packets, budget, opening.Retain(), packetIndex, endIndex, start, new(time, stop)));
+            }
+            (long finalIndex, MediaTimestamp finalTime) = boundaries[^1];
+            if (finalIndex < packets.Count)
+            {
+                using MediaPacket? closing = await ReadAccessPointAsync(packets, budget, inspector, finalIndex, finalTime, token).ConfigureAwait(false);
+                if (closing is null)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static List<(long Packet, MediaTimestamp Time)>? FindBoundaries(IIndexedPacketTimingReader reader,
