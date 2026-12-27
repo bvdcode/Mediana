@@ -49,6 +49,16 @@ namespace Mediana
             {
                 throw new NotSupportedException("No container readers are registered.");
             }
+            (int probeLength, int preferred) = GetContainerProbePlan(source, options);
+            if (probeLength > options.MaxProbeBytes)
+            {
+                throw new NotSupportedException("Registered container probing exceeds the configured probe limit.");
+            }
+            return await OpenProbedContainerAsync(source, allocator, options, cancellationToken, selection, probeLength, preferred).ConfigureAwait(false);
+        }
+
+        private (int ProbeLength, int PreferredSequentialRead) GetContainerProbePlan(IByteSource source, MediaOpenOptions options)
+        {
             int probeLength = 0;
             int preferred = source is IRandomAccessByteSource
                 ? 0
@@ -61,10 +71,13 @@ namespace Mediana
                     preferred = factory.SupportsLeadingId3v2 ? 0 : Math.Min(preferred, factory.PreferredSequentialReadSize);
                 }
             }
-            if (probeLength > options.MaxProbeBytes)
-            {
-                throw new NotSupportedException("Registered container probing exceeds the configured probe limit.");
-            }
+            return (probeLength, preferred);
+        }
+
+        private async ValueTask<ContainerSession> OpenProbedContainerAsync(IByteSource source, MediaBufferAllocator allocator,
+            MediaOpenOptions options, CancellationToken cancellationToken, ContainerStreamSelection? selection,
+            int probeLength, int preferred)
+        {
             (MediaBuffer signature, int read, IByteSource replay, bool leadingId3) =
                 await OpenProbeInputAsync(source, allocator, probeLength, options.MaxProbeBytes, cancellationToken, preferred).ConfigureAwait(false);
             using MediaBuffer prefix = signature;
