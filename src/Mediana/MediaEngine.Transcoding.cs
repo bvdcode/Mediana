@@ -110,18 +110,11 @@ namespace Mediana
             ValidateDestination(destination);
             ArgumentNullException.ThrowIfNull(allocator);
             await using ContainerSession reader = await OpenContainerAsync(source, allocator, options ?? new(), cancellationToken).ConfigureAwait(false);
-            if (streamIndices is not null && (streamIndices.Count == 0 || streamIndices.Distinct().Count() != streamIndices.Count))
-            { throw new ArgumentException("Select unique existing streams.", nameof(streamIndices)); }
-            EncodedStreamInfo[] selected = streamIndices is null
-                ? reader.Streams.Where(stream => stream.Kind is MediaKind.Audio or MediaKind.Video).ToArray()
-                : streamIndices.Select(index => reader.Streams.SingleOrDefault(stream => stream.StreamIndex == index)
-                    ?? throw new ArgumentException("The requested stream does not exist.", nameof(streamIndices))).ToArray();
-            if (selected.Length == 0) { throw new NotSupportedException("The input contains no selected audio or video streams."); }
+            EncodedStreamInfo[] selected = SelectRemuxStreams(reader, streamIndices);
             using CountingWriteStream output = new(destination);
             await using IContainerWriter writer = CreateContainerWriter(containerFormatId, output, selected, allocator);
             int[] indices = selected.Select(stream => stream.StreamIndex).ToArray();
-            if (reader.Reader is IIndexedDecodeTimingReader indexed && indices.All(index =>
-                indexed.GetPacketCount(index) == 0 || indexed.GetDecodeTime(index, 0, cancellationToken) is not null))
+            if (reader.Reader is IIndexedDecodeTimingReader indexed && CanRemuxIndexed(indexed, indices, cancellationToken))
             {
                 return await RemuxIndexedAsync(indexed, writer, indices, new MediaReadBudget(reader.Options.MaxPacketReads),
                     Report, cancellationToken).ConfigureAwait(false);
@@ -130,6 +123,30 @@ namespace Mediana
 
             void Report(MediaOperationProgress update) => progress?.Invoke(new(update.ProcessedDuration, output.BytesWritten,
                 update.IsComplete, reader.Info.DeclaredDuration));
+        }
+
+        private static EncodedStreamInfo[] SelectRemuxStreams(ContainerSession reader, IReadOnlyCollection<int>? streamIndices)
+        {
+            if (streamIndices is not null && (streamIndices.Count == 0 || streamIndices.Distinct().Count() != streamIndices.Count))
+            {
+                throw new ArgumentException("Select unique existing streams.", nameof(streamIndices));
+            }
+            EncodedStreamInfo[] selected = streamIndices is null
+                ? reader.Streams.Where(stream => stream.Kind is MediaKind.Audio or MediaKind.Video).ToArray()
+                : streamIndices.Select(index => reader.Streams.SingleOrDefault(stream => stream.StreamIndex == index)
+                    ?? throw new ArgumentException("The requested stream does not exist.", nameof(streamIndices))).ToArray();
+            if (selected.Length == 0)
+            {
+                throw new NotSupportedException("The input contains no selected audio or video streams.");
+            }
+            return selected;
+        }
+
+        private static bool CanRemuxIndexed(IIndexedDecodeTimingReader reader, IReadOnlyList<int> streams,
+            CancellationToken cancellationToken)
+        {
+            return streams.All(index => reader.GetPacketCount(index) == 0 ||
+                reader.GetDecodeTime(index, 0, cancellationToken) is not null);
         }
 
         private static async Task<MediaOperationProgress> RemuxIndexedAsync(IIndexedContainerReader reader, IContainerWriter writer,
