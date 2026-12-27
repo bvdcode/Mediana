@@ -94,46 +94,15 @@ namespace Mediana.Execution
             }
             using WritableMediaBuffer workspace = allocator.Allocate(checked((int)packetCount * unitBytes));
             Span<VideoPresentationUnit> units = MemoryMarshal.Cast<byte, VideoPresentationUnit>(workspace.Memory.Span);
-            for (int index = 0; index < units.Length; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                units[index] = Unit(reader, streamIndex, index, cancellationToken);
-            }
-            units.Sort(static (left, right) => left.Start.CompareTo(right.Start));
-            cancellationToken.ThrowIfCancellationRequested();
+            ReadAndSortUnits(units, reader, streamIndex, cancellationToken);
             MediaTimeRange? selection = (reader as IContainerPresentationReader)?.GetPresentationRange(streamIndex, cancellationToken);
-            TimeBase clock = new(1, 1);
-            int selected = 0;
-            for (int index = 0; index < units.Length; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                VideoPresentationUnit unit = units[index];
-                MediaTimestamp? following = index + 1 < units.Length ? units[index + 1].Start : null;
-                if (selection is MediaTimeRange range && unit.Start.CompareTo(range.Start) < 0 &&
-                    following is MediaTimestamp next && next.CompareTo(range.Start) <= 0) { continue; }
-                if (VideoPresentationTimeline.Project(unit, selection, following) is not VideoPresentationUnit displayed) { continue; }
-                units[selected++] = displayed;
-                clock = VideoPresentationTimeline.IncludeClock(clock, displayed);
-            }
+            TimeBase clock = ProjectUnits(units, selection, cancellationToken, out int selected);
             if (selected == 0) { throw new InvalidDataException("The video presentation range contains no indexed presentation units."); }
             units = units[..selected];
             VideoPresentationUnit last = units[^1];
             MediaDuration length = VideoPresentationTimeline.FinalDuration(last);
             clock = TimeBase.Common(clock, new MediaTimestamp(length.Value, length.TimeBase).ReduceClock().TimeBase);
-            long shortest = long.MaxValue;
-            for (int index = 0; index < units.Length; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                units[index] = units[index] with { Start = units[index].Start.Rescale(clock, TimestampRounding.TowardZero) };
-                if (index > 0 && units[index].Start.Value <= units[index - 1].Start.Value)
-                {
-                    throw new InvalidDataException("Video interval planning requires distinct presentation timestamps.");
-                }
-                if (index > 0)
-                {
-                    shortest = Math.Min(shortest, checked(units[index].Start.Value - units[index - 1].Start.Value));
-                }
-            }
+            long shortest = NormalizeUnits(units, clock, cancellationToken);
             long first = units[0].Start.Value;
             long finalLength = new MediaTimestamp(length.Value, length.TimeBase).Rescale(clock, TimestampRounding.TowardZero).Value;
             long end = checked(units[^1].Start.Value + finalLength);
@@ -158,6 +127,63 @@ namespace Mediana.Execution
             using MediaBuffer buffer = output.Publish();
             long period = units.Length == 1 ? finalLength : shortest;
             return new(buffer, count, new FrameRate(clock.Denominator, (Int128)period * clock.Numerator));
+        }
+
+        private static void ReadAndSortUnits(Span<VideoPresentationUnit> units, IIndexedPacketTimingReader reader,
+            int streamIndex, CancellationToken cancellationToken)
+        {
+            for (int index = 0; index < units.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                units[index] = Unit(reader, streamIndex, index, cancellationToken);
+            }
+            units.Sort(static (left, right) => left.Start.CompareTo(right.Start));
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        private static TimeBase ProjectUnits(Span<VideoPresentationUnit> units, MediaTimeRange? selection,
+            CancellationToken cancellationToken, out int selected)
+        {
+            TimeBase clock = new(1, 1);
+            selected = 0;
+            for (int index = 0; index < units.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                VideoPresentationUnit unit = units[index];
+                MediaTimestamp? following = index + 1 < units.Length ? units[index + 1].Start : null;
+                if (selection is MediaTimeRange range && unit.Start.CompareTo(range.Start) < 0 &&
+                    following is MediaTimestamp next && next.CompareTo(range.Start) <= 0)
+                {
+                    continue;
+                }
+                if (VideoPresentationTimeline.Project(unit, selection, following) is not VideoPresentationUnit displayed)
+                {
+                    continue;
+                }
+                units[selected++] = displayed;
+                clock = VideoPresentationTimeline.IncludeClock(clock, displayed);
+            }
+            return clock;
+        }
+
+        private static long NormalizeUnits(Span<VideoPresentationUnit> units, TimeBase clock,
+            CancellationToken cancellationToken)
+        {
+            long shortest = long.MaxValue;
+            for (int index = 0; index < units.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                units[index] = units[index] with { Start = units[index].Start.Rescale(clock, TimestampRounding.TowardZero) };
+                if (index > 0 && units[index].Start.Value <= units[index - 1].Start.Value)
+                {
+                    throw new InvalidDataException("Video interval planning requires distinct presentation timestamps.");
+                }
+                if (index > 0)
+                {
+                    shortest = Math.Min(shortest, checked(units[index].Start.Value - units[index - 1].Start.Value));
+                }
+            }
+            return shortest;
         }
 
         private static long UnitCount(IIndexedPacketTimingReader reader, int streamIndex) =>
