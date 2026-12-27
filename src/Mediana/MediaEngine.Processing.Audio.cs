@@ -114,29 +114,42 @@ namespace Mediana
         private async ValueTask<ProcessedMediaTrack> OpenEncodedAudioTrackAsync(AudioEncodingRequest request, MediaTrackInput input,
             EncodedStreamInfo stream, Func<CancellationToken, ValueTask<AudioFrame?>> read, AudioFrame first, CancellationToken token)
         {
-            int? channels = request.Channels;
-            if (channels is null && request.DownmixSurroundToStereo && first.Format.Channels.Count > 2)
-            {
-                channels = 2;
-                request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: mixing {first.Format.Channels.Count} channels to stereo.");
-            }
-            IReadOnlyList<string>? order = channels.HasValue && request.AssumeConventionalSurroundOrder
-                ? AudioDownmix.GetConventionalSurroundOrder(first.Format) : null;
-            if (order is not null)
-            {
-                request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: assuming channel order {string.Join(", ", order)} for downmix.");
-            }
-            AudioEncodingPcm converter = new(first.Format, channels, order);
+            AudioEncodingPcm converter = CreateAudioConverter(request, stream, first.Format);
             AudioFrame opening = input.Resources.Own(converter.Apply(first, input.Allocator, token));
-            MediaTimestamp timestamp = opening.Timestamp ?? throw new NotSupportedException("Audio encoding requires known sample timestamps.");
-            TimeBase clock = TimeBase.Common(timestamp.ReduceClock().TimeBase, new(1, opening.Format.SampleRate));
-            IMediaEncoder<AudioFrame> encoder = input.Resources.Own(request.Encoder.Create(opening.Format, clock, input.Allocator, request.OutputStreamIndex));
+            IMediaEncoder<AudioFrame> encoder = CreateAudioEncoder(request, input, opening);
             AudioTrackEncodingSource encoded = new(read, converter, input.Allocator, encoder, opening);
             IEncodedPacketSource source = encoded;
             if (request.PacketSelection is MediaTimeRange packetSelection) { source = new PresentationPacketWindow(source, packetSelection); }
             return new(source, () => new(stream.StreamIndex, encoder.Stream, encoded.Frames, encoded.Samples, 0, 0,
                 (encoder as IAudioEncoderTiming)?.PrimingSamples, (encoder as IAudioEncoderTiming)?.PaddingSamples))
             { HasCompleteEncodedAudio = request.PacketSelection is null };
+        }
+
+        private static AudioEncodingPcm CreateAudioConverter(AudioEncodingRequest request, EncodedStreamInfo stream,
+            AudioFormat inputFormat)
+        {
+            int? channels = request.Channels;
+            if (channels is null && request.DownmixSurroundToStereo && inputFormat.Channels.Count > 2)
+            {
+                channels = 2;
+                request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: mixing {inputFormat.Channels.Count} channels to stereo.");
+            }
+            IReadOnlyList<string>? order = channels.HasValue && request.AssumeConventionalSurroundOrder
+                ? AudioDownmix.GetConventionalSurroundOrder(inputFormat) : null;
+            if (order is not null)
+            {
+                request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: assuming channel order {string.Join(", ", order)} for downmix.");
+            }
+            return new AudioEncodingPcm(inputFormat, channels, order);
+        }
+
+        private static IMediaEncoder<AudioFrame> CreateAudioEncoder(AudioEncodingRequest request, MediaTrackInput input,
+            AudioFrame opening)
+        {
+            MediaTimestamp timestamp = opening.Timestamp
+                ?? throw new NotSupportedException("Audio encoding requires known sample timestamps.");
+            TimeBase clock = TimeBase.Common(timestamp.ReduceClock().TimeBase, new(1, opening.Format.SampleRate));
+            return input.Resources.Own(request.Encoder.Create(opening.Format, clock, input.Allocator, request.OutputStreamIndex));
         }
     }
 }
