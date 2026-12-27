@@ -26,24 +26,12 @@ namespace Mediana
             List<MediaDecodeTrack> tracks = [];
             try
             {
-                EncodedStreamInfo[] streams = selected is null
-                    ? container.Streams.Where(stream => stream.Kind is MediaKind.Audio or MediaKind.Video).ToArray()
-                    : selected.Select(index => container.Streams.SingleOrDefault(stream => stream.StreamIndex == index)
-                        ?? throw new ArgumentException("The selected stream does not exist.", nameof(streamIndices))).ToArray();
+                EncodedStreamInfo[] streams = SelectMediaStreams(container, selected, nameof(streamIndices));
                 if (streams.Length == 0)
                 {
                     throw new NotSupportedException("The input contains no selected audio or video streams.");
                 }
-                foreach (EncodedStreamInfo stream in streams)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    tracks.Add(stream.Kind switch
-                    {
-                        MediaKind.Audio => MediaDecodeTrack.Audio(stream, SelectDecoder(stream, audioDecoders).Create(stream, container.Allocator)),
-                        MediaKind.Video => MediaDecodeTrack.Video(stream, SelectDecoder(stream, decoders).Create(stream, container.Allocator)),
-                        _ => throw new NotSupportedException("The selected stream is not audio or video.")
-                    });
-                }
+                CreateMediaDecodeTracks(streams, container, tracks, cancellationToken);
                 MediaDecodeGroup group = new(container, tracks, options.MaxFrameReads, container.Reader as IIndexedPresentationTimingReader);
                 cancellationToken.ThrowIfCancellationRequested();
                 MediaSession session = new(container, group, streams);
@@ -53,6 +41,30 @@ namespace Mediana
             {
                 await MediaResourceCleanup.DisposeAllAsync(tracks, container, error).ConfigureAwait(false);
                 throw;
+            }
+        }
+
+        private static EncodedStreamInfo[] SelectMediaStreams(ContainerSession container, int[]? selected,
+            string parameterName)
+        {
+            return selected is null
+                ? container.Streams.Where(stream => stream.Kind is MediaKind.Audio or MediaKind.Video).ToArray()
+                : selected.Select(index => container.Streams.SingleOrDefault(stream => stream.StreamIndex == index)
+                    ?? throw new ArgumentException("The selected stream does not exist.", parameterName)).ToArray();
+        }
+
+        private void CreateMediaDecodeTracks(IReadOnlyList<EncodedStreamInfo> streams, ContainerSession container,
+            List<MediaDecodeTrack> tracks, CancellationToken cancellationToken)
+        {
+            foreach (EncodedStreamInfo stream in streams)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                tracks.Add(stream.Kind switch
+                {
+                    MediaKind.Audio => MediaDecodeTrack.Audio(stream, SelectDecoder(stream, audioDecoders).Create(stream, container.Allocator)),
+                    MediaKind.Video => MediaDecodeTrack.Video(stream, SelectDecoder(stream, decoders).Create(stream, container.Allocator)),
+                    _ => throw new NotSupportedException("The selected stream is not audio or video.")
+                });
             }
         }
     }
