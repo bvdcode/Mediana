@@ -38,6 +38,26 @@ namespace Mediana.Codecs.H264
         public static void Write(ReadOnlySpan<ushort> prediction, int predictionStride, ReadOnlySpan<int> residual, int size,
             Span<ushort> output, int stride, int maximum)
         {
+            if (Vector128.IsHardwareAccelerated && size is 8 or 16)
+            {
+                ref int residualReference = ref MemoryMarshal.GetReference(residual);
+                for (int row = 0; row < size; row++)
+                {
+                    int offset = row * size;
+                    ReadOnlySpan<ushort> rowPrediction = prediction[(row * predictionStride)..];
+                    Span<ushort> destination = output[(row * stride)..];
+                    Write8Row(rowPrediction,
+                        Vector128.LoadUnsafe(ref residualReference, (nuint)offset),
+                        Vector128.LoadUnsafe(ref residualReference, (nuint)(offset + 4)), destination, maximum);
+                    if (size == 16)
+                    {
+                        Write8Row(rowPrediction[8..],
+                            Vector128.LoadUnsafe(ref residualReference, (nuint)(offset + 8)),
+                            Vector128.LoadUnsafe(ref residualReference, (nuint)(offset + 12)), destination[8..], maximum);
+                    }
+                }
+                return;
+            }
             for (int row = 0; row < size; row++)
             {
                 for (int column = 0; column < size; column++)
