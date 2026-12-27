@@ -43,39 +43,13 @@ namespace Mediana.Streaming.Hls
                 token.ThrowIfCancellationRequested();
                 HlsVideoWindow window = windows[number];
                 bool last = cue?.Last ?? number + 1 == windows.Length;
-                IndexedPacketRange? videoPackets = null;
-                IndexedPacketRange? audioPackets = null;
-                MediaTimestamp? lastVideo = null;
-                MediaTimestamp boundary = window.End;
-                if (video is not null)
-                {
-                    Mp4AvcSegment group = video[number];
-                    videoPackets = new(group.FirstSample, group.SampleCount);
-                    if (cue is null) { boundary = group.DecodeEnd; }
-                    if (estimator is not null && reader is IIndexedPacketRangeReader ranges)
-                    {
-                        estimator.Reset(encodedAudio is null ? preceding : null);
-                        encodedAudio?.Estimate(estimator, window);
-                        for (int i = 0; i < group.SampleCount; i++)
-                        {
-                            int index = group.FirstSample + i;
-                            ContainerPacketTiming timing = reader.GetPacketTiming(videoIndex, index, token);
-                            lastVideo = AvcSegmentPlanner.DecodeTime(reader, videoIndex, index, timing, token);
-                            int? bytes = await ranges.GetPacketSizeAsync(videoIndex, index, token).ConfigureAwait(false);
-                            estimator.AddPacket(transportVideo, bytes, lastVideo);
-                        }
-                    }
-                    else if (encodedAudio is null)
-                    {
-                        int index = group.FirstSample + group.SampleCount - 1;
-                        lastVideo = AvcSegmentPlanner.DecodeTime(reader, videoIndex, index,
-                            reader.GetPacketTiming(videoIndex, index, token), token);
-                    }
-                }
-                if (audioCursor is not null)
-                {
-                    audioPackets = await audioCursor.ReadWindowAsync(boundary, last, estimator, token).ConfigureAwait(false);
-                }
+                Mp4AvcSegment? group = video is null ? null : video[number];
+                (IndexedPacketRange? videoPackets, MediaTimestamp boundary, MediaTimestamp? lastVideo) =
+                    await ReadVideoAsync(reader, videoIndex, transportVideo, window, group, estimator, encodedAudio,
+                        preceding, cue is null, token).ConfigureAwait(false);
+                IndexedPacketRange? audioPackets = audioCursor is null
+                    ? null
+                    : await audioCursor.ReadWindowAsync(boundary, last, estimator, token).ConfigureAwait(false);
                 MediaTimestamp start = window.Start.Rescale(HlsClock.Transport, TimestampRounding.NearestEven);
                 long finish = window.End.Rescale(HlsClock.Transport, TimestampRounding.NearestEven).Value;
                 if (last && audioCursor?.End is MediaTimestamp tail) { finish = Math.Max(finish, tail.Value); }
@@ -90,6 +64,41 @@ namespace Mediana.Streaming.Hls
                 }
             }
             return result;
+        }
+
+        private static async ValueTask<(IndexedPacketRange? Packets, MediaTimestamp Boundary, MediaTimestamp? LastVideo)> ReadVideoAsync(
+            IIndexedPacketTimingReader reader, int videoIndex, int transportVideo, HlsVideoWindow window,
+            Mp4AvcSegment? group, MpegTsSizeEstimator? estimator, HlsEncodedAudioTrack? encodedAudio,
+            MpegTsSegmentTimeline? preceding, bool useDecodeBoundary, CancellationToken token)
+        {
+            if (group is not Mp4AvcSegment segment)
+            {
+                return (null, window.End, null);
+            }
+
+            IndexedPacketRange packets = new(segment.FirstSample, segment.SampleCount);
+            MediaTimestamp boundary = useDecodeBoundary ? segment.DecodeEnd : window.End;
+            MediaTimestamp? lastVideo = null;
+            if (estimator is not null && reader is IIndexedPacketRangeReader ranges)
+            {
+                estimator.Reset(encodedAudio is null ? preceding : null);
+                encodedAudio?.Estimate(estimator, window);
+                for (int i = 0; i < segment.SampleCount; i++)
+                {
+                    int index = segment.FirstSample + i;
+                    ContainerPacketTiming timing = reader.GetPacketTiming(videoIndex, index, token);
+                    lastVideo = AvcSegmentPlanner.DecodeTime(reader, videoIndex, index, timing, token);
+                    int? bytes = await ranges.GetPacketSizeAsync(videoIndex, index, token).ConfigureAwait(false);
+                    estimator.AddPacket(transportVideo, bytes, lastVideo);
+                }
+            }
+            else if (encodedAudio is null)
+            {
+                int index = segment.FirstSample + segment.SampleCount - 1;
+                lastVideo = AvcSegmentPlanner.DecodeTime(reader, videoIndex, index,
+                    reader.GetPacketTiming(videoIndex, index, token), token);
+            }
+            return (packets, boundary, lastVideo);
         }
     }
 }
