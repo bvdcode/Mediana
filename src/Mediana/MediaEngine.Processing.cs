@@ -27,10 +27,7 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(tracks);
             ArgumentNullException.ThrowIfNull(allocator);
-            MediaTrackRequest[] selected = tracks.ToArray();
-            if (selected.Length == 0 || selected.Any(track => track is null) ||
-                selected.Select(track => track.OutputStreamIndex).Distinct().Count() != selected.Length)
-            { throw new ArgumentException("Select nonnull tracks with unique output stream indices.", nameof(tracks)); }
+            MediaTrackRequest[] selected = SelectProcessingTracks(tracks);
             options ??= new();
             options.Input.Validate();
             if (options.Selection is Core.Timing.MediaTimeRange range)
@@ -40,24 +37,54 @@ namespace Mediana
             bool success = false;
             try
             {
-                MediaReadBudget budget = continuation?.Budget ?? new(options.Input.MaxPacketReads, options.Input.MaxFrameReads);
-                SemaphoreSlim? indexedReadGate = continuation?.ReadGate ?? (selected.Any(track => track is VideoEncodingRequest { BufferPreparedFrames: true })
-                    ? resources.Own(new SemaphoreSlim(1, 1)) : null);
-                MediaTrackInput input = new(reader, allocator, inputAllocator ?? allocator.CreateScope(options.Input.BufferBudgetBytes),
-                    budget, resources, options.Selection, indexedReadGate, continuation);
-                foreach (MediaTrackRequest track in selected) { _ = input.Select(track.InputStreamIndex); }
-                ProcessedMediaTrack[] sources = new ProcessedMediaTrack[selected.Length];
-                for (int index = 0; index < selected.Length; index++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    sources[index] = resources.OwnAsync(await selected[index].OpenAsync(this, input, cancellationToken).ConfigureAwait(false));
-                }
+                MediaTrackInput input = CreateProcessingInput(reader, allocator, inputAllocator, options, selected, resources, continuation);
+                ProcessedMediaTrack[] sources = await OpenProcessedTracksAsync(selected, input, resources, cancellationToken)
+                    .ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 MediaProcessingSession result = new(sources, resources);
                 success = true;
                 return result;
             }
             finally { if (!success) { await resources.DisposeAsync().ConfigureAwait(false); } }
+        }
+
+        private static MediaTrackRequest[] SelectProcessingTracks(IReadOnlyList<MediaTrackRequest> tracks)
+        {
+            MediaTrackRequest[] selected = tracks.ToArray();
+            if (selected.Length == 0 || selected.Any(track => track is null) ||
+                selected.Select(track => track.OutputStreamIndex).Distinct().Count() != selected.Length)
+            {
+                throw new ArgumentException("Select nonnull tracks with unique output stream indices.", nameof(tracks));
+            }
+            return selected;
+        }
+
+        private static MediaTrackInput CreateProcessingInput(IIndexedContainerReader reader, MediaBufferAllocator allocator,
+            MediaBufferAllocator? inputAllocator, MediaProcessingOptions options, IReadOnlyList<MediaTrackRequest> selected,
+            MediaTrackResources resources, IndexedVideoContinuation? continuation)
+        {
+            MediaReadBudget budget = continuation?.Budget ?? new(options.Input.MaxPacketReads, options.Input.MaxFrameReads);
+            SemaphoreSlim? indexedReadGate = continuation?.ReadGate ?? (selected.Any(track => track is VideoEncodingRequest { BufferPreparedFrames: true })
+                ? resources.Own(new SemaphoreSlim(1, 1)) : null);
+            MediaTrackInput input = new(reader, allocator, inputAllocator ?? allocator.CreateScope(options.Input.BufferBudgetBytes),
+                budget, resources, options.Selection, indexedReadGate, continuation);
+            foreach (MediaTrackRequest track in selected)
+            {
+                _ = input.Select(track.InputStreamIndex);
+            }
+            return input;
+        }
+
+        private async ValueTask<ProcessedMediaTrack[]> OpenProcessedTracksAsync(IReadOnlyList<MediaTrackRequest> selected,
+            MediaTrackInput input, MediaTrackResources resources, CancellationToken cancellationToken)
+        {
+            ProcessedMediaTrack[] sources = new ProcessedMediaTrack[selected.Count];
+            for (int index = 0; index < selected.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                sources[index] = resources.OwnAsync(await selected[index].OpenAsync(this, input, cancellationToken).ConfigureAwait(false));
+            }
+            return sources;
         }
 
         /// <summary>Reads one indexed container and muxes explicit copied or encoded audio/video tracks.
