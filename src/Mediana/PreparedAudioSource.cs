@@ -53,14 +53,30 @@ namespace Mediana
         internal static async ValueTask<PreparedAudioSource> OpenAsync(MediaEngine engine, ContainerSession container,
             MediaBufferAllocator allocator, AudioTranscodeOptions options, CancellationToken token)
         {
-            int streamIndex = options.StreamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)?.StreamIndex
-                ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
-            MediaTimeRange? range = container.GetPresentationRange(streamIndex, token);
-            if (options.Selection is MediaTimeRange requested)
-            {
-                range = range is MediaTimeRange declared ? MediaTrackInput.Intersect(declared, requested) : requested;
-            }
+            int streamIndex = SelectAudioStream(container, options.StreamIndex);
+            MediaTimeRange? range = ResolveSelection(container, streamIndex, options.Selection, token);
             AudioSession session = engine.OpenAudio(container, streamIndex, token);
+            return await PrepareAsync(session, range, allocator, options, token).ConfigureAwait(false);
+        }
+
+        private static int SelectAudioStream(ContainerSession container, int? streamIndex) =>
+            streamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)?.StreamIndex
+                ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
+
+        private static MediaTimeRange? ResolveSelection(ContainerSession container, int streamIndex,
+            MediaTimeRange? requested, CancellationToken token)
+        {
+            MediaTimeRange? declared = container.GetPresentationRange(streamIndex, token);
+            if (requested is not MediaTimeRange selection)
+            {
+                return declared;
+            }
+            return declared is MediaTimeRange source ? MediaTrackInput.Intersect(source, selection) : selection;
+        }
+
+        private static async ValueTask<PreparedAudioSource> PrepareAsync(AudioSession session, MediaTimeRange? range,
+            MediaBufferAllocator allocator, AudioTranscodeOptions options, CancellationToken token)
+        {
             AudioFrame? original = null;
             AudioFrame? converted = null;
             AudioTrimmer? trimmer = null;
