@@ -31,57 +31,83 @@ namespace Mediana
             AudioEncodingRequest request, MediaTrackInput input, CancellationToken token)
         {
             EncodedStreamInfo stream = input.Select(request.InputStreamIndex, MediaKind.Audio);
-            MediaDecodePipeline<AudioFrame>? pipeline = null;
             MediaTimeRange? selection = input.GetSelection(stream.StreamIndex, token);
-            Func<CancellationToken, ValueTask<AudioFrame?>> read = ReadDecodedAsync;
-            if (request.GapFill is AudioGapFillOptions gapFill)
-            {
-                MediaTimeRange window = input.Selection ?? selection
-                    ?? throw new ArgumentException("Audio gap filling requires a finite presentation interval.", nameof(request));
-                MediaTimeRange available = selection ?? window;
-                if (gapFill.SourcePresentation is MediaTimeRange sourcePresentation)
-                {
-                    available = MediaTrackInput.Intersect(available, sourcePresentation);
-                }
-                if (input.Reader.GetPacketCount(stream.StreamIndex) == 0 ||
-                    input.Reader is IIndexedPacketTimingReader timing &&
-                    timing.GetPacketTiming(stream.StreamIndex, 0, token).PresentationTime is MediaTimestamp firstPacket &&
-                    firstPacket.CompareTo(available.End) >= 0)
-                {
-                    available = new(window.Start, window.Start);
-                }
-                AudioSilenceWindow padded = input.Resources.Own(new AudioSilenceWindow(
-                    read, gapFill.InputFormat, window, available, input.Allocator));
-                if (padded.HasSourceWindow && input.Selection is not null)
-                {
-                    await Decoder().SeekAsync(available.Start, token).ConfigureAwait(false);
-                }
-                read = padded.ReadAsync;
-            }
-            else
-            {
-                if (input.Selection is MediaTimeRange requested)
-                {
-                    await Decoder().SeekAsync(requested.Start, token).ConfigureAwait(false);
-                }
-                if (selection is MediaTimeRange range)
-                {
-                    AudioTrimmer trimmer = input.Resources.OwnAsync(AudioTrimmer.CreateTimeWindow(read, range.Start, range.End, input.Allocator));
-                    read = trimmer.ReadFrameAsync;
-                }
-            }
+            (Func<CancellationToken, ValueTask<AudioFrame?>> readDecoded,
+                Func<MediaTimestamp, CancellationToken, ValueTask> seekDecoded) = CreateAudioDecoder(stream, input);
+            Func<CancellationToken, ValueTask<AudioFrame?>> read = request.GapFill is AudioGapFillOptions gapFill
+                ? await CreateGapFilledReaderAsync(gapFill, input, stream, selection, readDecoded, seekDecoded, token).ConfigureAwait(false)
+                : await CreateSelectedReaderAsync(input, selection, readDecoded, seekDecoded, token).ConfigureAwait(false);
             AudioFrame first = await read(token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The selected audio interval contains no samples.");
             return (stream, read, first);
+        }
 
-            MediaDecodePipeline<AudioFrame> Decoder() =>
-                pipeline ??= input.Resources.Own(CreateProcessingDecoder(stream, audioDecoders, input));
+        private (Func<CancellationToken, ValueTask<AudioFrame?>> Read,
+            Func<MediaTimestamp, CancellationToken, ValueTask> Seek) CreateAudioDecoder(
+            EncodedStreamInfo stream, MediaTrackInput input)
+        {
+            MediaDecodePipeline<AudioFrame>? pipeline = null;
+            return (ReadDecodedAsync, SeekAsync);
 
             async ValueTask<AudioFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
             {
                 input.Budget.CountFrameRead();
                 return await Decoder().ReadAsync(cancellationToken).ConfigureAwait(false);
             }
+
+            async ValueTask SeekAsync(MediaTimestamp timestamp, CancellationToken cancellationToken)
+            {
+                await Decoder().SeekAsync(timestamp, cancellationToken).ConfigureAwait(false);
+            }
+
+            MediaDecodePipeline<AudioFrame> Decoder() =>
+                pipeline ??= input.Resources.Own(CreateProcessingDecoder(stream, audioDecoders, input));
+        }
+
+        private static async ValueTask<Func<CancellationToken, ValueTask<AudioFrame?>>> CreateGapFilledReaderAsync(
+            AudioGapFillOptions gapFill, MediaTrackInput input, EncodedStreamInfo stream, MediaTimeRange? selection,
+            Func<CancellationToken, ValueTask<AudioFrame?>> readDecoded,
+            Func<MediaTimestamp, CancellationToken, ValueTask> seekDecoded, CancellationToken token)
+        {
+            MediaTimeRange window = input.Selection ?? selection
+                ?? throw new ArgumentException("Audio gap filling requires a finite presentation interval.", nameof(input));
+            MediaTimeRange available = selection ?? window;
+            if (gapFill.SourcePresentation is MediaTimeRange sourcePresentation)
+            {
+                available = MediaTrackInput.Intersect(available, sourcePresentation);
+            }
+            if (input.Reader.GetPacketCount(stream.StreamIndex) == 0 ||
+                input.Reader is IIndexedPacketTimingReader timing &&
+                timing.GetPacketTiming(stream.StreamIndex, 0, token).PresentationTime is MediaTimestamp firstPacket &&
+                firstPacket.CompareTo(available.End) >= 0)
+            {
+                available = new(window.Start, window.Start);
+            }
+            AudioSilenceWindow padded = input.Resources.Own(new AudioSilenceWindow(
+                readDecoded, gapFill.InputFormat, window, available, input.Allocator));
+            if (padded.HasSourceWindow && input.Selection is not null)
+            {
+                await seekDecoded(available.Start, token).ConfigureAwait(false);
+            }
+            return padded.ReadAsync;
+        }
+
+        private static async ValueTask<Func<CancellationToken, ValueTask<AudioFrame?>>> CreateSelectedReaderAsync(
+            MediaTrackInput input, MediaTimeRange? selection,
+            Func<CancellationToken, ValueTask<AudioFrame?>> readDecoded,
+            Func<MediaTimestamp, CancellationToken, ValueTask> seekDecoded, CancellationToken token)
+        {
+            if (input.Selection is MediaTimeRange requested)
+            {
+                await seekDecoded(requested.Start, token).ConfigureAwait(false);
+            }
+            if (selection is MediaTimeRange range)
+            {
+                AudioTrimmer trimmer = input.Resources.OwnAsync(AudioTrimmer.CreateTimeWindow(
+                    readDecoded, range.Start, range.End, input.Allocator));
+                return trimmer.ReadFrameAsync;
+            }
+            return readDecoded;
         }
 
         private async ValueTask<ProcessedMediaTrack> OpenEncodedAudioTrackAsync(AudioEncodingRequest request, MediaTrackInput input,
