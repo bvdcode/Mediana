@@ -59,18 +59,13 @@ namespace Mediana
                             throw new InvalidDataException("The container returned an unknown picture data kind.");
                     }
                     prefix ??= session.Allocator.Allocate(probeLength);
-                    int count = await candidate.ReadPrefixAsync(session, prefix.Memory, cancellationToken).ConfigureAwait(false);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    IImageDecoder? decoder = FindImageDecoder(prefix.Memory.Span[..count], candidate.ByteLength);
-                    if (decoder is null)
+                    string? decoderId = await RecognizeContainerImageAsync(candidate, session, prefix,
+                        options.Image, cancellationToken).ConfigureAwait(false);
+                    if (decoderId is null)
                     {
                         continue;
                     }
-                    if (candidate.ByteLength > options.Image.MaxInputBytes)
-                    {
-                        throw new NotSupportedException("The recognized container image exceeds the configured input byte limit.");
-                    }
-                    selected = (candidate, decoder.ImplementationId);
+                    selected = (candidate, decoderId);
                     break;
                 }
             }
@@ -80,6 +75,24 @@ namespace Mediana
             }
             cancellationToken.ThrowIfCancellationRequested();
             return selected;
+        }
+
+        private async ValueTask<string?> RecognizeContainerImageAsync(ContainerImageCandidate candidate,
+            ContainerSession session, WritableMediaBuffer prefix, ImageOpenOptions options,
+            CancellationToken cancellationToken)
+        {
+            int count = await candidate.ReadPrefixAsync(session, prefix.Memory, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            IImageDecoder? decoder = FindImageDecoder(prefix.Memory.Span[..count], candidate.ByteLength);
+            if (decoder is null)
+            {
+                return null;
+            }
+            if (candidate.ByteLength > options.MaxInputBytes)
+            {
+                throw new NotSupportedException("The recognized container image exceeds the configured input byte limit.");
+            }
+            return decoder.ImplementationId;
         }
 
         private static async ValueTask<ContainerImage> ReadSelectedContainerImageAsync(ContainerSession session,
