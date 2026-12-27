@@ -18,6 +18,10 @@ namespace Mediana.Codecs
 
         private static int SumPacked(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction)
         {
+            if (Avx2.IsSupported)
+            {
+                return SumPackedAvx2(source, prediction);
+            }
             Vector128<ushort> partial = Vector128<ushort>.Zero;
             ref byte left = ref MemoryMarshal.GetReference(source);
             ref byte right = ref MemoryMarshal.GetReference(prediction[..source.Length]);
@@ -32,6 +36,10 @@ namespace Mediana.Codecs
 
         public static int Sum16x16(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, int stride, int stop)
         {
+            if (Avx2.IsSupported)
+            {
+                return Sum16x16Avx2(source, prediction, stride, stop);
+            }
             int sum = 0;
             for (int row = 0; row < 16; row += 4)
             {
@@ -43,6 +51,53 @@ namespace Mediana.Codecs
                     partial += Accumulate16(left, right);
                 }
                 sum += Total(partial);
+                if (sum > stop)
+                {
+                    break;
+                }
+            }
+            return sum;
+        }
+
+        private static int SumPackedAvx2(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction)
+        {
+            Vector256<ushort> partial = Vector256<ushort>.Zero;
+            ref byte left = ref MemoryMarshal.GetReference(source);
+            ref byte right = ref MemoryMarshal.GetReference(prediction[..source.Length]);
+            nuint offset = 0;
+            nuint length = (nuint)source.Length;
+            for (; offset + (nuint)Vector256<byte>.Count <= length; offset += (nuint)Vector256<byte>.Count)
+            {
+                partial += Avx2.SumAbsoluteDifferences(
+                    Vector256.LoadUnsafe(ref left, offset), Vector256.LoadUnsafe(ref right, offset));
+            }
+            int sum = Total(partial);
+            for (; offset + (nuint)Vector128<byte>.Count <= length; offset += (nuint)Vector128<byte>.Count)
+            {
+                sum += Total(Sse2.SumAbsoluteDifferences(
+                    Vector128.LoadUnsafe(ref left, offset), Vector128.LoadUnsafe(ref right, offset)));
+            }
+            for (; offset < length; offset++)
+            {
+                sum += Math.Abs(Unsafe.Add(ref left, (nint)offset) - Unsafe.Add(ref right, (nint)offset));
+            }
+            return sum;
+        }
+
+        private static int Sum16x16Avx2(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, int stride, int stop)
+        {
+            int sum = 0;
+            ref byte left = ref MemoryMarshal.GetReference(source);
+            ref byte right = ref MemoryMarshal.GetReference(prediction);
+            for (int row = 0; row < 16; row += 2)
+            {
+                Vector256<byte> leftRows = Vector256.Create(
+                    Vector128.LoadUnsafe(ref left, (nuint)(row * 16)),
+                    Vector128.LoadUnsafe(ref left, (nuint)((row + 1) * 16)));
+                Vector256<byte> rightRows = Vector256.Create(
+                    Vector128.LoadUnsafe(ref right, (nuint)(row * stride)),
+                    Vector128.LoadUnsafe(ref right, (nuint)((row + 1) * stride)));
+                sum += Total(Avx2.SumAbsoluteDifferences(leftRows, rightRows));
                 if (sum > stop)
                 {
                     break;
@@ -84,5 +139,9 @@ namespace Mediana.Codecs
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int Total(Vector128<ushort> sums) => Sse2.IsSupported
             ? sums.GetElement(0) + sums.GetElement(4) : Vector128.Sum(sums);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static int Total(Vector256<ushort> sums) =>
+            sums.GetElement(0) + sums.GetElement(4) + sums.GetElement(8) + sums.GetElement(12);
     }
 }
