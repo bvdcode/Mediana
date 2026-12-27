@@ -5,6 +5,7 @@ using Mediana.Codecs;
 using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Memory;
+using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Core.Audio;
 using Mediana.Execution;
@@ -159,29 +160,12 @@ namespace Mediana
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                EncodedStreamInfo? stream = selection.Find(reader.Streams);
-                if (stream is null)
-                {
-                    if (selection.StreamIndex is not int index)
-                    {
-                        throw new NotSupportedException($"The input contains no {selection.Kind} stream.");
-                    }
-                    if (reader.Streams.Any(item => item.StreamIndex == index))
-                    {
-                        throw new NotSupportedException($"Stream {index} is not a {selection.Kind} stream.");
-                    }
-                    throw new ArgumentException($"Stream {index} does not exist.", nameof(selection));
-                }
+                EncodedStreamInfo stream = ResolveStream(reader, selection);
                 IDecoderFactory<TFrame> decoderFactory = SelectDecoder(stream, factories);
                 decoder = decoderFactory.Create(stream, allocator);
-                IRandomAccessInspector? inspector = reader is IIndexedContainerReader && decoderFactory is IRandomAccessDecoderFactory randomAccessFactory
-                    ? randomAccessFactory.CreateRandomAccessInspector(stream) : null;
+                IRandomAccessInspector? inspector = CreateRandomAccessInspector(reader, decoderFactory, stream);
                 pipeline = new MediaDecodePipeline<TFrame>(reader, decoder, stream.StreamIndex, options.MaxPacketReads, inspector);
-                MediaReadBudget? budget = options.MaxFrameReads is long limit ? new(maximumFrames: limit) : null;
-                DecodedFrameReader<TFrame> frames = DecodedFrameReader<TFrame>.Create(pipeline, budget,
-                    (options.AlignVideoToFirstFrame || options.ClipVideoToPresentationRange) && stream.Kind == MediaKind.Video
-                        ? (reader as IContainerPresentationReader)?.GetPresentationRange(stream.StreamIndex, cancellationToken) : null,
-                    options.ClipVideoToPresentationRange);
+                DecodedFrameReader<TFrame> frames = CreateFrameReader(reader, pipeline, stream, options, cancellationToken);
                 MediaDecodeSession<TFrame> session = new(container, frames, stream, ownsContainer, ownedStorage);
                 cancellationToken.ThrowIfCancellationRequested();
                 transferred = true;
@@ -195,6 +179,49 @@ namespace Mediana
                     else { decoder?.Dispose(); }
                 }
             }
+        }
+
+        private static EncodedStreamInfo ResolveStream(IContainerReader reader, ContainerStreamSelection selection)
+        {
+            EncodedStreamInfo? stream = selection.Find(reader.Streams);
+            if (stream is not null)
+            {
+                return stream;
+            }
+            if (selection.StreamIndex is not int index)
+            {
+                throw new NotSupportedException($"The input contains no {selection.Kind} stream.");
+            }
+            if (reader.Streams.Any(item => item.StreamIndex == index))
+            {
+                throw new NotSupportedException($"Stream {index} is not a {selection.Kind} stream.");
+            }
+            throw new ArgumentException($"Stream {index} does not exist.", nameof(selection));
+        }
+
+        private static IRandomAccessInspector? CreateRandomAccessInspector<TFrame>(IContainerReader reader,
+            IDecoderFactory<TFrame> decoderFactory, EncodedStreamInfo stream)
+            where TFrame : class, IDisposable
+        {
+            if (reader is IIndexedContainerReader && decoderFactory is IRandomAccessDecoderFactory randomAccessFactory)
+            {
+                return randomAccessFactory.CreateRandomAccessInspector(stream);
+            }
+            return null;
+        }
+
+        private static DecodedFrameReader<TFrame> CreateFrameReader<TFrame>(IContainerReader reader,
+            MediaDecodePipeline<TFrame> pipeline, EncodedStreamInfo stream, MediaOpenOptions options,
+            CancellationToken cancellationToken)
+            where TFrame : class, IDisposable
+        {
+            MediaReadBudget? budget = options.MaxFrameReads is long limit ? new(maximumFrames: limit) : null;
+            MediaTimeRange? presentationRange = (options.AlignVideoToFirstFrame || options.ClipVideoToPresentationRange) &&
+                stream.Kind == MediaKind.Video
+                    ? (reader as IContainerPresentationReader)?.GetPresentationRange(stream.StreamIndex, cancellationToken)
+                    : null;
+            return DecodedFrameReader<TFrame>.Create(pipeline, budget, presentationRange,
+                options.ClipVideoToPresentationRange);
         }
 
         private static IDecoderFactory<TFrame> SelectDecoder<TFrame>(EncodedStreamInfo stream, IReadOnlyList<IDecoderFactory<TFrame>> factories)
