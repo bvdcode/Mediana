@@ -36,49 +36,25 @@ namespace Mediana.Execution
             {
                 throw new ArgumentException("Select nonempty sources with unique stream indices.", nameof(sources));
             }
-            MediaPacket?[] pending = new MediaPacket?[inputs.Length];
-            MediaTimestamp?[] previous = new MediaTimestamp?[inputs.Length];
-            bool[] ended = new bool[inputs.Length];
+            MediaPacketMergeCursor[] cursors = inputs.Select(source => new MediaPacketMergeCursor(source)).ToArray();
             long written = 0;
             try
             {
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    int selected = -1;
-                    for (int index = 0; index < inputs.Length; index++)
+                    for (int index = 0; index < cursors.Length; index++)
                     {
-                        if (pending[index] is null && !ended[index])
-                        {
-                            pending[index] = await inputs[index].ReadPacketAsync(cancellationToken).ConfigureAwait(false);
-                            cancellationToken.ThrowIfCancellationRequested();
-                            ended[index] = pending[index] is null;
-                            if (pending[index] is MediaPacket packet)
-                            {
-                                MediaTimestamp timestamp = packet.DecodeTime
-                                    ?? throw new NotSupportedException("Packet merging requires known decode times.");
-                                if (packet.StreamIndex != streamIndices[index] ||
-                                    (previous[index] is MediaTimestamp last && timestamp.CompareTo(last) <= 0))
-                                {
-                                    throw new InvalidDataException("An encoding source changed its stream or returned unordered decode times.");
-                                }
-                                previous[index] = timestamp;
-                            }
-                        }
-                        if (pending[index] is MediaPacket next && (selected < 0 ||
-                            next.DecodeTime!.Value.CompareTo(pending[selected]!.DecodeTime!.Value) < 0))
-                        {
-                            selected = index;
-                        }
+                        await cursors[index].ReadIfNeededAsync(cancellationToken).ConfigureAwait(false);
                     }
+                    int selected = FindNextCursor(cursors);
                     if (selected < 0)
                     {
                         beforeCompletion?.Invoke();
                         await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
                         return written;
                     }
-                    using MediaPacket output = pending[selected]!;
-                    pending[selected] = null;
+                    using MediaPacket output = cursors[selected].TakePending();
                     await writer.WritePacketAsync(output, cancellationToken).ConfigureAwait(false);
                     written = checked(written + 1);
                     packetWritten?.Invoke(output);
@@ -87,11 +63,26 @@ namespace Mediana.Execution
             }
             finally
             {
-                foreach (MediaPacket? packet in pending)
+                foreach (MediaPacketMergeCursor cursor in cursors)
                 {
-                    packet?.Dispose();
+                    cursor.Dispose();
                 }
             }
+        }
+
+        private static int FindNextCursor(IReadOnlyList<MediaPacketMergeCursor> cursors)
+        {
+            int selected = -1;
+            for (int index = 0; index < cursors.Count; index++)
+            {
+                MediaPacket? next = cursors[index].Pending;
+                if (next is not null && (selected < 0 ||
+                    next.DecodeTime!.Value.CompareTo(cursors[selected].Pending!.DecodeTime!.Value) < 0))
+                {
+                    selected = index;
+                }
+            }
+            return selected;
         }
     }
 }
