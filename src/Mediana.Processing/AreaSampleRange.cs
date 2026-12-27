@@ -8,7 +8,7 @@ namespace Mediana.Processing
         public long Weight(int sample, long interiorWeight) => sample == First ? FirstWeight : sample == Last ? LastWeight : interiorWeight;
 
         public static bool FitsGatherWindow(ReadOnlySpan<AreaSampleRange> ranges, int packedWidth, int lanes,
-            int sourceWidth, CancellationToken token)
+            int sourceWidth, CancellationToken token, int maximumSpan = 2)
         {
             const int window = 16;
             if (sourceWidth < window || packedWidth == 0)
@@ -33,7 +33,7 @@ namespace Mediana.Processing
                 {
                     token.ThrowIfCancellationRequested();
                 }
-                if (ranges[x].Last - ranges[x].First > 2)
+                if (ranges[x].Last - ranges[x].First > maximumSpan)
                 {
                     return false;
                 }

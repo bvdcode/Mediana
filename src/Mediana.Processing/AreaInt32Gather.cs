@@ -12,8 +12,10 @@ namespace Mediana.Processing
         internal const int Lanes = 4;
         private readonly int start;
         private readonly bool hasThird;
+        private readonly bool hasFourth;
         private readonly Vector128<byte> indices;
         private readonly Vector128<byte> extraIndices;
+        private readonly Vector128<byte> secondExtraIndices;
         private readonly Vector128<short> weights;
 
         public AreaInt32Gather(ReadOnlySpan<AreaSampleRange> columns, int sourceWidth)
@@ -21,9 +23,11 @@ namespace Mediana.Processing
             start = Math.Min(columns[0].First, sourceWidth - 16);
             Span<byte> offsets = stackalloc byte[16];
             Span<byte> extras = stackalloc byte[16];
+            Span<byte> secondExtras = stackalloc byte[16];
             Span<short> factors = stackalloc short[Lanes * 2];
             offsets.Fill(0x80);
             extras.Fill(0x80);
+            secondExtras.Fill(0x80);
             for (int i = 0; i < Lanes; i++)
             {
                 AreaSampleRange col = columns[i];
@@ -36,9 +40,17 @@ namespace Mediana.Processing
                     extras[i] = (byte)(col.First + 1 - start);
                     hasThird = true;
                 }
+                else if (col.Last - col.First == 3)
+                {
+                    extras[i] = (byte)(col.First + 1 - start);
+                    secondExtras[i] = (byte)(col.First + 2 - start);
+                    hasThird = true;
+                    hasFourth = true;
+                }
             }
             indices = Vector128.Create((ReadOnlySpan<byte>)offsets);
             extraIndices = Vector128.Create((ReadOnlySpan<byte>)extras);
+            secondExtraIndices = Vector128.Create((ReadOnlySpan<byte>)secondExtras);
             weights = Vector128.Create((ReadOnlySpan<short>)factors);
         }
 
@@ -50,6 +62,11 @@ namespace Mediana.Processing
             if (hasThird)
             {
                 Vector128<ushort> extra = Vector128.WidenLower(Ssse3.Shuffle(samples, extraIndices));
+                filtered += Vector128.WidenLower(extra).AsInt32() * interiorWeight;
+            }
+            if (hasFourth)
+            {
+                Vector128<ushort> extra = Vector128.WidenLower(Ssse3.Shuffle(samples, secondExtraIndices));
                 filtered += Vector128.WidenLower(extra).AsInt32() * interiorWeight;
             }
             return filtered;

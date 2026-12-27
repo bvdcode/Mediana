@@ -16,7 +16,7 @@ namespace Mediana.Processing
             const int lanes = AreaInt32Gather.Lanes;
             int packedWidth = horizontal.Length / lanes * lanes;
             if (!Sse41.IsSupported || !Ssse3.IsSupported ||
-                !AreaSampleRange.FitsGatherWindow(horizontal, packedWidth, lanes, sourceWidth, token))
+                !AreaSampleRange.FitsGatherWindow(horizontal, packedWidth, lanes, sourceWidth, token, maximumSpan: 3))
             {
                 return null;
             }
