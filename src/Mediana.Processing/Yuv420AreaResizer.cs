@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using Mediana.Core.Memory;
 using Mediana.Core.Video;
 
@@ -246,16 +248,46 @@ namespace Mediana.Processing
                 if (columns.Last > columns.First)
                 {
                     sum += input[columns.Last] * columns.LastWeight;
-                    long interior = 0;
-                    for (int sourceX = columns.First + 1; sourceX < columns.Last; sourceX++)
-                    {
-                        if ((sourceX & 1023) == 0) { cancellationToken.ThrowIfCancellationRequested(); }
-                        interior += input[sourceX];
-                    }
-                    sum += interior * interiorWeight;
+                    sum += SumInterior(input, columns.First + 1, columns.Last, interiorWeight, cancellationToken);
                 }
                 output[x] = sum;
             }
+        }
+
+        private static long SumInterior(ReadOnlySpan<byte> input, int start, int end, long weight,
+            CancellationToken cancellationToken)
+        {
+            long total = 0;
+            if (Sse2.IsSupported && end - start >= 16)
+            {
+                Vector128<uint> sums = Vector128<uint>.Zero;
+                int vectorEnd = start + (end - start & ~15);
+                for (int offset = start; offset < vectorEnd; offset += 16)
+                {
+                    if ((offset & 1023) == 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                    Vector128<byte> bytes = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(input), (nuint)offset);
+                    Vector128<ushort> low = Vector128.WidenLower(bytes);
+                    Vector128<ushort> high = Vector128.WidenUpper(bytes);
+                    sums += Vector128.WidenLower(low).AsUInt32();
+                    sums += Vector128.WidenUpper(low).AsUInt32();
+                    sums += Vector128.WidenLower(high).AsUInt32();
+                    sums += Vector128.WidenUpper(high).AsUInt32();
+                }
+                total = (long)sums.GetElement(0) + sums.GetElement(1) + sums.GetElement(2) + sums.GetElement(3);
+                start = vectorEnd;
+            }
+            for (int offset = start; offset < end; offset++)
+            {
+                if ((offset & 1023) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                total += input[offset];
+            }
+            return total * weight;
         }
 
         private void Enter()
