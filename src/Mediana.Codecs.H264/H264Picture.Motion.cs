@@ -129,15 +129,13 @@ namespace Mediana.Codecs.H264
             Span<int> vectors = MemoryMarshal.Cast<byte, int>(bytes);
             Span<int> vectorsX = vectors[..lumaBlocks];
             Span<int> vectorsY = vectors[lumaBlocks..];
+            byte modeValue = InterMode | 128;
             for (int row = 0; row < height; row += 4, start += stride)
             {
-                for (int index = start; index < start + columns; index++)
-                {
-                    modes[index] = InterMode | 128;
-                    indices[index] = indexValue;
-                    vectorsX[index] = motionX;
-                    vectorsY[index] = motionY;
-                }
+                modes.Slice(start, columns).Fill(modeValue);
+                indices.Slice(start, columns).Fill(indexValue);
+                vectorsX.Slice(start, columns).Fill(motionX);
+                vectorsY.Slice(start, columns).Fill(motionY);
             }
         }
 
@@ -146,14 +144,12 @@ namespace Mediana.Codecs.H264
         {
             Span<uint> vectors = MemoryMarshal.Cast<byte, uint>(bytes);
             uint packed = (ushort)motionX | ((uint)(ushort)motionY << 16);
+            byte modeValue = InterMode | 128;
             for (int row = 0; row < height; row += 4, start += stride)
             {
-                for (int index = start; index < start + columns; index++)
-                {
-                    modes[index] = InterMode | 128;
-                    indices[index] = indexValue;
-                    vectors[index] = packed;
-                }
+                modes.Slice(start, columns).Fill(modeValue);
+                indices.Slice(start, columns).Fill(indexValue);
+                vectors.Slice(start, columns).Fill(packed);
             }
         }
 

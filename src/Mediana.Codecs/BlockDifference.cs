@@ -58,6 +58,11 @@ namespace Mediana.Codecs
 
         private static int Sum16x16Avx2(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, int stride, int stop)
         {
+            if (stride == 16)
+            {
+                return Sum16x16ContiguousAvx2(source, prediction, stop);
+            }
+
             int sum = 0;
             ref byte sourceReference = ref MemoryMarshal.GetReference(source);
             ref byte predictionReference = ref MemoryMarshal.GetReference(prediction);
@@ -73,6 +78,32 @@ namespace Mediana.Codecs
                     Vector128<byte> rightSecond = Vector128.LoadUnsafe(ref predictionReference, (nuint)((firstRow + 1) * stride));
                     partial += Avx2.SumAbsoluteDifferences(Vector256.Create(leftFirst, leftSecond),
                         Vector256.Create(rightFirst, rightSecond));
+                }
+
+                sum += Total(partial);
+                if (sum > stop)
+                {
+                    break;
+                }
+            }
+
+            return sum;
+        }
+
+        private static int Sum16x16ContiguousAvx2(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction, int stop)
+        {
+            int sum = 0;
+            ref byte sourceReference = ref MemoryMarshal.GetReference(source);
+            ref byte predictionReference = ref MemoryMarshal.GetReference(prediction);
+            for (int row = 0; row < 16; row += 4)
+            {
+                Vector256<ushort> partial = Vector256<ushort>.Zero;
+                for (int offset = 0; offset < 4; offset += 2)
+                {
+                    int firstRow = row + offset;
+                    Vector256<byte> left = Vector256.LoadUnsafe(ref sourceReference, (nuint)(firstRow * 16));
+                    Vector256<byte> right = Vector256.LoadUnsafe(ref predictionReference, (nuint)(firstRow * 16));
+                    partial += Avx2.SumAbsoluteDifferences(left, right);
                 }
 
                 sum += Total(partial);
