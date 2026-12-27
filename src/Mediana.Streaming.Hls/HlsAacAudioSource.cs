@@ -112,41 +112,13 @@ namespace Mediana.Streaming.Hls
                 while (true)
                 {
                     token.ThrowIfCancellationRequested();
-                    for (int index = 0; index < tracks.Length; index++)
-                    {
-                        while (tracks[index].Next is MediaPacket next && (boundary is null
-                            || next.DecodeTime!.Value.CompareTo(boundary.Value) < 0))
-                        {
-                            using MediaPacket packet = tracks[index].Take();
-                            for (int variant = 0; variant < destinations.Count; variant++)
-                            {
-                                if (variantTracks[variant] == index)
-                                {
-                                    await destinations[variant].WritePacketAsync(packet, token).ConfigureAwait(false);
-                                }
-                            }
-                            PacketsWritten = checked(PacketsWritten + 1);
-                        }
-                    }
+                    await DrainPacketsAsync(boundary, destinations, token).ConfigureAwait(false);
                     if (completed || (boundary is not null && tracks.All(track => track.Next is not null)))
                     {
                         success = true;
                         return;
                     }
-                    using AudioFrame? frame = await pcm.ReadFrameAsync(token).ConfigureAwait(false);
-                    if (frame is null)
-                    {
-                        await group.CompleteInputAsync(token).ConfigureAwait(false);
-                        foreach (HlsAacPacketBuffer track in tracks)
-                        {
-                            await track.CompleteAsync(token).ConfigureAwait(false);
-                        }
-                        completed = true;
-                    }
-                    else
-                    {
-                        await group.WriteAsync(frame, token).ConfigureAwait(false);
-                    }
+                    await ReadNextFrameAsync(token).ConfigureAwait(false);
                 }
             }
             finally
@@ -176,6 +148,43 @@ namespace Mediana.Streaming.Hls
                 Volatile.Write(ref busy, 0);
             }
             GC.SuppressFinalize(this);
+        }
+
+        private async ValueTask DrainPacketsAsync(MediaTimestamp? boundary, IReadOnlyList<IContainerWriter> destinations,
+            CancellationToken token)
+        {
+            for (int index = 0; index < tracks.Length; index++)
+            {
+                while (tracks[index].Next is MediaPacket next && (boundary is null ||
+                    next.DecodeTime!.Value.CompareTo(boundary.Value) < 0))
+                {
+                    using MediaPacket packet = tracks[index].Take();
+                    for (int variant = 0; variant < destinations.Count; variant++)
+                    {
+                        if (variantTracks[variant] == index)
+                        {
+                            await destinations[variant].WritePacketAsync(packet, token).ConfigureAwait(false);
+                        }
+                    }
+                    PacketsWritten = checked(PacketsWritten + 1);
+                }
+            }
+        }
+
+        private async ValueTask ReadNextFrameAsync(CancellationToken token)
+        {
+            using AudioFrame? frame = await pcm.ReadFrameAsync(token).ConfigureAwait(false);
+            if (frame is null)
+            {
+                await group.CompleteInputAsync(token).ConfigureAwait(false);
+                foreach (HlsAacPacketBuffer track in tracks)
+                {
+                    await track.CompleteAsync(token).ConfigureAwait(false);
+                }
+                completed = true;
+                return;
+            }
+            await group.WriteAsync(frame, token).ConfigureAwait(false);
         }
 
         private void Enter()
