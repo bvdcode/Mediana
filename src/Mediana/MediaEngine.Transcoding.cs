@@ -87,12 +87,7 @@ namespace Mediana
 
         private static EncodedStreamInfo SelectVideoStream(ContainerSession container, int? streamIndex)
         {
-            if (streamIndex is < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(streamIndex));
-            }
-            return container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video &&
-                (streamIndex is null || stream.StreamIndex == streamIndex))
+            return new ContainerStreamSelection(MediaKind.Video, streamIndex).Find(container.Streams)
                 ?? throw new NotSupportedException("The input contains no matching video stream.");
         }
 

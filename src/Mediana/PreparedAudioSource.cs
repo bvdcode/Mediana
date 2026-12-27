@@ -5,6 +5,7 @@ using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
+using Mediana.Containers;
 using Mediana.IO;
 using Mediana.Processing.Audio;
 
@@ -60,7 +61,7 @@ namespace Mediana
         }
 
         private static int SelectAudioStream(ContainerSession container, int? streamIndex) =>
-            streamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)?.StreamIndex
+            new ContainerStreamSelection(MediaKind.Audio, streamIndex).Find(container.Streams)?.StreamIndex
                 ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
 
         private static MediaTimeRange? ResolveSelection(ContainerSession container, int streamIndex,

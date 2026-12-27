@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using Mediana.Codecs;
+using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -128,12 +129,12 @@ namespace Mediana
 
         internal static EncodedStreamInfo? SelectPlaybackStream(ContainerSession container, MediaKind kind, int? index)
         {
-            if (index is null)
+            EncodedStreamInfo? selected = new ContainerStreamSelection(kind, index).Find(container.Streams);
+            if (selected is null && index is not null)
             {
-                return container.Streams.FirstOrDefault(stream => stream.Kind == kind);
+                throw new ArgumentException($"Stream {index} is missing or is not a {kind} track.", nameof(index));
             }
-            return container.Streams.SingleOrDefault(stream => stream.StreamIndex == index && stream.Kind == kind)
-                ?? throw new ArgumentException($"Stream {index} is missing or is not a {kind} track.", nameof(index));
+            return selected;
         }
     }
 }
