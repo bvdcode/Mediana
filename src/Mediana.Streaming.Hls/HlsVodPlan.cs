@@ -139,16 +139,8 @@ namespace Mediana.Streaming.Hls
         {
             HlsVodSegment segment = Segments[number];
             HlsVideoWindow window = segment.Video;
-            List<MediaTrackRequest> requests = [VideoRequest(segment)];
-            if (segment.AudioPackets is { } range)
-            {
-                requests.Add(new PacketCopyRequest(audio!.StreamIndex, 1) { PlannedRange = range });
-            }
-            else if (encodedAudio?.CreateRequest(window) is MediaTrackRequest encode)
-            {
-                requests.Add(encode);
-            }
-            MediaProcessingOptions processing = new() { Selection = new(window.Start, window.End), Input = options.Input };
+            List<MediaTrackRequest> requests = CreateRequests(segment);
+            MediaProcessingOptions processing = CreateProcessingOptions(window);
             IndexedVideoIntervals? intervals = container?.VideoIntervals;
             IndexedVideoContinuation? continuation = intervals?.Begin(engine, requests, allocator, processing);
             bool completed = false;
@@ -164,6 +156,26 @@ namespace Mediana.Streaming.Hls
                 intervals?.Finish(completed);
             }
         }
+
+        private List<MediaTrackRequest> CreateRequests(HlsVodSegment segment)
+        {
+            List<MediaTrackRequest> requests = [VideoRequest(segment)];
+            if (segment.AudioPackets is { } range)
+            {
+                requests.Add(new PacketCopyRequest(audio!.StreamIndex, 1) { PlannedRange = range });
+            }
+            else if (encodedAudio?.CreateRequest(segment.Video) is MediaTrackRequest encode)
+            {
+                requests.Add(encode);
+            }
+            return requests;
+        }
+
+        private MediaProcessingOptions CreateProcessingOptions(HlsVideoWindow window) => new()
+        {
+            Selection = new(window.Start, window.End),
+            Input = options.Input
+        };
 
         private async ValueTask<HlsMediaSegment> WriteTracksAsync(int number, HlsVodSegment segment, List<MediaTrackRequest> requests,
             MediaProcessingOptions processing, IndexedVideoContinuation? continuation, Stream destination, CancellationToken cancellationToken)
