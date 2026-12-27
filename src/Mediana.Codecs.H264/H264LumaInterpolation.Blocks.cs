@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
 {
@@ -17,6 +18,16 @@ namespace Mediana.Codecs.H264
                 int start = origin + row * stride - FirstTap * tapStride;
                 int destination = row * outputStride;
                 int column = 0;
+                if (Avx2.IsSupported)
+                {
+                    for (; column <= width - Vector256<short>.Count; column += Vector256<short>.Count)
+                    {
+                        Vector256<short> sum = H264LumaFilter.Sum16(samples, start + column, tapStride);
+                        Write8(output, destination + column, H264LumaFilter.Half8(sum.GetLower()), average);
+                        Write8(output, destination + column + Vector128<short>.Count,
+                            H264LumaFilter.Half8(sum.GetUpper()), average);
+                    }
+                }
                 for (; column <= width - Vector64<byte>.Count; column += Vector64<byte>.Count)
                 {
                     Vector128<byte> value = H264LumaFilter.Half8(H264LumaFilter.Sum8(samples, start + column, tapStride));
@@ -41,6 +52,15 @@ namespace Mediana.Codecs.H264
             for (int row = 0; row < height + Padding; row++)
             {
                 int column = 0;
+                if (Avx2.IsSupported)
+                {
+                    for (; column <= width - Vector256<short>.Count; column += Vector256<short>.Count)
+                    {
+                        H264LumaFilter.Sum16(samples, row * stride + column, 1)
+                            .StoreUnsafe(ref MemoryMarshal.GetReference(horizontal),
+                                (nuint)(row * width + column));
+                    }
+                }
                 for (; column <= width - Vector128<short>.Count; column += Vector128<short>.Count)
                 {
                     Vector128<short> sum = H264LumaFilter.Sum8(samples, row * stride + column, 1);
