@@ -137,11 +137,22 @@ namespace Mediana.Codecs
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Vector256<ushort> Accumulate32(Vector256<byte> left, Vector256<byte> right)
+        {
+            if (Avx2.IsSupported)
+            {
+                return Avx2.SumAbsoluteDifferences(left, right);
+            }
+            Vector256<byte> difference = Vector256.Subtract(Vector256.Max(left, right), Vector256.Min(left, right));
+            return Vector256.WidenLower(difference) + Vector256.WidenUpper(difference);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int Total(Vector128<ushort> sums) => Sse2.IsSupported
             ? sums.GetElement(0) + sums.GetElement(4) : Vector128.Sum(sums);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int Total(Vector256<ushort> sums) =>
-            sums.GetElement(0) + sums.GetElement(4) + sums.GetElement(8) + sums.GetElement(12);
+        public static int Total(Vector256<ushort> sums) => sums.GetElement(0) + sums.GetElement(4)
+            + sums.GetElement(8) + sums.GetElement(12);
     }
 }
