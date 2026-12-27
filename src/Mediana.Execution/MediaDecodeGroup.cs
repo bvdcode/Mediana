@@ -68,35 +68,8 @@ namespace Mediana.Execution
             Enter();
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
-                if (faulted)
-                {
-                    throw new InvalidOperationException("The decode group has failed and must be disposed.");
-                }
-                if (maxFrameReads is long limit && reads++ == limit)
-                {
-                    throw new InvalidOperationException($"The configured session limit of {limit} frame reads has been reached.");
-                }
-                while (true)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    (DecodedMediaFrame? frame, bool complete) = ReceiveOutputs(cancellationToken);
-                    if (frame is not null)
-                    {
-                        return frame;
-                    }
-                    if (complete) { return null; }
-                    using MediaPacket? packet = await reader.ReadPacketAsync(cancellationToken).ConfigureAwait(false);
-                    if (packet is null)
-                    {
-                        foreach (MediaDecodeTrack track in tracks)
-                        {
-                            track.CompleteInput();
-                        }
-                        inputCompleted = true;
-                    }
-                    else { SendPacket(packet, cancellationToken); }
-                }
+                ValidateRead();
+                return await ReadCoreAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (Exception error)
             {
@@ -108,6 +81,57 @@ namespace Mediana.Execution
             {
                 Volatile.Write(ref busy, 0);
             }
+        }
+
+        private void ValidateRead()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (faulted)
+            {
+                throw new InvalidOperationException("The decode group has failed and must be disposed.");
+            }
+            if (maxFrameReads is long limit && reads++ == limit)
+            {
+                throw new InvalidOperationException($"The configured session limit of {limit} frame reads has been reached.");
+            }
+        }
+
+        private async ValueTask<DecodedMediaFrame?> ReadCoreAsync(CancellationToken token)
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                (DecodedMediaFrame? frame, bool complete) = ReceiveOutputs(token);
+                if (frame is not null)
+                {
+                    return frame;
+                }
+                if (complete)
+                {
+                    return null;
+                }
+                await ReadInputPacketAsync(token).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask ReadInputPacketAsync(CancellationToken token)
+        {
+            using MediaPacket? packet = await reader.ReadPacketAsync(token).ConfigureAwait(false);
+            if (packet is null)
+            {
+                CompleteInput();
+                return;
+            }
+            SendPacket(packet, token);
+        }
+
+        private void CompleteInput()
+        {
+            foreach (MediaDecodeTrack track in tracks)
+            {
+                track.CompleteInput();
+            }
+            inputCompleted = true;
         }
 
         public void Dispose()
