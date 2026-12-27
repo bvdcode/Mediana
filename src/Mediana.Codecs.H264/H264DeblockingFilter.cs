@@ -18,6 +18,30 @@ namespace Mediana.Codecs.H264
         public static void Apply(Span<byte> pixels, int start, int stride, bool vertical, bool chroma,
             int segmentLength, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds)
         {
+            if (!chroma && segmentLength == 8 && Avx2.IsSupported && strengths.Length >= 4)
+            {
+                Span<byte> first = stackalloc byte[4];
+                first[0] = strengths[0];
+                first[1] = strengths[0];
+                first[2] = strengths[1];
+                first[3] = strengths[1];
+                Span<byte> second = stackalloc byte[4];
+                second[0] = strengths[2];
+                second[1] = strengths[2];
+                second[2] = strengths[3];
+                second[3] = strengths[3];
+                if (vertical)
+                {
+                    H264DeblockingVector.TryApplyVerticalLuma16(pixels, start, stride, first, thresholds);
+                    H264DeblockingVector.TryApplyVerticalLuma16(pixels, start + 16 * stride, stride, second, thresholds);
+                }
+                else
+                {
+                    H264DeblockingVector.TryApplyHorizontalLuma16(pixels, start, stride, first, thresholds);
+                    H264DeblockingVector.TryApplyHorizontalLuma16(pixels, start + 16, stride, second, thresholds);
+                }
+                return;
+            }
             if (!vertical && !chroma && segmentLength == 4 && H264DeblockingVector.TryApplyHorizontalLuma16(
                 pixels, start, stride, strengths, thresholds))
             {
