@@ -23,6 +23,11 @@ namespace Mediana.Codecs.H264
             {
                 return;
             }
+            if (vertical && !chroma && segmentLength == 4 && H264DeblockingVector.TryApplyVerticalLuma16(
+                pixels, start, stride, strengths, thresholds))
+            {
+                return;
+            }
             if (segmentLength >= 2 && Sse2.IsSupported)
             {
                 int size = 4 * segmentLength;

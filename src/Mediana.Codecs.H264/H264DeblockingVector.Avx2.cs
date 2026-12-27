@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
+using Mediana.Codecs.Transforms;
 
 namespace Mediana.Codecs.H264
 {
@@ -39,6 +40,38 @@ namespace Mediana.Codecs.H264
                 Strong(ref samples, strong, difference, thresholds);
             }
             WriteHorizontal16(pixels, position, stride, samples);
+            return true;
+        }
+
+        internal static bool TryApplyVerticalLuma16(Span<byte> pixels, int position, int stride,
+            ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds)
+        {
+            if (!Avx2.IsSupported || strengths.Length < 4)
+            {
+                return false;
+            }
+
+            Samples samples = ReadVertical16(pixels, position, stride);
+            ExpandStrengths16(strengths, thresholds, out Vector256<short> expanded, out Vector256<short> clipping);
+            Vector256<short> beta = Vector256.Create((short)thresholds.Beta);
+            Vector256<short> difference = Vector256.Abs(samples.P0 - samples.Q0);
+            Vector256<short> enabled = Enabled(samples, expanded, beta, difference, thresholds.Alpha);
+            if (enabled == Vector256<short>.Zero)
+            {
+                return true;
+            }
+
+            Vector256<short> strong = Vector256.Equals(expanded, Vector256.Create((short)4)) & enabled;
+            Vector256<short> normal = Vector256.LessThan(expanded, Vector256.Create((short)4)) & enabled;
+            if (normal != Vector256<short>.Zero)
+            {
+                Normal(ref samples, normal, clipping, beta);
+            }
+            if (strong != Vector256<short>.Zero)
+            {
+                Strong(ref samples, strong, difference, thresholds);
+            }
+            WriteVertical16(pixels, position, stride, samples);
             return true;
         }
 
@@ -152,6 +185,34 @@ namespace Mediana.Codecs.H264
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Samples ReadVertical16(ReadOnlySpan<byte> pixels, int position, int stride)
+        {
+            ByteTranspose8x8.ReadColumns(pixels, position - 4, stride, out Vector128<byte> first,
+                out Vector128<byte> second, out Vector128<byte> third, out Vector128<byte> fourth);
+            ByteTranspose8x8.ReadColumns(pixels, position + 8 * stride - 4, stride, out Vector128<byte> nextFirst,
+                out Vector128<byte> nextSecond, out Vector128<byte> nextThird, out Vector128<byte> nextFourth);
+            return new()
+            {
+                P3 = Join(first, nextFirst, lower: true),
+                P2 = Join(first, nextFirst, lower: false),
+                P1 = Join(second, nextSecond, lower: true),
+                P0 = Join(second, nextSecond, lower: false),
+                Q0 = Join(third, nextThird, lower: true),
+                Q1 = Join(third, nextThird, lower: false),
+                Q2 = Join(fourth, nextFourth, lower: true),
+                Q3 = Join(fourth, nextFourth, lower: false)
+            };
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector256<short> Join(Vector128<byte> first, Vector128<byte> second, bool lower)
+        {
+            Vector128<short> firstHalf = (lower ? Vector128.WidenLower(first) : Vector128.WidenUpper(first)).AsInt16();
+            Vector128<short> secondHalf = (lower ? Vector128.WidenLower(second) : Vector128.WidenUpper(second)).AsInt16();
+            return Vector256.Create(firstHalf, secondHalf);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WriteHorizontal16(Span<byte> pixels, int position, int stride, in Samples samples)
         {
             WriteRow16(pixels, position - 3 * stride, samples.P2);
@@ -167,6 +228,29 @@ namespace Mediana.Codecs.H264
         {
             Write8(pixels, position, values.GetLower());
             Write8(pixels, position + 8, values.GetUpper());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void WriteVertical16(Span<byte> pixels, int position, int stride, in Samples samples)
+        {
+            WriteVerticalGroup(pixels, position, stride, samples.P3.GetLower(), samples.P2.GetLower(),
+                samples.P1.GetLower(), samples.P0.GetLower(), samples.Q0.GetLower(), samples.Q1.GetLower(),
+                samples.Q2.GetLower(), samples.Q3.GetLower());
+            WriteVerticalGroup(pixels, position + 8 * stride, stride, samples.P3.GetUpper(), samples.P2.GetUpper(),
+                samples.P1.GetUpper(), samples.P0.GetUpper(), samples.Q0.GetUpper(), samples.Q1.GetUpper(),
+                samples.Q2.GetUpper(), samples.Q3.GetUpper());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void WriteVerticalGroup(Span<byte> pixels, int position, int stride,
+            Vector128<short> p3, Vector128<short> p2, Vector128<short> p1, Vector128<short> p0,
+            Vector128<short> q0, Vector128<short> q1, Vector128<short> q2, Vector128<short> q3)
+        {
+            ByteTranspose8x8.WriteColumns(pixels, position - 4, stride,
+                Sse2.PackUnsignedSaturate(p3, q0),
+                Sse2.PackUnsignedSaturate(p2, q1),
+                Sse2.PackUnsignedSaturate(p1, q2),
+                Sse2.PackUnsignedSaturate(p0, q3));
         }
 
         private struct Samples
