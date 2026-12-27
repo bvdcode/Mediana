@@ -87,22 +87,7 @@ namespace Mediana
         {
             try
             {
-                if (replacement is { CanSeek: false })
-                {
-                    throw new NotSupportedException("The selected playback track cannot seek.");
-                }
-                if (Origin is null)
-                {
-                    faulted = true;
-                    await PrepareAsync(token).ConfigureAwait(false);
-                    faulted = false;
-                }
-                if (replacement is not null && Origin is MediaTimestamp origin)
-                {
-                    MediaTimestamp target = PlaybackClock.Add(origin, new MediaDuration(Position.Ticks, TimeBase.TimeSpanTicks));
-                    await replacement.SeekAsync(target, token).ConfigureAwait(false);
-                    await replacement.PrepareAsync(token).ConfigureAwait(false);
-                }
+                await PrepareReplacementAsync(replacement, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 faulted = true;
                 current?.Dispose();
@@ -113,6 +98,27 @@ namespace Mediana
             finally
             {
                 replacement?.Dispose();
+            }
+        }
+
+        private async ValueTask PrepareReplacementAsync<T>(T? replacement, CancellationToken token)
+            where T : class, IPlaybackTrack
+        {
+            if (replacement is { CanSeek: false })
+            {
+                throw new NotSupportedException("The selected playback track cannot seek.");
+            }
+            if (Origin is null)
+            {
+                faulted = true;
+                await PrepareAsync(token).ConfigureAwait(false);
+                faulted = false;
+            }
+            if (replacement is not null && Origin is MediaTimestamp origin)
+            {
+                MediaTimestamp target = PlaybackClock.Add(origin, new MediaDuration(Position.Ticks, TimeBase.TimeSpanTicks));
+                await replacement.SeekAsync(target, token).ConfigureAwait(false);
+                await replacement.PrepareAsync(token).ConfigureAwait(false);
             }
         }
 
