@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Vadim Belov <https://belov.us>
+
+using Mediana.Core;
+using Mediana.Core.Memory;
+using Mediana.Core.Metadata;
+using Mediana.IO;
+
+namespace Mediana.Containers.Matroska
+{
+    internal static class MatroskaDocumentReader
+    {
+        internal static async ValueTask<MatroskaDocument> ReadAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, MatroskaReadOptions options, MatroskaClusterDirectory? directory, CancellationToken token, bool cuesOnly = false)
+        {
+            MatroskaHeader header = await MatroskaHeaderReader.ReadAsync(source, allocator, options.MaxHeaderBytes, token).ConfigureAwait(false);
+            MatroskaElementBudget elementBudget = new(options.MaxElements);
+            using MatroskaSegmentReader segments = new(source, allocator, header.MaximumSizeWidth, elementBudget);
+            using MatroskaMetadataReader metadata = new(source, allocator, options.MetadataLimits, header.MaximumSizeWidth, elementBudget);
+            EbmlElement segment = await segments.ReadRootAsync(header.BodyOffset, token).ConfigureAwait(false);
+            EbmlElement? infoElement = null;
+            EbmlElement? tracksElement = null;
+            MatroskaSegmentMetadata? info = null;
+            IReadOnlyList<MatroskaTrack>? tracks = null;
+            IReadOnlyList<MatroskaAttachmentInfo>? attachments = null;
+            List<MediaTag> segmentTags = [];
+            MatroskaMetadataByteBudget byteBudget = new(options.MaxMetadataBytes);
+            MatroskaElementBudget indexBudget = new(options.MaxElements);
+            MatroskaPacketIndexBuilder? builder = null;
+            MatroskaCodecConfiguration[]? configurations = null;
+            long? earlyCluster = null;
+            long? cueOffset = null;
+            bool readCues = false;
+            try
+            {
+                long offset = segment.DataOffset;
+                while (await segments.ReadChildAsync(segment, offset, token,
+                    resolveClusterEnd: builder is null || options.VerifyMediaChecksums).ConfigureAwait(false) is EbmlElement child)
+                {
+                    indexBudget.Reserve();
+                    if (child.Id is 0x1549A966 or 0x1654AE6B or 0x1254C367)
+                    {
+                        byteBudget.Reserve(child.DataSize!.Value);
+                    }
+                    switch (child.Id)
+                    {
+                        case 0x114D9B74 when cuesOnly && cueOffset is null:
+                            cueOffset = await LocateCuesAsync(metadata, segment, child, token).ConfigureAwait(false);
+                            break;
+                        case 0x1549A966:
+                            if (infoElement is EbmlElement originalInfo)
+                            {
+                                await RequireIdenticalAsync(source, allocator, originalInfo, child, token).ConfigureAwait(false);
+                            }
+                            else
+                            {
+                                info = await MatroskaInfoReader.ReadMetadataAsync(metadata, child, token).ConfigureAwait(false);
+                                infoElement = child;
+                            }
+                            break;
+                        case 0x1654AE6B:
+                            if (tracksElement is EbmlElement originalTracks)
+                            {
+                                await RequireIdenticalAsync(source, allocator, originalTracks, child, token).ConfigureAwait(false);
+                            }
+                            else
+                            {
+                                tracks = await MatroskaTracksReader.ReadAsync(metadata, child, token).ConfigureAwait(false);
+                                tracksElement = child;
+                                configurations = await MatroskaCodecReader.ReadDeclaredAsync(source, allocator, tracks,
+                                    options.MaxCodecConfigurationBytes, options.MaxTotalCodecConfigurationBytes, token).ConfigureAwait(false);
+                                if (directory is not null) { break; }
+                                builder = new(source, allocator, tracks, options.IndexOptions, options.MetadataLimits,
+                                    header.MaximumSizeWidth, indexBudget, configurations, token);
+                                if (earlyCluster is long start)
+                                {
+                                    // The first walk already charged these Segment entries to both element budgets.
+                                    using MatroskaSegmentReader earlier = new(source, allocator, header.MaximumSizeWidth);
+                                    await builder.ReadClustersAsync(earlier, segment with { EndOffset = offset }, start, token).ConfigureAwait(false);
+                                }
+                            }
+                            break;
+                        case 0x1C53BB6B when directory is not null:
+                            await directory.ReadCuesAsync(source, allocator, segment, offset, child, header.MaximumSizeWidth,
+                                options, elementBudget, token).ConfigureAwait(false);
+                            readCues = true;
+                            break;
+                        case 0x1F43B675:
+                            if (directory is not null)
+                            {
+                                directory.Add(offset, child);
+                                if (cuesOnly && !readCues && cueOffset is long target && target > offset &&
+                                    target < (segment.EndOffset ?? source.Length) && info is not null && tracks is not null &&
+                                    !options.VerifyMediaChecksums)
+                                {
+                                    EbmlElement? located = await segments.ReadChildAsync(segment, target, token).ConfigureAwait(false);
+                                    if (located is not { Id: 0x1C53BB6B } cues)
+                                    {
+                                        throw new InvalidDataException("The Matroska SeekHead does not point to Cues.");
+                                    }
+                                    await directory.ReadCuesAsync(source, allocator, segment, target, cues, header.MaximumSizeWidth,
+                                        options, elementBudget, token).ConfigureAwait(false);
+                                    readCues = true;
+                                }
+                                break;
+                            }
+                            if (builder is null)
+                            {
+                                earlyCluster ??= offset;
+                                break;
+                            }
+                            offset = await builder.ReadClusterAsync(child, segment, token).ConfigureAwait(false);
+                            continue;
+                        case 0xBF:
+                            if (offset != segment.DataOffset || child.DataSize != sizeof(uint))
+                            {
+                                throw new InvalidDataException("A Segment CRC-32 must be first and contain four bytes.");
+                            }
+                            if (options.VerifyMediaChecksums)
+                            {
+                                await metadata.ReadChildAsync(segment with { EndOffset = segment.EndOffset ?? source.Length }, offset, token).ConfigureAwait(false);
+                            }
+                            break;
+                        case 0x1941A469:
+                            if (attachments is not null)
+                            {
+                                throw new InvalidDataException("Matroska Attachments must not be repeated.");
+                            }
+                            attachments = await MatroskaAttachmentsReader.ReadAsync(metadata, child, options.MaxAttachments,
+                                byteBudget, options.VerifyMediaChecksums, token).ConfigureAwait(false);
+                            break;
+                        case 0x1254C367:
+                            await MatroskaTagsReader.ReadSegmentTagsAsync(metadata, child, segmentTags, token).ConfigureAwait(false);
+                            break;
+                    }
+                    if (cuesOnly && readCues && directory!.Count != 0 && info is not null && tracks is not null &&
+                        !options.VerifyMediaChecksums) { break; }
+                    offset = child.EndOffset!.Value;
+                }
+                long padding = await segments.VerifyDocumentEndAsync(segment, token, options.AllowTrailingZeroPadding).ConfigureAwait(false);
+                if (padding != 0)
+                {
+                    options.WarningHandler?.Invoke($"Ignored {padding} trailing zero bytes outside the Matroska Segment.");
+                }
+                MatroskaSegmentMetadata metadataInfo = info ?? throw new InvalidDataException("Matroska Info is missing.");
+                if (segmentTags.Count != 0)
+                {
+                    metadataInfo = metadataInfo with { Tags = metadataInfo.Tags.Concat(segmentTags).ToArray() };
+                }
+                if (tracks is null || configurations is null)
+                {
+                    throw new InvalidDataException("Matroska Tracks is missing.");
+                }
+                return new(header, segment, builder?.Complete(token), configurations, metadataInfo, tracks,
+                    attachments ?? Array.Empty<MatroskaAttachmentInfo>());
+            }
+            finally
+            {
+                builder?.Dispose();
+            }
+        }
+
+        private static async ValueTask RequireIdenticalAsync(IRandomAccessByteSource source, MediaBufferAllocator allocator,
+            EbmlElement first, EbmlElement next, CancellationToken token)
+        {
+            if (first.DataSize != next.DataSize)
+            {
+                throw new NotSupportedException("Differently encoded recurring Matroska metadata is not supported.");
+            }
+            const int compareBytes = 4096;
+            using WritableMediaBuffer storage = allocator.Allocate(2 * compareBytes);
+            long offset = 0;
+            long length = first.DataSize!.Value;
+            while (offset < length)
+            {
+                int count = (int)Math.Min(compareBytes, length - offset);
+                Memory<byte> original = storage.Memory[..count];
+                Memory<byte> repeated = storage.Memory.Slice(compareBytes, count);
+                await source.ReadRequiredAtAsync(first.DataOffset + offset, original, token).ConfigureAwait(false);
+                await source.ReadRequiredAtAsync(next.DataOffset + offset, repeated, token).ConfigureAwait(false);
+                if (!original.Span.SequenceEqual(repeated.Span))
+                {
+                    throw new NotSupportedException("Differently encoded recurring Matroska metadata is not supported.");
+                }
+                offset += count;
+            }
+        }
+
+        private static async ValueTask<long?> LocateCuesAsync(MatroskaMetadataReader reader, EbmlElement segment,
+            EbmlElement head, CancellationToken token)
+        {
+            long offset = head.DataOffset;
+            while (await reader.ReadChildAsync(head, offset, token).ConfigureAwait(false) is EbmlElement entry)
+            {
+                offset = entry.EndOffset!.Value;
+                if (entry.Id != 0x4DBB) { continue; }
+                bool cues = false;
+                ulong? position = null;
+                long cursor = entry.DataOffset;
+                while (await reader.ReadChildAsync(entry, cursor, token).ConfigureAwait(false) is EbmlElement field)
+                {
+                    cursor = field.EndOffset!.Value;
+                    if (field.Id == 0x53AB && field.DataSize == 4)
+                    {
+                        cues = await reader.ReadUnsignedAsync(field, 0, token).ConfigureAwait(false) == 0x1C53BB6B;
+                    }
+                    if (field.Id == 0x53AC)
+                    {
+                        position = await reader.ReadUnsignedAsync(field, 0, token).ConfigureAwait(false);
+                    }
+                }
+                if (cues && position is ulong relative && relative <= (ulong)(long.MaxValue - segment.DataOffset))
+                {
+                    return segment.DataOffset + (long)relative;
+                }
+            }
+            return null;
+        }
+    }
+}

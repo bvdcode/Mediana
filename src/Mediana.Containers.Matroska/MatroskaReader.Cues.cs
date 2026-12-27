@@ -44,37 +44,6 @@ namespace Mediana.Containers.Matroska
             }
         }
 
-        private static async ValueTask<long?> LocateCuesAsync(MatroskaMetadataReader reader, EbmlElement segment,
-            EbmlElement head, CancellationToken token)
-        {
-            long offset = head.DataOffset;
-            while (await reader.ReadChildAsync(head, offset, token).ConfigureAwait(false) is EbmlElement entry)
-            {
-                offset = entry.EndOffset!.Value;
-                if (entry.Id != 0x4DBB) { continue; }
-                bool cues = false;
-                ulong? position = null;
-                long cursor = entry.DataOffset;
-                while (await reader.ReadChildAsync(entry, cursor, token).ConfigureAwait(false) is EbmlElement field)
-                {
-                    cursor = field.EndOffset!.Value;
-                    if (field.Id == 0x53AB && field.DataSize == 4)
-                    {
-                        cues = await reader.ReadUnsignedAsync(field, 0, token).ConfigureAwait(false) == 0x1C53BB6B;
-                    }
-                    if (field.Id == 0x53AC)
-                    {
-                        position = await reader.ReadUnsignedAsync(field, 0, token).ConfigureAwait(false);
-                    }
-                }
-                if (cues && position is ulong relative && relative <= (ulong)(long.MaxValue - segment.DataOffset))
-                {
-                    return segment.DataOffset + (long)relative;
-                }
-            }
-            return null;
-        }
-
         internal int LocateCuePacket(int stream, MediaTimestamp time, CancellationToken token)
         {
             long count = index.GetPacketCount(stream);
