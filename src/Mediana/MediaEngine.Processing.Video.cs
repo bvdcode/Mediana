@@ -17,27 +17,54 @@ namespace Mediana
         {
             EncodedStreamInfo stream = input.Select(request.InputStreamIndex, MediaKind.Video);
             MediaTimeRange? selection = input.GetSelection(stream.StreamIndex, token);
-            TimeBase outputClock;
-            if (request.OutputTimeBase is TimeBase declared) { outputClock = declared; }
-            else
-            {
-                if (input.Reader is not IIndexedPacketTimingReader clocks)
-                { throw new NotSupportedException("Automatic video clock selection requires indexed presentation clocks."); }
-                outputClock = VideoSegmentPlanner.GetTimeBase(clocks, stream.StreamIndex, token);
-                if (selection is MediaTimeRange selected)
-                { outputClock = TimeBase.Common(outputClock, selected.End.ReduceClock().TimeBase); }
-            }
+            TimeBase outputClock = ResolveVideoOutputClock(request, input, stream, selection, token);
             MediaTimeRange? sourcePresentation = (input.Reader as IContainerPresentationReader)?.GetPresentationRange(stream.StreamIndex, token);
-            if (request.IndexedGroups is IndexedVideoEncodingOptions indexed &&
-                selection is MediaTimeRange interval && sourcePresentation is MediaTimeRange declaredRange)
+            ProcessedMediaTrack? indexedTrack = await TryOpenRequestedIndexedVideoTrackAsync(request, input, stream, selection,
+                sourcePresentation, outputClock, token).ConfigureAwait(false);
+            if (indexedTrack is not null)
             {
-                ProcessedMediaTrack? indexedTrack = await TryOpenIndexedVideoTrackAsync(request, input, stream, indexed,
-                    interval, declaredRange, outputClock, token).ConfigureAwait(false);
-                if (indexedTrack is not null)
-                {
-                    return indexedTrack;
-                }
+                return indexedTrack;
             }
+            return await CreateVideoEncodingTrackAsync(request, input, stream, selection, sourcePresentation, outputClock, token)
+                .ConfigureAwait(false);
+        }
+
+        private static TimeBase ResolveVideoOutputClock(VideoEncodingRequest request, MediaTrackInput input,
+            EncodedStreamInfo stream, MediaTimeRange? selection, CancellationToken token)
+        {
+            if (request.OutputTimeBase is TimeBase declared)
+            {
+                return declared;
+            }
+            if (input.Reader is not IIndexedPacketTimingReader clocks)
+            {
+                throw new NotSupportedException("Automatic video clock selection requires indexed presentation clocks.");
+            }
+            TimeBase outputClock = VideoSegmentPlanner.GetTimeBase(clocks, stream.StreamIndex, token);
+            if (selection is MediaTimeRange selected)
+            {
+                outputClock = TimeBase.Common(outputClock, selected.End.ReduceClock().TimeBase);
+            }
+            return outputClock;
+        }
+
+        private async ValueTask<ProcessedMediaTrack?> TryOpenRequestedIndexedVideoTrackAsync(VideoEncodingRequest request,
+            MediaTrackInput input, EncodedStreamInfo stream, MediaTimeRange? selection, MediaTimeRange? sourcePresentation,
+            TimeBase outputClock, CancellationToken token)
+        {
+            if (request.IndexedGroups is not IndexedVideoEncodingOptions indexed ||
+                selection is not MediaTimeRange interval || sourcePresentation is not MediaTimeRange declaredRange)
+            {
+                return null;
+            }
+            return await TryOpenIndexedVideoTrackAsync(request, input, stream, indexed, interval, declaredRange, outputClock, token)
+                .ConfigureAwait(false);
+        }
+
+        private async ValueTask<ProcessedMediaTrack> CreateVideoEncodingTrackAsync(VideoEncodingRequest request,
+            MediaTrackInput input, EncodedStreamInfo stream, MediaTimeRange? selection, MediaTimeRange? sourcePresentation,
+            TimeBase outputClock, CancellationToken token)
+        {
             VideoPresentationReader presentation = await OpenVideoPresentationAsync(request, input, stream, selection,
                 sourcePresentation, token).ConfigureAwait(false);
             using VideoFrame first = await presentation.ReadFrameAsync(token).ConfigureAwait(false)
