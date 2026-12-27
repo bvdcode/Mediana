@@ -91,34 +91,18 @@ namespace Mediana.Codecs.H264
             int motionBitWeight = wideReference is not null && quantizer > 0
                 ? 1 << Math.Max(0, (quantizer - 18) / 6) : 0;
             H264MotionSearch search = new(reference, (x, y), (predictedX, predictedY), input.Samples, prediction, interpolation, motionBitWeight);
-            if (search.best == 0 && predictedX == 0 && predictedY == 0)
+            if (TryCopyExactMatch(input, search, predictedX, predictedY, prediction, out estimatedVectorBits))
             {
-                input.Samples.CopyTo(prediction);
-                estimatedVectorBits = search.bestVectorBits;
                 return (0, 0, 0);
             }
-            if (lumaFirst && !TAnalysis.Enabled && interpolation is not null &&
-                range is > 0 and <= H264MotionReference.LocalSearchRange &&
-                quantizer is >= PredictorMinimumQuantizer and <= PredictorMaximumQuantizer)
+            if (TryRetainLumaPredictor<TAnalysis>(search, lumaFirst, interpolation, range, quantizer,
+                out int retainedX, out int retainedY, out int retainedDifference, out estimatedVectorBits))
             {
-                H264MotionSearch candidates = search;
-                if (candidates.TryRetainPredictor(interpolation, range, quantizer))
-                {
-                    estimatedVectorBits = candidates.bestVectorBits;
-                    return (candidates.motionX, candidates.motionY, candidates.best);
-                }
+                return (retainedX, retainedY, retainedDifference);
             }
-            // With a zero predictor the integer diamond stays at the origin on a tie.
-            // A constant six-tap footprint also makes every fractional refinement identical.
-            if (wideReference is null && !TAnalysis.Enabled && range != 0 && predictedX == 0 && predictedY == 0 &&
-                H264ConstantRegion.TryReadExtendedBlock(reference, 0, x, y, 16, 3, out byte luma) &&
-                H264ConstantRegion.TryReadExtendedBlock(reference, 1, x / 2, y / 2, 8, 1, out byte blue) &&
-                H264ConstantRegion.TryReadExtendedBlock(reference, 2, x / 2, y / 2, 8, 1, out byte red))
+            if (TryUseConstantRegion<TAnalysis>(search, wideReference, reference, x, y, range, predictedX, predictedY,
+                prediction, out estimatedVectorBits))
             {
-                prediction[..256].Fill(luma);
-                prediction.Slice(256, 64).Fill(blue);
-                prediction.Slice(320, 64).Fill(red);
-                estimatedVectorBits = search.bestVectorBits;
                 return (0, 0, search.best);
             }
             int initialChromaDifference = search.best - search.initialLumaDifference;
