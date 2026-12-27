@@ -47,53 +47,10 @@ namespace Mediana
             IMediaEncoder<VideoFrame> encoder = input.Resources.Own(request.Encoder.Create(preparation.OutputFormat, outputClock, input.Allocator, request.OutputStreamIndex));
             VideoFrame? opening = input.Resources.Own(first.Retain());
             MediaInputProgress progress = new();
-            bool changesGeometry = first.Format.Width != preparation.OutputFormat.Width ||
-                first.Format.Height != preparation.OutputFormat.Height;
-            IEncodedPacketSource source;
-            if (request.BufferPreparedFrames && !changesGeometry && request.IndependentGroupFrameCapacity is int frameCapacity)
-            {
-                if (encoder is not IIndependentVideoEncoder groupEncoder || groupEncoder.GroupInterval == TimeSpan.Zero)
-                {
-                    throw new NotSupportedException("The video encoder configuration does not support independent groups.");
-                }
-                ArgumentOutOfRangeException.ThrowIfLessThan(frameCapacity, groupEncoder.MinimumBufferedFrames);
-                source = new IndependentVideoEncodeSource(ReadPreparedAsync,
-                    () => (IIndependentVideoEncoder)request.Encoder.Create(preparation.OutputFormat, outputClock, input.Allocator, request.OutputStreamIndex),
-                    groupEncoder, frameCapacity);
-            }
-            else
-            {
-                source = (request.BufferPreparedFrames, changesGeometry) switch
-                {
-                    (true, true) => new BufferedMediaEncodeSource<VideoFrame>(ReadNextVideoAsync, encoder, PrepareVideo),
-                    (true, false) => new BufferedMediaEncodeSource<VideoFrame>(ReadPreparedAsync, encoder),
-                    (false, _) => new MediaEncodeSource<VideoFrame>(ReadPreparedAsync, encoder, request.OverlapPreparation)
-                };
-            }
+            VideoTrackEncodingSource sourceFactory = new(presentation, preparation, encoder, request, input.Allocator,
+                outputClock, opening, progress);
+            IEncodedPacketSource source = sourceFactory.Create();
             return new(source, () => new(stream.StreamIndex, encoder.Stream, progress.GetSnapshot().Frames, 0, 0, 0, null, null), progress);
-
-            async ValueTask<VideoFrame?> ReadPreparedAsync(CancellationToken cancellationToken)
-            {
-                using VideoFrame? frame = await ReadNextVideoAsync(cancellationToken).ConfigureAwait(false);
-                return frame is null ? null : PrepareVideo(frame, cancellationToken);
-            }
-
-            ValueTask<VideoFrame?> ReadNextVideoAsync(CancellationToken cancellationToken)
-            {
-                if (opening is null)
-                {
-                    return presentation.ReadFrameAsync(cancellationToken);
-                }
-                VideoFrame frame = opening;
-                opening = null;
-                return ValueTask.FromResult<VideoFrame?>(frame);
-            }
-
-            VideoFrame PrepareVideo(VideoFrame frame, CancellationToken cancellationToken)
-            {
-                progress.Add(frame.Duration);
-                return preparation.Apply(frame, cancellationToken);
-            }
         }
     }
 }
