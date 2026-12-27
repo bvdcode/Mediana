@@ -15,7 +15,21 @@ namespace Mediana
     {
         internal async ValueTask<ProcessedMediaTrack> OpenAudioTrackAsync(AudioEncodingRequest request, MediaTrackInput input, CancellationToken token)
         {
-            if (request.Selection is MediaTimeRange overrideSelection) { input = input.WithSelection(overrideSelection); }
+            if (request.Selection is MediaTimeRange overrideSelection)
+            {
+                input = input.WithSelection(overrideSelection);
+            }
+            (EncodedStreamInfo stream, Func<CancellationToken, ValueTask<AudioFrame?>> read, AudioFrame first) =
+                await PrepareAudioInputAsync(request, input, token).ConfigureAwait(false);
+            using (first)
+            {
+                return await OpenEncodedAudioTrackAsync(request, input, stream, read, first, token).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask<(EncodedStreamInfo Stream, Func<CancellationToken, ValueTask<AudioFrame?>> Read, AudioFrame First)> PrepareAudioInputAsync(
+            AudioEncodingRequest request, MediaTrackInput input, CancellationToken token)
+        {
             EncodedStreamInfo stream = input.Select(request.InputStreamIndex, MediaKind.Audio);
             MediaDecodePipeline<AudioFrame>? pipeline = null;
             MediaTimeRange? selection = input.GetSelection(stream.StreamIndex, token);
@@ -56,8 +70,23 @@ namespace Mediana
                     read = trimmer.ReadFrameAsync;
                 }
             }
-            using AudioFrame first = await read(token).ConfigureAwait(false)
+            AudioFrame first = await read(token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The selected audio interval contains no samples.");
+            return (stream, read, first);
+
+            MediaDecodePipeline<AudioFrame> Decoder() =>
+                pipeline ??= input.Resources.Own(CreateProcessingDecoder(stream, audioDecoders, input));
+
+            async ValueTask<AudioFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
+            {
+                input.Budget.CountFrameRead();
+                return await Decoder().ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask<ProcessedMediaTrack> OpenEncodedAudioTrackAsync(AudioEncodingRequest request, MediaTrackInput input,
+            EncodedStreamInfo stream, Func<CancellationToken, ValueTask<AudioFrame?>> read, AudioFrame first, CancellationToken token)
+        {
             int? channels = request.Channels;
             if (channels is null && request.DownmixSurroundToStereo && first.Format.Channels.Count > 2)
             {
@@ -81,16 +110,6 @@ namespace Mediana
             return new(source, () => new(stream.StreamIndex, encoder.Stream, encoded.Frames, encoded.Samples, 0, 0,
                 (encoder as IAudioEncoderTiming)?.PrimingSamples, (encoder as IAudioEncoderTiming)?.PaddingSamples))
             { HasCompleteEncodedAudio = request.PacketSelection is null };
-
-            MediaDecodePipeline<AudioFrame> Decoder() =>
-                pipeline ??= input.Resources.Own(CreateProcessingDecoder(stream, audioDecoders, input));
-
-            async ValueTask<AudioFrame?> ReadDecodedAsync(CancellationToken cancellationToken)
-            {
-                input.Budget.CountFrameRead();
-                return await Decoder().ReadAsync(cancellationToken).ConfigureAwait(false);
-            }
-
         }
     }
 }
