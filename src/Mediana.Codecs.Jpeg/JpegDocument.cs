@@ -112,51 +112,57 @@ namespace Mediana.Codecs.Jpeg
                     throw new InvalidDataException("Unexpected standalone JPEG marker.");
                 }
                 ReadOnlySpan<byte> segment = reader.ReadSegment();
-                switch (marker)
-                {
-                    case 192:
-                    case 193:
-                    case 194:
-                    case 195:
-                        ReadFrame(marker, segment, allocator, resolution, componentSamples);
-                        break;
-                    case 196:
-                        ReadHuffman(segment);
-                        break;
-                    case 219:
-                        ReadQuantization(segment);
-                        break;
-                    case 221:
-                        if (segment.Length != 2)
-                        {
-                            throw new InvalidDataException("JPEG DRI length is invalid.");
-                        }
-                        restartInterval = BinaryPrimitives.ReadUInt16BigEndian(segment);
-                        break;
-                    case 218:
-                        JpegScanReader.Read(segment, reader, this, allocator, restartInterval, token);
-                        break;
-                    case >= 224 and <= 239:
-                        if (!componentSamples || marker == 238)
-                        {
-                            metadata.Read(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), options, token);
-                            if (allocator is null && inspectMetadata)
-                            {
-                                metadata.Inspect(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), token);
-                            }
-                        }
-                        break;
-                    case 254:
+                ReadSegment(marker, segment, allocator, resolution, componentSamples, inspectMetadata);
+            }
+        }
+
+        private void ReadSegment(byte marker, ReadOnlySpan<byte> segment, MediaBufferAllocator? allocator,
+            ImageDecodeRequest? resolution, bool componentSamples, bool inspectMetadata)
+        {
+            switch (marker)
+            {
+                case 192:
+                case 193:
+                case 194:
+                case 195:
+                    ReadFrame(marker, segment, allocator, resolution, componentSamples);
+                    break;
+                case 196:
+                    ReadHuffman(segment);
+                    break;
+                case 219:
+                    ReadQuantization(segment);
+                    break;
+                case 221:
+                    if (segment.Length != 2)
+                    {
+                        throw new InvalidDataException("JPEG DRI length is invalid.");
+                    }
+                    restartInterval = BinaryPrimitives.ReadUInt16BigEndian(segment);
+                    break;
+                case 218:
+                    JpegScanReader.Read(segment, reader, this, allocator, restartInterval, token);
+                    break;
+                case >= 224 and <= 239:
+                    if (!componentSamples || marker == 238)
+                    {
+                        metadata.Read(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), options, token);
                         if (allocator is null && inspectMetadata)
                         {
                             metadata.Inspect(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), token);
                         }
-                        break;
-                    case 220:
-                        throw new NotSupportedException("JPEG deferred image height (DNL) is not supported.");
-                    default:
-                        throw new NotSupportedException($"JPEG marker 0xFF{marker:X2} is not supported.");
-                }
+                    }
+                    break;
+                case 254:
+                    if (allocator is null && inspectMetadata)
+                    {
+                        metadata.Inspect(marker, encoded.Slice(reader.Position - segment.Length, segment.Length), token);
+                    }
+                    break;
+                case 220:
+                    throw new NotSupportedException("JPEG deferred image height (DNL) is not supported.");
+                default:
+                    throw new NotSupportedException($"JPEG marker 0xFF{marker:X2} is not supported.");
             }
         }
 
