@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Mediana.Codecs.Av1
 {
@@ -37,6 +38,7 @@ namespace Mediana.Codecs.Av1
             return result;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal int ReadSymbolUnchecked(scoped Span<ushort> cdf)
         {
             EnsureActive();
@@ -45,6 +47,7 @@ namespace Mediana.Codecs.Av1
             return result;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool ReadBoolean()
         {
             EnsureActive();
