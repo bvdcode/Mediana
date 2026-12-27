@@ -22,11 +22,9 @@ namespace Mediana
             ValidateDestination(destination);
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
-            if (options.AudioChannels is not (null or 1 or 2)) { throw new ArgumentOutOfRangeException(nameof(options.AudioChannels)); }
-            if (options.ParallelVideoFrameCapacity is <= 0) { throw new ArgumentOutOfRangeException(nameof(options.ParallelVideoFrameCapacity)); }
-            await using ContainerSession container = options.OmitAudio
-                ? await OpenContainerForStreamAsync(source, allocator, options.Input, new(MediaKind.Video, options.StreamIndex), cancellationToken).ConfigureAwait(false)
-                : await OpenContainerAsync(source, allocator, options.Input, cancellationToken).ConfigureAwait(false);
+            ValidateMovieTranscodeOptions(options);
+            await using ContainerSession container = await OpenTranscodeContainerAsync(source, allocator, options.Input,
+                options.OmitAudio, options.StreamIndex, cancellationToken).ConfigureAwait(false);
             if (container.Reader is not IIndexedContainerReader indexed)
             { throw new NotSupportedException("Movie transcoding requires an indexed reader."); }
             EncodedStreamInfo video = SelectMovieVideo(container, options);
@@ -43,6 +41,18 @@ namespace Mediana
                 progressState is null ? null : progressState.Observe, cancellationToken).ConfigureAwait(false);
             progressState?.Complete();
             return result;
+        }
+
+        private static void ValidateMovieTranscodeOptions(MovieTranscodeOptions options)
+        {
+            if (options.AudioChannels is not (null or 1 or 2))
+            {
+                throw new ArgumentOutOfRangeException(nameof(options.AudioChannels));
+            }
+            if (options.ParallelVideoFrameCapacity is <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options.ParallelVideoFrameCapacity));
+            }
         }
 
         private EncodedStreamInfo SelectMovieVideo(ContainerSession container, MovieTranscodeOptions options) =>

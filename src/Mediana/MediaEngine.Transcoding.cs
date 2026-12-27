@@ -28,8 +28,8 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
             ValidateVideoTranscodeOptions(options);
-            await using ContainerSession container = await OpenVideoTranscodeContainerAsync(source, allocator, options,
-                cancellationToken).ConfigureAwait(false);
+            await using ContainerSession container = await OpenTranscodeContainerAsync(source, allocator, options.Input,
+                options.OmitAudio, options.StreamIndex, cancellationToken).ConfigureAwait(false);
             (IIndexedContainerReader indexed, EncodedStreamInfo stream) = SelectVideoTranscodeStream(container, options);
             VideoEncodingRequest request = CreateVideoTranscodeRequest(options, stream.StreamIndex, codecId);
             await using MediaProcessingSession session = await OpenProcessingCoreAsync(indexed, [request], allocator, container.Allocator,
@@ -59,10 +59,10 @@ namespace Mediana
             }
         }
 
-        private ValueTask<ContainerSession> OpenVideoTranscodeContainerAsync(IByteSource source,
-            MediaBufferAllocator allocator, VideoTranscodeOptions options, CancellationToken cancellationToken) => options.OmitAudio
-                ? OpenContainerForStreamAsync(source, allocator, options.Input, new(MediaKind.Video, options.StreamIndex), cancellationToken)
-                : OpenContainerAsync(source, allocator, options.Input, cancellationToken);
+        private ValueTask<ContainerSession> OpenTranscodeContainerAsync(IByteSource source, MediaBufferAllocator allocator,
+            MediaOpenOptions input, bool omitAudio, int? streamIndex, CancellationToken cancellationToken) => omitAudio
+                ? OpenContainerForStreamAsync(source, allocator, input, new(MediaKind.Video, streamIndex), cancellationToken)
+                : OpenContainerAsync(source, allocator, input, cancellationToken);
 
         private static (IIndexedContainerReader Reader, EncodedStreamInfo Stream) SelectVideoTranscodeStream(
             ContainerSession container, VideoTranscodeOptions options)
