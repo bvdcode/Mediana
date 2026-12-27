@@ -87,9 +87,7 @@ namespace Mediana
             {
                 IContainerReaderFactory factory = FindContainer(prefix.Memory.Span[..read], leadingId3)
                     ?? throw new NotSupportedException("No registered container reader recognizes the input.");
-                reader = selection is null
-                    ? await factory.OpenAsync(replay, allocator, cancellationToken).ConfigureAwait(false)
-                    : await factory.OpenSelectedAsync(replay, allocator, selection, cancellationToken).ConfigureAwait(false);
+                reader = await OpenReaderAsync(factory, replay, allocator, selection, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 ContainerSession session = new(reader, replay, allocator, options, selection is null ? factory : null);
                 transferred = true;
@@ -99,18 +97,29 @@ namespace Mediana
             {
                 if (!transferred)
                 {
-                    try
-                    {
-                        if (reader is not null)
-                        {
-                            await reader.DisposeAsync().ConfigureAwait(false);
-                        }
-                    }
-                    finally
-                    {
-                        await replay.DisposeAsync().ConfigureAwait(false);
-                    }
+                    await DisposeFailedOpenAsync(reader, replay).ConfigureAwait(false);
                 }
+            }
+        }
+
+        private static ValueTask<IContainerReader> OpenReaderAsync(IContainerReaderFactory factory, IByteSource replay,
+            MediaBufferAllocator allocator, ContainerStreamSelection? selection, CancellationToken cancellationToken) =>
+            selection is ContainerStreamSelection selected
+                ? factory.OpenSelectedAsync(replay, allocator, selected, cancellationToken)
+                : factory.OpenAsync(replay, allocator, cancellationToken);
+
+        private static async ValueTask DisposeFailedOpenAsync(IContainerReader? reader, IByteSource replay)
+        {
+            try
+            {
+                if (reader is not null)
+                {
+                    await reader.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                await replay.DisposeAsync().ConfigureAwait(false);
             }
         }
 
