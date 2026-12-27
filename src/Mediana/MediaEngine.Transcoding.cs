@@ -27,30 +27,14 @@ namespace Mediana
             ValidateDestination(destination);
             ArgumentNullException.ThrowIfNull(allocator);
             options ??= new();
-            if (options.MaximumWidth is < 2 || options.MaximumHeight is < 2) { throw new ArgumentOutOfRangeException(nameof(options)); }
-            if (options.ParallelVideoFrameCapacity is int capacity)
-            {
-                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity, nameof(options.ParallelVideoFrameCapacity));
-            }
-            await using ContainerSession container = options.OmitAudio
-                ? await OpenContainerForStreamAsync(source, allocator, options.Input, new(MediaKind.Video, options.StreamIndex), cancellationToken).ConfigureAwait(false)
-                : await OpenContainerAsync(source, allocator, options.Input, cancellationToken).ConfigureAwait(false);
-            if (!options.OmitAudio && container.Streams.Any(stream => stream.Kind == MediaKind.Audio))
-            { throw new NotSupportedException("The input contains audio. Video-only encoding requires explicitly omitting audio tracks."); }
-            if (container.Reader is not IIndexedContainerReader indexed)
-            { throw new NotSupportedException("Video encoding requires an indexed container reader."); }
-            if (options.StreamIndex is < 0) { throw new ArgumentOutOfRangeException(nameof(options)); }
-            int streamIndex = options.StreamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)?.StreamIndex
-                ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
-            VideoEncodingRequest request = new(streamIndex, 0, FindOutput(videoEncoders, codecId), options)
-            {
-                BufferPreparedFrames = options.BufferPreparedFrames || options.ParallelVideoFrameCapacity.HasValue,
-                IndependentGroupFrameCapacity = options.ParallelVideoFrameCapacity
-            };
+            ValidateVideoTranscodeOptions(options);
+            await using ContainerSession container = await OpenVideoTranscodeContainerAsync(source, allocator, options,
+                cancellationToken).ConfigureAwait(false);
+            (IIndexedContainerReader indexed, EncodedStreamInfo stream) = SelectVideoTranscodeStream(container, options);
+            VideoEncodingRequest request = CreateVideoTranscodeRequest(options, stream.StreamIndex, codecId);
             await using MediaProcessingSession session = await OpenProcessingCoreAsync(indexed, [request], allocator, container.Allocator,
                 new() { Input = options.Input }, cancellationToken).ConfigureAwait(false);
-            EncodedStreamInfo stream = container.Streams.Single(stream => stream.StreamIndex == streamIndex);
-            MediaDuration? totalDuration = (indexed as IContainerPresentationReader)?.GetPresentationRange(streamIndex, cancellationToken)?.Duration
+            MediaDuration? totalDuration = (indexed as IContainerPresentationReader)?.GetPresentationRange(stream.StreamIndex, cancellationToken)?.Duration
                 ?? stream.CodedDuration;
             using CountingWriteStream output = new(destination);
             await using IContainerWriter writer = CreateContainerWriter(containerFormatId, output, session.Streams, allocator);
@@ -62,6 +46,51 @@ namespace Mediana
             void Observe(MediaPacket _) => progress?.Invoke(new(session.GetSingleTrackProgress(false).ProcessedDuration,
                 output.BytesWritten, false, totalDuration));
         }
+
+        private static void ValidateVideoTranscodeOptions(VideoTranscodeOptions options)
+        {
+            if (options.MaximumWidth is < 2 || options.MaximumHeight is < 2)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options));
+            }
+            if (options.ParallelVideoFrameCapacity is int capacity)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity, nameof(options.ParallelVideoFrameCapacity));
+            }
+        }
+
+        private ValueTask<ContainerSession> OpenVideoTranscodeContainerAsync(IByteSource source,
+            MediaBufferAllocator allocator, VideoTranscodeOptions options, CancellationToken cancellationToken) => options.OmitAudio
+                ? OpenContainerForStreamAsync(source, allocator, options.Input, new(MediaKind.Video, options.StreamIndex), cancellationToken)
+                : OpenContainerAsync(source, allocator, options.Input, cancellationToken);
+
+        private static (IIndexedContainerReader Reader, EncodedStreamInfo Stream) SelectVideoTranscodeStream(
+            ContainerSession container, VideoTranscodeOptions options)
+        {
+            if (!options.OmitAudio && container.Streams.Any(stream => stream.Kind == MediaKind.Audio))
+            {
+                throw new NotSupportedException("The input contains audio. Video-only encoding requires explicitly omitting audio tracks.");
+            }
+            if (container.Reader is not IIndexedContainerReader indexed)
+            {
+                throw new NotSupportedException("Video encoding requires an indexed container reader.");
+            }
+            if (options.StreamIndex is < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options));
+            }
+            int streamIndex = options.StreamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)?.StreamIndex
+                ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
+            EncodedStreamInfo stream = container.Streams.Single(item => item.StreamIndex == streamIndex);
+            return (indexed, stream);
+        }
+
+        private VideoEncodingRequest CreateVideoTranscodeRequest(VideoTranscodeOptions options, int streamIndex, string codecId) =>
+            new(streamIndex, 0, FindOutput(videoEncoders, codecId), options)
+            {
+                BufferPreparedFrames = options.BufferPreparedFrames || options.ParallelVideoFrameCapacity.HasValue,
+                IndependentGroupFrameCapacity = options.ParallelVideoFrameCapacity
+            };
 
         /// <summary>Decodes and prepares mono/stereo Float32 PCM for a registered encoder and muxer.
         /// Borrows source, destination and allocator; explicitly selected output channels use normalized downmix coefficients.</summary>
