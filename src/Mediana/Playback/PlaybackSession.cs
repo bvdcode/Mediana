@@ -94,26 +94,12 @@ namespace Mediana
                 TimeSpan? audioDue = audio?.Next - origin - AudioLead;
                 if (videoDue is null && audioDue is null)
                 {
-                    Duration = GetDuration(AudioLead);
-                    if (target < Duration.Value)
+                    TimeSpan? restartedTarget = await AdvancePastDurationAsync(target, token).ConfigureAwait(false);
+                    if (restartedTarget is not TimeSpan nextTarget)
                     {
-                        Position = target;
                         return;
                     }
-                    if (!Loop || Duration.Value == TimeSpan.Zero)
-                    {
-                        Position = Duration.Value;
-                        HasEnded = true;
-                        return;
-                    }
-                    target -= Duration.Value;
-                    await RewindCoreAsync(token).ConfigureAwait(false);
-                    LoopCount = checked(LoopCount + 1);
-                    await PrepareAsync(token).ConfigureAwait(false);
-                    if (video?.Next is null && audio?.Next is null)
-                    {
-                        throw new InvalidDataException("No frames are available after restarting playback.");
-                    }
+                    target = nextTarget;
                     continue;
                 }
                 bool sendAudio = audioDue.HasValue && (videoDue is null || audioDue <= videoDue);
@@ -139,6 +125,31 @@ namespace Mediana
                     await video.PrepareAsync(token).ConfigureAwait(false);
                 }
             }
+        }
+
+        private async ValueTask<TimeSpan?> AdvancePastDurationAsync(TimeSpan target, CancellationToken token)
+        {
+            Duration = GetDuration(AudioLead);
+            if (target < Duration.Value)
+            {
+                Position = target;
+                return null;
+            }
+            if (!Loop || Duration.Value == TimeSpan.Zero)
+            {
+                Position = Duration.Value;
+                HasEnded = true;
+                return null;
+            }
+            TimeSpan restartedTarget = target - Duration.Value;
+            await RewindCoreAsync(token).ConfigureAwait(false);
+            LoopCount = checked(LoopCount + 1);
+            await PrepareAsync(token).ConfigureAwait(false);
+            if (video?.Next is null && audio?.Next is null)
+            {
+                throw new InvalidDataException("No frames are available after restarting playback.");
+            }
+            return restartedTarget;
         }
 
         private async ValueTask PrepareAsync(CancellationToken token)
